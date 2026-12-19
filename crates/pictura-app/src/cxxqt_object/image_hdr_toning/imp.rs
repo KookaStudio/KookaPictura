@@ -5,8 +5,9 @@ use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use pictura_core::PsdRect;
+use pictura_core::{PsdRect, ToningCurve};
 use pictura_filters::{Filter, HdrToningParams};
+use std::sync::Arc;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn params(
@@ -19,6 +20,7 @@ pub(crate) fn params(
     highlight: f64,
     vibrance: f64,
     saturation: f64,
+    curve: Option<Arc<ToningCurve>>,
 ) -> HdrToningParams {
     HdrToningParams {
         radius,
@@ -30,7 +32,29 @@ pub(crate) fn params(
         highlight,
         vibrance,
         saturation,
+        curve,
     }
+}
+
+/// A Toning Curve from the bridge: empty is none; anything but 256 samples is
+/// refused.
+pub(crate) fn toning_curve(samples: &[f64]) -> Result<Option<Arc<ToningCurve>>, ()> {
+    match samples.len() {
+        0 => Ok(None),
+        256 => Ok(Some(Arc::new(std::array::from_fn(|i| samples[i] as f32)))),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn hdr_toning_histogram(view: &PictureView) -> Vec<f64> {
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return Vec::new();
+    };
+    let (axis, bins) = pictura_render::hdr_toning_histogram(doc);
+    [axis.min_ev, axis.max_ev]
+        .into_iter()
+        .chain(bins.iter().map(|&b| f64::from(b)))
+        .collect()
 }
 
 /// Run HDR Toning (a preview over `preview` when given) and refresh the canvas;
@@ -79,6 +103,7 @@ pub(crate) fn hdr_toning_preview(
     highlight: f64,
     vibrance: f64,
     saturation: f64,
+    curve: &[f64],
     _x: i32,
     _y: i32,
     _w: i32,
@@ -86,10 +111,14 @@ pub(crate) fn hdr_toning_preview(
 ) -> bool {
     // The global pivot makes a cropped section differ from the commit, so a
     // preview always runs the whole layer, still without recording history.
+    let Ok(curve) = toning_curve(curve) else {
+        return false;
+    };
     run(
         view,
         params(
             radius, strength, gamma, exposure, detail, shadow, highlight, vibrance, saturation,
+            curve,
         ),
         None,
         None,
@@ -108,12 +137,17 @@ pub(crate) fn hdr_toning_apply(
     highlight: f64,
     vibrance: f64,
     saturation: f64,
+    curve: &[f64],
     label: &QString,
 ) -> bool {
+    let Ok(curve) = toning_curve(curve) else {
+        return false;
+    };
     run(
         view,
         params(
             radius, strength, gamma, exposure, detail, shadow, highlight, vibrance, saturation,
+            curve,
         ),
         None,
         Some(&label.to_string()),

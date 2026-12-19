@@ -23,7 +23,9 @@ namespace pictura {
 // Clicking adds a point (up to the `curv` block's 14) and selects it; dragging
 // moves it, merging it into any non-endpoint point it is dropped over; dragging a
 // non-endpoint off the face, Ctrl-clicking it, or Delete removes it. Optional ramps down the left and along the bottom show the
-// output and input tones. Each change emits `curveChanged`.
+// output and input tones. An interior point may be a corner: the spline runs
+// separately on each side of it, so the curve is angular there. Each change
+// emits `curveChanged`.
 class CurveWidget : public QWidget {
     Q_OBJECT
 
@@ -55,7 +57,17 @@ public:
 
     void resetCurve();
     void setPoints(const QVector<QPointF>& pts);
+    // `corners` runs parallel to `pts`; endpoint flags are ignored.
+    void setPoints(const QVector<QPointF>& pts, const QVector<bool>& corners);
     QVector<QPointF> points() const { return points_; }
+    QVector<bool> corners() const { return corners_; }
+    bool isCorner(int index) const { return index >= 0 && index < corners_.size() && corners_[index]; }
+    // Mark the selected interior point as a corner, or smooth it again.
+    void setSelectedCorner(bool corner);
+    // Red ticks dividing the bottom edge into `intervals` equal steps (one
+    // per EV on the HDR Toning curve); 0 draws none.
+    void setEvTicks(int intervals);
+    int evTicks() const { return evTicks_; }
     // As the `curv` block stores them: whole levels, strictly increasing
     // inputs, `"x,y x,y …"`.
     QString pointsText() const;
@@ -118,6 +130,7 @@ private:
     QPointF fromWidget(QPointF p) const;
 
     QVector<QPointF> points_;
+    QVector<bool> corners_;
     float curve_[256]{};
     int dragging_ = -1;
     int selected_ = -1;
@@ -134,6 +147,7 @@ private:
     bool stretch_ = false;
     bool gesture_ = false;
     int pencilLast_ = -1;
+    int evTicks_ = 0;
     QVector<QPair<QColor, QVector<float>>> overlays_;
 };
 

@@ -3,11 +3,15 @@
 
 #include "dialogs.h"
 #include "hdr_toning_controls.h"
+#include "hdr_toning_curve_page.h"
+
+#include "api/filters_bridge.h"
 
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFormLayout>
+#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QVBoxLayout>
@@ -26,7 +30,7 @@ QLabel* note(const QString& text, QWidget* parent)
 
 } // namespace
 
-HdrConversionDialog::HdrConversionDialog(QWidget* parent)
+HdrConversionDialog::HdrConversionDialog(QWidget* parent, PictureView* view)
     : QDialog(parent)
 {
     setWindowTitle(QStringLiteral("HDR Conversion"));
@@ -42,9 +46,23 @@ HdrConversionDialog::HdrConversionDialog(QWidget* parent)
     pages_ = new QStackedWidget(this);
     pages_->setObjectName(QStringLiteral("hdrConversionPages"));
 
-    local_ = new HdrToningControls(pages_);
+    auto* localPage = new QWidget(pages_);
+    auto* localLayout = new QVBoxLayout(localPage);
+    localLayout->setContentsMargins(0, 0, 0, 0);
+    local_ = new HdrToningControls(localPage);
     local_->setValues(HdrToningControls::Values{});
-    pages_->addWidget(local_);
+    localLayout->addWidget(local_);
+    auto* toning = new QGroupBox(QCoreApplication::translate("PicturaUi", "Toning Curve and Histogram"),
+                                 localPage);
+    auto* toningLayout = new QVBoxLayout(toning);
+    curve_ = new HdrToningCurvePage(QStringLiteral("hdr"), toning);
+    toningLayout->addWidget(curve_);
+    localLayout->addWidget(toning);
+    if (view && view->has_document()) {
+        const auto histogram = hdr_toning_histogram(*view);
+        curve_->setHistogram(std::vector<double>(histogram.begin(), histogram.end()));
+    }
+    pages_->addWidget(localPage);
     pages_->addWidget(note(QStringLiteral("Automatic: compresses dynamic range while preserving contrast."),
                            pages_));
 
@@ -101,6 +119,7 @@ HdrConversionSpec HdrConversionDialog::spec() const
     result.highlight = local.highlight;
     result.vibrance = local.vibrance;
     result.saturation = local.saturation;
+    result.curve = curve_->samples();
     return result;
 }
 
@@ -109,9 +128,9 @@ QWidget* HdrConversionDialog::controlForTest(const QString& name) const
     return findChild<QWidget*>(name);
 }
 
-bool HdrConversionDialog::get(QWidget* parent, HdrConversionSpec* out)
+bool HdrConversionDialog::get(QWidget* parent, HdrConversionSpec* out, PictureView* view)
 {
-    HdrConversionDialog dialog(parent);
+    HdrConversionDialog dialog(parent, view);
     if (runDialog(dialog, parent) != QDialog::Accepted) {
         return false;
     }

@@ -96,11 +96,13 @@ impl Samples {
         match self {
             Samples::U8(v) => v.to_vec(),
             Samples::U16(v) => v.iter().map(|&s| (s >> 8) as u8).collect(),
-            Samples::F32(v) => v
-                .iter()
-                .map(|&s| (s * 256.0).trunc().clamp(0.0, 255.0) as u8)
-                .collect(),
+            Samples::F32(v) => v.iter().map(|&s| Self::narrow_f32(s)).collect(),
         }
+    }
+
+    /// One 32-bit sample narrowed by the [`Samples::narrow_to_u8`] rule.
+    pub fn narrow_f32(s: f32) -> u8 {
+        (s * 256.0).trunc().clamp(0.0, 255.0) as u8
     }
 
     /// Quantize to 16-bit: depth 8 widens `v * 257`, depth 16 is unchanged, and

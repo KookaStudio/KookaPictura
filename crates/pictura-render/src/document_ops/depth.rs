@@ -14,8 +14,8 @@
 
 use pictura_adjust::{tone_map, ExposureGamma, HdrToneMap};
 use pictura_core::{
-    BitDepth, Channel, ColorMode, Document, LayerStack, PixelBuffer, PsdRect, Samples,
-    SourceChannels, SourcePlanes,
+    toning_histogram, BitDepth, Channel, ColorMode, Document, LayerStack, PixelBuffer, PsdRect,
+    Samples, SourceChannels, SourcePlanes, ToningAxis,
 };
 use pictura_ops::OpsError;
 
@@ -209,6 +209,53 @@ pub fn convert_depth_exposure_gamma(
     convert_depth(doc, out, HdrToneMap::ExposureGamma(params))
 }
 
+/// The Toning Curve histogram of what Local Adaptation reads: the 32-bit
+/// source an HDR Conversion tone-maps, otherwise the opaque pixels of the
+/// 8-bit composite (HDR Toning runs on a flat document). It runs as a dialog
+/// opens, so a clean 32-bit store is read in place rather than copied.
+pub fn hdr_toning_histogram(doc: &Document) -> (ToningAxis, [u32; 256]) {
+    let plane = doc.width as usize * doc.height as usize;
+    let channels = doc.mode.color_channels() as usize;
+    if doc.source.depth() == Some(BitDepth::ThirtyTwo)
+        && doc.source.mode().is_none()
+        && matches!(doc.mode, ColorMode::Rgb | ColorMode::Grayscale)
+    {
+        let color_len = plane * channels;
+        if let Some(Samples::F32(v)) = doc.source.planes().as_ref().map(|s| &s.samples) {
+            if v.len() >= color_len && store_matches_composite(doc, &v[..color_len]) {
+                return sample_histogram(&v[..color_len], plane, channels);
+            }
+        }
+        if let Ok(s) = current_composite_samples(doc, color_len) {
+            return sample_histogram(&s, plane, channels);
+        }
+    }
+    let rgba = crate::composite_rgba(doc);
+    let n = rgba.pixel_count();
+    let d = &rgba.data;
+    let opaque = rgba.channels < 4;
+    toning_histogram((0..n).filter(|&i| opaque || d[3 * n + i] != 0).map(|i| {
+        luma(
+            f64::from(d[i]),
+            f64::from(d[n + i]),
+            f64::from(d[2 * n + i]),
+        ) / 255.0
+    }))
+}
+
+fn luma(r: f64, g: f64, b: f64) -> f64 {
+    0.299 * r + 0.587 * g + 0.114 * b
+}
+
+/// The histogram of planar 32-bit samples, streamed: no luminance buffer.
+fn sample_histogram(s: &[f32], plane: usize, channels: usize) -> (ToningAxis, [u32; 256]) {
+    let at = |c: usize, i: usize| f64::from(s[c * plane + i]);
+    toning_histogram((0..plane).map(|i| match channels {
+        1 => at(0, i),
+        _ => luma(at(0, i), at(1, i), at(2, i)),
+    }))
+}
+
 /// The current source samples as `f32`.
 ///
 /// The retained store is used only while it still matches the composite; a
@@ -227,12 +274,11 @@ fn source_samples(doc: &Document, color_len: usize) -> Result<Vec<f32>, OpsError
 /// composite (the clean-open state). The read path narrows with the same
 /// `Samples::narrow_to_u8` rule, so an unedited file matches exactly.
 fn store_matches_composite(doc: &Document, store: &[f32]) -> bool {
-    let color_len = store.len();
-    if doc.composite.data.len() < color_len {
-        return false;
-    }
-    let narrowed = Samples::F32(store.to_vec().into()).narrow_to_u8();
-    narrowed[..color_len] == doc.composite.data[..color_len]
+    doc.composite.data.len() >= store.len()
+        && store
+            .iter()
+            .zip(doc.composite.data.iter())
+            .all(|(&s, &c)| Samples::narrow_f32(s) == c)
 }
 
 fn current_composite_samples(doc: &Document, color_len: usize) -> Result<Vec<f32>, OpsError> {

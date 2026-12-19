@@ -23,7 +23,7 @@ mod new_document;
 mod threshold_histogram;
 
 use super::hdr_conversion::convert_depth_method;
-use super::image_hdr_toning::{hdr_toning_apply, hdr_toning_preview};
+use super::image_hdr_toning::{hdr_toning_apply, hdr_toning_histogram, hdr_toning_preview};
 use super::qobject::PictureView;
 #[cfg(test)]
 pub(in crate::cxxqt_object) use imp::adjustment_block_from_slots;
@@ -153,7 +153,9 @@ pub mod ffi {
         /// Convert a 32-bit document with the selected HDR Conversion method
         /// (0 Local Adaptation, 1 Equalize Histogram, 2 Exposure and Gamma,
         /// 3 Highlight Compression), recomposite, and record one
-        /// `HDR Conversion` state. False without a document or when refused.
+        /// `HDR Conversion` state. `curve` is Local Adaptation's Toning Curve
+        /// (256 samples, or empty for none). False without a document or when
+        /// refused.
         #[allow(clippy::too_many_arguments)]
         fn convert_depth_method(
             view: Pin<&mut PictureView>,
@@ -170,9 +172,16 @@ pub mod ffi {
             highlight: f64,
             vibrance: f64,
             saturation: f64,
+            curve: &[f64],
         ) -> bool;
 
-        /// Preview HDR Toning's Local Adaptation on the active layer,
+        /// The Toning Curve histogram of the active document as Local
+        /// Adaptation reads it: `[min_ev, max_ev]` then 256 bins over that EV
+        /// axis; empty without a document.
+        fn hdr_toning_histogram(view: &PictureView) -> Vec<f64>;
+
+        /// Preview HDR Toning's Local Adaptation (with `curve`, 256 Toning
+        /// Curve samples or empty) on the active layer,
         /// re-applied from the pre-preview pixels; no history. The whole layer
         /// is previewed regardless of `(x, y, w, h)`, because the operator's
         /// global pivot makes a cropped section differ from the commit. False
@@ -189,6 +198,7 @@ pub mod ffi {
             highlight: f64,
             vibrance: f64,
             saturation: f64,
+            curve: &[f64],
             x: i32,
             y: i32,
             w: i32,
@@ -209,6 +219,7 @@ pub mod ffi {
             highlight: f64,
             vibrance: f64,
             saturation: f64,
+            curve: &[f64],
             label: &QString,
         ) -> bool;
     }

@@ -8,9 +8,14 @@
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QStackedWidget>
 
+#include <cmath>
+#include <vector>
+
 #include "commands.h"
 #include "frame.h"
 #include "hdr_conversion_dialog.h"
+#include "hdr_toning_curve_page.h"
+#include "panels/curve_widget.h"
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/filters_bridge.h"
@@ -28,6 +33,8 @@ private slots:
     void defaultsToLocalAdaptation();
     void acceptConvertsWithSelectedMethod();
     void failedConversionRecordsNoHistory();
+    void localPageShowsToningCurve();
+    void convertsWithToningCurve();
 
 private:
     pictura::PictureView* newThirtyTwoBit();
@@ -97,9 +104,11 @@ void HdrConversionTest::methodComboGatesFields()
         method->setCurrentIndex(i);
         QCOMPARE(pages->currentIndex(), i);
     }
-    // Local Adaptation shows the nine numeric rows; Exposure and Gamma shows
-    // its two; the two automatic pages show no parameter fields.
-    QCOMPARE(pages->widget(0)->findChildren<QAbstractSpinBox*>().size(), 9);
+    // Local Adaptation shows the nine numeric rows plus the Toning Curve's
+    // Input/Output fields; Exposure and Gamma shows its two; the two automatic
+    // pages show no parameter fields.
+    QCOMPARE(pages->widget(0)->findChildren<QAbstractSpinBox*>().size(), 11);
+    QVERIFY(pages->widget(0)->findChild<pictura::HdrToningCurvePage*>());
     QCOMPARE(pages->widget(2)->findChildren<QAbstractSpinBox*>().size(), 2);
     QCOMPARE(pages->widget(1)->findChildren<QAbstractSpinBox*>().size(), 0);
     QCOMPARE(pages->widget(3)->findChildren<QAbstractSpinBox*>().size(), 0);
@@ -125,6 +134,7 @@ void HdrConversionTest::defaultsToLocalAdaptation()
     QCOMPARE(spec.highlight, 0);
     QCOMPARE(spec.vibrance, 0);
     QCOMPARE(spec.saturation, 20);
+    QVERIFY(spec.curve.empty());
 }
 
 void HdrConversionTest::acceptConvertsWithSelectedMethod()
@@ -146,7 +156,7 @@ void HdrConversionTest::acceptConvertsWithSelectedMethod()
     QVERIFY(pictura::convert_depth_method(
         *view, 8, int(spec.method), spec.exposure_ev, spec.gamma, spec.radius, spec.strength,
         spec.local_gamma, spec.local_exposure, spec.detail, spec.shadow, spec.highlight,
-        spec.vibrance, spec.saturation));
+        spec.vibrance, spec.saturation, {spec.curve.data(), spec.curve.size()}));
     QCOMPARE(pictura::image_depth_bits(*view), 8);
     QCOMPARE(qRed(view->composite_argb(2, 2)), 50);   // 200 * 2^-2
     QCOMPARE(qGreen(view->composite_argb(2, 2)), 25); // 100 * 2^-2
@@ -169,9 +179,64 @@ void HdrConversionTest::failedConversionRecordsNoHistory()
     const int before = view->history_count();
     // Radius 0 is outside the Local Adaptation range, so the engine refuses.
     QVERIFY(!pictura::convert_depth_method(*view, 8, 0, 0.0, 1.0, 0.0, 4.0, 0.99, 0.0, 30, 0, 0,
-                                           0, 20));
+                                           0, 20, {}));
     QCOMPARE(pictura::image_depth_bits(*view), 32);
     QCOMPARE(view->history_count(), before);
+}
+
+void HdrConversionTest::localPageShowsToningCurve()
+{
+    pictura::PictureView* view = newThirtyTwoBit();
+    QVERIFY(view);
+    pictura::HdrConversionDialog dialog(nullptr, view);
+    auto* curve = qobject_cast<pictura::CurveWidget*>(dialog.controlForTest(QStringLiteral("hdrToneCurve")));
+    auto* pages = qobject_cast<QStackedWidget*>(dialog.controlForTest(QStringLiteral("hdrConversionPages")));
+    QVERIFY(curve && pages);
+    QVERIFY(pages->widget(0)->isAncestorOf(curve));
+    QVERIFY(curve->evTicks() > 0);
+    QVERIFY(dialog.spec().curve.empty());
+
+    curve->setPoints({QPointF(0, 0), QPointF(0.5, 0.8), QPointF(1, 1)});
+    QCOMPARE(dialog.spec().curve.size(), size_t(256));
+    closeActive();
+}
+
+void HdrConversionTest::convertsWithToningCurve()
+{
+    // A grey ramp, so the EV axis has a midtone for the curve to raise.
+    const auto convert = [this](bool curved) -> QRgb {
+        if (!window_->newDocument(QStringLiteral("HDR"), 16, 1, QStringLiteral("rgb"), 8,
+                                  QStringLiteral("white"))) {
+            return 0;
+        }
+        pictura::PictureView* view = window_->activeView();
+        for (int x = 0; x < 16; ++x) {
+            view->select_rect(x, 0, 1, 1, QStringLiteral("new"), 0.0);
+            const int v = 10 + x * 15;
+            pictura::edit_fill(*view, qRgba(v, v, v, 255), -1, QStringLiteral("normal"), 100, false);
+        }
+        view->deselect();
+        if (!pictura::convert_image_depth(*view, 32)) {
+            return 0;
+        }
+        std::vector<double> curve;
+        if (curved) {
+            for (int i = 0; i < 256; ++i) {
+                const double t = i / 255.0;
+                curve.push_back(t + 0.25 * std::sin(3.14159265358979 * t));
+            }
+        }
+        const bool ok = pictura::convert_depth_method(*view, 8, 0, 0.0, 1.0, 2.0, 4.0, 0.99, 0.0,
+                                                      30, 0, 0, 0, 20, {curve.data(), curve.size()});
+        const QRgb pixel = ok ? view->composite_argb(6, 0) : 0;
+        closeActive();
+        return pixel;
+    };
+    const QRgb plain = convert(false);
+    const QRgb curved = convert(true);
+    QVERIFY(plain != 0 && curved != 0);
+    QVERIFY2(qGray(curved) > qGray(plain),
+             qPrintable(QStringLiteral("%1 vs %2").arg(qGray(curved)).arg(qGray(plain))));
 }
 
 PICTURA_QT_TEST_MAIN(HdrConversionTest)

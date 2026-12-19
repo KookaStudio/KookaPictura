@@ -79,6 +79,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_new_document
     tst_image_mode
     tst_hdr_conversion
+    tst_hdr_toning_curve
     tst_align_distribute
     tst_measurement_scale
     tst_memory_governor

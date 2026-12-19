@@ -70,7 +70,10 @@ pub use document_source::{DocumentStateError, SourceState};
 pub use edition::{Edition, Feature};
 pub use global_light::GlobalLight;
 pub use guides::{guide_near, Guide, GuideOrientation};
-pub use hdr::{validate_hdr_toning_params, HdrToningParams};
+pub use hdr::{
+    local_adaptation_rolloff, toning_gain, toning_histogram, validate_hdr_toning_params,
+    HdrToningParams, ToningAxis, ToningCurve,
+};
 pub use homography::Homography;
 pub use layer_stack::{LayerStack, StackError, StackViolation};
 pub use measurement_scale::{DocumentMeasurementScale, MeasurementScale};

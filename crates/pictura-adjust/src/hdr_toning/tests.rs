@@ -99,7 +99,7 @@ fn each_method_changes_samples() {
         }),
     ];
     for method in methods {
-        let out = tone_map(&src, 4, 1, 3, method).unwrap();
+        let out = tone_map(&src, 4, 1, 3, method.clone()).unwrap();
         assert_ne!(out, src, "{method:?} must change the samples");
         assert!(
             out.iter().all(|v| v.is_finite()),
@@ -134,11 +134,87 @@ fn bad_local_adaptation_parameters_are_refused() {
             strength: f64::NAN,
             ..Default::default()
         },
+        LocalAdaptationParams {
+            curve: Some([1.5; 256].into()),
+            ..Default::default()
+        },
+        LocalAdaptationParams {
+            curve: Some([f32::NAN; 256].into()),
+            ..Default::default()
+        },
     ];
     for params in bad {
         assert!(matches!(
             tone_map(&src, 4, 1, 3, HdrToneMap::LocalAdaptation(params)),
             Err(AdjustError::InvalidParams(_))
         ));
+    }
+}
+
+/// A grey log ramp from 0.002 to 0.5, planar RGB, 16 x 1.
+fn grey_ramp() -> Vec<f32> {
+    let plane: Vec<f32> = (0..16)
+        .map(|i| 0.002 * (0.5f32 / 0.002).powf(i as f32 / 15.0))
+        .collect();
+    plane.repeat(3)
+}
+
+fn raised_curve() -> [f32; 256] {
+    std::array::from_fn(|i| {
+        let t = i as f32 / 255.0;
+        t + 0.25 * (std::f32::consts::PI * t).sin()
+    })
+}
+
+fn local(curve: Option<[f32; 256]>) -> HdrToneMap {
+    HdrToneMap::LocalAdaptation(LocalAdaptationParams {
+        radius: 1.0,
+        curve: curve.map(Into::into),
+        ..Default::default()
+    })
+}
+
+#[test]
+fn identity_toning_curve_matches_no_curve() {
+    let src = grey_ramp();
+    let identity: [f32; 256] = std::array::from_fn(|i| i as f32 / 255.0);
+    let plain = tone_map(&src, 16, 1, 3, local(None)).unwrap();
+    let curved = tone_map(&src, 16, 1, 3, local(Some(identity))).unwrap();
+    for (a, b) in plain.iter().zip(&curved) {
+        assert!((a - b).abs() < 1e-4, "{a} vs {b}");
+    }
+}
+
+#[test]
+fn local_adaptation_applies_toning_curve() {
+    let src = grey_ramp();
+    let plain = tone_map(&src, 16, 1, 3, local(None)).unwrap();
+    let curved = tone_map(&src, 16, 1, 3, local(Some(raised_curve()))).unwrap();
+    assert!(
+        curved[8] > plain[8] + 0.01,
+        "midtone {} vs {}",
+        curved[8],
+        plain[8]
+    );
+    assert!(curved.iter().all(|v| v.is_finite()));
+}
+
+#[test]
+fn local_adaptation_highlights_roll_off_without_a_step() {
+    let n = 256;
+    let plane: Vec<f32> = (0..n)
+        .map(|i| 0.05 * (8.0f32 / 0.05).powf(i as f32 / (n - 1) as f32))
+        .collect();
+    let src = plane.repeat(3);
+    let method = HdrToneMap::LocalAdaptation(LocalAdaptationParams {
+        radius: 1.0,
+        exposure: 1.5,
+        ..Default::default()
+    });
+    let out = tone_map(&src, n, 1, 3, method).unwrap();
+    assert!(out[n - 1] > 0.99, "white end {}", out[n - 1]);
+    for w in out[..n].windows(2) {
+        assert!(w[1] >= w[0] - 1e-4, "steps down {} -> {}", w[0], w[1]);
+        assert!(w[1] - w[0] < 0.05, "jumps {} -> {}", w[0], w[1]);
     }
 }

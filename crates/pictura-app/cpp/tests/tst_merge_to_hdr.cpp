@@ -11,6 +11,9 @@
 #include "qt_test_support.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
@@ -76,6 +79,7 @@ private slots:
     void togglesSourcesAtTwo();
     void editsToneCurve();
     void loadsLegacyTonePreset();
+    void loadsPerPointCornerPresets();
     void budgetFailureIsAtomic();
 
 private:
@@ -537,7 +541,7 @@ void MergeToHdrTest::editsToneCurve()
         QCOMPARE(curve->points().size(), 2);
         QCOMPARE(curve->points().first(), QPointF(0, 0));
         QCOMPARE(curve->points().last(), QPointF(1, 1));
-        QVERIFY(!input->isEnabled() && !output->isEnabled());
+        QVERIFY(!input->isEnabled() && !output->isEnabled() && !corner->isEnabled());
         const QImage identity = image->pixmap().toImage();
         QTest::mousePress(curve, Qt::LeftButton, Qt::NoModifier, QPoint(65, 45));
         QCOMPARE(curve->points().size(), 3);
@@ -551,8 +555,13 @@ void MergeToHdrTest::editsToneCurve()
         QVERIFY(QMetaObject::invokeMethod(output, "editingFinished"));
         QVERIFY(qAbs(curve->points().at(1).x() - 0.4) < 0.005);
         QVERIFY(qAbs(curve->points().at(1).y() - 0.15) < 0.005);
+        const QImage smooth = image->pixmap().toImage();
+        QVERIFY(corner->isEnabled());
         corner->click();
         QVERIFY(corner->isChecked());
+        // Corner marks the selected point only, and makes the curve angular there.
+        QVERIFY(curve->isCorner(1) && !curve->isCorner(0) && !curve->isCorner(2));
+        QVERIFY(image->pixmap().toImage() != smooth);
         QVERIFY(identity != image->pixmap().toImage());
         reset->click();
         QVERIFY(!corner->isChecked());
@@ -597,6 +606,54 @@ void MergeToHdrTest::loadsLegacyTonePreset()
         QVERIFY(image->pixmap().toImage() != baseline);
         reset->click();
         QCOMPARE(image->pixmap().toImage(), baseline);
+        dialog.reject();
+    }));
+    QVERIFY(previewSeen);
+    QCOMPARE(frame_->documentCount(), 0);
+}
+
+void MergeToHdrTest::loadsPerPointCornerPresets()
+{
+    const QString perPoint = fixtures_.filePath(QStringLiteral("corners.phdr-preset"));
+    const QString whole = fixtures_.filePath(QStringLiteral("corner.phdr-preset"));
+    const auto write = [](const QString& path, const QByteArray& json) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(json) == json.size();
+    };
+    const QByteArray head = R"({"kind":"pictura-hdr-preset","version":1,"align":false,"ghosts":false,"depth":32,"previewEv":0,)";
+    QVERIFY(write(perPoint, head + R"("tonePoints":[[0,0],[0.3,0.5],[0.7,0.6],[1,1]],"toneCorners":[false,true,false,false]})"));
+    QVERIFY(write(whole, head + R"("tonePoints":[[0,0],[0.4,0.6],[1,1]],"toneCorner":true})"));
+    const QString saved = fixtures_.filePath(QStringLiteral("saved.phdr-preset"));
+    QString path;
+    pictura::setOpenFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
+                                                const QStringList&, QString*) { return path; });
+    const auto resetProvider = qScopeGuard([] { pictura::setOpenFileNameProviderForTest({}); });
+    bool previewSeen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) { return; }
+        previewSeen = true;
+        auto* presets = control<QComboBox>(dialog, "hdrMergePreset");
+        auto* curve = control<pictura::CurveWidget>(dialog, "hdrMergeToneCurve");
+        QVERIFY(presets && curve);
+        path = perPoint;
+        QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
+        QCOMPARE(curve->points().size(), 4);
+        QCOMPARE(curve->corners(), (QVector<bool>{false, true, false, false}));
+        pictura::setSaveFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
+                                                    const QStringList&, QString*) { return saved; });
+        QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 2)));
+        pictura::setSaveFileNameProviderForTest({});
+        QFile file(saved);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(json.value(QStringLiteral("toneCorners")).toArray().size(), 4);
+        QVERIFY(json.value(QStringLiteral("toneCorners")).toArray().at(1).toBool());
+        // An older build reads only `toneCorner` and refuses a preset without it.
+        QCOMPARE(json.value(QStringLiteral("toneCorner")), QJsonValue(true));
+        path = whole;
+        QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
+        QCOMPARE(curve->points().size(), 3);
+        QCOMPARE(curve->corners(), (QVector<bool>{false, true, false}));
         dialog.reject();
     }));
     QVERIFY(previewSeen);

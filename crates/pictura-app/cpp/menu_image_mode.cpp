@@ -362,9 +362,9 @@ void MenuRegistrar::convertImageDepth(int bits)
             convert_depth_method(*view, bits, int(spec.method), spec.exposure_ev, spec.gamma,
                                  spec.radius, spec.strength, spec.local_gamma, spec.local_exposure,
                                  spec.detail, spec.shadow, spec.highlight, spec.vibrance,
-                                 spec.saturation);
+                                 spec.saturation, {spec.curve.data(), spec.curve.size()});
         };
-        if (HdrConversionDialog::get(dialogParent(), &spec)
+        if (HdrConversionDialog::get(dialogParent(), &spec, view)
             && runDocumentCommand(dialogParent(), *view, tr("HDR Toning"), convert)) {
             CommandParams command;
             command.values.insert(QStringLiteral("depth"), bits);

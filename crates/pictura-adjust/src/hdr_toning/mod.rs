@@ -5,8 +5,8 @@
 //! Compression, and Local Adaptation. The three closed CS6 kernels are
 //! approximated; see `methods.rs` and `local.rs`.
 //!
-//! The Local Adaptation Toning Curve/Corner is not part of this module; it is
-//! a recorded ceiling (`docs/04-image-ops/adjustments/hdr-toning.md`).
+//! Local Adaptation's optional Toning Curve rides in its parameters; the
+//! widget's Corner option only shapes the samples it sends.
 
 mod local;
 mod methods;
@@ -37,7 +37,7 @@ impl Default for ExposureGamma {
 }
 
 /// The four HDR Conversion tone-mapping methods.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum HdrToneMap {
     ExposureGamma(ExposureGamma),
     EqualizeHistogram,

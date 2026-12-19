@@ -21,11 +21,15 @@ pub(crate) fn convert_depth_method(
     highlight: f64,
     vibrance: f64,
     saturation: f64,
+    curve: &[f64],
 ) -> bool {
     let out = match bits {
         16 => pictura_core::BitDepth::Sixteen,
         8 => pictura_core::BitDepth::Eight,
         _ => return view.document_preflight_refusal(pictura_error::ErrorCode::InvalidArg),
+    };
+    let Ok(curve) = crate::cxxqt_object::image_hdr_toning::toning_curve(curve) else {
+        return view.document_preflight_refusal(pictura_error::ErrorCode::InvalidArg);
     };
     let tone = match method {
         0 => HdrToneMap::LocalAdaptation(LocalAdaptationParams {
@@ -38,6 +42,7 @@ pub(crate) fn convert_depth_method(
             highlight,
             vibrance,
             saturation,
+            curve,
         }),
         1 => HdrToneMap::EqualizeHistogram,
         2 => HdrToneMap::ExposureGamma(ExposureGamma { exposure_ev, gamma }),
