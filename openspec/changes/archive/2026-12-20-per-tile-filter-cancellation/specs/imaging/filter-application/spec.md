@@ -30,6 +30,10 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** a Smart Filter is committed to a layered document whose composite is generated on demand
 - **THEN** the commit installs the filter and history without building a full-canvas composite, and display tiles render from the installed filter
 
+#### Scenario: Off-canvas Smart Filter work uses the full source [filter_cancel_smart_crop]
+- **WHEN** Puppet Warp follows a cached Smart Filter prefix on a partly off-canvas layer, or its result is cancelled while being cropped to the canvas
+- **THEN** the uncancelled result SHALL match a fresh full-source render and the cancelled crop SHALL stop at a bounded work boundary without publishing a partial result
+
 #### Scenario: Successful output is preserved [filter_cancel_parity]
 - **WHEN** filters complete without cancellation
 - **THEN** their output, selection masking, apron and alpha behavior equal the existing results
@@ -45,6 +49,10 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 #### Scenario: Profile Vanishing Point workspace stages [filter_vp_profile]
 - **WHEN** an opt-in profile exercises a deep plane family, plane interaction and live retouch, and displays a dirty preview update
 - **THEN** the profile SHALL report distinct durations for grid lookup and preparation, grid drawing, plane and retouch input, and worker preview merge, with the merge outcome and image-buffer sizes
+
+#### Scenario: Count only presented Vanishing Point frames [filter_vp_profile_publish]
+- **WHEN** Vanishing Point profiles the presentation of full frames and merged dirty patches
+- **THEN** the presentation scope SHALL run only after the snapshot is accepted and SHALL cover both paths
 
 #### Scenario: Cancellation is submitted during a synchronous workspace stage [filter_workspace_queued_cancel]
 - **WHEN** a scoped measurement queues Cancel during a synchronous Adaptive Wide Angle or Vanishing Point workspace operation

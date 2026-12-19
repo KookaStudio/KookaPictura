@@ -101,8 +101,22 @@ fn puppet_filter_renders_the_unclipped_source() {
         ..Default::default()
     };
     let mut layer = layer;
-    assert!(pictura_codec::append_smart_filter(&mut layer, filter, None).is_ok());
+    let prefix = crate::smart_filter_record(
+        &[pictura_codec::FilterStep {
+            kind: "gaussian-blur".into(),
+            slots: vec![1.0],
+            resources: Vec::new(),
+        }],
+        false,
+    )
+    .expect("encode a Smart Filter prefix");
+    pictura_codec::append_smart_filter(&mut layer, prefix, None).expect("append the prefix");
     let mut doc = Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight);
+    let _cache = crate::layer_source::cache_test_guard();
+    let warm = crate::layer_source::filtered_source(&layer, &doc).expect("warm the prefix cache");
+    assert_eq!((warm.buffer.width, warm.buffer.height), (2, 2));
+
+    pictura_codec::append_smart_filter(&mut layer, filter, None).expect("append Puppet Warp");
     doc.layers = LayerStack::from_layers(vec![layer.clone()]);
 
     let so = layer.smart_object().expect("smart object");

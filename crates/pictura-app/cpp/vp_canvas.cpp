@@ -60,6 +60,20 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
         } else {
             vp_preview_poll();
         }
+        const auto publishFrame = [this](QImage frame) {
+            if (!vp_preview_present()) {
+                VpPreviewMerge::retireImage(std::move(frame));
+                return;
+            }
+            FilterWorkspaceStage profile("vp-preview-publish", 1);
+            VpPreviewMerge::retireImage(std::move(view_));
+            view_ = std::move(frame);
+            previewPending_ = false;
+            previewFailed_ = false;
+            profile.finish();
+            advancePlanes();
+            update();
+        };
         if ((!planesPending_ || nextPlane_ == planeCount_) && previewMerge_.finished()) {
             bool failed = false;
             QImage merged = previewMerge_.take(&failed);
@@ -67,18 +81,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 previewFailed_ = true;
                 if (notice) { notice(tr("Preview unavailable")); }
             } else if (!merged.isNull()) {
-                FilterWorkspaceStage profile("vp-preview-publish");
-                if (vp_preview_present()) {
-                    VpPreviewMerge::retireImage(std::move(view_));
-                    view_ = std::move(merged);
-                    previewPending_ = false;
-                    previewFailed_ = false;
-                    profile.finish();
-                    advancePlanes();
-                    update();
-                } else {
-                    VpPreviewMerge::retireImage(std::move(merged));
-                }
+                publishFrame(std::move(merged));
             }
             mergingRect_ = QRect();
         }
@@ -89,16 +92,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 const QRect area(rect[0], rect[1], rect[2], rect[3]);
                 const QRect full(0, 0, docWidth_, docHeight_);
                 if (area == full) {
-                    if (vp_preview_present()) {
-                        VpPreviewMerge::retireImage(std::move(view_));
-                        view_ = std::move(patch);
-                        previewPending_ = false;
-                        previewFailed_ = false;
-                        advancePlanes();
-                        update();
-                    } else {
-                        VpPreviewMerge::retireImage(std::move(patch));
-                    }
+                    publishFrame(std::move(patch));
                 } else if (!view_.isNull() && previewMerge_.start(view_, patch, area)) {
                     mergingRect_ = area;
                 } else {
