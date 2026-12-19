@@ -365,14 +365,14 @@ pub(in crate::cxxqt_object) fn filter_exact_preview_start(
     h: i32,
     scale: f64,
 ) -> bool {
-    if super::super::native_target_refusal(view.rust()).is_some()
-        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref())
+    if super::super::super::native_target_refusal(view.rust()).is_some()
+        || super::super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref())
             .is_some()
     {
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
-    if !super::super::filter_params_allowed(
+    if !super::super::super::filter_params_allowed(
         &kind.to_string(),
         &params,
         view.rust().session.doc.as_ref(),
