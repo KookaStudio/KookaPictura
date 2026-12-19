@@ -56,6 +56,9 @@ the stage and a relevant count where available. The merge record names the base
 and dirty patch byte counts, the allocated output byte count, and whether the
 copy completed, failed or was cancelled. These counts describe image buffers.
 Peak process RSS requires a separate measurement.
+The preview-presentation probe covers full frames and merged patches after
+their snapshot is accepted for display.
+
 Trace logging occurs after measuring the stage, and runs with tracing disabled
 remain suitable for cancellation timing. Trace timers do not pause, cancel or
 schedule work.
