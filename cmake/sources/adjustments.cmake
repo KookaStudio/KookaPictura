@@ -45,6 +45,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/hdr_conversion_dialog.h
     crates/pictura-app/cpp/hdr_toning_controls.cpp
     crates/pictura-app/cpp/hdr_toning_controls.h
+    crates/pictura-app/cpp/hdr_toning_curve_page.cpp
+    crates/pictura-app/cpp/hdr_toning_curve_page.h
     crates/pictura-app/cpp/hdr_toning_dialog.cpp
     crates/pictura-app/cpp/hdr_toning_dialog.h
     crates/pictura-app/cpp/hue_saturation_dialog.cpp

@@ -35,7 +35,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate); smart-object open and the other vendor containers remain (#1466, #399) |
 | Panels | 19 of 22 populated; Gradients, Patterns and Styles are placeholders |
 | Automation | The control server, Rust command catalogue, Actions engine, command bus and Batch ship; droplets, scripting and plug-ins are open |
-| HDR tone mapping | Shipped — all four conversion methods; the Local Adaptation Toning Curve/Corner is open |
+| HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
 | Preset manager, Blend-If UI | Open |
 
 ## Files, formats and metadata
@@ -358,7 +358,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       and 32-bit floating-point output (#558)
 - [ ] Merge native-depth exposure sources and persist the HDR preview white
       point across PSD/PSB/TIFF reopen (#1793)
-- [ ] The Local Adaptation Toning Curve and Corner option (#1794; follow-up to #557)
+- [x] The Local Adaptation Toning Curve and Corner option (#1794; follow-up to #557)
 - [x] The Auto Color Correction Options dialog (#559)
 - [x] Levels eyedroppers and the Alt-drag clipping preview for RGB and Grayscale (#560)
 - [x] The Curves secondary UI: on-image, pencil and smooth, sliders and

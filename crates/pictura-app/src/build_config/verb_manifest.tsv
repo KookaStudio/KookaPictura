@@ -521,6 +521,7 @@ free	gradient_noise_stops	gradient_noise_stops	api/filters_bridge.h	pictura_app/
 free	gradient_preset_map_stops	gradient_preset_map_stops	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust/gradient_map.cxxqt.h
 free	gradient_smoothed_stops	gradient_smoothed_stops	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust/gradient_map.cxxqt.h
 free	hdr_toning_apply	hdr_toning_apply	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
+free	hdr_toning_histogram	hdr_toning_histogram	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	hdr_toning_preview	hdr_toning_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	histogram_set_delay_for_test	histogram_set_delay_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	histogram_start	histogram_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h

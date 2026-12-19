@@ -4,6 +4,7 @@
 #include "dialogs.h"
 #include "frame.h"
 #include "hdr_toning_controls.h"
+#include "hdr_toning_curve_page.h"
 #include "load_layers_dialog.h"
 #include "panels/curve_widget.h"
 
@@ -72,11 +73,9 @@ protected:
 private:
     void updatePreview();
     void displayPreview();
-    void showSelectedPoint();
     QWidget* makeCurvePage();
     QWidget* makeSourcesStrip();
     void updateSourceInclusion();
-    std::vector<double> toneLut() const;
     void rebuild();
     void exchange(bool saving, bool curve);
 
@@ -104,10 +103,7 @@ private:
     QCheckBox* smooth_;
     QComboBox* method_;
     QComboBox* zoom_;
-    CurveWidget* curve_;
-    QDoubleSpinBox* curveInput_;
-    QDoubleSpinBox* curveOutput_;
-    QCheckBox* corner_;
+    HdrToningCurvePage* curve_;
     double legacyCurve_ = 0.0;
     std::vector<double> toneValues() const;
 };
@@ -305,86 +301,12 @@ void MergePreview::updateSourceInclusion()
 
 QWidget* MergePreview::makeCurvePage()
 {
-    auto* page = new QWidget;
-    auto* layout = new QVBoxLayout(page);
-    curve_ = new CurveWidget(page);
-    curve_->setObjectName(QStringLiteral("hdrMergeToneCurve"));
-    curve_->setShowRamps(true);
-    curve_->setToolTip(tr("Input luminance histogram. Highlights above white share the last bin."));
-    layout->addWidget(curve_);
-    auto* fields = new QFormLayout;
-    auto* buttons = new QHBoxLayout;
-    const auto makePercent = [page, fields](const QString& label, const QString& name) {
-        auto* field = new QDoubleSpinBox(page);
-        field->setObjectName(name);
-        field->setRange(0.0, 100.0);
-        field->setSingleStep(100.0 / 255.0);
-        field->setSuffix(QStringLiteral(" %"));
-        fields->addRow(label, field);
-        return field;
-    };
-    curveInput_ = makePercent(tr("Input"), QStringLiteral("hdrMergeCurveInput"));
-    curveOutput_ = makePercent(tr("Output"), QStringLiteral("hdrMergeCurveOutput"));
-    layout->addLayout(fields);
-    corner_ = new QCheckBox(tr("Corner"), page);
-    corner_->setObjectName(QStringLiteral("hdrMergeCurveCorner"));
-    corner_->setToolTip(tr("Connect points with straight segments"));
-    auto* reset = new QPushButton(tr("Reset"), page);
-    reset->setObjectName(QStringLiteral("hdrMergeCurveReset"));
-    buttons->addWidget(corner_);
-    buttons->addStretch();
-    buttons->addWidget(reset);
-    layout->addLayout(buttons);
-
-    const auto move = [this] {
-        curve_->moveSelected(qRound(curveInput_->value() * 2.55),
-                             qRound(curveOutput_->value() * 2.55));
-    };
-    connect(curveInput_, &QDoubleSpinBox::editingFinished, this, move);
-    connect(curveOutput_, &QDoubleSpinBox::editingFinished, this, move);
-    connect(curve_, &CurveWidget::selectionChanged, this, &MergePreview::showSelectedPoint);
-    connect(curve_, &CurveWidget::curveChanged, this, [this] {
-        showSelectedPoint();
-        updatePreview();
-    });
-    connect(corner_, &QCheckBox::toggled, this, [this](bool corner) {
-        curve_->setLinearInterpolation(corner);
-        updatePreview();
-    });
-    connect(reset, &QPushButton::clicked, this, [this] {
-        legacyCurve_ = 0.0;
-        const QSignalBlocker block(corner_);
-        corner_->setChecked(false);
-        curve_->setLinearInterpolation(false);
-        curve_->resetCurve();
-        showSelectedPoint();
-        updatePreview();
-    });
-    showSelectedPoint();
-    return page;
-}
-
-void MergePreview::showSelectedPoint()
-{
-    const int index = curve_->selected();
-    const auto points = curve_->points();
-    curveInput_->setEnabled(index > 0 && index + 1 < points.size());
-    curveOutput_->setEnabled(index >= 0);
-    const QPointF point = index >= 0 ? points.at(index) : QPointF{};
-    const QSignalBlocker blockInput(curveInput_);
-    const QSignalBlocker blockOutput(curveOutput_);
-    curveInput_->setValue(point.x() * 100.0);
-    curveOutput_->setValue(point.y() * 100.0);
-}
-
-std::vector<double> MergePreview::toneLut() const
-{
-    const auto points = curve_->points();
-    if (std::all_of(points.begin(), points.end(), [](QPointF p) { return p.x() == p.y(); })) {
-        return {};
-    }
-    const auto& samples = curve_->normalizedSamples();
-    return std::vector<double>(samples, samples + 256);
+    curve_ = new HdrToningCurvePage(QStringLiteral("hdrMerge"));
+    curve_->curve()->setShowRamps(true);
+    curve_->curve()->setToolTip(tr("Input luminance histogram. Highlights above white share the last bin."));
+    connect(curve_, &HdrToningCurvePage::edited, this, &MergePreview::updatePreview);
+    connect(curve_, &HdrToningCurvePage::resetClicked, this, [this] { legacyCurve_ = 0.0; });
+    return curve_;
 }
 
 std::vector<double> MergePreview::toneValues() const
@@ -431,11 +353,11 @@ void MergePreview::updatePreview()
     previewImage_ = QImage();
     if (merged_ && hdr_result_error(**merged_).isEmpty()) {
         const auto values = toneValues();
-        const auto lut = toneLut();
+        const auto lut = curve_->samples();
         previewImage_ = hdr_result_preview(bracket_, **merged_, asSlice(values), asSlice(lut),
                                            brightness_->value(), {bins.data(), bins.size()});
     }
-    curve_->setBins(bins);
+    curve_->curve()->setBins(bins);
     displayPreview();
 }
 
@@ -479,7 +401,7 @@ bool MergePreview::install(PictureView& view)
 {
     if (!accept_->isEnabled() || !merged_) { return false; }
     const auto values = toneValues();
-    const auto lut = toneLut();
+    const auto lut = curve_->samples();
     auto toned = hdr_result_tone(bracket_, **merged_, asSlice(values), asSlice(lut));
     return hdr_result_install(view, bracket_, std::move(toned));
 }
@@ -524,7 +446,11 @@ void MergePreview::exchange(bool saving, bool curve)
                 points.append(QJsonArray{point.x(), point.y()});
             }
             data.insert(QStringLiteral("tonePoints"), points);
-            data.insert(QStringLiteral("toneCorner"), corner_->isChecked());
+            QJsonArray corners;
+            for (const bool corner : curve_->corners()) {
+                corners.append(corner);
+            }
+            data.insert(QStringLiteral("toneCorners"), corners);
         }
         QSaveFile file(path);
         const QByteArray encoded = QJsonDocument(data).toJson();
@@ -577,13 +503,23 @@ void MergePreview::exchange(bool saving, bool curve)
             return;
         }
         QVector<QPointF> points{QPointF(0, 0), QPointF(1, 1)};
-        bool corner = false;
+        QVector<bool> corners;
         if (data.contains(QStringLiteral("tonePoints"))) {
             const auto saved = data.value(QStringLiteral("tonePoints")).toArray();
+            // Older presets carry one whole-curve `toneCorner`; it is the
+            // same curve as every interior point being a corner.
             const auto savedCorner = data.value(QStringLiteral("toneCorner"));
-            if (saved.size() < 2 || saved.size() > CurveWidget::kMaxPoints || !savedCorner.isBool()) {
+            const auto savedCorners = data.value(QStringLiteral("toneCorners")).toArray();
+            const bool perPoint = data.contains(QStringLiteral("toneCorners"));
+            if (saved.size() < 2 || saved.size() > CurveWidget::kMaxPoints
+                || (perPoint ? savedCorners.size() != saved.size() : !savedCorner.isBool())
+                || std::any_of(savedCorners.begin(), savedCorners.end(),
+                               [](const QJsonValue& v) { return !v.isBool(); })) {
                 reject();
                 return;
+            }
+            for (qsizetype i = 0; i < saved.size(); ++i) {
+                corners.append(perPoint ? savedCorners.at(i).toBool() : savedCorner.toBool());
             }
             points.clear();
             for (const QJsonValue entry : saved) {
@@ -604,7 +540,6 @@ void MergePreview::exchange(bool saving, bool curve)
                 reject();
                 return;
             }
-            corner = savedCorner.toBool();
         }
         const auto tone = data.value(QStringLiteral("tone")).toArray();
         if (data.contains(QStringLiteral("tone")) && tone.size() != 12) {
@@ -620,8 +555,6 @@ void MergePreview::exchange(bool saving, bool curve)
         depth_->setCurrentIndex(index);
         const QSignalBlocker blockSmooth(smooth_);
         const QSignalBlocker blockMethod(method_);
-        const QSignalBlocker blockCorner(corner_);
-        const QSignalBlocker blockCurve(curve_);
         legacyCurve_ = 0.0;
         if (tone.size() == 12) {
             HdrToningControls::Values values;
@@ -639,10 +572,7 @@ void MergePreview::exchange(bool saving, bool curve)
             legacyCurve_ = std::clamp(tone[10].toDouble(), -1.0, 1.0);
             method_->setCurrentIndex(std::clamp(tone[11].toInt(), 0, method_->count() - 1));
         }
-        corner_->setChecked(corner);
-        curve_->setLinearInterpolation(corner);
-        curve_->setPoints(points);
-        showSelectedPoint();
+        curve_->setCurve(points, corners);
         rebuild();
     }
 }

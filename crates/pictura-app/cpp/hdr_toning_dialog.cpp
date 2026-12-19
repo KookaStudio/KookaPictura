@@ -4,6 +4,7 @@
 
 #include "dialogs.h"
 #include "hdr_toning_controls.h"
+#include "hdr_toning_curve_page.h"
 
 #include "api/filters_bridge.h"
 
@@ -12,11 +13,13 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
 
 #include <iterator>
+#include <vector>
 
 namespace pictura {
 
@@ -125,6 +128,18 @@ HdrToningDialog::HdrToningDialog(PictureView* view, const QRect& visible, QWidge
     controls_->setValues(presetValues(kPresets[0]));
     connect(controls_, &HdrToningControls::edited, this, &HdrToningDialog::edited);
     left->addWidget(controls_);
+
+    auto* toning = new QGroupBox(QCoreApplication::translate("PicturaUi", "Toning Curve and Histogram"));
+    auto* toningLayout = new QVBoxLayout(toning);
+    curve_ = new HdrToningCurvePage(QStringLiteral("hdr"), toning);
+    toningLayout->addWidget(curve_);
+    // Read before the first preview, so the histogram is the original image's.
+    if (view_ && view_->has_document()) {
+        const auto histogram = hdr_toning_histogram(*view_);
+        curve_->setHistogram(std::vector<double>(histogram.begin(), histogram.end()));
+    }
+    connect(curve_, &HdrToningCurvePage::edited, this, &HdrToningDialog::edited);
+    left->addWidget(toning);
     left->addStretch();
     outer->addLayout(left, 1);
 
@@ -178,6 +193,7 @@ void HdrToningDialog::loadPreset(int index)
     }
     loading_ = true;
     controls_->setValues(presetValues(kPresets[index]));
+    curve_->reset();
     loading_ = false;
     if (preview_->isChecked()) {
         preview();
@@ -204,11 +220,12 @@ void HdrToningDialog::preview()
         return;
     }
     const auto values = controls_->values();
+    const auto curve = curve_->samples();
     const bool ok =
         hdr_toning_preview(*view_, values.radius, values.strength, values.gamma, values.exposure,
                            values.detail, values.shadow, values.highlight, values.vibrance,
-                           values.saturation, visible_.x(), visible_.y(), visible_.width(),
-                           visible_.height());
+                           values.saturation, {curve.data(), curve.size()}, visible_.x(),
+                           visible_.y(), visible_.width(), visible_.height());
     previewing_ = ok || previewing_;
 }
 
@@ -224,10 +241,12 @@ void HdrToningDialog::accept()
 {
     settle_->stop();
     const auto values = controls_->values();
+    const auto curve = curve_->samples();
     if (hasActiveOrigin()
         && hdr_toning_apply(*view_, values.radius, values.strength, values.gamma, values.exposure,
                             values.detail, values.shadow, values.highlight, values.vibrance,
-                            values.saturation, QStringLiteral("HDR Toning"))) {
+                            values.saturation, {curve.data(), curve.size()},
+                            QStringLiteral("HDR Toning"))) {
         previewing_ = false;
         QDialog::accept();
         return;

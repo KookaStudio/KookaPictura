@@ -5,6 +5,7 @@
 #include <QtCore/QRectF>
 #include <QtCore/QStringList>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QtMath>
 #include <QtGui/QColor>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QLinearGradient>
@@ -12,9 +13,11 @@
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 #include <QtGui/QPaintEvent>
+#include <QtGui/QPolygonF>
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace pictura {
 namespace {
@@ -142,6 +145,28 @@ void linearInterpolate(const QVector<QPointF>& pts, float out[256])
     }
 }
 
+// The spline run separately between corner points, so each corner is a cusp.
+void cornerInterpolate(const QVector<QPointF>& pts, const QVector<bool>& corners, float out[256])
+{
+    splineInterpolate(pts, out);
+    int start = 0;
+    for (int i = 1; i < pts.size(); ++i) {
+        if (i < pts.size() - 1 && !corners[i]) {
+            continue;
+        }
+        if (start > 0 || i < pts.size() - 1) {
+            float run[256];
+            splineInterpolate(pts.mid(start, i - start + 1), run);
+            const int from = qCeil(pts[start].x() * 255.0);
+            const int to = qFloor(pts[i].x() * 255.0);
+            for (int x = qMax(0, from); x <= qMin(255, to); ++x) {
+                out[x] = run[x];
+            }
+        }
+        start = i;
+    }
+}
+
 constexpr qreal kRamp = 10.0;
 constexpr qreal kGap = 4.0;
 
@@ -180,6 +205,7 @@ QSize CurveWidget::sizeHint() const
 void CurveWidget::resetCurve()
 {
     points_ = {QPointF(0.0, 0.0), QPointF(1.0, 1.0)};
+    corners_.clear();
     selected_ = -1;
     interpolate();
     update();
@@ -187,7 +213,13 @@ void CurveWidget::resetCurve()
 
 void CurveWidget::setPoints(const QVector<QPointF>& pts)
 {
+    setPoints(pts, {});
+}
+
+void CurveWidget::setPoints(const QVector<QPointF>& pts, const QVector<bool>& corners)
+{
     points_ = pts;
+    corners_ = corners;
     selected_ = -1;
     interpolate();
     update();
@@ -232,6 +264,24 @@ void CurveWidget::setPointsText(const QString& text)
     auto points = pointsFromText(text);
     pencil_ = points.size() == 256;
     setPoints(points.isEmpty() ? QVector<QPointF>{{0, 0}, {1, 1}} : points);
+}
+
+void CurveWidget::setSelectedCorner(bool corner)
+{
+    if (selected_ <= 0 || selected_ >= points_.size() - 1 || hasDenseCurve()
+        || isCorner(selected_) == corner) {
+        return;
+    }
+    corners_[selected_] = corner;
+    interpolate();
+    update();
+    emit curveChanged();
+}
+
+void CurveWidget::setEvTicks(int intervals)
+{
+    evTicks_ = qMax(0, intervals);
+    update();
 }
 
 void CurveWidget::setGraphOptions(bool detailed, bool guides, bool reversed)
@@ -280,6 +330,7 @@ void CurveWidget::drawPencilTo(QPointF position)
 {
     if (!hasDenseCurve()) {
         points_.clear();
+        corners_.clear();
         for (int i = 0; i < 256; ++i) {
             points_.append({i / 255.0, outputAt(i) / 255.0});
         }
@@ -335,6 +386,7 @@ bool CurveWidget::selectTone(int input)
             return false;
         }
         points_.insert(index, QPointF(input / 255.0, outputAt(input) / 255.0));
+        corners_.insert(qMin(index, int(corners_.size())), false);
         interpolate();
         emit curveChanged();
     }
@@ -367,13 +419,32 @@ void CurveWidget::buildLut(uint8_t lut[256]) const
 
 void CurveWidget::interpolate()
 {
-    std::sort(points_.begin(), points_.end(), byInput);
+    // Sort the flags with their points, so a drag past a neighbour keeps each
+    // flag on its own point.
+    corners_.resize(points_.size(), false);
+    QVector<int> order(points_.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(),
+                     [this](int a, int b) { return byInput(points_[a], points_[b]); });
+    QVector<QPointF> points;
+    QVector<bool> corners;
+    for (int i : order) {
+        points.append(points_[i]);
+        corners.append(corners_[i]);
+    }
+    points_ = points;
+    corners_ = corners;
+    if (!corners_.isEmpty()) {
+        corners_.first() = corners_.last() = false;
+    }
     if (hasDenseCurve()) {
         for (int x = 0; x < 256; ++x) {
             curve_[x] = float(points_[x].y());
         }
     } else if (linear_) {
         linearInterpolate(points_, curve_);
+    } else if (corners_.contains(true)) {
+        cornerInterpolate(points_, corners_, curve_);
     } else {
         splineInterpolate(points_, curve_);
     }
@@ -402,6 +473,9 @@ void CurveWidget::removeAt(int index)
         return;
     }
     points_.removeAt(index);
+    if (index < corners_.size()) {
+        corners_.removeAt(index);
+    }
     selected_ = -1;
     interpolate();
     update();
@@ -429,8 +503,10 @@ bool CurveWidget::absorbUnder(QPointF cursor)
     for (;;) {
         if (overlapped(dragging_ - 1)) {
             points_.removeAt(--dragging_);
+            corners_.removeAt(dragging_);
         } else if (overlapped(dragging_ + 1)) {
             points_.removeAt(dragging_ + 1);
+            corners_.removeAt(dragging_ + 1);
         } else {
             break;
         }
@@ -573,13 +649,26 @@ void CurveWidget::paintEvent(QPaintEvent*)
     }
     drawCurve(curve_, Theme::tokenColor(QStringLiteral("content-body")), 1.6);
 
-    // Hollow squares; the selected one filled.
+    // Hollow squares, corners as diamonds; the selected one filled.
     for (int i = 0; !pencil_ && i < points_.size(); ++i) {
         const QPointF c = toWidget(points_[i]);
         const qreal half = i == selected_ ? 4.0 : 3.0;
         p.setPen(QPen(Theme::tokenColor(QStringLiteral("content-body")), 1));
         p.setBrush(i == selected_ ? Theme::tokenColor(QStringLiteral("content-body")) : Theme::tokenColor(QStringLiteral("surface-input")));
-        p.drawRect(QRectF(c.x() - half, c.y() - half, 2 * half, 2 * half));
+        if (isCorner(i)) {
+            const qreal d = half + 1.0;
+            p.drawPolygon(QPolygonF{c + QPointF(0, -d), c + QPointF(d, 0), c + QPointF(0, d), c + QPointF(-d, 0)});
+        } else {
+            p.drawRect(QRectF(c.x() - half, c.y() - half, 2 * half, 2 * half));
+        }
+    }
+
+    if (evTicks_ > 0) {
+        p.setPen(QPen(QColor(220, 40, 40), 1));
+        for (int i = 0; i <= evTicks_; ++i) {
+            const qreal x = r.left() + i * r.width() / evTicks_;
+            p.drawLine(QPointF(x, r.bottom()), QPointF(x, r.bottom() - 6.0));
+        }
     }
 
     p.setRenderHint(QPainter::Antialiasing, false);
@@ -636,6 +725,8 @@ void CurveWidget::mousePressEvent(QMouseEvent* event)
         return;
     }
     points_.append(pos);
+    corners_.resize(points_.size() - 1, false);
+    corners_.append(false);
     interpolate();
     dragging_ = int(points_.indexOf(pos));
     select(dragging_);

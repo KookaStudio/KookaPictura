@@ -3,6 +3,10 @@
 //! The 8-bit HDR Toning filter and the f32 HDR Conversion path use the same
 //! nine Local Adaptation controls. Keeping the type and its ranges here stops
 //! the two surfaces from drifting.
+//!
+//! The Toning Curve remaps luminance on the image's log-luminance (EV) axis
+//! before the tone map. CS6's operator is closed; the axis bounds and the
+//! remap below are an approximation (`docs/04-image-ops/adjustments/hdr-toning.md`).
 
 /// Local Adaptation controls, in dialog order. `Default` is the `Default`
 /// preset the HDR Toning dialog opens with.
@@ -17,7 +21,13 @@ pub struct HdrToningParams {
     pub highlight: f64,
     pub vibrance: f64,
     pub saturation: f64,
+    /// The Toning Curve's 256 output samples over the normalised EV axis;
+    /// `None` is the identity.
+    pub curve: Option<ToningCurve>,
 }
+
+/// Toning Curve samples: output `0..=1` at input `i / 255` of the EV axis.
+pub type ToningCurve = [f32; 256];
 
 impl Default for HdrToningParams {
     fn default() -> Self {
@@ -31,6 +41,7 @@ impl Default for HdrToningParams {
             highlight: 0.0,
             vibrance: 0.0,
             saturation: 20.0,
+            curve: None,
         }
     }
 }
@@ -58,5 +69,155 @@ pub fn validate_hdr_toning_params(p: &HdrToningParams) -> Result<(), String> {
             return Err(format!("hdr toning {name} {value} must be in {lo}..={hi}"));
         }
     }
+    if let Some(curve) = &p.curve {
+        if let Some(bad) = curve.iter().find(|v| !in_range(f64::from(**v), 0.0, 1.0)) {
+            return Err(format!("hdr toning curve sample {bad} must be in 0..=1"));
+        }
+    }
     Ok(())
+}
+
+// `ponytail:` black pixels clamp here, so one near-black pixel still widens
+// the axis down to -12 EV; CS6's axis bounds are unknown.
+const FLOOR_EV: f64 = -12.0;
+
+fn ev(lum: f64) -> f64 {
+    lum.max(FLOOR_EV.exp2()).log2()
+}
+
+/// The Toning Curve's horizontal axis: whole EVs from the darkest to the
+/// brightest luminance, at least one EV wide.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ToningAxis {
+    pub min_ev: f64,
+    pub max_ev: f64,
+}
+
+impl ToningAxis {
+    /// The axis over `lums`; non-finite values are skipped.
+    pub fn of(lums: &[f64]) -> Self {
+        let (lo, hi) = lums
+            .iter()
+            .filter(|l| l.is_finite())
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &l| {
+                (lo.min(ev(l)), hi.max(ev(l)))
+            });
+        if lo > hi {
+            return Self {
+                min_ev: FLOOR_EV,
+                max_ev: 0.0,
+            };
+        }
+        let min_ev = lo.floor();
+        Self {
+            min_ev,
+            max_ev: hi.ceil().max(min_ev + 1.0),
+        }
+    }
+
+    fn span(&self) -> f64 {
+        self.max_ev - self.min_ev
+    }
+
+    /// Where `lum` sits on the axis, `0..=1`.
+    pub fn position(&self, lum: f64) -> f64 {
+        ((ev(lum) - self.min_ev) / self.span()).clamp(0.0, 1.0)
+    }
+}
+
+/// The luminance histogram the curve editor draws: 256 bins over `axis`.
+pub fn toning_histogram(lums: &[f64]) -> (ToningAxis, [u32; 256]) {
+    let axis = ToningAxis::of(lums);
+    let mut bins = [0u32; 256];
+    for &l in lums.iter().filter(|l| l.is_finite()) {
+        bins[(axis.position(l) * 255.0).round() as usize] += 1;
+    }
+    (axis, bins)
+}
+
+/// The factor that moves luminance `lum` to where `curve` maps it on `axis`.
+pub fn toning_gain(curve: &ToningCurve, axis: ToningAxis, lum: f64) -> f64 {
+    let at = axis.position(lum) * 255.0;
+    let i = (at as usize).min(254);
+    let t = f64::from(curve[i]) + (f64::from(curve[i + 1]) - f64::from(curve[i])) * (at - i as f64);
+    (axis.min_ev + t * axis.span()).exp2() / lum.max(FLOOR_EV.exp2())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn identity() -> ToningCurve {
+        std::array::from_fn(|i| i as f32 / 255.0)
+    }
+
+    #[test]
+    fn toning_axis_spans_whole_evs() {
+        let axis = ToningAxis::of(&[0.3, 5.0]);
+        assert_eq!((axis.min_ev, axis.max_ev), (-2.0, 3.0));
+        let one = ToningAxis::of(&[1.0]);
+        assert_eq!(one.max_ev - one.min_ev, 1.0);
+        assert_eq!(ToningAxis::of(&[0.0, 0.5]).min_ev, -12.0);
+    }
+
+    #[test]
+    fn identity_curve_keeps_luminance() {
+        let axis = ToningAxis::of(&[0.01, 40.0]);
+        for k in 0..58 {
+            let lum = 0.01 * 1.15f64.powi(k);
+            let gain = toning_gain(&identity(), axis, lum);
+            assert!((gain - 1.0).abs() < 1e-5, "gain {gain} at {lum}");
+        }
+    }
+
+    #[test]
+    fn toning_curve_remaps_on_the_ev_axis() {
+        let axis = ToningAxis::of(&[0.25, 4.0]);
+        assert_eq!((axis.min_ev, axis.max_ev), (-2.0, 2.0));
+        let raised: ToningCurve = std::array::from_fn(|i| {
+            let t = i as f32 / 255.0;
+            t + 0.25 * (std::f32::consts::PI * t).sin()
+        });
+        assert!((toning_gain(&raised, axis, 0.25) - 1.0).abs() < 1e-9);
+        assert!((toning_gain(&raised, axis, 4.0) - 1.0).abs() < 1e-6);
+        let middle = 1.0;
+        let target_t = (raised[127] as f64 + raised[128] as f64) / 2.0;
+        let gain = toning_gain(&raised, axis, middle);
+        let expected = (-2.0 + target_t * 4.0).exp2();
+        assert!((middle * gain - expected).abs() < 1e-2, "{}", middle * gain);
+        assert!(gain > 1.5);
+    }
+
+    #[test]
+    fn toning_histogram_bins_every_sample() {
+        let lums: Vec<f64> = (0..100).map(|i| 0.01 * 1.08f64.powi(i)).collect();
+        let (axis, bins) = toning_histogram(&lums);
+        assert_eq!(bins.iter().sum::<u32>(), 100);
+        assert_eq!(
+            (axis.position(lums[0]) * 255.0).round() as usize,
+            bins.iter().position(|&b| b > 0).unwrap()
+        );
+        let last = bins.iter().rposition(|&b| b > 0).unwrap();
+        assert_eq!((axis.position(lums[99]) * 255.0).round() as usize, last);
+        // Whole-EV bounds put the extremes inside the axis.
+        assert!(axis.min_ev <= ev(lums[0]) && axis.max_ev >= ev(lums[99]));
+    }
+
+    #[test]
+    fn bad_toning_curve_is_refused() {
+        for bad in [-0.1, 1.5, f32::NAN] {
+            let mut curve = identity();
+            curve[100] = bad;
+            let params = HdrToningParams {
+                curve: Some(curve),
+                ..Default::default()
+            };
+            assert!(validate_hdr_toning_params(&params).is_err(), "{bad}");
+        }
+        let ok = HdrToningParams {
+            curve: Some(identity()),
+            ..Default::default()
+        };
+        assert!(validate_hdr_toning_params(&ok).is_ok());
+    }
 }

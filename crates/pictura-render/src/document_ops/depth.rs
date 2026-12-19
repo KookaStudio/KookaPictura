@@ -14,8 +14,8 @@
 
 use pictura_adjust::{tone_map, ExposureGamma, HdrToneMap};
 use pictura_core::{
-    BitDepth, Channel, ColorMode, Document, LayerStack, PixelBuffer, PsdRect, Samples,
-    SourceChannels, SourcePlanes,
+    toning_histogram, BitDepth, Channel, ColorMode, Document, LayerStack, PixelBuffer, PsdRect,
+    Samples, SourceChannels, SourcePlanes, ToningAxis,
 };
 use pictura_ops::OpsError;
 
@@ -207,6 +207,44 @@ pub fn convert_depth_exposure_gamma(
     params: ExposureGamma,
 ) -> Result<(), OpsError> {
     convert_depth(doc, out, HdrToneMap::ExposureGamma(params))
+}
+
+/// The Toning Curve histogram of what Local Adaptation reads: the 32-bit
+/// source an HDR Conversion tone-maps, otherwise the opaque pixels of the
+/// 8-bit composite (HDR Toning runs on a flat document).
+pub fn hdr_toning_histogram(doc: &Document) -> (ToningAxis, [u32; 256]) {
+    let plane = doc.width as usize * doc.height as usize;
+    let luma = |r: f64, g: f64, b: f64| 0.299 * r + 0.587 * g + 0.114 * b;
+    let channels = doc.mode.color_channels() as usize;
+    if doc.source.depth() == Some(BitDepth::ThirtyTwo)
+        && doc.source.mode().is_none()
+        && matches!(doc.mode, ColorMode::Rgb | ColorMode::Grayscale)
+    {
+        if let Ok(s) = source_samples(doc, plane * channels) {
+            let at = |c: usize, i: usize| f64::from(s[c * plane + i]);
+            let lums: Vec<f64> = (0..plane)
+                .map(|i| match channels {
+                    1 => at(0, i),
+                    _ => luma(at(0, i), at(1, i), at(2, i)),
+                })
+                .collect();
+            return toning_histogram(&lums);
+        }
+    }
+    let rgba = crate::composite_rgba(doc);
+    let n = rgba.pixel_count();
+    let d = &rgba.data;
+    let lums: Vec<f64> = (0..n)
+        .filter(|&i| rgba.channels < 4 || d[3 * n + i] != 0)
+        .map(|i| {
+            luma(
+                f64::from(d[i]),
+                f64::from(d[n + i]),
+                f64::from(d[2 * n + i]),
+            ) / 255.0
+        })
+        .collect();
+    toning_histogram(&lums)
 }
 
 /// The current source samples as `f32`.

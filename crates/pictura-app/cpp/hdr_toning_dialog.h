@@ -11,11 +11,14 @@ class QTimer;
 namespace pictura {
 
 class HdrToningControls;
+class HdrToningCurvePage;
 class PictureView;
 
 // Image > Adjustments > HDR Toning (Local Adaptation). A preset combo loads the
-// 17 CS6 presets into the shared nine-control widget; any edit drops it back to
-// Custom. The Preview checkbox shows the result on the canvas while the dialog
+// 17 CS6 presets into the shared nine-control widget and resets the Toning
+// Curve (`ponytail:` CS6's preset curves are unknown, so every preset carries
+// the identity); any edit, curve included, drops it back to Custom. The
+// Preview checkbox shows the result on the canvas while the dialog
 // is open, OK applies one "HDR Toning" state, Cancel restores the layer exactly.
 class HdrToningDialog : public QDialog {
     Q_OBJECT
@@ -52,6 +55,7 @@ private:
 
     QComboBox* preset_ = nullptr;
     HdrToningControls* controls_ = nullptr;
+    HdrToningCurvePage* curve_ = nullptr;
     QCheckBox* preview_ = nullptr;
 };
 

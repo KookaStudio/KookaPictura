@@ -71,13 +71,15 @@ Toning dialog's `Default` preset values. It SHALL show the Exposure (EV) and
 Gamma fields only for Exposure and Gamma, show no parameter fields for the two
 automatic methods, and show the nine Local Adaptation numeric controls (Edge Glow
 Radius, Strength, Tone and Detail Gamma, Exposure, Detail, Shadow, Highlight,
-Vibrance, Saturation) for Local Adaptation. The Toning Curve/Corner control is
-a recorded ceiling in this change. On an 8- or 16-bit document the same commands
+Vibrance, Saturation) and the Toning Curve page (`color/hdr-toning`) for Local
+Adaptation; the page's histogram SHALL be the document's 32-bit luminance and
+an edited curve SHALL be passed to the conversion bridge. On an 8- or 16-bit
+document the same commands
 SHALL convert without the dialog, as `ui/image-mode-menu` specifies.
 
 The application SHALL call the conversion engine through a dedicated
-free-function bridge that carries the requested bits, the method, and its
-parameters. The existing `convert_depth(bits, exposure_ev, gamma)` invokable
+free-function bridge that carries the requested bits, the method, its
+parameters, and the Toning Curve samples (empty for none). The existing `convert_depth(bits, exposure_ev, gamma)` invokable
 SHALL remain an Exposure & Gamma convenience wrapper for existing callers. The
 bridge SHALL recomposite and record one history state labelled `HDR Conversion`
 when the conversion returns true, and SHALL return false without mutating the
@@ -117,6 +119,19 @@ document when it does not.
   out-of-range parameter)
 - **THEN** no history state is recorded and the document is unchanged
 
+#### Scenario: The Local Adaptation page shows the Toning Curve [conversion_curve_page]
+
+- **WHEN** the HDR Conversion dialog opens on a 32-bit document and its curve
+  is edited
+- **THEN** the Local Adaptation page shows the curve over the document's EV
+  histogram and the dialog's result carries the edited curve samples
+
+#### Scenario: The conversion applies the Toning Curve [conversion_curve_applies]
+
+- **WHEN** a 32-bit document is converted with Local Adaptation once with a
+  midpoint-raising curve and once without
+- **THEN** both conversions succeed and the curved result is brighter
+
 ### Requirement: 32-bit to 16/8 HDR Conversion tone-map methods
 
 `pictura_render` SHALL expose
@@ -146,11 +161,9 @@ pre-edit pixels.
   white maps to white without hard-clipping the midtones; no parameters.
 - **Local Adaptation** — accept edge-glow radius, strength, gamma, exposure,
   detail, shadow, highlight, vibrance, and saturation with the same ranges as
-  `pictura_filters::hdr_toning::HdrToningParams`. It SHALL tone-map the f32
-  luminance without a pre-clamp to `1.0` and preserve the alpha plane. The
-  documented Toning Curve and Corner option are **not** part of this change;
-  they are a recorded ceiling, and the nine numeric controls are the supported
-  Local Adaptation surface.
+  `pictura_filters::hdr_toning::HdrToningParams`, including its optional
+  Toning Curve (`color/hdr-toning`). It SHALL tone-map the f32 luminance
+  without a pre-clamp to `1.0` and preserve the alpha plane.
 
 The call SHALL return an error without mutating `doc` for an out-of-range
 parameter, a non-finite value, or a method the document gate refuses. On

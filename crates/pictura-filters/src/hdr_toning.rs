@@ -12,6 +12,9 @@
 //! Only the base's luminance is read, so one luminance plane is blurred, by
 //! `pictura_core::blur::approx_gaussian` (three box passes): its cost does not
 //! grow with the radius, where photorust leans on a GPU blur to stay usable.
+//!
+//! A Toning Curve, when present, rescales each opaque pixel by its EV-axis
+//! gain (`pictura_core::toning_gain`) before the tone map.
 
 use pictura_core::PixelBuffer;
 
@@ -28,6 +31,9 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
     let n = validate(buf)?;
     validate_params(p)?;
     let channels = buf.channels as usize;
+    if let Some(curve) = &p.curve {
+        apply_toning_curve(buf, n, curve);
+    }
 
     // photorust's blur treats its radius as the Gaussian sigma, so the preset
     // radii transfer unchanged.
@@ -196,6 +202,33 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
     Ok(())
 }
 
+/// Scale every opaque pixel by its Toning Curve gain, in place.
+/// `ponytail:` 8-bit planes have no headroom, so a gain that lifts a channel
+/// past white clips there before the tone map.
+fn apply_toning_curve(buf: &mut PixelBuffer, n: usize, curve: &pictura_core::ToningCurve) {
+    let channels = buf.channels as usize;
+    let opaque = |data: &[u8], i: usize| channels < 4 || data[3 * n + i] != 0;
+    let luma = |data: &[u8], i: usize| {
+        (0.299 * data[i] as f64 + 0.587 * data[n + i] as f64 + 0.114 * data[2 * n + i] as f64)
+            / 255.0
+    };
+    let lums: Vec<f64> = (0..n)
+        .filter(|&i| opaque(&buf.data, i))
+        .map(|i| luma(&buf.data, i))
+        .collect();
+    let axis = pictura_core::ToningAxis::of(&lums);
+    for i in 0..n {
+        if !opaque(&buf.data, i) {
+            continue;
+        }
+        let gain = pictura_core::toning_gain(curve, axis, luma(&buf.data, i));
+        for c in 0..3 {
+            let v = &mut buf.data[c * n + i];
+            *v = (*v as f64 * gain).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+}
+
 fn to_u8(v: f64) -> u8 {
     (v * 255.0).round().clamp(0.0, 255.0) as u8
 }
@@ -303,6 +336,64 @@ mod tests {
         );
     }
 
+    /// A grey ramp 20..235 across 16 pixels, RGBA with alpha 200.
+    fn grey_ramp() -> PixelBuffer {
+        let n = 16usize;
+        let mut data = vec![200u8; n * 4];
+        for i in 0..n {
+            let v = (20 + i * 215 / 15) as u8;
+            data[i] = v;
+            data[n + i] = v;
+            data[2 * n + i] = v;
+        }
+        PixelBuffer {
+            width: 16,
+            height: 1,
+            channels: 4,
+            data: data.into(),
+        }
+    }
+
+    fn toned(curve: Option<pictura_core::ToningCurve>) -> PixelBuffer {
+        let mut buf = grey_ramp();
+        hdr_toning(
+            &mut buf,
+            &HdrToningParams {
+                radius: 1.0,
+                curve,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        buf
+    }
+
+    #[test]
+    fn identity_toning_curve_matches_no_curve() {
+        let identity = std::array::from_fn(|i| i as f32 / 255.0);
+        assert_eq!(
+            toned(None).data.to_vec(),
+            toned(Some(identity)).data.to_vec()
+        );
+    }
+
+    #[test]
+    fn hdr_toning_applies_toning_curve() {
+        let raised = std::array::from_fn(|i| {
+            let t = i as f32 / 255.0;
+            t + 0.25 * (std::f32::consts::PI * t).sin()
+        });
+        let plain = toned(None);
+        let curved = toned(Some(raised));
+        assert!(
+            curved.data[6] > plain.data[6],
+            "{} vs {}",
+            curved.data[6],
+            plain.data[6]
+        );
+        assert_eq!(&curved.data[48..], &plain.data[48..], "alpha is untouched");
+    }
+
     #[test]
     fn rejects_out_of_range_params() {
         let mut buf = non_uniform();
@@ -333,6 +424,14 @@ mod tests {
             },
             HdrToningParams {
                 saturation: -101.0,
+                ..Default::default()
+            },
+            HdrToningParams {
+                curve: Some([-0.1; 256]),
+                ..Default::default()
+            },
+            HdrToningParams {
+                curve: Some([f32::NAN; 256]),
                 ..Default::default()
             },
         ];

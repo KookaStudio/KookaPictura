@@ -110,6 +110,13 @@ The HDR preview SHALL use a full-screen dialog with the image on the left, contr
 
 - **WHEN** the Curve tab opens
 - **THEN** the graph SHALL show the input luminance histogram and start at identity
-- **AND** users SHALL be able to insert and move points, enter the selected point's input and output percentages, choose corner interpolation, and reset the curve
+- **AND** users SHALL be able to insert and move points, enter the selected point's input and output percentages, mark the selected interior point as a corner so the curve is angular there while the other points stay smooth, and reset the curve
 - **AND** the curve SHALL map native float luminance continuously through display white and preserve highlight headroom
 - **AND** loading a legacy scalar-curve preset SHALL reproduce its prior tone adjustment and Reset SHALL clear it
+
+#### Scenario: Tone presets keep per-point corners [merge_corner_presets]
+
+- **WHEN** a preset with per-point `toneCorners` flags is loaded, and an older
+  preset with three tone points and `toneCorner: true` is loaded
+- **THEN** the first restores each point's flag and the second marks every
+  interior point a corner

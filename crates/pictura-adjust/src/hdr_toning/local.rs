@@ -6,10 +6,15 @@
 //! the 8-bit filter, the input is not clamped to `1.0` before the tone map; the
 //! output is an LDR result, so the post-tone channels are clamped to `[0, 1]`.
 //!
+//! A Toning Curve, when present, scales each pixel by its EV-axis gain before
+//! the base/detail split (`pictura_core::toning_gain`).
+//!
 //! `ponytail:` negative HDR samples are treated as zero; the 8-bit filter has
 //! no negative path and HDR light is non-negative.
 
-use pictura_core::{blur::approx_gaussian, validate_hdr_toning_params, HdrToningParams};
+use pictura_core::{
+    blur::approx_gaussian, toning_gain, validate_hdr_toning_params, HdrToningParams, ToningAxis,
+};
 
 use super::methods::pixel_luma;
 use crate::AdjustError;
@@ -33,6 +38,18 @@ pub(super) fn local_adaptation(
     for value in &mut colors {
         if *value < 0.0 {
             *value = 0.0;
+        }
+    }
+    if let Some(curve) = &p.curve {
+        let lums: Vec<f64> = (0..n)
+            .map(|i| pixel_luma(&colors, i, n, channels))
+            .collect();
+        let axis = ToningAxis::of(&lums);
+        for (i, &lum) in lums.iter().enumerate() {
+            let gain = toning_gain(curve, axis, lum) as f32;
+            for c in 0..channels {
+                colors[c * n + i] *= gain;
+            }
         }
     }
 
