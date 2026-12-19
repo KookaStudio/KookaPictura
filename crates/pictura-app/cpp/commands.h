@@ -250,6 +250,8 @@ private:
     QString replayReason_;
     CommandRecordingSink recordingSink_;
     QString lastError_;
+    int dispatchDepth_ = 0;
+    bool dispatchRecorded_ = false;
     QHash<QString, std::function<bool()>> enabledProviders_;
     std::function<bool(const CommandSpec&)> blockedProvider_;
     std::function<CommandDocumentState()> documentStateProvider_;

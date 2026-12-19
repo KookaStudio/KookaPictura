@@ -103,7 +103,9 @@ pub mod ffi {
         /// Create an adjustment layer of `kind` with the New Layer dialog's
         /// options, as `add_adjustment` does otherwise. An empty `name` keeps
         /// the kind's layer name; `color` is the label byte (0-7); `opacity` is
-        /// 0-255. One history state; false when refused.
+        /// 0-255. A non-empty `block` replaces the kind's default adjustment
+        /// block when it decodes to the same kind. One history state; false
+        /// when refused.
         #[allow(clippy::too_many_arguments)]
         fn add_adjustment_layer(
             view: Pin<&mut PictureView>,
@@ -113,6 +115,7 @@ pub mod ffi {
             blend_key: &QString,
             opacity: i32,
             clipping: bool,
+            block: &[u8],
         ) -> bool;
     }
 }

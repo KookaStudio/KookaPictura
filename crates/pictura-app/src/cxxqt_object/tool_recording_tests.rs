@@ -266,6 +266,7 @@ fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
                 tool: tool.to_string(),
                 kind: ToolStrokeKind::Paint,
                 settings: config,
+                extra: Default::default(),
                 samples: samples(),
             };
             assert!(
@@ -440,6 +441,7 @@ fn a_bad_payload_or_version_is_refused_with_a_named_error() {
         tool: "Brush".into(),
         kind: ToolStrokeKind::Paint,
         settings: brush_config(),
+        extra: Default::default(),
         samples: samples(),
     };
     let mut engine = step.to_engine_stroke();

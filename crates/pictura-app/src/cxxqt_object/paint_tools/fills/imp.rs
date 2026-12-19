@@ -381,8 +381,62 @@ pub(super) fn edit_fill(
     opacity: i32,
     preserve_transparency: bool,
 ) -> bool {
+    edit_fill_with_scope(
+        view,
+        foreground,
+        pattern,
+        mode,
+        opacity,
+        preserve_transparency,
+        false,
+    )
+}
+
+pub(super) fn edit_fill_whole_layer(
+    view: Pin<&mut PictureView>,
+    foreground: u32,
+    pattern: i32,
+    mode: &QString,
+    opacity: i32,
+    preserve_transparency: bool,
+) -> bool {
+    edit_fill_with_scope(
+        view,
+        foreground,
+        pattern,
+        mode,
+        opacity,
+        preserve_transparency,
+        true,
+    )
+}
+
+fn edit_fill_with_scope(
+    view: Pin<&mut PictureView>,
+    foreground: u32,
+    pattern: i32,
+    mode: &QString,
+    opacity: i32,
+    preserve_transparency: bool,
+    whole_layer: bool,
+) -> bool {
     if view.rust().modal_transform_blocks_fill() {
         return false;
+    }
+    let mode_name = mode.to_string();
+    if let Some(index) = view.rust().active_channel {
+        let valid = view
+            .rust()
+            .session
+            .doc
+            .as_ref()
+            .is_some_and(|doc| index < doc.channels.len());
+        if valid {
+            if pattern >= 0 {
+                return false;
+            }
+            return edit_fill_channel(view, foreground, &mode_name, opacity, whole_layer);
+        }
     }
     let tile = match usize::try_from(pattern) {
         Ok(index) => match pattern::tile(index) {
@@ -392,7 +446,7 @@ pub(super) fn edit_fill(
         Err(_) => None,
     };
     let foreground = rgba_from_argb(foreground);
-    let mode = paint_mode_from(&mode.to_string());
+    let mode = paint_mode_from(&mode_name);
     let opacity = opacity.clamp(0, 100) as f32 / 100.0;
     // Preserve Transparency is the engine's own policy: it keeps every filled
     // pixel's alpha and leaves the layer's empty pixels alone. A mask's
@@ -402,20 +456,97 @@ pub(super) fn edit_fill(
     } else {
         Alpha::Blend
     };
+    let canvas = |doc: &Document| PsdRect {
+        top: 0,
+        left: 0,
+        bottom: doc.height as i32,
+        right: doc.width as i32,
+    };
     apply_job(
         view,
         "Fill",
-        |doc, path, t| spill_gate(doc, path, t.bounds, 0),
+        move |doc, path, t| {
+            let bounds = if whole_layer { canvas(doc) } else { t.bounds };
+            spill_gate(doc, path, bounds, 0)
+        },
         move |doc, path, t, selection| {
+            let bounds = if whole_layer { canvas(doc) } else { t.bounds };
+            let selection = if whole_layer { None } else { selection };
             let paint = match &tile {
                 Some(tile) => BucketPaint::PatternOffset(tile, t.origin),
                 None => BucketPaint::Foreground(foreground),
             };
             bucket::fill_within(
-                doc, path, t.bounds, None, paint, mode, opacity, selection, alpha,
+                doc, path, bounds, None, paint, mode, opacity, selection, alpha,
             )
         },
     )
+}
+
+fn edit_fill_channel(
+    mut view: Pin<&mut PictureView>,
+    foreground: u32,
+    mode: &str,
+    opacity: i32,
+    whole_layer: bool,
+) -> bool {
+    if mode != "normal" {
+        return false;
+    }
+    let Some(index) = view.rust().active_channel else {
+        return false;
+    };
+    let rgba = rgba_from_argb(foreground);
+    let paint = (0.299 * f32::from(rgba.r) + 0.587 * f32::from(rgba.g) + 0.114 * f32::from(rgba.b))
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    let opacity = opacity.clamp(0, 100) as f32 / 100.0;
+    let outcome = view.as_mut().edit("Fill", |rust| {
+        let coverage = if whole_layer {
+            None
+        } else {
+            rust.session
+                .selection
+                .as_ref()
+                .map(|selection| selection.coverage_bytes())
+        };
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        let len = (doc.width as usize).saturating_mul(doc.height as usize);
+        if len == 0
+            || coverage
+                .as_ref()
+                .is_some_and(|coverage| coverage.len() != len)
+        {
+            return Edit::None;
+        }
+        let Some(channel) = doc.channels.get_mut(index) else {
+            return Edit::None;
+        };
+        if channel.data.len() != len {
+            return Edit::None;
+        }
+        let mut data = vec![0u8; len];
+        channel.data.read_into(0, &mut data);
+        let before = data.clone();
+        for (at, value) in data.iter_mut().enumerate() {
+            let selection = coverage.as_ref().map_or(255, |coverage| coverage[at]) as f32 / 255.0;
+            let alpha = selection * opacity;
+            if alpha <= 0.0 {
+                continue;
+            }
+            let dst = f32::from(*value);
+            let blended = f32::from(paint) * alpha + dst * (1.0 - alpha);
+            *value = blended.round().clamp(0.0, 255.0) as u8;
+        }
+        if data == before {
+            return Edit::None;
+        }
+        channel.data = pictura_core::Plane::from(data);
+        Edit::Meta
+    });
+    !matches!(outcome, Edit::None)
 }
 
 pub(super) fn pattern_preset_snapshot(preset: &[u8]) -> Vec<u8> {

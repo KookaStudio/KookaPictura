@@ -6,6 +6,7 @@
 #include "api/type_api.h"
 #include "command_ids.h"
 #include "commands.h"
+#include "type_action_record.h"
 #include "warp_text_dialog.h"
 
 #include "api/view_bridge.h"
@@ -84,7 +85,7 @@ void LayersPanel::addTypeRows(QMenu& menu, const QString& path, bool& emitted)
     const auto update = [this, path](const std::function<void(type_api::TypeSpec&)>& edit) {
         type_api::TypeSpec spec = type_api::readLayer(*view_, path).spec;
         edit(spec);
-        if (type_api::updateLayer(*view_, path, spec)) {
+        if (type_action::updateLayer(registry_, *view_, path, spec)) {
             refresh();
         }
     };
@@ -128,6 +129,12 @@ void LayersPanel::addTypeRows(QMenu& menu, const QString& path, bool& emitted)
                                                 : tr("Convert to Paragraph Text"));
     connect(convert, &QAction::triggered, this, [this, path, paragraph] {
         if (type_api::convert(*view_, path, !paragraph)) {
+            if (registry_) {
+                registry_->recordCommand(
+                    QString::fromLatin1(paragraph ? command_ids::TypeConvertToPointText
+                                                  : command_ids::TypeConvertToParagraphText),
+                    CommandParams{});
+            }
             refresh();
         }
     });
@@ -156,7 +163,13 @@ void LayersPanel::addTypeRows(QMenu& menu, const QString& path, bool& emitted)
             }
         });
         connect(dialog, &QDialog::accepted, dialog, [this, dialog, session] {
-            if (session->commit(dialog->setting())) {
+            const type_api::WarpSetting warp = dialog->setting();
+            if (session->commit(warp)) {
+                if (registry_) {
+                    registry_->recordCommand(
+                        QString::fromLatin1(command_ids::TypeWarpText),
+                        CommandParams{type_action::warpParams(warp)});
+                }
                 refresh();
             }
         });

@@ -88,6 +88,9 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/puppet_warp_editor.cpp
     crates/pictura-app/cpp/puppet_warp_editor.h
     crates/pictura-app/cpp/menu_type.cpp
+    crates/pictura-app/cpp/menu_type_actions.cpp
+    crates/pictura-app/cpp/type_action_record.cpp
+    crates/pictura-app/cpp/type_action_record.h
     crates/pictura-app/cpp/menu_window_arrange.cpp
     crates/pictura-app/cpp/menu_workspace_commands.cpp
 )

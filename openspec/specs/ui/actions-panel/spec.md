@@ -42,16 +42,25 @@ behavior. The panel content SHALL fit the shared normal-mode minimum width.
 
 The system SHALL present a three-level tree: action set, action, and recorded
 step. The tree SHALL use three columns in this order: inclusion check, modal
-control, and name. Set, action, and step rows SHALL show their expansion state
+control, and name. Each icon column SHALL paint a single custom icon (a check
+mark for inclusion, a dialog box for modal) and SHALL NOT draw a native check
+indicator beside it. Set, action, and step rows SHALL show their expansion state
 and a disclosure control. A step row SHALL show its name and whether it is a
 recorded command or an inserted stop, menu-item, path, or conditional step;
-expanding it SHALL show its recorded parameters when the step carries them. The
-tree SHALL use `uniformRowHeights` and SHALL NOT expand every node by default. Expanded state SHALL be preserved across save and reload.
+expanding it SHALL show its recorded parameters when the step carries them. A
+stop step SHALL show its `Message: “…”` row and, when Allow Continue is set, a
+`With Continue` row. The tree SHALL use `uniformRowHeights` and SHALL NOT expand
+every node by default. Expanded state SHALL be preserved across save and reload.
 
 #### Scenario: Three levels and columns render [ap_tree_shape]
 
 - **WHEN** the library contains a set, an action, and steps
 - **THEN** the set, action, and steps render in that order with check, modal, and name columns
+
+#### Scenario: Icon columns paint one glyph each [ap_tree_icons]
+
+- **WHEN** the Actions tree paints an included or modal row
+- **THEN** the inclusion and modal columns each show one custom icon, with no duplicate native check-box indicator, and clicking either column toggles that state
 
 #### Scenario: Expansion follows stored state [ap_tree_expansion]
 
@@ -62,6 +71,11 @@ tree SHALL use `uniformRowHeights` and SHALL NOT expand every node by default. E
 
 - **WHEN** Alt/Option is held while a set or action disclosure control is clicked
 - **THEN** all actions in the set or all steps in the action expand or collapse together
+
+#### Scenario: Stop step shows its message and continue row [ap_tree_stop_params]
+
+- **WHEN** a stop step has a message and Allow Continue set
+- **THEN** expanding it shows the quoted message row and a With Continue row
 
 ### Requirement: Inclusion check state
 
@@ -341,9 +355,11 @@ step insertion point, or append to the last action of a selected non-empty set;
 an empty or absent selection SHALL be refused. Stopping SHALL retain the recorded
 steps, and Escape SHALL also stop recording. Record Again SHALL step through an
 existing action's modal steps so their values can be re-captured. Allow Tool
-Recording SHALL be a checkable panel option and SHALL be off by default. While
-recording, the Record button and the panel state SHALL show that recording is
-active. Recording and playback SHALL be mutually exclusive.
+Recording SHALL be a checkable panel option and SHALL default on so tool strokes
+are recorded out of the box; a session that persisted the earlier off default
+SHALL migrate to on once. While recording, the Record button and the panel state
+SHALL show that recording is active. Recording and playback SHALL be mutually
+exclusive.
 
 #### Scenario: Record Again updates modal values [ap_record_again]
 
@@ -354,6 +370,11 @@ active. Recording and playback SHALL be mutually exclusive.
 
 - **WHEN** Allow Tool Recording is on and a tool stroke completes while recording
 - **THEN** one tool step is appended; when the option is off no tool step is appended
+
+#### Scenario: Tool recording defaults on [ap_tool_default]
+
+- **WHEN** a fresh session or an old session that saved the off default starts
+- **THEN** Allow Tool Recording is on and a completed Brush stroke is recorded
 
 #### Scenario: Escape stops recording [ap_record_escape]
 
@@ -424,11 +445,12 @@ format and is not claimed as Adobe-compatible.
 ### Requirement: Panel state persistence
 
 The system SHALL persist Button mode, expanded set, action, and step identities,
-the current selection, Allow Tool Recording, and Playback Options in the session
-store, and SHALL persist the action library in the application's palette state.
-Expansion and selection SHALL be stored by set/action name path, the ordinal
-among same-named siblings, and step index, and SHALL ignore a missing name. The
-keys SHALL be additive under the existing session schema 10: missing keys SHALL load defaults and unknown keys SHALL be
+the current selection, Allow Tool Recording (with a one-time migration revision),
+and Playback Options in the session store, and SHALL persist the action library
+in the application's palette state. Expansion and selection SHALL be stored by
+set/action name path, the ordinal among same-named siblings, and step index, and
+SHALL ignore a missing name. The keys SHALL be additive under the existing
+session schema 10: missing keys SHALL load defaults and unknown keys SHALL be
 preserved. The panel SHALL restore those values on the next launch. The library
 SHALL be loaded at launch and written atomically on change or shutdown without
 losing a successfully parsed set.
@@ -513,3 +535,191 @@ Focusing a row SHALL announce both states when they apply.
 
 - **WHEN** a row is focused and Space or Ctrl/Cmd+Space is pressed
 - **THEN** Space toggles inclusion and Ctrl/Cmd+Space toggles modal when each is editable
+
+### Requirement: Toolbar follows tree selection immediately
+
+Changing the Actions tree selection SHALL update the bottom toolbar enablement
+without waiting for another panel refresh. Selecting an action, step, or set
+SHALL enable Play; clearing the selection SHALL disable it.
+
+#### Scenario: Selecting a row enables Play [ap_toolbar_selection]
+
+- **WHEN** the Actions tree has no selection and the user selects an action row
+- **THEN** the Play button becomes enabled immediately, and clearing the
+  selection disables it again
+
+### Requirement: Wood Frame action parameter labels
+
+The Actions tree SHALL render the compiled-in `Wood Frame - 50 pixel` action's
+step names and recorded parameters in the Photoshop-style labels shown in the
+action panel: the nested Play line `Play action “Frame Channel - 50 pixel” of
+set “Default Actions”`, Make layer's `Using: layer` and `Name: “Frame”`,
+Set Foreground Color's `To: CMYK color` and Cyan/Magenta/Yellow/Black fields,
+Fill's `Using: foreground color` / `Using: gray`, `Opacity: …%`, and `Mode:
+normal`, Add Noise's `Amount: 30`, `Distribution: gaussian`, and `With
+Monochromatic`, Motion Blur's `Angle: 0` and `Distance: 10`, the layer-style
+rows including `To: layer styles`, `Global Angle: -55°`, `Bevel & Emboss: bevel
+& emboss`, `Highlight Opacity: 55%`, `Shadow Opacity: 40%`, `Style: inner
+bevel`, `Depth: 15 pixels`, `Size: 8 pixels`, `Inner Shadow: inner shadow`,
+`Distance: 10 pixels`, `Size: 40 pixels`, `To: channel “…”`, `To: Selection`,
+`To: none`, and the `Delete channel “…”` step rows.
+
+#### Scenario: Wood Frame tree labels render [ap_tree_wood_frame_params]
+
+- **WHEN** the Wood Frame - 50 pixel action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, and Delete channel steps show only their step name
+
+### Requirement: Cast Shadow action parameter labels
+
+The Actions tree SHALL render the compiled-in `Cast Shadow (type)` action's
+step names and recorded parameters in the Photoshop-style labels shown in the
+action panel: Make snapshot's `From: Current History State` and `Using: full
+document`, Convert Mode's `To: RGB color mode`, Rasterize Type Layer with no
+parameter rows, Duplicate current layer's `Name: “Shadow”`, Transform current
+layer's `Center: side`, `Translate: 0 Inches, 0 Inches`, `Height: -55.1%`, and
+`Distort: 0%, 0.3%`, Fill's `Using: gray`, `Opacity: 100%`, `Mode: normal`, and
+`With Preserve Transparency`, Gaussian Blur's `Radius: 2.8`, and Set current
+layer's `To: layer`, `Mode: multiply`, and `Opacity: 75%`.
+
+#### Scenario: Cast Shadow tree labels render [ap_tree_cast_shadow_params]
+
+- **WHEN** the Cast Shadow (type) action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, and Rasterize Type Layer shows no parameter rows
+
+### Requirement: Water Reflection action parameter labels
+
+The Actions tree SHALL render the compiled-in `Water Reflection (type)`
+action's step names and recorded parameters in the Photoshop-style labels
+shown in the action panel: Make snapshot's `From: Current History State` and
+`Using: full document`, Convert Mode's `To: RGB color mode` and `Rasterize
+Type Layer`, Duplicate current layer's `Name: “reflection”`, Transform current
+layer's `Center: side`, `Translate: 0 Inches, 0 Inches`, `Height: -59.1%`, and
+`Distort: 0%, 0.2%`, Ripple's `Amount: 351` and `Size: Small`, Motion Blur's
+`Angle: 0` and `Distance: 15`, Hue/Saturation's `Without Colorize`,
+`Adjustment: hue/saturation adjustment list`, `hue/saturation adjustment`,
+`Hue: 0`, `Saturation: -20`, and `Lightness: 0`, and Set current layer's `To:
+layer` and `Opacity: 65%`.
+
+#### Scenario: Water Reflection tree labels render [ap_tree_water_reflection_params]
+
+- **WHEN** the Water Reflection (type) action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels
+
+### Requirement: Custom RGB to Grayscale action parameter labels
+
+The Actions tree SHALL render the compiled-in `Custom RGB to Grayscale`
+action's step names and recorded parameters in the Photoshop-style labels
+shown in the action panel: Make snapshot's `From: Current History State` and
+`Using: full document`, Channel Mixer's `With Monochromatic`, `Output Black:
+is a mixture of`, `Red: 24`, `Green: 68`, and `Blue: 8`, and Convert Mode's
+`To: grayscale mode`.
+
+#### Scenario: Custom RGB to Grayscale tree labels render [ap_tree_custom_rgb_to_grayscale_params]
+
+- **WHEN** the Custom RGB to Grayscale action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels
+
+### Requirement: Molten Lead action parameter labels
+
+The Actions tree SHALL render the compiled-in `Molten Lead` action's step names
+and recorded parameters in the Photoshop-style labels shown in the action
+panel: Make snapshot's `From: Current History State` and `Using: full
+document`, Convert Mode's `To: RGB color mode`, Reset Swatches and Make layer
+with no parameter rows, Fill's `Using: gray`, `Opacity: 100%`, and `Mode:
+normal`, Clouds and Find Edges with no parameter rows, Levels' `Adjustment:
+levels adjustment list`, `levels adjustment`, `Channel: composite channel`,
+and `Input: 223, 255`, Curves' `Adjustment: curves adjustment list`, `curves
+adjustment`, `Channel: composite channel`, `Curve: point list`, `point: 0, 0`,
+`point: 173, 233`, and `point: 255, 255`, Invert with no parameter rows,
+Plaster's `Image Balance: 8`, `Smoothness: 8`, and `Light Direction: Left`,
+and Unsharp Mask's `Radius: 1`, `Amount: 450`, and `Threshold: 21`.
+
+#### Scenario: Molten Lead tree labels render [ap_tree_molten_lead_params]
+
+- **WHEN** the Molten Lead action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, and Reset Swatches, Make layer, Clouds, Find Edges,
+  and Invert show no parameter rows
+
+### Requirement: Sepia Toning action parameter labels
+
+The Actions tree SHALL render the compiled-in `Sepia Toning (layer)` action's
+step names and recorded parameters in the Photoshop-style labels shown in the
+action panel: Make snapshot's `From: Current History State` and `Using: full
+document`, Make layer with no parameter rows, Merge Visible's `With Duplicate`,
+Desaturate with no parameter rows, and Make's `New: adjustment layer`, `With
+Clipping Mask`, `Type: hue/saturation`, `With Colorize`, `Adjustment:
+hue/saturation adjustment list`, `hue/saturation adjustment`, `Hue: 30`,
+`Saturation: 25`, and `Lightness: 0`.
+
+#### Scenario: Sepia Toning tree labels render [ap_tree_sepia_toning_params]
+
+- **WHEN** the Sepia Toning (layer) action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, and Make layer and Desaturate show no parameter rows
+
+### Requirement: Quadrant Colors action parameter labels
+
+The Actions tree SHALL render the compiled-in `Quadrant Colors` action's step
+names and recorded parameters in the Photoshop-style labels shown in the
+action panel: Make snapshot's `From: Current History State` and `Using: full
+document`, Convert Mode's `To: RGB color mode`, Duplicate current layer and
+Desaturate with no parameter rows, Levels' `Adjustment: levels adjustment
+list`, `levels adjustment`, `Channel: composite channel`, and `Gamma: 1.1`,
+Curves' `Adjustment: curves adjustment list`, `curves adjustment`, `Channel:
+composite channel`, `Curve: point list`, `point: 0, 0`, `point: 37, 30`,
+`point: 223, 230`, and `point: 255, 255`, Set Selection's `To: rectangle` and
+`Top: …%`, `Left: …%`, `Bottom: …%`, and `Right: …%` rows (or `To: none` for
+the final step), and Color Balance's `Shadow Levels: 0, 0, 0`, `Midtone Levels:
+35, -35, -35`, `Highlight Levels: 0, 0, 0`, and `With Preserve Luminosity`
+rows (with the other quadrants' recorded midtone levels).
+
+#### Scenario: Quadrant Colors tree labels render [ap_tree_quadrant_colors_params]
+
+- **WHEN** the Quadrant Colors action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, and Duplicate current layer and Desaturate show no
+  parameter rows
+
+### Requirement: Save as Photoshop PDF action parameter labels
+
+The Actions tree SHALL render the compiled-in `Save as Photoshop PDF` action's
+single `Save` step with its recorded parameters in the Photoshop-style labels
+shown in the action panel: `As: Photoshop PDF`, `Preset: “High Quality Print”`,
+`Description: “Use these settings to create PDF documents for quality
+printing.”`, `Downsample Size: 300 per inch`, `Downsample Threshold: 450 per
+inch`, `Compression Type: 7`, `Registry Name: “”`, and `With Lower Case`. The
+Save step SHALL show the required modal state.
+
+#### Scenario: Save as Photoshop PDF tree labels render [ap_tree_save_as_photoshop_pdf_params]
+
+- **WHEN** the Save as Photoshop PDF action is expanded in the Actions tree
+- **THEN** its Save step shows the documented parameter rows in order and the
+  required modal state
+
+### Requirement: Gradient Map action parameter labels
+
+The Actions tree SHALL render the compiled-in `Gradient Map` action's step names
+and recorded parameters in the Photoshop-style labels shown in the action
+panel: Make snapshot's `From: Current History State` and `Using: full
+document`, Convert Mode's `To: RGB color mode`, Make adjustment layer's
+`Using: adjustment layer`, `Opacity: 70%`, `Type: gradient map`, `With:
+gradient`, `Name: “Blue, Red, Yellow”`, `Form: custom stops`, `Interpolation:
+4096`, `Colors: color stop list`, the three color stop rows (`color stop:
+Location: 0, Midpoint: 50, Color: #0700b2`, `color stop: Location: 2048,
+Midpoint: 50, Color: #ff0000`, and `color stop: Location: 4096, Midpoint: 50,
+Color: #fffc00`), `Transparency: transparency stop list`, the two transparency
+stop rows (`transparency stop: Opacity: 100%, Location: 0, Midpoint: 50` and
+`transparency stop: Opacity: 100%, Location: 4096, Midpoint: 50`), and Set
+current layer's `To: layer` and `Mode: overlay`.
+
+#### Scenario: Gradient Map tree labels render [ap_tree_gradient_map_params]
+
+- **WHEN** the Gradient Map action is expanded in the Actions tree
+- **THEN** each step shows its documented name and parameter rows with the
+  Photoshop-style labels, including the expanded color and transparency stop
+  rows

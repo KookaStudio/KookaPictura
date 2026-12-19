@@ -292,7 +292,29 @@ impl Recorder {
             )));
         }
         if let Some(kind) = stroke.settings().get_str("replay_kind") {
-            if kind != "paint" {
+            let supported = match kind {
+                "paint" => true,
+                "native" => matches!(
+                    stroke.settings().get_str("native_tool"),
+                    Some(
+                        "focus"
+                            | "smudge"
+                            | "tone"
+                            | "color_replacement"
+                            | "mixer_brush"
+                            | "clone_stamp"
+                            | "pattern_stamp"
+                            | "pattern_stamp_preset"
+                            | "history_brush"
+                            | "art_history_brush"
+                            | "eraser"
+                            | "background_eraser"
+                            | "sampled_brush"
+                    )
+                ),
+                _ => false,
+            };
+            if !supported {
                 return Err(ActionError::Invalid(format!(
                     "tool stroke replay kind '{kind}' is not supported"
                 )));

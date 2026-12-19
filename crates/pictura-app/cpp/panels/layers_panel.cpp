@@ -3,6 +3,7 @@
 #include "fill_layer_editor.h"
 
 #include "api/layers_api.h"
+#include "command_ids.h"
 #include "dialogs.h"
 
 #include "color_panel.h"
@@ -23,6 +24,7 @@
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QEvent>
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QItemSelection>
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QMimeData>
@@ -180,6 +182,8 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
             const QStringList paths = targetPaths();
             if (!paths.isEmpty()) {
                 view_->set_layers_lock(paths, flag, on);
+                recordLayerAction("layer.lock", QJsonObject{{QStringLiteral("flag"), flag},
+                                                            {QStringLiteral("on"), on}});
             }
         });
         return button;
@@ -207,6 +211,9 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
     locks->addWidget(fill_);
     layout->addLayout(locks);
     model_ = new LayerRowModel(this);
+    model_->setActionRecorder([this](const char* id, const QJsonObject& params) {
+        recordLayerAction(id, params);
+    });
     proxy_ = new LayersFilterProxyModel(model_, this);
 
     tree_ = new LayersTreeView(body);
@@ -292,6 +299,8 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
         }
         const bool linked = view_->linked_together(paths);
         view_->link_layers(paths, !linked);
+        recordLayerAction(linked ? command_ids::LayerUnlinkLayers
+                                 : command_ids::LayerLinkLayers);
         refresh();
     });
     auto* fxButton = stripIconButton(QStringLiteral("layersStripFx"), QStringLiteral("layers.fx"));
@@ -314,26 +323,11 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
     // The engine catalogue's fill kinds, a separator, then its layer
     // adjustments. Each fill keeps its own command.
     QAction* solidFill = menu->addAction(tr("Solid Color…"));
-    connect(solidFill, &QAction::triggered, this, [this] {
-        if (view_) {
-            const QColor fg = colors_ ? colors_->foreground() : QColor(Qt::black);
-            createFillLayerFromDialog(*view_, QStringLiteral("solid-color"), fg, this, false);
-        }
-    });
+    connect(solidFill, &QAction::triggered, this, [this] { createFillLayerAction(command_ids::LayerNewFillSolidColor, QStringLiteral("solid-color")); });
     QAction* gradientFill = menu->addAction(tr("Gradient…"));
-    connect(gradientFill, &QAction::triggered, this, [this] {
-        if (view_) {
-            const QColor fg = colors_ ? colors_->foreground() : QColor(Qt::black);
-            createFillLayerFromDialog(*view_, QStringLiteral("gradient"), fg, this, false);
-        }
-    });
+    connect(gradientFill, &QAction::triggered, this, [this] { createFillLayerAction(command_ids::LayerNewFillGradient, QStringLiteral("gradient")); });
     patternFill_ = menu->addAction(tr("Pattern…"));
-    connect(patternFill_, &QAction::triggered, this, [this] {
-        if (view_) {
-            const QColor fg = colors_ ? colors_->foreground() : QColor(Qt::black);
-            createFillLayerFromDialog(*view_, QStringLiteral("pattern"), fg, this, false);
-        }
-    });
+    connect(patternFill_, &QAction::triggered, this, [this] { createFillLayerAction(command_ids::LayerNewFillPattern, QStringLiteral("pattern")); });
     menu->addSeparator();
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
         if (entry.fill || !entry.layer) {
@@ -394,7 +388,10 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
         }
         const QStringList paths = targetPaths();
         if (!paths.isEmpty()) {
-            view_->set_layers_blend(paths, blend_->itemData(index).toString());
+            const QString blend = blend_->itemData(index).toString();
+            view_->set_layers_blend(paths, blend);
+            recordLayerAction("layer.blend.mode",
+                              QJsonObject{{QStringLiteral("blend"), blend}});
         }
     });
     previewTimer_ = new QTimer(this);
@@ -418,7 +415,9 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
         if (syncing_ || !view_ || !sameDocument || paths.isEmpty()) {
             return;
         }
-        view_->commit_layers_opacity(paths, qRound(pct * 255.0 / 100.0));
+        const int value = qRound(pct * 255.0 / 100.0);
+        view_->commit_layers_opacity(paths, value);
+        recordLayerAction("layer.opacity", QJsonObject{{QStringLiteral("opacity"), value}});
     });
     connect(fill_, &PercentField::valueChanged, this, [this](double pct) {
         schedulePreview(true, qRound(pct * 255.0 / 100.0));
@@ -437,7 +436,9 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
         if (syncing_ || !view_ || !sameDocument || paths.isEmpty()) {
             return;
         }
-        view_->commit_layers_fill(paths, qRound(pct * 255.0 / 100.0));
+        const int value = qRound(pct * 255.0 / 100.0);
+        view_->commit_layers_fill(paths, value);
+        recordLayerAction("layer.fill", QJsonObject{{QStringLiteral("fill"), value}});
     });
     connect(tree_, &QTreeView::customContextMenuRequested, this,
             &LayersPanel::showContextMenu);

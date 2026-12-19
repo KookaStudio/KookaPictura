@@ -29,12 +29,119 @@
 
 namespace pictura {
 
+namespace {
+
+int alphaIndexByName(PictureView* view, const QString& name)
+{
+    if (!view || !view->has_document()) {
+        return -1;
+    }
+    return channels_alpha_names(*view).indexOf(name);
+}
+
+} // namespace
 
 // Select menu operations. Parameters come from QInputDialog; a cancelled dialog
 // returns before the bridge, so it records nothing. Each applied command records
 // exactly one state in the bridge.
 void MenuRegistrar::registerSelectHandlers()
 {
+    commands_->setExecutor(QStringLiteral("select.set"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Set Selection needs an active document"));
+            return false;
+        }
+        const QString to = params.values.value(QStringLiteral("to")).toString();
+        if (to == QLatin1String("all")) {
+            view->select_all();
+            refresh();
+            return true;
+        }
+        if (to == QLatin1String("none")) {
+            view->deselect();
+            refresh();
+            return true;
+        }
+        if (to == QLatin1String("channel")) {
+            const QString channel = params.values.value(QStringLiteral("channel")).toString();
+            const int index = alphaIndexByName(view, channel);
+            if (index < 0) {
+                commands_->refuseReplay(tr("Channel \"%1\" does not exist").arg(channel));
+                return false;
+            }
+            const bool loaded = load_selection_target(
+                *view, QStringLiteral("alpha:%1").arg(index), false, QStringLiteral("new"));
+            if (!loaded) {
+                commands_->refuseReplay(tr("The channel could not be loaded as a selection"));
+                return false;
+            }
+            refresh();
+            return true;
+        }
+        if (to == QLatin1String("rectangle")) {
+            const auto percent = [&params](const char* key) {
+                return params.values.value(QString::fromLatin1(key)).toDouble(0.0);
+            };
+            const double width = view->document_width();
+            const double height = view->document_height();
+            const int left = qBound(0, qRound(width * percent("left") / 100.0), int(width));
+            const int top = qBound(0, qRound(height * percent("top") / 100.0), int(height));
+            const int right = qBound(0, qRound(width * percent("right") / 100.0), int(width));
+            const int bottom = qBound(0, qRound(height * percent("bottom") / 100.0), int(height));
+            if (right <= left || bottom <= top) {
+                commands_->refuseReplay(tr("The rectangle selection is empty"));
+                return false;
+            }
+            if (!view->select_rect(left, top, right - left, bottom - top,
+                                   QStringLiteral("new"), 0.0)) {
+                commands_->refuseReplay(tr("The rectangle selection could not be applied"));
+                return false;
+            }
+            refresh();
+            return true;
+        }
+        commands_->refuseReplay(tr("Unknown selection target \"%1\"").arg(to));
+        return false;
+    });
+    commands_->setExecutor(QStringLiteral("select.duplicateSelection"),
+                           [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document() || !view->has_selection()) {
+            commands_->refuseReplay(tr("Duplicate Selection needs an active selection"));
+            return false;
+        }
+        const QString name = params.values.value(QStringLiteral("name")).toString();
+        if (!view->save_selection(name)) {
+            commands_->refuseReplay(tr("The selection could not be duplicated as a channel"));
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    const auto combineChannel = [this](const char* id, const QString& mode) {
+        commands_->setExecutor(QString::fromLatin1(id), [this, mode](const CommandParams& params) {
+            PictureView* view = activeView();
+            if (!view || !view->has_document()) {
+                commands_->refuseReplay(tr("The channel operation needs an active document"));
+                return false;
+            }
+            const QString channel = params.values.value(QStringLiteral("channel")).toString();
+            const int index = alphaIndexByName(view, channel);
+            if (index < 0) {
+                commands_->refuseReplay(tr("Channel \"%1\" does not exist").arg(channel));
+                return false;
+            }
+            if (!load_selection_target(*view, QStringLiteral("alpha:%1").arg(index), false, mode)) {
+                commands_->refuseReplay(tr("The channel could not be combined with the selection"));
+                return false;
+            }
+            refresh();
+            return true;
+        });
+    };
+    combineChannel("select.addChannel", QStringLiteral("add"));
+    combineChannel("select.subtractChannel", QStringLiteral("subtract"));
     commands_->setHandler(command_ids::SelectReselect, [this]() {
         if (PictureView* view = activeView()) {
             view->reselect();
@@ -74,6 +181,25 @@ void MenuRegistrar::registerSelectHandlers()
     });
     commands_->setHandler(command_ids::SelectModifyFeather, [modifyOp]() {
         modifyOp("feather", tr("Feather Selection"), 1.0, 0.0, 250.0, true);
+    });
+    commands_->setExecutor(command_ids::SelectModifyFeather, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document() || !view->has_selection()) {
+            commands_->refuseReplay(tr("Feather needs an active selection"));
+            return false;
+        }
+        const double radius = params.values.value(QStringLiteral("radius")).toDouble(0.0);
+        if (!(radius > 0.0)) {
+            commands_->refuseReplay(tr("Feather needs a positive radius"));
+            return false;
+        }
+        const bool applied = view->modify_selection(QStringLiteral("feather"), radius);
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("The selection could not be feathered"));
+        }
+        return applied;
     });
     commands_->setHandler(command_ids::SelectGrow, [this]() {
         PictureView* view = activeView();

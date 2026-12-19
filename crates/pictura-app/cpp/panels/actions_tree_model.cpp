@@ -1,9 +1,8 @@
 #include "actions_tree_model.h"
+#include "actions_tree_params.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDataStream>
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonValue>
 #include <QtCore/QMimeData>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
@@ -14,6 +13,8 @@
 #include <QtGui/QPixmap>
 #include <QtWidgets/QApplication>
 
+#include <algorithm>
+
 namespace pictura {
 
 namespace {
@@ -21,32 +22,6 @@ namespace {
 const QString kMimeType = QStringLiteral("application/x-pictura-actions");
 const QChar kSegmentSeparator(0x1f);
 const QChar kOrdinalSeparator(0x1e);
-
-QString valueText(const QJsonValue& value)
-{
-    if (value.isString()) {
-        return value.toString();
-    }
-    if (value.isBool()) {
-        return value.toBool() ? QStringLiteral("true") : QStringLiteral("false");
-    }
-    if (value.isDouble()) {
-        return QString::number(value.toDouble());
-    }
-    if (value.isNull()) {
-        return QStringLiteral("null");
-    }
-    return QString::fromUtf8(QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact));
-}
-
-QString shortJson(const QJsonObject& params)
-{
-    QStringList parts;
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it) {
-        parts << it.key() + QStringLiteral(": ") + valueText(it.value());
-    }
-    return parts.join(QStringLiteral(", "));
-}
 
 } // namespace
 
@@ -166,6 +141,20 @@ QString actionFunctionKeyLabel(int key, bool shift, bool ctrl)
     return QKeySequence(sequence).toString();
 }
 
+ActionsTreeDelegate::ActionsTreeDelegate(QObject* parent)
+    : QStyledItemDelegate(parent)
+{
+}
+
+void ActionsTreeDelegate::initStyleOption(QStyleOptionViewItem* option,
+                                          const QModelIndex& index) const
+{
+    QStyledItemDelegate::initStyleOption(option, index);
+    // The inclusion and modal columns paint their own icons; a native check
+    // indicator beside them would double each state into two glyphs.
+    option->features &= ~QStyleOptionViewItem::HasCheckIndicator;
+}
+
 ActionsEngineApi::ActionsEngineApi(QObject* parent)
     : QObject(parent)
 {
@@ -216,24 +205,88 @@ void ActionsTreeModel::setRows(const QList<ActionNodeRow>& rows)
     const int baseCount = int(nodes_.size());
     for (int i = 0; i < baseCount; ++i) {
         Node* node = nodes_.at(size_t(i)).get();
-        if (!node->children.isEmpty() || node->row.params.isEmpty()
-            || node->row.kind != actionKindStep()) {
+        if (!node->children.isEmpty() || node->row.kind != actionKindStep()) {
             continue;
         }
         int index = 0;
-        for (auto it = node->row.params.constBegin(); it != node->row.params.constEnd();
-             ++it, ++index) {
+        const auto addParam = [&](const QString& key, const QString& name) {
             auto param = std::make_unique<Node>();
-            param->row.id = node->row.id + QStringLiteral("::param::") + it.key();
+            param->row.id = node->row.id + QStringLiteral("::param::") + key;
             param->row.parentId = node->row.id;
             param->row.kind = actionKindParam();
-            param->row.name = it.key() + QStringLiteral(": ") + valueText(it.value());
+            param->row.name = name;
             param->parent = node;
             param->rowInParent = index;
             param->param = true;
             Node* raw = param.get();
             nodes_.push_back(std::move(param));
             node->children.push_back(raw);
+            ++index;
+        };
+        if (node->row.stepKind == QLatin1String("stop")) {
+            if (!node->row.message.isEmpty()) {
+                addParam(QStringLiteral("message"),
+                         QCoreApplication::translate("ActionsTreeModel", "Message: “%1”")
+                             .arg(node->row.message));
+            }
+            if (node->row.allowContinue) {
+                addParam(QStringLiteral("continue"),
+                         QCoreApplication::translate("ActionsTreeModel", "With Continue"));
+            }
+            continue;
+        }
+        if (node->row.params.isEmpty()) {
+            continue;
+        }
+        const QStringList keys = orderedActionParamKeys(node->row.commandId, node->row.params);
+        for (const QString& key : keys) {
+            if (node->row.commandId == QLatin1String("image.adjustments.curves")
+                && key == QLatin1String("points")) {
+                const QStringList points = node->row.params.value(key).toString().split(
+                    QLatin1Char(' '), Qt::SkipEmptyParts);
+                int pointIndex = 0;
+                for (const QString& point : points) {
+                    const QStringList xy = point.split(QLatin1Char(','));
+                    if (xy.size() != 2) {
+                        continue;
+                    }
+                    addParam(QStringLiteral("point%1").arg(pointIndex++),
+                             QCoreApplication::translate("ActionsTreeModel", "point: %1, %2")
+                                 .arg(xy.at(0).trimmed(), xy.at(1).trimmed()));
+                }
+                continue;
+            }
+            if (node->row.commandId == QLatin1String("layer.new.adjustment")
+                && (key == QLatin1String("stops")
+                    || key == QLatin1String("opacityStops"))) {
+                const QStringList entries = node->row.params.value(key).toString().split(
+                    QLatin1Char(' '), Qt::SkipEmptyParts);
+                int stopIndex = 0;
+                for (const QString& entry : entries) {
+                    const QStringList parts = entry.split(QLatin1Char(':'));
+                    if (parts.size() != 2) {
+                        continue;
+                    }
+                    const QString location = parts.at(0).trimmed();
+                    const QString value = parts.at(1).trimmed();
+                    if (key == QLatin1String("stops")) {
+                        addParam(QStringLiteral("stop%1").arg(stopIndex++),
+                                 QCoreApplication::translate(
+                                     "ActionsTreeModel",
+                                     "color stop: Location: %1, Midpoint: 50, Color: #%2")
+                                     .arg(location, value));
+                    } else {
+                        addParam(QStringLiteral("opacityStop%1").arg(stopIndex++),
+                                 QCoreApplication::translate(
+                                     "ActionsTreeModel",
+                                     "transparency stop: Opacity: %1%, Location: %2, Midpoint: 50")
+                                     .arg(value, location));
+                    }
+                }
+                continue;
+            }
+            addParam(key, actionParamDisplayName(node->row.commandId, key,
+                                                 node->row.params.value(key), node->row.params));
         }
     }
     endResetModel();
@@ -406,7 +459,7 @@ QVariant ActionsTreeModel::data(const QModelIndex& modelIndex, int role) const
     if (role == Qt::ToolTipRole) {
         if (node->row.kind == actionKindStep()) {
             QString detail = node->row.commandId;
-            const QString params = shortJson(node->row.params);
+            const QString params = actionShortJson(node->row.params);
             if (!params.isEmpty()) {
                 detail += QStringLiteral(" (") + params + QStringLiteral(")");
             }
@@ -1058,6 +1111,19 @@ void ActionsTreeView::mousePressEvent(QMouseEvent* event)
             } else {
                 expandRecursively(rowIndex);
             }
+            event->accept();
+            return;
+        }
+    }
+    if (index.isValid() && event->button() == Qt::LeftButton
+        && (model()->flags(index) & Qt::ItemIsUserCheckable)) {
+        if (index.column() == 0) {
+            emit inclusionToggleRequested(index);
+            event->accept();
+            return;
+        }
+        if (index.column() == 1) {
+            emit modalToggleRequested(index);
             event->accept();
             return;
         }

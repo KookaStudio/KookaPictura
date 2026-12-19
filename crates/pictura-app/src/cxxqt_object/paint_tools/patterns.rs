@@ -1,11 +1,13 @@
 use super::{
     ffi::PaintTip,
-    imp::{begin, stamp_config},
+    imp::{begin_native, stamp_config},
     PictureView,
 };
+use crate::cxxqt_object::impl_paint::tool_recording;
 use core::pin::Pin;
 use cxx_qt_lib::QString;
 use pictura_paint::{pattern, stamp::StampSource, Stroke};
+use pictura_script::command::CommandParams;
 
 pub(super) fn begin_pattern_stamp(
     view: Pin<&mut PictureView>,
@@ -17,6 +19,7 @@ pub(super) fn begin_pattern_stamp(
     origin_x: i32,
     origin_y: i32,
 ) -> bool {
+    let pattern_index = pattern;
     let Some(pattern) = usize::try_from(pattern)
         .ok()
         .and_then(pictura_render::builtin_pattern)
@@ -29,7 +32,12 @@ pub(super) fn begin_pattern_stamp(
         data: pattern.rgba.as_chunks::<4>().0.to_vec(),
     };
     let cfg = stamp_config(tip, opacity, flow, mode);
-    begin(view, "Pattern Stamp", cfg, |doc, path, _| {
+    let extra = CommandParams::new()
+        .with("native_tool", "pattern_stamp")
+        .with("pattern", pattern_index)
+        .with("origin_x", origin_x)
+        .with("origin_y", origin_y);
+    begin_native(view, "Pattern Stamp", cfg, extra, |doc, path, _| {
         let source = StampSource::pattern(tile, (origin_x, origin_y), doc.width, doc.height)?;
         Stroke::begin_source(doc, path, cfg, source).ok()
     })
@@ -58,7 +66,12 @@ pub(super) fn begin_pattern_preset(
         data: pattern.rgba.as_chunks::<4>().0.to_vec(),
     };
     let cfg = stamp_config(tip, opacity, flow, mode);
-    begin(view, "Pattern Stamp", cfg, |doc, path, _| {
+    let extra = CommandParams::new()
+        .with("native_tool", "pattern_stamp_preset")
+        .with("preset", tool_recording::encode_hex(file))
+        .with("origin_x", origin_x)
+        .with("origin_y", origin_y);
+    begin_native(view, "Pattern Stamp", cfg, extra, |doc, path, _| {
         let source = StampSource::pattern(tile, (origin_x, origin_y), doc.width, doc.height)?;
         Stroke::begin_source(doc, path, cfg, source).ok()
     })

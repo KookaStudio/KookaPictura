@@ -64,6 +64,7 @@ public:
 
     void applySessionState(const SessionState& state);
     void writeSessionState(SessionState* state) const;
+    void setActionsDefaultRevision(int revision);
 
     void setPresetsRoot(const QString& root);
     QString presetsRoot() const { return presetsRoot_; }
@@ -276,13 +277,15 @@ private:
 
     QString presetsRoot_;
     bool buttonMode_ = false;
-    bool allowToolRecording_ = false;
+    bool allowToolRecording_ = true;
+    int actionsToolRecordingRevision_ = 1;
     bool playing_ = false;
     bool batchPlayback_ = false;
     bool advancingPlayback_ = false;
     BatchPlayback batch_;
     bool persistEnabled_ = true;
     bool applyingSession_ = false;
+    int actionsDefaultRevision_ = 0;
     bool restoringState_ = false;
     QStringList playQueue_;
     int playIndex_ = 0;

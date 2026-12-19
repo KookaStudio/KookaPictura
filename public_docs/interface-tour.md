@@ -50,7 +50,7 @@ Open any panel from the **Window** menu and drag it to rearrange. The main ones:
 - **Brush** and **Clone Source:** brush and cloning settings.
 - **Histogram**, **Info** and **Navigator:** read tone, pixel values and the view.
 - **Character** and **Paragraph:** text formatting.
-- **Actions:** record and replay steps.
+- **Actions:** record and replay steps. See [Actions](actions.md).
 
 The Window menu also offers a UI size control.
 

@@ -37,7 +37,7 @@ public:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         if (event->type() == QEvent::Show) {
-            if (auto* dialog = qobject_cast<QDialog*>(watched); dialog && dialog->isModal()) {
+            if (auto* dialog = qobject_cast<QDialog*>(watched)) {
                 sawDialog = true;
                 connect(dialog, &QDialog::finished, this,
                         [this](int result) { accepted = result == QDialog::Accepted; });
@@ -190,6 +190,9 @@ void CommandRegistry::setRecordingSink(CommandRecordingSink sink)
 
 void CommandRegistry::recordCommand(const QString& id, const CommandParams& params)
 {
+    if (dispatchDepth_ > 0) {
+        dispatchRecorded_ = true;
+    }
     if (recordingSink_) {
         recordingSink_(id, params);
     }
@@ -277,6 +280,12 @@ bool CommandRegistry::executeRecordedImpl(const QString& id, const CommandParams
     }
     auto executor = executors_.find(id);
     if (executor == executors_.end()) {
+        auto handler = handlers_.find(id);
+        if (handler != handlers_.end() && !command_is_modal(id)) {
+            handler.value()();
+            lastError_.clear();
+            return true;
+        }
         lastError_ = QStringLiteral("no executor for command %1").arg(id);
         qWarning().noquote() << lastError_;
         return false;
@@ -663,6 +672,37 @@ void CommandRegistry::refresh()
     }
 }
 
+namespace {
+// Commands whose recording is reported later (async save/open, a modal tool
+// session, or a context handler that owns its own recording).
+bool recordsOutsideDispatch(const QString& id)
+{
+    static const QStringList kExcluded = {
+        QStringLiteral("file.open"),
+        QStringLiteral("file.openAs"),
+        QStringLiteral("file.openAsSmartObject"),
+        QStringLiteral("file.place"),
+        QStringLiteral("file.save"),
+        QStringLiteral("file.saveAs"),
+        QStringLiteral("edit.freeTransform"),
+        QStringLiteral("edit.puppetWarp"),
+        QStringLiteral("edit.content.aware.scale"),
+        QStringLiteral("edit.warp"),
+        QStringLiteral("edit.transform.selection"),
+        QStringLiteral("edit.find.and.replace.text"),
+        QStringLiteral("image.adjustments.huesaturation"),
+        QStringLiteral("image.adjustments.channel.mixer"),
+        QStringLiteral("image.adjustments.levels"),
+        QStringLiteral("image.adjustments.curves"),
+        QStringLiteral("image.adjustments.color.balance"),
+        QStringLiteral("type.warp.text"),
+        QStringLiteral("type.load.default.type.styles"),
+        QStringLiteral("type.replace.all.missing.fonts"),
+    };
+    return kExcluded.contains(id) || id.startsWith(QStringLiteral("edit.transform."));
+}
+} // namespace
+
 bool CommandRegistry::dispatch(const QString& id)
 {
     if (blockedProvider_) {
@@ -672,17 +712,38 @@ bool CommandRegistry::dispatch(const QString& id)
             }
         }
     }
+    const bool autoRecord = recordingSink_ && dispatchDepth_ == 0
+        && !contextHandlers_.contains(id) && !recordsOutsideDispatch(id)
+        && command_is_recordable(id);
+    ModalDialogWatcher watcher;
+    if (autoRecord && qApp) {
+        qApp->installEventFilter(&watcher);
+    }
+    if (dispatchDepth_ == 0) {
+        dispatchRecorded_ = false;
+    }
+    ++dispatchDepth_;
+    bool handled = false;
     auto context = contextHandlers_.find(id);
     if (context != contextHandlers_.end()) {
         context.value()(CommandContext{CommandMode::Ui, CommandParams{}});
-        return true;
+        handled = true;
+    } else {
+        auto handler = handlers_.find(id);
+        if (handler != handlers_.end()) {
+            handler.value()();
+            handled = true;
+        }
     }
-    auto handler = handlers_.find(id);
-    if (handler == handlers_.end()) {
-        return false;
+    --dispatchDepth_;
+    if (autoRecord && qApp) {
+        qApp->removeEventFilter(&watcher);
     }
-    handler.value()();
-    return true;
+    if (handled && autoRecord && !dispatchRecorded_
+        && !(watcher.sawDialog && !watcher.accepted)) {
+        recordingSink_(id, CommandParams{});
+    }
+    return handled;
 }
 
 bool CommandRegistry::isModal(const QString& id) const

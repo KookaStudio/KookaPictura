@@ -2,6 +2,7 @@
 #include "layers_panel.h"
 
 #include "api/engine_bridge.h"
+#include "command_ids.h"
 #include "commands.h"
 #include "document_command.h"
 
@@ -714,6 +715,9 @@ void LayersPanel::addColorLabelActions(QMenu* menu, int currentLabel)
             const QStringList paths = targetPaths();
             if (view_ && !paths.isEmpty()) {
                 view_->set_layers_color(paths, label);
+                QJsonObject params;
+                params.insert(QStringLiteral("color"), label);
+                recordLayerAction("layer.colorLabel", params);
             }
         });
     }
@@ -745,17 +749,22 @@ bool LayersPanel::performPanelMenuAction(const QString& actionId)
             const QStringList paths = targetPaths();
             if (!paths.isEmpty()) {
                 view_->set_layers_visible(paths, false);
+                QJsonObject params;
+                params.insert(QStringLiteral("visible"), false);
+                recordLayerAction("layer.visibility", params);
             }
         }
     } else if (actionId == QLatin1String("deleteHidden")) {
         if (view_) {
             view_->delete_hidden_layers();
+            recordLayerAction(command_ids::LayerDeleteHiddenLayers);
         }
     } else if (actionId == QLatin1String("link")) {
         if (view_) {
             const QStringList paths = targetPaths();
             if (!paths.isEmpty()) {
                 view_->link_layers(paths, true);
+                recordLayerAction(command_ids::LayerLinkLayers);
             }
         }
     } else if (actionId == QLatin1String("selectLinked")) {

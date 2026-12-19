@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QPointer>
+
 #include "actions_tree_model.h"
 
 namespace pictura {
@@ -71,6 +73,7 @@ public:
     bool loadLibrary() override;
     bool saveLibrary() override;
     bool reset(bool append) override;
+    bool upgradeDefaultActions(int fromRevision);
     bool clearAll() override;
 
     int playbackMode() const override;
@@ -103,6 +106,7 @@ private:
     QString emittedError_;
     QString lastEngineError_;
     ActionsEngine* engine_ = nullptr;
+    QPointer<ActionsEngineBridge> previousActive_;
 };
 
 // The paint-tool recorder seam: the frame installs its live bridge here so the

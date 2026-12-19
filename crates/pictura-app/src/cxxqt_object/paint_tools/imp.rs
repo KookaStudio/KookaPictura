@@ -7,7 +7,6 @@ use super::super::helpers::{
 use super::super::impl_paint::tool_recording;
 use super::super::PictureViewRust;
 use crate::cxxqt_object::impl_core::{JobBar, Outcome};
-use crate::history::BrushSource;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -25,7 +24,7 @@ use pictura_paint::eraser::{
 };
 use pictura_paint::focus::{Focus, FocusOptions, RetouchMode};
 use pictura_paint::mixer::MixerOptions;
-use pictura_paint::replace::{Limits, ReplaceMode, ReplaceOptions, Sampling};
+use pictura_paint::replace::{Limits, ReplaceMode, Sampling};
 use pictura_paint::smudge::SmudgeOptions;
 use pictura_paint::spacing::SpacingMode;
 use pictura_paint::stamp::{
@@ -35,39 +34,7 @@ use pictura_paint::stamp::{
 use pictura_paint::texture::{DUAL_MODES, TEXTURE_MODES};
 use pictura_paint::tone::{SpongeMode, Tone, ToneOptions, ToneRange};
 use pictura_paint::{paint_stroke, Rgba, Stroke, StrokeConfig, StrokeKind, StrokeSample};
-
-pub(super) fn begin_color_replacement(
-    view: Pin<&mut PictureView>,
-    foreground: u32,
-    background: u32,
-    tip: &PaintTip,
-    mode: i32,
-    sampling: i32,
-    limits: i32,
-    tolerance: i32,
-    antialias: bool,
-) -> bool {
-    let cfg = StrokeConfig {
-        color: rgba_from_argb(foreground),
-        background: rgba_from_argb(background),
-        ..tip_config(tip)
-    };
-    let options = ReplaceOptions {
-        mode: ReplaceMode::from_i32(mode).unwrap_or_default(),
-        sampling: Sampling::from_i32(sampling).unwrap_or_default(),
-        limits: Limits::from_i32(limits).unwrap_or_default(),
-        // The bar shows a percentage; the match is per channel in 0–255.
-        tolerance: (tolerance.clamp(0, 100) as f32 * 2.55).round() as u8,
-        antialias,
-    };
-    begin(view, "Color Replacement Tool", cfg, |doc, path, _| {
-        let mode = crate::cxxqt_object::channels::mode_name(doc.document_color_mode());
-        if !color_replacement_available(&QString::from(mode)) {
-            return None;
-        }
-        Stroke::begin_kind(doc, path, cfg, StrokeKind::Replace(options)).ok()
-    })
-}
+use pictura_script::command::CommandParams;
 
 pub(super) fn color_replacement_mode_count() -> i32 {
     ReplaceMode::ALL.len() as i32
@@ -107,13 +74,22 @@ pub(super) fn begin_mixer_brush(
         mix: unit(mix),
         flow: unit(flow),
     };
-    let reservoir = rgba_from_argb(reservoir);
+    let reservoir_argb = reservoir;
+    let reservoir = rgba_from_argb(reservoir_argb);
     let cfg = StrokeConfig {
         opacity: opacity.clamp(0, 100) as u8,
         mode: paint_mode_from(&mode.to_string()),
         ..tip_config(tip)
     };
-    begin(view, "Mixer Brush Tool", cfg, |doc, path, view| {
+    let extra = CommandParams::new()
+        .with("native_tool", "mixer_brush")
+        .with("reservoir", reservoir_argb)
+        .with("wet", wet)
+        .with("load", load)
+        .with("mix", mix)
+        .with("flow", flow)
+        .with("sample_all", sample_all);
+    begin_native(view, "Mixer Brush Tool", cfg, extra, |doc, path, view| {
         let sampled = sample_all
             .then(|| sampled_surface(doc, path, view))
             .flatten();
@@ -280,6 +256,7 @@ pub(super) fn begin_brush(
         pressure_size,
         pressure_opacity,
         None,
+        CommandParams::new(),
     )
 }
 
@@ -313,6 +290,9 @@ pub(super) fn begin_sampled_brush(
         pressure_size,
         pressure_opacity,
         Some(sample),
+        CommandParams::new()
+            .with("native_tool", "sampled_brush")
+            .with("preset", tool_recording::encode_hex(preset)),
     )
 }
 
@@ -329,6 +309,7 @@ fn begin_brush_tip(
     pressure_size: bool,
     pressure_opacity: bool,
     sampled: Option<pictura_paint::stroke::SampledTip>,
+    extra: CommandParams,
 ) -> bool {
     if view.rust().session.doc.as_ref().is_some_and(|doc| {
         super::super::helpers::effective_document_depth(doc) == pictura_core::BitDepth::ThirtyTwo
@@ -368,6 +349,7 @@ fn begin_brush_tip(
         label,
         cfg,
         tool_recording::brush_recording_kind(sampled.is_some()),
+        extra,
         |doc, path, _| {
             let mut stroke = Stroke::begin_at(doc, path, cfg).ok()?;
             if let Some(sampled) = sampled {
@@ -409,7 +391,18 @@ pub(super) fn begin_clone_stamp(
     }
     let sampling = CloneSampling::from_i32(sampling).unwrap_or_default();
     let cfg = stamp_config(tip, opacity, flow, mode);
-    begin(view, "Clone Stamp", cfg, |doc, path, _| {
+    let extra = CommandParams::new()
+        .with("native_tool", "clone_stamp")
+        .with("offset_x", offset_x)
+        .with("offset_y", offset_y)
+        .with("anchor_x", anchor_x)
+        .with("anchor_y", anchor_y)
+        .with("scale_x", scale_x)
+        .with("scale_y", scale_y)
+        .with("angle", angle)
+        .with("sampling", sampling as i32)
+        .with("ignore_adjustments", ignore_adjustments);
+    begin_native(view, "Clone Stamp", cfg, extra, |doc, path, _| {
         let image = match sample_scope(doc, path, sampling, ignore_adjustments) {
             Some(scope) => surface_from_composite(&pictura_render::composite_rgba(&scope)),
             None => layer_surface(doc, path)?,
@@ -432,7 +425,8 @@ pub(super) fn begin_history_brush(
     mode: &QString,
 ) -> bool {
     let cfg = stamp_config(tip, opacity, flow, mode);
-    begin(view, "History Brush", cfg, |doc, path, view| {
+    let extra = CommandParams::new().with("native_tool", "history_brush");
+    begin_native(view, "History Brush", cfg, extra, |doc, path, view| {
         // ponytail: the source layer is matched by panel path (layers carry no
         // stable id), so a reordered stack paints from whatever now sits there.
         let source = StampSource::new(view.session.history.brush_source_surface(path)?, (0, 0));
@@ -440,7 +434,7 @@ pub(super) fn begin_history_brush(
     })
 }
 
-fn restricted_depth(view: &PictureView, sixteen: bool) -> bool {
+pub(super) fn restricted_depth(view: &PictureView, sixteen: bool) -> bool {
     view.rust().session.doc.as_ref().is_some_and(|doc| {
         let depth = super::super::helpers::effective_document_depth(doc);
         depth == pictura_core::BitDepth::ThirtyTwo
@@ -463,17 +457,30 @@ pub(super) fn begin_art_history_brush(
         opacity: opacity.clamp(0, 100) as u8,
         ..tip_config(tip)
     };
-    begin(view, "Art History Brush", cfg, |doc, path, view| {
-        let options = ArtHistoryOptions {
-            style: ArtStyle::from_i32(style).unwrap_or_default(),
-            area: area.clamp(0, 500) as u32,
-            tolerance: tolerance.clamp(0, 100) as u8,
-            // A new seed per history state: strokes differ, a stroke replays.
-            seed: view.session.history.index() as u64 ^ 0xA27_4157,
-        };
-        let source = view.session.history.brush_source_surface(path)?;
-        Stroke::begin_art_history(doc, path, cfg, source, options).ok()
-    })
+    let seed = view.rust().session.history.index() as u64 ^ 0xA27_4157;
+    let extra = CommandParams::new()
+        .with("native_tool", "art_history_brush")
+        .with("style", style)
+        .with("area", area.clamp(0, 500))
+        .with("tolerance", tolerance.clamp(0, 100))
+        .with("seed", seed);
+    begin_native(
+        view,
+        "Art History Brush",
+        cfg,
+        extra,
+        move |doc, path, view| {
+            let options = ArtHistoryOptions {
+                style: ArtStyle::from_i32(style).unwrap_or_default(),
+                area: area.clamp(0, 500) as u32,
+                tolerance: tolerance.clamp(0, 100) as u8,
+                // A new seed per history state: strokes differ, a stroke replays.
+                seed,
+            };
+            let source = view.session.history.brush_source_surface(path)?;
+            Stroke::begin_art_history(doc, path, cfg, source, options).ok()
+        },
+    )
 }
 
 pub(super) fn art_history_style_count() -> i32 {
@@ -503,6 +510,7 @@ pub(super) fn begin_eraser(
         flow: flow.clamp(0, 100) as u8,
         ..tip_config(tip)
     };
+    let mode_index = mode;
     let mode = EraserMode::from_i32(mode).unwrap_or_default();
     if view.rust().session.quick_mask.active {
         if to_history {
@@ -532,7 +540,13 @@ pub(super) fn begin_eraser(
         let mask_cfg = mask_stroke_config(mask_cfg);
         return view.begin_mask_paint(&path, mask_cfg, "Eraser");
     }
-    begin(view, "Eraser", cfg, |doc, path, view| {
+    let extra = CommandParams::new()
+        .with("native_tool", "eraser")
+        .with("background", background)
+        .with("mode", mode_index)
+        .with("to_history", to_history)
+        .with("zoom", zoom);
+    begin_native(view, "Eraser", cfg, extra, |doc, path, view| {
         // ponytail: the source layer is matched by panel path, as for the
         // History Brush.
         let history = if to_history {
@@ -596,9 +610,25 @@ pub(super) fn begin_background_eraser(
         let mut rust = view.as_mut().rust_mut();
         base = rust.session.doc.replace(layered);
     }
-    let begun = begin(view.as_mut(), "Background Eraser", cfg, |doc, path, _| {
-        Stroke::begin_kind(doc, path, cfg, StrokeKind::BackgroundErase(options)).ok()
-    });
+    let extra = CommandParams::new()
+        .with("native_tool", "background_eraser")
+        .with("foreground", foreground)
+        .with("background", background)
+        .with("sampling", sampling)
+        .with("limits", limits)
+        .with("tolerance", tolerance)
+        .with("protect_foreground", protect_foreground)
+        .with("size_control", size_control)
+        .with("tolerance_control", tolerance_control);
+    let begun = begin_native(
+        view.as_mut(),
+        "Background Eraser",
+        cfg,
+        extra,
+        |doc, path, _| {
+            Stroke::begin_kind(doc, path, cfg, StrokeKind::BackgroundErase(options)).ok()
+        },
+    );
     if !begun {
         let mut rust = view.as_mut().rust_mut();
         if let Some(base) = base {
@@ -636,7 +666,14 @@ pub(super) fn begin_focus(
     };
     let cfg = tip_config(tip);
     let label = if sharpen { "Sharpen" } else { "Blur" };
-    begin(view, label, cfg, |doc, path, view| {
+    let extra = pictura_script::command::CommandParams::new()
+        .with("native_tool", "focus")
+        .with("sharpen", sharpen)
+        .with("strength", strength)
+        .with("mode", mode)
+        .with("sample_all", sample_all)
+        .with("protect_detail", protect_detail);
+    begin_native(view, label, cfg, extra, |doc, path, view| {
         let sampled = sample_all
             .then(|| sampled_surface(doc, path, view))
             .flatten();
@@ -665,7 +702,13 @@ pub(super) fn begin_smudge(
         color: rgba_from_argb(foreground),
         ..tip_config(tip)
     };
-    begin(view, "Smudge", cfg, |doc, path, view| {
+    let extra = pictura_script::command::CommandParams::new()
+        .with("native_tool", "smudge")
+        .with("strength", strength)
+        .with("mode", mode)
+        .with("sample_all", sample_all)
+        .with("finger_painting", finger_painting);
+    begin_native(view, "Smudge", cfg, extra, |doc, path, view| {
         let sampled = sample_all
             .then(|| sampled_surface(doc, path, view))
             .flatten();
@@ -703,7 +746,16 @@ pub(super) fn begin_tone(
         grayscale: false,
     };
     let cfg = tip_config(tip);
-    begin(view, label, cfg, |doc, path, _| {
+    let extra = pictura_script::command::CommandParams::new()
+        .with("native_tool", "tone")
+        .with("tool", tool)
+        .with("amount", amount)
+        .with("range", range)
+        .with("protect_tones", protect_tones)
+        .with("sponge", sponge)
+        .with("vibrance", vibrance)
+        .with("airbrush", airbrush);
+    begin_native(view, label, cfg, extra, |doc, path, _| {
         Stroke::begin_tone(doc, path, cfg, options).ok()
     })
 }
@@ -728,7 +780,7 @@ pub(super) fn composite_surface(
 
 /// The layer-local Sample All source for `path`; `None` when the layer is
 /// missing.
-fn sampled_surface(
+pub(super) fn sampled_surface(
     doc: &Document,
     path: &str,
     view: &PictureViewRust,
@@ -905,48 +957,6 @@ pub(super) fn magic_erase_at(
     true
 }
 
-pub(super) fn history_brush_source_state(view: &PictureView) -> i32 {
-    match view.rust().session.history.brush_source() {
-        BrushSource::Oldest => 0,
-        BrushSource::State(i) => i as i32,
-        _ => -1,
-    }
-}
-
-pub(super) fn history_brush_source_snapshot(view: &PictureView) -> i32 {
-    match view.rust().session.history.brush_source() {
-        BrushSource::Snapshot(i) => i as i32,
-        _ => -1,
-    }
-}
-
-pub(super) fn set_history_brush_source(
-    mut view: Pin<&mut PictureView>,
-    snapshot: bool,
-    index: i32,
-) -> bool {
-    let Ok(index) = usize::try_from(index) else {
-        return false;
-    };
-    let source = if snapshot {
-        BrushSource::Snapshot(index)
-    } else {
-        BrushSource::State(index)
-    };
-    view.as_mut()
-        .rust_mut()
-        .session
-        .history
-        .set_brush_source(source)
-}
-
-pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QString) -> bool {
-    view.as_mut().settle_pending_composite();
-    let mut rust = view.as_mut().rust_mut();
-    let rust = &mut *rust;
-    tool_recording::replay_tool_stroke_json(rust, &payload.to_string()).is_ok()
-}
-
 pub(super) fn stamp_config(
     tip: &PaintTip,
     opacity: i32,
@@ -1046,13 +1056,12 @@ pub(super) fn white_preview(
     (0..n).flat_map(|i| [r[i], g[i], b[i], a[i]]).collect()
 }
 
-/// Begin a stroke on the visible lone active pixel layer; `start` builds it
-/// from the document, the active path, and the view. False mid-stroke or when
-/// `start` refuses.
-pub(super) fn begin(
+/// Begin a stroke, recording the tool-specific options that replay needs.
+pub(super) fn begin_native(
     view: Pin<&mut PictureView>,
     label: &str,
     cfg: StrokeConfig,
+    extra: pictura_script::command::CommandParams,
     start: impl FnOnce(&Document, &str, &PictureViewRust) -> Option<Stroke>,
 ) -> bool {
     begin_kind(
@@ -1060,16 +1069,18 @@ pub(super) fn begin(
         label,
         cfg,
         tool_recording::ToolStrokeKind::Native,
+        extra,
         start,
     )
 }
 
-/// As [`begin`], tagging the capture with the replay path that can drive it.
+/// Begin a stroke, tagging the capture with the replay path that can drive it.
 pub(super) fn begin_kind(
     mut view: Pin<&mut PictureView>,
     label: &str,
     cfg: StrokeConfig,
     kind: tool_recording::ToolStrokeKind,
+    extra: pictura_script::command::CommandParams,
     start: impl FnOnce(&Document, &str, &PictureViewRust) -> Option<Stroke>,
 ) -> bool {
     view.as_mut().rust_mut().begin_stroke(
@@ -1077,6 +1088,7 @@ pub(super) fn begin_kind(
         label,
         &cfg,
         kind,
+        extra,
         |rust| {
             let doc = rust.session.doc.as_ref()?;
             let path = rust.layer_target.single()?;
