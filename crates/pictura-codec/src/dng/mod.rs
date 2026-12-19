@@ -635,7 +635,7 @@ fn profile_tone_curve(ifd0: &Tags) -> Result<Option<Vec<[f64; 2]>>, PsdError> {
     if values.len() < 4 || !values.len().is_multiple_of(2) {
         return Ok(None);
     }
-    let mut points = Vec::with_capacity(values.len() / 2);
+    let mut points: Vec<[f64; 2]> = Vec::with_capacity(values.len() / 2);
     for pair in values.as_chunks::<2>().0 {
         let [x, y] = *pair;
         if !(0.0..=1.0).contains(&x) || !y.is_finite() {
