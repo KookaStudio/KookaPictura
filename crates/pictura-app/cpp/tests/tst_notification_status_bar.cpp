@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include <QtGui/QFontMetricsF>
 #include <QtGui/QImage>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
@@ -12,6 +13,8 @@
 #include "tool_hint_bar.h"
 
 #include "qt_test_support.h"
+
+#include <cmath>
 
 namespace {
 
@@ -48,6 +51,8 @@ class NotificationStatusBarTest : public QObject {
 
 private slots:
     void temporaryMessageHasYellowBackground();
+    void bannerHugsShortMessage();
+    void bannerClampsLongMessage();
     void messageReplacesReadouts();
     void messageSurvivesAStatusRefresh();
     void closeControlDismissesPersistentMessage();
@@ -69,6 +74,61 @@ void NotificationStatusBarTest::temporaryMessageHasYellowBackground()
     QVERIFY2(pixel.red() > 200 && pixel.green() > 180 && pixel.blue() < 220,
              qPrintable(pixel.name()));
     QCOMPARE(bar.currentMessage(), QStringLiteral("Kooka Pictura is up to date."));
+}
+
+void NotificationStatusBarTest::bannerHugsShortMessage()
+{
+    pictura::NotificationStatusBar bar;
+    bar.setSizeGripEnabled(false);
+    bar.resize(600, 30);
+    bar.show();
+    QCoreApplication::processEvents();
+
+    const QString shortMessage = QStringLiteral("Kooka Pictura is up to date.");
+    bar.showMessage(shortMessage, 0);
+    QCoreApplication::processEvents();
+    const QRect shortBanner = bar.messageRect();
+    QCOMPARE(shortBanner.left(), 6);
+    QVERIFY2(shortBanner.width() < bar.width() / 2, "a short message does not fill the footer");
+    const QRect close = bar.closeRect();
+    QVERIFY(!close.isEmpty());
+    QVERIFY2(shortBanner.contains(close), "the close control sits on the banner");
+    const int textWidth = static_cast<int>(
+        std::ceil(QFontMetricsF(bar.font()).horizontalAdvance(shortMessage)));
+    QCOMPARE(shortBanner.width(), textWidth + close.width() + 12);
+    const int textRectWidth = shortBanner.width() - close.width() - 12;
+    QCOMPARE(bar.fontMetrics().elidedText(shortMessage, Qt::ElideRight, textRectWidth),
+             shortMessage);
+
+    const QString longerMessage =
+        QStringLiteral("Embedded ICC profile Adobe RGB (1998) preserved");
+    bar.showMessage(longerMessage, 0);
+    QCoreApplication::processEvents();
+    QVERIFY2(bar.messageRect().width() > shortBanner.width(),
+             "a longer message makes the banner wider");
+}
+
+void NotificationStatusBarTest::bannerClampsLongMessage()
+{
+    pictura::NotificationStatusBar bar;
+    bar.setSizeGripEnabled(false);
+    bar.resize(240, 30);
+    bar.show();
+    QCoreApplication::processEvents();
+
+    const QString message =
+        QStringLiteral("Converted from 16-bit to 8-bit for editing; saved at 16-bit and more text "
+                       "that cannot fit in this narrow status bar");
+    bar.showMessage(message, 0);
+    QCoreApplication::processEvents();
+    const QRect banner = bar.messageRect();
+    QCOMPARE(banner.left(), 6);
+    QCOMPARE(banner.width(), bar.width() - 12 - 6);
+    QVERIFY2(bar.fontMetrics().horizontalAdvance(message) > banner.width(),
+             "the long message is wider than the clamped banner");
+    const QRect close = bar.closeRect();
+    QVERIFY(!close.isEmpty());
+    QVERIFY2(banner.contains(close), "the close control stays on the clamped banner");
 }
 
 void NotificationStatusBarTest::messageReplacesReadouts()

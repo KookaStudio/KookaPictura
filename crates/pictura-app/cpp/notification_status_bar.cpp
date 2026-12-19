@@ -1,5 +1,6 @@
 #include "notification_status_bar.h"
 
+#include <QtGui/QFontMetricsF>
 #include <QtGui/QHelpEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -7,6 +8,8 @@
 #include <QtWidgets/QStyle>
 #include <QtWidgets/QStyleOption>
 #include <QtWidgets/QToolTip>
+
+#include <cmath>
 
 namespace pictura {
 
@@ -106,7 +109,7 @@ bool NotificationStatusBar::event(QEvent* event)
 
 QRect NotificationStatusBar::messageRect() const
 {
-    int left = 6;
+    const int left = 6;
     int right = width() - 12;
     // Direct children only: a readout's internal widget has its own coordinate
     // space and would collapse the banner.
@@ -119,7 +122,21 @@ QRect NotificationStatusBar::messageRect() const
             right = qMin(right, x - 2);
         }
     }
-    return QRect(left, 0, qMax(0, right - left), height());
+    const int available = qMax(0, right - left);
+    const QString message = currentMessage();
+    if (message.isEmpty()) {
+        return QRect(left, 0, available, height());
+    }
+
+    const int side = qMin(qMax(0, height() - 4), available);
+    // Round the fractional advance up: elidedText lays out the message at the
+    // precise advance, so the integer horizontalAdvance can be a pixel short.
+    const int textWidth
+        = static_cast<int>(std::ceil(QFontMetricsF(font()).horizontalAdvance(message)));
+    // 6 px text inset, 4 px gap before the close control, the 2 px right inset,
+    // and the control itself: the banner ends where the text needs it to.
+    const int wanted = 6 + textWidth + 4 + 2 + side;
+    return QRect(left, 0, qMin(available, wanted), height());
 }
 
 } // namespace pictura
