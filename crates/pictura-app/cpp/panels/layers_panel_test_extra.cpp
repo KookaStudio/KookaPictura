@@ -738,4 +738,9 @@ bool LayersPanel::rowMenuEnabledForPathForTest(const QString& path, const QStrin
 }
 
 
+bool LayersPanel::rowMissingFontForTest(const QString& path) const
+{
+    return model_ && model_->indexForPath(path).data(LayerRowMissingFontRole).toBool();
+}
+
 } // namespace pictura

@@ -379,7 +379,10 @@ fn reduced_smart_chain_preview() {
     let doc = rust.session.doc.as_ref().unwrap();
     let object = doc.layers[0].smart_object().unwrap();
     assert!(object.filter_mask_enabled && object.filter_mask_extend_with_white);
-    assert_eq!(object.filter_mask.as_ref().unwrap().data.to_vec(), vec![255]);
+    assert_eq!(
+        object.filter_mask.as_ref().unwrap().data.to_vec(),
+        vec![255]
+    );
     let cached = pictura_render::FilterProxy::render_cached_smart(
         doc,
         "0",
@@ -389,7 +392,10 @@ fn reduced_smart_chain_preview() {
         false,
         usize::MAX,
     );
-    assert!(cached.is_some(), "the white mask keeps the warm chain eligible");
+    assert!(
+        cached.is_some(),
+        "the white mask keeps the warm chain eligible"
+    );
     let steps = preview_steps("gaussian-blur", &[4.0]);
     let shown =
         super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 0.5)

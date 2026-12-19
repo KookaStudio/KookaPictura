@@ -1256,11 +1256,6 @@ void LayersPanel::releaseIsolationFor(const QString& path)
     }
 }
 
-bool LayersPanel::rowMissingFontForTest(const QString& path) const
-{
-    return model_ && model_->indexForPath(path).data(LayerRowMissingFontRole).toBool();
-}
-
 } // namespace pictura
 
 #include "moc_layers_panel.cpp"
