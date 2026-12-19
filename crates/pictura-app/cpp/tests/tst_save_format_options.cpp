@@ -279,6 +279,7 @@ private slots:
     void cineonOptionsWrite();
     void pictOptionsWrite();
     void pcxConversionCancellation();
+    void iffConversionCancellation();
     void gifSaveKeepsMode();
     void gifCancelLeavesMode();
     void gifWarningBeforeConversion();
@@ -341,6 +342,10 @@ void SaveFormatOptionsTest::formatKindForSuffix()
     }
     QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("cin")), SaveFormatKind::Cineon);
     QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("PCX")), SaveFormatKind::Pcx);
+    for (const char* suffix : {"iff", "lbm", "ilbm"}) {
+        QCOMPARE(pictura::saveFormatKindForSuffix(QString::fromLatin1(suffix)),
+                 SaveFormatKind::Iff);
+    }
     for (const char* suffix : {"pct", "pic", "pict"}) {
         QCOMPARE(pictura::saveFormatKindForSuffix(QString::fromLatin1(suffix)),
                  SaveFormatKind::Pict);
@@ -1036,6 +1041,56 @@ void SaveFormatOptionsTest::pcxConversionCancellation()
     QVERIFY(view->assign_profile(0));
     warning.clear();
     QVERIFY(window_->saveActiveAsWithOptions(path("srgb.pcx")));
+    QVERIFY(warning.isEmpty());
+    window_->setWarningDriverForTest(nullptr);
+    closeActive();
+}
+
+void SaveFormatOptionsTest::iffConversionCancellation()
+{
+    pictura::PictureView* view = newView(QStringLiteral("transparent"));
+    QVERIFY(view);
+    QFile existing(path("cancelled.iff"));
+    QVERIFY(existing.open(QIODevice::WriteOnly));
+    QCOMPARE(existing.write("existing"), qint64(8));
+    existing.close();
+    QString warning;
+    window_->setWarningDriverForTest([&warning](const QString&, const QString& text) {
+        warning = text;
+        return false;
+    });
+    QVERIFY(!window_->saveActiveAsWithOptions(path("cancelled.iff")));
+    QVERIFY(warning.contains(QStringLiteral("white"), Qt::CaseInsensitive));
+    QVERIFY(warning.contains(QStringLiteral("indexed"), Qt::CaseInsensitive));
+    QVERIFY(existing.open(QIODevice::ReadOnly));
+    QCOMPARE(existing.readAll(), QByteArrayLiteral("existing"));
+    QCOMPARE(view->document_width(), 32);
+    closeActive();
+
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(pictura::convert_image_depth(*view, 16));
+    warning.clear();
+    QVERIFY(!window_->saveActiveAsWithOptions(path("depth-cancelled.iff")));
+    QVERIFY(warning.contains(QStringLiteral("8-bit"), Qt::CaseInsensitive));
+    QCOMPARE(window_->activeView()->document_depth_bits(), 16);
+    closeActive();
+
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(view->assign_profile(1));
+    warning.clear();
+    QVERIFY(!window_->saveActiveAsWithOptions(path("profile-cancelled.iff")));
+    QVERIFY(warning.contains(QStringLiteral("profile"), Qt::CaseInsensitive));
+    QVERIFY(warning.contains(QStringLiteral("sRGB"), Qt::CaseInsensitive));
+    QVERIFY(!QFileInfo::exists(path("profile-cancelled.iff")));
+    closeActive();
+
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(view->assign_profile(0));
+    warning.clear();
+    QVERIFY(window_->saveActiveAsWithOptions(path("srgb.iff")));
     QVERIFY(warning.isEmpty());
     window_->setWarningDriverForTest(nullptr);
     closeActive();

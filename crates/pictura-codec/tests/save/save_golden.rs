@@ -233,6 +233,7 @@ fn extension(kind: SaveKind) -> &'static str {
         SaveKind::Jp2 => "jp2",
         SaveKind::J2k => "j2k",
         SaveKind::Avif => "avif",
+        SaveKind::Iff => "iff",
     }
 }
 

@@ -44,16 +44,16 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   8/16/32-bit, with raw, RLE and ZIP compression, preserving blocks the engine
   does not model. `crates/pictura-codec/src/read.rs`,
   `crates/pictura-codec/src/write.rs`.
-- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, and PDF
-  and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
+- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, IFF, and
+  PDF and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
 - [x] **Multi-file selection in File > Place** and multi-file canvas drops, with
   one Free Transform session per file, a summary for files that could not be
   placed, and each file prepared off the GUI thread with progress and Cancel
   (#755, #1722).
 - [x] **Non-destructive canvas fit for oversized Place sources**, keeping the
   native embedded source and its alpha through scale/translation (#755).
-- [x] **Export.** PSD, PSB, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG, PICT and
-  Photoshop PDF, plus Save for Web with palette reduction, dithering and
+- [x] **Export.** PSD, PSB, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG, PICT, PCX, IFF
+  and Photoshop PDF, plus Save for Web with palette reduction, dithering and
   transparency. `crates/pictura-app/cpp/export_as_dialog.cpp`,
   `crates/pictura-app/cpp/save_for_web_dialog.cpp`.
 - [x] **Print.** A print dialog over `QPrinter`, with printer-managed colour and
@@ -114,7 +114,11 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] PCX read and Save As (#1505): indexed, grayscale and RGB layouts, with
   retained indexed/gray samples, lossless low-bit output where representable,
   and white compositing for transparency. Ambiguous 8-bit fourth planes are refused.
-- [ ] IFF and SGI read and write (#1504, #1506)
+- [x] IFF read and Save As (#1504): Amiga ILBM 1-8 bitplane indexed, EHB,
+  HAM6/HAM8, raw and ByteRun1 rows, and mask/transparent-color alpha;
+  deterministic indexed output with exact or adaptive palette, white
+  compositing and sRGB conversion. PBM, deep ILBM and lasso masks are refused.
+- [ ] SGI read and write (#1506)
 - [x] Standalone JPEG 2000 JP2 and J2K (#1508). Supports 8/16-bit Gray/RGB, JP2 alpha and indexed palettes, matching ICC profiles, configurable compression and tiling with a reversible or irreversible transform selectable independently of the lossless rate, and a zoomable pyramid preview in Save As and Save a Copy. Raw J2K flattens alpha and omits palette and profile metadata. Signed, subsampled, nonzero-origin and non-Gray/RGB input stays refused and is pinned by tests (#1727).
 - [x] AVIF read and write (#1834, #1510). Still images at 8/10/12 bits with
   alpha, monochrome, grids and ICC/CICP colour through pure Rust rav1d/rav1e;

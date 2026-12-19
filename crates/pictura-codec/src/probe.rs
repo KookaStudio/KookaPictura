@@ -18,6 +18,7 @@ pub enum ImageFormat {
     WebP,
     Pict,
     Pcx,
+    Iff,
 }
 
 impl ImageFormat {
@@ -31,6 +32,7 @@ impl ImageFormat {
             ImageFormat::WebP => "WebP",
             ImageFormat::Pict => "PICT",
             ImageFormat::Pcx => "PCX",
+            ImageFormat::Iff => "IFF",
         }
     }
 }
@@ -208,6 +210,8 @@ fn sniff(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
         && matches!(bytes[3], 1 | 2 | 4 | 8)
     {
         parse_pcx(bytes)
+    } else if bytes.starts_with(b"FORM") {
+        parse_iff(bytes)
     } else if pict_header_offset(bytes).is_some() {
         parse_pict(bytes)
     } else {
@@ -237,6 +241,64 @@ fn parse_pcx(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
         height,
         bit_depth: u16::from(bytes[3]),
     })
+}
+
+fn parse_iff(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
+    if bytes.len() < 12 {
+        return Err(trunc("IFF", bytes));
+    }
+    if &bytes[8..12] != b"ILBM" {
+        return Err(ImportError::UnknownContainer {
+            bytes_read: bytes.len(),
+        });
+    }
+    let form_size = be_u32(bytes, 4) as usize;
+    let Some(form_end) = 8usize.checked_add(form_size) else {
+        return Err(trunc("IFF", bytes));
+    };
+    if form_size < 4 || form_end > bytes.len() {
+        return Err(trunc("IFF", bytes));
+    }
+    let mut pos = 12usize;
+    while pos < form_end {
+        if pos + 8 > form_end {
+            return Err(trunc("IFF", bytes));
+        }
+        let id = &bytes[pos..pos + 4];
+        let len = be_u32(bytes, pos + 4) as usize;
+        let start = pos + 8;
+        let Some(end) = start.checked_add(len) else {
+            return Err(trunc("IFF", bytes));
+        };
+        if end > form_end {
+            return Err(trunc("IFF", bytes));
+        }
+        if id == b"BMHD" {
+            if len < 20 {
+                return Err(trunc("IFF", bytes));
+            }
+            let width = u32::from(be_u16(bytes, start));
+            let height = u32::from(be_u16(bytes, start + 2));
+            if width == 0 || height == 0 {
+                return Err(trunc("IFF", bytes));
+            }
+            return Ok(ImageProbe {
+                format: ImageFormat::Iff,
+                width,
+                height,
+                bit_depth: u16::from(bytes[start + 8]),
+            });
+        }
+        let next = end + (len & 1);
+        if next > form_end {
+            if end == form_end {
+                break;
+            }
+            return Err(trunc("IFF", bytes));
+        }
+        pos = next;
+    }
+    Err(trunc("IFF", bytes))
 }
 
 fn pict_header_offset(bytes: &[u8]) -> Option<usize> {

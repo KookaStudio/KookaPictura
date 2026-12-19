@@ -11,7 +11,7 @@ The codec SHALL expose `pictura_codec::probe_image(bytes: &[u8], budget:
 ImageBudget) -> Result<ImageProbe, ImportError>`. It SHALL parse the declared
 format, width, height, and bit depth from
 the container header of common raster images (PNG, JPEG, GIF, BMP, TIFF, WebP,
-PICT, and PCX). The probe SHALL be pure and Qt-free: it MUST NOT decode pixel data,
+PICT, PCX, and IFF). The probe SHALL be pure and Qt-free: it MUST NOT decode pixel data,
 MUST NOT depend on a decoder, and MUST NOT allocate from the declared
 dimensions. `ImageBudget` SHALL carry a maximum dimension and a maximum
 estimated allocation in bytes. The probe SHALL return `Err(ImportError)` —
@@ -26,7 +26,7 @@ decoded allocation.
 
 #### Scenario: A recognized header yields declared metadata
 
-- **WHEN** `probe_image` is called on a valid PNG, JPEG, GIF, BMP, TIFF, WebP, PICT, or PCX header
+- **WHEN** `probe_image` is called on a valid PNG, JPEG, GIF, BMP, TIFF, WebP, PICT, PCX, or IFF header
 - **THEN** it returns `Ok(ImageProbe)` with that format and the header's declared width, height, and bit depth
 
 #### Scenario: A PICT header is recognized [image-import-pict]
@@ -41,7 +41,7 @@ decoded allocation.
 
 #### Scenario: An estimated allocation over budget is refused
 
-- **WHEN** a header's `width * height * 4` exceeds the budget's maximum allocation
+- **WHEN** a header's `width * height * 4` exceeds the maximum allocation
 - **THEN** it returns `Err(ImportError)` naming the allocation limit
 
 #### Scenario: An unrecognized container is reported as unknown
@@ -58,6 +58,11 @@ decoded allocation.
 
 - **WHEN** a valid PCX header is probed
 - **THEN** the probe returns the declared dimensions and PCX format under the image budget
+
+#### Scenario: An IFF header is recognized [image-import-iff]
+
+- **WHEN** a valid `FORM ILBM` header with a `BMHD` chunk is probed
+- **THEN** the probe returns the declared dimensions and IFF format under the image budget
 
 ### Requirement: Engine builds an RGB/8-bit document from packed RGBA8888
 
@@ -130,7 +135,7 @@ return an empty string without mutating the document.
 The application SHALL decode a supported raster file to packed RGBA8888 using
 Qt (`QImage`/`QImageReader`/`QImage::fromData` or their cxx-qt binding) and SHALL
 NOT pass a Qt type into the engine. The engine SHALL decode WebP, PICT, PCX,
-JPEG 2000 and AVIF natively, so Qt's runtime decoders are the authoritative format
+IFF, JPEG 2000 and AVIF natively, so Qt's runtime decoders are the authoritative format
 allow-list for the other formats;
 consulting `QImageReader::supportedImageFormats()` is optional. The header probe
 is a fast-path guard only: it can pre-empt a recognized header that exceeds the
@@ -184,6 +189,11 @@ placeholder.
 
 - **WHEN** the decode edge is given a PCX file
 - **THEN** the engine PCX decoder supplies the packed RGBA8888 pixels and Qt is not asked to decode it
+
+#### Scenario: An IFF file decodes without Qt [image-import-iff-decode]
+
+- **WHEN** the decode edge is given an IFF file
+- **THEN** the engine IFF decoder supplies the packed RGBA8888 pixels and Qt is not asked to decode it
 
 #### Scenario: An AVIF file decodes without Qt [image-import-avif-decode]
 

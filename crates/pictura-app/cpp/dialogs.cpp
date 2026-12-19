@@ -260,7 +260,7 @@ QStringList saveFileFilters()
     filters.append(QCoreApplication::translate("PicturaFiles", "All Formats")
                    + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.TIF *.TIFF "
                                     "*.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.BMP *.PDF *.PDP *.GIF *.EPS *.RAW *.TGA *.VDA *.ICB "
-                                    "*.VST *.CIN *.PCT *.PIC *.PICT *.PCX *.AVIF)"));
+                                    "*.VST *.CIN *.PCT *.PIC *.PICT *.PCX *.AVIF *.IFF *.LBM *.ILBM)"));
     return filters;
 }
 
@@ -268,10 +268,10 @@ QStringList openFileFilters()
 {
     return {
         QCoreApplication::translate("PicturaFiles", "All Formats") + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP "
-                       "*.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PDF *.PDP *.AI *.EPS *.EPSF *.PS *.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF *.PCT *.PIC *.PICT *.PCX *.AVIF)"),
+                       "*.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PDF *.PDP *.AI *.EPS *.EPSF *.PS *.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF *.PCT *.PIC *.PICT *.PCX *.AVIF *.IFF *.LBM *.ILBM)"),
         QCoreApplication::translate("PicturaFiles", "Photoshop") + QStringLiteral(" (*.PSD)"),
         QCoreApplication::translate("PicturaFiles", "Photoshop Large Format") + QStringLiteral(" (*.PSB)"),
-        QCoreApplication::translate("PicturaFiles", "Images") + QStringLiteral(" (*.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP *.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PCT *.PIC *.PICT *.PCX *.AVIF)"),
+        QCoreApplication::translate("PicturaFiles", "Images") + QStringLiteral(" (*.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP *.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PCT *.PIC *.PICT *.PCX *.AVIF *.IFF *.LBM *.ILBM)"),
         QCoreApplication::translate("PicturaFiles", "PNG") + QStringLiteral(" (*.PNG)"),
         QCoreApplication::translate("PicturaFiles", "JPEG") + QStringLiteral(" (*.JPG *.JPEG *.JPE)"),
         QCoreApplication::translate("PicturaFiles", "TIFF") + QStringLiteral(" (*.TIF *.TIFF)"),
@@ -286,6 +286,7 @@ QStringList openFileFilters()
         QCoreApplication::translate("PicturaFiles", "Camera Raw") + QStringLiteral(" (*.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF)"),
         QCoreApplication::translate("PicturaFiles", "PCX") + QStringLiteral(" (*.PCX)"),
         QCoreApplication::translate("PicturaFiles", "AVIF") + QStringLiteral(" (*.AVIF)"),
+        QCoreApplication::translate("PicturaFiles", "IFF") + QStringLiteral(" (*.IFF *.LBM *.ILBM)"),
         QCoreApplication::translate("PicturaFiles", "All files") + QStringLiteral(" (*)"),
     };
 }

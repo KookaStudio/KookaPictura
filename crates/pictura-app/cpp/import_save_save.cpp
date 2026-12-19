@@ -122,6 +122,16 @@ bool pcxNeedsConversion(PictureView& view)
         || view.document_depth_bits() != 8 || pictura::default_save_embed_profile(view, false)
         || pictura::pcx_requires_white_matte(view);
 }
+
+bool iffNeedsConversion(PictureView& view)
+{
+    const QString mode = pictura::image_mode(view);
+    return (mode != QStringLiteral("rgb") && mode != QStringLiteral("grayscale")
+            && mode != QStringLiteral("indexed"))
+        || view.document_depth_bits() != 8 || pictura::default_save_embed_profile(view, false)
+        || pictura::pcx_requires_white_matte(view)
+        || (mode == QStringLiteral("rgb") && pictura::iff_requires_quantization(view));
+}
 bool startNativeSave(PictureView& view, const QString& path, std::optional<bool> includeMerged,
                      int formatId)
 {
@@ -239,6 +249,11 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         return saved;
     }
     if (view && kind == SaveFormatKind::Pcx && pcxNeedsConversion(*view)) {
+        if (!interactive || !confirmFeatureWarning(path, *view, tr("Save"))) {
+            return false;
+        }
+    }
+    if (view && kind == SaveFormatKind::Iff && iffNeedsConversion(*view)) {
         if (!interactive || !confirmFeatureWarning(path, *view, tr("Save"))) {
             return false;
         }
@@ -570,9 +585,12 @@ bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, const Pictur
 bool ImportSaveCoordinator::confirmFeatureWarning(const QString& path, PictureView& view,
                                                   const QString& title)
 {
-    const bool pcxConversion = QFileInfo(path).suffix().compare(QLatin1String("pcx"), Qt::CaseInsensitive) == 0
+    const QString suffix = QFileInfo(path).suffix();
+    const bool pcxConversion = suffix.compare(QLatin1String("pcx"), Qt::CaseInsensitive) == 0
         && pcxNeedsConversion(view);
-    if (!pcxConversion && !saveAsNeedsFeatureWarning(path, &view)) {
+    const bool iffConversion =
+        saveFormatKindForSuffix(suffix) == SaveFormatKind::Iff && iffNeedsConversion(view);
+    if (!pcxConversion && !iffConversion && !saveAsNeedsFeatureWarning(path, &view)) {
         return true;
     }
     if (featureWarningForTest_) {
@@ -580,7 +598,9 @@ bool ImportSaveCoordinator::confirmFeatureWarning(const QString& path, PictureVi
     }
     const QString text = pcxConversion
         ? QCoreApplication::translate("PicturaFiles", "PCX saves a flattened image at 8 bits per channel or fewer. Non-sRGB colors are converted to sRGB and their profile is omitted; transparent areas are composited over white.")
-        : QCoreApplication::translate("PicturaFiles", "The chosen format cannot hold all of the document's features. "
+        : iffConversion
+            ? QCoreApplication::translate("PicturaFiles", "IFF saves a flattened 8-bit indexed image of at most 256 colors. Colors beyond 256 are quantized to an adaptive palette; non-sRGB colors are converted to sRGB and their profile is omitted; transparent areas are composited over white.")
+            : QCoreApplication::translate("PicturaFiles", "The chosen format cannot hold all of the document's features. "
                                       "The flattened composite will be written.");
     if (warningDriverForTest_) {
         return warningDriverForTest_(title, text);
@@ -789,6 +809,9 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
     const QString suffix = QFileInfo(path).suffix();
     if (suffix.compare(QLatin1String("pcx"), Qt::CaseInsensitive) == 0
         && pcxNeedsConversion(*view)) {
+        return false;
+    }
+    if (saveFormatKindForSuffix(suffix) == SaveFormatKind::Iff && iffNeedsConversion(*view)) {
         return false;
     }
     SaveFormatKind kind = saveFormatKindForSuffix(suffix);

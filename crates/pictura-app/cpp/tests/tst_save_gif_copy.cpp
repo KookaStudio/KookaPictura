@@ -190,6 +190,110 @@ bool pcxRgbMatches(const QByteArray& bytes, const QColor& expected, int expected
 
 } // namespace
 
+bool iffRgbMatches(const QByteArray& bytes, const QColor& expected, int expectedWidth,
+                   int expectedHeight)
+{
+    if (bytes.size() < 12 || bytes.left(4) != QByteArrayLiteral("FORM")
+        || bytes.mid(8, 4) != QByteArrayLiteral("ILBM")) {
+        return false;
+    }
+    const auto be32 = [&bytes](int at) {
+        return (quint32(quint8(bytes[at])) << 24) | (quint32(quint8(bytes[at + 1])) << 16)
+            | (quint32(quint8(bytes[at + 2])) << 8) | quint32(quint8(bytes[at + 3]));
+    };
+    const int formEnd = 8 + int(be32(4));
+    if (formEnd > bytes.size()) {
+        return false;
+    }
+    int width = 0;
+    int height = 0;
+    int planes = 0;
+    int masking = 0;
+    int compression = 0;
+    QVector<QColor> palette;
+    QByteArray body;
+    int at = 12;
+    while (at + 8 <= formEnd) {
+        const QByteArray id = bytes.mid(at, 4);
+        const int len = int(be32(at + 4));
+        const int start = at + 8;
+        if (len < 0 || start + len > formEnd) {
+            return false;
+        }
+        const QByteArray data = bytes.mid(start, len);
+        if (id == QByteArrayLiteral("BMHD") && len >= 20) {
+            width = (quint8(data[0]) << 8) | quint8(data[1]);
+            height = (quint8(data[2]) << 8) | quint8(data[3]);
+            planes = quint8(data[8]);
+            masking = quint8(data[9]);
+            compression = quint8(data[10]);
+        } else if (id == QByteArrayLiteral("CMAP")) {
+            palette.clear();
+            for (int i = 0; i + 2 < data.size(); i += 3) {
+                palette.append(QColor(quint8(data[i]), quint8(data[i + 1]), quint8(data[i + 2])));
+            }
+        } else if (id == QByteArrayLiteral("BODY")) {
+            body = data;
+        }
+        at = start + len + (len & 1);
+    }
+    if (width != expectedWidth || height != expectedHeight || masking != 0 || compression != 1
+        || planes < 1 || planes > 8 || palette.isEmpty()) {
+        return false;
+    }
+    const int rowbytes = ((width + 15) / 16) * 2;
+    int pos = 0;
+    for (int y = 0; y < height; ++y) {
+        QVector<QByteArray> planeRows(planes);
+        for (int p = 0; p < planes; ++p) {
+            QByteArray row;
+            while (row.size() < rowbytes) {
+                if (pos >= body.size()) {
+                    return false;
+                }
+                const quint8 token = quint8(body[pos++]);
+                if (token == 128) {
+                    continue;
+                }
+                if (token < 128) {
+                    const int count = token + 1;
+                    if (pos + count > body.size() || row.size() + count > rowbytes) {
+                        return false;
+                    }
+                    row.append(body.mid(pos, count));
+                    pos += count;
+                } else {
+                    const int count = 257 - token;
+                    if (pos >= body.size() || row.size() + count > rowbytes) {
+                        return false;
+                    }
+                    row.append(QByteArray(count, body[pos++]));
+                }
+            }
+            planeRows[p] = row;
+        }
+        for (int x = 0; x < width; ++x) {
+            int index = 0;
+            const int byte = x / 8;
+            const int bit = 7 - (x % 8);
+            for (int p = 0; p < planes; ++p) {
+                if ((quint8(planeRows[p][byte]) >> bit) & 1) {
+                    index |= 1 << p;
+                }
+            }
+            if (index >= palette.size()) {
+                return false;
+            }
+            const QColor color = palette[index];
+            if (color.red() != expected.red() || color.green() != expected.green()
+                || color.blue() != expected.blue()) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 class SaveGifCopyTest : public QObject {
     Q_OBJECT
 
@@ -200,6 +304,8 @@ private slots:
     void gifFilterOffered();
     void pcxSaveRoutes();
     void pcxSaveFailurePreservesDestination();
+    void iffSaveRoutes();
+    void iffSaveFailurePreservesDestination();
     void saveRecordedGifPathRewritesGif();
     void typedGifSuffixWritesGif();
     void saveUntitledPromptsForPath();
@@ -384,6 +490,47 @@ void SaveGifCopyTest::pcxSaveFailurePreservesDestination()
     QVERIFY(QDir().mkpath(directory));
     ScopedDirectoryPermissions restore(directory);
     const QString file = directory + QStringLiteral("/existing.pcx");
+    QFile existing(file);
+    QVERIFY(existing.open(QIODevice::WriteOnly));
+    QCOMPARE(existing.write("old bytes"), qint64(9));
+    existing.close();
+#if defined(Q_OS_UNIX)
+    if (::geteuid() == 0) {
+        QSKIP("root ignores directory permissions");
+    }
+#endif
+    QVERIFY(QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    QVERIFY(!window_->saveActiveAsWithOptions(file));
+    QCOMPARE(fileBytes(file), QByteArrayLiteral("old bytes"));
+}
+
+void SaveGifCopyTest::iffSaveRoutes()
+{
+    auto* view = newDocument(QStringLiteral("IFF"));
+    QVERIFY(view);
+    const QString file = path(QStringLiteral("route.iff"));
+    QVERIFY(window_->saveActiveAsWithOptions(file));
+    QVERIFY(iffRgbMatches(fileBytes(file), Qt::white, 8, 8));
+    const QColor changed(10, 120, 220);
+    view->select_all();
+    pictura::edit_fill(*view, changed.rgba(), -1, QStringLiteral("normal"), 100, false);
+    view->deselect();
+    QVERIFY(window_->saveActive());
+    QVERIFY(iffRgbMatches(fileBytes(file), changed, 8, 8));
+    auto* coordinator = window_->findChild<pictura::ImportSaveCoordinator*>();
+    QVERIFY(coordinator);
+    const QString copy = path(QStringLiteral("copy.iff"));
+    QVERIFY(coordinator->saveCopyAsWithOptions(copy));
+    QVERIFY(iffRgbMatches(fileBytes(copy), changed, 8, 8));
+}
+
+void SaveGifCopyTest::iffSaveFailurePreservesDestination()
+{
+    QVERIFY(newDocument(QStringLiteral("IFF failure")));
+    const QString directory = path(QStringLiteral("locked-iff"));
+    QVERIFY(QDir().mkpath(directory));
+    ScopedDirectoryPermissions restore(directory);
+    const QString file = directory + QStringLiteral("/existing.iff");
     QFile existing(file);
     QVERIFY(existing.open(QIODevice::WriteOnly));
     QCOMPARE(existing.write("old bytes"), qint64(9));

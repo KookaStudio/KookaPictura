@@ -241,6 +241,44 @@ fn default_budget_values_are_documented() {
 }
 
 #[test]
+fn recognizes_an_iff_header() {
+    let mut bmhd = vec![0u8; 20];
+    bmhd[0..2].copy_from_slice(&320u16.to_be_bytes());
+    bmhd[2..4].copy_from_slice(&200u16.to_be_bytes());
+    bmhd[8] = 8;
+    bmhd[9] = 0;
+    bmhd[10] = 1;
+    let mut payload = b"ILBM".to_vec();
+    payload.extend_from_slice(b"BMHD");
+    payload.extend_from_slice(&(bmhd.len() as u32).to_be_bytes());
+    payload.extend_from_slice(&bmhd);
+    let mut bytes = b"FORM".to_vec();
+    bytes.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    bytes.extend_from_slice(&payload);
+    let probe = probe_image(&bytes, ImageBudget::default()).expect("IFF header");
+    assert_eq!(
+        (probe.format, probe.width, probe.height, probe.bit_depth),
+        (ImageFormat::Iff, 320, 200, 8)
+    );
+    let budget = ImageBudget {
+        max_dimension: 199,
+        ..Default::default()
+    };
+    assert!(matches!(
+        probe_image(&bytes, budget),
+        Err(ImportError::DimensionLimit { .. })
+    ));
+    assert!(matches!(
+        probe_image(&bytes[..16], ImageBudget::default()),
+        Err(ImportError::Truncated { .. })
+    ));
+    assert!(matches!(
+        probe_image(b"FORM\x00\x00\x00\x04AIFF", ImageBudget::default()),
+        Err(ImportError::UnknownContainer { .. })
+    ));
+}
+
+#[test]
 fn recognizes_a_pcx_header() {
     let mut bytes = vec![0u8; 128];
     bytes[0] = 10;

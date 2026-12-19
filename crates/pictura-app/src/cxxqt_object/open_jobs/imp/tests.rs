@@ -767,6 +767,38 @@ fn pcx_open_save_preserves_grayscale() {
     std::fs::remove_file(output).ok();
 }
 
+#[test]
+fn iff_open_save_preserves_indexed() {
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/iff_indexed.iff"
+    ));
+    let input = temp_path("iff");
+    let output = temp_path("iff");
+    std::fs::write(&input, bytes).unwrap();
+    let opened =
+        decode_image(input.to_str().unwrap(), false, &|_, _| {}).expect("open indexed IFF");
+    assert_eq!(opened.doc.source.mode(), Some(ColorMode::Indexed));
+    let source = opened.doc.source.planes().as_ref().unwrap();
+    assert_eq!(source.samples.narrow_to_u8(), [0, 1, 2, 3, 4, 5, 6, 7]);
+    pictura_codec::save_document(
+        pictura_codec::SaveKind::Iff,
+        &opened.doc,
+        &pictura_codec::SaveOptions::default(),
+        &output,
+    )
+    .unwrap();
+    let saved = std::fs::read(&output).unwrap();
+    let decoded = pictura_codec::decode_iff(&saved, pictura_codec::ImageBudget::default()).unwrap();
+    match decoded.native.unwrap() {
+        pictura_codec::IffNative::Indexed { indices, .. } => {
+            assert_eq!(indices, [0, 1, 2, 3, 4, 5, 6, 7])
+        }
+    }
+    std::fs::remove_file(input).ok();
+    std::fs::remove_file(output).ok();
+}
+
 fn open_jpeg2000_fixture(bytes: &[u8], policy: Policy) -> Document {
     let path = temp_path("jp2");
     std::fs::write(&path, bytes).expect("write fixture");

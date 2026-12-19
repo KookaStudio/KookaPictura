@@ -52,6 +52,52 @@ pub(in crate::cxxqt_object) fn pcx_has_transparency(doc: &pictura_core::Document
     transparent
 }
 
+pub(in crate::cxxqt_object) fn iff_has_too_many_colors(doc: &pictura_core::Document) -> bool {
+    if doc.source.mode().unwrap_or(doc.mode) != ColorMode::Rgb {
+        return false;
+    }
+    let rect = pictura_core::PsdRect {
+        top: 0,
+        left: 0,
+        bottom: doc.height as i32,
+        right: doc.width as i32,
+    };
+    let mut colors = std::collections::HashSet::new();
+    let mut too_many = false;
+    pictura_render::stream_composite(
+        doc,
+        rect,
+        pictura_render::band_rows(doc.width as usize),
+        |_, band| {
+            if too_many {
+                return;
+            }
+            let n = band.width as usize * band.height as usize;
+            let channels = usize::from(band.channels).min(4);
+            let mut planes: Vec<Vec<u8>> = (0..channels).map(|_| vec![0u8; n]).collect();
+            for (channel, plane) in planes.iter_mut().enumerate() {
+                band.data.read_into(channel * n, plane);
+            }
+            for i in 0..n {
+                let r = planes.first().map_or(0, |plane| plane[i]);
+                let g = planes.get(1).map_or(0, |plane| plane[i]);
+                let b = planes.get(2).map_or(0, |plane| plane[i]);
+                let a = planes.get(3).map_or(255, |plane| plane[i]);
+                let over = |value: u8| {
+                    ((u32::from(value) * u32::from(a) + 255 * (255 - u32::from(a)) + 127) / 255)
+                        as u8
+                };
+                colors.insert([over(r), over(g), over(b)]);
+                if colors.len() > 256 {
+                    too_many = true;
+                    break;
+                }
+            }
+        },
+    );
+    too_many
+}
+
 /// Why the bytes are written. Only `Copy` changes the engine bookkeeping.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SaveIntent {
@@ -372,6 +418,7 @@ impl qobject::PictureView {
                 | pictura_codec::SaveKind::Dcs
                 | pictura_codec::SaveKind::Pict
                 | pictura_codec::SaveKind::Pcx
+                | pictura_codec::SaveKind::Iff
         ) && source_mode == ColorMode::Rgb;
         if !native_current {
             doc.composite
@@ -653,6 +700,18 @@ mod tests {
     use super::*;
     use pictura_codec::{ColorReduction, Dither, PaletteOptions};
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn iff_quantization_detection_counts_composited_colors() {
+        let flat = pictura_core::Document::from_rgba("flat", 1, 1, &[1, 2, 3, 255]);
+        assert!(!iff_has_too_many_colors(&flat));
+        let mut rgba = Vec::new();
+        for i in 0..17 * 16u32 {
+            rgba.extend_from_slice(&[(i % 256) as u8, (i / 256) as u8, 0, 255]);
+        }
+        let many = pictura_core::Document::from_rgba("many", 17, 16, &rgba);
+        assert!(iff_has_too_many_colors(&many));
+    }
 
     #[test]
     fn pcx_transparency_detection_uses_composited_alpha() {

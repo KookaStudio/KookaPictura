@@ -2353,9 +2353,110 @@ def pcx_indexed_fixture() -> bytes:
     return buffer.getvalue()
 
 
+def _iff_chunk(chunk_id: bytes, data: bytes) -> bytes:
+    out = chunk_id + struct.pack(">I", len(data)) + data
+    if len(data) % 2:
+        out += b"\0"
+    return out
+
+
+def _iff_planar_rows(rows: list[list[int]], width: int, height: int,
+                     planes: int, mask: list[list[int]] | None = None) -> bytes:
+    rowbytes = ((width + 15) // 16) * 2
+    out = bytearray()
+    for y in range(height):
+        for plane in range(planes):
+            row = bytearray(rowbytes)
+            for x in range(width):
+                if (rows[y][x] >> plane) & 1:
+                    row[x // 8] |= 0x80 >> (x % 8)
+            out.extend(row)
+        if mask is not None:
+            row = bytearray(rowbytes)
+            for x in range(width):
+                if mask[y][x]:
+                    row[x // 8] |= 0x80 >> (x % 8)
+            out.extend(row)
+    return bytes(out)
+
+
+def _iff_byterun1(data: bytes) -> bytes:
+    out = bytearray()
+    i = 0
+    while i < len(data):
+        run = 1
+        while i + run < len(data) and data[i + run] == data[i] and run < 128:
+            run += 1
+        if run >= 3:
+            out.append(257 - run)
+            out.append(data[i])
+            i += run
+        else:
+            start = i
+            literal = 0
+            while i < len(data) and literal < 128:
+                if i + 2 < len(data) and data[i] == data[i + 1] == data[i + 2]:
+                    break
+                i += 1
+                literal += 1
+            out.append(literal - 1)
+            out.extend(data[start:start + literal])
+    return bytes(out)
+
+
+def _iff_fixture(width: int, height: int, planes: int, palette: list[tuple[int, int, int]],
+                 rows: list[list[int]], camg: int = 0, masking: int = 0,
+                 transparent: int = 0, mask: list[list[int]] | None = None) -> bytes:
+    bmhd = struct.pack(">HHhhBBBBHBBhh", width, height, 0, 0, planes, masking, 1, 0,
+                       transparent, 1, 1, width, height)
+    cmap = b"".join(bytes(color) for color in palette)
+    rowbytes = ((width + 15) // 16) * 2
+    raw = _iff_planar_rows(rows, width, height, planes, mask)
+    body = b"".join(_iff_byterun1(raw[i:i + rowbytes])
+                    for i in range(0, len(raw), rowbytes))
+    chunks = _iff_chunk(b"BMHD", bmhd) + _iff_chunk(b"CMAP", cmap)
+    if camg:
+        chunks += _iff_chunk(b"CAMG", struct.pack(">I", camg))
+    chunks += _iff_chunk(b"BODY", body)
+    payload = b"ILBM" + chunks
+    return b"FORM" + struct.pack(">I", len(payload)) + payload
+
+
+def iff_indexed_fixture() -> bytes:
+    palette = [(i * 17, (i * 37) % 256, (i * 53) % 256) for i in range(16)]
+    return _iff_fixture(4, 2, 4, palette, [[0, 1, 2, 3], [4, 5, 6, 7]])
+
+
+def iff_ehb_fixture() -> bytes:
+    palette = [(i * 7, 255 - i * 5, i * 3) for i in range(32)]
+    return _iff_fixture(4, 2, 6, palette, [[0, 1, 32, 33], [31, 63, 2, 3]], camg=0x80)
+
+
+def iff_ham6_fixture() -> bytes:
+    palette = [
+        (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0),
+        (255, 0, 255), (0, 255, 255), (128, 128, 128), (64, 64, 64),
+        (255, 128, 0), (128, 255, 0), (0, 255, 128), (0, 128, 255),
+        (128, 0, 255), (255, 0, 128), (192, 192, 192), (255, 255, 255),
+    ]
+    rows = [[0, 0x10, 0x1F, 0x28], [1, 0x34, 0x2F, 0x3F]]
+    return _iff_fixture(4, 2, 6, palette, rows, camg=0x800)
+
+
+def iff_ham8_fixture() -> bytes:
+    palette = [((10 + i * 3) % 256, (20 + i * 5) % 256, (30 + i * 7) % 256)
+               for i in range(64)]
+    rows = [[0, 0x40 | 42, 0x80 | 63, 0xC0 | 1]]
+    return _iff_fixture(4, 1, 8, palette, rows, camg=0x800)
+
+
 FIXTURES = {
     "pcx_rgb.pcx": pcx_rgb_fixture,
     "pcx_indexed.pcx": pcx_indexed_fixture,
+    "iff_indexed.iff": iff_indexed_fixture,
+    "iff_ehb.iff": iff_ehb_fixture,
+    "iff_ham6.iff": iff_ham6_fixture,
+    "iff_ham8.iff": iff_ham8_fixture,
     "two_layers.psd": two_layers,
     "knockout.psd": knockout,
     "knockout_group.psd": knockout_group,
