@@ -393,9 +393,19 @@ pub(crate) fn clone_region_transformed(
     transform: crate::stamp::SourceTransform,
     transfer: Transfer,
 ) -> Option<PsdRect> {
+    let source = crate::stamp::StampSource::transformed(img.clone(), offset, anchor, transform);
+    clone_region_sampled(img, &source, region, coverage, transfer)
+}
+
+fn clone_region_sampled(
+    img: &mut RgbaImage,
+    source: &crate::stamp::StampSource,
+    region: PsdRect,
+    coverage: &[f32],
+    transfer: Transfer,
+) -> Option<PsdRect> {
     let work = Work::new(img.rect(), region, coverage, 0)?;
     let dest = work.read(img, (0, 0));
-    let source = crate::stamp::StampSource::transformed(img.clone(), offset, anchor, transform);
     let mut src = Vec::with_capacity(work.w * work.h);
     for y in work.rect.top..work.rect.bottom {
         for x in work.rect.left..work.rect.right {

@@ -32,7 +32,7 @@ void ToolController::refreshCloneOverlay()
         return;
     }
     const CloneSource& slot = clone_->active();
-    if (!slot.hasSource || (active_ == ToolId::HealingBrush && !slot.healingSourceValid)
+    if (!slot.hasSource || (active_ == ToolId::HealingBrush && slot.healingView() != v)
         || !QRect(0, 0, v->document_width(), v->document_height()).contains(slot.source)
         || !slot.overlayShow || slot.overlayOpacity == 0
         || (slot.overlayAutoHide && dragging_)) {

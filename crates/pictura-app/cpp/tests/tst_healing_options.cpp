@@ -44,6 +44,7 @@ private slots:
     void patternFailure();
     void cloneSourcePrecedence();
     void sourceLifetime();
+    void sourceSlotsKeepTheirDocuments();
     void sourceCompatibility();
     void replacedSourceRefuses();
     void deeperSourceRefuses();
@@ -464,6 +465,67 @@ void HealingOptionsTest::sourceLifetime()
     QSignalSpy refused(b.tools, &pictura::ToolController::pixelEditRefused);
     b.drag({QPointF(45, 45)});
     QCOMPARE(b.view->history_index(), after);
+    QVERIFY(!refused.isEmpty());
+}
+
+void HealingOptionsTest::sourceSlotsKeepTheirDocuments()
+{
+    QVERIFY(stateHome_.isValid());
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+
+    QImage plain(64, 64, QImage::Format_RGB32);
+    plain.fill(qRgb(128, 128, 128));
+    QImage firstDonor = plain;
+    firstDonor.setPixel(10, 12, qRgb(240, 240, 240));
+    paint_fixture::Fixture first(*frame, firstDonor, QStringLiteral("healing_slot_first"));
+    QVERIFY(first.ok());
+    auto* sourceSlots = first.tools->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::HealingBrush);
+    QVERIFY(sourceSlots);
+    sourceSlots->setSlot(0);
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    first.drag({QPointF(12, 12)}, Qt::AltModifier);
+
+    QImage secondDonor = plain;
+    secondDonor.setPixel(14, 12, qRgb(240, 240, 240));
+    paint_fixture::Fixture second(*frame, secondDonor, QStringLiteral("healing_slot_second"));
+    QVERIFY(second.ok());
+    sourceSlots->setSlot(1);
+    frame->setActiveTool(pictura::ToolId::CloneStamp);
+    second.drag({QPointF(12, 12)}, Qt::AltModifier);
+
+    paint_fixture::Fixture target(*frame, plain, QStringLiteral("healing_slot_target"));
+    QVERIFY(target.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    auto* paint = target.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush);
+    QVERIFY(paint);
+    paint->setSize(10);
+    paint->setHardness(100);
+
+    int before = target.view->history_index();
+    target.drag({QPointF(24, 40)});
+    QVERIFY(target.committedOnce(before, "Healing Brush"));
+    QVERIFY(qRed(target.view->sample_argb(26, 40)) > 200);
+    QVERIFY(qRed(target.view->sample_argb(22, 40)) < 160);
+
+    sourceSlots->setSlot(0);
+    before = target.view->history_index();
+    target.drag({QPointF(40, 40)});
+    QVERIFY(target.committedOnce(before, "Healing Brush"));
+    QVERIFY(qRed(target.view->sample_argb(38, 40)) > 200);
+    QVERIFY(qRed(target.view->sample_argb(42, 40)) < 160);
+
+    QVERIFY(frame->closeDocument(second.doc, false));
+    before = target.view->history_index();
+    target.drag({QPointF(40, 24)});
+    QVERIFY(target.committedOnce(before, "Healing Brush"));
+    QVERIFY(qRed(target.view->sample_argb(38, 24)) > 200);
+
+    sourceSlots->setSlot(1);
+    QSignalSpy refused(target.tools, &pictura::ToolController::pixelEditRefused);
+    before = target.view->history_index();
+    target.drag({QPointF(24, 24)});
+    QCOMPARE(target.view->history_index(), before);
     QVERIFY(!refused.isEmpty());
 }
 

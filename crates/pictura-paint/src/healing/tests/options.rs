@@ -1,6 +1,65 @@
 use super::*;
 
 #[test]
+fn healing_transforms_explicit_donor() {
+    use crate::stamp::SourceTransform;
+
+    let mut donor = RgbaImage {
+        width: 32,
+        height: 32,
+        data: vec![[128, 128, 128, 255]; 32 * 32],
+    };
+    donor.set(11, 12, [240, 240, 240, 255]);
+
+    for (transform, expected) in [
+        (SourceTransform::default(), (31, 32)),
+        (
+            SourceTransform {
+                scale_x: -1.0,
+                ..SourceTransform::default()
+            },
+            (33, 32),
+        ),
+        (
+            SourceTransform {
+                angle_deg: 90.0,
+                ..SourceTransform::default()
+            },
+            (32, 33),
+        ),
+        (
+            SourceTransform {
+                scale_x: -2.0,
+                scale_y: 1.0,
+                angle_deg: 90.0,
+            },
+            (32, 30),
+        ),
+    ] {
+        let mut doc = layer_doc(64, 64, [128, 128, 128, 255]);
+        let mut stroke = HealStroke::begin(&doc, "0", 10, 100).unwrap();
+        stroke.set_source_surface(donor.clone());
+        stroke.dab(32.5, 32.5);
+        stroke
+            .commit_transformed(
+                &mut doc,
+                HealMode::ContentAware,
+                Some((-20, -20)),
+                Transfer::Full,
+                Some(((32.5, 32.5), transform)),
+            )
+            .unwrap()
+            .expect("a populated gesture commits");
+
+        let peak = channel(&doc, 0, 0, expected.0, expected.1);
+        assert!(peak > 200, "{transform:?}: expected texture at {expected:?}, got {peak}");
+        if !transform.is_identity() {
+            assert!(channel(&doc, 0, 0, 31, 32) < 160, "{transform:?}: untransformed texture remains");
+        }
+    }
+}
+
+#[test]
 fn healing_native_channels() {
     for (mode, count) in [
         (ColorMode::Rgb, 3),

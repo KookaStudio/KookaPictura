@@ -3,6 +3,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
@@ -14,6 +15,8 @@
 #include <utility>
 
 namespace pictura {
+
+class PictureView;
 
 // How a selection edit combines with the existing selection (and the shape
 // tools' mode buttons).
@@ -311,6 +314,8 @@ struct TypeOptions {
 struct CloneSource {
     bool hasSource = false;
     bool healingSourceValid = false;
+    QPointer<PictureView> sourceView;
+    quint64 sourceGeneration = 0;
     QPoint source;
     bool hasOffset = false;
     QPoint offset;
@@ -326,6 +331,8 @@ struct CloneSource {
     int overlayOpacity = 100;
     int overlayMode = 0;
     bool overlayInvert = false;
+
+    PictureView* healingView() const;
 };
 
 // The Move tool options: Auto-Select on/off and 0 Group / 1 Layer, Show
@@ -909,11 +916,8 @@ public:
         }
     }
 
-    void invalidateHealingSources()
-    {
-        for (auto& slot : slots_) slot.healingSourceValid = false;
-        if (changed) changed();
-    }
+    void setSample(PictureView& view, const QPoint& point);
+    void invalidateHealingSources(const PictureView& view);
 
     std::function<void()> changed;
 

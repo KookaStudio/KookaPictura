@@ -15,12 +15,44 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QPoint>
-#include <QtCore/QPointer>
 #include <QtGui/QPolygonF>
 
 #include <memory>
 
 namespace pictura {
+
+PictureView* CloneSource::healingView() const
+{
+    PictureView* view = sourceView.data();
+    return healingSourceValid && view && view->document_generation() == sourceGeneration
+        ? view : nullptr;
+}
+
+void CloneSourceOptions::setSample(PictureView& view, const QPoint& point)
+{
+    CloneSource source = active();
+    source.source = point;
+    source.hasSource = true;
+    source.healingSourceValid = true;
+    source.sourceView = &view;
+    source.sourceGeneration = view.document_generation();
+    source.hasOffset = false;
+    setActive(source);
+}
+
+void CloneSourceOptions::invalidateHealingSources(const PictureView& view)
+{
+    bool invalidated = false;
+    for (auto& slot : slots_) {
+        if (slot.healingSourceValid && slot.sourceView.data() == &view) {
+            slot.healingSourceValid = false;
+            invalidated = true;
+        }
+    }
+    if (invalidated && changed) {
+        changed();
+    }
+}
 
 namespace {
 
@@ -185,20 +217,13 @@ public:
         }
         const HealingOptions options = healing_->get();
         if (options.source == 0 && mods.testFlag(Qt::AltModifier)) {
-            sourceView_ = v;
-            sourceGeneration_ = v->document_generation();
-            CloneSource slot = clone_->active();
-            slot.source = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
-            slot.hasSource = true;
-            slot.healingSourceValid = true;
-            slot.hasOffset = false;
-            clone_->setActive(slot);
+            clone_->setSample(*v, QPoint(qRound(imagePos.x()), qRound(imagePos.y())));
             return true;
         }
         CloneSource slot = clone_->active();
+        PictureView* sourceView = slot.healingView();
         if (options.source == 0) {
-            if (!slot.hasSource || !slot.healingSourceValid || !sourceView_
-                || sourceView_->document_generation() != sourceGeneration_) {
+            if (!slot.hasSource || !sourceView) {
                 ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
                 return true;
             }
@@ -220,8 +245,8 @@ public:
             sourceReady = healing_set_pattern(*v, options.pattern,
                 {reinterpret_cast<const std::uint8_t*>(options.patternPreset.constData()),
                  size_t(options.patternPreset.size())});
-        } else if (sourceView_ != v) {
-            sourceReady = healing_set_source(*v, *sourceView_, options.sample, options.ignoreAdjustments);
+        } else if (sourceView != v) {
+            sourceReady = healing_set_source(*v, *sourceView, options.sample, options.ignoreAdjustments);
         } else if (options.sample != 0) {
             sourceReady = healing_set_source_current(*v, options.sample, options.ignoreAdjustments);
         }
@@ -306,9 +331,9 @@ public:
     {
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
+            clone_->invalidateHealingSources(*v);
         }
         points_.clear();
-        clone_->invalidateHealingSources();
     }
 
     bool hasCanvasContextMenu() const override { return true; }
@@ -319,8 +344,6 @@ public:
 
 private:
     CloneSource strokeSource_;
-    QPointer<PictureView> sourceView_;
-    quint64 sourceGeneration_ = 0;
     bool strokePattern_ = false;
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;

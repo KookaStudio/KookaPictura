@@ -7,15 +7,16 @@
 
 use super::layer::{heal_layer_channels, HealError};
 use super::{
-    clamped_shift, clone_region, clone_region_from, clone_region_transformed, heal_region,
-    proximity, HealMode, RgbaImage, Transfer, BORDER,
+    clamped_shift, clone_region, clone_region_from, clone_region_sampled, clone_region_transformed,
+    heal_region, proximity, HealMode, RgbaImage, Transfer, BORDER,
 };
 use crate::spacing::{DabPlacer, SpacingMode};
-use crate::stamp::SourceTransform;
+use crate::stamp::{SourceTransform, StampSource};
 use crate::stroke::{layer_at, layer_at_mut, parse_layer_path};
 use crate::tip::tip_coverage;
 use crate::{StrokeConfig, StrokeOutcome};
 use pictura_core::{layer_pixel_locked, Document, PsdRect};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HealBlendMode {
@@ -43,7 +44,7 @@ pub struct HealStroke {
     coverage: Vec<f32>,
     selection: Option<pictura_core::Coverage>,
     blend_mode: HealBlendMode,
-    source_surface: Option<RgbaImage>,
+    source_surface: Option<Arc<RgbaImage>>,
     source_repeats: bool,
     rect: PsdRect,
     canvas: PsdRect,
@@ -111,11 +112,11 @@ impl HealStroke {
     }
 
     pub fn set_source_surface(&mut self, source: RgbaImage) {
-        self.source_surface = Some(source);
+        self.source_surface = Some(Arc::new(source));
     }
 
     pub fn set_pattern_surface(&mut self, source: RgbaImage) {
-        self.source_surface = Some(source);
+        self.set_source_surface(source);
         self.source_repeats = true;
     }
 
@@ -279,7 +280,6 @@ impl HealStroke {
                 HealMode::ContentAware => region.grow(BORDER),
             },
         };
-        let actual_window = window.intersect(self.rect).unwrap_or(self.rect);
         let path = self.path;
         let indices = parse_layer_path(&path).ok_or(HealError::NoRasterLayer)?;
         let mut staged = doc.clone();
@@ -325,9 +325,33 @@ impl HealStroke {
                             }
                         }
                         let before = working.clone();
-                        let changed = clone_region_from(
-                            &mut working, surface, local, solve_cov,
-                            (dx + actual_window.left, dy + actual_window.top), transfer, source_repeats);
+                        let offset = (dx + actual_window.left, dy + actual_window.top);
+                        let changed = match transform {
+                            Some((anchor, t)) if !source_repeats && !t.is_identity() => {
+                                let anchor = (
+                                    anchor.0 - actual_window.left as f32,
+                                    anchor.1 - actual_window.top as f32,
+                                );
+                                let source =
+                                    StampSource::transformed(Arc::clone(surface), offset, anchor, t);
+                                clone_region_sampled(
+                                    &mut working,
+                                    &source,
+                                    local,
+                                    solve_cov,
+                                    transfer,
+                                )
+                            }
+                            _ => clone_region_from(
+                                &mut working,
+                                surface,
+                                local,
+                                solve_cov,
+                                offset,
+                                transfer,
+                                source_repeats,
+                            ),
+                        };
                         if let Some(rect) = changed {
                             for y in rect.top..rect.bottom {
                                 for x in rect.left..rect.right {
