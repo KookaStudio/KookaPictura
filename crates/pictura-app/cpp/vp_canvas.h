@@ -79,6 +79,7 @@ public:
     void pausePreviewTakeForTest(bool pause) { pausePreviewTake_ = pause; }
     void cancelPreview();
     void flushPendingDelete(bool refresh = true);
+    qsizetype deferredFloatInputsForTest() const { return floatInput_.size(); }
     void suspendFloatEdit();
     void completeFloatEdit(bool gestureStarted);
 
@@ -136,7 +137,9 @@ private:
     bool deferFloatGesture(Mode mode, const QPointF& point, Qt::KeyboardModifiers modifiers);
     void moveToolGesture(const QPointF& point, bool shift);
     void releaseToolGesture();
+    bool acceptsFloatInput() const;
     void replayFloatInput();
+    void restoreTemporaryZoom();
 
     struct FloatPress {
         Mode mode;
@@ -152,6 +155,7 @@ private:
 
     bool floatEditPending_ = false;
     bool replayingFloatInput_ = false;
+    bool deferredZoomRelease_ = false;
     std::optional<FloatPress> floatPress_;
     QList<FloatInput> floatInput_;
 

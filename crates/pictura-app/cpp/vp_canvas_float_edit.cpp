@@ -46,23 +46,34 @@ void VpCanvas::completeFloatEdit(bool gestureStarted)
     replayFloatInput();
 }
 
+bool VpCanvas::acceptsFloatInput() const
+{
+    const bool active = floatPress_.has_value() || (replayingFloatInput_ && drag_ == Drag::Tool);
+    return active && (floatInput_.isEmpty() || !floatInput_.constLast().released);
+}
+
 void VpCanvas::replayFloatInput()
 {
     if (!replayingFloatInput_) { return; }
-    if (floatInput_.isEmpty()) {
-        replayingFloatInput_ = false;
-        if (floatInputReplayed) { floatInputReplayed(); }
-        return;
-    }
-    const FloatInput input = floatInput_.takeFirst();
-    if (drag_ == Drag::Tool) {
+    if (drag_ != Drag::Tool) {
+        floatInput_.clear();
+    } else if (!floatInput_.isEmpty()) {
+        const FloatInput input = floatInput_.takeFirst();
         if (input.released) {
             releaseToolGesture();
         } else {
             moveToolGesture(input.point, input.shift);
         }
     }
-    QTimer::singleShot(0, this, [this] { replayFloatInput(); });
+    if (!floatInput_.isEmpty()) {
+        QTimer::singleShot(0, this, [this] { replayFloatInput(); });
+        return;
+    }
+    replayingFloatInput_ = false;
+    if (std::exchange(deferredZoomRelease_, false)) {
+        restoreTemporaryZoom();
+    }
+    if (floatInputReplayed) { floatInputReplayed(); }
 }
 
 void VpCanvas::moveToolGesture(const QPointF& point, bool shift)

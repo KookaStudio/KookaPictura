@@ -141,6 +141,7 @@ private slots:
     void stagedFloatToolSwitchKeepsUndo();
     void stagedFloatImplicitEdits_data();
     void stagedFloatImplicitEdits();
+    void stagedFloatInputResetsAtRelease();
     void stagedFloatCancelAndStaleResults();
 
 private:

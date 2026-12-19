@@ -148,8 +148,15 @@ void VpCanvas::cancelPreview()
     previewActive_ = false;
     floatEditPending_ = false;
     replayingFloatInput_ = false;
+    deferredZoomRelease_ = false;
     floatPress_.reset();
     floatInput_.clear();
+    drag_ = Drag::None;
+    spaceHeld_ = false;
+    if (heldZoom_ != 0.0) {
+        zoom_ = std::exchange(heldZoom_, 0.0);
+        clampOffset();
+    }
     planesPending_ = false;
     pendingDelete_ = -1;
     retirePlanes(std::move(pendingPlanes_));
@@ -612,7 +619,7 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     const QPointF doc = toDocument(pos);
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     if (floatEditPending_ || replayingFloatInput_) {
-        if (floatPress_ || replayingFloatInput_) {
+        if (event->buttons().testFlag(Qt::LeftButton) && acceptsFloatInput()) {
             floatInput_.append(FloatInput{doc, shift, false});
         }
         return;
@@ -643,7 +650,7 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
 void VpCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
     if (floatEditPending_ || replayingFloatInput_) {
-        if (event->button() == Qt::LeftButton && (floatPress_ || replayingFloatInput_)) {
+        if (event->button() == Qt::LeftButton && acceptsFloatInput()) {
             floatInput_.append(FloatInput{{}, false, true});
         }
         return;
@@ -720,12 +727,17 @@ void VpCanvas::keyPressEvent(QKeyEvent* event)
 
 void VpCanvas::keyReleaseEvent(QKeyEvent* event)
 {
-    if (floatEditPending_ || replayingFloatInput_) {
-        if (event->key() == Qt::Key_Space) { spaceHeld_ = false; }
+    if (event->isAutoRepeat()) {
         QWidget::keyReleaseEvent(event);
         return;
     }
-    if (event->isAutoRepeat()) {
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
+            deferredZoomRelease_ = true;
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Space) { spaceHeld_ = false; }
         QWidget::keyReleaseEvent(event);
         return;
     }
@@ -735,13 +747,17 @@ void VpCanvas::keyReleaseEvent(QKeyEvent* event)
         return;
     }
     if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
-        const double back = heldZoom_;
-        heldZoom_ = 0.0;
-        const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
-        zoomAbout(back, at);
+        restoreTemporaryZoom();
         return;
     }
     QWidget::keyReleaseEvent(event);
+}
+
+void VpCanvas::restoreTemporaryZoom()
+{
+    const double back = std::exchange(heldZoom_, 0.0);
+    const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
+    zoomAbout(back, at);
 }
 
 VpCanvas::Mode VpCanvas::effectiveMode() const

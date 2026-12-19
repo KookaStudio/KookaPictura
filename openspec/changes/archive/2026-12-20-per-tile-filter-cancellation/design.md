@@ -205,8 +205,11 @@ pixels before starting the replacement. Brush and Stamp with a restored float
 first stage the exact drop and then resume the existing stroke press. A
 plain drag on the float and setup with no float still use the ordinary path.
 The GUI admits a pending pointer gesture only once, buffers its movement and
-release in order, and resumes it after a successful install. Conflicting
-workspace commands wait while the editor is detached. Acceptance continues
+release in order, and resumes it after a successful install. The release
+ends input capture and replay. A temporary X zoom release is deferred until
+the accepted pointer coordinates have been replayed. Cancellation clears both
+the queued gesture and its temporary zoom state. Conflicting workspace
+commands wait while the editor is detached. Acceptance continues
 through the existing, separately cancellable finish path. Undo and redo retain
 the prior action semantics, including the drop Undo step and the separately
 recorded resumed gesture, where present. Cancel clears deferred input and no

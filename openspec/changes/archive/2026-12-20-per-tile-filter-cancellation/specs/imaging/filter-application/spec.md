@@ -70,6 +70,10 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** Deselect, replacement Paste, an off-float Marquee press, Alt-cloning a float or a Brush or Stamp press composites an existing float
 - **THEN** the workspace SHALL use the same staged operation, retain accepted pointer moves and release until a pending gesture can continue, and preserve each action's existing float, pixel and undo semantics
 
+#### Scenario: Vanishing Point replays only the accepted float gesture [filter_vp_float_input_lifecycle]
+- **WHEN** a pending float gesture receives an X release, a pointer release, or subsequent hover movement
+- **THEN** the workspace SHALL replay only the accepted gesture with its original zoom, restore temporary zoom after replay, and discard deferred input and temporary zoom on workspace cancellation
+
 #### Scenario: Cancelling or superseding a Vanishing Point float edit discards its staged state [filter_vp_float_drop_cancel]
 - **WHEN** Escape, Cancel, close or a changed document identity invalidates a pending float operation
 - **THEN** the operation SHALL stop at a work boundary, and its pixels, planes, float, or undo step SHALL NOT be published into the document or any replacement workspace
