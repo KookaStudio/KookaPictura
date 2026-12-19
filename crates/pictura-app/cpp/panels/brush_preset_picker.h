@@ -37,8 +37,9 @@ int positionOf(int size);
 
 // CS6's Brush Preset picker, the popup behind the options bar's brush tip
 // button: a preview of the tip, Size and Hardness (a number and a slider each),
-// the current preset's name, and the default brush set. A preset is a whole
-// tip — size, hardness, roundness, angle, spacing, and the dynamics (scatter,
+// the current preset's name, and the default brush set. Mixer Brush uses a
+// compact layout with tip geometry and Size Control in place of the grid.
+// A preset is a whole tip — size, hardness, roundness, angle, spacing, and the dynamics (scatter,
 // count, jitters) — written into the controller every paint tool reads.
 // Thumbnails are painted by the engine (`brush_dab_preview`), so they cannot
 // drift from what the brush lays down.
@@ -95,6 +96,7 @@ private:
     void renameBrush();
     void deleteBrush();
     void appendDefaultBrushes();
+    void updateSizePressureWarning();
     // Place the overlay with its top-left at `globalTopLeft`, clamped to the
     // parent rect (the overlay is an in-window child, not a top-level window).
     void moveWithinParent(const QPoint& globalTopLeft);
@@ -108,12 +110,14 @@ private:
     QSlider* sizeSlider_ = nullptr;
     QSpinBox* hardness_ = nullptr;
     QSlider* hardnessSlider_ = nullptr;
-    QWidget* eraserControls_ = nullptr;
-    QSpinBox* eraserSpacing_ = nullptr;
-    QSpinBox* eraserAngle_ = nullptr;
-    QSpinBox* eraserRoundness_ = nullptr;
-    QComboBox* eraserSizeControl_ = nullptr;
-    QComboBox* eraserToleranceControl_ = nullptr;
+    QWidget* tipControls_ = nullptr;
+    QSpinBox* spacing_ = nullptr;
+    QSpinBox* angle_ = nullptr;
+    QSpinBox* roundness_ = nullptr;
+    QComboBox* sizeControl_ = nullptr;
+    QLabel* toleranceLabel_ = nullptr;
+    QComboBox* toleranceControl_ = nullptr;
+    QLabel* sizePressureWarning_ = nullptr;
     QLabel* current_ = nullptr;
     QListWidget* grid_ = nullptr;
     QLineEdit* search_ = nullptr;
