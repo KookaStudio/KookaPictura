@@ -6,6 +6,18 @@ use pictura_core::path::Subpath;
 use pictura_core::shape::{self, ShapeKind, CUSTOM_SHAPE_NAMES};
 use pictura_core::VectorFillRule;
 
+pub(in crate::cxxqt_object) fn custom_shape_metadata(
+    shape: &Shape,
+    opaque: &[u8],
+) -> Option<(VectorFillRule, Option<ShapeMetadata>)> {
+    let standard_rule = shape.fill_rule()?;
+    let metadata = ShapeMetadata::decode(opaque);
+    if opaque.starts_with(b"KPSH") && metadata.is_none() {
+        return None;
+    }
+    Some((metadata.map_or(standard_rule, |value| value.rule), metadata))
+}
+
 fn parsed_custom(bytes: &[u8]) -> Option<(Shape, VectorFillRule, Option<ShapeMetadata>)> {
     let row = decode(Kind::CustomShapes, Format::Native, bytes)
         .ok()?
@@ -16,12 +28,7 @@ fn parsed_custom(bytes: &[u8]) -> Option<(Shape, VectorFillRule, Option<ShapeMet
     let Payload::Shape(shape) = row.payload else {
         return None;
     };
-    shape.fill_rule()?;
-    let metadata = ShapeMetadata::decode(&row.opaque);
-    if row.opaque.starts_with(b"KPSH") && metadata.is_none() {
-        return None;
-    }
-    let rule = metadata.map_or(VectorFillRule::EvenOdd, |value| value.rule);
+    let (rule, metadata) = custom_shape_metadata(&shape, &row.opaque)?;
     Some((shape, rule, metadata))
 }
 

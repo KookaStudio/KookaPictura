@@ -24,6 +24,7 @@
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QListView>
+#include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
@@ -127,6 +128,7 @@ class CustomShapeLibrariesTest : public QObject {
 private slots:
     void initTestCase();
     void customShapeLibraries();
+    void pickerSaveConfirmsFinalPath();
     void defineCustomShape();
     void customShapeGeometry();
     void authoredProportions();
@@ -336,6 +338,65 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QCOMPARE(resetWarning, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
     lock.unlock();
+}
+
+void CustomShapeLibrariesTest::pickerSaveConfirmsFinalPath()
+{
+    auto& frame = *window_;
+    QImage seed(40, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_save"));
+    QVERIFY(f.ok());
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* gear = picker->menu()->findChild<QToolButton*>(QStringLiteral("optionsShapeCustomGear"));
+    QVERIFY(gear && gear->menu());
+    auto* action = gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomSave"));
+    QVERIFY(action);
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString target = directory.filePath(QStringLiteral("shapes.kpset"));
+    QFile file(target);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray original("existing shape set");
+    QCOMPARE(file.write(original), qint64(original.size()));
+    file.close();
+
+    int pickerCount = 0;
+    int confirmationCount = 0;
+    bool declined = false;
+    QString selected;
+    auto answerPicker = answerNextModal([&](QWidget* modal) {
+        auto* dialog = qobject_cast<QFileDialog*>(modal);
+        if (!dialog) {
+            if (auto* unexpected = qobject_cast<QDialog*>(modal)) unexpected->reject();
+            return;
+        }
+        dialog->selectFile(directory.filePath(QStringLiteral("shapes")));
+        selected = dialog->selectedFiles().value(0);
+        auto answerConfirmation = answerNextModal([&](QWidget* prompt) {
+            if (auto* message = qobject_cast<QMessageBox*>(prompt)) {
+                if (auto* no = message->button(QMessageBox::No)) {
+                    declined = true;
+                    no->click();
+                } else {
+                    message->reject();
+                }
+            }
+        }, &confirmationCount);
+        static_cast<QDialog*>(dialog)->accept();
+        dialog->reject();
+    }, &pickerCount);
+    action->trigger();
+
+    QCOMPARE(pickerCount, 1);
+    QCOMPARE(selected, target);
+    QCOMPARE(confirmationCount, 1);
+    QVERIFY(declined);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original);
 }
 
 void CustomShapeLibrariesTest::defineCustomShape()
@@ -553,6 +614,32 @@ void CustomShapeLibrariesTest::nonzeroShapeModes()
     spec.fill_antialias = true;
     for (const auto byte : encoded) spec.custom_preset.push_back(byte);
     QCOMPARE(pictura::shape_custom_rule(spec), 1);
+
+    const QByteArray preset(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+    const auto library = pictura::readPresetLibrary(pictura::PresetType::CustomShapes,
+                                                    QStringLiteral("kpset"), preset);
+    QVERIFY(library.ok);
+    QCOMPARE(library.rows.size(), 1);
+    auto& store = pictura::PresetStore::current();
+    const auto before = store.rows(pictura::PresetType::CustomShapes);
+    const auto restore = qScopeGuard([&] { store.replace(pictura::PresetType::CustomShapes, before); });
+    QVERIFY(store.replace(pictura::PresetType::CustomShapes, library.rows));
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
+    QVERIFY(grid);
+    QCOMPARE(grid->count(), 1);
+    pictura::PresetManager manager(store, pictura::PresetType::CustomShapes);
+    auto* list = manager.findChild<QListView*>(QStringLiteral("presetList"));
+    QVERIFY(list);
+    const auto entry = list->model()->index(0, 0);
+    for (const auto& icon : {grid->item(0)->icon(), entry.data(Qt::DecorationRole).value<QIcon>()}) {
+        const auto preview = icon.pixmap(QSize(24, 24)).toImage();
+        QVERIFY(!preview.isNull());
+        QCOMPARE(qAlpha(preview.pixel(preview.width() / 2, preview.height() / 2)), 255);
+    }
+
     QVERIFY(pictura::paths_set_active(*v, -2));
     QVERIFY(pictura::shape_add_path(*v, spec));
     QCOMPARE(pictura::path_subpath_count(*v), 2);
@@ -600,7 +687,7 @@ void CustomShapeLibrariesTest::nonzeroShapeModes()
     frame.setActiveTool(pictura::ToolId::CustomShape);
     options = group->get();
     options.mode = 2;
-    options.customPreset = QByteArray(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+    options.customPreset = preset;
     options.pathOperation = 1;
     options.paintOpacity = 100;
     group->set(options);

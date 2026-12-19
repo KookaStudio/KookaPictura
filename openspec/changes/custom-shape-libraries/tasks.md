@@ -17,6 +17,7 @@
 - [x] Implement proportional and available defined-size geometry.
 - [x] Update the roadmap and parity trackers, preserving the category and built-in-size gaps.
 - [x] Review source and resolve confirmed findings.
+- [x] Normalize picker save paths before overwrite confirmation and use the stamped fill rule in shape thumbnails.
 - [ ] Run the required formatting, build, and automated checks in an authorized environment.
 - [ ] Complete the manual CS6 specimen comparison in the test plan.
 - [ ] Archive this change after verification.

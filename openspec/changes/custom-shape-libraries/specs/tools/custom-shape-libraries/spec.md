@@ -23,6 +23,10 @@ The Custom Shape picker SHALL allow loading, replacing, saving, and resetting th
 - **WHEN** the current shape set is saved and subsequently loaded
 - **THEN** its names and path geometry are restored
 
+#### Scenario: Save under a suffixless name
+- **WHEN** a suffixless save name resolves to an existing native set
+- **THEN** the save dialog SHALL confirm overwriting that set before writing it
+
 #### Scenario: Shape thumbnail color
 - **WHEN** a shape is shown in the picker or Preset Manager
 - **THEN** its silhouette is black regardless of the document fill color
@@ -98,7 +102,7 @@ The application SHALL interpret standard PSD path resources as even-odd unless a
 
 #### Scenario: Nonzero compound shape survives native storage
 - **WHEN** a NonZero shape with same-direction nested contours is captured, saved, and reloaded
-- **THEN** Shape and Pixels modes retain its filled center, a compatible Path target retains its rule, and the rule and design size remain available
+- **THEN** The picker and Preset Manager thumbnails, Shape mode, and Pixels mode retain its filled center, a compatible Path target retains its rule, and the rule and design size remain available
 
 #### Scenario: Curve quantization
 - **WHEN** supported curved paths are captured and reloaded

@@ -719,10 +719,14 @@ void pickCustomShapeLibrary(QWidget* parent, bool replace)
 void saveCustomShapeLibrary(QWidget* parent)
 {
     const auto kind = PresetType::CustomShapes;
-    QString path = QFileDialog::getSaveFileName(parent, QObject::tr("Save Preset Set"),
-        presetLibraryFolder(kind), presetFileFilter(kind, true));
+    QFileDialog dialog(parent, QObject::tr("Save Preset Set"),
+                       presetLibraryFolder(kind), presetFileFilter(kind, true));
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setFileMode(QFileDialog::AnyFile);
+    dialog.setDefaultSuffix(QStringLiteral("kpset"));
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString path = dialog.selectedFiles().value(0);
     if (path.isEmpty()) return;
-    if (QFileInfo(path).suffix().isEmpty()) path += QStringLiteral(".kpset");
     const auto rows = PresetStore::current().rows(kind);
     QPointer<QWidget> owner(parent);
     QThreadPool::globalInstance()->start([owner, kind, path, rows] {
