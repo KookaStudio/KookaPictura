@@ -113,3 +113,27 @@ The HDR preview SHALL use a full-screen dialog with the image on the left, contr
 - **AND** users SHALL be able to insert and move points, enter the selected point's input and output percentages, choose corner interpolation, and reset the curve
 - **AND** the curve SHALL map native float luminance continuously through display white and preserve highlight headroom
 - **AND** loading a legacy scalar-curve preset SHALL reproduce its prior tone adjustment and Reset SHALL clear it
+
+### Requirement: Zoom and sharpen the HDR merge preview
+
+The full-screen HDR preview SHALL render its toned image from a pyramid level that covers the displayed pixels at the current zoom and device pixel ratio, SHALL NOT upscale a fixed-size proxy, and SHALL keep the preview sharp at 100% and above until document resolution. The mouse wheel SHALL step the preview zoom in and out around the pointer, keep the zoom control synchronized with the active zoom, preserve Fit as a pane-fitting mode, and keep a fixed zoom when the preview is resized.
+
+#### Scenario: Zoom with the wheel and keep the control in sync [hdr_preview_zoom]
+
+- **WHEN** the user scrolls the wheel over the HDR preview or selects a preset zoom
+- **THEN** the first scroll in SHALL increase the displayed zoom from Fit
+- **AND** the zoom control SHALL show the active preset and zooming out SHALL step back down
+- **AND** wheel zoom SHALL keep the document point under the pointer at the same viewport position
+- **AND** Fit SHALL fit the image inside the preview pane
+
+#### Scenario: Resize without resetting the preview [hdr_preview_resize]
+
+- **WHEN** the HDR preview dialog is resized while a fixed zoom is active or while Fit is active
+- **THEN** a fixed zoom SHALL keep the image size and selected zoom
+- **AND** Fit SHALL recompute the fitted image size for the new pane
+
+#### Scenario: Render the preview at display resolution [hdr_preview_pyramid]
+
+- **WHEN** the HDR preview is shown at 100% or another zoom level on a document wider than 1440 pixels
+- **THEN** the rendered preview level SHALL cover the displayed pixel dimensions at that zoom
+- **AND** the preview SHALL NOT scale a fixed 1440-pixel proxy up to the display size
