@@ -61,4 +61,3 @@ on cancellation.
 
 - **WHEN** a whole-layer filter preview over more than 4 MP at 100% zoom targets a layer mask
 - **THEN** the dialog previews the mask on a worker, remains responsive, and Cancel restores the mask exactly
-

@@ -187,6 +187,7 @@ private:
     QProgressBar* exactBusy_ = nullptr;
     // A started exact request whose picture has not landed yet.
     bool exactPending_ = false;
+    bool smartPaneWorker_ = false;
     QRectF previewVisible_;
     double canvasZoom_ = 1.0;
     // A small pre-preview picture for a bottom pane (Shear): the document with

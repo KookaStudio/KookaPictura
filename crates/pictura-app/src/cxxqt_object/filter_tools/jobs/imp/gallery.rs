@@ -1,12 +1,17 @@
 use super::super::super::super::helpers_composite::buffer_to_image;
 use super::super::super::canvas_proxy::scaled_stack_params;
 use super::*;
+use crate::cxxqt_object::filter_tools::{
+    smart_apply,
+    smart_proxy::{render_smart_proxy, SmartProxyInput},
+};
 
 struct GalleryRequest {
     doc: Document,
     selection: Option<Coverage>,
     path: String,
     filters: Vec<Filter>,
+    smart: Option<(SmartProxyInput, Vec<pictura_codec::FilterStep>)>,
     region: PsdRect,
     scale: f64,
     gpu: bool,
@@ -47,11 +52,8 @@ impl GalleryJob {
 
 impl FilterJobs {
     pub(super) fn cancel_gallery(&mut self) {
-        if let Some(gallery) = &mut self.gallery {
-            gallery.pending = None;
-            if let Some((_, token, _, _)) = &gallery.running {
-                token.cancel();
-            }
+        if let Some(gallery) = self.gallery.take() {
+            gallery.retire();
         }
     }
 }
@@ -74,22 +76,34 @@ fn launch(
                 return None;
             }
             pictura_core::job::scope(&worker_token, || {
-                let proxy = pictura_render::FilterProxy::new(
-                    &request.doc,
-                    request.selection.as_ref(),
-                    request.region,
-                    request.scale,
-                )?;
-                if worker_token.cancelled() {
-                    return None;
-                }
-                let result = proxy
-                    .render(&request.path, &request.filters, request.gpu)
-                    .ok();
-                if worker_token.cancelled() {
-                    return None;
-                }
-                let result = result.or_else(|| proxy.render("", &[], false).ok())?;
+                let result = if let Some((smart, steps)) = &request.smart {
+                    render_smart_proxy(
+                        smart,
+                        &request.doc,
+                        steps,
+                        !request.display_profile,
+                        request.region,
+                        request.scale,
+                        usize::MAX,
+                    )?
+                } else {
+                    let proxy = pictura_render::FilterProxy::new(
+                        &request.doc,
+                        request.selection.as_ref(),
+                        request.region,
+                        request.scale,
+                    )?;
+                    if worker_token.cancelled() {
+                        return None;
+                    }
+                    let result = proxy
+                        .render(&request.path, &request.filters, request.gpu)
+                        .ok();
+                    if worker_token.cancelled() {
+                        return None;
+                    }
+                    result.or_else(|| proxy.render("", &[], false).ok())?
+                };
                 let result = if request.display_profile {
                     composite::display(&request.doc, &result).ok()?
                 } else {
@@ -119,27 +133,49 @@ pub(in crate::cxxqt_object) fn filter_gallery_preview_start(
     h: i32,
     scale: f64,
 ) -> bool {
-    let scaled = scaled_stack_params(kinds, params, scale);
-    let Some(filters) = resolve_stack(kinds, &scaled) else {
-        return false;
-    };
     let mut rust = view.as_mut().rust_mut();
-    let Some(doc) = rust.session.doc.as_ref().cloned() else {
+    if super::super::super::depth_refusal("cutout", rust.session.doc.as_ref()).is_some()
+        || super::super::super::native_target_refusal(&rust).is_some()
+    {
+        return false;
+    }
+    let Some((doc, selection)) = pre_preview_sources(&rust) else {
         return false;
     };
-    let selection = rust
-        .session
-        .selection
-        .as_ref()
-        .map(|selection| selection.coverage());
     let Some(path) = rust.layer_target.single().map(str::to_owned) else {
         return false;
+    };
+    let (filters, smart) = if smart_apply::on_smart_object(&rust) {
+        let names: Vec<String> = QList::<QString>::from(kinds)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let values: Vec<f64> = params.into_iter().copied().collect();
+        let steps = if names.is_empty() && values.is_empty() {
+            Vec::new()
+        } else {
+            let Some(steps) = smart_apply::stack_steps(&names, &values) else {
+                return false;
+            };
+            steps
+        };
+        let Some(input) = SmartProxyInput::capture(&rust) else {
+            return false;
+        };
+        (Vec::new(), Some((input, steps)))
+    } else {
+        let scaled = scaled_stack_params(kinds, params, scale);
+        let Some(filters) = resolve_stack(kinds, &scaled) else {
+            return false;
+        };
+        (filters, None)
     };
     let request = GalleryRequest {
         doc,
         selection,
         path,
         filters,
+        smart,
         region: PsdRect {
             top: y,
             left: x,
@@ -165,15 +201,28 @@ pub(in crate::cxxqt_object) fn filter_pane_preview_start(
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
-    let filters = filter_from_kind_params(&kind, &params)
-        .into_iter()
-        .collect();
     let mut rust = view.as_mut().rust_mut();
     let Some((doc, selection)) = pre_preview_sources(&rust) else {
         return false;
     };
     let Some(path) = rust.layer_target.single().map(str::to_owned) else {
         return false;
+    };
+    let (filters, smart) = if smart_apply::on_smart_object(&rust) {
+        let Some(step) = smart_apply::single_step(&kind, &params) else {
+            return false;
+        };
+        let Some(input) = SmartProxyInput::capture(&rust) else {
+            return false;
+        };
+        (Vec::new(), Some((input, vec![step])))
+    } else {
+        (
+            filter_from_kind_params(&kind, &params)
+                .into_iter()
+                .collect(),
+            None,
+        )
     };
     let region = PsdRect {
         top: 0,
@@ -187,6 +236,7 @@ pub(in crate::cxxqt_object) fn filter_pane_preview_start(
         selection,
         path,
         filters,
+        smart,
         region,
         scale,
         gpu: false,
@@ -504,6 +554,7 @@ mod tests {
             selection: None,
             path: "0".into(),
             filters: Vec::new(),
+            smart: None,
             region: PsdRect {
                 top: 0,
                 left: 0,

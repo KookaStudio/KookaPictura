@@ -53,6 +53,7 @@ const int kStackedRowWidth = 360;
 
 // The bottom preview pane (Shear) re-filters a proxy of this size, so a
 // curve drag stays responsive while the whole-layer canvas render waits.
+const int kProxySize = 320;
 
 // A Placement pad's picture: a reduced copy at least this size on its long side.
 const int kPadImageEdge = 256;
@@ -342,7 +343,13 @@ FilterPreviewDialog::FilterPreviewDialog(PictureView* view, const FilterCommandS
                                                : QImage());
     connect(controls_, &FilterParamControls::changed, this, &FilterPreviewDialog::valuesChanged);
     connect(controls_, &FilterParamControls::changed, this, &FilterPreviewDialog::updateWarning);
-    connect(controls_, &FilterParamControls::changedLive, this, &FilterPreviewDialog::updateThumbnail);
+    connect(controls_, &FilterParamControls::changedLive, this, [this] {
+        if (spec_.previewBelow && hasOriginalDocument() && filter_target_smart(*view_)) {
+            runPreview();
+        } else {
+            updateThumbnail();
+        }
+    });
     QList<QWidget*> rows = controls_->rows();
     if (view_ && view_->document_depth_bits() == 32 && spec.kind == QLatin1String("smart-sharpen")) {
         for (int i = 6; i < rows.size() && i < 12; ++i) {
@@ -448,6 +455,7 @@ FilterPreviewDialog::~FilterPreviewDialog()
         clearProxy();
     }
     if (hasOriginalDocument()) {
+        if (smartPaneWorker_) { filter_gallery_preview_cancel(*view_); }
         filter_canvas_proxy_release(*view_);
     }
 }
@@ -542,12 +550,16 @@ void FilterPreviewDialog::clearProxy()
 
 bool FilterPreviewDialog::startExactPreview(const QList<double>& values)
 {
-    if (!view_
-        || !filter_exact_preview_start(*view_, spec_.kind, values, proxyArea_.x(),
-                                       proxyArea_.y(), proxyArea_.width(),
-                                       proxyArea_.height(), proxyScale_)) {
-        return false;
-    }
+    if (!view_) { return false; }
+    const bool smartPane = spec_.previewBelow && filter_target_smart(*view_);
+    if (smartPaneWorker_ != smartPane) { cancelExactPreview(); }
+    smartPaneWorker_ = smartPane;
+    const bool started = smartPaneWorker_
+        ? filter_pane_preview_start(*view_, spec_.kind, values, kProxySize)
+        : filter_exact_preview_start(*view_, spec_.kind, values, proxyArea_.x(),
+                                     proxyArea_.y(), proxyArea_.width(),
+                                     proxyArea_.height(), proxyScale_);
+    if (!started) { return false; }
     exactPending_ = true;
     exactTimer_->start();
     pollExactPreview();
@@ -581,8 +593,9 @@ void FilterPreviewDialog::pollExactPreview()
         exactTimer_->stop();
         return;
     }
-    const bool quickMask = filter_exact_preview_is_quick_mask(*view_);
-    const QImage exact = filter_exact_preview_poll(*view_);
+    const bool quickMask = !smartPaneWorker_ && filter_exact_preview_is_quick_mask(*view_);
+    const QImage exact = smartPaneWorker_ ? filter_gallery_preview_poll(*view_)
+                                         : filter_exact_preview_poll(*view_);
     if (!exact.isNull() && quickMask) {
         exactPending_ = false;
         clearProxy();
@@ -590,15 +603,16 @@ void FilterPreviewDialog::pollExactPreview()
     } else if (!exact.isNull() && proxyShown_) {
         exactPending_ = false;
         proxyPicture_ = exact;
-        if (canvas_) { canvas_->setFilterPreview(exact, proxyArea_); }
+        if (canvas_) { canvas_->setFilterPreview(exact, proxyArea_, smartPaneWorker_); }
         for (ImageView* mirror : std::as_const(mirrors_)) {
             if (mirror) {
-                mirror->setFilterPreview(exact, proxyArea_);
+                mirror->setFilterPreview(exact, proxyArea_, smartPaneWorker_);
             }
         }
         updateThumbnail();
     }
-    const bool busy = filter_exact_preview_busy(*view_);
+    const bool busy = smartPaneWorker_ ? filter_gallery_preview_busy(*view_)
+                                       : filter_exact_preview_busy(*view_);
     exactBusy_->setVisible(busy);
     if (!busy) {
         exactTimer_->stop();
@@ -623,8 +637,13 @@ void FilterPreviewDialog::cancelExactPreview()
     exactBusy_->hide();
     exactPending_ = false;
     if (hasOriginalDocument()) {
-        filter_exact_preview_cancel(*view_);
+        if (smartPaneWorker_) {
+            filter_gallery_preview_cancel(*view_);
+        } else {
+            filter_exact_preview_cancel(*view_);
+        }
     }
+    smartPaneWorker_ = false;
 }
 
 void FilterPreviewDialog::zoomChanged()
