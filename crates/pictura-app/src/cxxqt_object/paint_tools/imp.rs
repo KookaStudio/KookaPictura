@@ -976,20 +976,6 @@ pub(super) fn stamp_config(
     }
 }
 
-pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
-    let live = &view.rust().session.live;
-    live.stroke_session()
-        .and_then(|session| {
-            session
-                .stroke
-                .as_ref()
-                .or_else(|| session.mask_stroke.as_ref().map(|mask| &mask.stroke))
-                .or_else(|| session.quick_mask.as_ref().map(|mask| &mask.stroke))
-        })
-        .and_then(Stroke::erodible_wear)
-        .map_or(-1.0, f64::from)
-}
-
 pub(super) fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8> {
     let (w, h) = (width.clamp(1, 2048), height.clamp(1, 2048));
     let mut cfg = tip_config(tip);

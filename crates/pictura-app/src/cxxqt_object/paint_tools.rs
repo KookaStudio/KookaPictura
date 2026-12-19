@@ -23,7 +23,7 @@ mod replay;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
-use brush_tip::{brush_preset_from_tip, intern_brush_tip};
+use brush_tip::{brush_erodible_wear, brush_preset_from_tip, intern_brush_tip};
 use clone_overlay::*;
 use imp::*;
 use native::*;

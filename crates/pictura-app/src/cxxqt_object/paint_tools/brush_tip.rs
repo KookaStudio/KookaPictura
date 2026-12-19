@@ -1,5 +1,6 @@
 //! Sampled brush tips from Brushes library rows.
 
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
@@ -7,9 +8,11 @@ use pictura_codec::preset_library::{
 };
 use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::stroke::SampledTip;
+use pictura_paint::Stroke;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::ffi::{BrushPresetOptions, PaintTip};
+use super::PictureView;
 
 pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
     let percent = |value: i32| value.clamp(0, 100) as u8;
@@ -31,6 +34,20 @@ pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
         })),
         _ => None,
     }
+}
+
+pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
+    let live = &view.rust().session.live;
+    live.stroke_session()
+        .and_then(|session| {
+            session
+                .stroke
+                .as_ref()
+                .or_else(|| session.mask_stroke.as_ref().map(|mask| &mask.stroke))
+                .or_else(|| session.quick_mask.as_ref().map(|mask| &mask.stroke))
+        })
+        .and_then(Stroke::erodible_wear)
+        .map_or(-1.0, f64::from)
 }
 
 /// Native Brushes library bytes for a new preset from the current tip. A
