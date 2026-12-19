@@ -1,6 +1,8 @@
 #include "history_panel.h"
 
 #include "api/history_api.h"
+#include "command_ids.h"
+#include "commands.h"
 #include "memory_refusal.h"
 #include "icons.h"
 #include "session.h"
@@ -304,6 +306,12 @@ void HistoryPanel::createSnapshot(bool prompt)
     }
     if (!history_api::addSnapshot(*view_, label)) {
         reportMemoryRefusal(this, tr("create the snapshot"));
+        return;
+    }
+    if (registry_) {
+        CommandParams params;
+        params.values.insert(QStringLiteral("label"), label);
+        registry_->recordCommand(QString::fromLatin1(command_ids::PanelHistoryNewSnapshot), params);
     }
 }
 

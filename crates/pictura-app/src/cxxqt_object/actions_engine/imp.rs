@@ -20,7 +20,7 @@ impl Default for ActionsEngineRust {
             library: ActionLibrary::with_default(),
             recorder: Recorder::new(),
             player: None,
-            allow_tool_recording: false,
+            allow_tool_recording: true,
             facts: DocumentFacts::default(),
             speed: PlaybackSpeed::Accelerated,
             pause_seconds: 0.0,

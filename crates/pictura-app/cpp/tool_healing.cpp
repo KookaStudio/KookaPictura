@@ -11,14 +11,26 @@
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QPoint>
+#include <QtGui/QPolygonF>
 
 #include <memory>
 
 namespace pictura {
 
 namespace {
+
+QJsonArray pointArray(const QPolygonF& points)
+{
+    QJsonArray out;
+    for (const QPointF& point : points) {
+        out.append(QJsonArray{qRound(point.x()), qRound(point.y())});
+    }
+    return out;
+}
 
 // The refusals shared by both healing tools, matching the Brush press path.
 void refuseHeal(ToolServices& ctx, PictureView* v)
@@ -53,6 +65,7 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
+        points_.clear();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
             return true;
@@ -60,6 +73,7 @@ public:
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         healing_dab(*v, imagePos.x(), imagePos.y());
+        points_ << imagePos;
         return true;
     }
 
@@ -70,6 +84,7 @@ public:
         }
         if (PictureView* v = ctx.view()) {
             healing_dab(*v, imagePos.x(), imagePos.y());
+            points_ << imagePos;
         }
     }
 
@@ -85,7 +100,15 @@ public:
         }
         if (!healing_commit(*v, healing_->get().spotType, false, 0, 0, false)) {
             healing_cancel(*v);
+        } else {
+            QJsonObject params;
+            params.insert(QStringLiteral("size"), paint_->size());
+            params.insert(QStringLiteral("hardness"), paint_->hardness());
+            params.insert(QStringLiteral("spotType"), healing_->get().spotType);
+            params.insert(QStringLiteral("points"), pointArray(points_));
+            ctx.recordActionCommand(QStringLiteral("tool.spotHealing"), params);
         }
+        points_.clear();
     }
 
     void onDeactivate(ToolServices& ctx) override
@@ -93,6 +116,7 @@ public:
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
         }
+        points_.clear();
     }
 
     void onSessionCancelled(ToolServices& ctx) override
@@ -100,11 +124,13 @@ public:
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
         }
+        points_.clear();
     }
 
 private:
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
+    QPolygonF points_;
 };
 
 // Healing Brush: Alt-click sets a sample point, then paint to transplant that
@@ -151,6 +177,7 @@ public:
             clone_->setActive(slot);
         }
         strokeSource_ = slot;
+        points_.clear();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
             return true;
@@ -158,6 +185,7 @@ public:
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         healing_dab(*v, imagePos.x(), imagePos.y());
+        points_ << imagePos;
         return true;
     }
 
@@ -168,6 +196,7 @@ public:
         }
         if (PictureView* v = ctx.view()) {
             healing_dab(*v, imagePos.x(), imagePos.y());
+            points_ << imagePos;
         }
     }
 
@@ -189,7 +218,21 @@ public:
                                         slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
                                         sx, sy, slot.angle)) {
             healing_cancel(*v);
+        } else {
+            QJsonObject params;
+            params.insert(QStringLiteral("size"), paint_->size());
+            params.insert(QStringLiteral("hardness"), paint_->hardness());
+            params.insert(QStringLiteral("offsetX"), slot.offset.x());
+            params.insert(QStringLiteral("offsetY"), slot.offset.y());
+            params.insert(QStringLiteral("anchorX"), slot.anchor.x() + 0.5);
+            params.insert(QStringLiteral("anchorY"), slot.anchor.y() + 0.5);
+            params.insert(QStringLiteral("scaleX"), sx);
+            params.insert(QStringLiteral("scaleY"), sy);
+            params.insert(QStringLiteral("angle"), slot.angle);
+            params.insert(QStringLiteral("points"), pointArray(points_));
+            ctx.recordActionCommand(QStringLiteral("tool.healing"), params);
         }
+        points_.clear();
     }
 
     void onDeactivate(ToolServices& ctx) override
@@ -197,6 +240,7 @@ public:
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
         }
+        points_.clear();
     }
 
     void onSessionCancelled(ToolServices& ctx) override
@@ -204,6 +248,7 @@ public:
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
         }
+        points_.clear();
         clone_->invalidateHealingSources();
     }
 
@@ -212,6 +257,7 @@ private:
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
     std::shared_ptr<CloneSourceOptions> clone_;
+    QPolygonF points_;
 };
 
 } // namespace

@@ -38,9 +38,18 @@ impl qobject::PictureView {
     }
 
     pub(in crate::cxxqt_object) fn add_adjustment_with(
+        self: Pin<&mut Self>,
+        kind: &str,
+        options: Option<&NewLayerOptions>,
+    ) -> bool {
+        self.add_adjustment_with_data(kind, options, None)
+    }
+
+    pub(in crate::cxxqt_object) fn add_adjustment_with_data(
         mut self: Pin<&mut Self>,
         kind: &str,
         options: Option<&NewLayerOptions>,
+        data: Option<pictura_core::AdjustmentData>,
     ) -> bool {
         if !crate::cxxqt_object::image_adjust::adjustment_permitted(self.rust(), kind, true) {
             return false;
@@ -74,6 +83,9 @@ impl qobject::PictureView {
         let Some(mut layer) = adjustment_layer_in_mode(kind, mask, cmyk) else {
             return false;
         };
+        if let Some(data) = data {
+            pictura_codec::edit_layer(&mut layer, |parts| parts.adjustment = Some(data));
+        }
         if let Some(options) = options {
             apply_new_layer_options(&mut layer, options);
         }

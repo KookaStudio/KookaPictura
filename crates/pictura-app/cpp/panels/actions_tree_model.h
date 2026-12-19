@@ -9,6 +9,7 @@
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
 #include <QtGui/QIcon>
+#include <QtWidgets/QStyledItemDelegate>
 #include <QtWidgets/QTreeView>
 
 #include <functional>
@@ -161,6 +162,16 @@ signals:
     void recordingChanged(bool recording);
     void playbackChanged(bool playing);
     void error(const QString& message);
+};
+
+class ActionsTreeDelegate : public QStyledItemDelegate {
+    Q_OBJECT
+
+public:
+    explicit ActionsTreeDelegate(QObject* parent = nullptr);
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
 };
 
 class ActionsTreeModel : public QAbstractItemModel {

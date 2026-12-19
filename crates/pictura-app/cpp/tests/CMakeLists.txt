@@ -310,6 +310,18 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_adjustment_presets
     tst_adjustments_panel
     tst_actions_panel
+    tst_actions_default
+    tst_actions_wood_frame
+    tst_actions_cast_shadow
+    tst_actions_water_reflection
+    tst_actions_custom_rgb_to_grayscale
+    tst_actions_molten_lead
+    tst_actions_sepia_toning
+    tst_actions_quadrant_colors
+    tst_actions_save_pdf
+    tst_actions_gradient_map
+    tst_actions_tools
+    tst_actions_type
 )
 set(PICTURA_QT_TEST_DRIVER_filters
     tst_mode_availability

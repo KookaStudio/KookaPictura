@@ -6,6 +6,7 @@
 
 #include "api/view_bridge.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtGui/QGuiApplication>
 
@@ -113,6 +114,14 @@ void RegionDragToolHandler::onRelease(ToolServices& ctx, const QPointF& imagePos
     if (!applied) {
         ctx.refused(
             QObject::tr("Could not %1: select a single pixel layer first.").arg(verb()));
+    } else {
+        QJsonObject params = actionParams();
+        params.insert(QStringLiteral("dx"), dx);
+        params.insert(QStringLiteral("dy"), dy);
+        ctx.recordActionCommand(
+            verb() == QLatin1String("patch") ? QStringLiteral("tool.patch")
+                                             : QStringLiteral("tool.contentAwareMove"),
+            params);
     }
 }
 

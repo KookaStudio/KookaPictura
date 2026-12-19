@@ -380,6 +380,18 @@ impl super::ffi::ActionsEngine {
         changed
     }
 
+    pub fn upgrade_default_actions(mut self: Pin<&mut Self>, from_revision: i32) -> bool {
+        let changed = {
+            let this = self.as_mut().rust_mut().get_mut();
+            this.library
+                .upgrade_default_actions(u32::try_from(from_revision).unwrap_or(0))
+        };
+        if changed {
+            self.as_mut().changed();
+        }
+        changed
+    }
+
     pub fn delete_step(mut self: Pin<&mut Self>, set: i32, action: i32, step: i32) -> bool {
         let changed = {
             let this = self.as_mut().rust_mut().get_mut();

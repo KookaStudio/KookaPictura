@@ -1,6 +1,7 @@
 use super::super::helpers::active_pixel_layer;
 use super::super::helpers_composite::{layer_buffer_within, level_display_image_data};
 use super::super::qobject::PictureView;
+use crate::history::BrushSource;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QImage;
@@ -440,6 +441,41 @@ pub(super) fn clone_overlay_cancel(mut view: Pin<&mut PictureView>) {
 
 pub(super) fn clone_overlay_test_delay(mut view: Pin<&mut PictureView>, milliseconds: u64) {
     view.as_mut().rust_mut().clone_overlay_jobs.delay_for_test = milliseconds;
+}
+
+pub(super) fn history_brush_source_state(view: &PictureView) -> i32 {
+    match view.rust().session.history.brush_source() {
+        BrushSource::Oldest => 0,
+        BrushSource::State(i) => i as i32,
+        _ => -1,
+    }
+}
+
+pub(super) fn history_brush_source_snapshot(view: &PictureView) -> i32 {
+    match view.rust().session.history.brush_source() {
+        BrushSource::Snapshot(i) => i as i32,
+        _ => -1,
+    }
+}
+
+pub(super) fn set_history_brush_source(
+    mut view: Pin<&mut PictureView>,
+    snapshot: bool,
+    index: i32,
+) -> bool {
+    let Ok(index) = usize::try_from(index) else {
+        return false;
+    };
+    let source = if snapshot {
+        BrushSource::Snapshot(index)
+    } else {
+        BrushSource::State(index)
+    };
+    view.as_mut()
+        .rust_mut()
+        .session
+        .history
+        .set_brush_source(source)
 }
 
 #[cfg(test)]

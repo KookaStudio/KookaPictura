@@ -5,6 +5,7 @@
 #include "color_picker_dialog.h"
 #include "font_combo.h"
 #include "numeric_field.h"
+#include "type_action_record.h"
 #include "type_fonts.h"
 
 #include "api/layers_bridge.h"
@@ -775,7 +776,7 @@ void CharacterPanel::resetCharacter()
     // ponytail: Reset Character keeps the layer's family; CS6 also resets it.
     const QString family = familyForFontName(layer.spec.font);
     registerTypeFont(family, character.font_style);
-    pictura::type_api::updateLayer(*view_, path, {layer.spec.text, family, layer.spec.setting, character, layer.spec.paragraph});
+    type_action::updateLayer(registry_, *view_, path, {layer.spec.text, family, layer.spec.setting, character, layer.spec.paragraph});
     refresh();
 }
 
@@ -910,7 +911,7 @@ void CharacterPanel::apply(bool preview)
     if (preview) {
         pictura::type_api::previewLayer(*view_, path, spec);
     } else {
-        pictura::type_api::updateLayer(*view_, path, spec);
+        type_action::updateLayer(registry_, *view_, path, spec);
     }
 }
 

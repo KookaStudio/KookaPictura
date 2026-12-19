@@ -48,3 +48,8 @@ pub(crate) fn command_is_modal(id: &QString) -> bool {
         .iter()
         .any(|candidate| *candidate == id)
 }
+
+pub(crate) fn command_is_recordable(id: &QString) -> bool {
+    let id = id.to_string();
+    pictura_script::command::definition(&id).is_some_and(|definition| definition.is_recordable())
+}

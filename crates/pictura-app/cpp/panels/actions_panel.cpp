@@ -111,6 +111,9 @@ void ActionsPanel::buildUi()
     tree_->setObjectName(QStringLiteral("actionsTree"));
     model_ = new ActionsTreeModel(this);
     tree_->setModel(model_);
+    auto* delegate = new ActionsTreeDelegate(tree_);
+    delegate->setObjectName(QStringLiteral("actionsTreeDelegate"));
+    tree_->setItemDelegate(delegate);
     tree_->setTreePosition(2);
     tree_->header()->setStretchLastSection(true);
     tree_->setColumnWidth(0, 22);
@@ -217,6 +220,7 @@ void ActionsPanel::buildUi()
     connect(tree_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
         if (!restoringState_) {
             schedulePersist();
+            updateToolbar();
         }
     });
     connect(tree_, &QTreeView::doubleClicked, this, [this](const QModelIndex& index) {

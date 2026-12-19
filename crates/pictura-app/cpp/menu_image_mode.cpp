@@ -22,6 +22,7 @@
 #include "indexed_color_dialog.h"
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
+#include "api/type_api.h"
 
 namespace pictura {
 
@@ -115,7 +116,32 @@ void MenuRegistrar::wireImageModeMenu()
         });
         commands_->setExecutor(id, [this, mode](const CommandParams& params) {
             PictureView* view = activeView();
-            if (!view || !view->has_document() || !image_mode_available(*view, mode)) {
+            if (!view || !view->has_document()) {
+                return false;
+            }
+            const bool rasterizeTypeLayer =
+                params.values.value(QStringLiteral("rasterizeTypeLayer")).toBool(false);
+            const auto rasterizeCurrentType = [&]() {
+                const QString path = layerAnchor();
+                if (path.isEmpty() || !view->layer_is_type(path)
+                    || !type_api::rasterize(*view, path)) {
+                    commands_->refuseReplay(
+                        tr("Rasterize Type Layer needs a current type layer"));
+                    return false;
+                }
+                return true;
+            };
+            if (image_mode(*view) == mode) {
+                if (!rasterizeTypeLayer) {
+                    return true;
+                }
+                if (!rasterizeCurrentType()) {
+                    return false;
+                }
+                refresh();
+                return true;
+            }
+            if (!image_mode_available(*view, mode)) {
                 return false;
             }
             bool applied = false;
@@ -139,6 +165,9 @@ void MenuRegistrar::wireImageModeMenu()
                 applied = convert_image_mode(*view, mode);
             }
             if (applied) {
+                if (rasterizeTypeLayer && !rasterizeCurrentType()) {
+                    return false;
+                }
                 refresh();
             }
             return applied;

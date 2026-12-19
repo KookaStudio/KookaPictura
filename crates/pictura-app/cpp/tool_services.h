@@ -3,6 +3,7 @@
 #include "snap.h"
 #include "tool_options.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
 #include <QtCore/QString>
@@ -96,6 +97,8 @@ struct ToolServices {
     // Run the registered command `id` (the selection canvas menu reuses the
     // Select commands this way).
     virtual void requestCommand(const QString& id) = 0;
+    // Report a completed tool action as a recorded command step.
+    virtual void recordActionCommand(const QString& id, const QJsonObject& params) = 0;
 
     // View > Snap (#305): the targets for the current press, collected on first
     // use and kept until the next press; empty with Snap off.

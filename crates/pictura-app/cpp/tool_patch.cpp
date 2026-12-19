@@ -31,6 +31,14 @@ protected:
 
     QString verb() const override { return QStringLiteral("patch"); }
 
+    QJsonObject actionParams() const override
+    {
+        const pictura::PatchOptions o = patch_->get();
+        return QJsonObject{{QStringLiteral("contentAware"), o.contentAware},
+                           {QStringLiteral("destination"), o.destination},
+                           {QStringLiteral("transparent"), o.transparent}};
+    }
+
 private:
     std::shared_ptr<PatchGroup> patch_;
 };

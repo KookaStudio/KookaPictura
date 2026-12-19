@@ -1043,6 +1043,8 @@ void ActionsPanel::applySessionState(const SessionState& state)
     applyingSession_ = true;
     buttonMode_ = state.actionsButtonMode;
     allowToolRecording_ = state.actionsAllowToolRecording;
+    actionsToolRecordingRevision_ = state.actionsToolRecordingRevision;
+    actionsDefaultRevision_ = state.actionsDefaultRevision;
     pendingExpanded_ = state.actionsExpanded;
     pendingSelection_ = state.actionsSelection;
     if (engine_) {
@@ -1061,6 +1063,7 @@ void ActionsPanel::writeSessionState(SessionState* state) const
     }
     state->actionsButtonMode = buttonMode_;
     state->actionsAllowToolRecording = allowToolRecording_;
+    state->actionsToolRecordingRevision = actionsToolRecordingRevision_;
     QStringList expanded;
     for (const QString& id : expandedIds_) {
         const QString identity = model_->identityForId(id);
@@ -1070,10 +1073,20 @@ void ActionsPanel::writeSessionState(SessionState* state) const
     }
     state->actionsExpanded = expanded;
     state->actionsSelection = model_->identitiesForIds(selectedNodeIds());
+    state->actionsDefaultRevision = actionsDefaultRevision_;
     if (engine_) {
         state->actionsPlaybackMode = engine_->playbackMode();
         state->actionsPlaybackPause = engine_->playbackPauseSeconds();
     }
+}
+
+void ActionsPanel::setActionsDefaultRevision(int revision)
+{
+    if (actionsDefaultRevision_ == revision) {
+        return;
+    }
+    actionsDefaultRevision_ = revision;
+    schedulePersist();
 }
 
 void ActionsPanel::schedulePersist()

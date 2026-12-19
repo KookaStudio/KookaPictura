@@ -1,6 +1,8 @@
 #include "panels/properties_dynamic_text.h"
 
 #include "api/type_api.h"
+#include "commands.h"
+#include "type_action_record.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSignalBlocker>
@@ -121,7 +123,11 @@ void DynamicTextSection::commit()
         dynamic.wordGap = wordGap_->value();
         dynamic.lineGap = lineGap_->value();
     }
-    type_api::commitDynamic(*view_, path_, dynamic);
+    if (type_api::commitDynamic(*view_, path_, dynamic) && registry_) {
+        registry_->recordCommand(
+            QStringLiteral("type.dynamic"),
+            CommandParams{type_action::dynamicParams(type_api::layerDynamic(*view_, path_))});
+    }
     if (onEdited_) {
         onEdited_();
     }

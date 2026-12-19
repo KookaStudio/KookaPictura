@@ -32,6 +32,7 @@
 #include "path_overlay.h"
 #include "snap.h"
 #include "tools.h"
+#include "type_action_record.h"
 #include "type_fonts.h"
 #include "type_frame.h"
 #include "type_ink.h"
@@ -175,7 +176,7 @@ public:
             p.justify = now.justification;
         }
         registerTypeFont(family, c.font_style);
-        pictura::type_api::updateLayer(*v, layerPath_, {layer.spec.text, family, s, c, p});
+        type_action::updateLayer(ctx, *v, layerPath_, {layer.spec.text, family, s, c, p});
     }
 
     bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
@@ -371,9 +372,9 @@ public:
         }
         if (session) {
             const QString editPath = session->path();
-            if (session->commit({text, family, edit.placement, edit.character, edit.paragraph})
-                && current) {
-                ctx_->notifyLayerCreated(editPath);
+            if (session->commit({text, family, edit.placement, edit.character, edit.paragraph})) {
+                type_action::recordSpec(*ctx_, "type.edit.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+                if (current) ctx_->notifyLayerCreated(editPath);
             }
             return true;
         }
@@ -382,6 +383,7 @@ public:
         }
         if (mask_) {
             if (pictura::type_api::commitMask(*v, {text, family, edit.placement, edit.character, edit.paragraph}, selectionModeString(mode))) {
+                type_action::recordSpec(*ctx_, "type.new.mask", {text, family, edit.placement, edit.character, edit.paragraph}, QJsonObject{{QStringLiteral("mode"), selectionModeString(mode)}});
                 ctx_->emitSelectionCommitted();
             }
             return true;
@@ -389,8 +391,9 @@ public:
         const QString created = pictura::type_api::commitLayer(*v, {text, family, edit.placement, edit.character, edit.paragraph});
         if (created.isEmpty()) {
             ctx_->refused(QStringLiteral("Type layers can only be added to an 8-bit RGB document"));
-        } else if (current) {
-            ctx_->notifyLayerCreated(created);
+        } else {
+            type_action::recordSpec(*ctx_, "type.new.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+            if (current) ctx_->notifyLayerCreated(created);
         }
         return true;
     }

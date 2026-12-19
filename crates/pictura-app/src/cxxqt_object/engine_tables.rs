@@ -13,7 +13,9 @@ use self::blend_modes::{allowed_blend_mode_keys, blend_mode_rows};
 use self::color_models::{channel_plane, lab_to_srgb, srgb_to_lab};
 use self::edition::edition_is_extended;
 use self::tool_catalogue::tool_catalogue_rows;
-use super::command_catalogue::{command_catalogue, command_id_for_path, command_is_modal};
+use super::command_catalogue::{
+    command_catalogue, command_id_for_path, command_is_modal, command_is_recordable,
+};
 use super::qobject::PictureView;
 
 #[cxx_qt::bridge]
@@ -135,6 +137,9 @@ pub mod ffi {
 
         /// Whether the catalogue marks `id` as opening a modal dialog.
         fn command_is_modal(id: &QString) -> bool;
+
+        /// Whether `id` is a classified, recordable command.
+        fn command_is_recordable(id: &QString) -> bool;
 
         /// 8-bit sRGB → CIELAB in the D50 connection space.
         fn srgb_to_lab(r: u8, g: u8, b: u8) -> LabValue;

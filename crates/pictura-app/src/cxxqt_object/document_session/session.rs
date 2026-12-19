@@ -787,6 +787,7 @@ impl PictureViewRust {
         self.session.skipped_xmp_mirror = false;
         self.session.recheck_compatibility_on_restore = false;
         self.mask_edit_target = None;
+        self.active_channel = None;
         self.mask_solo = None;
         self.mask_overlay = None;
         self.layer_target.clear();

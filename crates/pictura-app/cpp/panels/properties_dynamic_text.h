@@ -14,6 +14,7 @@ class QSpinBox;
 
 namespace pictura {
 
+class CommandRegistry;
 class PictureView;
 
 // CC Dynamic Text's shape menu, in id order: None, Circle, Arch, Bow, On Path,
@@ -34,6 +35,7 @@ public:
 
     // Show the section for the type layer at `path`; an empty path hides it.
     void showFor(PictureView* view, const QString& path);
+    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
 
     QComboBox* shapeForTest() const { return shape_; }
     QComboBox* positionForTest() const { return position_; }
@@ -46,6 +48,7 @@ private:
 
     QPointer<PictureView> view_;
     QString path_;
+    CommandRegistry* registry_ = nullptr;
     std::function<void()> onEdited_;
     QComboBox* shape_ = nullptr;
     QComboBox* position_ = nullptr;

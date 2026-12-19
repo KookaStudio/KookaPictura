@@ -19,11 +19,10 @@
 #include "api/type_api.h"
 #include "google_fonts_dialog.h"
 #include "google_fonts_store.h"
+#include "type_action_record.h"
 #include "type_fonts.h"
 #include "warp_text_dialog.h"
 
-#include <QtCore/QDataStream>
-#include <QtCore/QIODevice>
 #include <QtWidgets/QMessageBox>
 
 #include <cstdint>
@@ -58,100 +57,11 @@ QString warpRefusalText(type_api::WarpRefusal refusal)
 }
 
 
-// The default type styles are a versioned, base64-encoded stream in the session:
-// compact, and all fields the bridge carries round-trip.
-QString encodeDefaults(const type_api::TypeSpec& spec)
-{
-    QByteArray bytes;
-    QDataStream out(&bytes, QIODevice::WriteOnly);
-    const auto& c = spec.character;
-    const auto& p = spec.paragraph;
-    out << qint32(1) << spec.font << c.font_style << c.size << qint32(c.leading_mode)
-        << c.leading_value << qint32(c.kerning_mode) << qint32(c.kerning_value) << c.tracking
-        << c.horizontal_scale << c.vertical_scale << c.baseline_shift << c.tsume
-        << qint32(c.anti_alias) << quint32(c.color) << c.all_caps << c.small_caps
-        << c.superscript << c.subscript << c.underline << c.strikethrough
-        << c.fractional_widths << c.faux_bold << c.faux_italic << c.standard_ligatures
-        << c.contextual_alternates << c.discretionary_ligatures << c.swash << c.oldstyle
-        << c.stylistic_alternates << c.titling_alternates << c.ornaments << c.ordinals
-        << c.fractions << c.language << c.vertical_roman_alignment;
-    out << qint32(p.justify) << p.word_spacing_min << p.word_spacing_desired
-        << p.word_spacing_max << p.letter_spacing_min << p.letter_spacing_desired
-        << p.letter_spacing_max << p.glyph_spacing_min << p.glyph_spacing_desired
-        << p.glyph_spacing_max << p.start_indent << p.end_indent << p.first_line_indent
-        << p.space_before << p.space_after << p.hanging << p.hyphenate << qint32(p.direction)
-        << qint32(p.composer) << p.auto_leading << qint32(p.hyphenate_word_size)
-        << qint32(p.hyphenate_pre) << qint32(p.hyphenate_post) << qint32(p.hyphen_limit)
-        << p.hyphenation_zone << p.hyphenate_caps;
-    return QString::fromLatin1(bytes.toBase64());
-}
-
-bool decodeDefaults(const QString& encoded, QString& font, CharacterSetting& character,
-                    ParagraphSetting& paragraph)
-{
-    QByteArray bytes = QByteArray::fromBase64(encoded.toLatin1());
-    QDataStream in(&bytes, QIODevice::ReadOnly);
-    qint32 version = 0;
-    in >> version;
-    if (version != 1) {
-        return false;
-    }
-    character = type_api::defaultCharacterSetting();
-    paragraph = type_api::defaultParagraphSetting();
-    qint32 leadingMode = 0;
-    qint32 kerningMode = 0;
-    qint32 kerningValue = 0;
-    qint32 antiAlias = 0;
-    quint32 color = 0;
-    qint32 justify = 0;
-    qint32 direction = 0;
-    qint32 composer = 0;
-    qint32 hyphenWordSize = 0;
-    qint32 hyphenPre = 0;
-    qint32 hyphenPost = 0;
-    qint32 hyphenLimit = 0;
-    in >> font >> character.font_style >> character.size >> leadingMode
-        >> character.leading_value >> kerningMode >> kerningValue >> character.tracking
-        >> character.horizontal_scale >> character.vertical_scale >> character.baseline_shift
-        >> character.tsume >> antiAlias >> color >> character.all_caps >> character.small_caps
-        >> character.superscript >> character.subscript >> character.underline
-        >> character.strikethrough >> character.fractional_widths >> character.faux_bold
-        >> character.faux_italic >> character.standard_ligatures
-        >> character.contextual_alternates >> character.discretionary_ligatures
-        >> character.swash >> character.oldstyle >> character.stylistic_alternates
-        >> character.titling_alternates >> character.ornaments >> character.ordinals
-        >> character.fractions >> character.language >> character.vertical_roman_alignment;
-    in >> justify >> paragraph.word_spacing_min >> paragraph.word_spacing_desired
-        >> paragraph.word_spacing_max >> paragraph.letter_spacing_min
-        >> paragraph.letter_spacing_desired >> paragraph.letter_spacing_max
-        >> paragraph.glyph_spacing_min >> paragraph.glyph_spacing_desired
-        >> paragraph.glyph_spacing_max >> paragraph.start_indent >> paragraph.end_indent
-        >> paragraph.first_line_indent >> paragraph.space_before >> paragraph.space_after
-        >> paragraph.hanging >> paragraph.hyphenate >> direction >> composer
-        >> paragraph.auto_leading >> hyphenWordSize >> hyphenPre >> hyphenPost
-        >> hyphenLimit >> paragraph.hyphenation_zone >> paragraph.hyphenate_caps;
-    if (in.status() != QDataStream::Ok) {
-        return false;
-    }
-    character.leading_mode = leadingMode;
-    character.kerning_mode = kerningMode;
-    character.kerning_value = kerningValue;
-    character.anti_alias = antiAlias;
-    character.color = color;
-    paragraph.justify = justify;
-    paragraph.direction = direction;
-    paragraph.composer = composer;
-    paragraph.hyphenate_word_size = hyphenWordSize;
-    paragraph.hyphenate_pre = hyphenPre;
-    paragraph.hyphenate_post = hyphenPost;
-    paragraph.hyphen_limit = hyphenLimit;
-    return true;
-}
-
 } // namespace
 
 void MenuRegistrar::wireTypeMenu()
 {
+    wireTypeActionCommands();
     // The current type layer when it is paragraph type (`paragraph`) or point
     // type, else empty.
     const auto convertible = [this](bool paragraph) -> QString {
@@ -511,7 +421,7 @@ void MenuRegistrar::wireTypeDefaults()
         }
         const type_api::TypeSpec spec = type_api::readLayer(*view, path).spec;
         if (runtime_.setTypeDefaultsJson) {
-            runtime_.setTypeDefaultsJson(encodeDefaults(spec));
+            runtime_.setTypeDefaultsJson(type_action::encodeDefaults(spec));
         }
     });
 
@@ -521,7 +431,7 @@ void MenuRegistrar::wireTypeDefaults()
     commands_->setEnabledProvider(load, [loadTarget, defaultsJson]() {
         return !loadTarget().isEmpty() && !defaultsJson().isEmpty();
     });
-    commands_->setHandler(load, [this, loadTarget, defaultsJson]() {
+    commands_->setHandler(load, [this, loadTarget, defaultsJson, load]() {
         PictureView* view = activeView();
         const QString path = loadTarget();
         if (!view || path.isEmpty()) {
@@ -530,10 +440,12 @@ void MenuRegistrar::wireTypeDefaults()
         QString font;
         CharacterSetting character{};
         ParagraphSetting paragraph{};
-        if (!decodeDefaults(defaultsJson(), font, character, paragraph)) {
+        if (!type_action::decodeDefaults(defaultsJson(), font, character, paragraph)) {
             return;
         }
         if (type_api::loadDefaults(*view, path, font, character, paragraph)) {
+            const type_api::TypeSpec spec = type_api::readLayer(*view, path).spec;
+            commands_->recordCommand(load, CommandParams{type_action::specParams(spec)});
             refresh();
         }
     });
@@ -577,7 +489,11 @@ void MenuRegistrar::wireWarpText()
             }
         });
         connect(dialog, &QDialog::accepted, dialog, [this, dialog, session]() {
-            if (session->commit(dialog->setting())) {
+            const type_api::WarpSetting warp = dialog->setting();
+            if (session->commit(warp)) {
+                commands_->recordCommand(
+                    QString::fromLatin1(command_ids::TypeWarpText),
+                    CommandParams{type_action::warpParams(warp)});
                 refresh();
             }
         });
@@ -600,6 +516,9 @@ void MenuRegistrar::applyDynamicText(int shape)
     type_api::DynamicSetting dynamic = type_api::layerDynamic(*view, path);
     dynamic.shape = type_api::DynamicShape(shape);
     if (type_api::commitDynamic(*view, path, dynamic)) {
+        commands_->recordCommand(
+            QStringLiteral("type.dynamic"),
+            CommandParams{type_action::dynamicParams(type_api::layerDynamic(*view, path))});
         refresh();
     }
 }
@@ -620,10 +539,11 @@ void MenuRegistrar::wireReplaceMissingFonts()
         PictureView* view = activeView();
         return view && type_api::layersEditable(*view) && !missing().isEmpty();
     });
-    commands_->setHandler(id, [this, missing]() {
+    commands_->setHandler(id, [this, missing, id]() {
         PictureView* view = activeView();
         const QStringList names = missing();
         if (view && !names.isEmpty() && type_api::replaceFonts(*view, names) > 0) {
+            commands_->recordCommand(id, CommandParams{});
             refresh();
         }
     });

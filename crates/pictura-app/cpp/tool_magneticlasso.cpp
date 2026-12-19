@@ -9,6 +9,8 @@
 #include "api/selection_bridge.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtGui/QPolygonF>
 #include <QtWidgets/QApplication>
 
@@ -205,6 +207,17 @@ private:
                 && selection_end_lasso_aa(*v, selection_->feather(), selection_->antiAlias());
             if (!committed) {
                 v->cancel_lasso();
+            } else {
+                QJsonArray points;
+                for (const QPoint& point : path_) {
+                    points.append(QJsonArray{point.x(), point.y()});
+                }
+                QJsonObject params;
+                params.insert(QStringLiteral("points"), points);
+                params.insert(QStringLiteral("mode"), selectionModeString(ctx.dragMode()));
+                params.insert(QStringLiteral("feather"), selection_->feather());
+                params.insert(QStringLiteral("antialias"), selection_->antiAlias());
+                ctx.recordActionCommand(QStringLiteral("tool.lasso"), params);
             }
         }
         // An outline under three points encloses nothing: a click, which

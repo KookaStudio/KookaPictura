@@ -16,6 +16,8 @@
 #include "api/proofing_bridge.h"
 
 #include <QtCore/QFileInfo>
+#include <QtCore/QJsonObject>
+#include <QtCore/QJsonValue>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
@@ -37,6 +39,47 @@ bool isOn(const QString& options, const char* field)
     return pdf_option(options, QString::fromLatin1(field)) == QStringLiteral("1");
 }
 
+QString stepValueText(const QJsonValue& value)
+{
+    if (value.isString()) {
+        return value.toString();
+    }
+    if (value.isBool()) {
+        return value.toBool() ? QStringLiteral("1") : QStringLiteral("0");
+    }
+    if (value.isDouble()) {
+        return QString::number(value.toDouble());
+    }
+    return QString();
+}
+
+// A Save As action step carries Photoshop's PDF settings; seed the Save Adobe
+// PDF dialog with them over `options`.
+QString optionsFromStep(QString options, const QJsonObject& step)
+{
+    const QString preset = step.value(QStringLiteral("preset")).toString().trimmed();
+    if (!preset.isEmpty()) {
+        const QString name = preset.startsWith(QLatin1Char('['))
+            ? preset : QLatin1Char('[') + preset + QLatin1Char(']');
+        const QString presetOptions = pdf_builtin_preset(name);
+        if (!presetOptions.isEmpty()) {
+            options = presetOptions;
+        }
+    }
+    for (const char* field : {"description", "downsamplePpi", "downsampleAbovePpi", "compression",
+                              "registryName"}) {
+        const QString key = QString::fromLatin1(field);
+        if (step.contains(key)) {
+            options = pdf_set_option(options, key, stepValueText(step.value(key)));
+        }
+    }
+    if (step.contains(QStringLiteral("downsamplePpi"))
+        || step.contains(QStringLiteral("downsampleAbovePpi"))) {
+        options = pdf_set_option(options, QStringLiteral("downsample"), QStringLiteral("3"));
+    }
+    return options;
+}
+
 } // namespace
 
 bool ImportSaveCoordinator::isPdfPath(const QString& path)
@@ -55,7 +98,8 @@ bool ImportSaveCoordinator::runPdfDialog(QDialog& dialog)
     return runDialog(dialog, dialogParent_) == QDialog::Accepted;
 }
 
-bool ImportSaveCoordinator::savePdfWithDialog(const QString& path, bool copy)
+bool ImportSaveCoordinator::savePdfWithDialog(const QString& path, bool copy,
+                                              const QJsonObject& stepOptions)
 {
     const int index = documents_.activeIndex();
     PictureView* view = documents_.viewAt(index);
@@ -66,6 +110,12 @@ bool ImportSaveCoordinator::savePdfWithDialog(const QString& path, bool copy)
     QString seed = pdf_view_options(*view);
     if (seed.isEmpty()) {
         seed = loadSession().pdfOptions;
+    }
+    if (!stepOptions.isEmpty()) {
+        if (seed.isEmpty()) {
+            seed = pdf_default_options();
+        }
+        seed = optionsFromStep(seed, stepOptions);
     }
     PdfSaveDialog::SaveContext context;
     context.documentIs16Bit = pdf_document_is_16bit(*view);
@@ -122,6 +172,13 @@ bool ImportSaveCoordinator::savePdfWithDialog(const QString& path, bool copy)
         }
     }
     return true;
+}
+
+bool ImportSaveCoordinator::saveAsPhotoshopPdfWithDialog(const QJsonObject& stepOptions)
+{
+    const int filter =
+        saveFormatFilterIndexForId(saveFormatIdForSourceName(QStringLiteral("pdf")));
+    return saveAsWithDialog(true, filter, stepOptions);
 }
 
 quint64 ImportSaveCoordinator::startOpenPdfPath(const QString& path, bool interactive)

@@ -8,6 +8,8 @@
 #include "api/layers_bridge.h"
 
 #include "api/type_api.h"
+#include "commands.h"
+#include "type_action_record.h"
 
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QHBoxLayout>
@@ -131,7 +133,12 @@ void ParagraphStylesPanel::applyRow(int row)
     if (path.isEmpty() || !pictura::type_api::readLayer(*view_, path).isType) {
         return;
     }
-    pictura::type_api::applyStyle(*view_, path, name, true);
+    if (pictura::type_api::applyStyle(*view_, path, name, true) && registry_) {
+        registry_->recordCommand(
+            QStringLiteral("type.apply.style"),
+            CommandParams{QJsonObject{{QStringLiteral("name"), name},
+                                      {QStringLiteral("paragraph"), true}}});
+    }
 }
 
 bool ParagraphStylesPanel::createStyle()
@@ -156,6 +163,17 @@ bool ParagraphStylesPanel::createStyle()
                                                      dialog.characterSetting(),
                                                      dialog.paragraphSetting());
     if (created) {
+        if (registry_) {
+            TypeSetting setting{};
+            setting.xx = 1.0;
+            setting.yy = 1.0;
+            registry_->recordCommand(
+                QStringLiteral("type.create.paragraph.style"),
+                CommandParams{type_action::specParams(
+                    {QString(), family, setting, dialog.characterSetting(),
+                     dialog.paragraphSetting()},
+                    QJsonObject{{QStringLiteral("name"), dialog.styleName()}})});
+        }
         refresh();
         list_->setCurrentRow(list_->count() - 1);
     }
@@ -206,6 +224,18 @@ bool ParagraphStylesPanel::editStyle(int row)
         }
         return false;
     }
+    if (registry_) {
+        TypeSetting setting{};
+        setting.xx = 1.0;
+        setting.yy = 1.0;
+        registry_->recordCommand(
+            QStringLiteral("type.edit.paragraph.style"),
+            CommandParams{type_action::specParams(
+                {QString(), newFamily, setting, dialog.characterSetting(),
+                 dialog.paragraphSetting()},
+                QJsonObject{{QStringLiteral("name"), name},
+                            {QStringLiteral("newName"), dialog.styleName()}})});
+    }
     refresh();
     return true;
 }
@@ -224,6 +254,11 @@ bool ParagraphStylesPanel::deleteSelectedStyle()
     const QString name = list_->item(row)->text();
     const bool deleted = pictura::type_api::deleteParagraphStyle(*view_, name);
     if (deleted) {
+        if (registry_) {
+            registry_->recordCommand(
+                QStringLiteral("type.delete.paragraph.style"),
+                CommandParams{QJsonObject{{QStringLiteral("name"), name}}});
+        }
         refresh();
         list_->setCurrentRow(qMin(row, list_->count() - 1));
     }

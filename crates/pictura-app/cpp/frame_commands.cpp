@@ -50,6 +50,14 @@ namespace pictura {
 
 namespace {
 
+bool isPhotoshopPdfSave(const CommandParams& params)
+{
+    const QString as = params.values.value(QStringLiteral("as")).toString().trimmed();
+    return as.compare(QStringLiteral("Photoshop PDF"), Qt::CaseInsensitive) == 0
+           || as.compare(QStringLiteral("PDF"), Qt::CaseInsensitive) == 0
+           || as.compare(QStringLiteral("PDP"), Qt::CaseInsensitive) == 0;
+}
+
 void showLoadLayersDialog(PicturaMainWindow& frame)
 {
     QStringList openPaths;
@@ -216,7 +224,20 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
     registry.setHandler(command_ids::FileInfo, [this]() { showFileInfo(); });
 
     registry.setHandler(command_ids::FileSave, [this]() { importSave_->saveActive(true, true); });
-    registry.setHandler(command_ids::FileSaveAs, [this]() { importSave_->saveAsWithDialog(true); });
+    registry.setContextHandler(command_ids::FileSaveAs, [this](const CommandContext& context) {
+        const bool replay = context.mode == CommandMode::Modal;
+        const bool saved = replay && isPhotoshopPdfSave(context.params)
+            ? importSave_->saveAsPhotoshopPdfWithDialog(context.params.values)
+            : importSave_->saveAsWithDialog(true);
+        if (replay) {
+            if (context.applied) {
+                *context.applied = saved;
+            }
+            if (saved && context.outParams) {
+                *context.outParams = context.params;
+            }
+        }
+    });
     registry.setHandler(command_ids::FileSaveCopy, [this]() { saveCopyWithDialog(); });
     wirePdfCommands();
     registry.setHandler(command_ids::FileExportAs,
@@ -526,6 +547,12 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
                 return false;
             }
             path = *redirected;
+        }
+        if (path.isEmpty()) {
+            if (isPhotoshopPdfSave(params)) {
+                return importSave_->saveAsPhotoshopPdfWithDialog(params.values);
+            }
+            return false;
         }
         return saveActiveAsWithRememberedOptions(
             path, params.values.value(QStringLiteral("options")).toObject());

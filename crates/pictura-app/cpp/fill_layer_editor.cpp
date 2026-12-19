@@ -49,8 +49,12 @@ bool openFillLayerEditor(PictureView& view, const QString& path, QWidget* parent
 }
 
 bool createFillLayerFromDialog(PictureView& view, const QString& kind, const QColor& solid,
-                               QWidget* parent, bool showNewLayerDialog)
+                               QWidget* parent, bool showNewLayerDialog,
+                               FillLayerCreation* createdOut)
 {
+    if (createdOut) {
+        *createdOut = FillLayerCreation{};
+    }
     if (kind != QLatin1String("solid-color") && kind != QLatin1String("gradient")
         && kind != QLatin1String("pattern")) {
         return false;
@@ -92,9 +96,16 @@ bool createFillLayerFromDialog(PictureView& view, const QString& kind, const QCo
                 return false;
             }
         }
-        return !add_fill_layer(view, kind, payload, layer_selection_anchor(view), name, color,
-                              blend, opacity, spec.clipping)
-                    .isEmpty();
+        const QString path = add_fill_layer(view, kind, payload, layer_selection_anchor(view),
+                                            name, color, blend, opacity, spec.clipping);
+        if (path.isEmpty()) {
+            return false;
+        }
+        if (createdOut) {
+            *createdOut = FillLayerCreation{kind, payload, name, color, blend, opacity,
+                                            spec.clipping};
+        }
+        return true;
     }
 
     // Quick-add: create with the default content, then open the editor on it.
@@ -115,6 +126,20 @@ bool createFillLayerFromDialog(PictureView& view, const QString& kind, const QCo
         return false;
     }
     openFillLayerEditor(view, created, parent);
+    if (createdOut) {
+        const QString actualKind = layer_fill_kind(view, created);
+        QString actualPayload;
+        if (actualKind == QLatin1String("solid-color")) {
+            const quint32 argb = layer_fill_color(view, created);
+            actualPayload = solidPayload(QColor::fromRgba(argb));
+        } else if (actualKind == QLatin1String("gradient")) {
+            actualPayload = layer_fill_gradient(view, created);
+        } else if (actualKind == QLatin1String("pattern")) {
+            actualPayload = layer_fill_pattern(view, created);
+        }
+        *createdOut = FillLayerCreation{actualKind.isEmpty() ? kind : actualKind, actualPayload,
+                                        QString(), 0, QStringLiteral("norm"), 255, false};
+    }
     return true;
 }
 

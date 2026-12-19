@@ -71,6 +71,30 @@ pub mod ffi {
         /// Add an alpha channel, black (all masked) as CS6's New Channel makes it; one "New Channel" state. Returns its index, or -1 without a document or at the cap.
         fn channels_new_alpha(view: Pin<&mut PictureView>) -> i32;
 
+        /// Add an alpha channel with its display options (name, colour indication, RGB colour, opacity) and make it the action edit target. Returns its index, or -1.
+        #[allow(clippy::too_many_arguments)]
+        fn channels_new_alpha_with_options(
+            view: Pin<&mut PictureView>,
+            name: &QString,
+            selected_areas: bool,
+            red: i32,
+            green: i32,
+            blue: i32,
+            opacity: i32,
+        ) -> i32;
+
+        /// The extra channel the action edit target names, or -1 for the composite/layer target.
+        fn channels_active_index(view: &PictureView) -> i32;
+
+        /// Select the composite (`"rgb"`) or the named alpha channel as the action edit target. False when the channel is missing.
+        fn channels_select(view: Pin<&mut PictureView>, name: &QString) -> bool;
+
+        /// Duplicate the selected alpha channel as a new named alpha channel and select it; one "Duplicate Channel" state.
+        fn channels_duplicate_active(view: Pin<&mut PictureView>, name: &QString) -> bool;
+
+        /// Move the selected alpha channel's pixels by `(dx, dy)`; one "Transform Channel" state.
+        fn channels_translate_active(view: Pin<&mut PictureView>, dx: i32, dy: i32) -> bool;
+
         /// Delete alpha channel `index`; one "Delete Channel" state. False for a bad index.
         fn channels_delete_alpha(view: Pin<&mut PictureView>, index: i32) -> bool;
 

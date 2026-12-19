@@ -180,6 +180,7 @@ impl PictureViewRust {
             label,
             &cfg,
             crate::cxxqt_object::impl_paint::tool_recording::ToolStrokeKind::Mask,
+            Default::default(),
             |rust| mask_plan_with_tip(rust, path, cfg, tip),
         )
     }

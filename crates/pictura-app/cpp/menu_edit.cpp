@@ -15,6 +15,7 @@
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/selection_bridge.h"
+#include "api/transform_bridge.h"
 #include "preset_store.h"
 #include "api/engine_bridge.h"
 #include "api/type_api.h"
@@ -32,6 +33,7 @@
 #include "text_input.h"
 
 
+#include <QtCore/QJsonArray>
 #include <QtCore/QMimeData>
 #include <QtCore/QPointer>
 #include <QtGui/QClipboard>
@@ -432,10 +434,12 @@ void MenuRegistrar::registerEditHandlers()
     commands_->setExecutor(command_ids::EditFill, [this](const CommandParams& params) {
         PictureView* view = activeView();
         const QString path = layerAnchor();
-        if (!view || !view->has_document() || path.isEmpty()) {
+        const bool channelActive = view && view->has_document() && channels_active_index(*view) >= 0;
+        if (!view || !view->has_document() || (!channelActive && path.isEmpty())) {
             return false;
         }
-        if (params.values.value(QStringLiteral("contents")).toString() == QLatin1String("history")) {
+        const QString contents = params.values.value(QStringLiteral("contents")).toString();
+        if (contents == QLatin1String("history")) {
             const bool applied = edit_fill_history(
                 *view, params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
                 params.values.value(QStringLiteral("opacity")).toInt(100),
@@ -455,12 +459,35 @@ void MenuRegistrar::registerEditHandlers()
             if (applied) refresh();
             return applied;
         }
-        const bool applied = edit_fill(
-            *view, uint32_t(params.values.value(QStringLiteral("color")).toDouble()),
-            params.values.value(QStringLiteral("pattern")).toInt(-1),
-            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
-            params.values.value(QStringLiteral("opacity")).toInt(100),
-            params.values.value(QStringLiteral("preserveTransparency")).toBool());
+        uint32_t argb = uint32_t(params.values.value(QStringLiteral("color")).toDouble());
+        if (contents == QLatin1String("white")) {
+            argb = 0xFFFFFFFFu;
+        } else if (contents == QLatin1String("black")) {
+            argb = 0xFF000000u;
+        } else if (contents == QLatin1String("gray") || contents == QLatin1String("50% gray")) {
+            argb = 0xFF808080u;
+        } else if (contents == QLatin1String("foreground")
+                   || contents == QLatin1String("foregroundColor")) {
+            argb = uint32_t((tools_ ? tools_->foreground() : QColor(Qt::black)).rgba());
+        } else if (contents == QLatin1String("background")
+                   || contents == QLatin1String("backgroundColor")) {
+            argb = uint32_t((tools_ ? tools_->background() : QColor(Qt::white)).rgba());
+        }
+        const bool wholeLayer =
+            params.values.value(QStringLiteral("wholeLayer")).toBool(false);
+        const bool applied = wholeLayer
+            ? edit_fill_whole_layer(
+                  *view, argb,
+                  params.values.value(QStringLiteral("pattern")).toInt(-1),
+                  params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
+                  params.values.value(QStringLiteral("opacity")).toInt(100),
+                  params.values.value(QStringLiteral("preserveTransparency")).toBool())
+            : edit_fill(
+                  *view, argb,
+                  params.values.value(QStringLiteral("pattern")).toInt(-1),
+                  params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
+                  params.values.value(QStringLiteral("opacity")).toInt(100),
+                  params.values.value(QStringLiteral("preserveTransparency")).toBool());
         if (applied) {
             refresh();
         }
@@ -610,7 +637,7 @@ void MenuRegistrar::registerEditHandlers()
             && type_api::hasTypeLayers(*view) && type_api::layersEditable(*view);
     };
     commands_->setEnabledProvider(findReplace, canFindReplace);
-    commands_->setHandler(findReplace, [this, canFindReplace]() {
+    commands_->setHandler(findReplace, [this, canFindReplace, findReplace]() {
         if (!canFindReplace()) {
             return;
         }
@@ -621,15 +648,27 @@ void MenuRegistrar::registerEditHandlers()
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         const QPointer<PictureView> guard(view);
         connect(dialog, &FindReplaceDialog::replaceAllRequested, dialog,
-                [this, dialog, guard, path, canFindReplace]() {
+                [this, dialog, guard, path, canFindReplace, findReplace]() {
                     if (!guard || activeView() != guard.data() || !canFindReplace()) {
                         return;
                     }
+                    const QString find = dialog->findText();
+                    const QString replace = dialog->replaceText();
+                    const bool allLayers = dialog->searchAllLayers();
+                    const bool forward = dialog->forward();
+                    const bool caseSensitive = dialog->caseSensitive();
+                    const bool wholeWord = dialog->wholeWordOnly();
                     const int changed = type_api::replaceText(
-                        *guard, path, dialog->findText(), dialog->replaceText(),
-                        dialog->searchAllLayers(), dialog->forward(),
-                        dialog->caseSensitive(), dialog->wholeWordOnly());
+                        *guard, path, find, replace, allLayers, forward, caseSensitive, wholeWord);
                     if (changed > 0) {
+                        QJsonObject command;
+                        command.insert(QStringLiteral("find"), find);
+                        command.insert(QStringLiteral("replace"), replace);
+                        command.insert(QStringLiteral("allLayers"), allLayers);
+                        command.insert(QStringLiteral("forward"), forward);
+                        command.insert(QStringLiteral("caseSensitive"), caseSensitive);
+                        command.insert(QStringLiteral("wholeWord"), wholeWord);
+                        commands_->recordCommand(findReplace, CommandParams{command});
                         refresh();
                     }
                 });
@@ -677,6 +716,334 @@ bool MenuRegistrar::handleDeleteKey()
         return true;
     }
     return false;
+}
+
+void MenuRegistrar::wireToolCommands()
+{
+    commands_->setExecutor(QStringLiteral("tool.gradient"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const quint32 foreground =
+            static_cast<quint32>(params.values.value(QStringLiteral("foreground")).toDouble());
+        const quint32 background =
+            static_cast<quint32>(params.values.value(QStringLiteral("background")).toDouble());
+        const bool applied = draw_gradient(
+            *view, params.values.value(QStringLiteral("preset")).toInt(0),
+            params.values.value(QStringLiteral("stops")).toString(), foreground, background,
+            params.values.value(QStringLiteral("style")).toInt(0),
+            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
+            params.values.value(QStringLiteral("opacity")).toInt(100),
+            params.values.value(QStringLiteral("reverse")).toBool(false),
+            params.values.value(QStringLiteral("dither")).toBool(false),
+            params.values.value(QStringLiteral("transparency")).toBool(true),
+            params.values.value(QStringLiteral("x0")).toDouble(0.0),
+            params.values.value(QStringLiteral("y0")).toDouble(0.0),
+            params.values.value(QStringLiteral("x1")).toDouble(0.0),
+            params.values.value(QStringLiteral("y1")).toDouble(0.0));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.paintBucket"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const int x = params.values.value(QStringLiteral("x")).toInt();
+        const int y = params.values.value(QStringLiteral("y")).toInt();
+        const QString mode =
+            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal"));
+        const int opacity = params.values.value(QStringLiteral("opacity")).toInt(100);
+        const int tolerance = params.values.value(QStringLiteral("tolerance")).toInt(32);
+        const bool antialias = params.values.value(QStringLiteral("antialias")).toBool(true);
+        const bool contiguous = params.values.value(QStringLiteral("contiguous")).toBool(true);
+        const bool allLayers = params.values.value(QStringLiteral("allLayers")).toBool(false);
+        const QString presetText =
+            params.values.value(QStringLiteral("patternPreset")).toString();
+        bool applied = false;
+        if (!presetText.isEmpty()) {
+            const QByteArray preset = QByteArray::fromBase64(presetText.toLatin1());
+            const auto* data = reinterpret_cast<const std::uint8_t*>(preset.constData());
+            applied = bucket_fill_preset(
+                *view, x, y, ::rust::Slice<const std::uint8_t>(data, size_t(preset.size())), mode,
+                opacity, tolerance, antialias, contiguous, allLayers);
+        } else {
+            const quint32 foreground =
+                static_cast<quint32>(params.values.value(QStringLiteral("foreground")).toDouble());
+            applied = bucket_fill_at(
+                *view, x, y, foreground,
+                params.values.value(QStringLiteral("pattern")).toInt(0), mode, opacity, tolerance,
+                antialias, contiguous, allLayers);
+        }
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.magicEraser"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const bool applied = magic_erase_at(
+            *view, params.values.value(QStringLiteral("x")).toInt(),
+            params.values.value(QStringLiteral("y")).toInt(),
+            params.values.value(QStringLiteral("tolerance")).toInt(32),
+            params.values.value(QStringLiteral("antialias")).toBool(true),
+            params.values.value(QStringLiteral("contiguous")).toBool(true),
+            params.values.value(QStringLiteral("sampleAllLayers")).toBool(false),
+            params.values.value(QStringLiteral("opacity")).toInt(100),
+            static_cast<quint32>(
+                params.values.value(QStringLiteral("background")).toDouble()));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.move"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const QString path = params.values.value(QStringLiteral("layerPath")).toString();
+        if (!path.isEmpty()) {
+            view->set_active_layer(path);
+        }
+        if (!view->begin_move_preview()) {
+            return false;
+        }
+        if (params.values.value(QStringLiteral("duplicate")).toBool()
+            && !view->begin_move_duplicate()) {
+            view->end_move_preview();
+            return false;
+        }
+        const bool moved =
+            view->commit_move(params.values.value(QStringLiteral("dx")).toInt(),
+                              params.values.value(QStringLiteral("dy")).toInt());
+        if (!moved) {
+            view->end_move_preview();
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    commands_->setExecutor(QStringLiteral("tool.marquee"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const int shape = params.values.value(QStringLiteral("shape")).toInt(0);
+        const int x = params.values.value(QStringLiteral("x")).toInt();
+        const int y = params.values.value(QStringLiteral("y")).toInt();
+        const int width = params.values.value(QStringLiteral("width")).toInt();
+        const int height = params.values.value(QStringLiteral("height")).toInt();
+        const QString mode =
+            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("new"));
+        const double feather = params.values.value(QStringLiteral("feather")).toDouble(0.0);
+        const bool antialias = params.values.value(QStringLiteral("antialias")).toBool(true);
+        const bool applied =
+            shape == 1
+                ? selection_select_ellipse_aa(*view, x, y, width, height, mode, feather, antialias)
+                : view->select_rect(x, y, width, height, mode, feather);
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.lasso"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const QString mode =
+            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("new"));
+        if (!view->begin_lasso(mode)) {
+            return false;
+        }
+        const QJsonArray points = params.values.value(QStringLiteral("points")).toArray();
+        for (const QJsonValue& value : points) {
+            const QJsonArray point = value.toArray();
+            view->lasso_add_point(point.at(0).toInt(), point.at(1).toInt());
+        }
+        const double feather = params.values.value(QStringLiteral("feather")).toDouble(0.0);
+        const bool antialias = params.values.value(QStringLiteral("antialias")).toBool(true);
+        const bool applied = selection_end_lasso_aa(*view, feather, antialias);
+        if (!applied) {
+            view->cancel_lasso();
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    commands_->setExecutor(QStringLiteral("tool.magicWand"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const bool applied = selection_magic_wand_aa(
+            *view, params.values.value(QStringLiteral("x")).toInt(),
+            params.values.value(QStringLiteral("y")).toInt(),
+            params.values.value(QStringLiteral("tolerance")).toInt(32),
+            params.values.value(QStringLiteral("contiguous")).toBool(true),
+            params.values.value(QStringLiteral("mode")).toString(QStringLiteral("new")),
+            params.values.value(QStringLiteral("antialias")).toBool(true));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.quickSelection"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document() || !quick_select_begin(*view)) {
+            return false;
+        }
+        QString mode = params.values.value(QStringLiteral("mode")).toString(QStringLiteral("new"));
+        const int tolerance = params.values.value(QStringLiteral("tolerance")).toInt(32);
+        bool committed = false;
+        const QJsonArray points = params.values.value(QStringLiteral("points")).toArray();
+        for (const QJsonValue& value : points) {
+            const QJsonArray point = value.toArray();
+            if (!quick_select_preview(*view, point.at(0).toInt(), point.at(1).toInt(), tolerance,
+                                      mode, committed)) {
+                continue;
+            }
+            committed = true;
+            if (mode == QLatin1String("new")) {
+                mode = QStringLiteral("add");
+            }
+        }
+        if (!committed || !quick_select_commit(*view)) {
+            quick_select_cancel(*view);
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    commands_->setExecutor(QStringLiteral("tool.perspectiveCrop"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const QJsonArray values = params.values.value(QStringLiteral("corners")).toArray();
+        if (values.size() != 8) {
+            return false;
+        }
+        double corners[8];
+        for (int i = 0; i < 8; ++i) {
+            corners[i] = values.at(i).toDouble();
+        }
+        const bool applied = perspective_crop_commit_sized(
+            *view, ::rust::Slice<const double>(corners, 8),
+            params.values.value(QStringLiteral("outWidth")).toInt(0),
+            params.values.value(QStringLiteral("outHeight")).toInt(0));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.spotHealing"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        if (!healing_begin(*view, params.values.value(QStringLiteral("size")).toInt(20),
+                           params.values.value(QStringLiteral("hardness")).toInt(50))) {
+            return false;
+        }
+        const QJsonArray points = params.values.value(QStringLiteral("points")).toArray();
+        for (const QJsonValue& value : points) {
+            const QJsonArray point = value.toArray();
+            healing_dab(*view, point.at(0).toDouble(), point.at(1).toDouble());
+        }
+        const bool applied = healing_commit(
+            *view, params.values.value(QStringLiteral("spotType")).toInt(0), false, 0, 0, false);
+        if (!applied) {
+            healing_cancel(*view);
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    commands_->setExecutor(QStringLiteral("tool.healing"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        if (!healing_begin(*view, params.values.value(QStringLiteral("size")).toInt(20),
+                           params.values.value(QStringLiteral("hardness")).toInt(50))) {
+            return false;
+        }
+        const QJsonArray points = params.values.value(QStringLiteral("points")).toArray();
+        for (const QJsonValue& value : points) {
+            const QJsonArray point = value.toArray();
+            healing_dab(*view, point.at(0).toDouble(), point.at(1).toDouble());
+        }
+        const bool applied = healing_commit_transformed(
+            *view, params.values.value(QStringLiteral("offsetX")).toInt(),
+            params.values.value(QStringLiteral("offsetY")).toInt(),
+            params.values.value(QStringLiteral("anchorX")).toDouble(),
+            params.values.value(QStringLiteral("anchorY")).toDouble(),
+            params.values.value(QStringLiteral("scaleX")).toDouble(1.0),
+            params.values.value(QStringLiteral("scaleY")).toDouble(1.0),
+            params.values.value(QStringLiteral("angle")).toDouble(0.0));
+        if (!applied) {
+            healing_cancel(*view);
+            return false;
+        }
+        refresh();
+        return true;
+    });
+    commands_->setExecutor(QStringLiteral("tool.patch"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const bool applied = patch_selection(
+            *view, params.values.value(QStringLiteral("dx")).toInt(),
+            params.values.value(QStringLiteral("dy")).toInt(),
+            params.values.value(QStringLiteral("contentAware")).toBool(false),
+            params.values.value(QStringLiteral("destination")).toBool(false),
+            params.values.value(QStringLiteral("transparent")).toBool(false));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.contentAwareMove"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const bool applied = content_aware_move(
+            *view, params.values.value(QStringLiteral("dx")).toInt(),
+            params.values.value(QStringLiteral("dy")).toInt(),
+            params.values.value(QStringLiteral("extend")).toBool(false),
+            params.values.value(QStringLiteral("adaptation")).toInt(2));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
+    commands_->setExecutor(QStringLiteral("tool.redEye"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        const bool applied = red_eye(
+            *view, params.values.value(QStringLiteral("x")).toInt(),
+            params.values.value(QStringLiteral("y")).toInt(),
+            params.values.value(QStringLiteral("width")).toInt(),
+            params.values.value(QStringLiteral("height")).toInt(),
+            params.values.value(QStringLiteral("pupil")).toInt(50),
+            params.values.value(QStringLiteral("darken")).toInt(50));
+        if (applied) {
+            refresh();
+        }
+        return applied;
+    });
 }
 
 // Edit > Undo/Redo/Step. While the active tool holds a modal session (the Crop

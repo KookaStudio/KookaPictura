@@ -34,6 +34,7 @@ struct Spec {
     /// `None` for ZIP.
     jpeg: Option<Quality>,
     convert_to: Option<Destination>,
+    registry_name: &'static str,
 }
 
 fn spec(name: &str) -> Option<Spec> {
@@ -46,6 +47,7 @@ fn spec(name: &str) -> Option<Spec> {
         bicubic: Some((300.0, 450.0)),
         jpeg: Some(Quality::Maximum),
         convert_to: None,
+        registry_name: "http://www.color.org",
     };
     Some(match name {
         "[Photoshop Default]" => Spec {
@@ -59,8 +61,8 @@ fn spec(name: &str) -> Option<Spec> {
             ..base
         },
         "[High Quality Print]" => Spec {
-            description: "Use these settings for quality printing on desktop printers and \
-                          proofers.",
+            description: "Use these settings to create PDF documents for quality printing.",
+            registry_name: "",
             ..base
         },
         "[Press Quality]" => Spec {
@@ -150,6 +152,7 @@ pub fn builtin_preset(name: &str) -> Option<PdfOptions> {
         embed_thumbnails: spec.preserve_editing,
         ..PdfOptions::default()
     };
+    o.output_intent.registry_name = spec.registry_name.to_string();
     match spec.bicubic {
         Some((ppi, above)) => {
             o.downsample = Downsample::Bicubic;

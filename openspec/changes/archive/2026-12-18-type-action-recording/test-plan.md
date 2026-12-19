@@ -1,0 +1,10 @@
+# Type action recording test plan
+
+| Scenario | Steps | Expected result | Coverage |
+|---|---|---|---|
+| `ae_type_layer_record_replay` | Record a Type-tool click, typed text, and Ctrl+Enter commit; play the action on a fresh matching document | One `type.new.layer` step carries the text and settings; playback creates a type layer with the same text, font, size, and placement | `tst_actions_type::newTypeLayerRecordsAndReplays` |
+| `ae_type_mask_record_replay` | Record a Type Mask-tool click, typed text, and commit; play the action on a fresh matching document | One `type.new.mask` step carries the settings and mode; playback creates the same selection | `tst_actions_type::typeMaskRecordsAndReplays` |
+| `ae_type_layer_edit_record_replay` | Record a Type-tool re-edit and a Character panel size edit; play each action on a fresh document with a type layer current | One `type.edit.layer` step carries the resulting settings; playback applies the text and size edits | `tst_actions_type::typeToolEditRecordsAndReplays`, `tst_actions_type::characterPanelEditRecordsAndReplays` |
+| `ae_type_actions_record_replay` | Record Convert To Paragraph Text and a Dynamic Text shape change; play each action on a fresh document with a type layer current | The command steps replay the paragraph conversion and Dynamic Text shape | `tst_actions_type::typeMenuRecordsAndReplays`, `tst_actions_type::dynamicTextRecordsAndReplays` |
+| `ae_type_dialog_actions_record_replay` | Record Warp Text and Find And Replace Text dialog confirmations; play each action on a fresh document with matching type | The recorded steps replay the warp style/bend and the text replacement | `tst_actions_type::warpTextRecordsAndReplays`, `tst_actions_type::findReplaceRecordsAndReplays` |
+| `ae_type_style_record_replay` | Record creating, editing, applying, and deleting a character style; play the action on a fresh document | The style steps replay the same style changes | `tst_actions_type::styleOperationsRecordAndReplay` |

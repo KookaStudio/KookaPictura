@@ -60,6 +60,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     historyPanel_ = new HistoryPanel(shell_);
     historyPanel_->setObjectName(QStringLiteral("historyPanel"));
+    historyPanel_->setCommandRegistry(commands_);
 
     navigatorPanel_ = new NavigatorPanel(shell_);
     navigatorPanel_->setObjectName(QStringLiteral("navigatorPanel"));
@@ -102,6 +103,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     propertiesPanel_ = new PropertiesPanel(shell_);
     propertiesPanel_->setObjectName(QStringLiteral("propertiesPanel"));
     propertiesPanel_->setCommandRegistry(commands_);
+    propertiesPanel_->dynamicTextForTest()->setCommandRegistry(commands_);
     connect(propertiesPanel_, &PropertiesPanel::modeRequested, this,
             [this](const QString& mode) {
                 if (hooks_.convertImageMode) {
@@ -134,9 +136,29 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     connect(adjustmentsPanel_, &AdjustmentsPanel::fillRequested, this,
             [this](const QString& type) {
                 PictureView* view = hooks_.activeView ? hooks_.activeView() : nullptr;
-                if (view) {
-                    createFillLayerFromDialog(*view, type, colorState_->foreground(), shell_,
-                                              false);
+                if (!view) {
+                    return;
+                }
+                FillLayerCreation created;
+                if (!createFillLayerFromDialog(*view, type, colorState_->foreground(), shell_,
+                                              false, &created)) {
+                    return;
+                }
+                const char* id = type == QLatin1String("gradient")
+                    ? command_ids::LayerNewFillGradient
+                    : type == QLatin1String("pattern")
+                          ? command_ids::LayerNewFillPattern
+                          : command_ids::LayerNewFillSolidColor;
+                CommandParams command;
+                command.values.insert(QStringLiteral("kind"), created.kind);
+                command.values.insert(QStringLiteral("payload"), created.payload);
+                command.values.insert(QStringLiteral("name"), created.name);
+                command.values.insert(QStringLiteral("color"), created.color);
+                command.values.insert(QStringLiteral("blend"), created.blend);
+                command.values.insert(QStringLiteral("opacity"), created.opacity);
+                command.values.insert(QStringLiteral("clipping"), created.clipping);
+                if (commands_) {
+                    commands_->recordCommand(QString::fromLatin1(id), command);
                 }
             });
 
@@ -225,15 +247,19 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     characterPanel_->setShowAsianOptions(prefs.typeShowAsianOptions);
     paragraphPanel_ = new ParagraphPanel(shell_);
     paragraphPanel_->setObjectName(QStringLiteral("paragraphPanel"));
+    paragraphPanel_->setCommandRegistry(commands_);
     paragraphPanel_->setMiddleEastern(prefs.typeMiddleEastern);
+    characterPanel_->setCommandRegistry(commands_);
 
     glyphsPanel_ = new GlyphsPanel(shell_);
     glyphsPanel_->setObjectName(QStringLiteral("glyphsPanel"));
 
     paragraphStylesPanel_ = new ParagraphStylesPanel(shell_);
     paragraphStylesPanel_->setObjectName(QStringLiteral("paragraphStylesPanel"));
+    paragraphStylesPanel_->setCommandRegistry(commands_);
     characterStylesPanel_ = new CharacterStylesPanel(shell_);
     characterStylesPanel_->setObjectName(QStringLiteral("characterStylesPanel"));
+    characterStylesPanel_->setCommandRegistry(commands_);
 
     // Content widgets, not docks: the PanelColumn hosts them. Registering the
     // objectNames keeps the Window menu and the duplicate-name guard working.
@@ -328,6 +354,13 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     setPanelMenuHook(QStringLiteral("actionsPanel"),
                      [this](QMenu* menu) { actionsPanel_->updatePanelMenu(menu); });
     actionsPanel_->applySessionState(state);
+    constexpr int kActionsDefaultRevision = 13;
+    if (state.actionsDefaultRevision < kActionsDefaultRevision) {
+        if (actionsEngine_) {
+            actionsEngine_->upgradeDefaultActions(state.actionsDefaultRevision);
+        }
+        actionsPanel_->setActionsDefaultRevision(kActionsDefaultRevision);
+    }
 
     // Kept registered and Window-menu reachable, but out of the default groups.
     auto* overflowGroup = new PanelGroup(shell_);

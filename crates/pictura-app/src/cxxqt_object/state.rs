@@ -96,6 +96,9 @@ pub struct PictureViewRust {
     /// The layer whose raster mask is the edit target, so the brush, fill, and
     /// filters write its coverage; `None` edits the layer's pixels.
     pub(super) mask_edit_target: Option<String>,
+    /// The document extra channel an action is currently editing; `None` means
+    /// the RGB composite/layer target.
+    pub(super) active_channel: Option<usize>,
     /// The layer whose raster mask is shown alone on the canvas (view-only, no
     /// history); `None` shows the composite. See `impl_core/display.rs`.
     pub(super) mask_solo: Option<String>,
@@ -323,6 +326,7 @@ impl Default for PictureViewRust {
             source_format: "psd".to_string(),
             interop: None,
             mask_edit_target: None,
+            active_channel: None,
             mask_solo: None,
             mask_overlay: None,
             mask_display: (0xFFFF_0000, 50),

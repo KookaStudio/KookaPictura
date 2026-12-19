@@ -10,6 +10,7 @@
 
 #include "api/paint_bridge.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QRectF>
 #include <QtGui/QPolygonF>
@@ -72,9 +73,19 @@ public:
             box = QRectF(box.center() - QPointF(kClickBox / 2, kClickBox / 2),
                          QSizeF(kClickBox, kClickBox));
         }
-        if (red_eye(*v, int(std::floor(box.x())), int(std::floor(box.y())),
-                    int(std::round(box.width())), int(std::round(box.height())),
-                    redEye_->get().pupil, redEye_->get().darken)) {
+        const int x = int(std::floor(box.x()));
+        const int y = int(std::floor(box.y()));
+        const int width = int(std::round(box.width()));
+        const int height = int(std::round(box.height()));
+        if (red_eye(*v, x, y, width, height, redEye_->get().pupil, redEye_->get().darken)) {
+            QJsonObject params;
+            params.insert(QStringLiteral("x"), x);
+            params.insert(QStringLiteral("y"), y);
+            params.insert(QStringLiteral("width"), width);
+            params.insert(QStringLiteral("height"), height);
+            params.insert(QStringLiteral("pupil"), redEye_->get().pupil);
+            params.insert(QStringLiteral("darken"), redEye_->get().darken);
+            ctx.recordActionCommand(QStringLiteral("tool.redEye"), params);
             return;
         }
         if (activePixelLocked(v)) {

@@ -197,6 +197,7 @@ free	color_settings_csf_save	color_settings_csf_save	api/engine_bridge.h	pictura
 free	command_catalogue	command_catalogue	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_id_for_path	command_id_for_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_is_modal	command_is_modal	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
+free	command_is_recordable	command_is_recordable	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	convert_profile_id_with_options	convert_profile_id_with_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	convert_profile_with_options	convert_profile_with_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	copy_bytes	copy_bytes	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
@@ -406,6 +407,7 @@ qinvokable	set_step_enabled	set_step_enabled	api/engine_bridge.h	pictura_app/src
 qinvokable	set_step_with_dialog	set_step_with_dialog	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	set_windows_platform	set_windows_platform	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	snapshot	snapshot	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+qinvokable	upgrade_default_actions	upgrade_default_actions	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qsignal	changed	changed	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	adjustment_document_takes	adjustment_document_takes	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	adjustment_smart_capable	adjustment_smart_capable	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
@@ -713,6 +715,7 @@ free	auto_select_layer	auto_select_layer	api/layers_bridge.h	pictura_app/src/cxx
 free	available_pattern_ids	available_pattern_ids	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	can_background_from_layer	can_background_from_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
 free	can_move_layer_path	can_move_layer_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
+free	channels_active_index	channels_active_index	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_active_mask_name	channels_active_mask_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_active_mask_thumbnail	channels_active_mask_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_alpha_is_spot	channels_alpha_is_spot	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
@@ -721,13 +724,17 @@ free	channels_alpha_names	channels_alpha_names	api/layers_bridge.h	pictura_app/s
 free	channels_alpha_thumbnail	channels_alpha_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_can_add	channels_can_add	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_delete_alpha	channels_delete_alpha	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
+free	channels_duplicate_active	channels_duplicate_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_load_color_selection	channels_load_color_selection	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_max	channels_max	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_mode	channels_mode	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_multichannel_plates	channels_multichannel_plates	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_new_alpha	channels_new_alpha	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
+free	channels_new_alpha_with_options	channels_new_alpha_with_options	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
+free	channels_select	channels_select	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_selected_areas	channels_selected_areas	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	channels_set_sense	channels_set_sense	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
+free	channels_translate_active	channels_translate_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	clear_layer_smart_filters	clear_layer_smart_filters	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	clear_layer_target	clear_layer_target	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	clipping_can_create	clipping_can_create	api/layers_bridge.h	pictura_app/src/cxxqt_object/clipping.cxxqt.h
@@ -1083,6 +1090,7 @@ free	draw_gradient	draw_gradient	api/paint_bridge.h	pictura_app/src/cxxqt_object
 free	edit_fill	edit_fill	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_fill_history	edit_fill_history	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_fill_preset	edit_fill_preset	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
+free	edit_fill_whole_layer	edit_fill_whole_layer	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_refused_for_memory	edit_refused_for_memory	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_refused_for_scratch	edit_refused_for_scratch	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_refused_for_scratch_full	edit_refused_for_scratch_full	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h

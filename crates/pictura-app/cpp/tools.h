@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QMetaType>
@@ -408,6 +409,10 @@ public:
     // A tool's canvas menu asks the frame to run a registered command (the
     // selection menu reuses Deselect, Inverse, Feather, and Refine Edge).
     void requestCommand(const QString& id) override { emit commandRequested(id); }
+    void recordActionCommand(const QString& id, const QJsonObject& params) override
+    {
+        emit actionCommandRecorded(id, params);
+    }
     // The options bar's Clear for the active Color Sampler, Note, or Ruler tool.
     bool clearAnnotations();
 
@@ -695,6 +700,8 @@ signals:
     void toolZoomed(double factor, bool allWindows, bool resizeToFit);
     // A canvas menu action asks the frame to dispatch this command id.
     void commandRequested(const QString& id);
+    // A tool completed an action that records as a command step.
+    void actionCommandRecorded(const QString& id, const QJsonObject& params);
 
 private:
     void applyToolPolicy();

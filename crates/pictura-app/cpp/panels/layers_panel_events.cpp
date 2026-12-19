@@ -9,6 +9,7 @@
 #include "layers_filter_proxy.h"
 #include "layers_panel_internal.h"
 
+#include "command_ids.h"
 #include "icons.h"
 #include "percent_field.h"
 #include "session.h"
@@ -551,6 +552,10 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                 && delegate_->lockRect(tree_->visualRect(index)).contains(pos)) {
                 view_->set_layers_lock(QStringList{pathForProxyIndex(index)},
                                        QStringLiteral("all"), false);
+                QJsonObject params;
+                params.insert(QStringLiteral("flag"), QStringLiteral("all"));
+                params.insert(QStringLiteral("on"), false);
+                recordLayerAction("layer.lock", params);
                 return true;
             }
             if (index.isValid()
@@ -584,6 +589,9 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                     // these rows synchronously, so a second quick toggle reads
                     // the new value instead of a stale one.
                     view_->set_layers_visible(targets, on);
+                    QJsonObject params;
+                    params.insert(QStringLiteral("visible"), on);
+                    recordLayerAction("layer.visibility", params);
                 }
                 return true;
             }

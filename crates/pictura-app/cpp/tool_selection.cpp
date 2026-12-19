@@ -10,6 +10,8 @@
 #include "api/view_bridge.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtCore/QPointF>
 #include <QtCore/QRect>
 #include <QtCore/Qt>
@@ -25,6 +27,15 @@
 namespace pictura {
 
 namespace {
+
+QJsonArray pointArray(const QPolygonF& points)
+{
+    QJsonArray out;
+    for (const QPointF& point : points) {
+        out.append(QJsonArray{qRound(point.x()), qRound(point.y())});
+    }
+    return out;
+}
 
 QRect marqueeGeometry(const SelectionOptions& selection, const QPointF& a, const QPointF& b,
                       Qt::KeyboardModifiers mods, bool mirror)
@@ -120,6 +131,17 @@ public:
             canvas->clearDragSizeHint();
         }
         if (committed) {
+            QJsonObject params;
+            params.insert(QStringLiteral("shape"), elliptical_ ? 1 : 0);
+            params.insert(QStringLiteral("x"), rect.x());
+            params.insert(QStringLiteral("y"), rect.y());
+            params.insert(QStringLiteral("width"), rect.width());
+            params.insert(QStringLiteral("height"), rect.height());
+            params.insert(QStringLiteral("mode"),
+                          selectionModeString(ctx.dragMode()));
+            params.insert(QStringLiteral("feather"), selection_->feather());
+            params.insert(QStringLiteral("antialias"), selection_->antiAlias());
+            ctx.recordActionCommand(QStringLiteral("tool.marquee"), params);
             ctx.emitSelectionCommitted();
         } else if (!shaped) {
             clickDeselect(ctx, v);
@@ -249,6 +271,16 @@ public:
         clearGesture();
         if (view->select_rect(band.x(), band.y(), band.width(), band.height(),
                               selectionModeString(mode_), feather_)) {
+            QJsonObject params;
+            params.insert(QStringLiteral("shape"), row_ ? 2 : 3);
+            params.insert(QStringLiteral("x"), band.x());
+            params.insert(QStringLiteral("y"), band.y());
+            params.insert(QStringLiteral("width"), band.width());
+            params.insert(QStringLiteral("height"), band.height());
+            params.insert(QStringLiteral("mode"), selectionModeString(mode_));
+            params.insert(QStringLiteral("feather"), feather_);
+            params.insert(QStringLiteral("antialias"), true);
+            ctx.recordActionCommand(QStringLiteral("tool.marquee"), params);
             ctx.emitSelectionCommitted();
             if (selection_below_half(*view)) {
                 QMessageBox::warning(ctx.canvas(), QObject::tr("Warning"),
@@ -375,6 +407,14 @@ public:
         if (click && v) {
             v->cancel_lasso();
             clickDeselect(ctx, v);
+        }
+        if (committed) {
+            QJsonObject params;
+            params.insert(QStringLiteral("points"), pointArray(lassoPolygon_));
+            params.insert(QStringLiteral("mode"), selectionModeString(ctx.dragMode()));
+            params.insert(QStringLiteral("feather"), selection_->feather());
+            params.insert(QStringLiteral("antialias"), selection_->antiAlias());
+            ctx.recordActionCommand(QStringLiteral("tool.lasso"), params);
         }
         lassoPolygon_.clear();
         if (ImageView* canvas = ctx.canvas()) {
@@ -518,6 +558,14 @@ private:
             && selection_end_lasso_aa(*v, selection_->feather(), selection_->antiAlias());
         if (v && !committed) {
             v->cancel_lasso();
+        }
+        if (committed) {
+            QJsonObject params;
+            params.insert(QStringLiteral("points"), pointArray(polygonPoints_));
+            params.insert(QStringLiteral("mode"), selectionModeString(ctx.dragMode()));
+            params.insert(QStringLiteral("feather"), selection_->feather());
+            params.insert(QStringLiteral("antialias"), selection_->antiAlias());
+            ctx.recordActionCommand(QStringLiteral("tool.lasso"), params);
         }
         polygonInProgress_ = false;
         polygonPoints_.clear();
