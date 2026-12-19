@@ -178,6 +178,12 @@ pub mod ffi {
         /// Replace the active shape layer's outline from the flat form; one "Path Operation" state. False (no state) when there is no shape layer or nothing changed.
         fn shape_replace_active_outline(view: Pin<&mut PictureView>, coords: &[f64]) -> bool;
 
+        /// Replace the active shape layer's outline from the flat form and clear the Work Path in the same "Path Operation" state. False (no state) when there is no shape layer or nothing changed.
+        fn shape_replace_active_outline_and_clear_work_path(
+            view: Pin<&mut PictureView>,
+            coords: &[f64],
+        ) -> bool;
+
         /// Fill the active shape layer with `argb`, or leave it unfilled (`on` false); one "Change Shape Fill" state. False (no state) when there is no active shape layer or nothing changed.
         fn shape_set_active_fill(view: Pin<&mut PictureView>, on: bool, argb: u32) -> bool;
 

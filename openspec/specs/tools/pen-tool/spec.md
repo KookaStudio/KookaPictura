@@ -112,7 +112,12 @@ Pen and Freeform Pen SHALL present the existing Shape, Path, and Pixels modes. S
 
 ### Requirement: Pen gives access to component commands
 
-When a completed path or shape target is available, the Pen drawing Options pages SHALL offer access to Merge Shape Components and to the selection tool for component alignment and distribution. The handoff SHALL retain the intended geometry target and SHALL be unavailable while a pointer gesture, open Pen subpath, active Magnetic trace or conflicting live session exists. The document and exact target SHALL be captured before Pen deactivation and revalidated after the tool switch; a changed document or target SHALL prevent command dispatch.
+When a completed path or shape target is available, the Pen drawing Options pages SHALL offer access to Merge Shape Components and to the selection tool for component alignment and distribution. Their Path Operations menu SHALL list, in order, New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, a separator, and Merge Shape Components, with New Layer checked when the shared shape path operation is New Layer; selecting an operation SHALL persist in the shared shape options and Pen Shape mode SHALL apply the chosen boolean to the active shape layer. Merge Shape Components SHALL be enabled only for an applicable completed target with at least two components. The handoff SHALL retain the intended geometry target and SHALL be unavailable while a pointer gesture, open Pen subpath, active Magnetic trace or conflicting live session exists. The document and exact target SHALL be captured before Pen deactivation and revalidated after the tool switch; a changed document or target SHALL prevent command dispatch.
+
+#### Scenario: Pen Shape options offer the full Path Operations menu [pen_shape_path_operations]
+
+- **WHEN** a user opens the Pen Shape options Path Operations menu before and after targeting overlapping shape geometry, selects Subtract Front Shape, and draws a second contour overlapping the active shape layer
+- **THEN** the menu lists New Layer (checked), Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, a separator, and Merge Shape Components; Subtract removes the overlap in one "Path Operation" state, and Merge is disabled without a two-component target and enabled with one
 
 #### Scenario: Hand completed geometry to Path Selection [pen_component_handoff]
 

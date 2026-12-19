@@ -1029,6 +1029,7 @@ free	shape_outline	shape_outline	api/layers_bridge.h	pictura_app/src/cxxqt_objec
 free	shape_paste_attributes	shape_paste_attributes	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_rasterize	shape_rasterize	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_replace_active_outline	shape_replace_active_outline	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_replace_active_outline_and_clear_work_path	shape_replace_active_outline_and_clear_work_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_resize_active	shape_resize_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_set_active_fill	shape_set_active_fill	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_set_active_fill_style	shape_set_active_fill_style	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h

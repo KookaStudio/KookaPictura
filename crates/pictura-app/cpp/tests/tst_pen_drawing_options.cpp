@@ -178,6 +178,8 @@ class PenDrawingOptionsTest : public QObject {
 private slots:
     void penShapeAppearanceOptions();
     void freeformShapeAppearanceOptions();
+    void penPathOperationsMenu();
+    void penPathOperationsSubtract();
     void penComponentHandoff();
     void penOtherTargetHandoffs();
     void penShapePatternFailure();
@@ -325,6 +327,97 @@ void PenDrawingOptionsTest::freeformShapeAppearanceOptions()
     const int saved = pictura::paths_new(*f.view, QStringLiteral("Geometry"));
     QVERIFY(saved >= 0 && selectPathRow(f, saved));
     QVERIFY(!fill->isVisible() || !fill->isEnabled());
+}
+
+void PenDrawingOptionsTest::penPathOperationsMenu()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_path_ops_menu"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* pathOps = visible<QToolButton>(*window, "optionsPenPathOperations");
+    QVERIFY(pathOps && pathOps->menu());
+    const QList<QAction*> actions = pathOps->menu()->actions();
+    QCOMPARE(actions.size(), 7);
+    const QStringList labels = {QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    for (int i = 0; i < labels.size(); ++i) {
+        QCOMPARE(actions[i]->text(), labels[i]);
+        QVERIFY(actions[i]->isCheckable());
+        QVERIFY(!actions[i]->icon().isNull());
+        QVERIFY(!actions[i]->toolTip().isEmpty());
+    }
+    QVERIFY(actions[5]->isSeparator());
+    QCOMPARE(actions[6]->text(), QStringLiteral("Merge Shape Components"));
+    QCOMPARE(actions[6]->objectName(), QStringLiteral("optionsPenMergeShapeComponents"));
+    QVERIFY(!actions[6]->icon().isNull());
+    QVERIFY(!actions[6]->toolTip().isEmpty());
+    QVERIFY(actions[0]->isChecked());
+    QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
+    QVERIFY(!actions[6]->isEnabled());
+
+    actions[2]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 2);
+    QVERIFY(actions[2]->isChecked());
+    actions[0]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 0);
+    QVERIFY(actions[0]->isChecked());
+
+    drawSquare(f);
+    auto* merge = menuAction(*window, "optionsPenPathOperations", "optionsPenMergeShapeComponents");
+    QVERIFY(merge && !merge->isEnabled());
+    rust::Vec<double> contours;
+    rectangle(contours, 16, 16);
+    rectangle(contours, 32, 32);
+    QVERIFY(pictura::shape_replace_active_outline(*f.view, {contours.data(), contours.size()}));
+    merge = menuAction(*window, "optionsPenPathOperations", "optionsPenMergeShapeComponents");
+    QVERIFY(merge && merge->isEnabled());
+    const int before = f.view->history_index();
+    merge->trigger();
+    QCOMPARE(window->activeTool(), pictura::ToolId::PathSelection);
+    QCOMPARE(f.view->history_index(), before + 1);
+    QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Merge Shape Components"));
+    QCOMPARE(pictura::path_subpath_count(*f.view), 1);
+}
+
+void PenDrawingOptionsTest::penPathOperationsSubtract()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_path_ops_subtract"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* mode = visible<QComboBox>(*window, "optionsPenMode");
+    QVERIFY(mode);
+    mode->setCurrentIndex(0);
+    drawSquare(f);
+    const int layers = f.view->layer_count();
+    const QRgb kept = f.view->sample_argb(24, 24);
+    QVERIFY(kept != QColor(Qt::white).rgba());
+    auto* operations = visible<QToolButton>(*window, "optionsPenPathOperations");
+    QVERIFY(operations && operations->menu());
+    auto* subtract = operations->menu()->findChild<QAction*>(QStringLiteral("optionsPenPathOperations2"));
+    QVERIFY(subtract);
+    subtract->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 2);
+    for (const QPointF p : {QPointF(32, 32), QPointF(80, 32), QPointF(80, 80),
+                            QPointF(32, 80), QPointF(32, 32)}) {
+        click(f, p);
+    }
+    QCOMPARE(f.view->layer_count(), layers);
+    QCOMPARE(f.view->sample_argb(24, 24), kept);
+    QCOMPARE(f.view->sample_argb(48, 48), QColor(Qt::white).rgba());
+    QCOMPARE(f.view->sample_argb(72, 72), QColor(Qt::white).rgba());
+    QVERIFY(!pictura::paths_has_work_path(*f.view));
+    QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
 }
 
 void PenDrawingOptionsTest::penComponentHandoff()

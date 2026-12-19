@@ -30,7 +30,10 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 
 #include "qt_test_support.h"
@@ -158,6 +161,7 @@ private slots:
     void stylePicker();
     void fillStrokeOptions();
     void pathOperations();
+    void pathOperationsMenu();
     void fillPixelsOptions();
     void geometryOptions();
     void shapeLayerActions();
@@ -595,7 +599,28 @@ void ShapeToolsTest::optionsBar()
     }
     auto* pathOps = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapePathOperations"));
     QVERIFY(pathOps && pathOps->isEnabled());
-    QCOMPARE(pathOps->menu()->actions().size(), 5);
+    const QList<QAction*> pathActions = pathOps->menu()->actions();
+    QCOMPARE(pathActions.size(), 7);
+    const QStringList pathLabels = {QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    for (int i = 0; i < pathLabels.size(); ++i) {
+        QCOMPARE(pathActions[i]->text(), pathLabels[i]);
+        QVERIFY(pathActions[i]->isCheckable());
+        QVERIFY(!pathActions[i]->icon().isNull());
+        QVERIFY(!pathActions[i]->toolTip().isEmpty());
+    }
+    QVERIFY(pathActions[5]->isSeparator());
+    QCOMPARE(pathActions[6]->text(), QStringLiteral("Merge Shape Components"));
+    QVERIFY(!pathActions[6]->icon().isNull());
+    QVERIFY(!pathActions[6]->toolTip().isEmpty());
+    QVERIFY(pathActions[0]->isChecked());
+    pathActions[2]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 2);
+    QVERIFY(pathActions[2]->isChecked());
+    pathActions[0]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 0);
+    QVERIFY(pathActions[0]->isChecked());
     for (const char* name : {"optionsShapePathAlignment", "optionsShapePathArrangement"}) {
         auto* stub = visibleChild<QToolButton>(frame, QString::fromLatin1(name));
         QVERIFY2(stub && !stub->isEnabled(), name);
@@ -893,6 +918,55 @@ void ShapeToolsTest::pathOperations()
     QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest().right(), 45.0);
     draw(QPointF(25, 0), QPointF(50, 50), 2);
     QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest().right(), 25.0);
+}
+
+// The full CS6 path operations menu: item order/icons, checked operation,
+// and Merge Shape Components dispatch on an active shape layer.
+void ShapeToolsTest::pathOperationsMenu()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("pictura_shape_ops_menu"));
+    QVERIFY2(f.ok(), "path operations menu fixture");
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* pathOps = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapePathOperations"));
+    QVERIFY(pathOps && pathOps->menu());
+    auto* merge = pathOps->menu()->findChild<QAction*>(QStringLiteral("optionsShapeMergeShapeComponents"));
+    QVERIFY(merge);
+    QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
+    QVERIFY(!merge->isEnabled());
+
+    f.drag({QPointF(5, 5), QPointF(20, 20), QPointF(45, 45)});
+    auto appendContour = [](rust::Vec<double>& out, double left, double top, double right, double bottom) {
+        out.push_back(std::numeric_limits<double>::quiet_NaN());
+        for (double n : {1.0, 0.0, 0.0, 0.0, 0.0}) out.push_back(n);
+        for (QPointF p : {QPointF(left, top), QPointF(right, top), QPointF(right, bottom),
+                          QPointF(left, bottom)}) {
+            for (double n : {p.x(), p.y(), p.x(), p.y(), p.x(), p.y()}) out.push_back(n);
+        }
+    };
+    rust::Vec<double> contours;
+    appendContour(contours, 5, 5, 35, 35);
+    appendContour(contours, 20, 20, 50, 50);
+    QVERIFY(pictura::shape_replace_active_outline(*f.view, {contours.data(), contours.size()}));
+    QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
+    QVERIFY(merge->isEnabled());
+    const int before = f.view->history_index();
+    merge->trigger();
+    QVERIFY2(f.committedOnce(before, "Merge Shape Components"), "shape layer merge");
+    const auto merged = pictura::shape_active_outline(*f.view);
+    QCOMPARE(std::count_if(merged.begin(), merged.end(),
+                           [](double value) { return std::isnan(value); }), 1);
+    QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
+    QVERIFY(!merge->isEnabled());
+
+    auto* subtract = pathOps->menu()->findChild<QAction*>(QStringLiteral("optionsShapePathOperations2"));
+    QVERIFY(subtract);
+    subtract->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 2);
+    QVERIFY(subtract->isChecked());
 }
 
 // Fill Pixels Mode, Opacity, and Anti-alias.

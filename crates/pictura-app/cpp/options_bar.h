@@ -9,6 +9,7 @@
 
 #include "tools.h"
 
+class QAction;
 class QButtonGroup;
 class QComboBox;
 class QEvent;
@@ -178,6 +179,20 @@ private:
                               const std::function<bool()>& canEdit = {});
     void buildPathShapeControls(ToolId id, QWidget* page, QHBoxLayout* layout);
     void buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout);
+    // The Path Operations drop-down (options_bar_shape.cpp): the five shape
+    // path operations plus Merge Shape Components. `sync` updates the checked
+    // operation and the button glyph.
+    struct PathOperationsMenu {
+        QToolButton* button = nullptr;
+        QMenu* menu = nullptr;
+        QAction* merge = nullptr;
+        std::function<void(int)> sync;
+    };
+    PathOperationsMenu buildPathOperationsMenu(
+        QWidget* page, const QString& buttonName, const QString& actionPrefix,
+        const QString& mergeActionName, std::function<int()> current,
+        std::function<void(int)> select, std::function<bool()> canMerge,
+        std::function<void()> merge);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);

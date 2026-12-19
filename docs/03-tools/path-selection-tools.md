@@ -27,7 +27,7 @@ Selection feedback: selected anchor points are filled squares, unselected are ho
 Documented operations:
 
 - **Move** a path/component by dragging (shift-click to multi-select first). Dragging beyond the canvas keeps the hidden part. Dragging onto another open image copies the path to that image.
-- **Change overlap mode** (`Path Operations` drop-down in CS6; buttons in CS5): **Combine Shapes** (CS6; Add To Shape Area in CS5), **Subtract From Shape Area**, **Intersect Shape Areas**, **Exclude Overlapping Shape Areas**, and **Merge Shape Components** (CS6; Combine in CS5) to merge overlapping components into one.
+- **Change overlap mode** (`Path Operations` drop-down in CS6; buttons in CS5): **New Layer**, **Combine Shapes** (CS6; Add To Shape Area in CS5), **Subtract Front Shape**, **Intersect Shape Areas**, **Exclude Overlapping Shapes**, and **Merge Shape Components** (CS6; Combine in CS5) to merge overlapping components into one.
 - **Align/distribute** the selected components of a single path via `Path Alignment` / `Path Arrangement` (CS6; buttons in CS5). Use the Move tool to align shapes on separate layers.
 - **Copy/paste** components between documents; **delete** a component with Backspace/Delete; duplicate a path via the Paths panel New Path button (Alt/Option-drag to rename).
 - **Show/hide** the target path via `View > Show > Target Path` (or `View > Extras`), and `Ctrl/Cmd+Shift+H`.
@@ -40,7 +40,7 @@ Documented operations:
 | Tools panel: Path Selection | Tool | `A` (Shift+`A` cycles) | Black arrow |
 | Tools panel: Direct Selection | Tool | `A`, Shift+`A` | White arrow |
 | Options bar: Show Bounding Box | Toggle | n/a | Path Selection |
-| Options bar: Path Operations drop-down | Menu | n/a | Combine/Subtract/Intersect/Exclude/Merge |
+| Options bar: Path Operations drop-down | Menu | n/a | New Layer/Combine/Subtract Front/Intersect/Exclude/Merge |
 | Options bar: Path Alignment / Path Arrangement | Menus | n/a | Align/Distribute components |
 | Options bar: Constrain Path Dragging | Toggle | n/a | CS6 |
 | Options bar: Align Edges | Toggle | n/a | CS6, path/vector |
@@ -55,7 +55,7 @@ Documented operations:
 | Show Bounding Box | toggle | off | on/off | Path Selection |
 | Constrain Path Dragging | toggle | off | on/off | CS6 |
 | Align Edges | toggle | on | on/off | Per vector layer |
-| Path operation | enum | — | Combine, Subtract, Intersect, Exclude, Merge | CS6 drop-down |
+| Path operation | enum | New Layer | New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, Merge Shape Components | CS6 drop-down |
 | Path alignment | enum | — | Top, Vertical Centers, Bottom, Left, Horizontal Centers, Right | Single path only |
 | Path arrangement | enum | — | Top, Vertical Centers, Bottom, Left, Horizontal Centers, Right | Requires ≥ 3 components |
 

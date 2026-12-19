@@ -12,7 +12,9 @@ Every shape tool's options bar SHALL offer Mode, Fill (None, Solid Color,
 Gradient, or Pattern), Stroke (None, Solid Color, Gradient, or Pattern, with
 width, Align, and line type Solid / Dashed / Dotted), W and H with a proportion
 link, a geometry gear, Align Edges, and the tool's own field (Radius, Sides,
-Weight, or the Shape picker). The path operation menu SHALL be enabled; path
+Weight, or the Shape picker). The path operation menu SHALL be enabled and
+offer New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas,
+Exclude Overlapping Shapes, a separator, and Merge Shape Components; path
 alignment and arrangement SHALL stay disabled. In Pixels mode the bar SHALL
 also show Mode, Opacity, and Anti-aliased. New shapes SHALL take the bar's
 fill, stroke, geometry, and Align Edges. While a shape layer is active the bar

@@ -40,3 +40,43 @@ pub(super) fn apply_shape_appearance(layer: &mut Layer, spec: &ShapeSpec, foregr
     pictura_render::set_shape_stroke(layer, Some(&stroke));
     stroke.width as i32
 }
+
+pub(super) fn shape_replace_active_outline_and_clear_work_path(
+    mut view: Pin<&mut PictureView>,
+    coords: &[f64],
+) -> bool {
+    let Some(paths) = super::super::super::shape_coords::decode(coords) else {
+        return false;
+    };
+    let edit = view.as_mut().edit("Path Operation", |rust| {
+        let (Some(doc), Some(path)) = (rust.session.doc.as_mut(), rust.layer_target.single())
+        else {
+            return Edit::None;
+        };
+        let path = path.to_string();
+        let before = pictura_render::damage::influence(doc, &path);
+        let (width, height) = (doc.width, doc.height);
+        let changed = pictura_render::resolve_path_mut(doc, path.as_str())
+            .filter(|layer| pictura_render::is_shape_layer(layer))
+            .is_some_and(|layer| {
+                if pictura_render::layer_shape_paths(layer, width, height).as_deref()
+                    == Some(paths.as_slice())
+                {
+                    return false;
+                }
+                pictura_render::set_layer_shape_paths(layer, &paths, width, height);
+                pictura_render::set_layer_live_shape(layer, None);
+                true
+            });
+        if !changed {
+            return Edit::None;
+        }
+        doc.work_path = VectorPath::default();
+        let after = pictura_render::damage::influence(doc, &path);
+        match pictura_render::damage::union(before, after) {
+            Some(rect) => Edit::regions(vec![rect], true),
+            None => Edit::Full,
+        }
+    });
+    !matches!(edit, Edit::None)
+}

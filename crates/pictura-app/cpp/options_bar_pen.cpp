@@ -32,8 +32,8 @@ namespace pictura {
 // The Pen and Freeform Pen bars: Mode (Shape / Path / Pixels). The Pen adds
 // Auto Add/Delete (on) and Rubber Band (off; CS6 keeps it in a pop-up); the
 // Freeform Pen adds Curve Fit (2 px) and a Magnetic option. Both carry the
-// Kooka-extension Mirror combo (#691). The Path Selection bar offers Merge
-// Shape Components and Show Bounding Box (off).
+// Kooka-extension Mirror combo (#691). The Path Selection bar offers Path
+// Operations, alignment/distribution and Show Bounding Box (off).
 QWidget* OptionsBar::buildPenPage(ToolId id)
 {
     auto* page = new QWidget(stack_);
@@ -130,23 +130,37 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
         });
         if (id == ToolId::PathSelection) {
             buildPathShapeControls(id, page, layout);
-            auto* operations = new QToolButton(page);
-            operations->setObjectName(QStringLiteral("optionsPathOperations"));
-            operations->setText(tr("Path Operations"));
-            operations->setToolButtonStyle(Qt::ToolButtonTextOnly);
-            operations->setPopupMode(QToolButton::InstantPopup);
-            auto* menu = new QMenu(operations);
-            auto* merge = menu->addAction(tr("Merge Shape Components"));
-            merge->setObjectName(QStringLiteral("optionsMergeShapeComponents"));
-            connect(menu, &QMenu::aboutToShow, page, [this, merge]() {
-                const auto* view = controller_ ? controller_->view() : nullptr;
-                merge->setEnabled(view && path_subpath_count(*view) >= 2);
-            });
-            connect(merge, &QAction::triggered, page, [this]() {
-                if (controller_) controller_->mergeShapeComponents();
-            });
-            operations->setMenu(menu);
-            layout->addWidget(operations);
+            const auto operations = buildPathOperationsMenu(
+                page, QStringLiteral("optionsPathOperations"),
+                QStringLiteral("optionsPathOperations"),
+                QStringLiteral("optionsMergeShapeComponents"),
+                [this]() { return shape_ ? shape_->get().pathOperation : 0; },
+                [this](int operation) {
+                    if (shape_) {
+                        ShapeOptions o = shape_->get();
+                        o.pathOperation = operation;
+                        shape_->set(o);
+                    }
+                },
+                [this]() {
+                    PictureView* view = controller_ ? controller_->view() : nullptr;
+                    return view && view->has_document()
+                        && controller_->activeTool() == ToolId::PathSelection
+                        && !controller_->dragging() && !controller_->transformSessionActive()
+                        && path_selection_target_editable(*view)
+                        && path_subpath_count(*view) >= 2;
+                },
+                [this]() {
+                    if (controller_) controller_->mergeShapeComponents();
+                });
+            operations.sync(shape_ ? shape_->get().pathOperation : 0);
+            if (controller_) {
+                connect(controller_, &ToolController::shapeOptionsChanged, page,
+                        [sync = operations.sync, this]() {
+                            sync(shape_ ? shape_->get().pathOperation : 0);
+                        });
+            }
+            layout->addWidget(operations.button);
 
             auto* arrange = new QToolButton(page);
             arrange->setObjectName(QStringLiteral("optionsPathArrangement"));
@@ -405,13 +419,29 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
         layout->addWidget(button);
         return menu;
     };
-    auto* operations = addMenu(QStringLiteral("optionsPenPathOperations"), tr("Path Operations"), 0);
-    auto* merge = operations->addAction(tr("Merge Shape Components"));
-    merge->setObjectName(QStringLiteral("optionsPenMergeShapeComponents"));
-    merge->setToolTip(tr("Switch to Path Selection and merge overlapping components"));
-    connect(merge, &QAction::triggered, page, [handoff]() { handoff(true); });
-    connect(operations, &QMenu::aboutToShow, page,
-            [target, merge]() { merge->setEnabled(target().components >= 2); });
+    const auto operations = buildPathOperationsMenu(
+        page, QStringLiteral("optionsPenPathOperations"),
+        QStringLiteral("optionsPenPathOperations"),
+        QStringLiteral("optionsPenMergeShapeComponents"),
+        [this]() { return shape_ ? shape_->get().pathOperation : 0; },
+        [this](int operation) {
+            if (shape_) {
+                ShapeOptions o = shape_->get();
+                o.pathOperation = operation;
+                shape_->set(o);
+            }
+        },
+        [target]() { return target().components >= 2; },
+        [handoff]() { handoff(true); });
+    operations.merge->setToolTip(tr("Switch to Path Selection and merge overlapping components"));
+    operations.sync(shape_ ? shape_->get().pathOperation : 0);
+    if (controller_) {
+        connect(controller_, &ToolController::shapeOptionsChanged, page,
+                [sync = operations.sync, this]() {
+                    sync(shape_ ? shape_->get().pathOperation : 0);
+                });
+    }
+    layout->addWidget(operations.button);
 
     auto* arrangement = addMenu(QStringLiteral("optionsPenPathArrangement"), tr("Align and Distribute"), 1);
     auto* select = arrangement->addAction(tr("Select Components to Align or Distribute"));
