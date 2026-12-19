@@ -1,5 +1,6 @@
 #include "api/engine_bridge.h"
 #include "api/document_api.h"
+#include "api/document_bridge.h"
 #include "busy_job.h"
 #include "frame.h"
 #include "image_processor_dialog.h"

@@ -3,6 +3,7 @@
 #include "frame.h"
 #include "api/engine_bridge.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QEventLoop>
 #include <QtCore/QFileInfo>
