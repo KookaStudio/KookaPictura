@@ -90,7 +90,7 @@ Dynamic modifiers: Alt/Option-drag = freehand; Alt/Option-click = straight segme
 | Fill Path: Anti-aliased | toggle | on | on/off | |
 | Stroke Path: tool | enum | current tool | Brush, Pencil, Eraser, … | |
 | Stroke Path: Simulate Pressure | toggle | off | on/off | Wacom only |
-| Path operation (Path Selection) | enum | — | Combine/Add, Subtract, Intersect, Exclude, Merge Shape Components (CS6) | CS5 used buttons |
+| Path operation (Path Selection) | enum | New Layer | New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, Merge Shape Components (CS6) | CS5 used buttons |
 | Path alignment/arrangement | enum | — | Align 6 ways; Distribute 6 ways | CS6 drop-downs |
 
 ## Algorithms & pipeline

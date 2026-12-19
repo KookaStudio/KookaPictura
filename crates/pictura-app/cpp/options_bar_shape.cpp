@@ -9,10 +9,8 @@
 // on `shapeOptionsChanged` (an edit on another page, or the active shape layer
 // mirrored by the tool).
 //
-// ponytail: Fill and Stroke are None or a solid colour (Gradient and Pattern
-// are listed but disabled), the stroke is solid only (Dashed / Dotted
-// disabled), widths are pixels rather than points, and the path operation /
-// alignment / arrangement menus are disabled stubs.
+// ponytail: width units are pixels rather than points, and the path alignment /
+// arrangement menus are disabled stubs.
 
 #include "options_bar.h"
 #include "path_mirror.h"
@@ -134,6 +132,51 @@ QIcon shapePathMenuIcon(int which)
 
 namespace {
 
+// The five Path Operations glyphs plus Merge, drawn rather than shipped.
+QIcon shapePathOperationIcon(int operation)
+{
+    const QColor ink(0xd0, 0xd0, 0xd0);
+    QPixmap pixmap(18, 18);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(ink, 1.2));
+    switch (operation) {
+    case 0: // New Layer
+        painter.drawRect(4, 4, 10, 10);
+        break;
+    case 1: // Combine Shapes
+        painter.drawRect(2, 2, 9, 9);
+        painter.drawRect(7, 7, 9, 9);
+        break;
+    case 2: { // Subtract Front Shape
+        painter.drawRect(2, 2, 10, 10);
+        QPen dashed(ink, 1.2);
+        dashed.setStyle(Qt::DashLine);
+        painter.setPen(dashed);
+        painter.drawRect(7, 7, 9, 9);
+        break;
+    }
+    case 3: // Intersect Shape Areas
+        painter.drawRect(2, 2, 9, 9);
+        painter.drawRect(7, 7, 9, 9);
+        painter.fillRect(7, 7, 4, 4, ink);
+        break;
+    case 4: // Exclude Overlapping Shapes
+        painter.drawRect(2, 2, 9, 9);
+        painter.drawRect(7, 7, 9, 9);
+        painter.fillRect(2, 2, 5, 9, ink);
+        painter.fillRect(11, 7, 5, 9, ink);
+        break;
+    default: // Merge Shape Components
+        painter.fillRect(3, 3, 8, 8, ink);
+        painter.fillRect(7, 7, 8, 8, ink);
+        painter.drawRect(3, 3, 12, 12);
+        break;
+    }
+    return QIcon(pixmap);
+}
+
 QToolButton* disabledMenuButton(QWidget* page, int glyph, const QString& name,
                                 const QString& what)
 {
@@ -161,6 +204,86 @@ QIcon pickerIcon(int index, int size)
 }
 
 } // namespace
+
+OptionsBar::PathOperationsMenu OptionsBar::buildPathOperationsMenu(
+    QWidget* page, const QString& buttonName, const QString& actionPrefix,
+    const QString& mergeActionName, std::function<int()> current,
+    std::function<void(int)> select, std::function<bool()> canMerge,
+    std::function<void()> merge)
+{
+    auto* button = new QToolButton(page);
+    button->setObjectName(buttonName);
+    button->setToolTip(QCoreApplication::translate("PicturaUi", "Path operations"));
+    button->setAccessibleName(QCoreApplication::translate("PicturaUi", "Path operations"));
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(button);
+    auto* group = new QActionGroup(menu);
+    group->setExclusive(true);
+    struct Entry {
+        const char* label;
+        const char* tip;
+    };
+    const Entry entries[] = {
+        {"New Layer", "Create a new shape layer or path when drawing"},
+        {"Combine Shapes", "Combine the new outline with the active shape or path"},
+        {"Subtract Front Shape", "Subtract the new outline from the active shape or path"},
+        {"Intersect Shape Areas", "Keep only the overlap with the active shape or path"},
+        {"Exclude Overlapping Shapes", "Keep both outlines except their overlap"},
+    };
+    QList<QAction*> actions;
+    for (int i = 0; i < 5; ++i) {
+        QAction* action = menu->addAction(shapePathOperationIcon(i),
+            QCoreApplication::translate("PicturaUi", entries[i].label));
+        action->setObjectName(actionPrefix + QString::number(i));
+        action->setToolTip(QCoreApplication::translate("PicturaUi", entries[i].tip));
+        action->setCheckable(true);
+        action->setData(i);
+        group->addAction(action);
+        actions.push_back(action);
+    }
+    menu->addSeparator();
+    QAction* mergeAction = menu->addAction(shapePathOperationIcon(5),
+        QCoreApplication::translate("PicturaUi", "Merge Shape Components"));
+    mergeAction->setObjectName(mergeActionName);
+    mergeAction->setToolTip(QCoreApplication::translate("PicturaUi",
+        "Merge overlapping components of the active path"));
+    const auto sync = [button, actions](int operation) {
+        const int index = std::clamp(operation, 0, 4);
+        for (int i = 0; i < actions.size(); ++i) {
+            if (QAction* action = actions.value(i)) {
+                action->setChecked(i == index);
+            }
+        }
+        button->setIcon(shapePathOperationIcon(index));
+    };
+    for (QAction* action : actions) {
+        const int operation = action->data().toInt();
+        connect(action, &QAction::triggered, page, [select, sync, operation]() {
+            if (select) {
+                select(operation);
+            }
+            sync(operation);
+        });
+    }
+    connect(mergeAction, &QAction::triggered, page, [merge]() {
+        if (merge) {
+            merge();
+        }
+    });
+    connect(menu, &QMenu::aboutToShow, page, [sync, current, canMerge, mergeAction]() {
+        sync(current ? current() : 0);
+        if (canMerge) {
+            mergeAction->setEnabled(canMerge());
+        }
+    });
+    button->setMenu(menu);
+    PathOperationsMenu out;
+    out.button = button;
+    out.menu = menu;
+    out.merge = mergeAction;
+    out.sync = sync;
+    return out;
+}
 
 // The page: see the file comment.
 QWidget* OptionsBar::buildShapePage(ToolId id)
@@ -242,43 +365,50 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
         height->setValue(active ? o.activeHeight : 0.0);
     });
 
-    auto* pathOps = new QToolButton(page);
-    pathOps->setObjectName(QStringLiteral("optionsShapePathOperations"));
-    pathOps->setIcon(shapePathMenuIcon(0));
-    pathOps->setToolTip(QCoreApplication::translate("PicturaUi", "Path operations"));
-    pathOps->setPopupMode(QToolButton::InstantPopup);
-    auto* pathOpsMenu = new QMenu(pathOps);
-    auto* pathOpsGroup = new QActionGroup(pathOpsMenu);
-    pathOpsGroup->setExclusive(true);
-    const QStringList operations = {
-        QCoreApplication::translate("PicturaUi", "New Shape"),
-        QCoreApplication::translate("PicturaUi", "Combine Shapes"),
-        QCoreApplication::translate("PicturaUi", "Subtract From Shape Area"),
-        QCoreApplication::translate("PicturaUi", "Intersect Shape Areas"),
-        QCoreApplication::translate("PicturaUi", "Exclude Overlapping Shape Areas"),
-    };
-    QList<QAction*> operationActions;
-    for (int i = 0; i < operations.size(); ++i) {
-        QAction* action = pathOpsMenu->addAction(operations[i]);
-        action->setObjectName(QStringLiteral("optionsShapePathOperations%1").arg(i));
-        action->setCheckable(true);
-        action->setData(i);
-        pathOpsGroup->addAction(action);
-        operationActions.push_back(action);
-        connect(action, &QAction::triggered, this,
-                [update, i]() { update([i](ShapeOptions& o) { o.pathOperation = i; }); });
-    }
-    pathOps->setMenu(pathOpsMenu);
-    layout->addWidget(pathOps);
+    const auto pathOps = buildPathOperationsMenu(
+        page, QStringLiteral("optionsShapePathOperations"),
+        QStringLiteral("optionsShapePathOperations"),
+        QStringLiteral("optionsShapeMergeShapeComponents"),
+        [this]() { return shape_ ? shape_->get().pathOperation : 0; },
+        [update](int operation) {
+            update([operation](ShapeOptions& o) { o.pathOperation = operation; });
+        },
+        [this, id]() {
+            PictureView* view = controller_ ? controller_->view() : nullptr;
+            if (!view || !view->has_document() || controller_->activeTool() != id
+                || controller_->dragging() || controller_->transformSessionActive() || !shape_) {
+                return false;
+            }
+            const int mode = shape_->get().mode;
+            if (mode == 2) {
+                return false;
+            }
+            if (mode == 1) {
+                if (!path_selection_target_editable(*view)) {
+                    return false;
+                }
+                const auto outline = path_target_outline(*view);
+                return std::count_if(outline.begin(), outline.end(),
+                                     [](double value) { return std::isnan(value); }) >= 2;
+            }
+            if (!path_editable_shape_layer(*view)) {
+                return false;
+            }
+            const auto outline = shape_active_outline(*view);
+            return std::count_if(outline.begin(), outline.end(),
+                                 [](double value) { return std::isnan(value); }) >= 2;
+        },
+        [this]() {
+            if (controller_) {
+                controller_->mergeShapeComponents();
+            }
+        });
+    layout->addWidget(pathOps.button);
     layout->addWidget(disabledMenuButton(page, 1, QStringLiteral("optionsShapePathAlignment"),
                                          QCoreApplication::translate("PicturaUi", "Path alignment")));
     layout->addWidget(disabledMenuButton(page, 2, QStringLiteral("optionsShapePathArrangement"),
                                          QCoreApplication::translate("PicturaUi", "Path arrangement")));
-    syncs->push_back([operationActions](const ShapeOptions& o) {
-        if (QAction* action = operationActions.value(o.pathOperation)) {
-            action->setChecked(true);
-        }
-    });
+    syncs->push_back([sync = pathOps.sync](const ShapeOptions& o) { sync(o.pathOperation); });
 
     layout->addWidget(id == ToolId::Line ? buildArrowheadsButton(page, initial, update)
                                          : buildShapeGeometryButton(id, page, update, *syncs));

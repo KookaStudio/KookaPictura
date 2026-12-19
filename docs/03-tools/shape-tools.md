@@ -50,7 +50,7 @@ The shape tool group shares the `U` slot (cycle with `Shift+U`):
 
 ### Path operations and alignment
 
-CS6 replaces the CS5 boolean buttons with options-bar drop-down menus: **Path Operations** (Combine Shapes / Add To Shape Area, Subtract From Shape Area, Intersect Shape Areas, Exclude Overlapping Shape Areas, Merge Shape Components), **Path Alignment**, and **Path Arrangement** (distribute). Shift starts additive mode while drawing; Option subtracts; Shift+Option intersects.
+CS6 replaces the CS5 boolean buttons with options-bar drop-down menus: **Path Operations** (New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, a separator, and Merge Shape Components), **Path Alignment**, and **Path Arrangement** (distribute). Shift starts additive mode while drawing; Option subtracts; Shift+Option intersects.
 
 ## UI surface
 
@@ -62,7 +62,7 @@ CS6 replaces the CS5 boolean buttons with options-bar drop-down menus: **Path Op
 | Options bar: Stroke swatch + width | Pop-up + field | n/a | Default width 3 pt |
 | Options bar: Stroke Options | Pop-up | n/a | Line type, Align, Caps, Corners, More Options |
 | Options bar: geometry options (gear) | Pop-up | n/a | Per-tool geometry |
-| Options bar: Path Operations | Menu | n/a | Combine/Subtract/Intersect/Exclude/Merge |
+| Options bar: Path Operations | Menu | n/a | New Layer/Combine/Subtract Front/Intersect/Exclude/Merge |
 | Options bar: Path Alignment / Arrangement | Menus | n/a | Align/Distribute components |
 | Options bar: Align Edges | Toggle | n/a | CS6 |
 | Options bar: W / H (and link) | Fields | n/a | Resize after drawing |
@@ -103,7 +103,7 @@ CS6 replaces the CS5 boolean buttons with options-bar drop-down menus: **Path Op
 | Align Edges | toggle | on | on/off | Per vector layer |
 | Vector Mask Density | percent | 100 | 0–100 | Properties panel |
 | Vector Mask Feather | px | 0 | ≥ 0 | Properties panel |
-| Path operation | enum | — | Combine/Subtract/Intersect/Exclude/Merge | |
+| Path operation | enum | New Layer | New Layer/Combine/Subtract Front/Intersect/Exclude/Merge | |
 
 ## Algorithms & pipeline
 
@@ -179,7 +179,7 @@ Previews are `QPainterPath`; `QPainterPathStroker` previews stroke outline; the 
 4. Given Line with Weight w and Arrowheads Start/End, both arrowheads are generated with the specified Width/Length/Concavity percentages relative to the line width.
 5. Given Shape mode, drawing creates a shape layer with an editable vector mask and editable Fill/Stroke; switching to Path mode creates a work path and no layer.
 6. Given Fill Pixels mode, the shape is rasterized with the chosen blend mode, opacity, and anti-aliasing; no vector layer is created.
-7. Given two overlapping components and Subtract From Shape Area, the overlapping area is removed and layers below show through; Combine/Intersect/Exclude produce union/intersection/symmetric-difference respectively.
+7. Given two overlapping components and Subtract Front Shape, the overlapping area is removed and layers below show through; Combine/Intersect/Exclude produce union/intersection/symmetric-difference respectively.
 8. Given a shape with Fill = None and Stroke = dashed 10 px inside-aligned, the rendered stroke has no fill, is dashed, and lies inside the outline.
 9. Given `Align Edges` on and an integer stroke width in pixels, the shape's vertical/horizontal edges show no anti-aliasing; with it off, an anti-aliased fringe appears.
 10. Given Snap Vector Tools and Transforms to Pixel Grid on, drawing/nudging lands on the pixel grid; toggling it off restores sub-pixel positioning.

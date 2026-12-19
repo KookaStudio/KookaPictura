@@ -95,7 +95,12 @@ Path Selection SHALL hit-test closed component interiors, outlines and lone anch
 
 ### Requirement: Path Selection Options controls
 
-The options bar SHALL reuse editable shape appearance and linked dimensions for a focused eligible shape layer. It SHALL make these controls unavailable for geometry-only paths and non-shape masks. The options bar SHALL provide Merge Shape Components, within-path component alignment and distribution, straight-edge pixel snapping on eligible shapes, and non-document overlay display settings. Both path-selection tool options pages SHALL expose shared layer scope and a shared Constrain Path Dragging checkbox that defaults off. Direct Selection SHALL use it to expose a constrained segment drag that keeps neighboring geometry fixed. Edge snapping SHALL move each snapped anchor’s handles by the same delta as the anchor.
+The options bar SHALL reuse editable shape appearance and linked dimensions for a focused eligible shape layer. It SHALL make these controls unavailable for geometry-only paths and non-shape masks. The options bar SHALL provide the full Path Operations menu (New Layer, Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, a separator, and Merge Shape Components), within-path component alignment and distribution, straight-edge pixel snapping on eligible shapes, and non-document overlay display settings. The shared operation choice SHALL be reflected in its check state, and Merge Shape Components SHALL be enabled only when an editable target with at least two components is applicable. Both path-selection tool options pages SHALL expose shared layer scope and a shared Constrain Path Dragging checkbox that defaults off. Direct Selection SHALL use it to expose a constrained segment drag that keeps neighboring geometry fixed. Edge snapping SHALL move each snapped anchor’s handles by the same delta as the anchor.
+
+#### Scenario: Path Operations menu state [path_operations_menu]
+
+- **WHEN** Path Selection is active without a path and then with an editable two-component Work Path
+- **THEN** its Path Operations menu lists New Layer (checked), Combine Shapes, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, a separator, and Merge Shape Components; selecting an operation updates the checked item, and Merge is disabled without a two-component target and enabled with one
 
 #### Scenario: Edit the shape layer from Path Selection [path_shape_options]
 

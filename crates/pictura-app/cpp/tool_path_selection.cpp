@@ -782,7 +782,7 @@ bool ToolController::alignSelectedPathEdges()
 
 bool ToolController::mergeShapeComponents()
 {
-    if (active_ == ToolId::PathSelection && !transformSessionActive() && !sliceEditingBlocked()) {
+    if (!transformSessionActive() && !sliceEditingBlocked()) {
         if (ToolHandler* handler = registry_.forTool(active_)) {
             return handler->onMergeShapeComponents();
         }

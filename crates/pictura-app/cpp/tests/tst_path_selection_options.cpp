@@ -90,6 +90,7 @@ private slots:
     void openLineHitPrecedence();
     void shapeControls();
     void focusedLayerCommands();
+    void pathOperationsMenu();
     void arrangementAndDisplay();
     void layerEligibility();
     void targetChangeCancelsGestureAndTransform();
@@ -289,6 +290,51 @@ void PathSelectionOptionsTest::focusedLayerCommands()
     window->selectLayerPath(upper);
     QVERIFY(f.view->undo());
     QCOMPARE(anchor(f, 0, 0), original);
+}
+
+void PathSelectionOptionsTest::pathOperationsMenu()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("path_options_menu"));
+    QVERIFY(f.ok());
+    f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->set({});
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    auto* button = window->findChild<QToolButton*>(QStringLiteral("optionsPathOperations"));
+    QVERIFY(button && button->menu());
+    const QList<QAction*> actions = button->menu()->actions();
+    QCOMPARE(actions.size(), 7);
+    const QStringList labels = {QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    for (int i = 0; i < labels.size(); ++i) {
+        QCOMPARE(actions[i]->text(), labels[i]);
+        QVERIFY(actions[i]->isCheckable());
+        QVERIFY(!actions[i]->icon().isNull());
+        QVERIFY(!actions[i]->toolTip().isEmpty());
+    }
+    QVERIFY(actions[5]->isSeparator());
+    QCOMPARE(actions[6]->text(), QStringLiteral("Merge Shape Components"));
+    QCOMPARE(actions[6]->objectName(), QStringLiteral("optionsMergeShapeComponents"));
+    QVERIFY(!actions[6]->icon().isNull());
+    QVERIFY(actions[0]->isChecked());
+    QMetaObject::invokeMethod(button->menu(), "aboutToShow");
+    QVERIFY(!actions[6]->isEnabled());
+    actions[2]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 2);
+    QVERIFY(actions[2]->isChecked());
+    actions[0]->trigger();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().pathOperation, 0);
+    QVERIFY(actions[0]->isChecked());
+
+    rust::Vec<double> paths;
+    rectangle(paths, 5, 5, 30, 30);
+    rectangle(paths, 20, 20, 45, 45);
+    QVERIFY(pictura::path_replace_target_outline(*f.view, {paths.data(), paths.size()}));
+    QMetaObject::invokeMethod(button->menu(), "aboutToShow");
+    QVERIFY(actions[6]->isEnabled());
 }
 
 void PathSelectionOptionsTest::arrangementAndDisplay()

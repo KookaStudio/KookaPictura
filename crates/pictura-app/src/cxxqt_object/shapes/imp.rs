@@ -1,6 +1,7 @@
 use super::*;
 
 mod helpers;
+pub(super) use helpers::shape_replace_active_outline_and_clear_work_path;
 use helpers::{apply_shape_appearance, prepare_shape_patterns};
 
 use super::super::helpers::{paint_timing, rgba_from_argb};

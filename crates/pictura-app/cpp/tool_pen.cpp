@@ -8,6 +8,7 @@
 
 #include "image_view.h"
 #include "paint_options.h"
+#include "path_boolean.h"
 #include "path_mirror.h"
 #include "path_overlay.h"
 #include "tools.h"
@@ -735,6 +736,46 @@ private:
         }
         ShapeSpec spec{};
         setShapeSpecAppearance(spec, appearance);
+        const int operation = appearance.pathOperation;
+        if (operation != 0) {
+            const auto existing = shape_active_outline(view);
+            if (existing.empty()) {
+                if (operation != 1) {
+                    return false;
+                }
+            } else {
+                const auto drawnCoords = path_target_outline(view);
+                if (drawnCoords.empty()) {
+                    return false;
+                }
+                const QPainterPath before = pathFromOutlineCoords(existing);
+                const QPainterPath drawn = pathFromOutlineCoords(drawnCoords);
+                QPainterPath result;
+                switch (operation) {
+                case 1:
+                    result = before.united(drawn);
+                    break;
+                case 2:
+                    result = before.subtracted(drawn);
+                    break;
+                case 3:
+                    result = before.intersected(drawn);
+                    break;
+                case 4:
+                    result = before.subtracted(drawn).united(drawn.subtracted(before));
+                    break;
+                default:
+                    result = before;
+                    break;
+                }
+                const ::rust::Vec<double> coords = encodeOutlinePath(result);
+                if (coords.empty()) {
+                    return false;
+                }
+                return shape_replace_active_outline_and_clear_work_path(
+                    view, {coords.data(), coords.size()});
+            }
+        }
         const QColor fill = appearance.fillColor.isValid() ? appearance.fillColor : ctx.foreground();
         const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
         const QString created = shape_add_work_path_layer(view, spec, fill.rgba(), label);
