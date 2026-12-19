@@ -213,6 +213,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("LayerSmartObjectRelinkToLibrary", "layer.smartObject.relinkToLibrary"),
     ("LayerSmartObjectEmbedLinked", "layer.smartObject.embedLinked"),
     ("LayerSmartObjectEmbedAllLinked", "layer.smartObject.embedAllLinked"),
+    ("LayerSmartObjectsRasterize", "layer.smart.objects.rasterize"),
     ("LayerSmartObjectsStackModeNone", "layer.smart.objects.stack.mode.none"),
     ("LayerSmartObjectsStackModeEntropy", "layer.smart.objects.stack.mode.entropy"),
     ("LayerSmartObjectsStackModeKurtosis", "layer.smart.objects.stack.mode.kurtosis"),

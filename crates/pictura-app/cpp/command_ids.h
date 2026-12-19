@@ -213,6 +213,7 @@ inline constexpr char LayerSmartObjectRelinkToFile[] = "layer.smartObject.relink
 inline constexpr char LayerSmartObjectRelinkToLibrary[] = "layer.smartObject.relinkToLibrary";
 inline constexpr char LayerSmartObjectEmbedLinked[] = "layer.smartObject.embedLinked";
 inline constexpr char LayerSmartObjectEmbedAllLinked[] = "layer.smartObject.embedAllLinked";
+inline constexpr char LayerSmartObjectsRasterize[] = "layer.smart.objects.rasterize";
 inline constexpr char LayerSmartObjectsStackModeNone[] = "layer.smart.objects.stack.mode.none";
 inline constexpr char LayerSmartObjectsStackModeEntropy[] = "layer.smart.objects.stack.mode.entropy";
 inline constexpr char LayerSmartObjectsStackModeKurtosis[] = "layer.smart.objects.stack.mode.kurtosis";
