@@ -152,14 +152,14 @@ pub(super) fn commit_start(
                         }
                         check_job("smart-record")?;
                         check_job("filter-applied")?;
-                        let rect = PsdRect {
-                            top: 0,
-                            left: 0,
-                            right: doc.width as i32,
-                            bottom: doc.height as i32,
-                        };
-                        let rendered = composite::composite(&doc, rect)?;
                         if doc.composite_is_authoritative() {
+                            let rect = PsdRect {
+                                top: 0,
+                                left: 0,
+                                right: doc.width as i32,
+                                bottom: doc.height as i32,
+                            };
+                            let rendered = composite::composite(&doc, rect)?;
                             composite::store(&mut doc, &rendered)?;
                         }
                         check_job("smart-composited")?;

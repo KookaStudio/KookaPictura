@@ -116,8 +116,8 @@ fn advance(rust: &mut PictureViewRust) {
         return;
     }
     let request = preview.latest.clone();
-    let quick_input = if request.quick_target {
-        match quick_mask::preview_input(rust) {
+    let quick_input = if let Some(source) = &request.quick_source {
+        match quick_mask::preview_input(rust, source) {
             Some(input) => Some(input),
             None => {
                 if let Some(preview) = rust.filter_jobs.preview.as_mut() {
@@ -247,6 +247,14 @@ pub(super) fn exact_preview_start_target(
     {
         return false;
     }
+    let quick_source = if quick_target {
+        let Some(source) = quick_mask::preview_source_state(rust) else {
+            return false;
+        };
+        Some(source)
+    } else {
+        None
+    };
     let request = Request {
         source_state: commit_source_state(rust),
         path,
@@ -256,7 +264,7 @@ pub(super) fn exact_preview_start_target(
         scale: scale.to_bits(),
         mask_target,
         smart_steps,
-        quick_target,
+        quick_source,
     };
     match rust.filter_jobs.preview.as_mut() {
         Some(preview) if preview.latest == request => {}
@@ -293,17 +301,17 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
         if preview.delivered {
             return None;
         }
-        let (request, exact) = preview.done.as_mut()?;
+        let (request, exact) = preview.done.as_ref()?;
         if *request != preview.latest
             || exact.source_state != current_state
             || request.target != current_target
         {
             return None;
         }
-        if request.quick_target != current_quick {
+        if request.quick_source.is_some() != current_quick {
             return None;
         }
-        if !request.quick_target
+        if request.quick_source.is_none()
             && (request.mask_target != current_mask.is_some()
                 || (request.mask_target && current_mask.as_deref() != Some(request.path.as_str())))
         {
@@ -313,12 +321,12 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
             request.clone(),
             exact.layer.clone(),
             exact.picture.clone(),
-            exact.quick.take(),
+            exact.quick.clone(),
         );
         preview.delivered = true;
         values
     };
-    let quick_target = request.quick_target;
+    let quick_target = request.quick_source.is_some();
     if let Some(quick) = quick {
         if !quick_mask::install_preview(rust, quick) {
             return None;
@@ -435,12 +443,12 @@ pub(in crate::cxxqt_object) fn filter_exact_preview_stale(view: &PictureView) ->
     let request = &preview.latest;
     if request.source_state != commit_source_state(rust)
         || request.target != rust.layer_target
-        || request.quick_target != rust.session.quick_mask.active
+        || request.quick_source.is_some() != rust.session.quick_mask.active
     {
         return true;
     }
-    if request.quick_target {
-        return false;
+    if let Some(expected) = &request.quick_source {
+        return quick_mask::preview_source_state(rust).as_ref() != Some(expected);
     }
     let active_mask = crate::cxxqt_object::helpers::active_mask_target(rust);
     request.mask_target != active_mask.is_some()
@@ -452,7 +460,7 @@ pub(in crate::cxxqt_object) fn filter_exact_preview_is_quick_mask(view: &Picture
         .filter_jobs
         .preview
         .as_ref()
-        .is_some_and(|preview| preview.latest.quick_target)
+        .is_some_and(|preview| preview.latest.quick_source.is_some())
 }
 
 pub(in crate::cxxqt_object) fn filter_exact_preview_busy(mut view: Pin<&mut PictureView>) -> bool {

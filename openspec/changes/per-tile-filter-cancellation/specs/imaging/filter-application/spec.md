@@ -22,6 +22,14 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** a commit takes over a matching running exact preview
 - **THEN** the preview continues under the commit's cancellation ownership and its result is reused
 
+#### Scenario: A matching Quick Mask preview is reused [filter_cancel_quick_reuse]
+- **WHEN** a Quick Mask commit matches a running or completed exact preview's filter parameters, mask source, selection and history
+- **THEN** the commit reuses the filtered coverage as one history state, and cancellation of a transferred worker restores the pre-preview mask
+
+#### Scenario: A Smart Filter commit stages only retained composites [filter_cancel_smart_retained_composite]
+- **WHEN** a Smart Filter is committed to a layered document whose composite is generated on demand
+- **THEN** the commit installs the filter and history without building a full-canvas composite, and display tiles render from the installed filter
+
 #### Scenario: Successful output is preserved [filter_cancel_parity]
 - **WHEN** filters complete without cancellation
 - **THEN** their output, selection masking, apron and alpha behavior equal the existing results

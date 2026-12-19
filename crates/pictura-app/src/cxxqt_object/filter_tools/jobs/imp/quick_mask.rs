@@ -21,11 +21,85 @@ pub(super) fn source_state(rust: &PictureViewRust) -> QuickState {
         gray: mask.gray,
         color: mask.color,
         opacity: mask.opacity,
-        coverage: mask
-            .coverage
-            .as_ref()
-            .map(|s| (s.width, s.height, s.data.ident())),
+        coverage: None,
     }
+    .with_coverage(mask.coverage.as_ref())
+}
+
+impl QuickState {
+    fn with_coverage(mut self, coverage: Option<&Selection>) -> Self {
+        self.coverage = coverage.map(|s| (s.width, s.height, s.data.ident()));
+        self
+    }
+}
+
+fn preview_baseline(rust: &PictureViewRust) -> Option<&Option<Selection>> {
+    match &rust.session.live {
+        ActiveSession::Idle => Some(&rust.session.quick_mask.coverage),
+        ActiveSession::FilterPreview(preview) => match &**preview {
+            FilterPreviewSession::QuickMask { original } => Some(original),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub(super) fn preview_source_state(rust: &PictureViewRust) -> Option<QuickState> {
+    let baseline = preview_baseline(rust)?;
+    Some(source_state(rust).with_coverage(baseline.as_ref()))
+}
+
+enum CommitSource {
+    Ready(Selection),
+    Pending(PreviewHandle, Arc<JobProgress>),
+    Filter,
+}
+
+fn take_matching_preview(
+    rust: &mut PictureViewRust,
+    filters: &[Filter],
+    state: &QuickState,
+) -> CommitSource {
+    let Some(mut preview) = rust.filter_jobs.preview.take() else {
+        return CommitSource::Filter;
+    };
+    let source_state = commit_source_state(rust);
+    let quick_source = preview_source_state(rust);
+    let matches = |request: &Request| {
+        request.quick_source.is_some()
+            && request.quick_source == quick_source
+            && request.source_state == source_state
+            && request.target == rust.layer_target
+            && request.filters.as_slice() == filters
+    };
+    let ready = preview
+        .done
+        .as_mut()
+        .filter(|(request, exact)| matches(request) && exact.source_state == source_state)
+        .and_then(|(_, exact)| exact.quick.take())
+        .filter(|result| {
+            &result.state == state
+                || result.state.clone().with_coverage(Some(&result.coverage)) == *state
+        });
+    let source = if let Some(result) = ready {
+        CommitSource::Ready(result.coverage)
+    } else if preview
+        .running
+        .as_ref()
+        .is_some_and(|(request, _, token)| matches(request) && !token.cancelled())
+    {
+        let (_, handle, token) = preview.running.take().expect("checked above");
+        CommitSource::Pending(PreviewHandle::new(handle), token)
+    } else {
+        CommitSource::Filter
+    };
+    if let Some((_, handle, token)) = preview.running.take() {
+        rust.filter_jobs.retire_preview(handle, token);
+    }
+    if preview.done.is_some() {
+        retirement::enqueue(move || drop(preview));
+    }
+    source
 }
 
 pub(super) fn commit_start(
@@ -43,13 +117,8 @@ pub(super) fn commit_start(
         rust.filter_error = Some("a filter cannot be applied in the current session".into());
         return false;
     }
-    let baseline = match &rust.session.live {
-        ActiveSession::Idle => rust.session.quick_mask.coverage.clone(),
-        ActiveSession::FilterPreview(preview) => match &**preview {
-            FilterPreviewSession::QuickMask { original } => original.clone(),
-            _ => return false,
-        },
-        _ => return false,
+    let Some(baseline) = preview_baseline(rust).cloned() else {
+        return false;
     };
     let Some(mut doc) = rust.session.doc.snapshot() else {
         return false;
@@ -65,17 +134,24 @@ pub(super) fn commit_start(
     let Some(closed) = start_filter_retirement(rust) else {
         return false;
     };
-    rust.filter_jobs.cancel_preview();
     rust.canvas_proxy = None;
     let state = source_state(rust);
+    let source = take_matching_preview(rust, &filters, &state);
     let source_state = commit_source_state(rust);
     let selected = state.selected;
     let selection = rust.session.selection.clone();
     let target = rust.layer_target.clone();
     let mut history = rust.session.history.clone();
-    let token = rust.filter_jobs.new_token();
-    token.set_stages(filters.len() as u64);
+    let (token, pending) = match &source {
+        CommitSource::Pending(handle, token) => (token.clone(), Some(handle.clone())),
+        _ => {
+            let token = rust.filter_jobs.new_token();
+            token.set_stages(filters.len() as u64);
+            (token, None)
+        }
+    };
     let worker_token = token.clone();
+    let worker_state = state.clone();
     let retiring = rust.filter_jobs.take_retiring_preview();
     let worker_retiring = retiring.clone();
     let gui_worker = rust
@@ -98,24 +174,48 @@ pub(super) fn commit_start(
             let _ = closed.wait(&worker_token);
             pictura_core::job::run(&worker_token, || {
                 guard(AssertUnwindSafe(|| {
+                    let cached = match source {
+                        CommitSource::Ready(coverage) => Some(coverage),
+                        CommitSource::Pending(handle, _) => match handle.take().join() {
+                            Ok(Some(exact)) if exact.source_state == source_state => exact
+                                .quick
+                                .filter(|result| result.state == worker_state)
+                                .map(|result| result.coverage),
+                            Ok(_) => None,
+                            Err(payload) => {
+                                std::mem::forget(payload);
+                                return Err(Error::new(
+                                    ErrorCode::Panic,
+                                    "the Quick Mask preview stopped unexpectedly",
+                                ));
+                            }
+                        },
+                        CommitSource::Filter => None,
+                    };
                     check_job("quick-mask-start")?;
-                    let mut work = crate::cxxqt_object::quick_mask::quick_mask_working_document(
-                        doc.width, doc.height, &baseline, selected, true,
-                    )
-                    .ok_or_else(|| quick_mask_error(&worker_token))?;
-                    let clip = selection.as_ref().map(|s| s.coverage());
-                    let layer = work.layers.first_mut().ok_or_else(|| {
-                        Error::new(ErrorCode::Host, "the Quick Mask has no layer")
-                    })?;
-                    for filter in &filters {
-                        pictura_render::apply_filter(layer, filter, clip.as_ref(), false)
-                            .map_err(commit_error)?;
-                    }
-                    check_job("filter-applied")?;
-                    let result = crate::cxxqt_object::quick_mask::quick_mask_working_selection(
-                        &work, selected,
-                    )
-                    .ok_or_else(|| quick_mask_error(&worker_token))?;
+                    let result = if let Some(coverage) = cached {
+                        check_job("quick-mask-reused-preview")?;
+                        coverage
+                    } else {
+                        let mut work =
+                            crate::cxxqt_object::quick_mask::quick_mask_working_document(
+                                doc.width, doc.height, &baseline, selected, true,
+                            )
+                            .ok_or_else(|| quick_mask_error(&worker_token))?;
+                        let clip = selection.as_ref().map(|s| s.coverage());
+                        let layer = work.layers.first_mut().ok_or_else(|| {
+                            Error::new(ErrorCode::Host, "the Quick Mask has no layer")
+                        })?;
+                        for filter in &filters {
+                            pictura_render::apply_filter(layer, filter, clip.as_ref(), false)
+                                .map_err(commit_error)?;
+                        }
+                        check_job("filter-applied")?;
+                        crate::cxxqt_object::quick_mask::quick_mask_working_selection(
+                            &work, selected,
+                        )
+                        .ok_or_else(|| quick_mask_error(&worker_token))?
+                    };
                     if !changed(&baseline, &result)? {
                         return Err(Error::new(
                             ErrorCode::InvalidArg,
@@ -137,7 +237,9 @@ pub(super) fn commit_start(
             .unwrap_or_else(|_| Err(Error::new(ErrorCode::Cancelled, "the filter was cancelled")))
         });
     let Ok(handle) = handle else {
+        token.cancel();
         rust.filter_jobs.restore_retiring_preview(retiring);
+        rust.filter_jobs.restore_retiring_preview(pending);
         rust.filter_error = Some("could not start the filter worker".into());
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
         return false;
@@ -208,26 +310,19 @@ pub(super) struct PreviewInput {
     pub(super) state: QuickState,
 }
 
+#[derive(Clone)]
 pub(super) struct PreviewResult {
     pub(super) original: Option<Selection>,
     pub(super) coverage: Selection,
     pub(super) state: QuickState,
 }
 
-pub(super) fn preview_input(rust: &PictureViewRust) -> Option<PreviewInput> {
-    if !rust.session.quick_mask.active {
+pub(super) fn preview_input(rust: &PictureViewRust, expected: &QuickState) -> Option<PreviewInput> {
+    if !rust.session.quick_mask.active || preview_source_state(rust).as_ref() != Some(expected) {
         return None;
     }
-    let baseline = match &rust.session.live {
-        ActiveSession::Idle => rust.session.quick_mask.coverage.clone(),
-        ActiveSession::FilterPreview(preview) => match &**preview {
-            FilterPreviewSession::QuickMask { original } => original.clone(),
-            _ => return None,
-        },
-        _ => return None,
-    };
     Some(PreviewInput {
-        baseline,
+        baseline: preview_baseline(rust)?.clone(),
         state: source_state(rust),
     })
 }
@@ -252,6 +347,8 @@ pub(super) fn preview_filter(
     check_job("preview-filtered").ok()?;
     let coverage =
         crate::cxxqt_object::quick_mask::quick_mask_working_selection(&work, input.state.selected)?;
+    // The displayed clone and the cached result must retain the same coverage identity.
+    let _ = coverage.data.ident();
     Some(PreviewResult {
         original: input.baseline,
         coverage,

@@ -238,6 +238,35 @@ fn cancelled_smart_handoff_stops_preview_before_commit_exits() {
 }
 
 #[test]
+fn smart_filter_commit_skips_non_authoritative_composite() {
+    let mut rust = striped();
+    let doc = rust.session.doc.as_mut().unwrap();
+    assert!(pictura_render::convert_to_smart_object(doc, "0"));
+    assert!(!doc.composite_is_authoritative());
+    let before = current_buffer(doc, false);
+    let history = rust.session.history.count();
+    let token = JobProgress::new();
+    let full_allocation = super::test_support::pause_once(&token, "composite-allocate-start");
+    let composited = super::test_support::pause_once(&token, "smart-composited");
+    full_allocation.release();
+    rust.filter_jobs.next_token_for_test = Some(token);
+    assert!(super::smart::commit_start(
+        &mut rust,
+        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()],
+        false,
+        "Smart Filter".into(),
+        None
+    ));
+    assert!(composited.wait());
+    composited.release();
+    assert!(commit_finish(&mut rust).unwrap().is_some());
+    assert!(!full_allocation.did_work());
+    let doc = rust.session.doc.as_ref().unwrap();
+    assert_ne!(current_buffer(doc, false), before);
+    assert_eq!(rust.session.history.count(), history + 1);
+}
+
+#[test]
 fn matching_smart_preview_transfers_worker_and_reuses_record_identity() {
     for pending in [false, true] {
         let mut rust = striped();
@@ -656,6 +685,114 @@ fn quick_mask_preview_uses_existing_pyramid_overlay_at_multiple_levels() {
 }
 
 #[test]
+fn running_quick_mask_preview_transfers_to_commit() {
+    for cancel in [false, true] {
+        let mut rust = striped();
+        rust.session.quick_mask.active = true;
+        rust.session.quick_mask.coverage = Some(Selection::rect(96, 80, 20, 20, 30, 30));
+        let baseline = rust.session.quick_mask.coverage.clone();
+        let selection = rust.session.selection.clone();
+        let history = rust.session.history.count();
+        let token = JobProgress::new();
+        let preview = super::test_support::pause_once(&token, "preview-filtered");
+        let reused = super::test_support::pause_once(&token, "quick-mask-reused-preview");
+        rust.filter_jobs.next_token_for_test = Some(token.clone());
+        assert!(exact_preview_start_target(
+            &mut rust,
+            vec![blur()],
+            whole(),
+            1.0,
+            None,
+            true
+        ));
+        assert!(preview.wait());
+        assert!(super::quick_mask::commit_start(
+            &mut rust,
+            vec![blur()],
+            "Quick Mask Blur".into(),
+            None
+        ));
+        assert!(Arc::ptr_eq(
+            &rust.filter_jobs.commit.as_ref().unwrap().token,
+            &token
+        ));
+        assert!(!token.cancelled());
+        if cancel {
+            token.cancel();
+        }
+        preview.release();
+        if !cancel {
+            assert!(reused.wait());
+            reused.release();
+        }
+        assert!(preview.wait_finished());
+        let result = commit_finish(&mut rust);
+        assert_eq!(rust.session.selection, selection);
+        if cancel {
+            assert!(result.is_err());
+            assert!(!preview.did_work());
+            assert_eq!(rust.session.quick_mask.coverage, baseline);
+            assert_eq!(rust.session.history.count(), history);
+        } else {
+            assert!(result.unwrap().is_some());
+            assert_ne!(rust.session.quick_mask.coverage, baseline);
+            assert_eq!(rust.session.history.count(), history + 1);
+        }
+    }
+}
+
+#[test]
+fn quick_mask_commit_refuses_stale_preview_handoff() {
+    for change in 0..3 {
+        let mut rust = striped();
+        rust.session.quick_mask.active = true;
+        rust.session.quick_mask.coverage = Some(Selection::rect(96, 80, 20, 20, 30, 30));
+        let token = JobProgress::new();
+        let preview = super::test_support::pause_once(&token, "preview-filtered");
+        rust.filter_jobs.next_token_for_test = Some(token.clone());
+        assert!(exact_preview_start_target(
+            &mut rust,
+            vec![blur()],
+            whole(),
+            1.0,
+            None,
+            true
+        ));
+        assert!(preview.wait());
+        match change {
+            0 => rust.session.quick_mask.opacity = 75,
+            1 => rust
+                .session
+                .set_selection(Some(Selection::rect(96, 80, 4, 4, 80, 60))),
+            _ => rust.session.history.capture_live(
+                rust.session.doc.as_mut().unwrap(),
+                &rust.session.selection,
+                &rust.layer_target,
+                "Intervening history",
+            ),
+        }
+        let history = rust.session.history.count();
+        let selection = rust.session.selection.clone();
+        assert!(super::quick_mask::commit_start(
+            &mut rust,
+            vec![blur()],
+            "Quick Mask Blur".into(),
+            None
+        ));
+        assert!(!Arc::ptr_eq(
+            &rust.filter_jobs.commit.as_ref().unwrap().token,
+            &token
+        ));
+        assert!(token.cancelled());
+        preview.release();
+        assert!(commit_finish(&mut rust).unwrap().is_some());
+        assert!(preview.wait_finished());
+        assert_eq!(rust.session.history.count(), history + 1);
+        assert_eq!(rust.session.selection, selection);
+    }
+}
+
+#[test]
 fn quick_mask_preview_stays_visible_through_commit_and_cancel_restores() {
     for cancel in [false, true] {
         let mut rust = striped();
@@ -678,7 +815,7 @@ fn quick_mask_preview_stays_visible_through_commit_and_cancel_restores() {
         let preview = rust.session.quick_mask.coverage.clone();
         assert_ne!(preview, baseline);
         let token = JobProgress::new();
-        let pause = super::test_support::pause_once(&token, "filter-applied");
+        let pause = super::test_support::pause_once(&token, "quick-mask-reused-preview");
         rust.filter_jobs.next_token_for_test = Some(token.clone());
         assert!(super::quick_mask::commit_start(
             &mut rust,
@@ -691,6 +828,7 @@ fn quick_mask_preview_stays_visible_through_commit_and_cancel_restores() {
             rust.session.quick_mask.coverage, preview,
             "commit keeps its preview visible"
         );
+        let history = rust.session.history.count();
         if cancel {
             token.cancel();
         }
@@ -700,9 +838,11 @@ fn quick_mask_preview_stays_visible_through_commit_and_cancel_restores() {
         if cancel {
             assert!(result.is_err());
             assert_eq!(rust.session.quick_mask.coverage, baseline);
+            assert_eq!(rust.session.history.count(), history);
         } else {
             assert!(result.unwrap().is_some());
             assert_eq!(rust.session.quick_mask.coverage, preview);
+            assert_eq!(rust.session.history.count(), history + 1);
         }
         assert!(rust.session.live.kind().is_none());
     }

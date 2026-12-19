@@ -60,7 +60,7 @@ pub(super) struct Request {
     scale: u64,
     mask_target: bool,
     smart_steps: Option<Vec<pictura_codec::FilterStep>>,
-    quick_target: bool,
+    quick_source: Option<quick_mask::QuickState>,
 }
 
 /// A filtered full-resolution layer and its reduced picture.
@@ -324,7 +324,8 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let mut preview = rust.filter_jobs.preview.take();
     let source = if let (ActiveOp::Filters(filters), Some(preview)) = (&op, preview.as_mut()) {
         if preview.done.as_ref().is_some_and(|(request, exact)| {
-            request.path == path
+            request.quick_source.is_none()
+                && request.path == path
                 && request.target == rust.layer_target
                 && request.filters == *filters
                 && request.mask_target == mask_target
@@ -335,6 +336,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
             ))
         } else if preview.running.as_ref().is_some_and(|(request, _, token)| {
             !token.cancelled()
+                && request.quick_source.is_none()
                 && request.path == path
                 && request.target == rust.layer_target
                 && request.filters == *filters
@@ -882,6 +884,12 @@ pub(in crate::cxxqt_object) fn commit_finish(
         })
     {
         job.token.cancel();
+        if !job.handle.is_finished() {
+            let handle = job.handle;
+            retirement::enqueue(move || {
+                let _ = handle.join();
+            });
+        }
         quick_mask::restore_preview_if_unchanged(rust, job.quick_state.as_ref());
         rust.filter_jobs.commit_status = ErrorCode::Cancelled.status();
         return Err(());
