@@ -527,6 +527,45 @@ pub(super) fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QStri
     })
 }
 
+pub(super) fn layer_smart_filter_mask_disabled(view: &PictureView, layer_path: &QString) -> bool {
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| smart_object(doc, &layer_path.to_string()))
+        .is_some_and(|object| object.filter_mask.is_some() && !object.filter_mask_enabled)
+}
+
+pub(super) fn set_layer_smart_filter_mask_enabled(
+    mut view: Pin<&mut PictureView>,
+    layer_path: &QString,
+    enabled: bool,
+) -> bool {
+    let path = layer_path.to_string();
+    let path = base_path(&path);
+    let mut rust = view.as_mut().rust_mut();
+    let Some(doc) = rust.session.doc.as_mut() else {
+        return false;
+    };
+    let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
+        return false;
+    };
+    if layer
+        .smart_object()
+        .is_none_or(|object| object.filter_mask.is_none() || object.filter_mask_enabled == enabled)
+        || pictura_codec::set_filter_mask_enabled(layer, enabled).is_err()
+    {
+        return false;
+    }
+    let region = pictura_render::damage::influence(doc, path);
+    view.as_mut()
+        .edit("Filter Mask Visibility", |_| match region {
+            Some(rect) => Edit::regions(vec![rect], true),
+            None => Edit::Full,
+        });
+    true
+}
+
 pub(super) fn layer_smart_filter_mask_thumbnail(
     view: &PictureView,
     layer_path: &QString,

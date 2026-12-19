@@ -123,6 +123,16 @@ pub mod ffi {
         /// Whether the smart-object layer at `layer_path` carries a filter mask.
         fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QString) -> bool;
 
+        /// Whether the group's filter mask is present and bypassed.
+        fn layer_smart_filter_mask_disabled(view: &PictureView, layer_path: &QString) -> bool;
+
+        /// Enable or disable the filter mask with one history state.
+        fn set_layer_smart_filter_mask_enabled(
+            view: Pin<&mut PictureView>,
+            layer_path: &QString,
+            enabled: bool,
+        ) -> bool;
+
         /// The shared mask thumbnail for a Smart Filters group.
         fn layer_smart_filter_mask_thumbnail(
             view: &PictureView,

@@ -400,14 +400,16 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                             return true;
                         }
                         if (shift) {
-                            // Filter mask enable follows the Smart Filters
-                            // group eye; a bare Shift-click does nothing.
+                            if (set_layer_smart_filter_mask_enabled(
+                                    *view_, base, index.data(MaskDisabledRole).toBool())) {
+                                refresh();
+                            }
                             return true;
                         }
                         selectOwner();
                         const int vector =
                             activeThumbByPath_.value(base, 0) & ActiveThumbVector;
-                        setActiveThumb(base, vector | ActiveThumbMask);
+                        setActiveThumb(base, vector);
                         mask_edit_target_set(*view_, groupPath);
                         if (alt) {
                             const QString soloed = mask_solo_get(*view_);

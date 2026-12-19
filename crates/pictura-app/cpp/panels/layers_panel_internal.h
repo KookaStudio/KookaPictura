@@ -771,6 +771,9 @@ public:
                 painter->setPen(QPen(Qt::black, 1));
                 painter->setBrush(Qt::NoBrush);
                 painter->drawRect(thumbnail.adjusted(0, 0, -1, -1));
+                if (index.data(MaskDisabledRole).toBool()) {
+                    paintDisabledCross(painter, thumbnail, qMin(thumbnail.width(), thumbnail.height()));
+                }
                 if (index.data(ActiveThumbRole).toInt() & ActiveThumbMask)
                     paintBrackets(painter, thumbnail.adjusted(-1, -1, 1, 1));
             }

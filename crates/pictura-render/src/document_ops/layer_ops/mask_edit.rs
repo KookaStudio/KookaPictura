@@ -55,21 +55,16 @@ fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Pla
     } else {
         0
     };
-    let mut out = super::mask_domain::allocate(n, outside)?;
+    let (width, height) = super::mask_domain::dimensions(rect)?;
+    let mut out = Plane::filled(width, height, 1, outside);
     if let Some(hit) = mask.rect.intersect(rect) {
-        let width = rect.width() as usize;
-        let x0 = (hit.left - rect.left) as usize;
-        let x1 = (hit.right - rect.left) as usize;
-        let sx0 = (hit.left - mask.rect.left) as usize;
-        let sx1 = (hit.right - mask.rect.left) as usize;
-        let flat = out.as_mut_slice();
+        let dst = (hit.left - rect.left) as usize..(hit.right - rect.left) as usize;
+        let src = (hit.left - mask.rect.left) as usize..(hit.right - mask.rect.left) as usize;
         for y in hit.top..hit.bottom {
             let sy = (y - mask.rect.top) as usize;
-            let source_row = mask.data.row_span(sy, sx0..sx1, mw)?;
-            let dst_row = (y - rect.top) as usize;
-            let at = dst_row * width + x0;
-            flat.get_mut(at..at + (x1 - x0))?
-                .copy_from_slice(source_row.as_ref());
+            let source_row = mask.data.row_span(sy, src.clone(), mw)?;
+            let dy = (y - rect.top) as usize;
+            out.write_rect_from(dst.clone(), dy..dy + 1, width, source_row.as_ref());
         }
     }
     Some(out)
@@ -199,63 +194,50 @@ fn write_filter_mask_back(
     source: &Plane<u8>,
     region: PsdRect,
 ) -> bool {
-    let present = resolve_path(doc, base)
+    let Some(mask) = resolve_path(doc, base)
         .and_then(|layer| layer.smart_object())
-        .is_some_and(|object| object.filter_mask.is_some());
-    if !present {
+        .and_then(|object| object.filter_mask.as_ref())
+    else {
         return false;
+    };
+    let rect = if mask.data.is_empty() {
+        region
+    } else {
+        region.union(mask.rect)
+    };
+    let Some((width, height)) = super::mask_domain::dimensions(rect) else {
+        return false;
+    };
+    let Some(mut data) = filter_mask_coverage(doc, base, rect) else {
+        return false;
+    };
+    if !data.tile(width, height) {
+        return false;
+    }
+    let source_width = canvas.width() as usize;
+    let source_x = (region.left - canvas.left) as usize..(region.right - canvas.left) as usize;
+    let target_x = (region.left - rect.left) as usize..(region.right - rect.left) as usize;
+    for y in region.top..region.bottom {
+        let Some(row) = source.row_span((y - canvas.top) as usize, source_x.clone(), source_width)
+        else {
+            return false;
+        };
+        let row_index = (y - rect.top) as usize;
+        data.write_rect_from(
+            target_x.clone(),
+            row_index..row_index + 1,
+            width,
+            row.as_ref(),
+        );
     }
     let Some(layer) = resolve_path_mut(doc, base) else {
         return false;
     };
-    let (w, h) = (canvas.width() as usize, canvas.height() as usize);
-    let n = w * h;
     pictura_codec::edit_layer(layer, |parts| {
-        let Some(object) = parts.smart_object.as_mut() else {
-            return false;
-        };
-        let canvas_mask = object.filter_mask.as_ref().is_some_and(|mask| {
-            super::mask_domain::pixels(mask.rect) == Some(mask.data.len())
-                && mask.rect == canvas
-                && mask.data.len() == n
-        });
-        if !canvas_mask {
-            let Some(_held) = super::mask_domain::reserve(n.saturating_mul(2)) else {
-                return false;
-            };
-            let Some(mut data) = super::mask_domain::allocate(n, 0) else {
-                return false;
-            };
-            {
-                let flat = data.as_mut_slice();
-                for y in (canvas.top..canvas.bottom).map(|y| (y - canvas.top) as usize) {
-                    let Some(row) = source.row_span(y, 0..w, w) else {
-                        return false;
-                    };
-                    let at = y * w;
-                    flat[at..at + w].copy_from_slice(row.as_ref());
-                }
-            }
-            object.filter_mask = Some(pictura_core::FilterMask { rect: canvas, data });
-            return true;
-        }
-        let Some(mask) = object.filter_mask.as_mut() else {
-            return false;
-        };
-        if !mask.data.tile(w, h) {
-            return false;
-        }
-        let xs = (region.left - canvas.left) as usize..(region.right - canvas.left) as usize;
-        for y in region.top..region.bottom {
-            let sy = (y - canvas.top) as usize;
-            let Some(row) = source.row_span(sy, xs.clone(), w) else {
-                return false;
-            };
-            mask.data
-                .write_rect_from(xs.clone(), sy..sy + 1, w, row.as_ref());
-        }
-        true
-    })
+        let object = parts.smart_object.as_mut().expect("checked Smart Object");
+        object.filter_mask = Some(pictura_core::FilterMask { rect, data });
+    });
+    true
 }
 
 /// Move document-sized selection coverage within a raster mask. Destinations
@@ -441,12 +423,12 @@ mod tests {
             .filter_mask
             .as_ref()
             .unwrap();
-        assert_eq!(mask.rect.width(), 4);
-        assert_eq!(mask.rect.height(), 4);
-        assert_eq!(mask.data.to_vec()[5], 0);
+        assert_eq!(mask.rect.width(), 2);
+        assert_eq!(mask.rect.height(), 2);
+        assert_eq!(mask.data.to_vec()[3], 0);
         assert_eq!(mask.data.to_vec()[0], 255);
         assert_eq!(
-            mask_coverage_layer(&doc, "0/@sf").unwrap().data.unwrap()[5],
+            mask_coverage_layer(&doc, "0/@sf").unwrap().data.unwrap()[3],
             0
         );
         assert!(
@@ -454,7 +436,6 @@ mod tests {
             "not a layer mask target"
         );
 
-        // Once canvas-sized, a region write leaves samples outside it alone.
         let mut edited = mask_document_coverage(&doc, "0/@sf").unwrap().document;
         let channel = edited.layers[0]
             .channels_mut()
@@ -470,11 +451,60 @@ mod tests {
             .filter_mask
             .as_ref()
             .unwrap();
-        assert_eq!(mask.data.to_vec()[5], 0);
+        assert_eq!(mask.data.to_vec()[3], 0);
         assert_eq!(
             mask.data.to_vec()[0],
             255,
             "outside the region is unchanged"
+        );
+    }
+
+    #[test]
+    fn filter_mask_patch_preserves_retained_samples() {
+        let mut doc = filter_masked_doc();
+        let original_rect = PsdRect {
+            top: 1,
+            left: -1,
+            bottom: 3,
+            right: 2,
+        };
+        pictura_codec::edit_layer(resolve_path_mut(&mut doc, "0").unwrap(), |parts| {
+            let object = parts.smart_object.as_mut().unwrap();
+            object.filter_mask = Some(pictura_core::FilterMask {
+                rect: original_rect,
+                data: vec![111, 121, 131, 141, 151, 161].into(),
+            });
+        });
+
+        let mut edited = mask_document_coverage(&doc, "0/@sf").unwrap().document;
+        edited.layers[0].channels_mut()[0].data = vec![37; 16].into();
+        let dirty = PsdRect {
+            top: 2,
+            left: 1,
+            bottom: 3,
+            right: 2,
+        };
+
+        assert!(write_mask_back(&mut doc, "0/@sf", &edited, Some(dirty)));
+        let object = resolve_path(&doc, "0").unwrap().smart_object().unwrap();
+        let mask = object.filter_mask.as_ref().unwrap();
+        assert_eq!(mask.rect, original_rect);
+        assert_eq!(mask.data.to_vec(), vec![111, 121, 131, 141, 151, 37]);
+
+        let outside = PsdRect {
+            top: 0,
+            left: 3,
+            bottom: 1,
+            right: 4,
+        };
+        assert!(write_mask_back(&mut doc, "0/@sf", &edited, Some(outside)));
+        let object = resolve_path(&doc, "0").unwrap().smart_object().unwrap();
+        assert!(object.filter_mask_extend_with_white);
+        let mask = object.filter_mask.as_ref().unwrap();
+        assert_eq!(mask.rect, original_rect.union(outside));
+        assert_eq!(
+            mask.data.to_vec(),
+            vec![255, 255, 255, 255, 37, 111, 121, 131, 255, 255, 141, 151, 37, 255, 255]
         );
     }
 

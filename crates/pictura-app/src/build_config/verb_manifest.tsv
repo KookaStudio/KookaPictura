@@ -796,6 +796,7 @@ free	layer_smart_filter_blend_mode	layer_smart_filter_blend_mode	api/layers_brid
 free	layer_smart_filter_count	layer_smart_filter_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_edit_kind	layer_smart_filter_edit_kind	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_kinds	layer_smart_filter_kinds	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
+free	layer_smart_filter_mask_disabled	layer_smart_filter_mask_disabled	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_mask_thumbnail	layer_smart_filter_mask_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_name	layer_smart_filter_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_opacity	layer_smart_filter_opacity	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
@@ -968,6 +969,7 @@ free	selected_layer_paths	selected_layer_paths	api/layers_bridge.h	pictura_app/s
 free	set_layer_fill_color	set_layer_fill_color	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	set_layer_fill_gradient	set_layer_fill_gradient	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	set_layer_fill_pattern	set_layer_fill_pattern	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
+free	set_layer_smart_filter_mask_enabled	set_layer_smart_filter_mask_enabled	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	set_layer_smart_filter_visible	set_layer_smart_filter_visible	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	set_layer_smart_filters_enabled	set_layer_smart_filters_enabled	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	set_layer_target	set_layer_target	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h

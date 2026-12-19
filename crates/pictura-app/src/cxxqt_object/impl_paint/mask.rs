@@ -293,6 +293,34 @@ fn mask_backend(
     (gpu, placer, preview)
 }
 
+pub(super) fn write_mask_sample(rust: &mut PictureViewRust, dirty: PsdRect) -> bool {
+    let (Some(doc), Some(ctx)) = (rust.session.doc.as_mut(), rust.session.live.mask_stroke())
+    else {
+        return false;
+    };
+    let Some(base) = ctx.path.strip_suffix("/@sf") else {
+        return pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty));
+    };
+    // Share the brush's tiles for display. Commit patches the original retained
+    // mask, so an imported mask's samples off canvas survive the stroke.
+    let Some(channel) = ctx.document.layers[0].channels().iter().find(|c| c.id == 0) else {
+        return false;
+    };
+    let Some(layer) = pictura_render::resolve_path_mut(doc, base) else {
+        return false;
+    };
+    pictura_codec::edit_layer(layer, |parts| {
+        let Some(object) = parts.smart_object.as_mut() else {
+            return false;
+        };
+        object.filter_mask = Some(pictura_core::FilterMask {
+            rect: ctx.rect,
+            data: channel.data.clone(),
+        });
+        true
+    })
+}
+
 impl qobject::PictureView {
     /// One dab of a mask stroke: sample the mask-local point on the mask
     /// document, copy the changed region back into the real mask, and present
@@ -325,17 +353,7 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
-        let written = {
-            let mut rust = self.as_mut().rust_mut();
-            let rust = &mut *rust;
-            let (Some(doc), Some(ctx)) =
-                (rust.session.doc.as_mut(), rust.session.live.mask_stroke())
-            else {
-                return false;
-            };
-            pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty))
-        };
-        if !written {
+        if !write_mask_sample(&mut self.as_mut().rust_mut(), dirty) {
             self.as_mut().cancel_paint();
             return false;
         }
@@ -370,17 +388,7 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
-        let written = {
-            let mut rust = self.as_mut().rust_mut();
-            let rust = &mut *rust;
-            let (Some(doc), Some(ctx)) =
-                (rust.session.doc.as_mut(), rust.session.live.mask_stroke())
-            else {
-                return false;
-            };
-            pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty))
-        };
-        if !written {
+        if !write_mask_sample(&mut self.as_mut().rust_mut(), dirty) {
             self.as_mut().cancel_paint();
             return false;
         }
@@ -392,8 +400,8 @@ impl qobject::PictureView {
         true
     }
 
-    /// Commit a mask stroke. The dabs of an exact or GPU stroke already wrote
-    /// the mask. A previewed stroke never fed the exact stroke, so its log is
+    /// Commit a mask stroke. Exact and GPU dabs already published coverage.
+    /// A previewed stroke never fed the exact stroke, so its log is
     /// replayed on the mask document and written back once, and the preview's
     /// level goes back to its stroke-start snapshot first: the preview can paint
     /// level pixels the exact stroke never touches (a dab crossing the mask's
@@ -409,6 +417,7 @@ impl qobject::PictureView {
             stroke_tiles: mut tiles,
             paint_pad,
         } = finish;
+        let replayed = preview.is_some();
         if let Some(preview) = preview {
             let t = Instant::now();
             let mut rust = self.as_mut().rust_mut();
@@ -438,18 +447,31 @@ impl qobject::PictureView {
                     tiles.mark(to_document(rect, ctx.rect).grow(paint_pad));
                 }
             }
-            if let (Some(dirty), Some(doc)) = (ctx.stroke.dirty(), rust.session.doc.as_mut()) {
-                if !pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty)) {
-                    if let Some(original) = ctx.baseline.take() {
-                        let base = crate::cxxqt_object::helpers::mask_target_base(&ctx.path);
-                        if let Some(layer) = pictura_render::resolve_path_mut(doc, base) {
-                            *layer = original;
-                        }
-                    }
-                    return false;
-                }
-            }
             paint_timing::record("commit_replay_mask_stroke", t.elapsed());
+        }
+        let filter_mask = ctx.path.strip_suffix("/@sf");
+        if let Some(dirty) = ctx
+            .stroke
+            .dirty()
+            .filter(|_| replayed || filter_mask.is_some())
+        {
+            let written = (|| {
+                let mut rust = self.as_mut().rust_mut();
+                let doc = rust.session.doc.as_mut()?;
+                if let Some(base) = filter_mask {
+                    // The exact stroke displayed its working plane, while the
+                    // reduced-resolution preview left the stored layer alone.
+                    let layer = pictura_render::resolve_path_mut(doc, base)?;
+                    *layer = ctx.baseline.take()?;
+                }
+                pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty))
+                    .then_some(())
+            })();
+            if written.is_none() {
+                self.as_mut()
+                    .refresh_region(to_document(dirty, ctx.rect).grow(paint_pad));
+                return false;
+            }
         }
         match ctx.stroke.finish() {
             None => {
@@ -472,6 +494,63 @@ mod tests {
     use super::{mask_preview_blend, snapshot_region, MaskPreview, PreviewStroke};
     use pictura_core::PsdRect;
     use pictura_paint::{PaintMode, Rgba, StrokeConfig};
+
+    #[test]
+    fn filter_mask_stroke_shares_working_coverage() {
+        let mut rust = super::PictureViewRust::default();
+        let mut doc = pictura_core::Document::new(
+            32,
+            32,
+            pictura_core::ColorMode::Grayscale,
+            pictura_core::BitDepth::Eight,
+        );
+        let mut object = pictura_core::SmartObject::default();
+        object.filter_mask = Some(pictura_core::FilterMask {
+            rect: PIXEL,
+            data: vec![255].into(),
+        });
+        let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            smart_object: Some(object),
+            ..Default::default()
+        });
+        let original = layer.smart_object().unwrap().filter_mask.clone();
+        doc.layers = pictura_core::LayerStack::from_layers(vec![layer]);
+        rust.session.doc.set(Some(doc));
+        let history = rust.session.history.count();
+        let mut brush = black(PaintMode::Normal);
+        brush.diameter = 4;
+        assert!(rust.begin_mask_paint("0/@sf", brush, "Brush"));
+
+        for x in [8.0, 24.0] {
+            let ctx = rust.session.live.mask_stroke_mut().unwrap();
+            assert!(ctx.stroke.sample(
+                &mut ctx.document,
+                pictura_paint::StrokeSample {
+                    x,
+                    y: 16.0,
+                    pressure: 1.0
+                },
+            ));
+            let dirty = ctx.stroke.take_dirty().unwrap();
+            assert!(super::write_mask_sample(&mut rust, dirty));
+            let ctx = rust.session.live.mask_stroke().unwrap();
+            let working = &ctx.document.layers[0].channels()[0].data;
+            let doc = rust.session.doc.as_ref().unwrap();
+            let displayed = doc.layers[0]
+                .smart_object()
+                .unwrap()
+                .filter_mask
+                .as_ref()
+                .unwrap();
+            assert!(displayed.data.shares(working));
+            assert_eq!(displayed.rect, ctx.rect);
+        }
+
+        assert!(rust.cancel_stroke().is_some());
+        let doc = rust.session.doc.as_ref().unwrap();
+        assert_eq!(doc.layers[0].smart_object().unwrap().filter_mask, original);
+        assert_eq!(rust.session.history.count(), history);
+    }
 
     const PIXEL: PsdRect = PsdRect {
         top: 0,

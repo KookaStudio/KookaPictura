@@ -183,8 +183,8 @@ impl FilterProxy {
         render_staged_with_source(doc, path, &source, unfiltered_prefix)
     }
 
-    /// Filter a reduced copy of an already-rendered, unmasked Smart Filter
-    /// chain. A cold cache is a refusal; this path never builds the full chain.
+    /// Filter a reduced copy of an already-rendered Smart Filter chain whose
+    /// mask allows full coverage. A cold cache is a refusal.
     pub fn render_cached_smart(
         doc: &Document,
         path: &str,
@@ -201,10 +201,7 @@ impl FilterProxy {
         let object = layer.smart_object()?;
         if !object.smart_filters_enabled
             || object.stack_mode.is_some()
-            || object
-                .filter_mask
-                .as_ref()
-                .is_some_and(|_| object.filter_mask_enabled)
+            || crate::smart_filter::filter_mask_limits_coverage(object)
             || object
                 .smart_filters
                 .iter()

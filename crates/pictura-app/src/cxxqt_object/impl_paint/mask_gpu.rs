@@ -112,17 +112,7 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
-        let written = {
-            let mut rust = self.as_mut().rust_mut();
-            let rust = &mut *rust;
-            let (Some(doc), Some(ctx)) =
-                (rust.session.doc.as_mut(), rust.session.live.mask_stroke())
-            else {
-                return false;
-            };
-            pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty))
-        };
-        if !written {
+        if !super::mask::write_mask_sample(&mut self.as_mut().rust_mut(), dirty) {
             self.as_mut().cancel_paint();
             return false;
         }

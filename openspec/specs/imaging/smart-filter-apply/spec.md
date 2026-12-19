@@ -70,8 +70,7 @@ The Smart Filter mask SHALL be editable through its synthetic mask-edit target
 `pictura_render::mask_document_coverage` SHALL produce the document-sized
 grayscale coverage (treating a stored mask smaller than the canvas through its
 rect and `filterMaskExtendWithWhite` value) and `write_mask_back` SHALL patch
-edits back into the Smart Object's `filter_mask`, expanding a smaller mask to
-the canvas on its first edit. Brush, eraser, fills, filters, and adjustments
+only the edited region into the Smart Object's `filter_mask`, expanding storage only as needed and preserving all other samples and the exterior coverage. Brush, eraser, fills, filters, and adjustments
 routed to that target SHALL alter the filter mask's coverage rather than the
 layer's pixels, SHALL update the canvas composite through the existing Smart
 Filter render path, SHALL record one undoable history state per edit, and SHALL
@@ -99,6 +98,11 @@ preserve the edited coverage in PSD and PSB.
 - **WHEN** the filter mask is painted, undone, redone, saved, and reopened
 - **THEN** undo restores the prior composite and coverage, redo restores the
   painted result, and the reopened PSD and PSB carry the same mask coverage
+
+#### Scenario: An imported mask extends outside the canvas [sfa_retained_mask_samples]
+
+- **WHEN** a region edit is written to a Smart Filter mask whose stored bounds extend beyond the canvas
+- **THEN** the requested samples change and all other stored samples and the default exterior coverage remain intact. Bounds expand only when the edit extends beyond them
 
 ### Requirement: Applying a Smart Filter deselects
 
@@ -275,3 +279,17 @@ re-edit. Camera Raw and Lens Correction keep their own re-edit.
   OKs the dialog
 - **THEN** the notice and the prefilled dialog appear, the choice persists, and
   the chain keeps both filters in order
+
+### Requirement: Smart Filter mask stroke presents dirty regions
+
+An exact Smart Filter mask stroke SHALL share its brush coverage tiles for live presentation and retain the original mask storage until commit. Region compositing SHALL limit Smart Filter mask preparation to the requested area and reuse a warm filter-chain result when only coverage changes.
+
+#### Scenario: An exact mask stroke is painted and cancelled [sfa_live_stroke_shares_coverage]
+
+- **WHEN** an exact stroke paints a Smart Filter mask in successive regions and is cancelled
+- **THEN** the live mask shares the stroke coverage tiles and cancellation restores the original mask and canvas without a history entry
+
+#### Scenario: A region is redrawn after filter mask changes [sfa_region_mask_mix]
+
+- **WHEN** a region is redrawn after edits to the Smart Filter mask
+- **THEN** only intersecting source pixels are prepared for the region and its output matches the corresponding portion of a full render

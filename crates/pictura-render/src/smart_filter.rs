@@ -496,7 +496,7 @@ pub(crate) fn composite_smart_filtered_source(
     layer: &Layer,
     doc: &Document,
     cached: &crate::layer_source::CachedBuffer,
-    filter_base: Option<&pictura_core::PixelBuffer>,
+    source: Option<&PixelBuffer>,
     ctx: &crate::composite_blend::BlendCtx<'_>,
     over: Option<&crate::composite_blend::BlendOverride>,
 ) -> bool {
@@ -509,10 +509,14 @@ pub(crate) fn composite_smart_filtered_source(
         bottom: layer.rect.bottom.min(canvas.y1()),
         right: layer.rect.right.min(canvas.x1()),
     };
-    if region.width() <= 0 || region.height() <= 0 {
+    let Some(region) = region.intersect(cached.rect) else {
         return false;
-    }
-    let base = filter_base;
+    };
+    let base = source
+        .filter(|_| filter_mask_limits_coverage(so))
+        .and_then(|source| crate::smart_source::scale_smart_source(source, layer.rect, region));
+    let region_width = region.width() as usize;
+    let region_pixels = region_width * region.height() as usize;
 
     let full = &cached.buffer;
     let fw = full.width as usize;
@@ -530,8 +534,9 @@ pub(crate) fn composite_smart_filtered_source(
             if let Some(base) = base.as_ref() {
                 let m = mask_value(so, x, y);
                 if m < 1.0 {
+                    let bi = (y - region.top) as usize * region_width + (x - region.left) as usize;
                     for (k, value) in c.iter_mut().enumerate() {
-                        let b = f32::from(base.data[k * plane + i]);
+                        let b = f32::from(base.data[k * region_pixels + bi]);
                         let f = f32::from(full.data[k * plane + i]);
                         *value = (b + (f - b) * m).round().clamp(0.0, 255.0) as u8;
                     }
