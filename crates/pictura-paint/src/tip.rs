@@ -25,7 +25,8 @@ pub struct TipParams {
 }
 
 impl TipParams {
-    pub(crate) fn new(cfg: &StrokeConfig) -> Self {
+    /// Precompute this tip's geometry and falloff for repeated coverage queries.
+    pub fn new(cfg: &StrokeConfig) -> Self {
         let theta = -(cfg.angle_deg as f32).to_radians();
         let (sin, cos) = theta.sin_cos();
         let radius = cfg.diameter as f32 * 0.5;

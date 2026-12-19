@@ -19,8 +19,10 @@
 #include <QtGui/QKeyEvent>
 #include <QtGui/private/qkeymapper_p.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace pictura {
 
@@ -43,29 +45,13 @@ public:
             return true;
         }
         if (mods.testFlag(Qt::AltModifier)) {
-            const int size = std::max(1, paint_->size());
-            const QImage load = sample_mixer_load(*v, qRound(imagePos.x()),
-                                                  qRound(imagePos.y()), size)
-                                    .convertToFormat(QImage::Format_ARGB32);
-            quint64 alpha = 0, red = 0, green = 0, blue = 0;
-            for (int y = 0; y < load.height(); ++y) {
-                for (int x = 0; x < load.width(); ++x) {
-                    const QColor c = load.pixelColor(x, y);
-                    alpha += c.alpha();
-                    red += c.red() * c.alpha();
-                    green += c.green() * c.alpha();
-                    blue += c.blue() * c.alpha();
-                }
-            }
-            if (alpha != 0) {
-                MixerOptions options = mixer_->get();
-                options.reservoir = QColor(int(red / alpha), int(green / alpha), int(blue / alpha),
-                                           int(alpha / (quint64(size) * size)));
-                // ponytail: the carried pigment is a 64-pixel approximation;
-                // bound repeated wet-dab work for large brush tips.
-                options.sampledLoad = options.solidLoad ? QImage()
-                    : load.scaled(std::min(size, 64), std::min(size, 64),
-                                  Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            MixerOptions options = mixer_->get();
+            std::uint32_t reservoir = 0;
+            QImage load = sample_mixer_load(*v, qRound(imagePos.x()), qRound(imagePos.y()),
+                                            paintTip(*paint_), options.solidLoad, reservoir);
+            if (reservoir != 0) {
+                options.reservoir = QColor::fromRgba(reservoir);
+                options.sampledLoad = std::move(load);
                 mixer_->set(options);
             }
             return true;

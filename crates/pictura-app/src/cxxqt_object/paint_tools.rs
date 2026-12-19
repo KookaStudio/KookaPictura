@@ -268,7 +268,16 @@ pub mod ffi {
         /// the brush into the next stroke.
         fn mixer_reservoir(view: &PictureView) -> u32;
         fn mixer_sampled_load(view: &PictureView) -> QImage;
-        fn sample_mixer_load(view: Pin<&mut PictureView>, x: i32, y: i32, size: i32) -> QImage;
+        /// Return the varying load, or a null image in solid mode. Write the
+        /// representative color only when the tip covers visible paint.
+        fn sample_mixer_load(
+            view: Pin<&mut PictureView>,
+            x: i32,
+            y: i32,
+            tip: &PaintTip,
+            solid: bool,
+            reservoir: &mut u32,
+        ) -> QImage;
 
         /// Begin a Clone Stamp stroke painting what lies at `(offset_x,
         /// offset_y)` from each pixel, snapshotted now, through the Clone

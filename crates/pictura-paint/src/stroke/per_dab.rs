@@ -1,4 +1,5 @@
 use super::*;
+use crate::dynamics::Control;
 
 impl Stroke {
     pub(super) fn apply_per_dab(
@@ -52,7 +53,23 @@ impl Stroke {
                 }
                 DabEngine::Mixer(mixer) => {
                     mixer.canvas_origin = (self.rect.left, self.rect.top);
-                    mixer.dab_tangent(&mut per.pixels, &cfg, x, y, tangent)
+                    let mut mixer_cfg = cfg;
+                    let dynamics = cfg.dynamics;
+                    if matches!(
+                        dynamics.shape.size_control,
+                        Control::PenPressure | Control::StylusWheel
+                    ) {
+                        let size = dynamics.size_factor(
+                            0,
+                            dynamics.effective_input(self.last_input),
+                            self.dab_index,
+                            tangent,
+                            self.initial_tangent,
+                            &mut self.rng,
+                        );
+                        mixer_cfg.diameter = ((cfg.diameter as f32 * size).round() as u32).max(1);
+                    }
+                    mixer.dab_tangent(&mut per.pixels, &mixer_cfg, x, y, tangent)
                 }
                 DabEngine::ArtHistory(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::BackgroundErase(eraser) => {

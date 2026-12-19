@@ -39,6 +39,8 @@ private slots:
     void sampledVarying();
     void loadControls();
     void loadEdges();
+    void loadUsesTipCoverage();
+    void largeLoadRemainsCompact();
     void loadCarry();
     void sampleAllLayers();
     void numericShortcuts();
@@ -204,6 +206,48 @@ void MixerBrushTest::loadControls()
     QCOMPARE(mixer->get().reservoir.alpha(), 0);
 }
 
+void MixerBrushTest::loadUsesTipCoverage()
+{
+    QImage seed(40, 40, QImage::Format_ARGB32);
+    seed.fill(Qt::transparent);
+    QPainter painter(&seed);
+    painter.fillRect(6, 6, 8, 2, Qt::red);
+    painter.fillRect(26, 6, 8, 2, Qt::red);
+    painter.fillRect(26, 9, 8, 2, Qt::blue);
+    painter.end();
+    paint_fixture::Fixture f(*window_, seed, QStringLiteral("mixer_tip_coverage"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::MixerBrush);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush);
+    paint->setSize(12);
+    paint->setRoundness(20);
+    f.tools->setForeground(Qt::green);
+    auto* mixer = f.tools->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush);
+    auto* solid = solidAction(*window_);
+    QVERIFY(mixer && solid);
+    solid->setChecked(true);
+
+    clickAt(f.canvas, QPointF(10, 10), Qt::AltModifier);
+    QCOMPARE(mixer->get().reservoir, QColor(Qt::green));
+    clickAt(f.canvas, QPointF(30, 10), Qt::AltModifier);
+    const QColor sampled = mixer->get().reservoir;
+    QCOMPARE(sampled.red(), 0);
+    QCOMPARE(sampled.blue(), 255);
+    QVERIFY(sampled.alpha() > 0);
+}
+
+void MixerBrushTest::largeLoadRemainsCompact()
+{
+    auto* paint = tools_->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush);
+    auto* mixer = tools_->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush);
+    paint->setSize(160);
+
+    clickAt(canvas_, QPointF(20, 20), Qt::AltModifier);
+    const auto load = mixer->get().sampledLoad;
+    QCOMPARE(load.size(), QSize(64, 64));
+    QCOMPARE(load.pixelColor(32, 32), QColor(Qt::white));
+}
+
 void MixerBrushTest::loadCarry()
 {
     paint_fixture::Fixture f(*window_, twoColourSeed(), QStringLiteral("mixer_carry"));
@@ -240,7 +284,7 @@ void MixerBrushTest::loadEdges()
     clickAt(f.canvas, QPointF(0, 0), Qt::AltModifier);
     const QColor edge = mixer->get().reservoir;
     QVERIFY(edge.red() > 200 && edge.green() < 30 && edge.blue() < 30);
-    QCOMPARE(edge.alpha(), 22); // 25 half-opaque pixels in the 12 x 12 sample.
+    QVERIFY(edge.alpha() > 22 && edge.alpha() <= 32); // A quarter tip over half-opaque color.
     options = mixer->get();
     options.sampleAllLayers = true;
     mixer->set(options);

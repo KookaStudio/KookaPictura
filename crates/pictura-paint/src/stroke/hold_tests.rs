@@ -193,6 +193,43 @@ fn pressure_size_scales_the_dab_footprint() {
 }
 
 #[test]
+fn mixer_dab_size_uses_device_control() {
+    use crate::dynamics::{Control, DynamicsInput};
+    use crate::mixer::MixerOptions;
+
+    for control in [Control::PenPressure, Control::StylusWheel] {
+        let mut cfg = black_cfg(100, 100);
+        cfg.dynamics.shape.enabled = true;
+        cfg.dynamics.shape.size_control = control;
+        cfg.dynamics.shape.min_diameter = 25;
+        for value in [0.0, 1.0] {
+            let input = match control {
+                Control::PenPressure => DynamicsInput::from_pressure(value),
+                _ => DynamicsInput {
+                    wheel: value,
+                    ..DynamicsInput::default()
+                },
+            };
+            let mut doc = white_doc();
+            let mut stroke =
+                Stroke::begin_mixer(&doc, "0", cfg, MixerOptions::default(), cfg.color, None)
+                    .expect("begin");
+            assert!(stroke.sample_with(
+                &mut doc,
+                StrokeSample {
+                    pressure: input.pressure,
+                    ..press()
+                },
+                input,
+            ));
+            assert_eq!(centre_red(&doc), 0);
+            let edge = if value == 0.0 { WHITE } else { 0 };
+            assert_eq!(pixel_red(&doc, 40, 32), edge, "{control:?}");
+        }
+    }
+}
+
+#[test]
 fn pressure_opacity_lightens_the_dab() {
     let cfg = StrokeConfig {
         pressure_opacity: true,
