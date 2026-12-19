@@ -26,3 +26,6 @@ The HDR preview SHALL use a full-screen dialog with the image on the left, contr
   preset with three tone points and `toneCorner: true` is loaded
 - **THEN** the first restores each point's flag and the second marks every
   interior point a corner
+- **AND** saving a preset SHALL write the per-point `toneCorners` flags and
+  also the whole-curve `toneCorner` flag, true when any point is a corner, so
+  an older build still opens it

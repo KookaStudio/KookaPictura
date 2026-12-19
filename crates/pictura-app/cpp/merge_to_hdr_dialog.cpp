@@ -451,6 +451,10 @@ void MergePreview::exchange(bool saving, bool curve)
                 corners.append(corner);
             }
             data.insert(QStringLiteral("toneCorners"), corners);
+            // Older builds read only the whole-curve flag and refuse a preset
+            // without it; a curve with any corner opens there as all corners.
+            const auto flags = curve_->corners();
+            data.insert(QStringLiteral("toneCorner"), std::any_of(flags.begin(), flags.end(), [](bool c) { return c; }));
         }
         QSaveFile file(path);
         const QByteArray encoded = QJsonDocument(data).toJson();

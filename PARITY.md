@@ -273,7 +273,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 | P-IMG-15 | Gradient Map | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Dither and CS6 print-toning presets remain | #574 |
 | P-IMG-16 | Selective Colour | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src; crates/pictura-app/cpp/menu_adjust.cpp | none | Composite-channel gate and preset whitelist. Family weighting is modelled. | #577 |
 | P-IMG-17 | Shadows/Highlights | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Local-surround operator and controls implemented; 32-bit and Smart Filter support remain | #996 |
-| P-IMG-18 | HDR Toning | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src; crates/pictura-app/cpp/hdr_toning_curve_page.cpp | none | Approximate closed CS6 kernels; the Toning Curve remaps luminance on the image's EV axis with per-point Corner (approximate); presets carry the identity curve | #1794 |
+| P-IMG-18 | HDR Toning | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src; crates/pictura-app/cpp/hdr_toning_curve_page.cpp | automated:tst_hdr_toning_curve::toningDialogAppliesTheCurve | Approximate closed CS6 kernels; the Toning Curve remaps luminance on the image's EV axis with per-point Corner (approximate); presets carry the identity curve | #1794 |
 | P-IMG-19 | Desaturate | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
 | P-IMG-20 | Match Colour | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | On-canvas eyedropper and live Info feedback remain | #575 |
 | P-IMG-21 | Replace Colour | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |

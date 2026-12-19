@@ -11,6 +11,9 @@
 #include "qt_test_support.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
@@ -620,6 +623,7 @@ void MergeToHdrTest::loadsPerPointCornerPresets()
     const QByteArray head = R"({"kind":"pictura-hdr-preset","version":1,"align":false,"ghosts":false,"depth":32,"previewEv":0,)";
     QVERIFY(write(perPoint, head + R"("tonePoints":[[0,0],[0.3,0.5],[0.7,0.6],[1,1]],"toneCorners":[false,true,false,false]})"));
     QVERIFY(write(whole, head + R"("tonePoints":[[0,0],[0.4,0.6],[1,1]],"toneCorner":true})"));
+    const QString saved = fixtures_.filePath(QStringLiteral("saved.phdr-preset"));
     QString path;
     pictura::setOpenFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
                                                 const QStringList&, QString*) { return path; });
@@ -635,6 +639,17 @@ void MergeToHdrTest::loadsPerPointCornerPresets()
         QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
         QCOMPARE(curve->points().size(), 4);
         QCOMPARE(curve->corners(), (QVector<bool>{false, true, false, false}));
+        pictura::setSaveFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
+                                                    const QStringList&, QString*) { return saved; });
+        QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 2)));
+        pictura::setSaveFileNameProviderForTest({});
+        QFile file(saved);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+        QCOMPARE(json.value(QStringLiteral("toneCorners")).toArray().size(), 4);
+        QVERIFY(json.value(QStringLiteral("toneCorners")).toArray().at(1).toBool());
+        // An older build reads only `toneCorner` and refuses a preset without it.
+        QCOMPARE(json.value(QStringLiteral("toneCorner")), QJsonValue(true));
         path = whole;
         QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
         QCOMPARE(curve->points().size(), 3);

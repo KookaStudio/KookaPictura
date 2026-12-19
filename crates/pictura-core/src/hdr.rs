@@ -8,6 +8,8 @@
 //! before the tone map. CS6's operator is closed; the axis bounds and the
 //! remap below are an approximation (`docs/04-image-ops/adjustments/hdr-toning.md`).
 
+use std::borrow::Borrow;
+
 /// Local Adaptation controls, in dialog order. `Default` is the `Default`
 /// preset the HDR Toning dialog opens with.
 #[derive(Debug, Clone, PartialEq)]
@@ -95,11 +97,16 @@ pub struct ToningAxis {
 
 impl ToningAxis {
     /// The axis over `lums`; non-finite values are skipped.
-    pub fn of(lums: &[f64]) -> Self {
+    pub fn of<I>(lums: I) -> Self
+    where
+        I: IntoIterator,
+        I::Item: Borrow<f64>,
+    {
         let (lo, hi) = lums
-            .iter()
+            .into_iter()
+            .map(|l| *l.borrow())
             .filter(|l| l.is_finite())
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &l| {
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), l| {
                 (lo.min(ev(l)), hi.max(ev(l)))
             });
         if lo > hi {
@@ -126,17 +133,30 @@ impl ToningAxis {
 }
 
 /// The luminance histogram the curve editor draws: 256 bins over `axis`.
-pub fn toning_histogram(lums: &[f64]) -> (ToningAxis, [u32; 256]) {
-    let axis = ToningAxis::of(lums);
+/// Two passes over `lums` (axis, then bins), so a caller can stream them.
+pub fn toning_histogram<I>(lums: I) -> (ToningAxis, [u32; 256])
+where
+    I: IntoIterator + Clone,
+    I::Item: Borrow<f64>,
+{
+    let axis = ToningAxis::of(lums.clone());
     let mut bins = [0u32; 256];
-    for &l in lums.iter().filter(|l| l.is_finite()) {
+    for l in lums
+        .into_iter()
+        .map(|l| *l.borrow())
+        .filter(|l| l.is_finite())
+    {
         bins[(axis.position(l) * 255.0).round() as usize] += 1;
     }
     (axis, bins)
 }
 
-/// The factor that moves luminance `lum` to where `curve` maps it on `axis`.
+/// The factor that moves luminance `lum` to where `curve` maps it on `axis`;
+/// `1` for a non-finite `lum`, which the axis skipped too.
 pub fn toning_gain(curve: &ToningCurve, axis: ToningAxis, lum: f64) -> f64 {
+    if !lum.is_finite() {
+        return 1.0;
+    }
     let at = axis.position(lum) * 255.0;
     let i = (at as usize).min(254);
     let t = f64::from(curve[i]) + (f64::from(curve[i + 1]) - f64::from(curve[i])) * (at - i as f64);
@@ -173,16 +193,16 @@ mod tests {
 
     #[test]
     fn toning_axis_spans_whole_evs() {
-        let axis = ToningAxis::of(&[0.3, 5.0]);
+        let axis = ToningAxis::of([0.3, 5.0]);
         assert_eq!((axis.min_ev, axis.max_ev), (-2.0, 3.0));
-        let one = ToningAxis::of(&[1.0]);
+        let one = ToningAxis::of([1.0]);
         assert_eq!(one.max_ev - one.min_ev, 1.0);
-        assert_eq!(ToningAxis::of(&[0.0, 0.5]).min_ev, -12.0);
+        assert_eq!(ToningAxis::of([0.0, 0.5]).min_ev, -12.0);
     }
 
     #[test]
     fn identity_curve_keeps_luminance() {
-        let axis = ToningAxis::of(&[0.01, 40.0]);
+        let axis = ToningAxis::of([0.01, 40.0]);
         for k in 0..58 {
             let lum = 0.01 * 1.15f64.powi(k);
             let gain = toning_gain(&identity(), axis, lum);
@@ -192,7 +212,7 @@ mod tests {
 
     #[test]
     fn toning_curve_remaps_on_the_ev_axis() {
-        let axis = ToningAxis::of(&[0.25, 4.0]);
+        let axis = ToningAxis::of([0.25, 4.0]);
         assert_eq!((axis.min_ev, axis.max_ev), (-2.0, 2.0));
         let raised: ToningCurve = std::array::from_fn(|i| {
             let t = i as f32 / 255.0;
@@ -221,6 +241,18 @@ mod tests {
         assert_eq!((axis.position(lums[99]) * 255.0).round() as usize, last);
         // Whole-EV bounds put the extremes inside the axis.
         assert!(axis.min_ev <= ev(lums[0]) && axis.max_ev >= ev(lums[99]));
+        // A streamed iterator bins the same as the slice.
+        let streamed = toning_histogram((0..100).map(|i| 0.01 * 1.08f64.powi(i)));
+        assert_eq!(streamed, (axis, bins));
+    }
+
+    #[test]
+    fn non_finite_luminance_keeps_unit_gain() {
+        let raised: ToningCurve = std::array::from_fn(|i| (i as f32 / 255.0).sqrt());
+        let axis = ToningAxis::of([0.01, 40.0]);
+        for lum in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            assert_eq!(toning_gain(&raised, axis, lum), 1.0, "{lum}");
+        }
     }
 
     #[test]
