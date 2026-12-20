@@ -63,6 +63,7 @@ name is not available yet. See [Showing and hiding panels](panels-menu.md).
 | Character Styles | `—` | Shows or hides the Character Styles panel. | [Guide](panels-menu.md) |
 | Clone Source | `—` | Shows or hides the Clone Source panel. | [Guide](panels-menu.md) |
 | Color | `F6` | Shows or hides the Color panel. | [Guide](panels-menu.md) |
+| Files | `—` | Shows or hides the Files panel. | [Guide](panels-menu.md) |
 | Glyphs | `—` | Shows or hides the Glyphs panel. | [Guide](panels-menu.md) |
 | Gradients | `—` | Shows or hides the Gradients panel. | [Guide](panels-menu.md) |
 | Histogram | `—` | Shows or hides the Histogram panel. | [Guide](panels-menu.md) |
@@ -145,6 +146,7 @@ window.panels.character
 window.panels.characterStyles
 window.panels.cloneSource
 window.panels.color
+window.panels.files
 window.panels.glyphs
 window.panels.gradients
 window.panels.histogram

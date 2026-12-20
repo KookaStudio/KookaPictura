@@ -38,6 +38,7 @@ class ColorPanel;
 class ColorState;
 class CommandRegistry;
 class DocumentRegistry;
+class FilesPanel;
 class GlyphsPanel;
 class HistogramPanel;
 class HistoryPanel;
@@ -70,6 +71,10 @@ class PanelHost : public QObject, public PanelMenuHookStore {
 public:
     struct Hooks {
         std::function<void()> saveSession;
+        std::function<void(const QStringList&)> openFiles;
+        std::function<void(const QStringList&)> placeFiles;
+        std::function<void(const QString&)> openAsSmartObject;
+        std::function<void(const QString&)> revealInFileManager;
         std::function<void()> saveSelectionOptions;
         std::function<void()> alphaVisibilityChanged;
         std::function<void()> channelOptionsRequested;
@@ -160,6 +165,7 @@ public:
     GlyphsPanel* glyphsPanel() const { return glyphsPanel_; }
     ParagraphStylesPanel* paragraphStylesPanel() const { return paragraphStylesPanel_; }
     CharacterStylesPanel* characterStylesPanel() const { return characterStylesPanel_; }
+    FilesPanel* filesPanel() const { return filesPanel_; }
     QList<QWidget*> panelWidgets() const;
 
     QList<PanelGroup*> buildPanels(const SessionState& state, const Preferences& prefs);
@@ -348,6 +354,7 @@ private:
     GlyphsPanel* glyphsPanel_ = nullptr;
     ParagraphStylesPanel* paragraphStylesPanel_ = nullptr;
     CharacterStylesPanel* characterStylesPanel_ = nullptr;
+    FilesPanel* filesPanel_ = nullptr;
 };
 
 } // namespace pictura

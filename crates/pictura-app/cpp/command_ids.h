@@ -275,6 +275,7 @@ inline constexpr char WindowPanelsNavigator[] = "window.panels.navigator";
 inline constexpr char WindowPanelsNotes[] = "window.panels.notes";
 inline constexpr char WindowPanelsHistory[] = "window.panels.history";
 inline constexpr char WindowPanelsColor[] = "window.panels.color";
+inline constexpr char WindowPanelsFiles[] = "window.panels.files";
 inline constexpr char WindowPanelsSwatches[] = "window.panels.swatches";
 inline constexpr char WindowPanelsInfo[] = "window.panels.info";
 inline constexpr char WindowPanelsHistogram[] = "window.panels.histogram";

@@ -870,6 +870,7 @@ const QList<PanelToggle>& panelToggles()
         {command_ids::WindowPanelsNavigator, "navigatorPanel"},
         {command_ids::WindowPanelsHistory, "historyPanel"},
         {command_ids::WindowPanelsColor, "colorPanel"},
+        {command_ids::WindowPanelsFiles, "filesPanel"},
         {command_ids::WindowPanelsSwatches, "swatchesPanel"},
         {command_ids::WindowPanelsInfo, "infoPanel"},
         {command_ids::WindowPanelsHistogram, "histogramPanel"},

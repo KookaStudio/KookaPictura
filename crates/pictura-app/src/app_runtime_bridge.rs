@@ -13,11 +13,18 @@ use gpu_probe::*;
 use logging::*;
 use pictura_script::script_host::run_helper as script_helper_child;
 
+mod browser;
+use browser::*;
+
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qstringlist.h");
+        type QStringList = cxx_qt_lib::QStringList;
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
 
         include!("pictura_app/src/cxxqt_object.cxxqt.h");
         #[namespace = "pictura"]
@@ -86,5 +93,13 @@ pub mod ffi {
         fn plugin_dispatch(id: &str, route: &str, x: i32, y: i32, w: i32, h: i32) -> String;
         fn plugin_format_filters() -> Vec<String>;
         fn plugin_fixture_path(name: &str) -> String;
+
+        /// A reduced-size RGBA thumbnail of the file at `path` (long edge at
+        /// most `max_side`), or a null image when the file cannot be decoded.
+        fn browser_thumbnail(path: &QString, max_side: i32) -> QImage;
+
+        /// Read-only metadata rows for the file at `path`, as
+        /// `"Label\tValue"` strings.
+        fn browser_metadata(path: &QString) -> QStringList;
     }
 }

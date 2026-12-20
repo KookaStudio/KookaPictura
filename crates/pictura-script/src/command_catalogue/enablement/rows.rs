@@ -689,6 +689,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("window.panels.characterStyles", NONE),
     ("window.panels.cloneSource", NONE),
     ("window.panels.color", NONE),
+    ("window.panels.files", NONE),
     ("window.panels.glyphs", NONE),
     ("window.panels.gradients", NONE),
     ("window.panels.histogram", NONE),

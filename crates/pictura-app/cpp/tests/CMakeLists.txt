@@ -27,6 +27,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_history_log
     tst_file_info
     tst_file_menu
+    tst_files_panel
     tst_scripting_host
     tst_plugin_sdk
     tst_gpu_backend

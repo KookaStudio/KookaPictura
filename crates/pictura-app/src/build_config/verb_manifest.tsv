@@ -179,6 +179,8 @@ free	batch_resolve_folder	batch_resolve_folder	api/engine_bridge.h	pictura_app/s
 free	batch_token_labels	batch_token_labels	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	black_point_compensation	black_point_compensation	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	blend_mode_rows	blend_mode_rows	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
+free	browser_metadata	browser_metadata	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	browser_thumbnail	browser_thumbnail	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	builtin_profile_icc	builtin_profile_icc	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	cancel_convert_preview	cancel_convert_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	channel_plane	channel_plane	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h

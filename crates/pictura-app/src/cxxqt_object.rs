@@ -29,7 +29,7 @@ mod guides;
 mod hdr_conversion;
 mod hdr_preview;
 mod healing;
-mod helpers;
+pub(crate) mod helpers;
 mod helpers_composite;
 mod helpers_masks;
 mod image_adjust;

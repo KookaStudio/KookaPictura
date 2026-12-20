@@ -609,6 +609,7 @@ window.panels.character	Window/Panels/Character	Character		1	1
 window.panels.characterStyles	Window/Panels/Character Styles	Character Styles		1	1
 window.panels.cloneSource	Window/Panels/Clone Source	Clone Source		1	1
 window.panels.color	Window/Panels/Color	Color	F6	1	1
+window.panels.files	Window/Panels/Files	Files		1	1
 window.panels.glyphs	Window/Panels/Glyphs	Glyphs		1	1
 window.panels.gradients	Window/Panels/Gradients	Gradients		1	1
 window.panels.histogram	Window/Panels/Histogram	Histogram		1	1

@@ -3015,6 +3015,10 @@ Näytönohjaimen ajuri: %5</translation>
         <source>Match Rotation</source>
         <translation>Sovita kierto</translation>
     </message>
+    <message>
+        <source>Files</source>
+        <translation>Tiedostot</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>

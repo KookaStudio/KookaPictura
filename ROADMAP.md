@@ -868,7 +868,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       bridge (#621)
 - [x] Variables and data-driven graphics (#622)
 - [x] A Rust C-ABI plug-in loader and the Plug-in manager dialog (#623): discovery, capability negotiation, selector dispatch, Plug-in manager, Plug-ins preferences page, About Plug-in dialog and error banner
-- [ ] The Mini-Bridge replacement Files panel (#624)
+- [x] The Mini-Bridge replacement Files panel (#624): `Window > Panels > Files` with favorites, folder tree, lazy thumbnails, preview/metadata, open/place/drag actions and persisted browser preferences
 
 ## Application frame, menus and preferences
 
