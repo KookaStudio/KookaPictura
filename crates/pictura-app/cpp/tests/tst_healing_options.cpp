@@ -528,12 +528,18 @@ void HealingOptionsTest::sourceSlotsKeepTheirDocuments()
     QVERIFY(qRed(target.view->sample_argb(42, 40)) < 160);
 
     QVERIFY(frame->closeDocument(second.doc, false));
+    QCOMPARE(sourceSlots->active().healingView(), first.view);
+    // Re-anchor to the original sample at the new destination without Alt-clicking.
+    auto* aligned = frame->findChild<QCheckBox*>(QStringLiteral("optionsHealingAligned"));
+    QVERIFY(aligned);
+    aligned->setChecked(false);
     before = target.view->history_index();
     target.drag({QPointF(40, 24)});
     QVERIFY(target.committedOnce(before, "Healing Brush"));
     QVERIFY(qRed(target.view->sample_argb(38, 24)) > 200);
 
     sourceSlots->setSlot(1);
+    QVERIFY(!sourceSlots->active().healingView());
     QSignalSpy refused(target.tools, &pictura::ToolController::pixelEditRefused);
     before = target.view->history_index();
     target.drag({QPointF(24, 24)});
