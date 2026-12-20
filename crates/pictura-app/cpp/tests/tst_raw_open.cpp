@@ -354,6 +354,16 @@ void RawOpenTest::rawDialogShowsAbsoluteSliders()
     QCOMPARE(tint->minimum(), -150.0);
     QCOMPARE(tint->maximum(), 150.0);
 
+    auto* exportSettings = raw.findChild<QAction*>(QStringLiteral("rawExportSettingsToXmp"));
+    auto* updatePreviews = raw.findChild<QAction*>(QStringLiteral("rawUpdateDngPreviews"));
+    auto* saveImage = raw.findChild<QPushButton*>(QStringLiteral("rawSaveImageButton"));
+    auto* done = raw.findChild<QPushButton*>(QStringLiteral("rawDoneButton"));
+    QVERIFY(exportSettings && !exportSettings->isEnabled());
+    QVERIFY(updatePreviews && !updatePreviews->isEnabled());
+    QVERIFY(saveImage && !saveImage->isEnabled());
+    QVERIFY(done && !done->isEnabled());
+    QVERIFY(!raw.embedSettings());
+
     PicturaRawDialog layer(nullptr, QString(), QString(), nullptr);
     auto* relative = layer.findChild<AcrSlider*>(QString::fromLatin1(acr::Temp));
     QVERIFY(relative);

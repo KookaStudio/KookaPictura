@@ -304,6 +304,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     if (asShot) {
         auto* saveImage = new QPushButton(tr("Save Image…"), this);
         saveImage->setObjectName(QStringLiteral("rawSaveImageButton"));
+        saveImage->setEnabled(view_ != nullptr);
         connect(saveImage, &QPushButton::clicked, this, &PicturaRawDialog::saveImage);
         saveStatus_ = new QLabel(this);
         saveStatus_->setObjectName(QStringLiteral("rawSaveStatus"));
@@ -318,8 +319,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         auto* previews = menu->addAction(tr("Update DNG Previews"));
         previews->setObjectName(QStringLiteral("rawUpdateDngPreviews"));
         auto refreshAvailability = [this, exportSetting, previews] {
-            exportSetting->setEnabled(raw_can_export_settings(*view_));
-            previews->setEnabled(raw_source_is_dng(*view_));
+            exportSetting->setEnabled(view_ && raw_can_export_settings(*view_));
+            previews->setEnabled(view_ && raw_source_is_dng(*view_));
         };
         refreshAvailability();
         connect(menu, &QMenu::aboutToShow, this, refreshAvailability);
@@ -337,6 +338,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         right->addLayout(saveRow);
         auto* done = buttons->addButton(tr("Done"), QDialogButtonBox::ActionRole);
         done->setObjectName(QStringLiteral("rawDoneButton"));
+        done->setEnabled(view_ != nullptr);
         connect(done, &QPushButton::clicked, this, [this] {
             saveOnly_ = true;
             reject();
@@ -734,6 +736,9 @@ bool PicturaRawDialog::embedSettings()
 
 bool PicturaRawDialog::updateSettingsFile(RawSettingsAction action)
 {
+    if (!view_ || !saveStatus_) {
+        return false;
+    }
     const QString status = runRawSettingsUpdate(this, view_, settings_.encode(), action);
     if (status == QStringLiteral("ok")) {
         switch (action) {
