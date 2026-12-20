@@ -517,6 +517,10 @@ void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
     QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     Fixture f(*window, seed(), QStringLiteral("pen_shape_boolean_empty"));
     QVERIFY(f.ok());
+    // Snapping both axes to the document corner can move the first point outside the close radius.
+    pictura::SnapSettings snap = f.tools->snapSettings();
+    snap.enabled = false;
+    f.tools->setSnapSettings(snap);
     window->setActiveTool(pictura::ToolId::Pen);
     auto* mode = visible<QComboBox>(*window, "optionsPenMode");
     QVERIFY(mode);
@@ -541,6 +545,9 @@ void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
     for (const QPointF p : {drawn.topLeft(), drawn.topRight(), drawn.bottomRight(), drawn.bottomLeft()}) {
         click(f, p);
     }
+    const int subpath = pictura::path_editing_subpath(*f.view);
+    QVERIFY(subpath >= 0);
+    QCOMPARE(pictura::path_point_count(*f.view, subpath), 4);
     click(f, drawn.topLeft());
 
     QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
