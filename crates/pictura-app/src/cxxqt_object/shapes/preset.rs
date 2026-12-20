@@ -52,7 +52,9 @@ pub(super) fn shape_custom_rule(spec: &ShapeSpec) -> i32 {
     }
 }
 
-pub(super) fn drawn_outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath>, VectorFillRule)> {
+pub(super) fn drawn_outlines(
+    spec: &ShapeSpec,
+) -> Option<(ShapeKind, Vec<Subpath>, VectorFillRule)> {
     if spec.kind != 5 || spec.custom_preset.is_empty() {
         if spec.kind == 5 && spec.custom < 0 {
             return None;

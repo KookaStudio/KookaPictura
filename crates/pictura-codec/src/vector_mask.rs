@@ -84,10 +84,11 @@ pub fn vector_mask_initial_fill(data: &[u8]) -> Option<bool> {
     if u32::from_be_bytes(data.get(..4)?.try_into().ok()?) != 3 {
         return None;
     }
-    let mut records = data.get(8..)?.chunks_exact(RECORD);
-    if !records.remainder().is_empty() {
+    let (records, remainder) = data.get(8..)?.as_chunks::<RECORD>();
+    if !remainder.is_empty() {
         return None;
     }
+    let mut records = records.iter();
     let mut initial = false;
     while let Some(record) = records.next() {
         match u16::from_be_bytes([record[0], record[1]]) {

@@ -39,10 +39,11 @@ fn vector_path(subpaths: Vec<Subpath>) -> VectorPath {
 }
 
 fn initial_fill(data: &[u8]) -> Option<Option<bool>> {
-    let mut records = data.chunks_exact(26);
-    if !records.remainder().is_empty() {
+    let (records, remainder) = data.as_chunks::<26>();
+    if !remainder.is_empty() {
         return None;
     }
+    let mut records = records.iter();
     let mut initial = None;
     while let Some(record) = records.next() {
         match u16::from_be_bytes([record[0], record[1]]) {
@@ -202,10 +203,8 @@ pub(crate) fn validate_for_write(doc: &Document) -> Result<(), crate::PsdError> 
         let n = (v / f64::from(extent) * 16_777_216.0).round();
         extent != 0
             && v.is_finite()
-            && v / f64::from(extent) >= -16.0
-            && v / f64::from(extent) < 16.0
-            && n >= -268_435_456.0
-            && n < 268_435_456.0
+            && (-16.0..16.0).contains(&(v / f64::from(extent)))
+            && (-268_435_456.0..268_435_456.0).contains(&n)
     };
     for path in
         std::iter::once(&doc.work_path).chain(doc.saved_paths.iter().map(|named| &named.path))
@@ -737,12 +736,15 @@ mod tests {
             "unchanged bytes"
         );
         doc.clipping_path = None;
-        let ids: Vec<_> = decode_section(&with_document_paths(&doc, section))
-            .0
-            .iter()
-            .map(|r| r.id)
+        let saved_resources: Vec<_> = resources
+            .into_iter()
+            .filter(|resource| resource.id != CLIPPING_PATH)
             .collect();
-        assert_eq!(ids, [SAVED_FIRST], "only the saved path remains");
+        assert_eq!(
+            with_document_paths(&doc, section),
+            encode_image_resources(&saved_resources),
+            "clearing clipping preserves the saved path and its fill-rule marker"
+        );
     }
 
     #[test]

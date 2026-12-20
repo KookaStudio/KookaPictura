@@ -23,7 +23,7 @@ pub(crate) fn rules(resources: &[ImageResource]) -> Option<BTreeMap<u16, [u8; 32
         return None;
     }
     let mut result = BTreeMap::new();
-    for record in data[8..].chunks_exact(34) {
+    for record in data[8..].as_chunks::<34>().0 {
         let id = u16::from_be_bytes([record[0], record[1]]);
         if id != 1025 && !(2000..=2997).contains(&id) {
             return None;

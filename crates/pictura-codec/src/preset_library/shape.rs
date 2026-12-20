@@ -61,10 +61,8 @@ impl Shape {
         let valid = |v: f64, extent: u32| {
             let n = fixed(v, extent);
             v.is_finite()
-                && v / f64::from(extent) >= -16.0
-                && v / f64::from(extent) < 16.0
-                && n >= -268_435_456.0
-                && n < 268_435_456.0
+                && (-16.0..16.0).contains(&(v / f64::from(extent)))
+                && (-268_435_456.0..268_435_456.0).contains(&n)
         };
         for path in paths {
             if path.points.len() < 2 || path.points.len() > u16::MAX as usize {
@@ -102,10 +100,11 @@ impl Shape {
 
     /// Standard path records use even-odd; a full initial fill is unsupported here.
     pub fn fill_rule(&self) -> Option<VectorFillRule> {
-        let mut records = self.path_records.chunks_exact(26);
-        if !records.remainder().is_empty() {
+        let (records, remainder) = self.path_records.as_chunks::<26>();
+        if !remainder.is_empty() {
             return None;
         }
+        let mut records = records.iter();
         let mut saw_path = false;
         while let Some(record) = records.next() {
             match u16::from_be_bytes([record[0], record[1]]) {
