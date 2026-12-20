@@ -15,6 +15,8 @@
 #include "menu_registrar.h"
 #include "panels/actions_engine_bridge.h"
 #include "preferences_agent_page.h"
+#include "preferences_plugins_page.h"
+#include "plugin_host.h"
 #include "settings_backup.h"
 #include "status_readouts.h"
 #include "update_preferences_page.h"
@@ -69,6 +71,8 @@ void PicturaMainWindow::registerPreferenceHandlers()
                           [this]() { showPreferences(PreferencesDialog::kType); });
     commandRegistry()->setHandler(command_ids::EditPreferencesAgentControl,
                           [this]() { showPreferences(PreferencesDialog::kAgentControl); });
+    commandRegistry()->setHandler(command_ids::EditPreferencesPlugins,
+                          [this]() { showPreferences(PreferencesDialog::kPlugins); });
     // Only an interactive window has one, parented to the frame. A recursive
     // search walks every widget on each command refresh (#1151).
     commandRegistry()->setEnabledProvider(command_ids::EditPreferencesAgentControl, [this]() {
@@ -190,6 +194,26 @@ void PicturaMainWindow::showPreferences(const QString& page)
         }
         preferencesDialog_->addPage(PreferencesDialog::kUpdates,
                                     makeUpdatePreferencesPage(*this, preferencesDialog_));
+        if (auto* page = preferencesDialog_->pluginsPage()) {
+            page->setAdditionalFolder(loadPreferences().additionalPluginsFolder);
+            connect(page, &PluginsPreferencesPage::folderChanged, this,
+                    [this, page](const QString& folder) {
+                        const auto before = loadPreferences();
+                        auto after = before;
+                        after.additionalPluginsFolder = folder;
+                        if (!savePreferences(before, after)) {
+                            page->setAdditionalFolder(before.additionalPluginsFolder);
+                            pluginHost_->showErrorBanner(
+                                tr("The Additional Plug-ins Folder could not be saved."));
+                            return;
+                        }
+                        pluginHost_->configure(after);
+                    });
+            connect(page, &PluginsPreferencesPage::reloadRequested, this,
+                    [this] { pluginHost_->reload(); });
+            connect(page, &PluginsPreferencesPage::manageRequested, this,
+                    [this] { pluginHost_->openManagerDialog(); });
+        }
         connectRecoveryPreferences(preferencesDialog_);
         connectGuidePreferences(preferencesDialog_);
         connect(preferencesDialog_, &PreferencesDialog::exportSettingsRequested, this, [this]() {
@@ -354,6 +378,9 @@ void PicturaMainWindow::showPreferences(const QString& page)
                     }
                     saveSession();
                 });
+    }
+    if (auto* page = preferencesDialog_->pluginsPage()) {
+        page->setAdditionalFolder(loadPreferences().additionalPluginsFolder);
     }
     preferencesDialog_->setGamutWarningAppearance(gamutWarningRgb_, gamutWarningOpacity_);
     preferencesDialog_->openOn(page);

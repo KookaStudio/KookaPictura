@@ -115,6 +115,7 @@ at [Performance settings](performance.md).
 | Performance | `—` | Opens Preferences on the Performance page. |  |
 | Units & Rulers | `—` | Opens Preferences on the Units & Rulers page. |  |
 | Guides, Grid, & Slices | `—` | Opens Preferences on the Guides, Grid, & Slices page. |  |
+| Plug-ins | `—` | Opens Preferences on the Plug-ins page. |  |
 | Type | `—` | Opens Preferences on the Type page. | [Guide](text-and-typography.md) |
 | Agent Control | `—` | Opens Preferences on the Agent Control page. |  |
 
@@ -142,7 +143,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **Edit ▸ Preferences ▸ File Handling**
 - **Edit ▸ Preferences ▸ Cursors**
 - **Edit ▸ Preferences ▸ Transparency & Gamut**
-- **Edit ▸ Preferences ▸ Plug-ins**
 - **Edit ▸ Preferences ▸ 3D** (Extended edition)
 
 <!-- pictura-commands

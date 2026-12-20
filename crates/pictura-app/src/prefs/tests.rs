@@ -177,3 +177,27 @@ fn gpu_preference_round_trips_through_toml() {
         .unwrap();
     assert_eq!(fixture.load().values["gpuCompute"], false);
 }
+
+#[test]
+fn plugin_preferences_round_trip() {
+    let fixture = Fixture::new();
+    fixture
+        .store
+        .update(
+            fields(&json!({
+                "additionalPluginsFolder": "/tmp/pictura-plugins",
+                "disabledPluginIds": ["org.example.one", "org.example.two"]
+            })),
+            false,
+        )
+        .unwrap();
+    let loaded = fixture.load();
+    assert_eq!(
+        loaded.values["additionalPluginsFolder"],
+        "/tmp/pictura-plugins"
+    );
+    assert_eq!(
+        loaded.values["disabledPluginIds"],
+        json!(["org.example.one", "org.example.two"])
+    );
+}

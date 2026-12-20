@@ -1,0 +1,15 @@
+[package]
+name = "pictura-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+pictura-error = { path = "../pictura-error" }
+libloading = "0.8"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }

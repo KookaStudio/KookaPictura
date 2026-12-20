@@ -280,6 +280,14 @@ free	picker_cmyk	picker_cmyk	api/engine_bridge.h	pictura_app/src/cxxqt_object/co
 free	picker_in_gamut	picker_in_gamut	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	picker_rgb	picker_rgb	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	place_prepared_pdf	place_prepared_pdf	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
+free	plugin_about	plugin_about	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_configure	plugin_configure	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_dispatch	plugin_dispatch	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_fixture_path	plugin_fixture_path	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_format_filters	plugin_format_filters	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_reload	plugin_reload	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_set_enabled	plugin_set_enabled	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	plugin_snapshot	plugin_snapshot	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	prepare_vector_pdf	prepare_vector_pdf	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	preview_convert_profile	preview_convert_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	preview_convert_profile_id	preview_convert_profile_id	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h

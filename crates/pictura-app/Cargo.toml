@@ -24,6 +24,7 @@ pictura-render = { path = "../pictura-render", features = ["gpu"] }
 pictura-select = { path = "../pictura-select" }
 pictura-script = { path = "../pictura-script" }
 pictura-mcp = { path = "../pictura-mcp" }
+pictura-plugin = { path = "../pictura-plugin" }
 pictura-filters = { path = "../pictura-filters" }
 pictura-paint = { path = "../pictura-paint" }
 # cxx is the FFI layer the `#[cxx_qt::bridge]` macro expands to.

@@ -1801,6 +1801,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pictura-plugin"
+version = "0.5.0"
+dependencies = [
+ "libloading",
+ "log",
+ "pictura-error",
+ "serde",
+]
+
+[[package]]
 name = "pictura-render"
 version = "0.5.0"
 dependencies = [
@@ -1879,6 +1889,7 @@ dependencies = [
  "pictura-mcp",
  "pictura-ops",
  "pictura-paint",
+ "pictura-plugin",
  "pictura-render",
  "pictura-script",
  "pictura-select",

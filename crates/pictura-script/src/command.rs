@@ -363,7 +363,7 @@ static NON_RECORDABLE: &[&str] = &[
     "edit.keyboardShortcuts",
     "edit.preferences.general", "edit.preferences.interface", "edit.preferences.performance",
     "edit.preferences.unitsRulers", "edit.preferences.guidesGridSlices", "edit.preferences.type",
-    "edit.preferences.agentControl",
+    "edit.preferences.agentControl", "edit.preferences.plug.ins",
     "type.panels.character", "type.panels.paragraph", "type.panels.paragraphStyles",
     "type.panels.characterStyles", "type.panels.glyphs",
     "type.browse.google.fonts", "type.save.default.type.styles",
@@ -404,7 +404,7 @@ static NON_RECORDABLE: &[&str] = &[
     "window.panels.patterns", "window.panels.properties", "window.panels.styles",
     "window.panels.swatches",
     "window.panels.tool.presets", "window.panels.tools",
-    "help.search", "help.system.info", "help.submit.issue", "help.about",
+    "help.search", "help.system.info", "help.submit.issue", "help.about", "help.about.plug.in",
     "help.developer.designSystem", "help.developer.debugToolset",
 ];
 

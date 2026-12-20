@@ -3439,7 +3439,7 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
                                    QStringLiteral("Performance"), QStringLiteral("Transparency & Gamut"),
                                    QStringLiteral("Units & Rulers"),
                                    QStringLiteral("Guides, Grid, & Slices"),
-                                   QStringLiteral("Type"), QStringLiteral("Updates")});
+                                   QStringLiteral("Type"), QStringLiteral("Plug-ins"), QStringLiteral("Updates")});
         prefsOpen = openedGeneral && openedInterface;
         if (prefs) {
             auto* prefsToolbox = frame.findChild<pictura::Toolbox*>(QStringLiteral("toolsPanel"));

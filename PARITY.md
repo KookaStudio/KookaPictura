@@ -408,7 +408,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-13 | Script console, sandbox, and security prompt | Y | Y | Y | Missing | in-scope | — | none | No script console | #621 |
 | P-AUT-14 | ExtendScript and JSX compatibility | Y | Y | Y | Missing | non-goal | — | none | Adobe-specific object model | non-goal:feasibility:79 |
 | P-AUT-15 | Variables and data-driven graphics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #622 |
-| P-AUT-16 | Rust C-ABI plug-in loader | Y | Y | Y | Missing | in-scope | — | none | No plug-in ABI | #623 |
+| P-AUT-16 | Rust C-ABI plug-in loader | Y | Y | Y | Complete | in-scope | crates/pictura-plugin/src; crates/pictura-app/cpp/plugin_host.cpp; crates/pictura-app/cpp/plugin_manager_dialog.cpp | automated:tst_plugin_sdk::managerListsAndToggles | Rust C-ABI loader, discovery (`~` suppression, additional folder, duplicate ids), capability negotiation, selector dispatch, Plug-in manager dialog, Plug-ins preferences page, About Plug-in dialog and error banner; format extensions derive from the id tail until a future ABI field, and Adobe binaries remain an unsupported non-goal | #623 |
 | P-AUT-17 | Adobe .8bf plug-in compatibility | Y | Y | Y | Missing | non-goal | — | none | Adobe host ABI is proprietary | non-goal:feasibility:78 |
 | P-AUT-18 | Mini Bridge and the Files panel | Y | Y | Y | Unknown | non-goal | — | none | Cloud/Bridge service; CC presence unverified; src:1; src:7 | non-goal:feasibility:76 |
 | P-AUT-19 | Libraries | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud service | non-goal:feasibility:76 |
@@ -459,7 +459,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PREF-06 | Guides, Grid & Slices preferences | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Sparse pane | #506 |
 | P-PREF-07 | Cursors preferences | Y | Y | Y | Missing | in-scope | — | none | Pane absent | UI-9 |
 | P-PREF-08 | Transparency & Gamut preferences | Y | Y | Y | Missing | in-scope | — | none | Pane absent | UI-9 |
-| P-PREF-09 | Plug-ins preferences | Y | Y | Y | Missing | in-scope | — | none | Pane absent | UI-9 |
+| P-PREF-09 | Plug-ins preferences | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/preferences_plugins_page.cpp; crates/pictura-app/src/plugin_bridge.rs | automated:tst_plugin_sdk::preferencesPageFolderAndReload | Additional Plug-ins Folder chooser, reload button, manager shortcut and `~` suppression note; disabled ids persist | #623 |
 | P-PREF-10 | Type preferences | Y | Y | Y | Missing | in-scope | — | none | Pane absent | UI-9 |
 | P-PREF-11 | 3D preferences | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-SHELL-01 | Application frame | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame.cpp | none | — | — |

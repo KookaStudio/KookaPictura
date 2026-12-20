@@ -5,6 +5,10 @@ mod logging;
 
 use crate::cxxqt_object::qobject::PictureView;
 use crate::cxxqt_object::script_host::{script_document_state, script_publish};
+use crate::plugin_bridge::{
+    plugin_about, plugin_configure, plugin_dispatch, plugin_fixture_path, plugin_format_filters,
+    plugin_reload, plugin_set_enabled, plugin_snapshot,
+};
 use gpu_probe::*;
 use logging::*;
 use pictura_script::script_host::run_helper as script_helper_child;
@@ -73,5 +77,14 @@ pub mod ffi {
         fn history_log_shutdown();
         fn history_log_take_notice() -> QString;
         fn history_log_stall_for_test(stalled: bool);
+
+        fn plugin_configure(root: &str, additional: &str, disabled: &str) -> String;
+        fn plugin_snapshot() -> String;
+        fn plugin_reload() -> String;
+        fn plugin_set_enabled(id: &str, enabled: bool) -> String;
+        fn plugin_about(id: &str) -> String;
+        fn plugin_dispatch(id: &str, route: &str, x: i32, y: i32, w: i32, h: i32) -> String;
+        fn plugin_format_filters() -> Vec<String>;
+        fn plugin_fixture_path(name: &str) -> String;
     }
 }

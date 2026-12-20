@@ -110,7 +110,7 @@ edit.preferences.cursors	Edit/Preferences/Cursors	Cursors		0	0
 edit.preferences.transparency..gamut	Edit/Preferences/Transparency & Gamut	Transparency & Gamut		1	0
 edit.preferences.unitsRulers	Edit/Preferences/Units & Rulers	Units & Rulers		1	0
 edit.preferences.guidesGridSlices	Edit/Preferences/Guides, Grid, & Slices	Guides, Grid, & Slices		1	0
-edit.preferences.plug.ins	Edit/Preferences/Plug-ins	Plug-ins		0	0
+edit.preferences.plug.ins	Edit/Preferences/Plug-ins	Plug-ins		1	0
 edit.preferences.type	Edit/Preferences/Type	Type		1	0
 edit.preferences.agentControl	Edit/Preferences/Agent Control	Agent Control		1	0
 edit.preferences.3d	Edit/Preferences/3D	3D		0	0
@@ -640,7 +640,7 @@ help.kooka.pictura.help	Help/Kooka Pictura Help	Kooka Pictura Help	F1	0	0
 help.online.support	Help/Online Support	Online Support		0	0
 help.full.product.family.help	Help/Full Product Family Help	Full Product Family Help		0	0
 help.product.improvement.program	Help/Product Improvement Program	Product Improvement Program		0	0
-help.about.plug.in	Help/About Plug-in	About Plug-in		0	0
+help.about.plug.in	Help/About Plug-in	About Plug-in		1	0
 help.system.info	Help/System Info	System Info		1	0
 help.submit.issue	Help/Submit Issue	Submit Issue		1	0
 help.about	Help/About Kooka Pictura	About Kooka Pictura		1	0

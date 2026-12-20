@@ -68,7 +68,12 @@ Not yet available.
 
 ## Plug-ins
 
-Not yet available.
+**Additional Plug-ins Folder** adds one extra folder to the plug-in scan beside
+the application's Plug-ins folder. **Reload Plug-ins** rescans both folders and
+**Manage Plug-ins…** opens the Plug-in manager, where each loaded plug-in shows
+its id, kind, name, category, version, granted capabilities, source path and
+enabled state. Files and folders whose names begin with `~` are not loaded.
+Adobe binary plug-ins are reported as unsupported rather than loaded.
 
 ## Type
 
@@ -104,7 +109,7 @@ Each page above is also a command in **Edit ▸ Preferences**.
 | Transparency & Gamut | `—` | Not yet available. |
 | Units & Rulers | `—` | Opens Preferences on the Units & Rulers page. |
 | Guides, Grid, & Slices | `—` | Opens Preferences on the Guides, Grid, & Slices page. |
-| Plug-ins | `—` | Not yet available. |
+| Plug-ins | `—` | Opens Preferences on the Plug-ins page. |
 | Type | `—` | Opens Preferences on the Type page. |
 | Agent Control | `—` | Opens Preferences on the Agent Control page. |
 | 3D | `—` | Not yet available. |

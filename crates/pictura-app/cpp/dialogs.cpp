@@ -1,4 +1,5 @@
 #include "dialogs.h"
+#include "plugin_host.h"
 
 #include "save_format_options.h"
 
@@ -257,6 +258,8 @@ QStringList saveFileFilters()
         }
         filters.append(label + row.pattern);
     }
+    filters.append(pluginFormatFilters());
+    filters.removeAll(QString());
     filters.append(QCoreApplication::translate("PicturaFiles", "All Formats")
                    + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.TIF *.TIFF "
                                     "*.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.BMP *.PDF *.PDP *.GIF *.EPS *.RAW *.TGA *.VDA *.ICB "
@@ -266,7 +269,7 @@ QStringList saveFileFilters()
 
 QStringList openFileFilters()
 {
-    return {
+    QStringList filters = {
         QCoreApplication::translate("PicturaFiles", "All Formats") + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP "
                        "*.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PDF *.PDP *.AI *.EPS *.EPSF *.PS *.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF *.PCT *.PIC *.PICT *.PCX *.AVIF *.IFF *.LBM *.ILBM)"),
         QCoreApplication::translate("PicturaFiles", "Photoshop") + QStringLiteral(" (*.PSD)"),
@@ -289,6 +292,14 @@ QStringList openFileFilters()
         QCoreApplication::translate("PicturaFiles", "IFF") + QStringLiteral(" (*.IFF *.LBM *.ILBM)"),
         QCoreApplication::translate("PicturaFiles", "All files") + QStringLiteral(" (*)"),
     };
+    const QString allFiles = filters.takeLast();
+    for (const QString& pluginFilter : pluginFormatFilters()) {
+        if (!pluginFilter.isEmpty()) {
+            filters.append(pluginFilter);
+        }
+    }
+    filters.append(allFiles);
+    return filters;
 }
 
 bool documentRequiresLayers(PictureView* view)
