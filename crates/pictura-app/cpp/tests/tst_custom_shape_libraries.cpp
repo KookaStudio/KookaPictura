@@ -10,6 +10,7 @@
 #include "qt_test_support.h"
 
 #include <QtCore/QAbstractItemModel>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -165,6 +166,8 @@ void CustomShapeLibrariesTest::initTestCase()
     QVERIFY(stateHome_.isValid());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_ != nullptr);
+    window_->show();
+    QCoreApplication::processEvents();
 }
 
 void CustomShapeLibrariesTest::customShapeLibraries()
@@ -650,7 +653,7 @@ void CustomShapeLibrariesTest::nonzeroShapeModes()
     QVERIFY(files.isValid());
     const QString file = files.filePath(QStringLiteral("paths.psd"));
     QVERIFY(v->save(file));
-    QVERIFY(v->open_image(file));
+    QVERIFY(v->open(file));
     QVERIFY(pictura::paths_set_active(*v, -1));
     QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
     QCOMPARE(v->selection_coverage(50, 50), 255);
@@ -696,7 +699,7 @@ void CustomShapeLibrariesTest::standardPathFillReopen()
     QVERIFY(files.isValid());
     const QString file = files.filePath(QStringLiteral("evenodd.psd"));
     QVERIFY(v->save(file));
-    QVERIFY(v->open_image(file));
+    QVERIFY(v->open(file));
     QVERIFY(pictura::paths_set_active(*v, -1));
     QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
     QCOMPARE(v->selection_coverage(50, 50), 0);
@@ -739,7 +742,7 @@ void CustomShapeLibrariesTest::initialFillPathUi()
         QVERIFY(output.open(QIODevice::WriteOnly));
         QCOMPARE(output.write(modified), qint64(modified.size()));
         output.close();
-        QVERIFY(v->open_image(file));
+        QVERIFY(v->open(file));
         QVERIFY(pictura::paths_set_active(*v, -1));
         if (initial) {
             auto& store = pictura::PresetStore::current();
@@ -773,7 +776,7 @@ void CustomShapeLibrariesTest::initialFillPathUi()
         pictura::path_finish(*v);
         const QString edited = files.filePath(initial ? QStringLiteral("edited-one.psd") : QStringLiteral("edited-zero.psd"));
         QVERIFY(v->save(edited));
-        QVERIFY(v->open_image(edited));
+        QVERIFY(v->open(edited));
         QVERIFY(pictura::paths_set_active(*v, -1));
         QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
         QCOMPARE(v->selection_coverage(5, 5), initial ? 255 : 0);
