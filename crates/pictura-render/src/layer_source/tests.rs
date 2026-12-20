@@ -1340,6 +1340,6 @@ fn cancelled_smart_filter_source_is_not_cached() {
     assert_eq!(*actual.buffer, *expected);
 }
 
-#[path = "tests/prefix.rs"]
 mod mask_mixing;
+#[path = "tests/prefix.rs"]
 mod prefix;
