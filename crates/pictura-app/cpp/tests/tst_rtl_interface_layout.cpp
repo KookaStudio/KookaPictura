@@ -2,7 +2,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QDir>
 #include <QtCore/QJsonArray>
-#include <QtCore/QJsonObject>
 #include <QtCore/QProcess>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
@@ -284,36 +283,20 @@ void RtlInterfaceLayoutTest::chromeMirrors()
         auto* tools = window->findChild<PanelColumn*>(QStringLiteral("toolsColumn"));
         QVERIFY(tools && window->panelColumn());
         QVERIFY(tools->mapToGlobal(QPoint()).x() < window->panelColumn()->mapToGlobal(QPoint()).x());
-        auto layout = window->workspaceLayoutForTest();
-        bool split = false;
-        for (int i = 0; i < layout.size(); ++i) {
-            auto entry = layout.at(i).toObject();
-            auto groups = entry.value(QStringLiteral("groups")).toArray();
-            if (entry.value(QStringLiteral("side")).toString() != QStringLiteral("right")
-                || entry.value(QStringLiteral("tools")).toBool() || groups.size() < 2) continue;
-            QJsonObject extra = entry;
-            const QJsonValue lastGroup = groups.last();
-            groups.removeLast();
-            extra.insert(QStringLiteral("groups"), QJsonArray{lastGroup});
-            extra.insert(QStringLiteral("order"), layout.size());
-            // Give the secondary rail a remembered normal width independent
-            // of how the splitter distributes the current window width.
-            extra.insert(QStringLiteral("railMode"), QStringLiteral("iconic"));
-            extra.insert(QStringLiteral("width"), PanelColumn::maxNormalWidth());
-            entry.insert(QStringLiteral("groups"), groups);
-            layout[i] = entry;
-            layout.append(extra);
-            split = true;
-            break;
-        }
-        QVERIFY(split);
-        window->applyWorkspaceLayoutForTest(layout);
+        auto* historyRail = window->columnForPanel(QStringLiteral("historyPanel"));
+        auto* layersRail = window->columnForPanel(QStringLiteral("layersPanel"));
+        QVERIFY(historyRail && layersRail && historyRail != layersRail);
+        QCOMPARE(historyRail, window->panelColumn());
+        // Both rails use independent remembered widths, so equality checks the
+        // saved widths and panel identities across the mirrored splitter.
+        historyRail->setRailMode(true);
+        layersRail->setRailMode(true);
+        historyRail->setRestoredWidth(PanelColumn::minNormalWidth());
+        layersRail->setRestoredWidth(PanelColumn::maxNormalWidth());
+        QCOMPARE(historyRail->persistedWidth(), PanelColumn::minNormalWidth());
+        QCOMPARE(layersRail->persistedWidth(), PanelColumn::maxNormalWidth());
+        QVERIFY(historyRail->mapToGlobal(QPoint()).x() < layersRail->mapToGlobal(QPoint()).x());
         initial = window->workspaceLayoutForTest();
-        QVERIFY(!initial.isEmpty());
-        const auto secondary = initial.last().toObject();
-        QCOMPARE(secondary.value(QStringLiteral("railMode")).toString(),
-                 QStringLiteral("iconic"));
-        QCOMPARE(secondary.value(QStringLiteral("width")).toInt(), PanelColumn::maxNormalWidth());
         QVERIFY(!window->menuBar()->actions().isEmpty());
         ltrMenu = window->menuBar()->actionGeometry(window->menuBar()->actions().first());
         menuTitles = window->topLevelMenuTitles();
@@ -333,6 +316,10 @@ void RtlInterfaceLayoutTest::chromeMirrors()
         QVERIFY(rtlMenu.center().x() > ltrMenu.center().x());
         QVERIFY(tools->mapToGlobal(QPoint()).x() > window->panelColumn()->mapToGlobal(QPoint()).x());
         QCOMPARE(window->sideOf(window->panelColumn()), PanelSide::Left);
+        auto* historyRail = window->columnForPanel(QStringLiteral("historyPanel"));
+        auto* layersRail = window->columnForPanel(QStringLiteral("layersPanel"));
+        QVERIFY(historyRail && layersRail && historyRail != layersRail);
+        QVERIFY(historyRail->mapToGlobal(QPoint()).x() > layersRail->mapToGlobal(QPoint()).x());
         QCOMPARE(window->workspaceLayoutForTest(), initial);
         auto* column = window->panelColumn();
         auto* grip = column->findChild<QWidget*>(QStringLiteral("panelResizeGrip"));
