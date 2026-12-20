@@ -65,7 +65,7 @@ fn camera_raw_geometry_filter_keeps_the_layer_buffer_size() {
         },
         ..Default::default()
     };
-    pictura_codec::attach_pictura_raw_filter(&mut layer, &settings).expect("attaches");
+    pictura_codec::attach_pictura_raw_filter(&mut layer, &settings, None).expect("attaches");
     let filter = layer.smart_object().expect("smart object").smart_filters[0].clone();
     let base = translucent();
     let out = apply_smart_filter_chain(&base, std::slice::from_ref(&filter), true);
