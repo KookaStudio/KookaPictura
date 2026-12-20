@@ -600,4 +600,38 @@ void OptionsBar::refreshWarpFields(PictureView* v, bool warping)
     }
 }
 
+void OptionsBar::showActivePage()
+{
+    if (!controller_) {
+        return;
+    }
+    const ToolId presented = controller_->presentedTool();
+    if (presented != controller_->activeTool()) {
+        showTool(presented);
+    } else if (controller_->puppetWarpActive()) {
+        showPuppetWarp();
+    } else if (controller_->transformSessionActive() && !controller_->transformControlsSession()) {
+        showTransform();
+    } else {
+        showTool(presented);
+    }
+}
+
+void OptionsBar::showPuppetWarp()
+{
+    if (stack_ && puppetWarpPage_) {
+        stack_->setCurrentWidget(puppetWarpPage_);
+        updateStackPolicies();
+    }
+}
+
+void OptionsBar::showTransform()
+{
+    if (!stack_ || !transformPage_) {
+        return;
+    }
+    stack_->setCurrentIndex(stack_->indexOf(transformPage_));
+    updateStackPolicies();
+}
+
 } // namespace pictura

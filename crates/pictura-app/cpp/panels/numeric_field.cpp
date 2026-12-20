@@ -87,7 +87,7 @@ NumericField::NumericField(const QString& label, const NumericFieldConfig& confi
     if (!label.isEmpty()) {
         label_ = new QLabel(label, this);
         label_->setObjectName(config_.namePrefix + QStringLiteral("Label"));
-        label_->setCursor(pictura::cursor(Qt::SizeHorCursor));
+        label_->setCursor(pictura::cursor(QStringLiteral("cursor.scrubHorizontal"), 17, 9));
         label_->installEventFilter(this);
         layout->addWidget(label_);
     }
@@ -112,7 +112,7 @@ NumericField::NumericField(const QString& label, const NumericFieldConfig& confi
     if (!config_.suffix.isEmpty()) {
         suffix_ = new QLabel(config_.suffix, edit_);
         suffix_->setObjectName(config_.namePrefix + QStringLiteral("Suffix"));
-        suffix_->setCursor(pictura::cursor(Qt::SizeHorCursor));
+        suffix_->setCursor(pictura::cursor(QStringLiteral("cursor.scrubHorizontal"), 17, 9));
         suffix_->installEventFilter(this);
     }
 

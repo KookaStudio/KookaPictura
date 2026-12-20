@@ -130,7 +130,10 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `link.discord` | `app-link-discord` | `icons/link.discord.svg` | simple-icons:discord | CC0-1.0 |
 | `link.github` | `app-link-github` | `icons/link.github.svg` | simple-icons:github | CC0-1.0 |
 | `options.airbrush` | `airbrushmode` | `icons/options.airbrush.svg` | sol-study | MIT |
+| `options.brushSettings` | `brushpanel` | `icon-library/glyphs/brushpanel.svg` | sol-study | MIT |
 | `options.dynamicText` | `app-options-dynamictext` | `icons/options.dynamicText.svg` | original | MIT |
+| `options.mixerClean` | `cleanpaintwidget` | `icon-library/glyphs/cleanpaintwidget.svg` | sol-study | MIT |
+| `options.mixerLoad` | `loadpaintwidget` | `icons/options.mixerLoad.svg` | sol-study | MIT |
 | `options.pressureOpacity` | `toolpenpressureopacity` | `icons/options.pressureOpacity.svg` | sol-study | MIT |
 | `options.pressureSize` | `toolpenpressure` | `icons/options.pressureSize.svg` | sol-study | MIT |
 | `options.warp` | `warpmodetoggle` | `icons/options.warp.svg` | sol-study | MIT |

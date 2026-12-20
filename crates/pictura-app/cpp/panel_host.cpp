@@ -800,6 +800,13 @@ void PanelHost::togglePanel(const QString& objectName)
     }
 }
 
+void PanelHost::togglePanelPresentation(const QString& objectName)
+{
+    if (PanelColumn* owner = columnForPanel(objectName)) {
+        owner->togglePanelPresentation(objectName);
+    }
+}
+
 void PanelHost::schedulePanelRefresh()
 {
     if (panelRefreshTimer_) {

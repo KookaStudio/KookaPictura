@@ -141,7 +141,9 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
     workspaceSwitcher_->setFocusPolicy(Qt::NoFocus);
     connect(workspaceSwitcher_, &QToolButton::clicked, workspaceSwitcher_, &QToolButton::showMenu);
     if (controller_) {
-        showTool(controller_->activeTool());
+        showTool(controller_->presentedTool());
+        connect(controller_, &ToolController::samplerToolPresentationChanged,
+                this, &OptionsBar::showActivePage);
         // A Free Transform session switches the bar to its own page and back.
         // The Move tool's Show Transform Controls box keeps the Move page while
         // idle or mid-gesture; a released changed gesture becomes a pending
@@ -151,20 +153,6 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
             showActivePage();
             refreshTransformPage();
         });
-    }
-}
-
-void OptionsBar::showActivePage()
-{
-    if (!controller_) {
-        return;
-    }
-    if (controller_->puppetWarpActive()) {
-        showPuppetWarp();
-    } else if (controller_->transformSessionActive() && !controller_->transformControlsSession()) {
-        showTransform();
-    } else {
-        showTool(controller_->activeTool());
     }
 }
 
@@ -1141,14 +1129,6 @@ void OptionsBar::showTool(ToolId id)
     }
 }
 
-void OptionsBar::showPuppetWarp()
-{
-    if (stack_ && puppetWarpPage_) {
-        stack_->setCurrentWidget(puppetWarpPage_);
-        updateStackPolicies();
-    }
-}
-
 void OptionsBar::showPage(QWidget* page)
 {
     if (!stack_ || !page) {
@@ -1158,15 +1138,6 @@ void OptionsBar::showPage(QWidget* page)
         stack_->addWidget(page);
     }
     stack_->setCurrentWidget(page);
-    updateStackPolicies();
-}
-
-void OptionsBar::showTransform()
-{
-    if (!stack_ || !transformPage_) {
-        return;
-    }
-    stack_->setCurrentIndex(stack_->indexOf(transformPage_));
     updateStackPolicies();
 }
 

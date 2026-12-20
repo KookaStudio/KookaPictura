@@ -54,13 +54,14 @@ previous stroke's canvas paint forward.
 | Location | Type | Shortcut | Notes |
 |---|---|---|---|
 | Tools panel (Brush slot, hidden tool) | Tool | `B` + `Shift+B` cycle | Reveal by holding the Brush tool. |
-| Options bar | Tool bar | n/a | Current Brush Load swatch, preset pop-up, Wet, Load, Mix, Flow, Sample All Layers, brush tip. |
+| Options bar | Tool bar | n/a | Tool picker, brush tip picker, brush settings, Current Brush Load swatch, automatic Load/Clean, preset, Wet, Load, Mix, Flow, more options, panel settings, Angle, Roundness, Sample All Layers, target. |
 | Current Brush Load pop-up | Pop-up | n/a | Load Brush / Clean Brush buttons; Load Solid Colors Only; automatic Load/Clean. |
 | Preset pop-up | Pop-up | n/a | Wet/Load/Mix combinations. |
 | Brush Presets panel | Dock | `Window > Brush Presets` | Preset tips, including bristle tips. |
 | Brush panel | Dock | `Window > Brush` | Tip shape and dynamics for the mixer tip. |
-| Shortcuts | Keyboard | number keys = Wet; `Shift`+number = Mix; `00` = Wet and Mix to 0 | Per the CS6 shortcut table. |
+| Shortcuts | Keyboard | number keys = Wet; `Shift`+number = Flow; `Alt+Shift`+number = Mix; `00` = Wet and Mix to 0 | Per the CS6 shortcut table. |
 | Canvas | On-canvas | `Alt`/`Option`-click | Load paint from the canvas into the reservoir. |
+| Canvas | Right-click | n/a | Compact shared brush popup: preview, Size, Hardness, Spacing, Angle, Roundness, Size Control. |
 
 ## Parameters & ranges
 

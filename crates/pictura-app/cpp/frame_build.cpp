@@ -398,6 +398,12 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
     optionsBar_->setContentsMargins(9, 0, 3, 0);
     placeMenuCorner();
     connect(optionsBar_, &OptionsBar::panelToggleRequested, this, &PicturaMainWindow::togglePanel);
+    connect(optionsBar_, &OptionsBar::panelPresentationToggleRequested, this,
+            [this](const QString& name) {
+                if (panels_) {
+                    panels_->togglePanelPresentation(name);
+                }
+            });
     connect(optionsBar_, &OptionsBar::alignRequested, this,
             [this](int edge) {
                 const MoveGroup* move = tools_ ? tools_->optionsFor<MoveGroup>(ToolId::Move) : nullptr;
@@ -488,6 +494,7 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
     });
 
     connect(tools_, &ToolController::activeToolChanged, this, [this](ToolId id) {
+        tools_->resetMixerNumericShortcut();
         if (auto* panel = panels_->layersPanel()) {
             panel->clearOpacityShortcut();
         }
@@ -495,7 +502,7 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             if (tools_->puppetWarpActive()) {
                 optionsBar_->showPuppetWarp();
             } else {
-                optionsBar_->showTool(id);
+                optionsBar_->showTool(tools_->presentedTool());
             }
         }
         if (panels_->infoPanel()) {
@@ -801,6 +808,19 @@ void PicturaMainWindow::installWorkspaceOpenGesture()
 
 bool PicturaMainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (auto* canvas = qobject_cast<ImageView*>(watched);
+        canvas && documents_ && tools_ && canvas == imageView()
+        && tools_->activeTool() == ToolId::MixerBrush) {
+        if (event->type() == QEvent::FocusOut || event->type() == QEvent::MouseButtonPress) {
+            tools_->resetMixerNumericShortcut();
+        } else if (canvas->hasFocus() && !QApplication::activePopupWidget()
+                   && !QApplication::activeModalWidget()
+                   && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+            if (tools_->filterMixerNumericShortcut(static_cast<QKeyEvent*>(event))) {
+                return true;
+            }
+        }
+    }
     if (auto* canvas = qobject_cast<ImageView*>(watched);
         canvas && documents_ && panels_ && tools_ && canvas == imageView()
         && tools_->activeTool() == ToolId::Move) {

@@ -1112,7 +1112,8 @@ void ColorPickerDialog::addToSwatches()
 }
 
 void ColorPickerDialog::sampleCanvas(ToolController* tools,
-                                     std::function<QColor(const QPoint&)> colorAt)
+                                     std::function<QColor(const QPoint&)> colorAt,
+                                     bool showEyedropper)
 {
     if (!tools || !colorAt) {
         return;
@@ -1129,7 +1130,7 @@ void ColorPickerDialog::sampleCanvas(ToolController* tools,
         if (color.isValid()) {
             m_picker->setColor(color);
         }
-    });
+    }, true, showEyedropper);
     connect(this, &QDialog::finished, this, [this]() {
         if (m_tools) {
             m_tools->setCanvasSampler({});

@@ -5559,6 +5559,14 @@ GPU-Treiber: %5</translation>
         <translation>Aktuelle Bürstenlast</translation>
     </message>
     <message>
+        <source>Mixer Brush Color</source>
+        <translation>Mischpinselfarbe</translation>
+    </message>
+    <message>
+        <source>Brush load commands</source>
+        <translation>Befehle für die Pinselladung</translation>
+    </message>
+    <message>
         <source>Load Brush</source>
         <translation>Bürste</translation>
     </message>

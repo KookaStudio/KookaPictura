@@ -280,7 +280,8 @@ public:
     /// While the dialog is open, a canvas click (through `tools`' canvas
     /// sampler) takes `colorAt` of the clicked document pixel; an invalid
     /// colour (outside the document) is ignored.
-    void sampleCanvas(ToolController* tools, std::function<QColor(const QPoint&)> colorAt);
+    void sampleCanvas(ToolController* tools, std::function<QColor(const QPoint&)> colorAt,
+                      bool showEyedropper = false);
 
     /// Modal convenience wrapper. Returns an invalid QColor if cancelled.
     /// With `tools` and `colorAt`, the image can be sampled (`sampleCanvas`).

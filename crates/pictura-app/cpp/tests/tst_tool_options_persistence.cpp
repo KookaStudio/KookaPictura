@@ -50,6 +50,7 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("mix"), 20},
                      {QStringLiteral("flow"), 90},
                      {QStringLiteral("sampleAllLayers"), true},
+                     {QStringLiteral("solidLoad"), true},
                      {QStringLiteral("loadAfterStroke"), true},
                      {QStringLiteral("cleanAfterStroke"), true}}},
         {"eyedropper",

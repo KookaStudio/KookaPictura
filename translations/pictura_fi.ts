@@ -5559,6 +5559,14 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Nykyinen harjakuorma</translation>
     </message>
     <message>
+        <source>Mixer Brush Color</source>
+        <translation>Sekoitussiveltimen väri</translation>
+    </message>
+    <message>
+        <source>Brush load commands</source>
+        <translation>Siveltimen kuorman komennot</translation>
+    </message>
+    <message>
         <source>Load Brush</source>
         <translation>Lastausharja</translation>
     </message>

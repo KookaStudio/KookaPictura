@@ -488,9 +488,21 @@
       "glyph": "airbrushmode",
       "asset": "icons/options.airbrush.svg"
     },
+    "options.brushSettings": {
+      "glyph": "brushpanel",
+      "asset": "icon-library/glyphs/brushpanel.svg"
+    },
     "options.dynamicText": {
       "glyph": "app-options-dynamictext",
       "asset": "icons/options.dynamicText.svg"
+    },
+    "options.mixerClean": {
+      "glyph": "cleanpaintwidget",
+      "asset": "icon-library/glyphs/cleanpaintwidget.svg"
+    },
+    "options.mixerLoad": {
+      "glyph": "loadpaintwidget",
+      "asset": "icons/options.mixerLoad.svg"
     },
     "options.pressureOpacity": {
       "glyph": "toolpenpressureopacity",
