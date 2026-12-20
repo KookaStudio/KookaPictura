@@ -225,7 +225,9 @@ fn recolor_layer(doc: &mut Document, path: &str, rgb: [u8; 3]) -> bool {
     let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
         return false;
     };
-    if pictura_core::layer_pixel_locked(layer) {
+    if layer.lock.is_all()
+        || (pictura_core::layer_pixel_locked(layer) && !pictura_render::has_forced_locks(layer))
+    {
         return false;
     }
     let [r, g, b] = rgb;

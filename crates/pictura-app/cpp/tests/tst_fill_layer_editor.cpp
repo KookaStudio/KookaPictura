@@ -240,6 +240,7 @@ void FillLayerEditorTest::swatchAppliesToSelectedLayerContent()
     placement.yy = 1;
     auto character = pictura::type_api::defaultCharacterSetting();
     character.size = 10;
+    character.color = 0xff000000u;
     const QString text = pictura::type_api::commitLayer(
         *view_, {QStringLiteral("Swatch"), QStringLiteral("Liberation Sans"), placement, character,
                  pictura::type_api::defaultParagraphSetting()});
@@ -265,6 +266,15 @@ void FillLayerEditorTest::swatchAppliesToSelectedLayerContent()
     QCOMPARE(shapeInfo[3], double(color.rgba()));
     swatches->grid()->foregroundPicked(color);
     QCOMPARE(view_->history_count(), history + 1);
+
+    QCOMPARE(view_->set_layers_lock({text}, QStringLiteral("all"), true), 1);
+    pictura::select_layer_path(*view_, text);
+    const int lockedHistory = view_->history_count();
+    const QColor secondSwatch(Qt::red);
+    swatches->grid()->foregroundPicked(secondSwatch);
+    QCOMPARE(colors->foreground(), secondSwatch);
+    QCOMPARE(pictura::type_api::layerCharacterSetting(*view_, text).color, color.rgba());
+    QCOMPARE(view_->history_count(), lockedHistory);
 }
 
 void FillLayerEditorTest::swatchDropOnLayer_data()
