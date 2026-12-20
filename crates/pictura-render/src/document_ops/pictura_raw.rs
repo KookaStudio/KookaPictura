@@ -29,9 +29,7 @@ pub fn apply_pictura_raw(
     settings: &PicturaRawSettings,
     selection: Option<FilterMask>,
 ) -> bool {
-    apply_with_raw_geometry(doc, path, settings, |doc, path, settings| {
-        apply_smart_pixels(doc, path, settings, selection)
-    })
+    apply_with_raw_geometry(doc, path, settings, selection, apply_smart_pixels)
 }
 
 fn apply_smart_pixels(
@@ -76,11 +74,12 @@ fn apply_with_raw_geometry(
     doc: &mut Document,
     path: &str,
     settings: &PicturaRawSettings,
-    apply_pixels: impl FnOnce(&mut Document, &str, &PicturaRawSettings) -> bool,
+    selection: Option<FilterMask>,
+    apply_pixels: impl FnOnce(&mut Document, &str, &PicturaRawSettings, Option<FilterMask>) -> bool,
 ) -> bool {
     let tools = &settings.tools;
     if !tools.has_geometry() {
-        return apply_pixels(doc, path, settings);
+        return apply_pixels(doc, path, settings, selection);
     }
     let Some(before) = resolve_path(doc, path).map(|layer| layer.rect) else {
         return false;
@@ -100,11 +99,49 @@ fn apply_with_raw_geometry(
     if let Some(crop) = &tools.crop {
         reframe_local_edits(&mut pixel_settings.tools, tools, crop, before, after);
     }
-    if !apply_pixels(&mut next, path, &pixel_settings) {
+    let selection = if let Some(mask) = selection {
+        let Some(mask) = reframe_selection(doc, tools, mask) else {
+            return false;
+        };
+        Some(mask)
+    } else {
+        None
+    };
+    if !apply_pixels(&mut next, path, &pixel_settings, selection) {
         return false;
     }
     *doc = next;
     true
+}
+
+/// Use the same rect offsets and sampling as a document layer mask. The
+/// scratch document contains only the coverage plane.
+fn reframe_selection(doc: &Document, tools: &RawTools, mask: FilterMask) -> Option<FilterMask> {
+    let mut carrier = Layer::default();
+    carrier.mask = Some(pictura_core::LayerMask {
+        rect: mask.rect,
+        data: Some(mask.data),
+        default_color: 0,
+        disabled: false,
+        flags: 0,
+        extra: Default::default(),
+        density: 255,
+        feather_bits: 0,
+    });
+    let mut frame = Document {
+        width: doc.width,
+        height: doc.height,
+        layers: pictura_core::LayerStack::from_layers(vec![carrier]),
+        ..Default::default()
+    };
+    if !apply_pictura_raw_geometry(&mut frame, tools) {
+        return None;
+    }
+    let mask = frame.layers.pop()?.mask?;
+    Some(FilterMask {
+        rect: mask.rect,
+        data: mask.data?,
+    })
 }
 
 // Cropping shifts layers while retaining their off-canvas pixels. Expand the
@@ -280,7 +317,9 @@ pub fn apply_pictura_raw_destructive(
     if !can_apply_pictura_raw_destructive(doc, path) {
         return false;
     }
-    apply_with_raw_geometry(doc, path, settings, apply_raster_pixels)
+    apply_with_raw_geometry(doc, path, settings, None, |doc, path, settings, _| {
+        apply_raster_pixels(doc, path, settings)
+    })
 }
 
 fn apply_raster_pixels(doc: &mut Document, path: &str, settings: &PicturaRawSettings) -> bool {

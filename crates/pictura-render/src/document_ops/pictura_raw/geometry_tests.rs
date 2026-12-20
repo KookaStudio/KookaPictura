@@ -73,3 +73,43 @@ fn smart_filter_commits_geometry_once() {
     assert!(apply_pictura_raw(&mut doc, "0", &saved, None));
     assert_eq!((doc.width, doc.height), (2, 2));
 }
+
+#[test]
+fn smart_filter_mask_follows_raw_geometry() {
+    let mut doc = Document::new(4, 2, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers = pictura_core::LayerStack::from_layers(vec![raster_layer(None)]);
+    assert!(super::super::convert_to_smart_object(&mut doc, "0"));
+    let mut settings = rgb_settings();
+    settings.tools.rotation = Some(2);
+    settings.tools.crop = Some(pictura_core::RawCrop {
+        x: 0.5,
+        y: 0.0,
+        width: 0.5,
+        height: 1.0,
+        angle_deg: 0.0,
+    });
+    let selection = FilterMask {
+        rect: PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 2,
+            right: 4,
+        },
+        data: vec![192, 64, 0, 0, 0, 0, 0, 0].into(),
+    };
+    assert!(apply_pictura_raw(&mut doc, "0", &settings, Some(selection)));
+    assert_eq!((doc.width, doc.height), (2, 2));
+    let object = doc.layers[0].smart_object().unwrap();
+    let mask = object.filter_mask.as_ref().unwrap();
+    assert!(!object.filter_mask_extend_with_white);
+    assert_eq!(
+        mask.rect,
+        PsdRect {
+            top: 0,
+            left: -2,
+            bottom: 2,
+            right: 2,
+        }
+    );
+    assert_eq!(mask.data.as_ref(), &[0, 0, 0, 0, 0, 0, 64, 192]);
+}

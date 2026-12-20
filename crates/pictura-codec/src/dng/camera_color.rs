@@ -238,8 +238,8 @@ pub fn white_balance_transform(
 }
 
 /// Applies `transform` to `image` in place: white balance, then the matrix and
-/// exposure, then highlights clipped to neutral. DNG `ProfileToneCurve` is
-/// applied later by `develop_raw` in linear ProPhoto.
+/// exposure, then clipping. Fully saturated camera pixels develop as neutral.
+/// DNG `ProfileToneCurve` is applied later by `develop_raw` in linear ProPhoto.
 pub fn to_pro_photo(image: CameraRgb, transform: &CameraTransform) -> ProPhotoRgb {
     to_pro_photo_exposed(image, transform, 0.0)
 }
@@ -264,9 +264,14 @@ pub(super) fn to_pro_photo_exposed(
     } else {
         1.0
     };
+    let saturated = (exposure.clamp(0.0, 1.0) * f32::from(u16::MAX)).round() as u16;
     let row_len = (width * 3).max(1);
     rgb.par_chunks_mut(row_len).for_each(|row| {
         for px in row.as_chunks_mut::<3>().0 {
+            if *px == [u16::MAX; 3] {
+                px.fill(saturated);
+                continue;
+            }
             let w: [f32; 3] = std::array::from_fn(|i| px[i] as f32 * gains[i]);
             for (out, r) in px.iter_mut().zip(&m) {
                 let v = (r[0] * w[0] + r[1] * w[1] + r[2] * w[2]) * exposure;
@@ -275,4 +280,28 @@ pub(super) fn to_pro_photo_exposed(
         }
     });
     ProPhotoRgb { width, height, rgb }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn negative_exposure_preserves_partial_highlight_colour() {
+        let transform = CameraTransform {
+            white_balance: WhiteBalance {
+                temperature: 6500.0,
+                tint: 0.0,
+            },
+            gains: [2.0, 1.0, 1.0],
+            matrix: IDENTITY,
+        };
+        let image = CameraRgb {
+            width: 2,
+            height: 1,
+            rgb: vec![u16::MAX, u16::MAX, u16::MAX, u16::MAX, 32768, 16384],
+        };
+        let developed = to_pro_photo_exposed(image, &transform, -1.0);
+        assert_eq!(developed.rgb, [32768, 32768, 32768, u16::MAX, 16384, 8192]);
+    }
 }
