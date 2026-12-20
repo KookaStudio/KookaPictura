@@ -1,5 +1,5 @@
 use super::*;
-use pictura_core::shape::outline_in_box;
+use pictura_core::shape::{outline_in_box, ShapeOptions};
 use pictura_core::{BitDepth, ColorMode, Document};
 
 #[test]
