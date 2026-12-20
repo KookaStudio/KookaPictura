@@ -91,6 +91,7 @@ private:
     void populateFileInfo(const QString& path, bool isDir);
     void applySort();
     void applyThumbnailSize();
+    void ensureFolderTree();
     void startInitialNavigation();
     bool goTo(const QString& folder, bool recordHistory);
     void savePreference(const std::function<void(struct Preferences&)>& mutate);

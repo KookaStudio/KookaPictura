@@ -143,17 +143,9 @@ void FilesPanel::buildUi()
     favoritesList_->setContextMenuPolicy(Qt::CustomContextMenu);
     favoritesList_->setMinimumWidth(50);
     favoritesList_->setMaximumWidth(140);
-    treeModel_ = new QFileSystemModel(this);
-    treeModel_->setFilter(QDir::Dirs | QDir::NoDotAndDotDot);
-    treeModel_->setRootPath(QDir::homePath());
     tree_ = new QTreeView(leftSplitter);
     tree_->setObjectName(QStringLiteral("filesFolderTree"));
-    tree_->setModel(treeModel_);
     tree_->setHeaderHidden(true);
-    tree_->setRootIndex(treeModel_->index(QDir::homePath()));
-    for (int column = 1; column < treeModel_->columnCount(); ++column) {
-        tree_->hideColumn(column);
-    }
     leftSplitter->addWidget(favoritesList_);
     leftSplitter->addWidget(tree_);
     leftSplitter->setStretchFactor(1, 1);
@@ -294,7 +286,7 @@ void FilesPanel::buildUi()
     });
     connect(tree_, &QTreeView::clicked, this,
             [this](const QModelIndex& index) {
-                if (index.isValid()) {
+                if (index.isValid() && treeModel_) {
                     navigateTo(treeModel_->filePath(index));
                 }
             });
@@ -375,12 +367,28 @@ void FilesPanel::applyPreferences()
     }
 }
 
+void FilesPanel::ensureFolderTree()
+{
+    if (treeModel_ || !tree_) {
+        return;
+    }
+    treeModel_ = new QFileSystemModel(this);
+    treeModel_->setFilter(QDir::Dirs | QDir::NoDotAndDotDot);
+    treeModel_->setRootPath(QDir::homePath());
+    tree_->setModel(treeModel_);
+    tree_->setRootIndex(treeModel_->index(QDir::homePath()));
+    for (int column = 1; column < treeModel_->columnCount(); ++column) {
+        tree_->hideColumn(column);
+    }
+}
+
 void FilesPanel::startInitialNavigation()
 {
     if (!initialNavigationPending_) {
         return;
     }
     initialNavigationPending_ = false;
+    ensureFolderTree();
     history_.clear();
     historyIndex_ = -1;
     const bool previousLoading = loadingPrefs_;
@@ -495,10 +503,12 @@ bool FilesPanel::goTo(const QString& folder, bool recordHistory)
     updateHistoryButtons();
     status_->setText(tr("Loading…"));
     model_->setFolder(clean);
-    const QModelIndex treeIndex = treeModel_->index(clean);
-    if (treeIndex.isValid()) {
-        tree_->setCurrentIndex(treeIndex);
-        tree_->scrollTo(treeIndex);
+    if (treeModel_) {
+        const QModelIndex treeIndex = treeModel_->index(clean);
+        if (treeIndex.isValid()) {
+            tree_->setCurrentIndex(treeIndex);
+            tree_->scrollTo(treeIndex);
+        }
     }
     if (!loadingPrefs_ && recordHistory) {
         savePreference([clean](Preferences& prefs) { prefs.browserStartLocation = clean; });
