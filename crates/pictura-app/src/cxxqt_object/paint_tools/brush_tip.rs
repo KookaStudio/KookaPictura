@@ -1,8 +1,196 @@
 //! Sampled brush tips from Brushes library rows.
 
-use pictura_codec::preset_library::{decode, Format, Kind, Payload};
+use cxx_qt::CxxQtType;
+use cxx_qt_lib::QString;
+use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
+use pictura_codec::preset_library::{
+    decode, encode_native, Brush, Format, Kind, Library, Payload, Preset,
+};
+use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::stroke::SampledTip;
+use pictura_paint::Stroke;
 use std::hash::{DefaultHasher, Hash, Hasher};
+
+use super::ffi::{BrushPresetOptions, PaintTip};
+use super::PictureView;
+
+pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
+    let percent = |value: i32| value.clamp(0, 100) as u8;
+    match tip.media.kind {
+        1 => Some(MediaTip::Erodible(ErodibleTip {
+            shape: match tip.media.shape {
+                1 => ErodibleShape::Flat,
+                2 => ErodibleShape::Round,
+                _ => ErodibleShape::Point,
+            },
+            softness: percent(tip.media.softness),
+            wear: tip.media.wear as f32,
+        })),
+        2 => Some(MediaTip::Airbrush(AirbrushTip {
+            distortion: percent(tip.media.distortion),
+            granularity: percent(tip.media.granularity),
+            spatter_size: percent(tip.media.spatter_size),
+            spatter_amount: percent(tip.media.spatter_amount),
+        })),
+        _ => None,
+    }
+}
+
+pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
+    let live = &view.rust().session.live;
+    live.stroke_session()
+        .and_then(|session| {
+            session
+                .stroke
+                .as_ref()
+                .or_else(|| session.mask_stroke.as_ref().map(|mask| &mask.stroke))
+                .or_else(|| session.quick_mask.as_ref().map(|mask| &mask.stroke))
+        })
+        .and_then(Stroke::erodible_wear)
+        .map_or(-1.0, f64::from)
+}
+
+/// Native Brushes library bytes for a new preset from the current tip. A
+/// sampled selection reuses its stored coverage. A generated tip is rendered
+/// before angle and roundness so those settings can be applied on selection.
+pub(super) fn brush_preset_from_tip(
+    name: &QString,
+    tip: &PaintTip,
+    options: &BrushPresetOptions,
+    sampled: &[u8],
+) -> Vec<u8> {
+    let name = name.to_string();
+    let name = name.trim();
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let size = tip.diameter.clamp(1, 5000);
+    let render_tip = || {
+        let edge = size.min(2500);
+        let mut cfg = super::imp::tip_config(tip);
+        cfg.diameter = edge as u32;
+        cfg.angle_deg = 0;
+        cfg.roundness = 100;
+        cfg.spacing = pictura_paint::spacing::SpacingMode::Fixed(100);
+        cfg.scatter = 0;
+        cfg.count = 1;
+        cfg.size_jitter = 0;
+        cfg.angle_jitter = 0;
+        cfg.roundness_jitter = 0;
+        cfg.dynamics = Default::default();
+        cfg.media_tip = media_config(tip);
+        let centre = pictura_paint::StrokeSample {
+            x: edge as f32 / 2.0,
+            y: edge as f32 / 2.0,
+            pressure: 1.0,
+        };
+        let rgba = super::imp::white_preview(cfg, edge, edge, &[centre]);
+        let coverage = rgba.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
+        (edge as u32, edge as u32, coverage)
+    };
+    let sampled_tip = if sampled.is_empty() {
+        None
+    } else {
+        let Ok(mut parsed) = decode(Kind::Brushes, Format::Native, sampled) else {
+            return Vec::new();
+        };
+        let Some(row) = parsed.library.entries.pop() else {
+            return Vec::new();
+        };
+        match row.payload {
+            Payload::Brush(brush) => Some((brush.width, brush.height, brush.coverage)),
+            _ => return Vec::new(),
+        }
+    };
+    let (width, height, coverage) = match sampled_tip {
+        Some((width, height, coverage)) if coverage.iter().any(|&value| value != 0) => {
+            (width, height, coverage)
+        }
+        _ => render_tip(),
+    };
+    if coverage.iter().all(|&value| value == 0) {
+        return Vec::new();
+    }
+    let mut tip_items = vec![
+        (ActionKey::Code(*b"Spcn"), ActionValue::Integer(tip.spacing)),
+        (ActionKey::Code(*b"Angl"), ActionValue::Integer(tip.angle)),
+        (
+            ActionKey::Code(*b"Rndn"),
+            ActionValue::Integer(tip.roundness),
+        ),
+    ];
+    if options.capture_size {
+        tip_items.push((ActionKey::Code(*b"Dmtr"), ActionValue::Integer(size)));
+    }
+    let mut settings_items = vec![(
+        ActionKey::Code(*b"Brsh"),
+        ActionValue::Descriptor(Box::new(ActionDescriptor {
+            name: String::new(),
+            class: ActionClass {
+                name: String::new(),
+                id: ActionKey::Code(*b"Brsh"),
+            },
+            items: tip_items,
+        })),
+    )];
+    if !options.capture_size {
+        // Presets without this native marker historically use their sample
+        // width or height when the diameter field is absent.
+        settings_items.push((ActionKey::Code(*b"PszK"), ActionValue::Boolean(true)));
+    }
+    if options.include_tool_settings {
+        settings_items.push((
+            ActionKey::Code(*b"POpt"),
+            ActionValue::Descriptor(Box::new(ActionDescriptor {
+                name: String::new(),
+                class: ActionClass {
+                    name: String::new(),
+                    id: ActionKey::Code(*b"POpt"),
+                },
+                items: vec![
+                    (
+                        ActionKey::Code(*b"Opct"),
+                        ActionValue::Integer(options.opacity),
+                    ),
+                    (
+                        ActionKey::Code(*b"Flw "),
+                        ActionValue::Integer(options.flow),
+                    ),
+                    (
+                        ActionKey::Code(*b"Md  "),
+                        ActionValue::Text(options.mode.to_string()),
+                    ),
+                ],
+            })),
+        ));
+    }
+    let color = options.color.to_string();
+    if !color.is_empty() {
+        settings_items.push((ActionKey::Code(*b"Clr "), ActionValue::Text(color)));
+    }
+    let brush = Brush {
+        width,
+        height,
+        coverage,
+        settings: ActionDescriptor {
+            name: String::new(),
+            class: ActionClass {
+                name: String::new(),
+                id: ActionKey::Code(*b"Brsh"),
+            },
+            items: settings_items,
+        },
+    };
+    encode_native(&Library {
+        kind: Kind::Brushes,
+        entries: vec![Preset {
+            name: name.to_owned(),
+            payload: Payload::Brush(brush),
+            opaque: Vec::new(),
+        }],
+    })
+    .unwrap_or_default()
+}
 
 /// The sampled tip of one native Brushes library row, or `None` when the row
 /// is not a sampled brush.

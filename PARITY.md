@@ -212,7 +212,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-73 | Single Column Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-74 | Brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | — | — |
 | P-TOOL-75 | Brush dynamics | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | Texture modes, the Dual Brush operator and Flip, Noise, and Smoothing are approximate; the Dual Brush secondary is a round or a library sampled tip (#1752) | — |
-| P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Round/elliptical and bristle tips ship; sampled, erodible, and airbrush tips plus Define Brush Preset remain | SYS-5 |
+| P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/media_tip.rs; crates/pictura-app/cpp/panels/brush_panel_media.cpp | automated: tst_extended_brush_tips::erodiblePreviewFollowsWearAndSharpen | Authored sampled presets, erodible wear, and pressure-sensitive spray; natural-media coverage is approximate | #493 |
 | P-TOOL-77 | Bristle brushes | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Engine and presets ship; OpenGL preview, .abr bristle keys, and tilt-driven projection remain | #1520 |
 | P-TOOL-78 | Mixer brush engine | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Load Solid Colors Only and shortcuts remain | #540 |
 | P-TOOL-79 | Brush presets and .abr libraries | Y | Y | Y | Missing | in-scope | — | none | No Brush Presets panel, .abr libraries, or ABR v10 reading | CLR-11 |
@@ -504,7 +504,6 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 ## Largest remaining gaps
 
 - **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Unconfirmed and native precision limits remain recorded in the OpenSpec availability audit.
-- **Painting depth (SYS-5, #493):** sampled/erodible tips and Define Brush Preset remain; P-TOOL-76.
 - **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and additional scripting APIs remain; P-AUT-04 through P-AUT-13.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.
 - **Extended-only (non-goal:feasibility:72):** 3D layers, the 3D panel, 3D file import, and the ten 3D tools are missing; P-LAY-40, P-PAN-26, and the P-TOOL 3D rows.
@@ -520,6 +519,7 @@ the current checkout, use the generated report above.
 |---|---|---|---|---|---|
 | 2026-12-05 | 8fd27b17 | 230/352 (65.3%) | 231/369 (62.6%) | 28.0 | 236/378 (62.4%) |
 | 2026-12-04 | 9ac0e4ca3 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 234/378 (61.9%) |
+| 2026-12-03 | b3ca0a796 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
 | 2026-12-02 | c65598f57 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 233/378 (61.6%) |
 | 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b82203931 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |

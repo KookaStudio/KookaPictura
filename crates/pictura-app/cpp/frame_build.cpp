@@ -463,6 +463,11 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
         if (menu_) menu_->straightenRuler();
     });
     panels_->brushPanel()->setController(tools_);
+    connect(panels_->brushPanel(), &BrushPanel::brushPresetsRequested, this, [this]() {
+        if (optionsBar_ && panels_->brushPanel()) {
+            optionsBar_->brushPicker()->popUpUnder(panels_->brushPanel()->presetsButton());
+        }
+    });
     panels_->cloneSourcePanel()->setController(tools_);
     panels_->glyphsPanel()->setController(tools_);
     if (panels_->toolPresetsPanel()) {
