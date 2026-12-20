@@ -848,7 +848,10 @@ void LayersSmartFiltersTest::onlyTargetedMaskThumbnailIsActive()
     auto* view = window_->activeView();
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(view && panel);
-    QVERIFY(pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-all")));
+    // The solid-fill layer keeps its default reveal-all mask through
+    // rasterizing and conversion; add one only when it is missing.
+    QVERIFY(pictura::layer_mask_present_path(*view, path)
+            || pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-all")));
     const QString group = path + QStringLiteral("/@sf");
     panel->setView(view);
     panel->refresh();
@@ -895,12 +898,14 @@ void LayersSmartFiltersTest::shiftClickBypassesOnlyTheFilterMask()
     QVERIFY(panel->rowMaskDisabledForTest(group));
     QVERIFY(pictura::layer_smart_filters_enabled(*view, path));
     QCOMPARE(view->sample_argb(32, 32), filtered);
-    QCOMPARE(panel->rowThumbnailForTest(group), coverage);
+    // The disabled mask is crossed out, its coverage kept underneath.
+    QVERIFY(panel->rowThumbnailForTest(group) != coverage);
     QCOMPARE(view->history_count(), history + 1);
 
     QVERIFY(panel->shiftClickMaskThumbnailForTest(group));
     QVERIFY(!panel->rowMaskDisabledForTest(group));
     QCOMPARE(view->sample_argb(32, 32), masked);
+    QCOMPARE(panel->rowThumbnailForTest(group), coverage);
     QCOMPARE(view->history_count(), history + 2);
 
     QVERIFY(view->undo());
