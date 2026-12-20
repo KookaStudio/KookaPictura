@@ -16147,6 +16147,10 @@ Adobe, Photoshop und Camera Raw sind Marken von Adobe Inc.; Kooka Pictura ist ni
 <context>
     <name>pictura::PicturaRawDialog</name>
     <message>
+        <source>This DNG asks for corrections Pictura cannot apply yet: %1. The image may differ from Camera Raw&apos;s.</source>
+        <translation>Dieses DNG verlangt Korrekturen, die Pictura noch nicht anwenden kann: %1. Das Bild kann von dem in Camera Raw abweichen.</translation>
+    </message>
+    <message>
         <source>Basic</source>
         <translation>Grundlegend</translation>
     </message>

@@ -77,6 +77,11 @@ Linear Image says:
   camera RGB is written as read.
 - A Canon sRAW or mRAW CR2, which has no mosaic. Its camera RGB is written
   as read.
+- A DNG with an `OpcodeList3` at a compatibility level below Camera Raw 5.4,
+  since DNG versions before 1.3 cannot carry opcodes. The list is applied.
+
+A mosaic save SHALL carry the source's `OpcodeList3` unchanged. Lists 1 and 2
+are already applied to the written samples and SHALL NOT be written.
 
 The file SHALL be written under a temporary name in the target folder and
 renamed into place.
@@ -125,6 +130,16 @@ renamed into place.
 
 - **WHEN** a pending raw from a synthetic EOS 7D sRAW2 CR2 is saved without Convert to Linear Image
 - **THEN** `read_linear_dng` of the output equals the sRAW's camera RGB as `read_cr2_sraw` reads it
+
+#### Scenario: A mosaic save keeps list 3 [raw_save_opcode_list3]
+
+- **WHEN** a pending raw from a synthetic DNG with an `OpcodeList2` gain map and an `OpcodeList3` vignette is saved as a mosaic at Camera Raw 6.6
+- **THEN** the output's image IFD holds the source's `OpcodeList3` bytes and no `OpcodeList2`, and `read_dng` of the output equals `read_raw` of the source
+
+#### Scenario: Old compatibility saves list 3 applied [raw_save_opcode_list3_old]
+
+- **WHEN** the same pending raw is saved at Camera Raw 4.6 without Convert to Linear Image
+- **THEN** `read_linear_dng` of the output equals the source's demosaiced camera RGB with its `OpcodeList3` applied, and the output holds no opcode list
 
 ### Requirement: A save never overwrites the source or a file without asking
 

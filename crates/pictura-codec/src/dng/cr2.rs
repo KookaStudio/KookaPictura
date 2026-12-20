@@ -321,6 +321,7 @@ pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         ),
         make,
         model,
+        opcodes: super::DngOpcodes::default(),
     })
 }
 

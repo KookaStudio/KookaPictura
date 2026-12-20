@@ -80,6 +80,7 @@ fn request<'a>(
         original: None,
         compatibility: DngCompatibility::default(),
         encoding: DngEncoding::default(),
+        opcode_list3: &[],
     }
 }
 
@@ -617,4 +618,64 @@ fn refused_encoding_combinations() {
             "{name} must be refused"
         );
     }
+}
+
+// dng_write_opcode_list3
+#[test]
+fn mosaic_write_carries_list3() {
+    // One FixVignetteRadial, k0 = 0.5, centred.
+    let mut list3 = [1u32, 3, 0x0103_0000, 0, 56]
+        .iter()
+        .flat_map(|v| v.to_be_bytes())
+        .collect::<Vec<u8>>();
+    [0.5f64, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5]
+        .iter()
+        .for_each(|v| list3.extend(v.to_be_bytes()));
+    let samples = noise(40 * 30, 4);
+    let cfa = grbg();
+    let color = color();
+    let look = look();
+    let mosaic = DngPixels::Mosaic {
+        samples: &samples,
+        cfa: &cfa,
+    };
+    let mut req = request(40, 30, mosaic, &color, &look);
+    req.opcode_list3 = &list3;
+    let bytes = write(&req);
+    let (tiff, _, subs) = ifds(&bytes);
+    assert_eq!(tiff.raw(subs[0].get(OPCODE_LIST_3).unwrap()), &list3[..]);
+    let image = read_dng(&bytes, &budget()).unwrap();
+    assert_eq!(image.samples, samples);
+    assert_eq!(image.opcodes.list3(), &list3[..]);
+    let source = super::super::DngImage {
+        width: 40,
+        height: 30,
+        samples: samples.clone(),
+        cfa: cfa.clone(),
+        fuji_width: None,
+        default_crop: crop(),
+        orientation: 6,
+        make: None,
+        model: None,
+        color: color.clone(),
+        opcodes: super::super::DngOpcodes::with_list3(list3.clone()),
+    };
+    let method = super::super::DemosaicMethod::Ahd;
+    let demosaic = |image| super::super::demosaic(image, method, &budget()).unwrap();
+    assert_eq!(demosaic(&image), demosaic(&source));
+
+    req.compatibility = DngCompatibility::CameraRaw4_6;
+    assert!(matches!(
+        write_dng(&req, &|_| {}, &|| false),
+        Err(PsdError::Invalid(_))
+    ));
+    req.pixels = DngPixels::Linear {
+        rgb: &[0; 40 * 30 * 3],
+    };
+    let linear = write(&req);
+    let (_, _, subs) = ifds(&linear);
+    assert!(
+        subs[0].get(OPCODE_LIST_3).is_none(),
+        "linear writes carry no list"
+    );
 }

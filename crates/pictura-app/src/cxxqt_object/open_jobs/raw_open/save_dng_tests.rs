@@ -1,7 +1,8 @@
 //! Save Image (`document/raw-save-image`, #402): the worker's output, its
 //! refusals and cancellation, and the default name, on the minimal DNG of
 //! `tests.rs`, a minimal SuperCCD RAF (#1621), and a CMYG and a lossy save,
-//! and a lossy source saved again (#1796), and a Canon sRAW (#1875).
+//! and a lossy source saved again (#1796), and a Canon sRAW (#1875), and a
+//! DNG with opcode lists (#1814).
 
 use super::imp::PendingRaw;
 use super::save_dng::{
@@ -9,7 +10,8 @@ use super::save_dng::{
 };
 use super::store::StoreKind;
 use super::tests::{
-    crs_packet, fixture_cmyg_dng, fixture_dng, pending_with, stores, temp_dir, write,
+    crs_packet, fixture_cmyg_dng, fixture_dng, fixture_opcode_dng, pending_with, stores, temp_dir,
+    write,
 };
 use pictura_codec::{DngCompatibility, ImageBudget};
 use pictura_core::PicturaRawSettings;
@@ -223,6 +225,26 @@ fn superccd_raw_saves_linear() {
 
 /// The compression of the writer's full-resolution image: IFD0's first
 /// SubIFD, little-endian, its tag 259 (SHORT) read from the entry table.
+/// The first SubIFD's `(tag, value or offset)` entries.
+fn image_entries(dng: &[u8]) -> Vec<(u64, u64)> {
+    let le = |at: usize, n: usize| -> u64 {
+        dng[at..at + n]
+            .iter()
+            .rev()
+            .fold(0, |acc, &b| (acc << 8) | b as u64)
+    };
+    let entries = |ifd: usize| (0..le(ifd, 2) as usize).map(move |i| ifd + 2 + 12 * i);
+    let ifd0 = le(4, 4) as usize;
+    let Some(sub) = entries(ifd0).find(|&e| le(e, 2) == 330) else {
+        return Vec::new();
+    };
+    let first = match le(sub + 4, 4) {
+        1 => le(sub + 8, 4),
+        _ => le(le(sub + 8, 4) as usize, 4),
+    } as usize;
+    entries(first).map(|e| (le(e, 2), le(e + 8, 4))).collect()
+}
+
 fn image_compression(dng: &[u8]) -> Option<u64> {
     let le = |at: usize, n: usize| -> u64 {
         dng[at..at + n]
@@ -485,4 +507,50 @@ fn sraw_saves_linear() {
     let out = std::fs::read(&target).unwrap();
     let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
     assert_eq!(written.camera, source.camera);
+}
+
+/// Saves the opcode fixture without Convert to Linear Image at
+/// `compatibility`, returning the source and the output.
+fn save_opcode_fixture(compatibility: DngCompatibility) -> (Vec<u8>, Vec<u8>) {
+    let dir = temp_dir();
+    let bytes = fixture_opcode_dng(16, 12);
+    let path = write(&dir, "lens.dng", &bytes);
+    let pending = pending_with(&path, &stores(&dir, StoreKind::Database));
+    let target = dir.join("out.dng");
+    let mut opts = options(target.clone(), PreviewSize::None, false, false);
+    opts.compatibility = compatibility;
+    assert_eq!(
+        save(&pending, pending.seed.clone(), opts, false),
+        Ok(DngOutcome::Written)
+    );
+    (bytes, std::fs::read(&target).unwrap())
+}
+
+// raw_save_opcode_list3
+#[test]
+fn mosaic_save_keeps_list3() {
+    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw6_6);
+    let budget = ImageBudget::default();
+    let source = pictura_codec::read_raw(&bytes, &budget).unwrap();
+    let written = pictura_codec::read_dng(&out, &budget).expect("a mosaic DNG");
+    assert!(!source.opcodes.list3().is_empty());
+    assert_eq!(written.opcodes.list3(), source.opcodes.list3());
+    assert_eq!(written.samples, source.samples, "list 2 applied once");
+    let tags: Vec<u64> = image_entries(&out).iter().map(|e| e.0).collect();
+    assert!(tags.contains(&51022) && !tags.contains(&51009), "{tags:?}");
+}
+
+// raw_save_opcode_list3_old
+#[test]
+fn old_compatibility_applies_list3() {
+    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw4_6);
+    let budget = ImageBudget::default();
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
+    assert_eq!(written.camera, source.camera, "list 3 applied");
+    let tags: Vec<u64> = image_entries(&out).iter().map(|e| e.0).collect();
+    assert!(
+        !tags.iter().any(|t| [51008, 51009, 51022].contains(t)),
+        "{tags:?}"
+    );
 }

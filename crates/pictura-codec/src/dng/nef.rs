@@ -288,5 +288,6 @@ pub(super) fn read_nef(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         ),
         make,
         model,
+        opcodes: super::DngOpcodes::default(),
     })
 }

@@ -3,7 +3,8 @@
 // A minimal camera raw fixture for the raw open tests (#400): a little-endian,
 // single-IFD, uncompressed 16-bit RGGB DNG with a smooth ramp. With colour, its
 // ColorMatrix1 is XYZ-D50-to-linear-ProPhoto at D50, so the camera's native
-// RGB is ProPhoto; without, the codec refuses its camera colour.
+// RGB is ProPhoto; without, the codec refuses its camera colour. A non-empty
+// `opcodeList2` is stored as the raw IFD's OpcodeList2 (#1814).
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
@@ -62,7 +63,8 @@ inline Entry rawBytes(quint16 tag, const QByteArray& values)
 
 } // namespace raw_fixture_detail
 
-inline QByteArray rawDng(int width, int height, bool withColour)
+inline QByteArray rawDng(int width, int height, bool withColour,
+                         const QByteArray& opcodeList2 = QByteArray())
 {
     using namespace raw_fixture_detail;
     QByteArray samples;
@@ -91,6 +93,9 @@ inline QByteArray rawDng(int width, int height, bool withColour)
         {50728, 5, 3, le32(1) + le32(1) + le32(1) + le32(1) + le32(1) + le32(1)},
         shorts(50778, {23}),
     };
+    if (!opcodeList2.isEmpty()) {
+        entries.append({51009, 7, quint32(opcodeList2.size()), opcodeList2});
+    }
     if (withColour) {
         // XYZ (D50) to linear ProPhoto (ROMM).
         const double m[9] = {1.3459433, -0.2556075, -0.0511118, -0.5445989, 1.5081673,

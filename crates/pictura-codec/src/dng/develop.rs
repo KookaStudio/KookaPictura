@@ -54,6 +54,8 @@ pub struct RawSource {
     pub make: Option<String>,
     pub model: Option<String>,
     pub as_shot: WhiteBalance,
+    /// Non-optional DNG opcodes the decode could not apply (#1814).
+    pub skipped_opcodes: Vec<String>,
 }
 
 /// Interleaved 16-bit sRGB, `width × height × 3`.
@@ -83,6 +85,7 @@ pub fn decode_raw_source(bytes: &[u8], budget: &ImageBudget) -> Result<RawSource
             make: linear.make,
             model: linear.model,
             as_shot,
+            skipped_opcodes: linear.opcodes.skipped,
         });
     }
     let image = read_raw(bytes, budget)?;
@@ -100,6 +103,7 @@ pub fn decode_raw_source(bytes: &[u8], budget: &ImageBudget) -> Result<RawSource
         make: image.make,
         model: image.model,
         as_shot,
+        skipped_opcodes: image.opcodes.skipped,
     })
 }
 

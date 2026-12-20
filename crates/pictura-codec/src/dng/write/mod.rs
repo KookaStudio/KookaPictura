@@ -40,6 +40,7 @@ const DEFAULT_SCALE: u16 = 50718;
 const ORIGINAL_RAW_FILE_NAME: u16 = 50827;
 const PREVIEW_COLOR_SPACE: u16 = 50970;
 const ORIGINAL_RAW_FILE_DATA: u16 = 50828;
+const OPCODE_LIST_3: u16 = 51022;
 
 const TILE: usize = 256;
 const THUMBNAIL_EDGE: usize = 256;
@@ -126,6 +127,9 @@ pub struct DngWrite<'a> {
     pub compatibility: DngCompatibility,
     /// How the full-resolution tiles are stored (#1796).
     pub encoding: DngEncoding,
+    /// The source's `OpcodeList3` as stored, written with a mosaic (#1814);
+    /// empty for none.
+    pub opcode_list3: &'a [u8],
 }
 
 fn invalid(what: &str) -> PsdError {
@@ -164,6 +168,9 @@ fn check(request: &DngWrite) -> Result<(), PsdError> {
         }
         if request.encoding == DngEncoding::LossyJpeg {
             return Err(invalid("lossy JPEG needs a linear image"));
+        }
+        if !request.opcode_list3.is_empty() && request.compatibility.version() < [1, 3, 0, 0] {
+            return Err(invalid("opcodes need Camera Raw 5.4 and later"));
         }
     }
     check_rgb8(&request.look, "the look")?;
@@ -382,6 +389,12 @@ fn image_tags(request: &DngWrite) -> Vec<(u16, Value)> {
                 (CFA_PLANE_COLOR, Value::Byte(vec![0, 1, 2])),
                 (CFA_LAYOUT, short(1)),
             ]);
+            if !request.opcode_list3.is_empty() {
+                tags.push((
+                    OPCODE_LIST_3,
+                    Value::Undefined(request.opcode_list3.to_vec()),
+                ));
+            }
             (1, true)
         }
         DngPixels::Linear { .. } => {

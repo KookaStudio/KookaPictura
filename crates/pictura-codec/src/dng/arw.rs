@@ -384,5 +384,6 @@ pub(super) fn read_arw(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         color: camera_color(make.as_deref(), model.as_deref(), as_shot_neutral),
         make,
         model,
+        opcodes: super::DngOpcodes::default(),
     })
 }
