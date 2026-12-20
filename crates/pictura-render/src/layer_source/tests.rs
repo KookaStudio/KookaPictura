@@ -1306,7 +1306,7 @@ fn cancelled_smart_filter_source_is_not_cached() {
         resources: Vec::new(),
     }];
     let record = crate::smart_filter_record(&steps, false).unwrap();
-    pictura_codec::attach_smart_filter(&mut layer, record).unwrap();
+    pictura_codec::attach_smart_filter(&mut layer, record, None).unwrap();
     let document = doc(16, 16, vec![layer.clone()]);
     let base = crate::smart_source::render_smart_source(
         layer.smart_object().unwrap(),
