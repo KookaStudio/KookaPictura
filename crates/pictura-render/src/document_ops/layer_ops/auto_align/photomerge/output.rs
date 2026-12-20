@@ -12,8 +12,8 @@ pub fn source_layer(name: &str, width: u32, height: u32, rgba: &[u8]) -> Layer {
     let mut layer = super::super::super::create::empty_pixel_layer(name);
     layer.rect.right = width as i32;
     layer.rect.bottom = height as i32;
-    let planes: [Vec<u8>; 4] =
-        std::array::from_fn(|c| rgba.chunks_exact(4).map(|p| p[c]).collect());
+    let pixels = rgba.as_chunks::<4>().0;
+    let planes = std::array::from_fn(|c| pixels.iter().map(|pixel| pixel[c]).collect());
     write_planes(&mut layer, planes);
     layer
 }

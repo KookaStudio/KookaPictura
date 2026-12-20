@@ -4,10 +4,9 @@
 
 #include <functional>
 
-class PicturaMainWindow;
-
 namespace pictura {
 
+class PicturaMainWindow;
 class PictureView;
 struct PackageJob;
 

@@ -647,7 +647,7 @@ mod tests {
                 Default::default(),
             )
             .unwrap();
-        assert_eq!(page.mode, ColorMode::Cmyk);
+        assert_eq!(page.document_color_mode(), ColorMode::Cmyk);
         assert!(pictura_codec::decode_image_resources(&page)
             .iter()
             .any(|resource| resource.id == 1039));
@@ -687,12 +687,11 @@ mod tests {
             .find(|layer| layer.type_tool().is_some())
             .unwrap();
         let tool = caption.type_tool().unwrap();
-        assert!(
-            tool.fonts
-                .iter()
-                .any(|font| font.contains("Contact Sheet Caption Fixture"))
-                || tool.style.as_ref().and_then(|style| style.font.as_deref())
-                    == Some("Contact Sheet Caption Fixture")
+        let selected_font = tool.style.as_ref().and_then(|style| style.font.as_deref());
+        let selected_family = selected_font.and_then(pictura_render::font_family);
+        assert_eq!(
+            selected_family.as_deref(),
+            Some("Contact Sheet Caption Fixture")
         );
         assert!(caption
             .channels()

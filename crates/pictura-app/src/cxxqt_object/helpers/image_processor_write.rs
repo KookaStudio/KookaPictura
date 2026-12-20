@@ -1,6 +1,7 @@
 //! Encode one Image Processor output and publish a unique destination.
 
 use super::image_processor_prepare::{prepare_output, OutputFormat};
+use crate::cxxqt_object::impl_core::save::save_composite;
 use pictura_core::{ColorMode, Document};
 use pictura_script::image_processor::model::{jpeg_quality, ImageProcessorSettings};
 use std::io::{BufWriter, Write};
@@ -95,13 +96,18 @@ pub(super) fn write_output_in_directory(
                 settings.maximize_compatibility,
                 true,
             );
-            let view = pictura_render::save_view(doc);
+            let mut view = pictura_render::save_view(doc);
+            if !settings.include_icc {
+                pictura_codec::remove_document_profile(view.to_mut());
+            }
             pictura_codec::write_psd_to(&mut file, &view, false, None)
                 .map_err(|error| error.to_string())?;
         }
         OutputFormat::Tiff => {
-            pictura_render::DocumentComposite::new(doc)
-                .refresh(pictura_render::CompositeScope::Full, false);
+            let composite = save_composite(doc, false);
+            doc.composite
+                .replace(composite)
+                .map_err(|error| error.to_string())?;
             pictura_codec::write_tiff_to(&mut file, doc, &save_options)
                 .map_err(|error| error.to_string())?;
         }
@@ -109,7 +115,7 @@ pub(super) fn write_output_in_directory(
             let buffer = super::super::helpers_composite::current_buffer(doc, false);
             let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(&buffer);
             let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
-            for pixel in rgba.chunks_exact(4) {
+            for pixel in rgba.as_chunks::<4>().0 {
                 let alpha = u16::from(pixel[3]);
                 for component in &pixel[..3] {
                     rgb.push(

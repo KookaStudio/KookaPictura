@@ -11,7 +11,6 @@
 #include "type_fonts.h"
 
 #include <QtCore/QDir>
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QMimeData>
 #include <QtCore/QUrl>
@@ -57,13 +56,10 @@ bool fixture(const QString& path, QColor color)
 
 bool waitForWorker(const pictura::PackageJob& job)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (pictura::package_running(job) && timer.elapsed() < 5000) QTest::qWait(5);
-    return !pictura::package_running(job);
+    return QTest::qWaitFor([&job] { return !pictura::package_running(job); }, 5000);
 }
 
-bool publish(PicturaMainWindow& frame, pictura::PackageJob& job)
+bool publish(pictura::PicturaMainWindow& frame, pictura::PackageJob& job)
 {
     return pictura::publishPicturePackage(frame, job,
         [&](quint32 index, pictura::PictureView& view) { return pictura::package_install(job, index, view); });

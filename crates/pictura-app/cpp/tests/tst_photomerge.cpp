@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include "api/view_bridge.h"
 #include "commands.h"
 #include "dialogs.h"
 #include "frame.h"

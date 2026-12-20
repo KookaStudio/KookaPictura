@@ -108,9 +108,6 @@ pub(in crate::cxxqt_object) fn prepare_output(
             return Err("Could not update the copyright notice.");
         }
     }
-    if !settings.include_icc {
-        pictura_codec::strip_document_icc(&mut output);
-    }
     Ok(PreparedOutput {
         document: output,
         _reservation: reservation,
