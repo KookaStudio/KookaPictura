@@ -1067,6 +1067,9 @@ QToolButton* OptionsBar::buildShapePicker(QWidget* page, const ShapeUpdate& upda
             if ((!data.isEmpty() && data == current.customPreset)
                 || (data.isEmpty() && current.customPreset.isEmpty()
                     && item->data(Qt::UserRole).toInt() == current.custom)) {
+                if (current.geometry == 4 && customShapeSize(data).size() != 2) {
+                    update([](ShapeOptions& o) { o.geometry = 0; });
+                }
                 const QSignalBlocker block(list);
                 list->setCurrentRow(row);
                 button->setIcon(item->icon());
@@ -1075,7 +1078,11 @@ QToolButton* OptionsBar::buildShapePicker(QWidget* page, const ShapeUpdate& upda
         }
         if (list->count() == 0) {
             button->setIcon(QIcon());
-            update([](ShapeOptions& o) { o.custom = -1; o.customPreset.clear(); });
+            update([](ShapeOptions& o) {
+                o.custom = -1;
+                o.customPreset.clear();
+                if (o.geometry == 4) o.geometry = 0;
+            });
         } else {
             const auto* item = list->item(0);
             const int index = item->data(Qt::UserRole).toInt();

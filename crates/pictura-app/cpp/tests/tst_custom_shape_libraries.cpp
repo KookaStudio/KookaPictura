@@ -561,6 +561,7 @@ void CustomShapeLibrariesTest::customShapeGeometry()
     options.proportionWidth = 2;
     options.proportionHeight = 1;
     group->set(options);
+    QVERIFY(proportional->isChecked());
     f.drag({QPointF(10, 10), QPointF(30, 30), QPointF(50, 50)});
     const QRectF box = subpathBounds(f, 0);
     QVERIFY(qAbs(box.width() / box.height() - 2.0) < 1e-6);
@@ -572,6 +573,8 @@ void CustomShapeLibrariesTest::customShapeGeometry()
     options.fromCenter = true;
     group->set(options);
     QVERIFY(definedSize->isEnabled());
+    QVERIFY(definedSize->isChecked());
+    QCOMPARE(group->get().geometry, 4);
     f.drag({QPointF(50, 50), QPointF(50, 50)});
     const QRectF defined = subpathBounds(f, 1);
     QVERIFY(qAbs(defined.width() - box.width()) < 1e-3);
@@ -588,9 +591,13 @@ void CustomShapeLibrariesTest::customShapeGeometry()
     options.geometry = 4;
     options.customPreset.clear();
     group->set(options);
+    QVERIFY(!definedSize->isEnabled());
+    QSignalSpy refusal(f.tools, &pictura::ToolController::pixelEditRefused);
     const int count = pictura::path_subpath_count(*f.view);
     f.drag({QPointF(5, 5), QPointF(20, 20)});
     QCOMPARE(pictura::path_subpath_count(*f.view), count);
+    QCOMPARE(refusal.size(), 1);
+    QVERIFY(refusal.at(0).at(0).toString().contains(QStringLiteral("no known original size")));
 }
 
 void CustomShapeLibrariesTest::authoredProportions()
