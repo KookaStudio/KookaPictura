@@ -36,6 +36,7 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QTreeView>
 #include <memory>
+#include <utility>
 
 class MixerBrushTest : public QObject {
     Q_OBJECT
@@ -630,17 +631,17 @@ void MixerBrushTest::optionsBarOrderAndBindings()
     QVERIFY(!pressure->isChecked());
 
     auto* brushSettings = page->findChild<QToolButton*>(QStringLiteral("optionsMixerBrushSettings"));
-    auto* load = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoad"));
+    auto* loadSwatch = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoad"));
     auto* chevron = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoadMenuButton"));
     auto* menu = page->findChild<QMenu*>(QStringLiteral("optionsMixerLoadMenu"));
-    QVERIFY(brushSettings && load && chevron && menu);
+    QVERIFY(brushSettings && loadSwatch && chevron && menu);
     QVERIFY(!brushSettings->icon().isNull());
     QVERIFY(!autoLoad->icon().isNull());
     QVERIFY(!autoClean->icon().isNull());
     QVERIFY(!pressure->icon().isNull());
     QVERIFY(!airbrush->icon().isNull());
     QVERIFY(!chevron->icon().isNull());
-    QCOMPARE(load->parentWidget(), chevron->parentWidget());
+    QCOMPARE(loadSwatch->parentWidget(), chevron->parentWidget());
     QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerLoadBrush")));
     QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerCleanBrush")));
     QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerSolidLoad")));
@@ -690,7 +691,7 @@ void MixerBrushTest::loadSwatchColorPicker()
     QVERIFY(load);
     f.tools->setForeground(Qt::green);
     clickAt(f.canvas, QPointF(20, 10), Qt::AltModifier);
-    const MixerOptions prior = mixer->get();
+    const pictura::MixerOptions prior = mixer->get();
     QVERIFY(!prior.sampledLoad.isNull());
     const int history = f.view->history_count();
     auto* toolbox = window_->findChild<pictura::Toolbox*>();
