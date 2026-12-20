@@ -30,17 +30,22 @@ using pictura::PictureView;
 
 namespace {
 
+template <typename Dialog>
+Dialog* visibleDialog(QObject& owner, const QString& name = {})
+{
+    for (auto* dialog : owner.findChildren<Dialog*>(name)) {
+        if (dialog->isVisible()) return dialog;
+    }
+    return nullptr;
+}
+
 using DialogEdit = std::function<void(DuotoneOptionsDialog&)>;
 
 void scheduleOptions(QObject& owner, DialogEdit edit, bool accept)
 {
-    QTimer::singleShot(0, &owner, [edit = std::move(edit), accept] {
-        auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        auto* dialog = qobject_cast<DuotoneOptionsDialog*>(modal);
-        if (!dialog) {
-            if (modal) modal->reject();
-            return;
-        }
+    QTimer::singleShot(0, &owner, [&owner, edit = std::move(edit), accept] {
+        auto* dialog = visibleDialog<DuotoneOptionsDialog>(owner);
+        if (!dialog) return;
         edit(*dialog);
         if (accept) dialog->accept();
         else dialog->reject();
@@ -50,7 +55,7 @@ void scheduleOptions(QObject& owner, DialogEdit edit, bool accept)
 void scheduleFlatten(QObject& owner, bool confirm, DialogEdit edit = {}, bool accept = false)
 {
     QTimer::singleShot(0, &owner, [&owner, confirm, edit = std::move(edit), accept] {
-        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        auto* box = visibleDialog<QMessageBox>(owner);
         if (!box) return;
         if (confirm) scheduleOptions(owner, edit, accept);
         box->button(confirm ? QMessageBox::Ok : QMessageBox::Cancel)->click();
@@ -120,7 +125,7 @@ void DuotoneOptionsTest::duotoneOptionsAndInkControls()
     ink->setText(QStringLiteral("Custom Ink"));
     bool edited = false;
     QTimer::singleShot(0, &dialog, [&] {
-        auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        auto* modal = visibleDialog<QDialog>(dialog, QStringLiteral("duotoneCurveDialog"));
         if (!modal) return;
         auto* midtone = modal->findChild<QDoubleSpinBox*>(QStringLiteral("duotonePoint6"));
         if (midtone) {
@@ -141,8 +146,8 @@ void DuotoneOptionsTest::duotoneOptionsAndInkControls()
         pictura::ColorPickerDialog::setPickerPreference(preference);
     });
     const auto editPicker = [&dialog](const QColor& color) {
-        QTimer::singleShot(0, &dialog, [color] {
-            auto* active = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        QTimer::singleShot(0, &dialog, [&dialog, color] {
+            auto* active = visibleDialog<pictura::ColorPickerDialog>(dialog);
             auto* picker = active ? active->findChild<pictura::ColorPicker*>() : nullptr;
             if (picker) picker->setColor(color);
             if (active) active->accept();
@@ -157,7 +162,7 @@ void DuotoneOptionsTest::duotoneOptionsAndInkControls()
              (QJsonArray{210, 80, 55}));
 
     QTimer::singleShot(0, &dialog, [&] {
-        auto* active = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        auto* active = visibleDialog<QDialog>(dialog, QStringLiteral("duotoneOverprintDialog"));
         if (!active) return;
         auto* combination = active->findChild<QPushButton*>(QStringLiteral("duotoneOverprint15"));
         if (combination) {

@@ -621,14 +621,19 @@ pub(crate) fn decode_macroman(bytes: &[u8]) -> String {
 }
 
 pub(crate) fn encode_macroman(value: &str) -> Option<Vec<u8>> {
-    value.chars().map(|character| {
-        if character.is_ascii() {
-            Some(character as u8)
-        } else {
-            MAC_ROMAN_HIGH.iter().position(|&entry| entry == character)
-                .map(|index| index as u8 + 0x80)
-        }
-    }).collect()
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii() {
+                Some(character as u8)
+            } else {
+                MAC_ROMAN_HIGH
+                    .iter()
+                    .position(|&entry| entry == character)
+                    .map(|index| index as u8 + 0x80)
+            }
+        })
+        .collect()
 }
 
 const MAC_ROMAN_HIGH: [char; 128] = [

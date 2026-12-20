@@ -9,8 +9,8 @@ use crate::image_resources::{
     channel_names_from_resources, decode_alpha_identifiers, decode_display_info, decode_section,
     encode_display_info, encode_image_resources, encode_pascal_names, encode_unicode_names,
     frame_image_resource, masked_display_info, ChannelDisplayInfo, ALPHA_IDENTIFIERS,
-    ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, MASKED_AREAS_MODE,
-    SELECTED_AREAS_MODE, SPOT_CHANNEL_MODE,
+    ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, MASKED_AREAS_MODE, SELECTED_AREAS_MODE,
+    SPOT_CHANNEL_MODE,
 };
 
 /// The resources the `Alph` block replaces: Photoshop's editing data carries

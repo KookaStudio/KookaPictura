@@ -107,9 +107,11 @@ pub(super) fn normalize(
             let ink_preview = (header_mode == ColorMode::Duotone
                 && doc.layers.is_empty()
                 && doc.composite.merged_output())
-                .then(|| crate::decode_ado(&doc.color_mode_data))
-                .flatten()
-                .and_then(|spec| crate::duotone_preview(buffer.width, buffer.height, &buffer.data, &spec));
+            .then(|| crate::decode_ado(&doc.color_mode_data))
+            .flatten()
+            .and_then(|spec| {
+                crate::duotone_preview(buffer.width, buffer.height, &buffer.data, &spec)
+            });
             ink_preview.unwrap_or_else(|| {
                 convert_pixels(
                     buffer.clone(),

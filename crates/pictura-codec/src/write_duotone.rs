@@ -35,7 +35,11 @@ pub(crate) fn flat_source_mode(
         };
         let settings = crate::decode_ado(&doc.color_mode_data);
         if !crate::matches_duotone_preview(
-            doc.width, doc.height, &gray, &doc.composite.data, settings.as_ref(),
+            doc.width,
+            doc.height,
+            &gray,
+            &doc.composite.data,
+            settings.as_ref(),
         ) {
             return None;
         }

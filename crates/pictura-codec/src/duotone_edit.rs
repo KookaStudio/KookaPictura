@@ -1,7 +1,7 @@
 use pictura_core::{PixelBuffer, Plane};
 
 use super::{
-    DUOTONE_DATA_SIZE, DuotoneInk, DuotoneSpec, InkColor, OVERPRINTS_PER_PLATES, parse_duotone,
+    parse_duotone, DuotoneInk, DuotoneSpec, InkColor, DUOTONE_DATA_SIZE, OVERPRINTS_PER_PLATES,
 };
 
 pub const DUOTONE_INPUTS: [u8; 13] = [0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100];
@@ -276,14 +276,16 @@ pub fn duotone_preview(
     let lut = duotone_preview_lut(spec)?;
     let mut rgb = Plane::filled(w, h, 3, 255);
     let mut gray_row = vec![0; w];
-    let mut row = vec![0; w];
+    let mut rows: [Vec<u8>; 3] = std::array::from_fn(|_| vec![0; w]);
     for y in 0..h {
         gray.read_into(y * w, &mut gray_row);
-        for channel in 0..3 {
-            for (out, sample) in row.iter_mut().zip(&gray_row) {
-                *out = lut[usize::from(*sample)][channel];
+        for (x, &sample) in gray_row.iter().enumerate() {
+            for (row, value) in rows.iter_mut().zip(lut[usize::from(sample)]) {
+                row[x] = value;
             }
-            rgb.write_rect_from(0..w, channel * h + y..channel * h + y + 1, w, &row);
+        }
+        for (channel, row) in rows.iter().enumerate() {
+            rgb.write_rect_from(0..w, channel * h + y..channel * h + y + 1, w, row);
         }
     }
     rgb.settle();

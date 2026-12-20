@@ -177,7 +177,12 @@ pub fn convert_mode_with_profiles(
         }
         _ => super::materialize_composite(doc),
     }
-    if doc.layers.is_empty() && matches!(doc.source.mode(), Some(ColorMode::Bitmap | ColorMode::Duotone)) {
+    if doc.layers.is_empty()
+        && matches!(
+            doc.source.mode(),
+            Some(ColorMode::Bitmap | ColorMode::Duotone)
+        )
+    {
         planes::background_from_composite(doc);
     }
     planes::drop_source_state(doc);

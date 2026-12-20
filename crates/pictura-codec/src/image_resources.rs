@@ -15,8 +15,8 @@ use crate::common::Reader;
 mod alpha_identifiers;
 mod pixel_aspect;
 
-pub(crate) use alpha_identifiers::{decode_alpha_identifiers, ALPHA_IDENTIFIERS};
 pub use alpha_identifiers::prepend_alpha_identifiers;
+pub(crate) use alpha_identifiers::{decode_alpha_identifiers, ALPHA_IDENTIFIERS};
 pub use pixel_aspect::{document_pixel_aspect_ratio, set_document_pixel_aspect_ratio};
 
 /// The ICC profile resource id.

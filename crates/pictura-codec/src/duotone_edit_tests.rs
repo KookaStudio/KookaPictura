@@ -18,7 +18,7 @@ fn ado_round_trips_all_ink_counts() {
     for plates in 1..=4 {
         let authored = colored_spec(plates);
         let bytes = encode_ado(&authored).unwrap();
-        assert_eq!(bytes.len(), DUOTONE_DATA_SIZE);
+        assert_eq!(bytes.len(), 524);
         assert_eq!(&bytes[..4], &[0, 1, 0, plates as u8]);
         assert_eq!(decode_ado(&bytes).unwrap(), authored);
         assert_eq!(parse_duotone(&bytes).unwrap(), authored);
@@ -72,12 +72,10 @@ fn ado_supported_color_spaces_keep_native_records() {
         assert_eq!(&bytes[44..49], &[4, b'C', b'a', b'f', 0x8e]);
         assert_eq!(decode_ado(&bytes).unwrap(), spec);
         let converted = color.preview_rgb().unwrap();
-        assert!(
-            converted
-                .into_iter()
-                .zip(rgb)
-                .all(|(actual, expected)| actual.abs_diff(expected) <= 1)
-        );
+        assert!(converted
+            .into_iter()
+            .zip(rgb)
+            .all(|(actual, expected)| actual.abs_diff(expected) <= 1));
     }
 }
 
@@ -133,15 +131,13 @@ fn duotone_overprints_change_only_preview() {
             custom.overprints[index] = InkColor::from_rgb([255, 0, 255]);
             let rendered = duotone_preview_lut(&custom).unwrap();
             assert_ne!(rendered, base_lut, "{plates} inks, combination {index}");
-            assert!(
-                custom
-                    .inks
-                    .iter()
-                    .zip(&baseline.inks)
-                    .all(|(edited, original)| {
-                        duotone_spot_lut(edited) == duotone_spot_lut(original)
-                    })
-            );
+            assert!(custom
+                .inks
+                .iter()
+                .zip(&baseline.inks)
+                .all(|(edited, original)| {
+                    duotone_spot_lut(edited) == duotone_spot_lut(original)
+                }));
         }
     }
 }

@@ -1,5 +1,5 @@
 use super::*;
-use pictura_codec::{InkColor, SPOT_CHANNEL_MODE, alpha_names, display_info, set_alpha_names};
+use pictura_codec::{alpha_names, display_info, set_alpha_names, InkColor, SPOT_CHANNEL_MODE};
 
 fn gray_doc() -> Document {
     let mut doc = Document::new(3, 1, ColorMode::Grayscale, BitDepth::Eight);

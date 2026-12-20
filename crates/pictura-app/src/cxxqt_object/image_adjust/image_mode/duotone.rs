@@ -2,11 +2,11 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QByteArray, QString};
-use pictura_codec::{DUOTONE_DATA_SIZE, DuotoneInk, DuotoneSpec, InkColor};
+use pictura_codec::{DuotoneInk, DuotoneSpec, InkColor, DUOTONE_DATA_SIZE};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use super::{PictureView, imp};
+use super::{imp, PictureView};
 
 #[derive(Deserialize)]
 struct Settings {

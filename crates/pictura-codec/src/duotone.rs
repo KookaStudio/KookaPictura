@@ -45,9 +45,9 @@ pub struct DuotoneSpec {
     pub overprints: Vec<InkColor>,
 }
 
-/// Size of the Duotone Options block (after the section length), per the
-/// spec and `psdparse`: `4*(10+64+28) + 2 + 11*10`.
-pub const DUOTONE_DATA_SIZE: usize = 4 * (10 + 64 + 28) + 2 + 11 * 10;
+/// Size of the Duotone Options block (after the section length), including
+/// the version, plate count, color/name/curve tables, dot gain and overprints.
+pub const DUOTONE_DATA_SIZE: usize = 4 + 4 * (10 + 64 + 28) + 2 + 11 * 10;
 
 /// Overprint-color count for 1/2/3/4 plates.
 const OVERPRINTS_PER_PLATES: [usize; 4] = [0, 1, 4, 11];

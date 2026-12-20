@@ -302,13 +302,25 @@ fn editable_duotone_psd_and_psb_round_trip() {
         for psb in [false, true] {
             document.is_psb = psb;
             let file = write_psd(&document).unwrap();
-            assert_eq!(u16::from_be_bytes(file[4..6].try_into().unwrap()), if psb { 2 } else { 1 });
+            assert_eq!(
+                u16::from_be_bytes(file[4..6].try_into().unwrap()),
+                if psb { 2 } else { 1 }
+            );
             assert_eq!(&file[24..26], &[0, 8]);
             assert_eq!(&file[12..14], &[0, 2]);
             let reopened = read_psd(&file).unwrap();
             assert_eq!(reopened.composite, document.composite);
             assert_eq!(reopened.color_mode_data.to_vec(), block);
-            assert_eq!(&reopened.source.planes().as_ref().unwrap().samples.to_bytes()[..3], &gray);
+            assert_eq!(
+                &reopened
+                    .source
+                    .planes()
+                    .as_ref()
+                    .unwrap()
+                    .samples
+                    .to_bytes()[..3],
+                &gray
+            );
             assert_eq!(reopened.channels[0].data.to_vec(), saved_selection);
         }
     }

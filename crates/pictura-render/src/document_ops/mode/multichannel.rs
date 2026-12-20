@@ -172,12 +172,18 @@ pub(super) fn install_plates(
     staged.source.set_original_profile(None);
     pictura_codec::strip_document_icc(staged);
     let depth = native.as_ref().map(|store| store.depth);
-    staged.source.set_native(depth, native).expect("matching plate depth");
+    staged
+        .source
+        .set_native(depth, native)
+        .expect("matching plate depth");
     staged.channels = channels;
     pictura_codec::set_alpha_names(staged, names);
     pictura_codec::set_display_info(staged, display);
     let preview = pictura_codec::multichannel_preview(staged);
-    staged.composite.replace(preview).expect("valid plate preview");
+    staged
+        .composite
+        .replace(preview)
+        .expect("valid plate preview");
     staged.composite.set_signed_merged_alpha(false);
     staged.composite.set_merged_output(true);
 }
