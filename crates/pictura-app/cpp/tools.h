@@ -432,6 +432,8 @@ public:
     double smartGuidePullPx() const override { return snap_.enabled ? kSnapDistancePx : 0.0; }
     // View > Lock Slices: the Slice and Slice Select tools ignore gestures.
     void setSlicesLocked(bool on);
+    bool canCreateSlicesFromGuides() const;
+    void createSlicesFromGuides();
     bool slicesLockedForTest() const { return slicesLocked_; }
     bool guideDragActiveForTest() const { return guideDrag_ >= 0; }
     void beginContentMove(PictureView* v, const QPointF& imagePos, bool duplicate) override;
@@ -683,6 +685,7 @@ signals:
     void viewRotationChanged(double degrees);
     // A modal tool session (e.g. Crop) recorded, walked, or discarded a step.
     void toolSessionChanged();
+    void sliceAvailabilityChanged();
     void pathTransformContextChanged();
     // A crop option (mode, grid overlay, ratio, delete pixels) changed; the
     // frame persists the session.

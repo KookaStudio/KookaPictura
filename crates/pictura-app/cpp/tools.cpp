@@ -38,7 +38,7 @@ std::unique_ptr<ToolHandler> makeQuickSelectionToolHandler(
 std::unique_ptr<ToolHandler> makeMoveToolHandler(std::shared_ptr<MoveGroup> move);
 std::unique_ptr<ToolHandler> makeCropToolHandler(std::shared_ptr<CropOptions> crop);
 std::unique_ptr<ToolHandler> makePerspectiveCropToolHandler(std::shared_ptr<CropOptions> crop);
-std::unique_ptr<ToolHandler> makeSliceToolHandler();
+std::unique_ptr<ToolHandler> makeSliceToolHandler(std::shared_ptr<SliceGroup> options);
 std::unique_ptr<ToolHandler> makeSliceSelectToolHandler();
 std::unique_ptr<ToolHandler> makeMarqueeToolHandler(std::shared_ptr<SelectionOptions> selection);
 std::unique_ptr<ToolHandler> makeSingleLineMarqueeToolHandler(bool row, std::shared_ptr<SelectionOptions> selection);
@@ -227,7 +227,7 @@ ToolController::ToolController(QObject* parent)
     registry_.registerTool(ToolId::Move, makeMoveToolHandler(move));
     registry_.registerTool(ToolId::Crop, makeCropToolHandler(crop));
     registry_.registerTool(ToolId::PerspectiveCrop, makePerspectiveCropToolHandler(crop));
-    registry_.registerTool(ToolId::Slice, makeSliceToolHandler());
+    registry_.registerTool(ToolId::Slice, makeSliceToolHandler(std::make_shared<SliceGroup>()));
     registry_.registerTool(ToolId::SliceSelect, makeSliceSelectToolHandler());
     registry_.registerTool(ToolId::Marquee, makeMarqueeToolHandler(selection));
     registry_.registerTool(ToolId::EllipticalMarquee, makeEllipticalMarqueeToolHandler(ellipticalSelection));

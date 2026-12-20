@@ -40,7 +40,7 @@ transparency entry SHALL encode as transparent.
 
 ### Requirement: Save for Web & Devices dialog
 
-File > Save for Web & Devices (Ctrl+Alt+Shift+S) SHALL open a dialog on the
+File > Save for Web (Ctrl+Alt+Shift+S) SHALL open a dialog on the
 flattened document offering GIF, JPEG, PNG-8, PNG-24, and WBMP with their
 settings, CS6's presets, Image Size, and Original / Optimized / 2-Up / 4-Up
 previews showing the optimised file's size and download time. The dialog SHALL
@@ -149,3 +149,78 @@ carry none.
 
 - **WHEN** Metadata All is chosen, the dialog is closed with Done, and reopened
 - **THEN** the Metadata menu shows All
+
+### Requirement: Slices can be optimized independently
+
+Save for Web SHALL offer selection on a sliced document. Optimization control
+edits SHALL apply to the selected slices in the active preview pane. Resolved
+pieces of one user slice SHALL share its options. Derived auto slices SHALL
+share one optimization record and dither pass. Other user slices and preview
+panes SHALL retain their options. Export SHALL use the chosen slice's settings,
+or the active pane's settings when there is no slice override.
+
+#### Scenario: Slice options determine each output image [sfw_slice_settings]
+- **WHEN** a sliced document uses JPEG for one selected slice and PNG-24 for another
+- **THEN** the selected slice settings survive switching between slices, each exported image encodes with the corresponding format and the HTML refers to those actual filenames
+
+### Requirement: Indexed optimization offers Web Snap and ACO palettes
+
+GIF and PNG-8 SHALL offer a Web Snap tolerance from 0 to 100. Increasing it
+SHALL move eligible generated palette colours towards their closest web-safe
+colour while preserving alpha and the colours in manually locked or custom
+tables. The colour table SHALL import and export ordered opaque swatches in ACO
+format and continue to support ACT for a table with transparency.
+
+#### Scenario: Web Snap changes the encoded indexed palette [sfw_web_snap]
+- **WHEN** a GIF or PNG-8 is optimized with Web Snap off and then with Web Snap increased
+- **THEN** eligible opaque output colours move to web-safe values and locked entries and transparency remain intact
+
+#### Scenario: ACO preserves an ordered colour table [sfw_aco]
+- **WHEN** an opaque colour table is saved as ACO and loaded again
+- **THEN** the colours return in the original order and are used for encoding
+
+### Requirement: Indexed slices can share an optimization pass
+
+Save for Web SHALL offer Link Slices, Unlink Slice, and Unlink All Slices.
+Linked GIF or PNG-8 slices SHALL use one optimization record and share
+a palette and dither computation at their common canvas positions. Unlinking
+SHALL retain editable settings for each affected slice and permit independent
+palette reduction.
+
+#### Scenario: An indexed slice link shares the emitted colour table [sfw_slice_linked]
+- **WHEN** two selected indexed slices are linked, exported, then unlinked and optimized differently
+- **THEN** the linked files use the same palette and dither field and the unlinked files can encode distinct palettes
+
+#### Scenario: Derived auto slices share one pass [sfw_auto_slices]
+- **WHEN** optimization is edited on one of two derived auto slices
+- **THEN** both auto slices show the edited settings and export with one shared indexed pass
+
+### Requirement: Multi-slice edits preserve independent options
+
+Changing an individual optimization control SHALL update its field in each selected optimization record without replacing unrelated options. Palette edits SHALL operate once on each selected indexed record using its own image data. Linked slices and auto slices SHALL continue sharing their optimization records.
+
+#### Scenario: An ordinary control preserves other slice options [sfw_keep_slice_options]
+- **WHEN** a JPEG slice and a PNG-24 slice are selected together and JPEG quality changes
+- **THEN** the JPEG uses the new quality and the PNG-24 retains its format and PNG-specific options
+
+#### Scenario: A palette is applied to multiple selected slices [sfw_edit_selected_palettes]
+- **WHEN** two independent indexed slices are selected together and a color table is loaded or edited
+- **THEN** both selected slices use the palette edit when exported and retain their independent image encodings
+
+### Requirement: Responsive web optimization preview
+
+Large Save for Web previews SHALL update asynchronously from the active slice and currently visible pane settings. Superseded work SHALL NOT publish stale pixels or editable palette entries. Saving SHALL use the actual output resolution and current settings independently of any running preview.
+
+#### Scenario: Rapidly changing the active slice [sfw_async_preview]
+
+- **WHEN** the slice and format of a large image are changed repeatedly
+- **THEN** the controls stay responsive, only the latest palette and result are shown, and export uses exact current settings
+
+### Requirement: Opening Save for Web
+
+The File menu SHALL show Save for Web and retain the existing command and shortcut. The optimization dialog SHALL block input to its parent without darkening it.
+
+#### Scenario: Open the web optimization dialog [sfw_dialog_launch]
+
+- **WHEN** Save for Web is invoked from the File menu
+- **THEN** the optimization dialog opens under the Save for Web title without a dimmed background

@@ -51,6 +51,7 @@ WebPalette paletteOf(const WebSettings& settings)
     palette.colors = settings.colors;
     palette.dither = settings.dither;
     palette.amount = settings.ditherAmount;
+    palette.web_snap = settings.webSnap;
     palette.transparency = settings.transparency;
     palette.mapped_transparency = settings.mappedTransparency;
     palette.matte = settings.matte == 1 ? 0xff000000u : 0xffffffffu;

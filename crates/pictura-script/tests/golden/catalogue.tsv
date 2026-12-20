@@ -12,7 +12,7 @@ file.saveCopy	File/Save a Copy…	Save a Copy…		1	0
 file.exportAs	File/Export As…	Export As…		1	0
 file.quickExportPng	File/Quick Export as PNG	Quick Export as PNG		1	0
 file.check.in	File/Check In…	Check In…		0	0
-file.saveForWeb	File/Save for Web & Devices…	Save for Web & Devices…	Ctrl+Alt+Shift+S	1	0
+file.saveForWeb	File/Save for Web	Save for Web	Ctrl+Alt+Shift+S	1	0
 file.revert	File/Revert…	Revert…	F12	1	0
 file.place	File/Place…	Place…		1	0
 file.import.variable.data.sets	File/Import/Variable Data Sets	Variable Data Sets		1	0

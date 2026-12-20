@@ -7,6 +7,8 @@
 #include "canvas_scrollbars.h"
 #include "commands.h"
 #include "image_view.h"
+#include "options_bar.h"
+#include "panels/numeric_field.h"
 #include "panels/layers_panel.h"
 #include "preferences_dialog.h"
 #include "session.h"
@@ -27,6 +29,8 @@
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 
 #include <algorithm>
@@ -144,6 +148,8 @@ private slots:
     void contentMoveLeavesOverlays();
     void slicesHiddenByDefault();
     void sliceVisibility();
+    void sliceToolbarStyles();
+    void sliceToolbarGuides();
     void sliceLock();
     void clearSlices();
     void countVisibility();
@@ -885,6 +891,104 @@ void ViewMenuTest::sliceVisibility()
     QVERIFY(!canvas->slicesVisibleForTest());
     window_->saveSession();
     QVERIFY(!pictura::loadSession().showSlices);
+}
+
+void ViewMenuTest::sliceToolbarStyles()
+{
+    window_->setActiveTool(pictura::ToolId::Slice);
+    auto* options = window_->findChild<pictura::OptionsBar*>();
+    auto* canvas = window_->imageView();
+    auto* view = window_->activeView();
+    QVERIFY(options && canvas && view);
+    auto* page = options->pageForTest(pictura::ToolId::Slice);
+    QVERIFY(page);
+    auto* style = page->findChild<QComboBox*>(QStringLiteral("optionsSliceStyle"));
+    auto* ratioW = page->findChild<pictura::NumericField*>(QStringLiteral("optionsSliceRatioWidth"));
+    auto* width = page->findChild<pictura::NumericField*>(QStringLiteral("optionsSliceWidth"));
+    auto* height = page->findChild<pictura::NumericField*>(QStringLiteral("optionsSliceHeight"));
+    QVERIFY(style && ratioW && width && height);
+    QCOMPARE(style->currentText(), QStringLiteral("Normal"));
+    QVERIFY(!width->isEnabled());
+    if (action(*window_, pictura::command_ids::ViewSnap)->isChecked()) {
+        QVERIFY(dispatch(*window_, pictura::command_ids::ViewSnap));
+    }
+    const auto drag = [canvas](const QPointF& from, const QPointF& to) {
+        canvas->mousePressed(from, Qt::LeftButton, Qt::NoModifier);
+        canvas->mouseMoved(to);
+        canvas->mouseReleased(to);
+    };
+    const auto rectAt = [view](int index) {
+        const auto fields = pictura::resolved_slice_fields(*view);
+        for (std::size_t offset = 0; offset + 5 < fields.size(); offset += 6) {
+            if (fields[offset + 5] == index) {
+                return QRect(fields[offset], fields[offset + 1], fields[offset + 2], fields[offset + 3]);
+            }
+        }
+        return QRect();
+    };
+    const int history = view->history_index();
+    drag(QPointF(12, 12), QPointF(34, 30));
+    QCOMPARE(rectAt(0), QRect(12, 12, 22, 18));
+    QCOMPARE(view->history_index(), history + 1);
+    drag(QPointF(42, 42), QPointF(42, 42));
+    QCOMPARE(view->history_index(), history + 1);
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::user_slice_count(*view), 0);
+    drag(QPointF(12, 12), QPointF(34, 30));
+
+    const auto enterDimension = [](pictura::NumericField* field, int value) {
+        auto* editor = field->findChild<QLineEdit*>();
+        if (!editor || !editor->isEnabled()) {
+            return false;
+        }
+        editor->clear();
+        QTest::keyClicks(editor, QString::number(value));
+        QTest::keyClick(editor, Qt::Key_Return);
+        return field->value() == value;
+    };
+
+    style->setCurrentIndex(1);
+    QVERIFY(ratioW->isEnabled());
+    QVERIFY(enterDimension(ratioW, 2));
+    drag(QPointF(50, 20), QPointF(70, 32));
+    QCOMPARE(rectAt(1), QRect(50, 20, 24, 12));
+
+    style->setCurrentIndex(2);
+    QVERIFY(enterDimension(width, 18));
+    QVERIFY(enterDimension(height, 23));
+    drag(QPointF(25, 55), QPointF(25, 55));
+    QCOMPARE(rectAt(2), QRect(25, 55, 18, 23));
+}
+
+void ViewMenuTest::sliceToolbarGuides()
+{
+    auto* view = window_->activeView();
+    auto* options = window_->findChild<pictura::OptionsBar*>();
+    QVERIFY(view && options);
+    window_->setActiveTool(pictura::ToolId::Slice);
+    auto* button = options->findChild<QPushButton*>(QStringLiteral("optionsSlicesFromGuides"));
+    QVERIFY(button);
+    QVERIFY(!button->isEnabled());
+    QVERIFY(pictura::add_user_slice(*view, 10, 10, 15, 20) >= 0);
+    QVERIFY(pictura::add_guide(*view, true, 30.0) >= 0);
+    QVERIFY(pictura::add_guide(*view, false, 60.0) >= 0);
+    window_->refresh();
+    QVERIFY(button->isEnabled());
+    const int history = view->history_index();
+    const auto previous = pictura::resolved_slice_fields(*view);
+    button->click();
+    QCOMPARE(view->history_index(), history + 1);
+    QCOMPARE(pictura::user_slice_count(*view), 4);
+    const auto grid = pictura::resolved_slice_fields(*view);
+    QCOMPARE(grid.size(), std::size_t(24));
+    QCOMPARE(QRect(grid[0], grid[1], grid[2], grid[3]), QRect(0, 0, 30, 60));
+    QCOMPARE(QRect(grid[18], grid[19], grid[20], grid[21]), QRect(30, 60, 70, 40));
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::user_slice_count(*view), 1);
+    const auto restored = pictura::resolved_slice_fields(*view);
+    QVERIFY(std::equal(restored.begin(), restored.end(), previous.begin(), previous.end()));
+    QVERIFY(dispatch(*window_, pictura::command_ids::ViewLockSlices));
+    QVERIFY(!button->isEnabled());
 }
 
 void ViewMenuTest::sliceLock()

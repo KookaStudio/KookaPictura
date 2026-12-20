@@ -2368,8 +2368,8 @@ GPU-Treiber: %5</translation>
         <translation>Kopie speichern…</translation>
     </message>
     <message>
-        <source>Save for Web &amp; Devices…</source>
-        <translation>Für Web und Geräte speichern…</translation>
+        <source>Save for Web</source>
+        <translation>Für Web speichern</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -4002,6 +4002,18 @@ GPU-Treiber: %5</translation>
 </context>
 <context>
     <name>PicturaUi</name>
+    <message>
+        <source>Save for Web</source>
+        <translation>Für Web speichern</translation>
+    </message>
+    <message>
+        <source>Fixed Aspect Ratio</source>
+        <translation>Festes Seitenverhältnis</translation>
+    </message>
+    <message>
+        <source>Slices From Guides</source>
+        <translation>Slices aus Hilfslinien</translation>
+    </message>
     <message>
         <source>Recent Files</source>
         <translation>Zuletzt verwendete Dateien</translation>

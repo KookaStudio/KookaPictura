@@ -2368,8 +2368,8 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tallenna kopio…</translation>
     </message>
     <message>
-        <source>Save for Web &amp; Devices…</source>
-        <translation>Tallenna verkkoa ja laitteita varten…</translation>
+        <source>Save for Web</source>
+        <translation>Tallenna verkkoa varten</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -4002,6 +4002,18 @@ Näytönohjaimen ajuri: %5</translation>
 </context>
 <context>
     <name>PicturaUi</name>
+    <message>
+        <source>Save for Web</source>
+        <translation>Tallenna verkkoa varten</translation>
+    </message>
+    <message>
+        <source>Fixed Aspect Ratio</source>
+        <translation>Kiinteä kuvasuhde</translation>
+    </message>
+    <message>
+        <source>Slices From Guides</source>
+        <translation>Viipaleet apuviivoista</translation>
+    </message>
     <message>
         <source>Recent Files</source>
         <translation>Viimeisimmät tiedostot</translation>

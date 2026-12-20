@@ -261,6 +261,7 @@ QWidget* OptionsBar::buildColorReplacementPage(ToolId id)
 
 void OptionsBar::refreshDocumentFacts()
 {
+    refreshSliceAvailability();
     PictureView* view = controller_ ? controller_->view() : nullptr;
     const int depth = view && view->has_document() ? image_depth_bits(*view) : 8;
     if (depth == colorReplaceDepth_) {

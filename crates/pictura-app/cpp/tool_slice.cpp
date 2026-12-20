@@ -38,10 +38,14 @@ void showSlices(ToolServices& ctx, int selected, const QRectF& dragging = {},
 
 int roundInt(double v) { return int(std::lround(v)); }
 
-// Slice: drag out a user slice (one "Slice" history state); a click adds none.
-// Ported from photorust's CanvasView.
 class SliceToolHandler : public ToolHandler {
 public:
+    explicit SliceToolHandler(std::shared_ptr<SliceGroup> options)
+        : options_(std::move(options))
+    {
+        addOptions(options_.get());
+    }
+
     void onActivate(ToolServices& ctx) override { showSlices(ctx, -1); }
 
     void onDeactivate(ToolServices& ctx) override
@@ -66,46 +70,73 @@ public:
         }
     }
 
-    bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
+    bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
-        PictureView* v = ctx.view();
-        if (!v || !v->has_document()) {
+        PictureView* view = ctx.view();
+        if (!view || !view->has_document()) {
             return true;
         }
         dragging_ = true;
         start_ = ctx.snapTargets().snapPoint(imagePos);
-        drag_ = QRectF(start_, start_);
+        drag_ = sliceBox(start_, mods, *view);
         showSlices(ctx, -1, drag_);
         return true;
     }
 
-    void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
+    void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
-        if (!dragging_) {
-            return;
+        if (PictureView* view = ctx.view(); dragging_ && view) {
+            drag_ = sliceBox(ctx.snapTargets().snapPoint(imagePos), mods, *view);
+            showSlices(ctx, -1, drag_);
         }
-        drag_ = QRectF(start_, ctx.snapTargets().snapPoint(imagePos)).normalized();
-        showSlices(ctx, -1, drag_);
     }
 
-    void onRelease(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
+    void onRelease(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
         if (!dragging_) {
             return;
         }
         dragging_ = false;
-        const QRectF box = QRectF(start_, ctx.snapTargets().snapPoint(imagePos)).normalized();
-        drag_ = QRectF();
-        PictureView* v = ctx.view();
-        if (v && box.width() >= 1.0 && box.height() >= 1.0) {
-            const int x = roundInt(box.x());
-            const int y = roundInt(box.y());
-            add_user_slice(*v, x, y, roundInt(box.right()) - x, roundInt(box.bottom()) - y);
+        drag_ = {};
+        if (PictureView* view = ctx.view()) {
+            const QRectF box = sliceBox(ctx.snapTargets().snapPoint(imagePos), mods, *view);
+            if (box.width() >= 1.0 && box.height() >= 1.0) {
+                const int x = roundInt(box.x());
+                const int y = roundInt(box.y());
+                add_user_slice(*view, x, y, roundInt(box.right()) - x,
+                               roundInt(box.bottom()) - y);
+            }
         }
         showSlices(ctx, -1);
     }
 
 private:
+    QRectF sliceBox(const QPointF& end, Qt::KeyboardModifiers mods, const PictureView& view) const
+    {
+        const auto& options = options_->get();
+        const auto style = MarqueeStyle(options.style);
+        const bool centered = mods.testFlag(Qt::AltModifier);
+        if (style == MarqueeStyle::FixedSize) {
+            const int width = std::min(options.width, view.document_width());
+            const int height = std::min(options.height, view.document_height());
+            const QPointF origin = end - (centered ? QPointF(width / 2.0, height / 2.0) : QPointF());
+            return {QPointF(qBound(0.0, origin.x(), double(view.document_width() - width)),
+                            qBound(0.0, origin.y(), double(view.document_height() - height))),
+                    QSizeF(width, height)};
+        }
+
+        QPointF delta = end - start_;
+        if (style == MarqueeStyle::FixedRatio || mods.testFlag(Qt::ShiftModifier)) {
+            const double ratio = style == MarqueeStyle::FixedRatio
+                ? options.ratioWidth / options.ratioHeight : 1.0;
+            const double height = std::max(std::abs(delta.x()) / ratio, std::abs(delta.y()));
+            delta = QPointF(std::copysign(height * ratio, delta.x()),
+                            std::copysign(height, delta.y()));
+        }
+        return QRectF(centered ? start_ - delta : start_, start_ + delta).normalized();
+    }
+
+    std::shared_ptr<SliceGroup> options_;
     bool dragging_ = false;
     QPointF start_;
     QRectF drag_;
@@ -327,11 +358,25 @@ void ToolController::setSlicesLocked(bool on)
         }
         refreshCursor();
     }
+    emit sliceAvailabilityChanged();
 }
 
-std::unique_ptr<ToolHandler> makeSliceToolHandler()
+bool ToolController::canCreateSlicesFromGuides() const
 {
-    return std::make_unique<SliceToolHandler>();
+    const PictureView* document = view();
+    return !slicesLocked_ && document && slice_guides_available(*document);
+}
+
+void ToolController::createSlicesFromGuides()
+{
+    if (canCreateSlicesFromGuides()) {
+        slices_from_guides(*view());
+    }
+}
+
+std::unique_ptr<ToolHandler> makeSliceToolHandler(std::shared_ptr<SliceGroup> options)
+{
+    return std::make_unique<SliceToolHandler>(std::move(options));
 }
 
 std::unique_ptr<ToolHandler> makeSliceSelectToolHandler()
