@@ -55,6 +55,7 @@ void MenuRegistrar::refreshRecentMenu(QMenu* menu)
         // The name alone is ambiguous across folders, so the full path is the
         // tooltip.
         auto* entry = new QAction(QFileInfo(path).fileName(), menu);
+        entry->setProperty("picturaUserLabel", true);
         entry->setToolTip(path);
         connect(entry, &QAction::triggered, this, [this, path]() {
             if (importSave_) {

@@ -412,6 +412,7 @@ pub fn read_cr2_sraw(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, Ps
         ),
         make,
         model,
+        opcodes: super::DngOpcodes::default(),
     })
 }
 

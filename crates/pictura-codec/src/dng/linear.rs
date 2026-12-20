@@ -6,10 +6,11 @@ use rayon::prelude::*;
 
 use super::cr2_sraw::{is_cr2_sraw, read_cr2_sraw};
 use super::levels::{level, Area};
+use super::opcodes::Lists;
 use super::tiff::Tiff;
 use super::{
     active_area, color, decode_raw_plane, default_crop, default_white, invalid, layout, raw_ifd,
-    sample_format, to_usize, unsupported, CameraRgb, DngColor, DngCrop, RawPlane, Tags,
+    sample_format, to_usize, unsupported, CameraRgb, DngColor, DngCrop, DngOpcodes, RawPlane, Tags,
     BLACK_LEVEL, BLACK_LEVEL_DELTA_H, BLACK_LEVEL_DELTA_V, BLACK_LEVEL_REPEAT_DIM, DNG_VERSION,
     IMAGE_LENGTH, IMAGE_WIDTH, LINEARIZATION_TABLE, MAKE, ORIENTATION, PHOTOMETRIC,
     PHOTOMETRIC_LINEAR_RAW, SAMPLES_PER_PIXEL, UNIQUE_CAMERA_MODEL, WHITE_LEVEL,
@@ -29,6 +30,8 @@ pub struct LinearDng {
     pub make: Option<String>,
     pub model: Option<String>,
     pub color: DngColor,
+    /// The opcodes skipped; every list has been applied.
+    pub opcodes: DngOpcodes,
 }
 
 /// Whether `bytes` is a DNG whose full-resolution image is `LinearRaw`.
@@ -147,8 +150,10 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
         )));
     }
     let area = active_area(&tags, width, height)?;
+    let lists = Lists::read(&tags)?;
     let plane = (width * height * SPP) as u64 * RawPlane::sample_bytes(&format);
-    let total = plane + (area.width * area.height * SPP * 2) as u64;
+    let copy = if lists.copies() { plane } else { 0 };
+    let total = plane + (area.width * area.height * SPP * 2) as u64 + copy;
     if plane > budget.max_alloc_bytes || total > budget.max_document_bytes {
         return Err(invalid("image exceeds the allocation budget"));
     }
@@ -166,13 +171,9 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
     let default_crop = default_crop(&tags, area)?;
     let color = color(&ifd0)?;
 
-    let raw_plane = decode_raw_plane(
-        &tiff,
-        &layout,
-        &format,
-        (width, height),
-        budget.max_alloc_bytes,
-    )?;
+    let max_copy = budget.max_alloc_bytes;
+    let mut raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height), max_copy)?;
+    let after_one = lists.apply_one(&mut raw_plane, (width, height), SPP, max_copy)?;
     let mut rgb = match &raw_plane {
         RawPlane::Int(plane) => levelled(plane, width, area, |v: u16, c| {
             let v = match &linearization {
@@ -186,7 +187,9 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
         }),
     };
     drop(raw_plane);
-    super::opcodes::apply_list2(&tags, &mut rgb, (area.width, area.height), SPP)?;
+    let after_two = lists.apply_two(&mut rgb, area, SPP, after_one, max_copy)?;
+    let (opcodes, default_crop) =
+        lists.apply_three(&mut rgb, area, after_two, default_crop, max_copy)?;
     Ok(LinearDng {
         camera: CameraRgb {
             width: area.width,
@@ -198,5 +201,6 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
         make: ifd0.ascii(MAKE),
         model: ifd0.ascii(UNIQUE_CAMERA_MODEL),
         color,
+        opcodes,
     })
 }

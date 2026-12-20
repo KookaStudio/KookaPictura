@@ -3167,6 +3167,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tiedosto ei ole yhteensopiva Qt Linguist -käännös.</translation>
     </message>
     <message>
+        <source>The selected language could not be loaded.</source>
+        <translation>Valittua kieltä ei voitu ladata.</translation>
+    </message>
+    <message>
         <source>The language selection could not be saved.</source>
         <translation>Kielivalintaa ei voitu tallentaa.</translation>
     </message>
@@ -3175,8 +3179,8 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Käännöstä ei voitu tallentaa.</translation>
     </message>
     <message>
-        <source>Translation imported. Select it to use it on the next launch.</source>
-        <translation>Käännös tuotu. Valitse se, niin se tulee käyttöön seuraavalla käynnistyskerralla.</translation>
+        <source>Translation imported. Select it to use it.</source>
+        <translation>Käännös tuotu. Valitse se käyttääksesi sitä.</translation>
     </message>
     <message>
         <source>WebP</source>
@@ -16146,6 +16150,10 @@ Adobe, Photoshop ja Camera Raw ovat Adobe Inc.:n tavaramerkkejä; Kooka Pictura 
 </context>
 <context>
     <name>pictura::PicturaRawDialog</name>
+    <message>
+        <source>This DNG asks for corrections Pictura cannot apply yet: %1. The image may differ from Camera Raw&apos;s.</source>
+        <translation>Tämä DNG pyytää korjauksia, joita Pictura ei vielä osaa tehdä: %1. Kuva voi poiketa Camera Raw’n kuvasta.</translation>
+    </message>
     <message>
         <source>Basic</source>
         <translation>Perus</translation>

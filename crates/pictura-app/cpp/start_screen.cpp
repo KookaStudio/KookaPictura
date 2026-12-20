@@ -167,6 +167,7 @@ StartScreen::StartScreen(QWidget* area)
         auto* entry = new QPushButton(this);
         entry->setObjectName(QStringLiteral("startRecent%1").arg(row));
         entry->setProperty("startRecent", true);
+        entry->setProperty("picturaUserLabel", true);
         entry->hide();
         connect(entry, &QPushButton::clicked, this, [this, row]() {
             if (row < shown_.size()) {

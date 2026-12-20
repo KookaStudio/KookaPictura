@@ -37,6 +37,14 @@ SHALL have no padlock. Wet Edges SHALL be the brush's Wet Edges flag that
 presets set, and SHALL follow changes made elsewhere. No row SHALL be a
 disabled placeholder.
 
+The panel's Brush Presets button SHALL be enabled and SHALL open the shared
+Brush Preset picker anchored below the button.
+
+#### Scenario: Brush Presets opens the picker
+
+- **WHEN** the Brush panel's Brush Presets button is clicked
+- **THEN** the Brush Preset picker is shown below the button
+
 #### Scenario: Roundness reaches the brush
 
 - **WHEN** the `brush_panel` self-test sets Roundness to 30 %

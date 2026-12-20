@@ -26,6 +26,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/frame_import.cpp
     crates/pictura-app/cpp/frame_import_save.cpp
     crates/pictura-app/cpp/frame_keys.cpp
+    crates/pictura-app/cpp/frame_language.cpp
     crates/pictura-app/cpp/frame_mask_overlay.cpp
     crates/pictura-app/cpp/frame_open.cpp
     crates/pictura-app/cpp/frame_pdf.cpp

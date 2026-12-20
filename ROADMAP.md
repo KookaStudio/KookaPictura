@@ -525,8 +525,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       Texture, Dual Brush, Color Dynamics, Transfer, Brush Pose, per-set
       padlocks, Noise, Wet Edges, Smoothing, and Protect Texture (#492, #1734)
 - [x] Sampled secondary tips and Flip for the Dual Brush (#1752)
-- [ ] Sampled, erodible and airbrush tips, and Define Brush Preset
-      (#493)
+- [x] Sampled, erodible and airbrush tips, and Define Brush Preset (#493)
 
 ## Camera raw
 
@@ -678,6 +677,15 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-codec/src/dng/codecs.rs`,
       `crates/pictura-codec/src/dng/cfa_colors.rs`,
       `crates/pictura-codec/src/dng/write/encode.rs`.
+- [x] **Every DNG 1.4 opcode** — both DNG readers apply `OpcodeList1` to the
+      stored values, `OpcodeList2` to the normalized plane and `OpcodeList3`
+      after the demosaic: gain maps, per-row and per-column deltas and
+      scales, bad pixels (constant and listed), bounds trims, radial
+      vignette, and rectilinear and fisheye warps, always on as in CS6
+      (warp and bad-pixel interpolation approximate). Unknown non-optional
+      opcodes open with a warning in the Pictura Raw dialog, and a mosaic
+      Save Image keeps the source's `OpcodeList3` (#1814).
+      `crates/pictura-codec/src/dng/opcodes/`.
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample
       for sample as LibRaw does, ported from LibRaw (#1535).
@@ -989,7 +997,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Bundled German and Finnish, community translation import, and locale
       number formatting (#642)
 - [ ] Right-to-left UI layout and languages (#1488)
-- [ ] Investigate switching the interface language without restarting (#1501)
+- [x] Live switching of the interface language without restarting (#1501)
 - [x] Structured Qt and Rust diagnostics with a rotating file sink, plus the
       opt-in History Log in text files and PSD, PSB, JPEG, and TIFF XMP (#643)
 - [ ] Opt-in telemetry and `KOOKA_PICTURA_NO_TELEMETRY` (#644)

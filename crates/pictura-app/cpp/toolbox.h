@@ -113,6 +113,8 @@ public:
     // Re-read every tool's letter into the slot tooltips and flyout rows after
     // the shortcut editor changed them.
     void refreshToolShortcuts();
+    // Refresh translated tooltips and tool labels after a live language switch.
+    void retranslateUi();
     // Re-read the active document's mode and depth and disable the tools they
     // refuse (Color Replacement on flat modes; the toning tools at 32 bpc).
     // Called from the frame refresh.

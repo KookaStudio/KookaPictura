@@ -228,9 +228,6 @@ QString LayersSmartFiltersTest::filteredSmartObject()
     }
     pictura::PictureView* view = window_->activeView();
     const QString path = view->add_solid_fill(0xff808080u);
-    // New fills carry the default layer mask; these smart-filter fixtures
-    // start unmasked so Add Layer Mask exercises the smart-object path.
-    pictura::layer_mask_delete_path(*view, path);
     view->rasterize_fill_content(path);
     view->convert_to_smart_object(path);
     view->apply_pictura_raw_filter(path, QStringLiteral("Temp=20;Ex12=1.5"));
@@ -851,7 +848,10 @@ void LayersSmartFiltersTest::onlyTargetedMaskThumbnailIsActive()
     auto* view = window_->activeView();
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(view && panel);
-    QVERIFY(pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-all")));
+    // The solid-fill layer keeps its default reveal-all mask through
+    // rasterizing and conversion; add one only when it is missing.
+    QVERIFY(pictura::layer_mask_present_path(*view, path)
+            || pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-all")));
     const QString group = path + QStringLiteral("/@sf");
     panel->setView(view);
     panel->refresh();
@@ -891,19 +891,21 @@ void LayersSmartFiltersTest::shiftClickBypassesOnlyTheFilterMask()
     QVERIFY(masked != filtered);
     const int history = view->history_count();
     panel->refresh();
-    const QImage coverage = pictura::layer_smart_filter_mask_thumbnail(*view, group, 24);
+    const QImage coverage = panel->rowThumbnailForTest(group);
     QVERIFY(!coverage.isNull());
 
     QVERIFY(panel->shiftClickMaskThumbnailForTest(group));
     QVERIFY(panel->rowMaskDisabledForTest(group));
     QVERIFY(pictura::layer_smart_filters_enabled(*view, path));
     QCOMPARE(view->sample_argb(32, 32), filtered);
-    QCOMPARE(pictura::layer_smart_filter_mask_thumbnail(*view, group, 24), coverage);
+    // The disabled mask is crossed out, its coverage kept underneath.
+    QVERIFY(panel->rowThumbnailForTest(group) != coverage);
     QCOMPARE(view->history_count(), history + 1);
 
     QVERIFY(panel->shiftClickMaskThumbnailForTest(group));
     QVERIFY(!panel->rowMaskDisabledForTest(group));
     QCOMPARE(view->sample_argb(32, 32), masked);
+    QCOMPARE(panel->rowThumbnailForTest(group), coverage);
     QCOMPARE(view->history_count(), history + 2);
 
     QVERIFY(view->undo());

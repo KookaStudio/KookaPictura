@@ -1,6 +1,7 @@
 #include "file_info_dialog.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 #include <QtCore/QSet>
 #include <QtWidgets/QAbstractItemView>
 #include <QtWidgets/QComboBox>
@@ -43,7 +44,9 @@ QTableWidget* makeRowTable(const QStringList& rows, QWidget* parent)
         const int separator = rows[i].indexOf(QLatin1Char('\t'));
         const QString field = separator < 0 ? rows[i] : rows[i].left(separator);
         const QString value = separator < 0 ? QString() : rows[i].mid(separator + 1);
-        table->setItem(i, 0, new QTableWidgetItem(metadataLabel(field)));
+        auto* fieldItem = new QTableWidgetItem(metadataLabel(field));
+        fieldItem->setData(Qt::UserRole, field);
+        table->setItem(i, 0, fieldItem);
         if (field == QLatin1String(historyField) && value.contains(QLatin1Char('\n'))) {
             auto* history = new QPlainTextEdit(value, table);
             history->setReadOnly(true);
@@ -117,6 +120,7 @@ FileInfoDialog::FileInfoDialog(const QStringList& readOnlyRows, const QStringLis
     stack_ = new QStackedWidget(this);
     stack_->setObjectName(QStringLiteral("fileInfoStack"));
     for (const char* name : categories) {
+        categorySources_.append(QString::fromUtf8(name));
         new QListWidgetItem(tr(name), categoryList_);
         const QString category = QString::fromUtf8(name);
         if (category == QStringLiteral("Raw Data")) {
@@ -365,6 +369,39 @@ void FileInfoDialog::accept()
                                         QMessageBox::Ok, this);
         warning->setAttribute(Qt::WA_DeleteOnClose);
         warning->open();
+    }
+}
+
+void FileInfoDialog::changeEvent(QEvent* event)
+{
+    QDialog::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateUi();
+    }
+}
+
+void FileInfoDialog::retranslateUi()
+{
+    setWindowTitle(tr("File Info"));
+    if (categoryList_) {
+        for (int i = 0; i < categoryList_->count() && i < categorySources_.size(); ++i) {
+            if (QListWidgetItem* item = categoryList_->item(i)) {
+                item->setText(tr(categorySources_.at(i).toUtf8().constData()));
+            }
+        }
+    }
+    for (QTableWidget* table : findChildren<QTableWidget*>()) {
+        table->setHorizontalHeaderLabels({QObject::tr("Field"), QObject::tr("Value")});
+        for (int row = 0; row < table->rowCount(); ++row) {
+            QTableWidgetItem* item = table->item(row, 0);
+            if (!item) {
+                continue;
+            }
+            const QString source = item->data(Qt::UserRole).toString();
+            if (!source.isEmpty()) {
+                item->setText(metadataLabel(source));
+            }
+        }
     }
 }
 

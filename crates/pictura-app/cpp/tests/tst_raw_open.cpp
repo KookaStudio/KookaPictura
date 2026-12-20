@@ -125,6 +125,7 @@ private slots:
     void unsupportedColourFailsClearly();
     void rawDialogShowsAbsoluteSliders();
     void rawDialogShowsPhotoInfo();
+    void opcodeWarningNamesSkippedOpcodes();
     void reciprocalSliderSpreadsDaylight();
 
     void settingsStorePreferencePersists();
@@ -371,6 +372,36 @@ void RawOpenTest::rawDialogShowsPhotoInfo()
     QVERIFY2(name.contains(QStringLiteral("shot.dng")), qPrintable(name));
     QVERIFY2(info.contains(QStringLiteral("16 by 12")), qPrintable(info));
     QVERIFY2(info.contains(QStringLiteral("16 bits")), qPrintable(info));
+}
+
+// rb_opcode_warning
+void RawOpenTest::opcodeWarningNamesSkippedOpcodes()
+{
+    // One non-optional opcode 14 (DNG 1.6's WarpRectilinear2), no parameters.
+    QByteArray list;
+    for (quint32 word : {1u, 14u, 0x01060000u, 0u, 0u}) {
+        QByteArray be(4, '\0');
+        qToBigEndian(word, be.data());
+        list += be;
+    }
+    QTemporaryDir dir;
+    const QString skipped =
+        writeFile(dir, QStringLiteral("warp2.dng"), test::rawDng(16, 12, true, list));
+    const QString plain = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    bool hidden = false;
+    QString text;
+    window_->setImportDialogDriverForTest([&](QDialog& dialog) {
+        if (auto* label = dialog.findChild<QLabel*>(QStringLiteral("rawOpcodeWarning"))) {
+            hidden = label->isHidden();
+            text = label->text();
+        }
+        return false;
+    });
+    window_->openDocumentAtPathOutcome(skipped, true);
+    QVERIFY(!hidden);
+    QVERIFY2(text.contains(QStringLiteral("WarpRectilinear2")), qPrintable(text));
+    window_->openDocumentAtPathOutcome(plain, true);
+    QVERIFY(hidden);
 }
 
 // raw_open_reciprocal_slider

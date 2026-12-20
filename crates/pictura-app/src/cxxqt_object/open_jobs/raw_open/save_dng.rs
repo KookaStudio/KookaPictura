@@ -167,9 +167,17 @@ struct Image {
     look: RawLook,
     make: Option<String>,
     model: Option<String>,
+    /// A mosaic's `OpcodeList3`, still to be applied after a demosaic.
+    opcodes: pictura_codec::DngOpcodes,
 }
 
-fn read_image(bytes: &[u8], linear: bool, budget: &ImageBudget) -> Result<Image, String> {
+/// `opcodes_fit`: the output's DNG version can carry opcodes (1.3 and later).
+fn read_image(
+    bytes: &[u8],
+    linear: bool,
+    opcodes_fit: bool,
+    budget: &ImageBudget,
+) -> Result<Image, String> {
     if linear {
         let source = pictura_codec::decode_raw_source(bytes, budget).map_err(reason)?;
         return Ok(Image {
@@ -180,12 +188,16 @@ fn read_image(bytes: &[u8], linear: bool, budget: &ImageBudget) -> Result<Image,
             look: source.look,
             make: source.make,
             model: source.model,
+            opcodes: Default::default(),
         });
     }
     let image = pictura_codec::read_raw(bytes, budget).map_err(reason)?;
-    // A mosaic DNG cannot carry a SuperCCD's turned lattice (#1621) or a
-    // non-RGB CFA's N-colour tags (#1796).
-    if image.fuji_width.is_some() || image.cfa.reduction.is_some() {
+    // A mosaic DNG cannot carry a SuperCCD's turned lattice (#1621), a
+    // non-RGB CFA's N-colour tags (#1796), or, before DNG 1.3, an
+    // `OpcodeList3` (#1814), nor one that starts inside earlier trims.
+    let list3_unfit =
+        (!opcodes_fit && !image.opcodes.list3().is_empty()) || image.opcodes.list3_trimmed();
+    if image.fuji_width.is_some() || image.cfa.reduction.is_some() || list3_unfit {
         let camera = pictura_codec::demosaic(&image, pictura_codec::DemosaicMethod::Ahd, budget)
             .map_err(reason)?;
         return Ok(Image {
@@ -200,6 +212,7 @@ fn read_image(bytes: &[u8], linear: bool, budget: &ImageBudget) -> Result<Image,
             },
             make: image.make,
             model: image.model,
+            opcodes: Default::default(),
         });
     }
     Ok(Image {
@@ -214,6 +227,7 @@ fn read_image(bytes: &[u8], linear: bool, budget: &ImageBudget) -> Result<Image,
         },
         make: image.make,
         model: image.model,
+        opcodes: image.opcodes,
     })
 }
 
@@ -241,6 +255,7 @@ fn full_preview(
                 make: None,
                 model: None,
                 color: image.look.color.clone(),
+                opcodes: image.opcodes.clone(),
             };
             pictura_codec::demosaic(&mosaic, pictura_codec::DemosaicMethod::Ahd, budget)
                 .map_err(reason)?
@@ -282,7 +297,8 @@ pub(super) fn save_dng(
     // A linear source (a lossy DNG or a Canon sRAW among them) has no mosaic
     // to keep.
     let linear = options.linear || options.lossy || pictura_codec::is_linear_raw(&bytes);
-    let image = read_image(&bytes, linear, budget)?;
+    let opcodes_fit = options.compatibility.version() >= [1, 3, 0, 0];
+    let image = read_image(&bytes, linear, opcodes_fit, budget)?;
     if cancelled() {
         return Ok(DngOutcome::Cancelled);
     }
@@ -348,6 +364,7 @@ pub(super) fn save_dng(
         } else {
             DngEncoding::LosslessJpeg
         },
+        opcode_list3: image.opcodes.list3(),
     };
     let Some(dng) =
         pictura_codec::write_dng(&write, &|f| progress(400 + (f * 500.0) as i32), cancelled)

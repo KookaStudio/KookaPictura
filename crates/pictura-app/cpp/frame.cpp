@@ -20,6 +20,7 @@
 #include "busy_job.h"
 #include "file_drop_router.h"
 #include "fonts.h"
+#include "localization.h"
 #include "frame_canvas.h"
 #include "import_save_coordinator.h"
 #include "menu_registrar.h"
@@ -57,6 +58,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
                                      const QString& startupUiLanguage)
     : QMainWindow(parent)
 {
+    // Record English source fallbacks too, so a live switch from source
+    // English can retranslate already constructed widgets.
+    ensureUiTranslationRuntime();
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Kooka Pictura"));
     QGuiApplication::setDesktopFileName(QStringLiteral("pictura"));
     installValueInputEnter();
@@ -313,7 +317,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     preferencesBaseline_ = prefs;
     pluginHost_ = new PluginHost(*this);
     pluginHost_->configure(prefs);
-    startupUiLanguage_ = startupUiLanguage.isNull() ? prefs.uiLanguage : startupUiLanguage;
+    Q_UNUSED(startupUiLanguage);
     const SessionState state = pictura::loadSession();
     restoreHistoryLog(prefs);
     importSave_->loadState(state, prefs);

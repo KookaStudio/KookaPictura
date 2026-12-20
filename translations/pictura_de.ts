@@ -3167,6 +3167,10 @@ GPU-Treiber: %5</translation>
         <translation>Die Datei ist keine kompatible Qt-Linguist-Übersetzung.</translation>
     </message>
     <message>
+        <source>The selected language could not be loaded.</source>
+        <translation>Die ausgewählte Sprache konnte nicht geladen werden.</translation>
+    </message>
+    <message>
         <source>The language selection could not be saved.</source>
         <translation>Die Sprachauswahl konnte nicht gespeichert werden.</translation>
     </message>
@@ -3175,8 +3179,8 @@ GPU-Treiber: %5</translation>
         <translation>Die Übersetzung konnte nicht gespeichert werden.</translation>
     </message>
     <message>
-        <source>Translation imported. Select it to use it on the next launch.</source>
-        <translation>Übersetzung importiert. Wählen Sie sie aus, um sie beim nächsten Start zu verwenden.</translation>
+        <source>Translation imported. Select it to use it.</source>
+        <translation>Übersetzung importiert. Wählen Sie sie aus, um sie zu verwenden.</translation>
     </message>
     <message>
         <source>WebP</source>
@@ -16146,6 +16150,10 @@ Adobe, Photoshop und Camera Raw sind Marken von Adobe Inc.; Kooka Pictura ist ni
 </context>
 <context>
     <name>pictura::PicturaRawDialog</name>
+    <message>
+        <source>This DNG asks for corrections Pictura cannot apply yet: %1. The image may differ from Camera Raw&apos;s.</source>
+        <translation>Dieses DNG verlangt Korrekturen, die Pictura noch nicht anwenden kann: %1. Das Bild kann von dem in Camera Raw abweichen.</translation>
+    </message>
     <message>
         <source>Basic</source>
         <translation>Grundlegend</translation>

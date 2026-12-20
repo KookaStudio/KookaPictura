@@ -47,6 +47,8 @@
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QStackedWidget>
 
+#include <utility>
+
 namespace pictura {
 
 QColor PicturaMainWindow::foregroundColor() const
@@ -223,15 +225,20 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
     });
     toolbox->setActiveScreenMode(static_cast<int>(screenMode_));
     // CommandRegistry::refresh() rewrites every action's text from its spec,
-    // which would drop the toolbox's display-only `F` hint. Pin the hinted text
-    // with label providers so the shared action keeps it in both menus.
-    for (const char* id : {command_ids::ViewScreenModeStandard,
-                           command_ids::ViewScreenModeFullWithMenuBar,
-                           command_ids::ViewScreenModeFull}) {
+    // which would drop the toolbox's display-only `F` hint. Derive the hinted
+    // label from the canonical source each refresh so a live language switch
+    // keeps both the translation and the hint.
+    for (const auto& [id, source] : {
+             std::pair{command_ids::ViewScreenModeStandard, "Standard Screen Mode"},
+             std::pair{command_ids::ViewScreenModeFullWithMenuBar,
+                       "Full Screen Mode With Menu Bar"},
+             std::pair{command_ids::ViewScreenModeFull, "Full Screen Mode"}}) {
         const QString commandId = QString::fromLatin1(id);
-        if (QAction* action = commandRegistry()->action(commandId)) {
-            const QString label = action->text();
-            commandRegistry()->setLabelProvider(commandId, [label]() { return label; });
+        const QString sourceLabel = QString::fromLatin1(source);
+        if (commandRegistry()->action(commandId)) {
+            commandRegistry()->setLabelProvider(commandId, [sourceLabel]() {
+                return commandDisplayText(sourceLabel) + QStringLiteral("\tF");
+            });
         }
     }
     connect(toolbox, &Toolbox::columnsChanged, this, [this](int) {
@@ -456,6 +463,11 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
         if (menu_) menu_->straightenRuler();
     });
     panels_->brushPanel()->setController(tools_);
+    connect(panels_->brushPanel(), &BrushPanel::brushPresetsRequested, this, [this]() {
+        if (optionsBar_ && panels_->brushPanel()) {
+            optionsBar_->brushPicker()->popUpUnder(panels_->brushPanel()->presetsButton());
+        }
+    });
     panels_->cloneSourcePanel()->setController(tools_);
     panels_->glyphsPanel()->setController(tools_);
     if (panels_->toolPresetsPanel()) {

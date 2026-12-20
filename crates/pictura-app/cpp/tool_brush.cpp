@@ -34,6 +34,7 @@ public:
         QObject::connect(&holdTimer_, &QTimer::timeout, &holdTimer_, [this] {
             if (stroke_) {
                 stroke_->hold();
+                updateTipWear();
             }
         });
         // A release can be lost with the focus; the stroke then waits for the
@@ -83,12 +84,14 @@ public:
             }
             return true;
         }
+        openingWear_ = paint_->media().wear;
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         {
             pictura::ScopedTimer t("cxx_paint_dab (call)");
             stroke_->dab(imagePos.x(), imagePos.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
                          ctx.pointerRotation(), ctx.stylusWheel());
+            updateTipWear();
         }
         // The Pencil has no Airbrush option even though it shares PaintOptions.
         if (!aliased_ && paint_->airbrush()) {
@@ -105,6 +108,7 @@ public:
         pictura::ScopedTimer t("cxx_paint_dab (call)");
         stroke_->dab(imagePos.x(), imagePos.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
                          ctx.pointerRotation(), ctx.stylusWheel());
+        updateTipWear();
     }
 
     void onRelease(ToolServices& ctx, const QPointF&, Qt::KeyboardModifiers) override
@@ -116,8 +120,7 @@ public:
         holdTimer_.stop();
         if (stroke_) {
             pictura::ScopedTimer t("cxx_end_paint (call)");
-            stroke_->finish();
-            stroke_.reset();
+            finishStroke();
         }
     }
 
@@ -138,8 +141,7 @@ public:
     {
         holdTimer_.stop();
         if (stroke_) {
-            stroke_->finish();
-            stroke_.reset();
+            finishStroke();
         }
         ctx.setDragging(false);
     }
@@ -150,11 +152,32 @@ public:
         if (stroke_) {
             stroke_->abandon();
             stroke_.reset();
+            paint_->setErodibleWear(openingWear_);
         }
         ctx.setDragging(false);
     }
 
 private:
+    void updateTipWear()
+    {
+        if (paint_->media().kind == 1) {
+            const double wear = stroke_->erodibleWear();
+            if (wear >= 0.0) {
+                paint_->setErodibleWear(wear);
+            }
+        }
+    }
+
+    void finishStroke()
+    {
+        updateTipWear();
+        if (!stroke_->finish()) {
+            paint_->setErodibleWear(openingWear_);
+        }
+        stroke_.reset();
+    }
+
+    double openingWear_ = 0.0;
     bool aliased_;
     std::optional<paint_api::Stroke> stroke_;
     std::shared_ptr<PaintOptions> paint_;

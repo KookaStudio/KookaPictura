@@ -4,6 +4,7 @@
 #include "icons.h"
 #include "theme.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QMouseEvent>
@@ -31,6 +32,50 @@ constexpr int kHeaderCornerRightMargin = 2;
 // M47: matches the docked strip's `kCompactGripHeight`, so the collapsed float
 // row and a strip group box share the same grip band.
 constexpr int kIconGripHeight = 10;
+
+struct PanelTitleSource {
+    const char* objectName;
+    const char* source;
+};
+
+constexpr PanelTitleSource kPanelTitleSources[] = {
+    {"colorPanel", "Color"},
+    {"swatchesPanel", "Swatches"},
+    {"stylesPanel", "Styles"},
+    {"adjustmentsPanel", "Adjustments"},
+    {"propertiesPanel", "Properties"},
+    {"layersPanel", "Layers"},
+    {"channelsPanel", "Channels"},
+    {"pathsPanel", "Paths"},
+    {"navigatorPanel", "Navigator"},
+    {"histogramPanel", "Histogram"},
+    {"infoPanel", "Info"},
+    {"historyPanel", "History"},
+    {"actionsPanel", "Actions"},
+    {"gradientsPanel", "Gradients"},
+    {"patternsPanel", "Patterns"},
+    {"notesPanel", "Notes"},
+    {"brushPanel", "Brush"},
+    {"cloneSourcePanel", "Clone Source"},
+    {"toolPresetsPanel", "Tool Presets"},
+    {"layerCompsPanel", "Layer Comps"},
+    {"characterPanel", "Character"},
+    {"paragraphPanel", "Paragraph"},
+    {"glyphsPanel", "Glyphs"},
+    {"paragraphStylesPanel", "Paragraph Styles"},
+    {"characterStylesPanel", "Character Styles"},
+};
+
+QString panelTitleSource(const QString& objectName)
+{
+    for (const PanelTitleSource& entry : kPanelTitleSources) {
+        if (objectName == QLatin1String(entry.objectName)) {
+            return QString::fromLatin1(entry.source);
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 PanelGroup::PanelGroup(QWidget* parent)
@@ -641,6 +686,35 @@ void PanelGroup::updateHeaderBand()
         qMax(barHeight, headerCorner_ ? headerCorner_->height() : 0);
     headerBand_->setGeometry(0, 0, tabs_->width(), bandHeight);
     headerBand_->lower();
+}
+
+void PanelGroup::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateTitles();
+        if (collapsedToIcons_) {
+            rebuildIconRow();
+        }
+    }
+}
+
+void PanelGroup::retranslateTitles()
+{
+    for (int i = 0; i < tabs_->count(); ++i) {
+        QWidget* panel = tabs_->widget(i);
+        if (!panel) {
+            continue;
+        }
+        const QString source = panelTitleSource(panel->objectName());
+        if (source.isEmpty()) {
+            continue;
+        }
+        const QString title =
+            QCoreApplication::translate("pictura::PanelHost", source.toUtf8().constData());
+        tabs_->setTabText(i, title);
+        tabs_->setTabToolTip(i, title);
+    }
 }
 
 void PanelGroup::rebuildIconRow()

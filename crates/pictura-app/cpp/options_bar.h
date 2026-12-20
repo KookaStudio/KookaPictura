@@ -39,6 +39,7 @@ public:
     // Re-read the active document's bit depth and filter the Color Replacement
     // Mode menu for a 32-bit document.
     void refreshDocumentFacts();
+    void retranslateUi();
     // Show the Free Transform page (appended after the per-tool pages); the
     // frame's `transformChanged` handler switches between the two.
     void showTransform();
@@ -215,6 +216,7 @@ private:
     SelectionOptions* selection_ = nullptr;
     CropOptions* crop_ = nullptr;
     MoveGroup* move_ = nullptr;
+    QComboBox* moveAutoSelect_ = nullptr;
     EyedropperGroup* eyedropper_ = nullptr;
     HealingGroup* healing_ = nullptr;
     PatchGroup* patch_ = nullptr;

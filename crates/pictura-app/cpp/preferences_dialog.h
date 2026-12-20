@@ -11,6 +11,7 @@
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QEvent;
 class QFormLayout;
 class QPushButton;
 class QSpinBox;
@@ -160,8 +161,12 @@ signals:
     void typeMiddleEasternChanged(bool on);
     void typeMissingGlyphProtectionChanged(bool on);
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     void addHistoryLogControls(QFormLayout* form, QWidget* page);
+    void retranslateUi();
     void updateHistoryLog();
     bool chooseHistoryLogPath();
 

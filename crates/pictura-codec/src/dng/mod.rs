@@ -65,6 +65,7 @@ pub use develop::{
 };
 use levels::{Area, Levels};
 pub use linear::{is_linear_dng, is_linear_raw, read_linear_dng, read_linear_raw, LinearDng};
+pub use opcodes::DngOpcodes;
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{
     raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix, RawFormat,
@@ -170,6 +171,8 @@ pub struct DngImage {
     pub make: Option<String>,
     pub model: Option<String>,
     pub color: DngColor,
+    /// `OpcodeList3`, which `demosaic` applies, and the opcodes skipped.
+    pub opcodes: DngOpcodes,
 }
 
 fn invalid(what: &str) -> PsdError {
@@ -715,8 +718,10 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
         )));
     }
     let area = active_area(&tags, width, height)?;
+    let lists = opcodes::Lists::read(&tags)?;
     let plane = (width * height) as u64 * RawPlane::sample_bytes(&format);
-    let total = plane + (area.width * area.height * 2) as u64;
+    let copy = if lists.copies() { plane } else { 0 };
+    let total = plane + (area.width * area.height * 2) as u64 + copy;
     if plane > budget.max_alloc_bytes || total > budget.max_document_bytes {
         return Err(invalid("sensor plane exceeds the allocation budget"));
     }
@@ -732,10 +737,13 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
         }
     };
 
-    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height), 0)?;
+    let mut raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height), 0)?;
+    let max_copy = budget.max_alloc_bytes;
+    let after_one = lists.apply_one(&mut raw_plane, (width, height), 1, max_copy)?;
     let mut samples = levels::normalize_plane(&raw_plane, width, area, &levels);
     drop(raw_plane);
-    opcodes::apply_list2(&tags, &mut samples, (area.width, area.height), 1)?;
+    let after_two = lists.apply_two(&mut samples, area, 1, after_one, max_copy)?;
+    let (opcodes, default_crop) = lists.keep_three(area, after_two, default_crop)?;
     Ok(DngImage {
         width: area.width,
         height: area.height,
@@ -747,5 +755,6 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
         make: ifd0.ascii(MAKE),
         model: ifd0.ascii(UNIQUE_CAMERA_MODEL),
         color,
+        opcodes,
     })
 }

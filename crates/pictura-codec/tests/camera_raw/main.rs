@@ -6,6 +6,8 @@ mod dng_camera_colour;
 mod dng_codecs;
 mod dng_demosaic;
 mod dng_linear;
+mod dng_opcodes;
+mod dng_opcodes_corpus;
 mod dng_reader;
 mod dng_writer_oracle;
 mod raw_arw;

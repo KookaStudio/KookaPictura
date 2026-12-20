@@ -373,6 +373,7 @@ DocumentWindowTitle::DocumentWindowTitle(QWidget* parent)
     : QLabel(parent)
 {
     setObjectName(QStringLiteral("documentFloatTitle"));
+    setProperty("picturaUserLabel", true);
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 }
@@ -411,6 +412,7 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     : QWidget(frame)
 {
     setObjectName(QStringLiteral("documentFloatWindow"));
+    setProperty("picturaUserLabel", true);
     if (PanelFloat::childOverlayForcedForTest()) {
         setWindowFlags(Qt::Widget);
     } else {
@@ -464,6 +466,7 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
 
     tabs_ = new DocumentFloatTabs(this);
     tabs_->setObjectName(QStringLiteral("documentFloatTabs"));
+    tabs_->setProperty("picturaUserLabel", true);
     tabs_->setDocumentMode(true);
     tabs_->setMovable(false);
     tabs_->setTabsClosable(true);

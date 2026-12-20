@@ -68,6 +68,7 @@ fn write(path: &Path, pixels: DngPixels, original: Option<(&str, &[u8])>, encodi
         original,
         compatibility: DngCompatibility::CameraRaw6_6,
         encoding,
+        opcode_list3: &[],
     };
     let bytes = write_dng(&request, &|_| {}, &|| false).unwrap().unwrap();
     std::fs::write(path, bytes).unwrap();
@@ -104,6 +105,7 @@ fn write_sized(path: &Path, pixels: DngPixels, encoding: DngEncoding) {
         original: None,
         compatibility: DngCompatibility::CameraRaw6_6,
         encoding,
+        opcode_list3: &[],
     };
     let bytes = write_dng(&request, &|_| {}, &|| false).unwrap().unwrap();
     std::fs::write(path, bytes).unwrap();
