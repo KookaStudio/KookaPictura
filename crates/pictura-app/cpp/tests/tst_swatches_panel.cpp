@@ -105,6 +105,12 @@ public:
         watchdog_.start(6000);
     }
 
+    bool waitForCompletion()
+    {
+        // Swatches queues the manager until the panel menu's popup has unwound.
+        return QTest::qWaitFor([this] { return finished_ || timedOut_; }, 6500) && finished_;
+    }
+
 private:
     static QDialog* openDialog()
     {
@@ -178,12 +184,16 @@ private:
             message->reject();
         } else if (files.isEmpty() && choices.isEmpty() && (!completed || completed())
                    && dialog->objectName() == QStringLiteral("presetManagerDialog")) {
+            timer_.stop();
+            watchdog_.stop();
             dialog->reject();
+            finished_ = true;
         }
     }
 
     QTimer timer_;
     QTimer watchdog_;
+    bool finished_ = false;
     bool timedOut_ = false;
 };
 
@@ -598,6 +608,7 @@ void SwatchesPanelTest::librariesAppendAndReplace()
         driver.files = {aco};
         driver.completed = [&] { return panelNames(*panel).size() == 2; };
         load->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty());
     }
     const QStringList prior = {QStringLiteral("Prior"), QStringLiteral("Source ACO")};
@@ -610,6 +621,7 @@ void SwatchesPanelTest::librariesAppendAndReplace()
             return choice == QLatin1String("Cancel") || panelNames(*panel).size() == 1;
         };
         replace->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
         QCOMPARE(panelNames(*panel), choice == QLatin1String("Cancel")
             ? prior : QStringList({QStringLiteral("Source ASE")}));
@@ -640,6 +652,7 @@ void SwatchesPanelTest::replaceSavesPreviousLibrary()
         driver.choices = {QStringLiteral("Save")};
         driver.completed = [&] { return target.isEmpty() || panelNames(*panel).size() == 1; };
         replace->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
         const QStringList expected = target.isEmpty()
             ? QStringList({QStringLiteral("First"), QStringLiteral("Second")})
@@ -679,6 +692,7 @@ void SwatchesPanelTest::replaceRefusesStaleOrFailedSave()
             }
         };
         replace->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
         QVERIFY(!QFileInfo::exists(stale));
     }
@@ -693,6 +707,7 @@ void SwatchesPanelTest::replaceRefusesStaleOrFailedSave()
             }
         };
         replace->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
         QVERIFY(QFileInfo(invalid).isDir());
     }
@@ -718,6 +733,7 @@ void SwatchesPanelTest::saveFormats()
         driver.files = {path};
         driver.completed = [&] { return QFileInfo::exists(expected); };
         action->trigger();
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.files.isEmpty());
         const auto read = pictura::readPresetFile(expected, kSwatches);
         QVERIFY(read.ok);
@@ -762,6 +778,7 @@ void SwatchesPanelTest::namedLibrariesAndReset()
         DialogDriver driver;
         driver.completed = [&] { return panelNames(*panel).contains(QStringLiteral("Named Color")); };
         append->trigger();
+        QVERIFY(driver.waitForCompletion());
     }
     const QStringList original = {QStringLiteral("Starting Color"), QStringLiteral("Named Color")};
     QCOMPARE(panelNames(*panel), original);
@@ -781,6 +798,7 @@ void SwatchesPanelTest::namedLibrariesAndReset()
             QVERIFY(QMetaObject::invokeMethod(panel->grid(), "customContextMenuRequested",
                                               Q_ARG(QPoint, QPoint(3, 3))));
         }
+        QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.choices.isEmpty());
         QCOMPARE(panel->grid()->swatches().size(), choice == QLatin1String("Cancel") ? 2 : 50);
         QCOMPARE(panelNames(*panel).mid(0, 2), original);
