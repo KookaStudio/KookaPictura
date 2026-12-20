@@ -66,25 +66,32 @@ pub(super) fn fixture_cmyg_dng(width: u32, height: u32) -> Vec<u8> {
 
 /// The fixture with an `OpcodeList2` gain map (1 at the top left, 2 at
 /// the bottom right) and an `OpcodeList3` radial vignette (#1814).
-pub(super) fn fixture_opcode_dng(width: u32, height: u32) -> Vec<u8> {
-    fn list(id: u32, params: Vec<u8>) -> Vec<u8> {
-        [1, id, 0x0104_0000, 0, params.len() as u32]
-            .iter()
-            .flat_map(|v| v.to_be_bytes())
-            .chain(params)
-            .collect()
-    }
+/// With `trim`, list 2 also holds a `TrimBounds` that drops the last two
+/// columns before list 3.
+pub(super) fn fixture_opcode_dng(width: u32, height: u32, trim: bool) -> Vec<u8> {
     let words = |v: &[u32]| v.iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<u8>>();
+    let list = |ops: &[(u32, Vec<u8>)]| {
+        let mut out = words(&[ops.len() as u32]);
+        for (id, params) in ops {
+            out.extend(words(&[*id, 0x0104_0000, 0, params.len() as u32]));
+            out.extend(params);
+        }
+        out
+    };
     let doubles = |v: &[f64]| v.iter().flat_map(|d| d.to_be_bytes()).collect::<Vec<u8>>();
     let mut gain = words(&[0, 0, height, width, 0, 1, 1, 1, 2, 2]);
     gain.extend(doubles(&[1.0, 1.0, 0.0, 0.0]));
     gain.extend(words(&[1]));
     gain.extend([1f32, 1.5, 1.5, 2.0].iter().flat_map(|v| v.to_be_bytes()));
+    let mut two = vec![(9, gain)];
+    if trim {
+        two.push((6, words(&[0, 0, height, width - 2])));
+    }
     let vignette = doubles(&[0.4, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5]);
     fixture_dng_edited(width, height, true, None, |tags| {
         tags.extend([
-            (51009, Value::Byte(list(9, gain))),
-            (51022, Value::Byte(list(3, vignette))),
+            (51009, Value::Byte(list(&two))),
+            (51022, Value::Byte(list(&[(3, vignette)]))),
         ]);
     })
 }

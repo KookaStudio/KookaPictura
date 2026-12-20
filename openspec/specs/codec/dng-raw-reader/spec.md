@@ -417,7 +417,7 @@ intersected with list 3's final bounds.
 #### Scenario: Trims in lists 1 and 3 [dng_opcode_trim]
 
 - **WHEN** a 20 × 16 CFA DNG with active area 2, 2, 14, 18 carries `OpcodeList1` `TrimBounds` 4, 4, 16, 20 and `OpcodeList3` `TrimBounds` 0, 0, 10, 12
-- **THEN** `default_crop` is x 2, y 2, width 10, height 8, and the samples equal those of the same DNG without opcodes
+- **THEN** `default_crop` is x 2, y 2, width 10, height 8, the samples equal those of the same DNG without opcodes, and `opcodes.list3_trimmed()` is true (false without opcodes)
 
 ### Requirement: Opcodes that cannot be applied are reported
 
@@ -437,11 +437,18 @@ SHALL carry the same names as `skipped_opcodes`.
 A truncated list, a parameter count that disagrees with its opcode's
 fields, or a limit exceeded SHALL fail with `PsdError::Invalid` or
 `PsdError::Truncated`, and SHALL NOT panic.
+A malformed opcode with the Optional flag SHALL instead be skipped
+silently, as the DNG spec lets a reader skip an Optional opcode.
 
 #### Scenario: Every prefix of every opcode [dng_opcode_hostile]
 
 - **WHEN** a list holding one opcode of each id 1–13 is cut at every byte, and lists over the opcode, point, rectangle and gain-map limits are parsed, and rectangles covering a 4 × 4 image five times are applied
 - **THEN** each fails with a typed error and none panics
+
+#### Scenario: A malformed Optional opcode is skipped [dng_opcode_optional_malformed]
+
+- **WHEN** a list holds one `TrimBounds` with three parameter words instead of four, once with the Optional flag and once without
+- **THEN** the Optional one parses to an empty list with nothing reported, and the other fails with a typed error
 
 ### Requirement: Real DNGs with opcodes decode when supplied
 

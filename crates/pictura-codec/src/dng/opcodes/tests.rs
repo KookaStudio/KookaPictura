@@ -220,6 +220,15 @@ fn hostile_opcode_lists_fail_cleanly() {
         );
     }
 
+    // dng_opcode_optional_malformed
+    let short_trim = words(&[0, 0, 1]);
+    let skipped = parse(&list(&[(TRIM_BOUNDS, OPTIONAL, short_trim.clone())])).unwrap();
+    assert!(
+        skipped.ops.is_empty() && skipped.skipped.is_empty(),
+        "optional is skipped"
+    );
+    assert!(parse(&list(&[(TRIM_BOUNDS, 0, short_trim)])).is_err());
+
     let too_many = vec![(TRIM_BOUNDS, 0, words(&[0, 0, 1, 1])); MAX_OPS + 1];
     assert!(parse(&list(&too_many)).is_err(), "too many opcodes");
     let one = polynomial([0, 0, 1, 1], 0, [1, 1], &[0.0, 1.0]);

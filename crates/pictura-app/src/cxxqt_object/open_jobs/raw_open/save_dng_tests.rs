@@ -223,8 +223,6 @@ fn superccd_raw_saves_linear() {
     assert_eq!(written.camera, source.camera);
 }
 
-/// The compression of the writer's full-resolution image: IFD0's first
-/// SubIFD, little-endian, its tag 259 (SHORT) read from the entry table.
 /// The first SubIFD's `(tag, value or offset)` entries.
 fn image_entries(dng: &[u8]) -> Vec<(u64, u64)> {
     let le = |at: usize, n: usize| -> u64 {
@@ -245,6 +243,8 @@ fn image_entries(dng: &[u8]) -> Vec<(u64, u64)> {
     entries(first).map(|e| (le(e, 2), le(e + 8, 4))).collect()
 }
 
+/// The compression of the writer's full-resolution image: IFD0's first
+/// SubIFD, little-endian, its tag 259 (SHORT) read from the entry table.
 fn image_compression(dng: &[u8]) -> Option<u64> {
     let le = |at: usize, n: usize| -> u64 {
         dng[at..at + n]
@@ -511,9 +511,9 @@ fn sraw_saves_linear() {
 
 /// Saves the opcode fixture without Convert to Linear Image at
 /// `compatibility`, returning the source and the output.
-fn save_opcode_fixture(compatibility: DngCompatibility) -> (Vec<u8>, Vec<u8>) {
+fn save_opcode_fixture(compatibility: DngCompatibility, trim: bool) -> (Vec<u8>, Vec<u8>) {
     let dir = temp_dir();
-    let bytes = fixture_opcode_dng(16, 12);
+    let bytes = fixture_opcode_dng(16, 12, trim);
     let path = write(&dir, "lens.dng", &bytes);
     let pending = pending_with(&path, &stores(&dir, StoreKind::Database));
     let target = dir.join("out.dng");
@@ -529,7 +529,7 @@ fn save_opcode_fixture(compatibility: DngCompatibility) -> (Vec<u8>, Vec<u8>) {
 // raw_save_opcode_list3
 #[test]
 fn mosaic_save_keeps_list3() {
-    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw6_6);
+    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw6_6, false);
     let budget = ImageBudget::default();
     let source = pictura_codec::read_raw(&bytes, &budget).unwrap();
     let written = pictura_codec::read_dng(&out, &budget).expect("a mosaic DNG");
@@ -543,7 +543,7 @@ fn mosaic_save_keeps_list3() {
 // raw_save_opcode_list3_old
 #[test]
 fn old_compatibility_applies_list3() {
-    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw4_6);
+    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw4_6, false);
     let budget = ImageBudget::default();
     let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
     let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
@@ -553,4 +553,23 @@ fn old_compatibility_applies_list3() {
         !tags.iter().any(|t| [51008, 51009, 51022].contains(t)),
         "{tags:?}"
     );
+}
+
+// raw_save_opcode_list3_trimmed
+#[test]
+fn trimmed_list3_saves_applied() {
+    let (bytes, out) = save_opcode_fixture(DngCompatibility::CameraRaw6_6, true);
+    let budget = ImageBudget::default();
+    assert!(pictura_codec::read_raw(&bytes, &budget)
+        .unwrap()
+        .opcodes
+        .list3_trimmed());
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
+    assert_eq!(
+        written.camera, source.camera,
+        "list 3 applied on its bounds"
+    );
+    let tags: Vec<u64> = image_entries(&out).iter().map(|e| e.0).collect();
+    assert!(!tags.contains(&51022), "{tags:?}");
 }

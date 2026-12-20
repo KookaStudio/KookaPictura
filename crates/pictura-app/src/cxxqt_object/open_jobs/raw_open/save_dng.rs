@@ -194,8 +194,9 @@ fn read_image(
     let image = pictura_codec::read_raw(bytes, budget).map_err(reason)?;
     // A mosaic DNG cannot carry a SuperCCD's turned lattice (#1621), a
     // non-RGB CFA's N-colour tags (#1796), or, before DNG 1.3, an
-    // `OpcodeList3` (#1814).
-    let list3_unfit = !opcodes_fit && !image.opcodes.list3().is_empty();
+    // `OpcodeList3` (#1814), nor one that starts inside earlier trims.
+    let list3_unfit =
+        (!opcodes_fit && !image.opcodes.list3().is_empty()) || image.opcodes.list3_trimmed();
     if image.fuji_width.is_some() || image.cfa.reduction.is_some() || list3_unfit {
         let camera = pictura_codec::demosaic(&image, pictura_codec::DemosaicMethod::Ahd, budget)
             .map_err(reason)?;

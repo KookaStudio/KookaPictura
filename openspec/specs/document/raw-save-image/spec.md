@@ -79,6 +79,8 @@ Linear Image says:
   as read.
 - A DNG with an `OpcodeList3` at a compatibility level below Camera Raw 5.4,
   since DNG versions before 1.3 cannot carry opcodes. The list is applied.
+- A DNG whose `OpcodeList3` starts inside a list 1 or list 2 `TrimBounds`,
+  since the output cannot record where list 3 starts. The list is applied.
 
 A mosaic save SHALL carry the source's `OpcodeList3` unchanged. Lists 1 and 2
 are already applied to the written samples and SHALL NOT be written.
@@ -140,6 +142,11 @@ renamed into place.
 
 - **WHEN** the same pending raw is saved at Camera Raw 4.6 without Convert to Linear Image
 - **THEN** `read_linear_dng` of the output equals the source's demosaiced camera RGB with its `OpcodeList3` applied, and the output holds no opcode list
+
+#### Scenario: A list 3 inside earlier trims saves applied [raw_save_opcode_list3_trimmed]
+
+- **WHEN** a pending raw from the same DNG with a list 2 `TrimBounds` dropping its last two columns is saved as a mosaic at Camera Raw 6.6
+- **THEN** `read_linear_dng` of the output equals the source's demosaiced camera RGB with its `OpcodeList3` applied on the trimmed bounds, and the output holds no `OpcodeList3`
 
 ### Requirement: A save never overwrites the source or a file without asking
 

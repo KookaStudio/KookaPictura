@@ -33,9 +33,10 @@ values, so parity stays marked approximate.
 | `dng_opcode_warp_rectilinear` | 16 × 16 ramp, kr0 = 1, then kr0 = 0.5 | Unchanged; test's bilinear sample at `c + 0.5 (p − c)` | `pictura-codec::rectilinear_warps_resample` |
 | `dng_opcode_warp_fisheye` | 16 × 16 ramp, fisheye kr0 = 1 | Test's bilinear sample at `c + m (atan r / r) d` | `pictura-codec::fisheye_warp_resamples` |
 | `dng_opcode_warp_planes` | Warp with 2 planes; 64 × 64 warp under `max_document_bytes` 60000 | `Invalid` each; reads without the warp | `pictura-codec::warp_planes_and_budget_are_checked` |
-| `dng_opcode_trim` | 20 × 16, active area 2, 2, 14, 18, list 1 and list 3 trims | Crop 2, 2, 10 × 8; samples as without opcodes | `pictura-codec::trims_narrow_the_default_crop` |
+| `dng_opcode_trim` | 20 × 16, active area 2, 2, 14, 18, list 1 and list 3 trims | Crop 2, 2, 10 × 8; samples as without opcodes; `list3_trimmed` | `pictura-codec::trims_narrow_the_default_crop` |
 | `dng_opcode_skipped` | List 2 ids 14, 99 (optional), 14; list 3 id 40 | `WarpRectilinear2`, `opcode 40` in image and `RawSource` | `pictura-codec::unknown_opcodes_are_reported` |
 | `dng_opcode_hostile` | Every prefix of a 13-opcode list; lists over each limit, rectangles covering the image five times | Typed errors, no panic | `pictura-codec::hostile_opcode_lists_fail_cleanly` |
+| `dng_opcode_optional_malformed` | `TrimBounds` with three words, flags 1 and 0 | Optional skipped silently; plain one fails | `pictura-codec::hostile_opcode_lists_fail_cleanly` |
 | `dng_opcode_corpus` | Develop the 6 downloaded samples with and without their opcode tags | No skipped opcode; none farther from the camera preview, all together ≥ 20 % closer (locally 27.5 vs 48.4) | `pictura-codec::downloaded_opcode_samples_match_their_previews` |
 | `demosaic_opcode_budget` | 64 × 64 CFA with a list 3 warp, document budget for one output | `Invalid`; demosaics without the list | `pictura-codec::list3_warp_is_charged_to_the_budget` |
 | `dng_write_opcode_list3` | 40 × 30 mosaic with list 3 vignette at 6.6, then 4.6 | Tag 51022 byte for byte, round trip, demosaic equal; `Invalid` | `pictura-codec::mosaic_write_carries_list3` |
@@ -50,5 +51,6 @@ values, so parity stays marked approximate.
 | `raw_save_sraw_linear` | Unchanged | `read_cr2_sraw` camera RGB | `pictura-app::sraw_saves_linear` |
 | `raw_save_opcode_list3` | Synthetic DNG with list 2 gain map and list 3 vignette, mosaic save at 6.6 | List 3 bytes, no list 2, `read_dng` = `read_raw` of source | `pictura-app::mosaic_save_keeps_list3` |
 | `raw_save_opcode_list3_old` | Same at 4.6 | Linear, list 3 applied, no opcode list | `pictura-app::old_compatibility_applies_list3` |
+| `raw_save_opcode_list3_trimmed` | Same with a list 2 trim of two columns, mosaic save at 6.6 | Linear, list 3 applied on its bounds, no list 3 | `pictura-app::trimmed_list3_saves_applied` |
 | `rb_opcode_warning` | Open a DNG with a non-optional id 14, then one without opcodes | Label visible naming `WarpRectilinear2`; then hidden | `tst_raw_open::opcodeWarningNamesSkippedOpcodes` |
 | `rb_opcode_row` | Photo info with skipped `WarpRectilinear2`, `opcode 40`; and without | Row `WarpRectilinear2, opcode 40`; no row | `pictura-app::photo_info_lists_skipped_opcodes` |

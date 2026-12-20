@@ -323,41 +323,70 @@ fn parse(list: &[u8]) -> Result<List, PsdError> {
         let flags = r.u32()?;
         let len = r.usize()?;
         let mut p = Reader::new(r.take(len)?);
-        let op = match id {
-            WARP_RECTILINEAR | WARP_FISHEYE => {
-                Op::Warp(warp::Warp::read(&mut p, id == WARP_FISHEYE)?)
-            }
-            FIX_VIGNETTE_RADIAL => Op::Vignette(warp::Vignette::read(&mut p)?),
-            FIX_BAD_PIXELS_CONSTANT => Op::BadPixels(bad_pixels::BadPixels::read_constant(&mut p)?),
-            FIX_BAD_PIXELS_LIST => Op::BadPixels(bad_pixels::BadPixels::read_list(&mut p)?),
-            TRIM_BOUNDS => Op::Trim(p.rect()?),
-            MAP_TABLE | MAP_POLYNOMIAL => {
-                maps += 1;
-                if maps > MAX_MAPS {
-                    return Err(invalid("too many map opcodes"));
-                }
-                let area = AreaSpec::read(&mut p)?;
-                let lut = values::read_map(&mut p, id == MAP_TABLE)?;
-                Op::Map { area, lut }
-            }
-            GAIN_MAP => Op::Gain(values::GainMap::read(&mut p)?),
-            DELTA_PER_ROW | DELTA_PER_COLUMN | SCALE_PER_ROW | SCALE_PER_COLUMN => {
-                Op::Line(values::Line::read(
-                    &mut p,
-                    matches!(id, DELTA_PER_ROW | SCALE_PER_ROW),
-                    matches!(id, SCALE_PER_ROW | SCALE_PER_COLUMN),
-                )?)
-            }
-            _ => {
-                let name = opcode_name(id);
-                if flags & OPTIONAL == 0 && !out.skipped.contains(&name) {
-                    out.skipped.push(name);
-                }
-                continue;
-            }
+        let unknown = |id| {
+            !matches!(
+                id,
+                WARP_RECTILINEAR
+                    | WARP_FISHEYE
+                    | FIX_VIGNETTE_RADIAL
+                    | FIX_BAD_PIXELS_CONSTANT
+                    | FIX_BAD_PIXELS_LIST
+                    | TRIM_BOUNDS
+                    | MAP_TABLE
+                    | MAP_POLYNOMIAL
+                    | GAIN_MAP
+                    | DELTA_PER_ROW
+                    | DELTA_PER_COLUMN
+                    | SCALE_PER_ROW
+                    | SCALE_PER_COLUMN
+            )
         };
-        p.finish()?;
-        out.ops.push(op);
+        if unknown(id) {
+            let name = opcode_name(id);
+            if flags & OPTIONAL == 0 && !out.skipped.contains(&name) {
+                out.skipped.push(name);
+            }
+            continue;
+        }
+        let mut read = || -> Result<Op, PsdError> {
+            let op = match id {
+                WARP_RECTILINEAR | WARP_FISHEYE => {
+                    Op::Warp(warp::Warp::read(&mut p, id == WARP_FISHEYE)?)
+                }
+                FIX_VIGNETTE_RADIAL => Op::Vignette(warp::Vignette::read(&mut p)?),
+                FIX_BAD_PIXELS_CONSTANT => {
+                    Op::BadPixels(bad_pixels::BadPixels::read_constant(&mut p)?)
+                }
+                FIX_BAD_PIXELS_LIST => Op::BadPixels(bad_pixels::BadPixels::read_list(&mut p)?),
+                TRIM_BOUNDS => Op::Trim(p.rect()?),
+                MAP_TABLE | MAP_POLYNOMIAL => {
+                    maps += 1;
+                    if maps > MAX_MAPS {
+                        return Err(invalid("too many map opcodes"));
+                    }
+                    let area = AreaSpec::read(&mut p)?;
+                    let lut = values::read_map(&mut p, id == MAP_TABLE)?;
+                    Op::Map { area, lut }
+                }
+                GAIN_MAP => Op::Gain(values::GainMap::read(&mut p)?),
+                DELTA_PER_ROW | DELTA_PER_COLUMN | SCALE_PER_ROW | SCALE_PER_COLUMN => {
+                    Op::Line(values::Line::read(
+                        &mut p,
+                        matches!(id, DELTA_PER_ROW | SCALE_PER_ROW),
+                        matches!(id, SCALE_PER_ROW | SCALE_PER_COLUMN),
+                    )?)
+                }
+                _ => unreachable!("unknown opcodes are skipped above"),
+            };
+            p.finish()?;
+            Ok(op)
+        };
+        match read() {
+            Ok(op) => out.ops.push(op),
+            // The DNG spec lets a reader skip an Optional opcode it cannot use.
+            Err(_) if flags & OPTIONAL != 0 => {}
+            Err(e) => return Err(e),
+        }
     }
     Ok(out)
 }
@@ -425,6 +454,12 @@ impl DngOpcodes {
         &self.list3
     }
 
+    /// Whether trims in lists 1 or 2 moved where list 3 starts: a writer that
+    /// carries `list3` alone would run it on the wrong bounds.
+    pub fn list3_trimmed(&self) -> bool {
+        !self.list3.is_empty() && self.list3_bounds.is_some()
+    }
+
     /// Opcodes holding `list3` as read from a file.
     #[cfg(test)]
     pub(in crate::dng) fn with_list3(list3: Vec<u8>) -> DngOpcodes {
@@ -453,6 +488,9 @@ impl DngOpcodes {
             return Ok(());
         }
         let bounds = self.list3_bounds.unwrap_or(Rect::full(width, height));
+        if bounds.right > width || bounds.bottom > height {
+            return Err(invalid("OpcodeList3 bounds outside the image"));
+        }
         let image = Image {
             width,
             height,

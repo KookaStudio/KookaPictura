@@ -492,6 +492,8 @@ fn trims_narrow_the_default_crop() {
     );
     assert_eq!(trimmed.samples, plain.samples);
     assert_eq!((trimmed.width, trimmed.height), (16, 12));
+    assert!(trimmed.opcodes.list3_trimmed(), "list 3 starts in the trim");
+    assert!(!plain.opcodes.list3_trimmed());
 }
 
 fn identity_colour() -> Vec<(u16, Val)> {
