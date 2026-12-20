@@ -336,8 +336,8 @@ void SmartFilterApplyTest::shearPaneMatchesCommitWithExistingChain()
     dialog.applyInitial(values);
     auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(pane);
+    QTRY_VERIFY(!pane->pixmap().isNull());
     const QImage preview = pane->pixmap().toImage();
-    QVERIFY(!preview.isNull());
     dialog.reject();
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_index(), history);

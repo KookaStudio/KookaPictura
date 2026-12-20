@@ -502,6 +502,12 @@ fn matching_filter_preview_transfers_cancellation() {
     assert!(stopped, "transferred workers did not stop");
     assert!(kept, "matching preview was cancelled during handoff");
     assert!(cancelled, "commit did not cancel its transferred preview");
+    let retirement = super::retirement::current();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while retirement.pending() && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert!(!retirement.pending(), "the cancelled commit was not reaped");
 
     let mut rust = striped();
     let token = pictura_core::job::JobProgress::new();
@@ -656,6 +662,64 @@ fn mask_filter_worker_matches_synchronous_result() {
     assert!(commit_start(&mut rust, vec![blur()], "Filter".into(), None));
     assert!(finish(&mut rust).is_some());
     assert_eq!(rust.session.doc.as_ref().unwrap().layers[0].mask, expected);
+}
+
+#[test]
+fn smart_filter_mask_worker_previews_reverts_and_commits() {
+    fn coverage(rust: &PictureViewRust) -> Vec<u8> {
+        pictura_render::mask_coverage_layer(rust.session.doc.as_ref().unwrap(), "0/@sf")
+            .unwrap()
+            .data
+            .unwrap()
+            .to_vec()
+    }
+
+    let mut rust = striped();
+    let doc = rust.session.doc.as_mut().unwrap();
+    assert!(pictura_render::convert_to_smart_object(doc, "0"));
+    let step = super::super::super::smart_apply::single_step("gaussian-blur", &[2.0]).unwrap();
+    let record = pictura_render::smart_filter_record(&[step], false).unwrap();
+    let mask = pictura_core::FilterMask {
+        rect: whole(),
+        data: (0..96 * 80).map(|i| (i % 251) as u8).collect(),
+    };
+    assert!(pictura_render::apply_smart_filter(
+        doc,
+        "0",
+        record,
+        Some(mask)
+    ));
+    rust.mask_edit_target = Some("0/@sf".into());
+
+    let before = coverage(&rust);
+    let history = rust.session.history.count();
+    assert!(exact_preview_start(&mut rust, vec![blur()], whole(), 0.5));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while exact_preview_busy(&mut rust) && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    let picture = exact_preview_poll(&mut rust).expect("filtered Smart Filter mask preview");
+    let doc = rust.session.doc.as_ref().unwrap();
+    let expected = smart::preview_picture(doc, whole(), 0.5).expect("reduced document composite");
+    assert_eq!(picture, expected);
+    let previewed = coverage(&rust);
+    assert_ne!(before, previewed);
+    assert!(cancel_filter_preview(&mut rust).is_some());
+    assert_eq!(coverage(&rust), before);
+    assert_eq!(rust.session.history.count(), history);
+
+    assert!(commit_start(
+        &mut rust,
+        vec![blur()],
+        "Filter Mask Blur".into(),
+        None
+    ));
+    assert!(finish(&mut rust).is_some());
+    assert_eq!(coverage(&rust), previewed);
+    assert_eq!(rust.session.history.count(), history + 1);
+    let layer = &rust.session.doc.as_ref().unwrap().layers[0];
+    assert!(layer.mask.is_none());
+    assert_eq!(layer.smart_object().unwrap().smart_filters.len(), 1);
 }
 
 #[test]

@@ -169,7 +169,8 @@ pub(in crate::cxxqt_object) fn pre_preview_sources(
         }
     }
     if let Some((path, original)) = rust.session.live.mask_filter_preview() {
-        if let Some(layer) = pictura_render::resolve_path_mut(&mut doc, path) {
+        let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+        if let Some(layer) = pictura_render::resolve_path_mut(&mut doc, owner) {
             *layer = original.clone();
         }
     }

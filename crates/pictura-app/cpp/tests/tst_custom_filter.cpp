@@ -14,6 +14,7 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
+#include "image_view.h"
 #include "frame.h"
 #include "api/filters_bridge.h"
 
@@ -125,6 +126,8 @@ void CustomFilterTest::menuOpensPreviewsAndCommits()
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
     const QImage before = view->image();
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -140,9 +143,16 @@ void CustomFilterTest::menuOpensPreviewsAndCommits()
         }
         cells.at(pictura::kMatrixCells / 2)->setValue(-1);
         boxes.at(1)->setValue(255);
-        QTRY_VERIFY_WITH_TIMEOUT(view->image().pixelColor(5, 9) != before.pixelColor(5, 9), 5000);
-        previewed = true;
-        dialog->accept();
+        previewed = QTest::qWaitFor([&] {
+            const auto& picture = canvas->filterPreviewImageForTest();
+            return picture.rect().contains(QPoint(5, 9))
+                   && picture.pixelColor(5, 9) != before.pixelColor(5, 9);
+        }, 5000);
+        if (previewed) {
+            dialog->accept();
+        } else {
+            dialog->reject();
+        }
     });
     const int states = view->history_count();
     QVERIFY(window_->registry()->dispatch(pictura::commandIdForPath(kCustomPath)));

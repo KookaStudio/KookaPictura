@@ -140,10 +140,12 @@ preview.
 
 Applying a filter from the menu, Last Filter or the Filter Gallery SHALL
 filter the layer, composite the changed region and capture history on a worker
-thread, then swap the results in on the UI thread. User input SHALL wait while
-it runs, paints and timers SHALL continue, and a window with an animated busy
-bar SHALL appear when the commit outlasts a quarter second. A zoomed-out
-dialog's canvas preview SHALL stay up until the commit lands. The result SHALL
+thread, then swap the results in on the UI thread. Editing input SHALL wait while
+it runs, paints and timers SHALL continue, and a window with progress and a
+Cancel control SHALL appear when the commit outlasts a quarter second. Cancel
+and Escape SHALL signal cancellation of the running work. A zoomed-out
+dialog's canvas preview SHALL stay up until a successful commit lands; a
+cancelled commit SHALL remove it and restore the pre-preview presentation. The result SHALL
 equal the synchronous commit. A refused commit SHALL leave the document and
 history unchanged.
 
@@ -188,7 +190,8 @@ lands. A newer parameter change SHALL supersede an older request, with one
 worker running at a time. Cancel SHALL drop the request and leave the layer,
 composite, and history unchanged. A commit of the same values SHALL reuse the
 worker's filtered layer instead of filtering again. A layer-mask target SHALL
-keep the mask-sized synchronous preview path even at 100% and above.
+run a large whole-layer preview on a worker and restore its pre-preview mask
+on cancellation.
 
 #### Scenario: The event loop stays live during a large whole-layer preview [fdp_full_zoom_worker]
 
@@ -208,7 +211,7 @@ keep the mask-sized synchronous preview path even at 100% and above.
 #### Scenario: Full-zoom preview on a layer-mask target [fdp_full_zoom_mask]
 
 - **WHEN** a whole-layer filter preview over more than 4 MP at 100% zoom targets a layer mask
-- **THEN** the dialog previews the mask synchronously on the mask-sized plane and Cancel restores the mask exactly
+- **THEN** the dialog previews the mask on a worker, remains responsive, and Cancel restores the mask exactly
 
 ### Requirement: A failed staged filter or adjustment commit preserves undo
 

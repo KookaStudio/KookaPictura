@@ -19,4 +19,4 @@
 | fdp_full_zoom_worker | Hold a large whole-layer preview and observe timers and the canvas. | The UI remains live and the exact picture appears. | `tst_offthread_jobs::largeWholeLayerPreviewKeepsTheEventLoopLive` |
 | fdp_full_zoom_cancel | Cancel large whole-layer previews before and after completion. | Layer, composite, history and canvas return to baseline. | `tst_offthread_jobs::largeWholeLayerPreviewCancelLeavesTheDocument` |
 | fdp_full_zoom_commit | Commit a completed matching whole-layer preview. | The result is reused and one history state is recorded. | `tst_offthread_jobs::largeWholeLayerPreviewCommitReusesTheResult` |
-| fdp_full_zoom_mask | Hold a large mask preview and cancel it. | It runs on a responsive worker and restores the mask. | `tst_offthread_jobs::maskFullZoomPreviewRunsOnWorker` |
+| fdp_full_zoom_mask | Hold a large mask preview and cancel it. | It runs on a responsive worker and restores the mask. | `tst_offthread_jobs::maskFullZoomPreviewRunsOnWorker` `pictura-app::smart_filter_mask_worker_previews_reverts_and_commits` |

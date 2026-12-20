@@ -249,6 +249,7 @@ pub(super) fn commit_start(
         token,
         source_state,
         quick_state: Some(state),
+        deselect_on_commit: false,
         vanishing_planes: None,
         restore_composite: false,
         last_filter,

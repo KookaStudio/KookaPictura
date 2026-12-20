@@ -14,6 +14,7 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
+#include "image_view.h"
 #include "frame.h"
 #include "api/filters_bridge.h"
 
@@ -220,12 +221,17 @@ void ShearDialogTest::dragUpdatesThePaneBeforeTheCanvas()
 {
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
-    pictura::FilterPreviewDialog dialog(view, shearSpec());
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    pictura::FilterPreviewView presentation;
+    presentation.canvas = canvas;
+    pictura::FilterPreviewDialog dialog(view, shearSpec(), presentation);
     dialog.applyInitial(QList<double>());
     QWidget* curve = curveBox(dialog);
     auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(curve != nullptr && pane != nullptr);
 
+    QTRY_VERIFY(!pane->pixmap().isNull());
     const QImage paneBefore = pane->pixmap().toImage();
     const QImage canvasBefore = view->image();
 
@@ -235,11 +241,13 @@ void ShearDialogTest::dragUpdatesThePaneBeforeTheCanvas()
     const QPoint right(curve->width() - 1, curve->height() - 1);
     QTest::mousePress(curve, Qt::LeftButton, Qt::NoModifier, bottom);
     QTest::mouseMove(curve, right);
-    QVERIFY2(pane->pixmap().toImage() != paneBefore, "the pane did not follow the drag");
+    QTRY_VERIFY2(pane->pixmap().toImage() != paneBefore, "the pane did not follow the drag");
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), canvasBefore);
 
     QTest::mouseRelease(curve, Qt::LeftButton, Qt::NoModifier, right);
-    QTRY_VERIFY2(view->image() != canvasBefore, "the canvas preview did not run on release");
+    QTRY_VERIFY2(canvas->filterPreviewShownForTest(), "the canvas preview did not run on release");
+    QCOMPARE(view->image(), canvasBefore);
 }
 
 void ShearDialogTest::controlPointsRoundTripThroughSlots()
@@ -291,12 +299,18 @@ void ShearDialogTest::rejectRestoresPixels()
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
     const QImage before = view->image();
-    pictura::FilterPreviewDialog dialog(view, shearSpec());
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    pictura::FilterPreviewView presentation;
+    presentation.canvas = canvas;
+    pictura::FilterPreviewDialog dialog(view, shearSpec(), presentation);
     QWidget* curve = curveBox(dialog);
     QVERIFY(curve != nullptr);
     bendTheCurve(curve);
-    QTRY_VERIFY2(view->image() != before, "the canvas preview did not run");
+    QTRY_VERIFY2(canvas->filterPreviewShownForTest(), "the canvas preview did not run");
+    QVERIFY(canvas->filterPreviewImageForTest() != before);
     dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), before);
 }
 
@@ -342,8 +356,8 @@ void ShearDialogTest::paneKeepsTheOtherLayersUnsheared()
     auto* onePane = one.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(oneCurve != nullptr && onePane != nullptr);
     bendTheCurve(oneCurve);
+    QTRY_VERIFY(!onePane->pixmap().isNull());
     const QImage single = onePane->pixmap().toImage();
-    QVERIFY(!single.isNull());
     one.reject();
 
     view->select_rect(0, 0, 32, 32, QStringLiteral("new"), 0.0);
@@ -357,6 +371,7 @@ void ShearDialogTest::paneKeepsTheOtherLayersUnsheared()
     auto* twoPane = two.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(twoCurve != nullptr && twoPane != nullptr);
     bendTheCurve(twoCurve);
+    QTRY_VERIFY(!twoPane->pixmap().isNull());
     const QImage stacked = twoPane->pixmap().toImage();
     two.reject();
 
@@ -385,8 +400,8 @@ void ShearDialogTest::paneShowsTheBlendMode()
     auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(curve != nullptr && pane != nullptr);
     bendTheCurve(curve);
+    QTRY_VERIFY(!pane->pixmap().isNull());
     const QImage shown = pane->pixmap().toImage();
-    QVERIFY(!shown.isNull());
     const int red = shown.pixelColor(shown.rect().center()).red();
     dialog.reject();
     QVERIFY2(red < 80, qPrintable(QStringLiteral("gray multiplied by itself, got %1").arg(red)));

@@ -50,9 +50,10 @@ fn exact(
     if check_job("preview-filtered").is_err() {
         return None;
     }
-    *pictura_render::resolve_path_mut(&mut doc, &request.path)? = layer.clone();
+    let owner = crate::cxxqt_object::helpers::mask_target_base(&request.path);
+    *pictura_render::resolve_path_mut(&mut doc, owner)? = layer.clone();
     let scale = f64::from_bits(request.scale);
-    let picture = if smart {
+    let picture = if smart || owner != request.path {
         smart::preview_picture(&doc, request.region, scale)?
     } else {
         let proxy = pictura_render::FilterProxy::new(&doc, None, request.region, scale)?;
@@ -335,14 +336,14 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
         return None;
     }
     if request.mask_target {
+        let owner = crate::cxxqt_object::helpers::mask_target_base(&request.path);
         if rust.session.live.mask_filter_preview().is_none() {
-            let original =
-                pictura_render::resolve_path(rust.session.doc.as_ref()?, &request.path)?.clone();
+            let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, owner)?.clone();
             rust.session
                 .live
                 .set_mask_filter_preview(request.path.clone(), original);
         }
-        *pictura_render::resolve_path_mut(rust.session.doc.as_mut()?, &request.path)? = layer;
+        *pictura_render::resolve_path_mut(rust.session.doc.as_mut()?, owner)? = layer;
     }
     Some((picture, quick_target))
 }

@@ -13,6 +13,7 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
+#include "image_view.h"
 #include "frame.h"
 #include "api/layers_bridge.h"
 #include "api/filters_bridge.h"
@@ -115,6 +116,8 @@ void ShapeBlurTest::menuOpensPreviewsAndCommits()
     QVERIFY(view != nullptr);
     const QImage before = view->image();
     const QPoint edge(6, 3);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -129,9 +132,15 @@ void ShapeBlurTest::menuOpensPreviewsAndCommits()
         }
         grid->setCurrentRow(1);
         boxes.first()->setValue(6);
-        QTRY_VERIFY_WITH_TIMEOUT(view->image().pixelColor(edge) != before.pixelColor(edge), 5000);
-        previewed = true;
-        dialog->accept();
+        previewed = QTest::qWaitFor([&] {
+            const auto& picture = canvas->filterPreviewImageForTest();
+            return picture.rect().contains(edge) && picture.pixelColor(edge) != before.pixelColor(edge);
+        }, 5000);
+        if (previewed) {
+            dialog->accept();
+        } else {
+            dialog->reject();
+        }
     });
     const int states = view->history_count();
     QVERIFY(window_->registry()->dispatch(pictura::commandIdForPath(kShapeBlurPath)));

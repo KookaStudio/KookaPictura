@@ -519,51 +519,21 @@ pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
     let mut reader = Reader::new(section);
     let mut out = Vec::new();
     let mut consumed = 0;
-    while reader.remaining() >= 4 {
-        if cancelled() {
-            break;
-        }
-        let start = reader.pos;
-        let Ok(signature) = reader.take(4) else {
+    while !cancelled() {
+        let Some(record) = read_resource(&mut reader) else {
             break;
         };
-        if !SIGNATURES.iter().any(|s| s.as_slice() == signature) {
-            break;
-        }
-        let Ok(id) = reader.u16() else {
+        let Some(data) = copy(record.data) else {
             break;
         };
-        let Ok(name_len) = reader.u8() else {
+        let Some(raw) = copy(record.raw) else {
             break;
         };
-        let name_len = name_len as usize;
-        let Ok(raw_name) = reader.take(name_len) else {
-            break;
-        };
-        if !(name_len + 1).is_multiple_of(2) && reader.take(1).is_err() {
-            break;
-        }
-        let name = String::from_utf8_lossy(raw_name)
+        let name = String::from_utf8_lossy(record.raw_name)
             .trim_end_matches('\0')
             .to_string();
-        let Ok(size) = reader.u32() else {
-            break;
-        };
-        let size = size as usize;
-        let Ok(data) = reader.take(size) else {
-            break;
-        };
-        if !size.is_multiple_of(2) && reader.take(1).is_err() {
-            break;
-        }
-        let Some(data) = copy(data) else {
-            break;
-        };
-        let Some(raw) = copy(&reader.data[start..reader.pos]) else {
-            break;
-        };
         out.push(ImageResource {
-            id,
+            id: record.id,
             name,
             data,
             raw,

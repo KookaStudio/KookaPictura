@@ -128,6 +128,7 @@ private:
     void updateWarning();
     bool hasOriginalDocument() const;
     void runPreview();
+    void runPanePreview();
     void discardPreview();
     void updateThumbnail();
     void zoomChanged();
@@ -137,7 +138,7 @@ private:
     void clearProxy();
     // The exact picture: the worker filters the full-resolution layer and the
     // canvas swaps the draft copy for it when it lands.
-    bool startExactPreview(const QList<double>& values);
+    bool startExactPreview(const QList<double>& values, bool paneOnly = false);
     // Set the exact-preview region and scale without drawing a synchronous
     // draft, so a large whole-layer preview at full zoom never filters on the
     // GUI thread.
@@ -187,7 +188,8 @@ private:
     QProgressBar* exactBusy_ = nullptr;
     // A started exact request whose picture has not landed yet.
     bool exactPending_ = false;
-    bool smartPaneWorker_ = false;
+    bool paneWorker_ = false;
+    bool paneOnly_ = false;
     QRectF previewVisible_;
     double canvasZoom_ = 1.0;
     // A small pre-preview picture for a bottom pane (Shear): the document with

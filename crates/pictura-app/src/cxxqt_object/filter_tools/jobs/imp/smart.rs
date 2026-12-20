@@ -59,7 +59,6 @@ pub(super) fn commit_start(
     if let Some((_, handle, token)) = preview.and_then(|preview| preview.running) {
         rust.filter_jobs.retire_preview(handle, token);
     }
-    let selection = rust.session.selection.clone();
     let target = rust.layer_target.clone();
     let mut history = rust.session.history.clone();
     let token = match &source {
@@ -163,7 +162,7 @@ pub(super) fn commit_start(
                             composite::store(&mut doc, &rendered)?;
                         }
                         check_job("smart-composited")?;
-                        history.capture_live(&mut doc, &selection, &target, &worker_label);
+                        history.capture_live(&mut doc, &None, &target, &worker_label);
                         check_job("history-finished")?;
                         Ok(Committed {
                             doc,
@@ -192,6 +191,7 @@ pub(super) fn commit_start(
         token,
         source_state,
         quick_state: None,
+        deselect_on_commit: true,
         vanishing_planes: None,
         restore_composite,
         last_filter,

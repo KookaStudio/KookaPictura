@@ -39,6 +39,7 @@
 #include <utility>
 
 #include "api/filters_bridge.h"
+#include "api/layers_bridge.h"
 
 namespace pictura {
 
@@ -143,8 +144,9 @@ void SpecializedCanvasPreview::poll()
         if (quickMask) {
             clearCanvas();
         } else {
+            const bool filterMask = mask_edit_target_get(*view_).endsWith(QLatin1String("/@sf"));
             for (const auto& canvas : canvases_) {
-                if (canvas) { canvas->setFilterPreview(image, region_); }
+                if (canvas) { canvas->setFilterPreview(image, region_, filterMask); }
             }
             visible_ = true;
         }
@@ -343,13 +345,7 @@ FilterPreviewDialog::FilterPreviewDialog(PictureView* view, const FilterCommandS
                                                : QImage());
     connect(controls_, &FilterParamControls::changed, this, &FilterPreviewDialog::valuesChanged);
     connect(controls_, &FilterParamControls::changed, this, &FilterPreviewDialog::updateWarning);
-    connect(controls_, &FilterParamControls::changedLive, this, [this] {
-        if (spec_.previewBelow && hasOriginalDocument() && filter_target_smart(*view_)) {
-            runPreview();
-        } else {
-            updateThumbnail();
-        }
-    });
+    connect(controls_, &FilterParamControls::changedLive, this, &FilterPreviewDialog::runPanePreview);
     QList<QWidget*> rows = controls_->rows();
     if (view_ && view_->document_depth_bits() == 32 && spec.kind == QLatin1String("smart-sharpen")) {
         for (int i = 6; i < rows.size() && i < 12; ++i) {
@@ -455,7 +451,7 @@ FilterPreviewDialog::~FilterPreviewDialog()
         clearProxy();
     }
     if (hasOriginalDocument()) {
-        if (smartPaneWorker_) { filter_gallery_preview_cancel(*view_); }
+        if (paneWorker_) { filter_gallery_preview_cancel(*view_); }
         filter_canvas_proxy_release(*view_);
     }
 }
@@ -470,7 +466,7 @@ void FilterPreviewDialog::applyInitial(const QList<double>& initial)
     hiddenValues_ = spec_.kind == QStringLiteral("colored-pencil") ? initial.mid(4) : QList<double>();
     controls_->setValues(initial);
     updateWarning();
-    updateThumbnail();
+    runPanePreview();
 }
 
 void FilterPreviewDialog::updateWarning()
@@ -520,6 +516,19 @@ void FilterPreviewDialog::runPreview()
     previewError_->show();
 }
 
+void FilterPreviewDialog::runPanePreview()
+{
+    if (!spec_.previewBelow || !hasOriginalDocument() || quick_mask_active(*view_)
+        || !mask_edit_target_get(*view_).isEmpty()) {
+        updateThumbnail();
+        return;
+    }
+    previewTimer_->stop();
+    if (startExactPreview(values(), true)) {
+        previewError_->hide();
+    }
+}
+
 QRect FilterPreviewDialog::proxyRegion() const
 {
     const QRect document(0, 0, view_->document_width(), view_->document_height());
@@ -548,13 +557,14 @@ void FilterPreviewDialog::clearProxy()
     proxyShown_ = false;
 }
 
-bool FilterPreviewDialog::startExactPreview(const QList<double>& values)
+bool FilterPreviewDialog::startExactPreview(const QList<double>& values, bool paneOnly)
 {
     if (!view_) { return false; }
-    const bool smartPane = spec_.previewBelow && filter_target_smart(*view_);
-    if (smartPaneWorker_ != smartPane) { cancelExactPreview(); }
-    smartPaneWorker_ = smartPane;
-    const bool started = smartPaneWorker_
+    const bool usePaneWorker = paneOnly || (spec_.previewBelow && filter_target_smart(*view_));
+    if (paneWorker_ != usePaneWorker) { cancelExactPreview(); }
+    paneWorker_ = usePaneWorker;
+    paneOnly_ = paneOnly;
+    const bool started = paneWorker_
         ? filter_pane_preview_start(*view_, spec_.kind, values, kProxySize)
         : filter_exact_preview_start(*view_, spec_.kind, values, proxyArea_.x(),
                                      proxyArea_.y(), proxyArea_.width(),
@@ -593,25 +603,29 @@ void FilterPreviewDialog::pollExactPreview()
         exactTimer_->stop();
         return;
     }
-    const bool quickMask = !smartPaneWorker_ && filter_exact_preview_is_quick_mask(*view_);
-    const QImage exact = smartPaneWorker_ ? filter_gallery_preview_poll(*view_)
+    const bool quickMask = !paneWorker_ && filter_exact_preview_is_quick_mask(*view_);
+    const QImage exact = paneWorker_ ? filter_gallery_preview_poll(*view_)
                                          : filter_exact_preview_poll(*view_);
     if (!exact.isNull() && quickMask) {
         exactPending_ = false;
         clearProxy();
         updateThumbnail();
-    } else if (!exact.isNull() && proxyShown_) {
+    } else if (!exact.isNull() && (paneOnly_ || proxyShown_)) {
         exactPending_ = false;
         proxyPicture_ = exact;
-        if (canvas_) { canvas_->setFilterPreview(exact, proxyArea_, smartPaneWorker_); }
-        for (ImageView* mirror : std::as_const(mirrors_)) {
-            if (mirror) {
-                mirror->setFilterPreview(exact, proxyArea_, smartPaneWorker_);
+        if (!paneOnly_) {
+            const bool replaceComposite = paneWorker_
+                || mask_edit_target_get(*view_).endsWith(QLatin1String("/@sf"));
+            if (canvas_) { canvas_->setFilterPreview(exact, proxyArea_, replaceComposite); }
+            for (ImageView* mirror : std::as_const(mirrors_)) {
+                if (mirror) {
+                    mirror->setFilterPreview(exact, proxyArea_, replaceComposite);
+                }
             }
         }
         updateThumbnail();
     }
-    const bool busy = smartPaneWorker_ ? filter_gallery_preview_busy(*view_)
+    const bool busy = paneWorker_ ? filter_gallery_preview_busy(*view_)
                                        : filter_exact_preview_busy(*view_);
     exactBusy_->setVisible(busy);
     if (!busy) {
@@ -621,8 +635,8 @@ void FilterPreviewDialog::pollExactPreview()
             // The worker finished without a picture. A reduced draft (if any)
             // still stands; otherwise restore the unpreviewed presentation.
             if (proxyPicture_.isNull()) {
+                if (!paneOnly_) { clearProxy(); }
                 cancelExactPreview();
-                clearProxy();
                 previewError_->show();
                 updateThumbnail();
                 return;
@@ -637,13 +651,14 @@ void FilterPreviewDialog::cancelExactPreview()
     exactBusy_->hide();
     exactPending_ = false;
     if (hasOriginalDocument()) {
-        if (smartPaneWorker_) {
+        if (paneWorker_) {
             filter_gallery_preview_cancel(*view_);
         } else {
             filter_exact_preview_cancel(*view_);
         }
     }
-    smartPaneWorker_ = false;
+    paneWorker_ = false;
+    paneOnly_ = false;
 }
 
 void FilterPreviewDialog::zoomChanged()
@@ -679,7 +694,7 @@ void FilterPreviewDialog::updateThumbnail()
     const QSize target = thumbnail_->size().expandedTo(thumbnail_->minimumSize());
     const bool quickMask = view_ && filter_exact_preview_is_quick_mask(*view_);
     if (spec_.previewBelow && !quickMask) {
-        if (proxyShown_ && !proxyPicture_.isNull()) {
+        if (!proxyPicture_.isNull()) {
             thumbnail_->setPixmap(QPixmap::fromImage(proxyPicture_).scaled(
                 target, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         } else {

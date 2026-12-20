@@ -46,8 +46,10 @@ fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Pla
     if mask.data.len() != mw.checked_mul(mh)? {
         return None;
     }
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
     if mask.rect == rect && mask.data.len() == n {
-        return Some(mask.data.clone());
+        return mask.data.clone_cancellable(cancelled);
     }
     let _held = super::mask_domain::reserve(n.checked_mul(2)?)?;
     let outside = if object.filter_mask_extend_with_white {
@@ -56,22 +58,48 @@ fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Pla
         0
     };
     let (width, height) = super::mask_domain::dimensions(rect)?;
-    let job = pictura_core::job::current();
-    let mut out = Plane::filled(width, height, 1, outside);
+    let mut out = Plane::filled_cancellable(width, height, 1, outside, cancelled)?;
     if let Some(hit) = mask.rect.intersect(rect) {
-        let dst = (hit.left - rect.left) as usize..(hit.right - rect.left) as usize;
-        let src = (hit.left - mask.rect.left) as usize..(hit.right - mask.rect.left) as usize;
-        for y in hit.top..hit.bottom {
-            if job.as_ref().is_some_and(|job| job.cancelled()) {
-                return None;
-            }
-            let sy = (y - mask.rect.top) as usize;
-            let source_row = mask.data.row_span(sy, src.clone(), mw)?;
-            let dy = (y - rect.top) as usize;
-            out.write_rect_from(dst.clone(), dy..dy + 1, width, source_row.as_ref());
-        }
+        copy_filter_mask_region(&mask.data, mask.rect, &mut out, rect, hit)?;
     }
     Some(out)
+}
+
+fn copy_filter_mask_region(
+    source: &Plane<u8>,
+    source_rect: PsdRect,
+    target: &mut Plane<u8>,
+    target_rect: PsdRect,
+    region: PsdRect,
+) -> Option<()> {
+    let source_width = source_rect.width() as usize;
+    let target_width = target_rect.width() as usize;
+    let source_x = (region.left - source_rect.left) as usize;
+    let target_x = (region.left - target_rect.left) as usize;
+    let width = region.width() as usize;
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+    const COPY_CHUNK: usize = 1024;
+    for y in region.top..region.bottom {
+        let source_y = (y - source_rect.top) as usize;
+        let target_y = (y - target_rect.top) as usize;
+        for offset in (0..width).step_by(COPY_CHUNK) {
+            if cancelled() {
+                return None;
+            }
+            let len = (width - offset).min(COPY_CHUNK);
+            let from = source_x + offset;
+            let to = target_x + offset;
+            let row = source.row_span(source_y, from..from + len, source_width)?;
+            target.write_rect_from(
+                to..to + len,
+                target_y..target_y + 1,
+                target_width,
+                row.as_ref(),
+            );
+        }
+    }
+    (!cancelled()).then_some(())
 }
 
 fn layer_mask_coverage(doc: &Document, path: &str, rect: PsdRect) -> Option<Plane<u8>> {
@@ -239,24 +267,12 @@ fn write_filter_mask_back(
     let Some(mut data) = filter_mask_coverage(doc, base, rect) else {
         return false;
     };
-    if !data.tile(width, height) {
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+    if data.tile_cancellable(width, height, cancelled) != Some(true)
+        || copy_filter_mask_region(source, canvas, &mut data, rect, region).is_none()
+    {
         return false;
-    }
-    let source_width = canvas.width() as usize;
-    let source_x = (region.left - canvas.left) as usize..(region.right - canvas.left) as usize;
-    let target_x = (region.left - rect.left) as usize..(region.right - rect.left) as usize;
-    for y in region.top..region.bottom {
-        let Some(row) = source.row_span((y - canvas.top) as usize, source_x.clone(), source_width)
-        else {
-            return false;
-        };
-        let row_index = (y - rect.top) as usize;
-        data.write_rect_from(
-            target_x.clone(),
-            row_index..row_index + 1,
-            width,
-            row.as_ref(),
-        );
     }
     let Some(layer) = resolve_path_mut(doc, base) else {
         return false;

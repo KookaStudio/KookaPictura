@@ -73,9 +73,11 @@ fn smart_filter_worker_cancel_and_commit_preserve_chain_and_history() {
             rust.session.doc.as_mut().unwrap(),
             "0"
         ));
+        let selection = Some(Selection::rect(96, 80, 10, 10, 30, 30));
+        rust.session.set_selection(selection.clone());
         rust.session.history.capture_live(
             rust.session.doc.as_mut().unwrap(),
-            &None,
+            &selection,
             &rust.layer_target,
             "Convert",
         );
@@ -106,6 +108,7 @@ fn smart_filter_worker_cancel_and_commit_preserve_chain_and_history() {
             baseline.smart_object().unwrap().smart_filters
         );
         assert_eq!(rust.session.history.count(), history);
+        assert_eq!(rust.session.selection, selection);
         assert!(super::smart::commit_start(
             &mut rust,
             steps,
@@ -120,6 +123,8 @@ fn smart_filter_worker_cancel_and_commit_preserve_chain_and_history() {
             .smart_filters;
         assert_eq!(filters.len(), 1);
         assert_eq!(rust.session.history.count(), history + 1);
+        assert!(rust.session.selection.is_none());
+        assert_eq!(rust.session.deselected_selection, selection);
         if gallery {
             assert_eq!(filters[0].name, pictura_codec::FILTER_GALLERY_NAME);
         }

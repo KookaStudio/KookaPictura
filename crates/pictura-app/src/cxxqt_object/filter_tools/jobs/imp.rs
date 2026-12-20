@@ -131,6 +131,7 @@ pub(super) struct CommitJob {
     token: Arc<JobProgress>,
     source_state: SourceState,
     quick_state: Option<quick_mask::QuickState>,
+    deselect_on_commit: bool,
     vanishing_planes: Option<super::super::vanishing_point::PendingPlanes>,
     restore_composite: bool,
     last_filter: Option<(String, Vec<f64>)>,
@@ -255,7 +256,8 @@ fn filter_mask_layer(
         ));
     }
     check_job("mask-written")?;
-    pictura_render::resolve_path(&candidate, path)
+    let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+    pictura_render::resolve_path(&candidate, owner)
         .cloned()
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))
 }
@@ -444,6 +446,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
         last_filter,
         source_state,
         quick_state: None,
+        deselect_on_commit: false,
         vanishing_planes: None,
         restore_composite,
         label: job_label,
@@ -478,7 +481,8 @@ fn commit(
     gpu: bool,
     panic_in_engine_for_test: bool,
 ) -> Result<Committed, Error> {
-    let original = pictura_render::resolve_path(&doc, path).cloned();
+    let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+    let original = pictura_render::resolve_path(&doc, owner).cloned();
     let layer = match source {
         Source::Filtered(layer) => {
             check_job("start")?;
@@ -538,7 +542,7 @@ fn commit(
         panic!("injected panic in adjustment engine work");
     }
     let (rect, effects) = (layer.rect, layer_has_effects(&layer));
-    let slot = pictura_render::resolve_path_mut(&mut doc, path)
+    let slot = pictura_render::resolve_path_mut(&mut doc, owner)
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))?;
     *slot = layer;
     let fade = (!mask_target)
@@ -925,6 +929,9 @@ pub(in crate::cxxqt_object) fn commit_finish(
     let published = job.token.commit_if_active(|| {
         let old_history = std::mem::replace(&mut rust.session.history, history);
         let old_doc = rust.session.doc.replace(doc);
+        if job.deselect_on_commit {
+            super::super::smart_apply::clear_selection_after_smart_filter(rust);
+        }
         let old_session = if quick_mask.is_some() {
             rust.session.live.take_filter_preview_session()
         } else {
@@ -1019,6 +1026,7 @@ pub(in crate::cxxqt_object) fn test_commit_finish(
         last_filter: None,
         source_state: commit_source_state(rust),
         quick_state: None,
+        deselect_on_commit: false,
         vanishing_planes: None,
         restore_composite: false,
         label: "Filter".into(),
