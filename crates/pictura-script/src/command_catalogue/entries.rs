@@ -17,7 +17,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "file.exportAs", path: &["File", "Export As…"], label: "Export As…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.quickExportPng", path: &["File", "Quick Export as PNG"], label: "Quick Export as PNG", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.check.in", path: &["File", "Check In…"], label: "Check In…", shortcut: "", implemented: false, checkable: false },
-    CommandSpec { id: "file.saveForWeb", path: &["File", "Save for Web & Devices…"], label: "Save for Web & Devices…", shortcut: "Ctrl+Alt+Shift+S", implemented: true, checkable: false },
+    CommandSpec { id: "file.saveForWeb", path: &["File", "Save for Web"], label: "Save for Web", shortcut: "Ctrl+Alt+Shift+S", implemented: true, checkable: false },
     CommandSpec { id: "file.revert", path: &["File", "Revert…"], label: "Revert…", shortcut: "F12", implemented: true, checkable: false },
     CommandSpec { id: "file.place", path: &["File", "Place…"], label: "Place…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.import.variable.data.sets", path: &["File", "Import", "Variable Data Sets"], label: "Variable Data Sets", shortcut: "", implemented: true, checkable: false },

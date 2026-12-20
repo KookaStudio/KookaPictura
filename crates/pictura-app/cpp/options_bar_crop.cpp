@@ -22,6 +22,8 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
@@ -289,8 +291,100 @@ void buildCropSettingsMenu(QMenu* menu, ToolController* controller, CropOptions*
 // the spirit-level Straighten toggle, grid and settings menus, Delete Cropped
 // Pixels, reset, and a cancel/commit pair (Esc / Enter do the same). Groups are
 // separated by vertical rules.
+QWidget* OptionsBar::buildSlicePage(ToolId id)
+{
+    auto* page = new QWidget(stack_);
+    auto* layout = new QHBoxLayout(page);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->addWidget(toolButton(id, page));
+    layout->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Style"), page));
+    auto* style = new QComboBox(page);
+    style->setObjectName(QStringLiteral("optionsSliceStyle"));
+    style->addItems({QCoreApplication::translate("PicturaUi", "Normal"),
+                     QCoreApplication::translate("PicturaUi", "Fixed Aspect Ratio"),
+                     QCoreApplication::translate("PicturaUi", "Fixed Size")});
+    layout->addWidget(style);
+
+    auto* dimensions = new QStackedWidget(page);
+    layout->addWidget(dimensions);
+    auto* group = controller_ ? controller_->optionsFor<SliceGroup>(id) : nullptr;
+    const auto initial = group ? group->get() : SliceOptions{};
+    const auto addDimensions = [&](bool ratio) {
+        auto* panel = new QWidget(dimensions);
+        auto* row = new QHBoxLayout(panel);
+        row->setContentsMargins(0, 0, 0, 0);
+        const auto add = [&](const char* label, const QString& name, double value) {
+            auto* field = new NumericField(QCoreApplication::translate("PicturaUi", label),
+                numericConfig(ratio ? 0.1 : 1, ratio ? 1000 : 300000, ratio ? 0.1 : 1,
+                              ratio ? 1 : 0, ratio ? QString() : QStringLiteral(" px"),
+                              false, name), panel);
+            field->setValue(value);
+            row->addWidget(field);
+            return field;
+        };
+        auto* width = add("Width", ratio ? QStringLiteral("optionsSliceRatioWidth")
+                                         : QStringLiteral("optionsSliceWidth"),
+                          ratio ? initial.ratioWidth : initial.width);
+        auto* height = add("Height", ratio ? QStringLiteral("optionsSliceRatioHeight")
+                                           : QStringLiteral("optionsSliceHeight"),
+                           ratio ? initial.ratioHeight : initial.height);
+        if (group) {
+            const auto update = [=](double) {
+                auto options = group->get();
+                if (ratio) {
+                    options.ratioWidth = width->value();
+                    options.ratioHeight = height->value();
+                } else {
+                    options.width = qRound(width->value());
+                    options.height = qRound(height->value());
+                }
+                group->set(options);
+            };
+            connect(width, &NumericField::valueChanged, panel, update);
+            connect(height, &NumericField::valueChanged, panel, update);
+        }
+        dimensions->addWidget(panel);
+    };
+    addDimensions(false);
+    addDimensions(true);
+    const auto applyStyle = [=](int value) {
+        dimensions->setEnabled(value != int(MarqueeStyle::Normal));
+        dimensions->setCurrentIndex(value == int(MarqueeStyle::FixedRatio) ? 1 : 0);
+        if (group) {
+            auto options = group->get();
+            options.style = value;
+            group->set(options);
+        }
+    };
+    style->setCurrentIndex(initial.style);
+    applyStyle(initial.style);
+    connect(style, &QComboBox::currentIndexChanged, page, applyStyle);
+
+    auto* guides = new QPushButton(QCoreApplication::translate("PicturaUi", "Slices From Guides"), page);
+    guides->setObjectName(QStringLiteral("optionsSlicesFromGuides"));
+    guides->setEnabled(controller_ && controller_->canCreateSlicesFromGuides());
+    if (controller_) {
+        connect(guides, &QPushButton::clicked, controller_, &ToolController::createSlicesFromGuides);
+        connect(controller_, &ToolController::sliceAvailabilityChanged,
+                this, &OptionsBar::refreshSliceAvailability);
+    }
+    layout->addWidget(guides);
+    layout->addStretch();
+    return page;
+}
+
+void OptionsBar::refreshSliceAvailability()
+{
+    if (auto* guides = findChild<QPushButton*>(QStringLiteral("optionsSlicesFromGuides"))) {
+        guides->setEnabled(controller_ && controller_->canCreateSlicesFromGuides());
+    }
+}
+
 QWidget* OptionsBar::buildCropPage(ToolId id)
 {
+    if (id == ToolId::Slice) {
+        return buildSlicePage(id);
+    }
     auto* page = new QWidget(stack_);
     auto* layout = new QHBoxLayout(page);
     layout->setContentsMargins(4, 2, 4, 2);

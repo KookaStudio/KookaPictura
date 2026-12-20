@@ -75,6 +75,7 @@ struct WebSettings {
     int packedWidth = 0;
     int packedHeight = 0;
     QRect packedSource;
+    quint64 packedRevision = 0;
 };
 
 WebPalette paletteOf(const WebSettings& settings);

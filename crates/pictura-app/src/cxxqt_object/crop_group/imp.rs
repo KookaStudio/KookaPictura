@@ -5,7 +5,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_codec::{document_resolution, set_document_resolution, Resolution};
-use pictura_core::{Document, PsdRect};
+use pictura_core::{Document, DocumentSlice, GuideOrientation, PsdRect};
 
 pub(super) fn perspective_crop_commit(mut view: Pin<&mut PictureView>, quad: &[f64]) -> bool {
     perspective_crop_commit_sized(view.as_mut(), quad, 0, 0)
@@ -417,6 +417,75 @@ pub(super) fn user_slice_count(view: &PictureView) -> i32 {
         .doc
         .as_ref()
         .map_or(0, |doc| doc.slices.len() as i32)
+}
+
+fn interior_guide(doc: &Document, vertical: bool, position: f64) -> Option<i32> {
+    let edge = position.round();
+    let limit = if vertical { doc.width } else { doc.height };
+    (edge > 0.0 && edge < limit as f64).then_some(edge as i32)
+}
+
+pub(super) fn slice_guides_available(view: &PictureView) -> bool {
+    view.rust().session.doc.as_ref().is_some_and(|doc| {
+        doc.guides.iter().any(|guide| {
+            interior_guide(
+                doc,
+                guide.orientation == GuideOrientation::Vertical,
+                guide.position,
+            )
+            .is_some()
+        })
+    })
+}
+
+pub(super) fn slices_from_guides(view: Pin<&mut PictureView>) -> bool {
+    matches!(
+        view.edit("Slices From Guides", |rust| {
+            let Some(doc) = rust.session.doc.as_mut() else {
+                return Edit::None;
+            };
+            let mut columns = vec![0, doc.width as i32];
+            let mut rows = vec![0, doc.height as i32];
+            for guide in &doc.guides {
+                let vertical = guide.orientation == GuideOrientation::Vertical;
+                if let Some(position) = interior_guide(doc, vertical, guide.position) {
+                    if vertical {
+                        columns.push(position);
+                    } else {
+                        rows.push(position);
+                    }
+                }
+            }
+            if columns.len() == 2 && rows.len() == 2 {
+                return Edit::None;
+            }
+            columns.sort_unstable();
+            columns.dedup();
+            rows.sort_unstable();
+            rows.dedup();
+            let mut slices = Vec::new();
+            if slices
+                .try_reserve_exact((columns.len() - 1).saturating_mul(rows.len() - 1))
+                .is_err()
+            {
+                return Edit::None;
+            }
+            for y in rows.windows(2) {
+                for x in columns.windows(2) {
+                    slices.push(DocumentSlice {
+                        rect: rect_of(x[0], y[0], x[1] - x[0], y[1] - y[0]),
+                        ..Default::default()
+                    });
+                }
+            }
+            if doc.slices == slices {
+                return Edit::None;
+            }
+            doc.slices = slices;
+            Edit::Meta
+        }),
+        Edit::Meta
+    )
 }
 
 pub(super) fn clear_user_slices(mut view: Pin<&mut PictureView>) -> bool {

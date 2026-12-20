@@ -40,7 +40,7 @@ transparency entry SHALL encode as transparent.
 
 ### Requirement: Save for Web & Devices dialog
 
-File > Save for Web & Devices (Ctrl+Alt+Shift+S) SHALL open a dialog on the
+File > Save for Web (Ctrl+Alt+Shift+S) SHALL open a dialog on the
 flattened document offering GIF, JPEG, PNG-8, PNG-24, and WBMP with their
 settings, CS6's presets, Image Size, and Original / Optimized / 2-Up / 4-Up
 previews showing the optimised file's size and download time. The dialog SHALL
@@ -206,3 +206,21 @@ Changing an individual optimization control SHALL update its field in each selec
 #### Scenario: A palette is applied to multiple selected slices [sfw_edit_selected_palettes]
 - **WHEN** two independent indexed slices are selected together and a color table is loaded or edited
 - **THEN** both selected slices use the palette edit when exported and retain their independent image encodings
+
+### Requirement: Responsive web optimization preview
+
+Large Save for Web previews SHALL update asynchronously from the active slice and currently visible pane settings. Superseded work SHALL NOT publish stale pixels or editable palette entries. Saving SHALL use the actual output resolution and current settings independently of any running preview.
+
+#### Scenario: Rapidly changing the active slice [sfw_async_preview]
+
+- **WHEN** the slice and format of a large image are changed repeatedly
+- **THEN** the controls stay responsive, only the latest palette and result are shown, and export uses exact current settings
+
+### Requirement: Opening Save for Web
+
+The File menu SHALL show Save for Web and retain the existing command and shortcut. The optimization dialog SHALL block input to its parent without darkening it.
+
+#### Scenario: Open the web optimization dialog [sfw_dialog_launch]
+
+- **WHEN** Save for Web is invoked from the File menu
+- **THEN** the optimization dialog opens under the Save for Web title without a dimmed background

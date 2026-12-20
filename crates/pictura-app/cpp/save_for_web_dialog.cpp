@@ -24,6 +24,7 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -36,8 +37,6 @@
 namespace pictura {
 
 namespace {
-
-constexpr int kPreviewSize = 320;
 
 struct Remembered {
     bool valid = false;
@@ -70,35 +69,6 @@ constexpr Preset kPresets[] = {
     {"PNG-24", SaveForWebDialog::Png24, 0, 0, 0},
 };
 
-QString sizeText(qsizetype bytes)
-{
-    if (bytes < 1024) {
-        return QStringLiteral("%1 bytes").arg(bytes);
-    }
-    return QStringLiteral("%1K").arg(double(bytes) / 1024.0, 0, 'f', 1);
-}
-
-QImage decodeWbmp(const QByteArray& data, int width, int height)
-{
-    QImage out(width, height, QImage::Format_RGB32);
-    int pos = 2;
-    for (int skip = 0; skip < 2; ++skip) {
-        while (pos < data.size() && (quint8(data[pos]) & 0x80)) {
-            ++pos;
-        }
-        ++pos;
-    }
-    const int row = (width + 7) / 8;
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const int at = pos + y * row + x / 8;
-            const bool white = at < data.size() && (quint8(data[at]) & (0x80 >> (x % 8)));
-            out.setPixel(x, y, white ? qRgb(255, 255, 255) : qRgb(0, 0, 0));
-        }
-    }
-    return out;
-}
-
 ::rust::Slice<const std::uint8_t> bytesOf(const QByteArray& data)
 {
     return {reinterpret_cast<const std::uint8_t*>(data.constData()),
@@ -124,18 +94,19 @@ SaveForWebDialog::SaveForWebDialog(const QImage& image, WebMetadata metadata,
     , rawMetadata_(std::move(metadata))
 {
     setObjectName(QStringLiteral("saveForWebDialog"));
-    setWindowTitle(QStringLiteral("Save for Web & Devices"));
+    setWindowTitle(QCoreApplication::translate("PicturaUi", "Save for Web"));
     buildUi();
+    setupPreviewJob();
     restore();
     refresh();
-    for (int i = 1; i < views_.size(); ++i) {
-        views_[i]->installEventFilter(this);
-    }
 }
 
 void SaveForWebDialog::buildUi()
 {
-    auto* root = new QHBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
+    auto* content = new QHBoxLayout;
+    root->addLayout(content, 1);
+    resize(1000, 690);
 
     auto* left = new QVBoxLayout;
     tabs_ = new QTabBar(this);
@@ -146,30 +117,19 @@ void SaveForWebDialog::buildUi()
     tabs_->setCurrentIndex(1);
     left->addWidget(tabs_);
 
-    auto* panes = new QGridLayout;
-    for (int i = 0; i < 4; ++i) {
-        auto* column = new QVBoxLayout;
-        auto* view = new QLabel(this);
-        view->setObjectName(i == 0 ? QStringLiteral("saveForWebOriginal")
-                                   : i == 1 ? QStringLiteral("saveForWebOptimized")
-                                            : QStringLiteral("saveForWebPane%1").arg(i + 1));
-        view->setAlignment(Qt::AlignCenter);
-        view->setMinimumSize(kPreviewSize / 2, kPreviewSize / 2);
-        auto* info = new QLabel(this);
-        info->setObjectName(i == 0 ? QStringLiteral("saveForWebOriginalInfo")
-                                   : i == 1 ? QStringLiteral("saveForWebOptimizedInfo")
-                                            : QStringLiteral("saveForWebPane%1Info").arg(i + 1));
-        column->addWidget(view, 1);
-        column->addWidget(info);
-        panes->addLayout(column, i / 2, i % 2);
-        views_.append(view);
-        infos_.append(info);
-    }
-    left->addLayout(panes, 1);
+    buildPreviewPanes(left);
     buildSliceControls(left);
-    root->addLayout(left, 1);
+    content->addLayout(left, 1);
 
-    auto* right = new QVBoxLayout;
+    auto* settingsContents = new QWidget(this);
+    auto* settingsScroll = new QScrollArea(this);
+    settingsScroll->setObjectName(QStringLiteral("saveForWebSettingsScroll"));
+    settingsScroll->setFrameShape(QFrame::NoFrame);
+    settingsScroll->setWidgetResizable(true);
+    settingsScroll->setWidget(settingsContents);
+    content->addWidget(settingsScroll);
+    auto* right = new QVBoxLayout(settingsContents);
+    right->setContentsMargins(0, 0, 0, 0);
     auto* top = new QFormLayout;
     preset_ = new QComboBox(this);
     preset_->setObjectName(QStringLiteral("saveForWebPreset"));
@@ -337,9 +297,11 @@ void SaveForWebDialog::buildUi()
             rememberWebOutputSettings(outputSettings_);
         }
     });
-    right->addWidget(outputSettings);
-    right->addWidget(buttons);
-    root->addLayout(right);
+    auto* footer = new QHBoxLayout;
+    footer->addWidget(outputSettings);
+    footer->addStretch();
+    footer->addWidget(buttons);
+    root->addLayout(footer);
 
     enum class PaletteUpdate { Keep, Requantize, Reset };
     const auto bindSetting = [this](auto* widget, auto signal, auto field,
@@ -631,37 +593,8 @@ QString SaveForWebDialog::formatName(int format) const
 
 void SaveForWebDialog::refresh()
 {
-    const QImage image = optimizationImage();
     const int tab = tabs_->currentIndex();
-    for (int i = 0; i < 4; ++i) {
-        const bool visible = tab == 0 ? i == 0 : tab == 1 ? i == 1 : tab == 2 ? i < 2 : true;
-        views_[i]->setVisible(visible);
-        infos_[i]->setVisible(visible);
-        if (!visible) {
-            continue;
-        }
-        if (i == 0) {
-            views_[0]->setPixmap(QPixmap::fromImage(image.scaled(
-                kPreviewSize, kPreviewSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
-            infos_[0]->setText(QCoreApplication::translate("PicturaUi", "Original\n%1 x %2")
-                                   .arg(image.width())
-                                   .arg(image.height()));
-            continue;
-        }
-        const QByteArray data = encodedForPane(i);
-        const QImage shown = currentSettings(i).format == Wbmp
-            ? decodeWbmp(data, image.width(), image.height())
-            : QImage::fromData(data);
-        views_[i]->setPixmap(QPixmap::fromImage(shown.scaled(
-            kPreviewSize, kPreviewSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
-        const double seconds = data.size() * 8.0 / 56600.0;
-        infos_[i]->setText(QCoreApplication::translate("PicturaUi", "%1\n%2\n%3 sec @ 56.6 Kbps")
-                               .arg(formatName(currentSettings(i).format), sizeText(data.size()))
-                               .arg(qMax(1, qRound(seconds))));
-        views_[i]->setStyleSheet(i == activePane_
-                                     ? QStringLiteral("QLabel { border: 2px solid #d08a00; }")
-                                     : QString());
-    }
+    refreshPreview();
     {
         const QSignalBlocker block(settings_);
         settings_->setCurrentIndex(
@@ -670,9 +603,6 @@ void SaveForWebDialog::refresh()
     interlaced_->setEnabled(currentSettings(activePane_).format == Gif);
     const bool table = currentSettings(activePane_).format == Gif || currentSettings(activePane_).format == Png8;
     colorTable_->setVisible(table);
-    if (table) {
-        syncColorTable();
-    }
     repopulate_->setEnabled(tab == 3);
     const auto keys = selectedKeys();
     link_->setEnabled(table && keys.size() > 1);
@@ -680,12 +610,6 @@ void SaveForWebDialog::refresh()
         return linked_.contains(key);
     }));
     unlinkAll_->setEnabled(!linked_.isEmpty());
-}
-
-void SaveForWebDialog::syncColorTable()
-{
-    const QByteArray packed = quantizeWebImage(optimizationImage(), previewSettings(activePane_));
-    colorTable_->setColors(paletteFromPacked(packed));
 }
 
 void SaveForWebDialog::setActivePane(int pane)
@@ -696,19 +620,6 @@ void SaveForWebDialog::setActivePane(int pane)
     activePane_ = pane;
     applySettingsToWidgets(currentSettings(pane));
     refresh();
-}
-
-bool SaveForWebDialog::eventFilter(QObject* watched, QEvent* event)
-{
-    if (event->type() == QEvent::MouseButtonPress) {
-        for (int i = 1; i < views_.size(); ++i) {
-            if (watched == views_[i]) {
-                setActivePane(i);
-                break;
-            }
-        }
-    }
-    return QDialog::eventFilter(watched, event);
 }
 
 void SaveForWebDialog::repopulate()
@@ -749,6 +660,7 @@ void SaveForWebDialog::editPalettes(
         settings.packedWidth = image.width();
         settings.packedHeight = image.height();
         settings.packedSource = bounds;
+        settings.packedRevision = ++nextPaletteRevision_;
     });
     refresh();
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QFutureWatcher>
 #include <QtCore/QString>
 #include <QtCore/QVector>
 #include <QtGui/QImage>
@@ -24,13 +25,15 @@ class QPushButton;
 class QSpinBox;
 class QStackedWidget;
 class QTabBar;
+class QTimer;
 
 namespace pictura {
 
 class ColorTableWidget;
 class PictureView;
+class WebPreviewPane;
 
-// File > Save for Web & Devices: CS6's web-optimisation dialog. Original /
+// File > Save for Web opens the web-optimisation dialog. Original /
 // Optimized / 2-Up / 4-Up previews, per-pane settings, the colour-table editor
 // for GIF/PNG-8, a dialog-level Metadata menu, and Image Size. Save writes the
 // active pane's optimised bytes; for a sliced document it opens Save Optimized
@@ -45,6 +48,7 @@ public:
     explicit SaveForWebDialog(const QImage& image, QWidget* parent = nullptr);
     SaveForWebDialog(const QImage& image, WebMetadata metadata,
                      QWidget* parent = nullptr);
+    ~SaveForWebDialog() override;
 
     // The active pane's optimised file for the current settings, and its suffix.
     QByteArray encoded() const;
@@ -99,7 +103,34 @@ private:
     void setActivePane(int pane);
     void repopulate();
     QByteArray encodedForPane(int pane) const;
-    void syncColorTable();
+    struct PreviewKey {
+        QSize outputSize;
+        QRect bounds;
+        QByteArray options;
+        int interpolation;
+        int metadataLevel;
+        bool operator==(const PreviewKey& other) const;
+    };
+    struct PreviewInput {
+        PreviewKey key;
+        WebSettings settings;
+    };
+    struct PreviewResult {
+        PreviewKey key;
+        QImage image;
+        QVector<QRgb> palette;
+        qsizetype bytes = 0;
+    };
+    void buildPreviewPanes(QVBoxLayout* layout);
+    void setupPreviewJob();
+    void refreshPreview();
+    void startPreviewJob();
+    PreviewInput previewInput(int pane) const;
+    const PreviewResult* cachedPreview(const PreviewKey& key) const;
+    void storePreview(PreviewResult result);
+    void selectPreviewSlice(const QPoint& pos, Qt::KeyboardModifiers modifiers);
+    static PreviewResult renderPreview(const QImage& image, const WebMetadata& metadata,
+                                       const PreviewInput& input);
     void onColorEdited(int index, QRgb color);
     void editPalettes(const std::function<bool(QByteArray&, WebSettings&, QSize)>& edit);
     void onAddColor(QRgb color);
@@ -146,7 +177,13 @@ private:
     int metadataLevel_ = 0;
 
     QTabBar* tabs_ = nullptr;
-    QVector<QLabel*> views_;
+    QVector<WebPreviewPane*> views_;
+    QFutureWatcher<QList<PreviewResult>>* previewJob_ = nullptr;
+    QTimer* previewTimer_ = nullptr;
+    QList<PreviewKey> runningPreviews_;
+    QList<PreviewResult> previewCache_;
+    QList<PreviewInput> missingPreviews_;
+    quint64 nextPaletteRevision_ = 0;
     QVector<QLabel*> infos_;
     QComboBox* preset_ = nullptr;
     QComboBox* format_ = nullptr;

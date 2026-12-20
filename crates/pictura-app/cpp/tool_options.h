@@ -44,6 +44,24 @@ struct ColorReplaceOptions {
 // The Mixer Brush options bar (all 0-100 %) and its after-stroke toggles.
 // Defaults are photorust's "Dry" preset; the spec leaves CS6's open. The
 // reservoir is the paint on the brush (alpha 0: clean); it outlives strokes.
+struct SliceOptions {
+    int style = int(MarqueeStyle::Normal);
+    double ratioWidth = 1.0;
+    double ratioHeight = 1.0;
+    int width = 100;
+    int height = 100;
+};
+
+inline SliceOptions clampOptions(SliceOptions options)
+{
+    options.style = std::clamp(options.style, 0, 2);
+    options.ratioWidth = std::clamp(options.ratioWidth, 0.1, 1000.0);
+    options.ratioHeight = std::clamp(options.ratioHeight, 0.1, 1000.0);
+    options.width = std::clamp(options.width, 1, 300000);
+    options.height = std::clamp(options.height, 1, 300000);
+    return options;
+}
+
 struct MixerOptions {
     int wet = 0;
     int load = 50;
@@ -498,6 +516,7 @@ using RetouchGroup = ToolOption<RetouchOptions>;
 using ToneGroup = ToolOption<ToneOptions>;
 using ColorReplaceGroup = ToolOption<ColorReplaceOptions>;
 using MixerGroup = ToolOption<MixerOptions>;
+using SliceGroup = ToolOption<SliceOptions>;
 using HandGroup = ToolOption<HandOptions>;
 using ZoomGroup = ToolOption<ZoomOptions>;
 

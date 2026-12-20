@@ -152,5 +152,7 @@ pub mod ffi {
 
         /// Remove every user slice and record one "Clear Slices" state; false when there was none.
         fn clear_user_slices(view: Pin<&mut PictureView>) -> bool;
+        fn slice_guides_available(view: &PictureView) -> bool;
+        fn slices_from_guides(view: Pin<&mut PictureView>) -> bool;
     }
 }

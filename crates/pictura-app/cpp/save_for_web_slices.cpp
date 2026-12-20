@@ -745,7 +745,7 @@ bool saveForWebFromView(QWidget* parent, PictureView* view, const QString& docum
     if (hasUser) {
         dialog.setExportSlices(std::move(slices));
     }
-    if (dialog.exec() != QDialog::Accepted) {
+    if (runDialog(dialog, parent) != QDialog::Accepted) {
         return false;
     }
     const auto report = [&](bool saved) {
@@ -767,7 +767,7 @@ bool saveForWebFromView(QWidget* parent, PictureView* view, const QString& docum
     SaveOptimizedDialog saveDialog(
         defaultFileDialogDirectory() + u'/' + base + QStringLiteral(".html"),
         parent, dialog.hasSelectedSlices(), dialog.outputSettings());
-    if (saveDialog.exec() != QDialog::Accepted) {
+    if (runDialog(saveDialog, parent) != QDialog::Accepted) {
         return false;
     }
     dialog.setOutputSettings(saveDialog.outputSettings());

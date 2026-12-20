@@ -141,6 +141,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Save for Web exports selected slices with per-slice settings and linked
       indexed palettes, PSD slice names and links, Web Snap, ACO colour tables,
       and reusable HTML, Slices, Background, and Saving Files settings (#1514).
+- [x] Slice geometry styles, slices from guides, and background Save for Web
+      previews (#1514).
 
 ## Layers
 

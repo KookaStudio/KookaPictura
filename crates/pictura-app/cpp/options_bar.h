@@ -123,6 +123,8 @@ private:
     // The `Select and Mask…` button the selection tools share.
     void addRefineEdgeButton(QHBoxLayout* layout, QWidget* page);
     QWidget* buildCropPage(ToolId id);
+    QWidget* buildSlicePage(ToolId id);
+    void refreshSliceAvailability();
     QWidget* buildPerspectiveCropPage(ToolId id);
     QWidget* buildAnnotationPage(ToolId id);
     QWidget* buildPaintPage(ToolId id);

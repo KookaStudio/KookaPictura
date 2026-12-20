@@ -1332,6 +1332,8 @@ free	set_transform_preview_pixels_for_test	set_transform_preview_pixels_for_test
 free	set_user_slice	set_user_slice	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	slice_at	slice_at	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	slice_count	slice_count	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
+free	slice_guides_available	slice_guides_available	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
+free	slices_from_guides	slices_from_guides	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	straighten_crop	straighten_crop	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	straighten_crop_resampled	straighten_crop_resampled	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	transform_angle_degrees	transform_angle_degrees	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h

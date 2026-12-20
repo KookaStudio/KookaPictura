@@ -26,8 +26,8 @@ from 1 in reading order. An unsliced document SHALL resolve to one auto slice.
 
 ### Requirement: Slice tool
 
-The Slice tool SHALL add a user slice from a drag of at least 1×1 pixel as one
-"Slice" history state; a click SHALL add nothing. While the tool is active the
+In Normal style, the Slice tool SHALL add a user slice from a drag of at
+least 1×1 pixel as one "Slice" history state and a click SHALL add nothing. While the tool is active the
 canvas SHALL show every resolved slice (user slices solid blue, auto slices
 dotted grey, each with a numbered badge when it fits) and SHALL re-read them
 after every edit or undo. `View > Show > Slices` SHALL be a checkable command,
@@ -140,3 +140,21 @@ or no document is open. Undo SHALL restore every removed user slice.
 
 - **WHEN** the document has only the derived auto slice, or no document is open
 - **THEN** Clear Slices is disabled and dispatch changes nothing
+
+### Requirement: Slice tool geometry controls
+
+The Slice tool SHALL provide Normal, Fixed Aspect Ratio, and Fixed Size styles. Width and Height SHALL be disabled in Normal and SHALL specify proportions in Fixed Aspect Ratio and pixels in Fixed Size.
+
+#### Scenario: Slice tool styles [slice_tool_styles]
+
+- **WHEN** each style is selected and a slice is drawn
+- **THEN** Normal permits a free drag, Fixed Aspect Ratio constrains proportions, and Fixed Size uses the entered pixel dimensions
+
+### Requirement: Guide-defined slices
+
+Slices From Guides SHALL replace existing slices with the grid bounded by interior guides and the document edges in one undoable edit. The command SHALL be disabled when there is no interior guide or slice editing is locked.
+
+#### Scenario: Slices from guides [slice_tool_guides]
+
+- **WHEN** Slices From Guides is invoked over an existing sliced document with intersecting guides and then undone
+- **THEN** the edit creates the guide cells and Undo restores the previous slices

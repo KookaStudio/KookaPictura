@@ -247,7 +247,6 @@ QWidget* OptionsBar::buildPage(ToolId id)
     }
     return page;
 }
-
 QWidget* OptionsBar::buildPageBody(ToolId id)
 {
     switch (id) {
@@ -262,6 +261,7 @@ QWidget* OptionsBar::buildPageBody(ToolId id)
     case ToolId::MagicWand:
         return buildWandPage(id);
     case ToolId::Crop:
+    case ToolId::Slice:
         return buildCropPage(id);
     case ToolId::PerspectiveCrop:
         return buildPerspectiveCropPage(id);

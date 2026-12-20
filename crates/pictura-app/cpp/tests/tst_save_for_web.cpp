@@ -1,4 +1,4 @@
-// File > Save for Web & Devices (#61, #629).
+// File > Save for Web (#61, #629).
 
 #include <QtTest/QtTest>
 
@@ -166,6 +166,8 @@ private slots:
     void invalidOutputSettingsKeepCurrentValues();
     void outputNamingAndBackground();
     void menuCommand();
+    void commandUsesUndimmedDialog();
+    void largePreviewUsesLatestSelection();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -1127,6 +1129,100 @@ void SaveForWebTest::menuCommand()
                                  QStringLiteral("white")));
     registry->refresh();
     QVERIFY(action->isEnabled());
+}
+
+void SaveForWebTest::commandUsesUndimmedDialog()
+{
+    auto* registry = window_->registry();
+    const QString id = QString::fromLatin1(pictura::command_ids::FileSaveForWeb);
+    auto* action = registry->action(id);
+    QVERIFY(action);
+    QCOMPARE(action->text().remove(u'&'), QStringLiteral("Save for Web"));
+    if (!window_->activeView()) {
+        QVERIFY(window_->newDocument(QStringLiteral("Web"), 16, 16, QStringLiteral("rgb"), 8,
+                                     QStringLiteral("white")));
+    }
+    registry->refresh();
+    QVERIFY(action->isEnabled());
+    QPushButton parentControl(window_.get());
+    int parentClicks = 0;
+    connect(&parentControl, &QPushButton::clicked, this, [&] { ++parentClicks; });
+    window_->show();
+    parentControl.show();
+    bool opened = false;
+    Qt::WindowModality modality = Qt::ApplicationModal;
+    QString title;
+    QTimer::singleShot(0, window_.get(), [&] {
+        auto* dialog = window_->findChild<pictura::SaveForWebDialog*>();
+        if (!dialog) {
+            for (auto* other : window_->findChildren<QDialog*>()) {
+                if (other->isVisible()) {
+                    other->reject();
+                }
+            }
+            return;
+        }
+        opened = true;
+        title = dialog->windowTitle();
+        modality = dialog->windowModality();
+        QTest::mouseClick(&parentControl, Qt::LeftButton);
+        dialog->reject();
+    });
+    registry->dispatch(id);
+    QVERIFY(opened);
+    QCOMPARE(title, QStringLiteral("Save for Web"));
+    QCOMPARE(modality, Qt::NonModal);
+    QCOMPARE(parentClicks, 0);
+    QTest::mouseClick(&parentControl, Qt::LeftButton);
+    QCOMPARE(parentClicks, 1);
+}
+
+void SaveForWebTest::largePreviewUsesLatestSelection()
+{
+    QImage source(1024, 512, QImage::Format_RGBA8888);
+    source.fill(Qt::red);
+    for (int y = 0; y < source.height(); ++y) {
+        for (int x = 512; x < source.width(); ++x) {
+            source.setPixelColor(x, y, Qt::blue);
+        }
+    }
+    pictura::SaveForWebDialog dialog(source);
+    dialog.setExportSlices({{0, 0, 512, 512, 1, 0}, {512, 0, 512, 512, 2, 1}});
+    auto* list = child<QListWidget>(dialog, "saveForWebSlices");
+    auto* format = child<QComboBox>(dialog, "saveForWebFormat");
+    auto* info = child<QLabel>(dialog, "saveForWebOptimizedInfo");
+    QVERIFY(list && format && info);
+    list->setCurrentRow(0);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Png8);
+    QVERIFY(dialog.colorTableForTest().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.colorTableForTest().contains(qRgb(255, 0, 0)), 10000);
+
+    auto* tabs = child<QTabBar>(dialog, "saveForWebTabs");
+    auto* overview = child<QLabel>(dialog, "saveForWebOriginal");
+    auto* overviewInfo = child<QLabel>(dialog, "saveForWebOriginalInfo");
+    QVERIFY(tabs && overview && overviewInfo);
+    tabs->setCurrentIndex(0);
+    dialog.show();
+    QTRY_VERIFY_WITH_TIMEOUT(overviewInfo->text().startsWith(QStringLiteral("Original")), 10000);
+    // The full-image overview is centered. Just right of center is deep
+    // inside the right slice at any supported dialog aspect ratio.
+    QTest::mouseClick(overview, Qt::LeftButton, Qt::NoModifier,
+                     overview->rect().center() + QPoint(8, 0));
+    QCOMPARE(list->currentRow(), 1);
+    tabs->setCurrentIndex(1);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Jpeg);
+    list->setCurrentRow(0);
+    list->setCurrentRow(1);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Gif);
+    QVERIFY(dialog.colorTableForTest().isEmpty());
+    const QByteArray output = dialog.encoded();
+    QVERIFY(output.startsWith("GIF89a"));
+    const auto exported = QImage::fromData(output);
+    QCOMPARE(exported.size(), QSize(512, 512));
+    QCOMPARE(exported.pixelColor(20, 20), QColor(Qt::blue));
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.colorTableForTest().contains(qRgb(0, 0, 255)), 10000);
+    QVERIFY(!dialog.colorTableForTest().contains(qRgb(255, 0, 0)));
+    QVERIFY(info->text().startsWith(QStringLiteral("GIF")));
 }
 
 PICTURA_QT_TEST_MAIN(SaveForWebTest)

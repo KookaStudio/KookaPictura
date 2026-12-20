@@ -75,6 +75,15 @@ template <typename F> void fields(TypeOptions& o, F&& f)
     f("justification", o.justification);
 }
 
+template <typename F> void fields(SliceOptions& o, F&& f)
+{
+    f("style", o.style);
+    f("ratioWidth", o.ratioWidth);
+    f("ratioHeight", o.ratioHeight);
+    f("width", o.width);
+    f("height", o.height);
+}
+
 template <typename F> void fields(MixerOptions& o, F&& f)
 {
     f("wet", o.wet);
@@ -516,6 +525,7 @@ template <typename F> void eachGroup(F&& f)
     f("move", ToolId::Move, static_cast<MoveGroup*>(nullptr));
     f("type", ToolId::HorizontalType, static_cast<TypeGroup*>(nullptr));
     f("mixer", ToolId::MixerBrush, static_cast<MixerGroup*>(nullptr));
+    f("slice", ToolId::Slice, static_cast<SliceGroup*>(nullptr));
     f("eyedropper", ToolId::Eyedropper, static_cast<EyedropperGroup*>(nullptr));
     f("pen", ToolId::Pen, static_cast<PenGroup*>(nullptr));
     f("shape", ToolId::Rectangle, static_cast<ShapeGroup*>(nullptr));
