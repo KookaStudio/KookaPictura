@@ -181,6 +181,19 @@ fn capability_negotiation_denies_network() {
 }
 
 #[test]
+fn init_enforces_granted_capabilities() {
+    let dir = TempDir::new("initcap");
+    copy_fixture("initcap", dir.path(), "initcap");
+    let manager = manager_for(dir.path(), None);
+    assert!(manager.errors().is_empty());
+    let plugins = manager.plugins();
+    assert_eq!(plugins.len(), 1);
+    assert_eq!(plugins[0].id, "org.pictura.test.initcap");
+    assert_eq!(plugins[0].granted_caps & OP_CAP_NETWORK, 0);
+    assert_eq!(plugins[0].granted_caps & OP_CAP_FILTER, OP_CAP_FILTER);
+}
+
+#[test]
 fn panic_in_process_disables_plugin() {
     let dir = TempDir::new("panic");
     copy_fixture("panic", dir.path(), "panic");

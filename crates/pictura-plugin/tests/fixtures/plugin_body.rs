@@ -150,6 +150,29 @@ unsafe extern "C" fn init(host: *const OpHostApi, out_ctx: *mut u64) -> u32 {
             doc_get_pixels: api.doc_get_pixels,
         });
     }
+    if FIXTURE_BEHAVIOUR == "initcap" {
+        if let Some(commit) = api.doc_commit_pixels {
+            let status = commit(
+                api.host_ctx,
+                1,
+                1,
+                OpRect {
+                    x: 0,
+                    y: 0,
+                    w: 1,
+                    h: 1,
+                },
+                std::ptr::null(),
+                0,
+                4,
+                1,
+            );
+            if status != OP_ERR_CAPABILITY {
+                *out_ctx = 0;
+                return 5;
+            }
+        }
+    }
     *out_ctx = 1;
     OP_OK
 }

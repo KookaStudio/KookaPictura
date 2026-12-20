@@ -129,6 +129,9 @@ bool PluginHost::dispatch(const QString& id, const QString& route)
         plugin_dispatch(view(idBytes), view(routeBytes), 0, 0, 1, 1)));
     const bool ok = result.value(QStringLiteral("ok")).toBool();
     if (!ok) {
+        if (result.value(QStringLiteral("disabled")).toBool()) {
+            setEnabled(id, false);
+        }
         const QString message = result.value(QStringLiteral("message")).toString();
         showErrorBanner(message.isEmpty() ? tr("The plug-in failed.") : message);
         if (frame_.statusBar()) {
@@ -137,7 +140,8 @@ bool PluginHost::dispatch(const QString& id, const QString& route)
         return false;
     }
     if (frame_.statusBar()) {
-        frame_.statusBar()->showMessage(tr("Plug-in ran."), 4000);
+        frame_.statusBar()->showMessage(
+            tr("Plug-in ran on an internal buffer; document hand-off is not yet wired."), 4000);
     }
     return true;
 }

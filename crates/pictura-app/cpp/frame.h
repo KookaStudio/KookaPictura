@@ -53,7 +53,6 @@ public:
     ~PicturaMainWindow() override;
     // Test hooks.
     CommandRegistry* registry() const;
-    PluginHost* pluginHost() const { return pluginHost_; }
     DocumentRegistry* documentRegistry() const { return documents_.get(); }
     bool updateChecksEnabled() const { return updateChecksEnabled_; }
     ImageView* imageView() const;       // active canvas, or nullptr with no document
@@ -558,8 +557,7 @@ private:
     ScreenMode nextScreenMode(bool forward) const;
     void togglePanelsHidden();
     std::unique_ptr<DocumentRegistry> documents_;
-    ScriptHost* scriptHost_ = nullptr;
-    PluginHost* pluginHost_ = nullptr;
+    ScriptHost* scriptHost_ = nullptr; PluginHost* pluginHost_ = nullptr;
     std::unique_ptr<MenuRegistrar> menu_;
     std::unique_ptr<PanelHost> panels_;
     std::unique_ptr<ImportSaveCoordinator> importSave_;

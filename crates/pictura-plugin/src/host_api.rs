@@ -288,6 +288,9 @@ unsafe extern "C" fn host_doc_commit_pixels(
         if row_bytes < expected_row || len < row_bytes.saturating_mul(roi.h as usize) {
             return OP_ERR_INVALID_ARG;
         }
+        if roi.x.checked_add(roi.w).is_none() || roi.y.checked_add(roi.h).is_none() {
+            return OP_ERR_INVALID_ARG;
+        }
         let Some(document) = state.docs.get_mut(&doc) else {
             return OP_ERR_INVALID_ARG;
         };
@@ -449,6 +452,45 @@ unsafe extern "C" fn host_free_buffer(host_ctx: *mut c_void, ptr: *mut c_void) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overflowing_roi_is_rejected_as_invalid_arg() {
+        let mut state = HostState::new(HostCaps::default());
+        let doc = state.add_document(4, 4);
+        let layer = state.first_layer(doc).unwrap();
+        let api = state.host_api();
+        let roi = OpRect::new(i32::MAX, i32::MAX, 1, 1);
+        let mut out = std::ptr::null_mut();
+        let mut len = 0;
+        let mut row = 0;
+        let mut format = 0;
+        let status = unsafe {
+            (api.doc_get_pixels.unwrap())(
+                api.host_ctx,
+                doc,
+                layer,
+                roi,
+                &mut out,
+                &mut len,
+                &mut row,
+                &mut format,
+            )
+        };
+        assert_eq!(status, OP_ERR_INVALID_ARG);
+        let status = unsafe {
+            (api.doc_commit_pixels.unwrap())(
+                api.host_ctx,
+                doc,
+                layer,
+                roi,
+                [0u8; 4].as_ptr() as *const c_void,
+                4,
+                4,
+                OP_FORMAT_RGBA8,
+            )
+        };
+        assert_eq!(status, OP_ERR_INVALID_ARG);
+    }
 
     #[test]
     fn empty_roi_is_rejected_and_one_pixel_is_allowed() {

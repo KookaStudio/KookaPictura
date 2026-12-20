@@ -77,6 +77,16 @@ const FIXTURES: &[Fixture] = &[
         behaviour: "network",
     },
     Fixture {
+        name: "initcap",
+        id: "org.pictura.test.initcap",
+        display_name: "Fixture Init Cap",
+        category: "Fixture",
+        version: "1.0.0",
+        major: 1,
+        wanted: 1 | 1024,
+        behaviour: "initcap",
+    },
+    Fixture {
         name: "oldabi",
         id: "org.pictura.test.oldabi",
         display_name: "Fixture Old ABI",

@@ -14,6 +14,7 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QStatusBar>
 
 #include "about_plugin_dialog.h"
 #include "command_ids.h"
@@ -31,6 +32,13 @@
 
 using namespace pictura;
 
+namespace {
+PluginHost* pluginHostOf(PicturaMainWindow* window)
+{
+    return window ? window->findChild<PluginHost*>() : nullptr;
+}
+} // namespace
+
 class PluginSdkTest : public QObject {
     Q_OBJECT
 
@@ -45,6 +53,7 @@ private slots:
     void formatFiltersInOpenSave();
     void additionalFolderLoadsOnNextLaunch();
     void disabledStatePersists();
+    void panicDisablesAndPersists();
 
 private:
     QString copyFixture(const QString& fixture, const QString& folder, const QString& name);
@@ -127,10 +136,10 @@ void PluginSdkTest::managerListsAndToggles()
     QVERIFY(!copyFixture(QStringLiteral("filter"), dir_->path(), QStringLiteral("filter")).isEmpty());
     usePluginDir(dir_->path());
     openWindow();
-    QVERIFY(window_->pluginHost());
-    const QJsonObject snapshot = window_->pluginHost()->snapshot();
+    QVERIFY(pluginHostOf(window_.get()));
+    const QJsonObject snapshot = pluginHostOf(window_.get())->snapshot();
     QCOMPARE(snapshot.value(QStringLiteral("plugins")).toArray().size(), 1);
-    window_->pluginHost()->openManagerDialog();
+    pluginHostOf(window_.get())->openManagerDialog();
     QCoreApplication::processEvents();
     auto* dialog = window_->findChild<PluginManagerDialog*>();
     QVERIFY(dialog);
@@ -148,15 +157,15 @@ void PluginSdkTest::managerListsAndToggles()
     const QModelIndex enabled = model->index(0, PluginListModel::EnabledColumn);
     QVERIFY(model->setData(enabled, Qt::Unchecked, Qt::CheckStateRole));
     QCoreApplication::processEvents();
-    const QJsonObject disabled = window_->pluginHost()->snapshot();
+    const QJsonObject disabled = pluginHostOf(window_.get())->snapshot();
     const QJsonArray disabledPlugins = disabled.value(QStringLiteral("plugins")).toArray();
     QCOMPARE(disabledPlugins.first().toObject().value(QStringLiteral("enabled")).toBool(), false);
-    QVERIFY(window_->pluginHost()->snapshot()
+    QVERIFY(pluginHostOf(window_.get())->snapshot()
                 .value(QStringLiteral("menus")).toObject()
                 .value(QStringLiteral("filter")).toArray().isEmpty());
     QVERIFY(model->setData(enabled, Qt::Checked, Qt::CheckStateRole));
     QCoreApplication::processEvents();
-    QVERIFY(window_->pluginHost()->snapshot()
+    QVERIFY(pluginHostOf(window_.get())->snapshot()
                 .value(QStringLiteral("menus")).toObject()
                 .value(QStringLiteral("filter")).toArray().size() == 1);
     dialog->close();
@@ -198,14 +207,14 @@ void PluginSdkTest::preferencesPageFolderAndReload()
     page->folderChanged(extra);
     QCoreApplication::processEvents();
     QCOMPARE(loadPreferences().additionalPluginsFolder, extra);
-    QVERIFY(window_->pluginHost()->snapshot()
+    QVERIFY(pluginHostOf(window_.get())->snapshot()
                 .value(QStringLiteral("plugins")).toArray().isEmpty());
     QVERIFY(!copyFixture(QStringLiteral("filter"), extra, QStringLiteral("filter")).isEmpty());
     auto* reload = page->findChild<QPushButton*>(QStringLiteral("pluginsReload"));
     QVERIFY(reload);
     reload->click();
     QCoreApplication::processEvents();
-    QCOMPARE(window_->pluginHost()->snapshot()
+    QCOMPARE(pluginHostOf(window_.get())->snapshot()
                  .value(QStringLiteral("plugins")).toArray().size(), 1);
 }
 
@@ -220,7 +229,7 @@ void PluginSdkTest::errorBannerReportsFailures()
     QVERIFY(!copyFixture(QStringLiteral("oldabi"), dir_->path(), QStringLiteral("oldabi")).isEmpty());
     usePluginDir(dir_->path());
     openWindow();
-    PluginErrorBanner* banner = window_->pluginHost()->banner();
+    PluginErrorBanner* banner = pluginHostOf(window_.get())->banner();
     QVERIFY(banner);
     const QString message = banner->messageForTest();
     QVERIFY2(message.contains(QStringLiteral(
@@ -258,9 +267,10 @@ void PluginSdkTest::filterImportMenusPopulate()
         }
     }
     QVERIFY(hasImport);
-    QVERIFY(window_->pluginHost()->dispatch(QStringLiteral("org.pictura.test.filter"),
+    QVERIFY(pluginHostOf(window_.get())->dispatch(QStringLiteral("org.pictura.test.filter"),
                                             QStringLiteral("filter")));
-    QVERIFY(window_->pluginHost()->dispatch(QStringLiteral("org.pictura.test.import"),
+    QVERIFY(window_->statusBar()->currentMessage().contains(QStringLiteral("internal buffer")));
+    QVERIFY(pluginHostOf(window_.get())->dispatch(QStringLiteral("org.pictura.test.import"),
                                             QStringLiteral("import")));
 }
 
@@ -290,11 +300,11 @@ void PluginSdkTest::additionalFolderLoadsOnNextLaunch()
     after.additionalPluginsFolder = extra;
     QVERIFY(savePreferences(before, after));
     openWindow();
-    QCOMPARE(window_->pluginHost()->snapshot()
+    QCOMPARE(pluginHostOf(window_.get())->snapshot()
                  .value(QStringLiteral("plugins")).toArray().size(), 1);
     closeWindow();
     openWindow();
-    QCOMPARE(window_->pluginHost()->snapshot()
+    QCOMPARE(pluginHostOf(window_.get())->snapshot()
                  .value(QStringLiteral("plugins")).toArray().size(), 1);
 }
 
@@ -303,22 +313,44 @@ void PluginSdkTest::disabledStatePersists()
     QVERIFY(!copyFixture(QStringLiteral("filter"), dir_->path(), QStringLiteral("filter")).isEmpty());
     usePluginDir(dir_->path());
     openWindow();
-    window_->pluginHost()->setEnabled(QStringLiteral("org.pictura.test.filter"), false);
+    pluginHostOf(window_.get())->setEnabled(QStringLiteral("org.pictura.test.filter"), false);
     QCoreApplication::processEvents();
     QCOMPARE(loadPreferences().disabledPluginIds,
              QStringList{QStringLiteral("org.pictura.test.filter")});
-    QVERIFY(window_->pluginHost()->snapshot()
+    QVERIFY(pluginHostOf(window_.get())->snapshot()
                 .value(QStringLiteral("menus")).toObject()
                 .value(QStringLiteral("filter")).toArray().isEmpty());
     closeWindow();
     openWindow();
-    const QJsonArray plugins = window_->pluginHost()->snapshot()
+    const QJsonArray plugins = pluginHostOf(window_.get())->snapshot()
                                    .value(QStringLiteral("plugins")).toArray();
     QCOMPARE(plugins.size(), 1);
     QCOMPARE(plugins.first().toObject().value(QStringLiteral("enabled")).toBool(), false);
-    QVERIFY(window_->pluginHost()->snapshot()
+    QVERIFY(pluginHostOf(window_.get())->snapshot()
                 .value(QStringLiteral("menus")).toObject()
                 .value(QStringLiteral("filter")).toArray().isEmpty());
+}
+
+void PluginSdkTest::panicDisablesAndPersists()
+{
+    QVERIFY(!copyFixture(QStringLiteral("panic"), dir_->path(), QStringLiteral("panic")).isEmpty());
+    usePluginDir(dir_->path());
+    openWindow();
+    QVERIFY(!pluginHostOf(window_.get())->dispatch(QStringLiteral("org.pictura.test.panic"),
+                                                   QStringLiteral("filter")));
+    QCoreApplication::processEvents();
+    QVERIFY(loadPreferences().disabledPluginIds.contains(
+        QStringLiteral("org.pictura.test.panic")));
+    const QJsonArray plugins = pluginHostOf(window_.get())->snapshot()
+                                   .value(QStringLiteral("plugins")).toArray();
+    QCOMPARE(plugins.size(), 1);
+    QCOMPARE(plugins.first().toObject().value(QStringLiteral("enabled")).toBool(), false);
+    closeWindow();
+    openWindow();
+    const QJsonArray relaunched = pluginHostOf(window_.get())->snapshot()
+                                      .value(QStringLiteral("plugins")).toArray();
+    QCOMPARE(relaunched.size(), 1);
+    QCOMPARE(relaunched.first().toObject().value(QStringLiteral("enabled")).toBool(), false);
 }
 
 PICTURA_QT_TEST_MAIN(PluginSdkTest)

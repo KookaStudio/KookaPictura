@@ -145,11 +145,7 @@ impl PluginManager {
     }
 
     fn load_library(&mut self, path: &Path) {
-        let host_caps = self.host_caps;
-        let loaded = {
-            let api = self.host.host_api();
-            CAbiAdapter::load(path, &api, host_caps.raw())
-        };
+        let loaded = CAbiAdapter::load(path, self.host.as_mut(), self.host_caps);
         let mut adapter = match loaded {
             Ok(adapter) => adapter,
             Err(LoadError::NotPlugin) => {

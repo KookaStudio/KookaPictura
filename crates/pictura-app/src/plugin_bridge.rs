@@ -59,16 +59,20 @@ fn empty_snapshot() -> String {
 
 pub(crate) fn plugin_configure(root: &str, additional: &str, disabled: &str) -> String {
     let disabled = parse_disabled(disabled);
+    let Ok(mut guard) = service().lock() else {
+        return empty_snapshot();
+    };
+    // Drain the previous manager (calling its plug-in shutdown hooks) before
+    // the new manager's init hooks run.
+    *guard = None;
     let manager = new_manager(root, additional, &disabled);
     let snapshot = snapshot_json(&manager);
-    if let Ok(mut guard) = service().lock() {
-        *guard = Some(Service {
-            manager,
-            root: root.to_owned(),
-            additional: additional.to_owned(),
-            disabled,
-        });
-    }
+    *guard = Some(Service {
+        manager,
+        root: root.to_owned(),
+        additional: additional.to_owned(),
+        disabled,
+    });
     snapshot
 }
 
@@ -86,12 +90,24 @@ pub(crate) fn plugin_reload() -> String {
     let Ok(mut guard) = service().lock() else {
         return empty_snapshot();
     };
-    let Some(service) = guard.as_mut() else {
+    let Some(old) = guard.take() else {
         return empty_snapshot();
     };
-    let manager = new_manager(&service.root, &service.additional, &service.disabled);
+    let Service {
+        manager: old_manager,
+        root,
+        additional,
+        disabled,
+    } = old;
+    drop(old_manager);
+    let manager = new_manager(&root, &additional, &disabled);
     let snapshot = snapshot_json(&manager);
-    service.manager = manager;
+    *guard = Some(Service {
+        manager,
+        root,
+        additional,
+        disabled,
+    });
     snapshot
 }
 
@@ -141,6 +157,8 @@ fn route_from_name(name: &str) -> SelectorRoute {
 
 fn dispatch_json(service: &mut Service, id: &str, route: &str, roi: OpRect) -> String {
     service.manager.take_logs();
+    // ponytail: menu dispatch runs against the manager's internal document
+    // until active-document hand-off lands; the status message says so.
     let (doc, layer) = service.manager.host_mut().ensure_document();
     let result = service
         .manager
@@ -159,6 +177,10 @@ fn dispatch_json(service: &mut Service, id: &str, route: &str, roi: OpRect) -> S
         .to_string(),
         Err(error) => {
             let outcome = error.outcome();
+            let plugin_disabled = error.status() == pictura_plugin::abi::OP_ERR_PANIC;
+            if plugin_disabled {
+                service.disabled.insert(id.to_owned());
+            }
             json!({
                 "ok": false,
                 "status": error.status(),
@@ -168,6 +190,7 @@ fn dispatch_json(service: &mut Service, id: &str, route: &str, roi: OpRect) -> S
                 "logs": logs,
                 "doc": doc,
                 "layer": layer,
+                "disabled": plugin_disabled,
             })
             .to_string()
         }

@@ -10,8 +10,10 @@ use libloading::Library;
 use pictura_error::ErrorCode;
 
 use crate::abi::*;
+use crate::host_api::HostState;
 use crate::kind::PluginKind;
 use crate::metadata::PluginMetadata;
+use crate::sandbox::HostCaps;
 
 #[derive(Clone, Debug)]
 pub struct ProcessRequest {
@@ -123,7 +125,19 @@ pub struct LoadedPlugin {
 unsafe impl Send for LoadedPlugin {}
 
 impl LoadedPlugin {
-    pub fn load(path: &Path, host_api: &OpHostApi, host_caps: u64) -> Result<Self, LoadError> {
+    pub fn load(path: &Path, host: &mut HostState, host_caps: HostCaps) -> Result<Self, LoadError> {
+        let result = Self::load_inner(path, host, host_caps);
+        host.set_active_caps(host_caps.raw());
+        result
+    }
+
+    fn load_inner(
+        path: &Path,
+        host: &mut HostState,
+        host_caps: HostCaps,
+    ) -> Result<Self, LoadError> {
+        let host_api = host.host_api();
+        let host_caps = host_caps.raw();
         let library = unsafe { Library::new(path) }.map_err(|_| LoadError::NotPlugin)?;
         let entry = unsafe {
             library.get::<unsafe extern "C" fn() -> *const OpPluginApi>(OP_ENTRY_SYMBOL_1)
@@ -183,9 +197,10 @@ impl LoadedPlugin {
                 parsed.metadata.id
             )));
         }
+        host.set_active_caps(granted_caps);
         if let Some(negotiate) = negotiate {
             match catch_unwind(AssertUnwindSafe(|| unsafe {
-                negotiate(host_api as *const OpHostApi, host_caps)
+                negotiate(&host_api as *const OpHostApi, host_caps)
             })) {
                 Ok(OP_OK) => {}
                 Ok(OP_ERR_CAPABILITY) => {
@@ -200,7 +215,7 @@ impl LoadedPlugin {
         }
         let mut ctx = 0u64;
         if let Some(init) = init {
-            match catch_unwind(AssertUnwindSafe(|| unsafe { init(host_api, &mut ctx) })) {
+            match catch_unwind(AssertUnwindSafe(|| unsafe { init(&host_api, &mut ctx) })) {
                 Ok(OP_OK) => {}
                 Ok(OP_ERR_PANIC) => return Err(LoadError::Panicked),
                 Ok(status) => return Err(LoadError::InitFailed(status)),
@@ -279,8 +294,8 @@ pub struct CAbiAdapter {
 }
 
 impl CAbiAdapter {
-    pub fn load(path: &Path, host_api: &OpHostApi, host_caps: u64) -> Result<Self, LoadError> {
-        let loaded = LoadedPlugin::load(path, host_api, host_caps)?;
+    pub fn load(path: &Path, host: &mut HostState, host_caps: HostCaps) -> Result<Self, LoadError> {
+        let loaded = LoadedPlugin::load(path, host, host_caps)?;
         let kind = PluginKind::from_caps(loaded.granted_caps);
         Ok(Self { loaded, kind })
     }
