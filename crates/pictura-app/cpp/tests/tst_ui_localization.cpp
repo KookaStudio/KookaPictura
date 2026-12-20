@@ -227,7 +227,6 @@ private slots:
     void unsupportedSystemLanguageUsesEnglish();
     void partialCatalogPreservesCommandIdentity();
     void explicitSelectionAppliesLive();
-    void bundledRtlLanguagesApplyLive();
     void englishAndSystemCanBeSelected();
     void backgroundLookupDoesNotTrackUiText();
     void liveUserLabelsStayVerbatim();
@@ -542,32 +541,6 @@ void UiLocalizationTest::explicitSelectionAppliesLive()
 
     auto next = test::makeMainWindow();
     QCOMPARE(firstMenu(*next), QStringLiteral("Tiedosto"));
-}
-
-void UiLocalizationTest::bundledRtlLanguagesApplyLive()
-{
-    test::ScopedStateHome state;
-    QVERIFY(state.isValid());
-    const auto restoreDirection = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
-    for (const auto& [language, label] : {
-             std::tuple{QStringLiteral("ar"), QStringLiteral("العربية")},
-             std::tuple{QStringLiteral("he"), QStringLiteral("עברית")}}) {
-        auto window = test::makeMainWindow();
-        openInterface(*window);
-        auto* picker = languagePicker(*window);
-        QVERIFY(picker);
-        const int index = picker->findData(language);
-        QVERIFY(index >= 0);
-        QCOMPARE(picker->itemText(index), label);
-        selectLanguage(*picker, language);
-        QCOMPARE(loadPreferences().uiLanguage, language);
-        QCOMPARE(picker->currentData().toString(), language);
-        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
-        QCOMPARE(window->layoutDirection(), Qt::RightToLeft);
-        const auto translatedFile = QCoreApplication::translate("PicturaCommands", "File");
-        QVERIFY(translatedFile != QStringLiteral("File"));
-        QCOMPARE(firstMenu(*window), translatedFile);
-    }
 }
 
 void UiLocalizationTest::englishAndSystemCanBeSelected()

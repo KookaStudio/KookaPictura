@@ -602,7 +602,7 @@ mod tests {
         for edge in [1, 2, 3, 7, 64, 100, 101, 5000] {
             let stride = preview_stride(6000, 4000, edge);
             let rendered = 6000u32.div_ceil(stride);
-            assert!(rendered >= edge.min(6000));
+            assert!(rendered >= edge.min(6000) as u32);
             assert!(rendered <= 6000);
         }
     }

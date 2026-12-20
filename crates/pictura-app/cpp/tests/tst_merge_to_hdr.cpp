@@ -23,6 +23,7 @@
 #include <QtCore/QThreadPool>
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
+#include <QtGui/QGlyphRun>
 #include <QtGui/QImage>
 #include <QtGui/QPixmap>
 #include <QtGui/QTextLayout>
@@ -411,7 +412,12 @@ void MergeToHdrTest::rtlExposureLabels()
             QTextLine line = textLayout.createLine();
             line.setLineWidth(1000);
             textLayout.endLayout();
-            QVERIFY(line.cursorToX(sign) < line.cursorToX(sign + 1));
+            const auto minus = line.glyphRuns(sign, 1);
+            const auto digit = line.glyphRuns(sign + 1, 1);
+            QVERIFY(!minus.isEmpty() && !minus.constFirst().positions().isEmpty());
+            QVERIFY(!digit.isEmpty() && !digit.constFirst().positions().isEmpty());
+            QVERIFY(minus.constFirst().positions().constFirst().x()
+                    < digit.constFirst().positions().constFirst().x());
             QCOMPARE(base->itemData(0, Qt::ToolTipRole).toString(), renamed);
             seen = true;
             dialog.reject();
@@ -620,14 +626,15 @@ void MergeToHdrTest::zoomLevelsFitAndResize()
         QCOMPARE(image->height(), 200);
 
         zoom->setCurrentIndex(fit);
-        QCoreApplication::processEvents();
+        const QSize documentSize(1500, 100);
+        const auto expectedFit = [&] {
+            const QSize viewport = scroll->viewport()->size();
+            return viewport.width() >= documentSize.width() && viewport.height() >= documentSize.height()
+                ? documentSize : documentSize.scaled(viewport, Qt::KeepAspectRatio);
+        };
+        // The fit is recomputed after the viewport's queued resize.
+        QTRY_COMPARE(image->size(), expectedFit());
         const QSize fitSize = image->size();
-        QSize expectedFit = QSize(1500, 100).scaled(scroll->viewport()->size(),
-                                                     Qt::KeepAspectRatio);
-        if (expectedFit.width() > 1500 || expectedFit.height() > 100) {
-            expectedFit = QSize(1500, 100);
-        }
-        QCOMPARE(fitSize, expectedFit);
         QVERIFY(fitSize.width() <= scroll->viewport()->width());
         QVERIFY(fitSize.height() <= scroll->viewport()->height());
         QCOMPARE(zoom->currentText(), QStringLiteral("Fit"));
@@ -642,11 +649,11 @@ void MergeToHdrTest::zoomLevelsFitAndResize()
         QCOMPARE(image->height(), 100);
 
         zoom->setCurrentIndex(fit);
-        QCoreApplication::processEvents();
+        QTRY_COMPARE(image->size(), expectedFit());
         const int smallFit = image->width();
         QVERIFY(smallFit <= scroll->viewport()->width());
         dialog.resize(760, 560);
-        QCoreApplication::processEvents();
+        QTRY_COMPARE(image->size(), expectedFit());
         QCOMPARE(zoom->currentData().toInt(), 0);
         QVERIFY(image->width() >= smallFit);
         QVERIFY(image->width() <= scroll->viewport()->width());

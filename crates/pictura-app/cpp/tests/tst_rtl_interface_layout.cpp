@@ -7,6 +7,7 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QScrollBar>
@@ -16,6 +17,7 @@
 #include "blur_gallery_canvas.h"
 #include "canvas_scrollbars.h"
 #include "canvas_ruler.h"
+#include "commands.h"
 #include "frame.h"
 #include "export_layers_dialog.h"
 #include "image_view.h"
@@ -33,6 +35,7 @@ class RtlInterfaceLayoutTest : public QObject {
 private slots:
     void importedRtl();
     void bundledRtlCatalogs();
+    void bundledRtlLanguagesApplyLive();
     void bundledLanguageFallback();
     void systemRtlSelection();
     void fallbackDirection();
@@ -471,6 +474,34 @@ void RtlInterfaceLayoutTest::numericLocale()
     QCOMPARE(commits.count(), 1);
     QCOMPARE(commits.constFirst().constFirst().toDouble(), 1.5);
     QCOMPARE(edit->text(), QStringLiteral("1,5"));
+}
+
+void RtlInterfaceLayoutTest::bundledRtlLanguagesApplyLive()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const auto restoreLanguage = qScopeGuard([] { installUiTranslation(QStringLiteral("en")); });
+    for (const auto& [language, label] : {
+             std::tuple{QStringLiteral("ar"), QStringLiteral("العربية")},
+             std::tuple{QStringLiteral("he"), QStringLiteral("עברית")}}) {
+        auto window = test::makeMainWindow();
+        QVERIFY(window->registry()->dispatch(
+            QString::fromLatin1(command_ids::EditPreferencesInterface)));
+        auto* picker = window->findChild<QComboBox*>(QStringLiteral("preferencesLanguage"));
+        QVERIFY(picker);
+        const int index = picker->findData(language);
+        QVERIFY(index >= 0);
+        QCOMPARE(picker->itemText(index), label);
+        picker->setCurrentIndex(index);
+        emit picker->activated(index);
+        QCOMPARE(loadPreferences().uiLanguage, language);
+        QCOMPARE(picker->currentData().toString(), language);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(window->layoutDirection(), Qt::RightToLeft);
+        const auto translatedFile = QCoreApplication::translate("PicturaCommands", "File");
+        QVERIFY(translatedFile != QStringLiteral("File"));
+        QCOMPARE(window->menuBar()->actions().constFirst()->text(), translatedFile);
+    }
 }
 
 PICTURA_QT_TEST_MAIN(RtlInterfaceLayoutTest)
