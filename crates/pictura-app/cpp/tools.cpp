@@ -423,12 +423,28 @@ void ToolController::notifyToolSessionChanged()
 
 void ToolController::onSessionCancelled()
 {
+    resetToolSession(false);
+}
+
+void ToolController::onHistoryRestored()
+{
+    resetToolSession(true);
+}
+
+void ToolController::resetToolSession(bool historyRestored)
+{
     cancelHudColorPicker();
     discardPuppetWarp();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
     resetTransformUi();
-    registry_.forEach([this](ToolHandler& handler) { handler.onSessionCancelled(*this); });
+    registry_.forEach([this, historyRestored](ToolHandler& handler) {
+        if (historyRestored) {
+            handler.onHistoryRestored(*this);
+        } else {
+            handler.onSessionCancelled(*this);
+        }
+    });
     setGestureReadout({});
     refreshCursor(outlineModifiers_);
     refreshBrushOutline();

@@ -35,7 +35,8 @@ void take(const QJsonValue& j, double& v) { v = j.toDouble(v); }
 void take(const QJsonValue& j, QString& v) { v = j.toString(v); }
 void take(const QJsonValue& j, QByteArray& v)
 {
-    v = QByteArray::fromBase64(j.toString().toLatin1());
+    v = QByteArray::fromBase64(j.toString().toLatin1(),
+                               QByteArray::AbortOnBase64DecodingErrors);
 }
 void take(const QJsonValue& j, QColor& v)
 {
@@ -179,6 +180,7 @@ template <typename F> void fields(HealingOptions& o, F&& f)
     f("mode", o.mode);
     f("source", o.source);
     f("pattern", o.pattern);
+    f("patternPreset", o.patternPreset);
     f("sample", o.sample);
     f("ignoreAdjustments", o.ignoreAdjustments);
     f("aligned", o.aligned);

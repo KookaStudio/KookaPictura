@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include <optional>
+
 #include "api/document_bridge.h"
 #include "image_view.h"
 #include "options_bar.h"
@@ -35,6 +37,8 @@ int layoutOrder(QWidget* page, QWidget* widget)
 class HealingOptionsTest : public QObject {
     Q_OBJECT
 private slots:
+    void init();
+    void cleanup();
     void controls();
     void brushCursor();
     void rightClickBrushPopup();
@@ -54,12 +58,22 @@ private slots:
     void alignedStrokes();
     void sourceLimit();
 private:
-    pictura::test::ScopedStateHome stateHome_;
+    std::optional<pictura::test::ScopedStateHome> stateHome_;
 };
+
+void HealingOptionsTest::init()
+{
+    stateHome_.emplace();
+    QVERIFY(stateHome_->isValid());
+}
+
+void HealingOptionsTest::cleanup()
+{
+    stateHome_.reset();
+}
 
 void HealingOptionsTest::controls()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -172,6 +186,8 @@ void HealingOptionsTest::controls()
     QVERIFY(!healing->get().useLegacy);
     QVERIFY(healing->get().ignoreAdjustments);
     QCOMPARE(healing->get().sample, 2);
+    patternSource->click();
+    QCOMPARE(healing->get().source, 1);
 
     frame->setActiveTool(pictura::ToolId::SpotHealingBrush);
     QCOMPARE(spotMode->currentIndex(), 1);
@@ -190,7 +206,6 @@ void HealingOptionsTest::controls()
 
 void HealingOptionsTest::brushCursor()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -218,7 +233,6 @@ void HealingOptionsTest::brushCursor()
 
 void HealingOptionsTest::rightClickBrushPopup()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -311,7 +325,6 @@ void HealingOptionsTest::rightClickBrushPopup()
 
 void HealingOptionsTest::sampleThenPaint()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -329,7 +342,6 @@ void HealingOptionsTest::sampleThenPaint()
 
 void HealingOptionsTest::unsupportedDepth()
 {
-    QVERIFY(stateHome_.isValid());
     for (int depth : {16, 32}) {
         for (auto tool : {pictura::ToolId::SpotHealingBrush, pictura::ToolId::HealingBrush}) {
             auto frame = pictura::test::makeMainWindow();
@@ -340,24 +352,28 @@ void HealingOptionsTest::unsupportedDepth()
             QVERIFY(f.ok());
             QVERIFY(pictura::create_document(*f.view, 40, 40, QStringLiteral("rgb"), depth,
                                              0xffffffu, false, 72.0, false));
-            frame->setActiveTool(tool);
-            if (tool == pictura::ToolId::HealingBrush) {
-                f.drag({QPointF(8, 8)}, Qt::AltModifier);
-            }
+            QCOMPARE(f.view->document_depth_bits(), depth);
             const int before = f.view->history_index();
             const QRgb pixel = f.view->sample_argb(20, 20);
-            QSignalSpy refused(f.tools, &pictura::ToolController::pixelEditRefused);
-            f.drag({QPointF(20, 20)});
+            frame->setActiveTool(pictura::ToolId::Move);
+            frame->setActiveTool(tool);
+            if (depth == 32) {
+                QVERIFY(!pictura::toolAllowedForDocument(tool, f.view));
+                QCOMPARE(f.tools->activeTool(), pictura::ToolId::Move);
+            } else {
+                QCOMPARE(f.tools->activeTool(), tool);
+                QSignalSpy refused(f.tools, &pictura::ToolController::pixelEditRefused);
+                f.drag({QPointF(20, 20)});
+                QVERIFY(!refused.isEmpty());
+            }
             QCOMPARE(f.view->history_index(), before);
             QCOMPARE(f.view->sample_argb(20, 20), pixel);
-            QVERIFY(!refused.isEmpty());
         }
     }
 }
 
 void HealingOptionsTest::patternSource()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -394,7 +410,6 @@ void HealingOptionsTest::patternSource()
 
 void HealingOptionsTest::patternFailure()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage seed(64, 64, QImage::Format_RGB32);
@@ -418,7 +433,6 @@ void HealingOptionsTest::patternFailure()
 
 void HealingOptionsTest::cloneSourcePrecedence()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);
@@ -435,7 +449,6 @@ void HealingOptionsTest::cloneSourcePrecedence()
 
 void HealingOptionsTest::sourceLifetime()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage source(64, 64, QImage::Format_RGB32);
@@ -470,7 +483,6 @@ void HealingOptionsTest::sourceLifetime()
 
 void HealingOptionsTest::sourceSlotsKeepTheirDocuments()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
 
@@ -531,7 +543,6 @@ void HealingOptionsTest::sourceSlotsKeepTheirDocuments()
 
 void HealingOptionsTest::sourceCompatibility()
 {
-    QVERIFY(stateHome_.isValid());
     for (const QString& mode : {QStringLiteral("grayscale"), QStringLiteral("cmyk")}) {
         auto frame = pictura::test::makeMainWindow();
         QVERIFY(frame);
@@ -558,7 +569,6 @@ void HealingOptionsTest::sourceCompatibility()
 
 void HealingOptionsTest::unsupportedNativeOptions()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);
@@ -593,7 +603,6 @@ void HealingOptionsTest::unsupportedNativeOptions()
 
 void HealingOptionsTest::spotSampleAll()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);
@@ -626,7 +635,6 @@ void HealingOptionsTest::spotSampleAll()
 
 void HealingOptionsTest::sampleScopes()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);
@@ -648,13 +656,16 @@ void HealingOptionsTest::sampleScopes()
     f.view->set_active_layer(target);
     frame->setActiveTool(pictura::ToolId::HealingBrush);
     auto* sample = frame->findChild<QComboBox*>(QStringLiteral("optionsHealingSample"));
-    QVERIFY(sample);
+    auto* sourceSlots = f.tools->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::HealingBrush);
+    QVERIFY(sample && sourceSlots);
     f.drag({QPointF(12, 12)}, Qt::AltModifier);
+    QCOMPARE(sourceSlots->active().healingView(), f.view);
     const int before = f.view->history_index();
     sample->setCurrentIndex(0);
     f.drag({QPointF(40, 40)});
     const QRgb activeOnly = f.view->sample_argb(40, 40);
     if (f.view->history_index() != before) QVERIFY(f.view->undo());
+    f.view->set_active_layer(target);
     sample->setCurrentIndex(1);
     f.drag({QPointF(40, 40)});
     QVERIFY(f.committedOnce(before, "Healing Brush"));
@@ -668,6 +679,8 @@ void HealingOptionsTest::sampleScopes()
         for (int x = 37; x < 44; ++x) below.append(f.view->sample_argb(x, y));
     QCOMPARE(activeOnly, qRgb(255, 255, 255));
     QVERIFY(f.view->undo());
+    QCOMPARE(sourceSlots->active().healingView(), f.view);
+    f.view->set_active_layer(target);
     sample->setCurrentIndex(2);
     f.drag({QPointF(40, 40)});
     QVERIFY(f.committedOnce(before, "Healing Brush"));
@@ -679,7 +692,6 @@ void HealingOptionsTest::sampleScopes()
 
 void HealingOptionsTest::alignedStrokes()
 {
-    QVERIFY(stateHome_.isValid());
     auto repair = [](bool keepAligned) {
         auto frame = pictura::test::makeMainWindow();
         if (!frame) return QList<QRgb>();
@@ -695,8 +707,11 @@ void HealingOptionsTest::alignedStrokes()
         if (!aligned) return QList<QRgb>();
         aligned->setChecked(keepAligned);
         f.drag({QPointF(8, 8)}, Qt::AltModifier);
+        const int before = f.view->history_index();
         f.drag({QPointF(30, 30)});
+        if (!f.committedOnce(before, "Healing Brush")) return QList<QRgb>();
         f.drag({QPointF(40, 40)});
+        if (!f.committedOnce(before + 1, "Healing Brush")) return QList<QRgb>();
         QList<QRgb> pixels;
         for (int y = 36; y < 44; ++y)
             for (int x = 36; x < 44; ++x) pixels.append(f.view->sample_argb(x, y));
@@ -705,12 +720,12 @@ void HealingOptionsTest::alignedStrokes()
     const auto aligned = repair(true);
     const auto unaligned = repair(false);
     QVERIFY(!aligned.isEmpty());
+    QVERIFY(!unaligned.isEmpty());
     QVERIFY(aligned != unaligned);
 }
 
 void HealingOptionsTest::sourceLimit()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(40, 40, QImage::Format_RGB32);
@@ -737,7 +752,6 @@ void HealingOptionsTest::sourceLimit()
 
 void HealingOptionsTest::replacedSourceRefuses()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);
@@ -762,7 +776,6 @@ void HealingOptionsTest::replacedSourceRefuses()
 
 void HealingOptionsTest::deeperSourceRefuses()
 {
-    QVERIFY(stateHome_.isValid());
     auto frame = pictura::test::makeMainWindow();
     QVERIFY(frame);
     QImage image(64, 64, QImage::Format_RGB32);

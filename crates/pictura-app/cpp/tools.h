@@ -240,9 +240,8 @@ public:
     // Undo/Redo command enabled state.
     void notifyToolSessionChanged() override;
 
-    // An in-place document replacement or history restore cancelled the live
-    // session; every handler drops its local press/gesture state.
     void onSessionCancelled();
+    void onHistoryRestored();
 
     // The tool's handler; null for an unimplemented row. The options UI uses
     // this to reach the handler's family options port.
@@ -731,6 +730,7 @@ private:
     QElapsedTimer mixerDigitTime_;
     int mixerFirstDigit_ = -1;
     Qt::KeyboardModifiers mixerDigitModifiers_ = Qt::NoModifier;
+    void resetToolSession(bool historyRestored);
     void applyToolPolicy();
     void refreshCloneOverlay();
     static bool isSelectionTool(ToolId id);

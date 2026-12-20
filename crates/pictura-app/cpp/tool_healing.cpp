@@ -324,13 +324,17 @@ public:
         points_.clear();
     }
 
+    void onHistoryRestored(ToolServices& ctx) override
+    {
+        onDeactivate(ctx);
+    }
+
     void onSessionCancelled(ToolServices& ctx) override
     {
+        onDeactivate(ctx);
         if (PictureView* v = ctx.view()) {
-            healing_cancel(*v);
             clone_->invalidateHealingSources(*v);
         }
-        points_.clear();
     }
 
     bool hasCanvasContextMenu() const override { return true; }
