@@ -2,17 +2,24 @@
 
 #include "api/layers_api.h"
 #include "api/paint_bridge.h"
+#include "color_picker_dialog.h"
 #include "frame.h"
 #include "image_view.h"
+#include "icons.h"
 #include "panels/brush_preset_picker.h"
 #include "panels/layers_panel.h"
 #include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
 #include "qt_test_support.h"
 #include "options_bar.h"
 #include "selftest_paint_fixture.h"
 #include "tools.h"
+#include "tool_handler.h"
+#include "toolbox.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QIcon>
 #include <QtGui/QMouseEvent>
@@ -38,6 +45,8 @@ private slots:
     void sampledSolid();
     void sampledVarying();
     void loadControls();
+    void loadSwatchColorPicker();
+    void scrubbyLabelsShowCursor();
     void loadEdges();
     void loadUsesTipCoverage();
     void largeLoadRemainsCompact();
@@ -52,6 +61,9 @@ private slots:
     void brushPopupSizePressureWarning();
     void brushPopupDismisses();
     void optionsBarOrderAndBindings();
+    void brushSettingsTogglesRailAndTabs();
+    void pressureSizeOverridesPreset();
+    void airbrushBuildsUpWhileHeld();
 private:
     std::unique_ptr<pictura::test::ScopedStateHome> stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -550,7 +562,7 @@ void MixerBrushTest::optionsBarOrderAndBindings()
         QStringLiteral("optionsToolSeparator"),
         QStringLiteral("optionsBrushTip"),
         QStringLiteral("optionsMixerBrushSettings"),
-        QStringLiteral("optionsMixerLoad"),
+        QStringLiteral("optionsMixerLoadControls"),
         QStringLiteral("optionsMixerAutoLoad"),
         QStringLiteral("optionsMixerAutoClean"),
         QStringLiteral("optionsMixerPreset"),
@@ -558,12 +570,11 @@ void MixerBrushTest::optionsBarOrderAndBindings()
         QStringLiteral("optionsMixerLoadAmount"),
         QStringLiteral("optionsMixerMix"),
         QStringLiteral("optionsMixerFlow"),
-        QStringLiteral("optionsMixerMore"),
-        QStringLiteral("optionsMixerSettings"),
+        QStringLiteral("optionsMixerAirbrush"),
         QStringLiteral("optionsMixerAngle"),
         QStringLiteral("optionsMixerRoundness"),
         QStringLiteral("optionsMixerSampleAll"),
-        QStringLiteral("optionsMixerTarget"),
+        QStringLiteral("optionsMixerPressureSize"),
     };
     QCOMPARE(order, expected);
 
@@ -597,8 +608,9 @@ void MixerBrushTest::optionsBarOrderAndBindings()
     auto* autoLoad = page->findChild<QToolButton*>(QStringLiteral("optionsMixerAutoLoad"));
     auto* autoClean = page->findChild<QToolButton*>(QStringLiteral("optionsMixerAutoClean"));
     auto* sampleAll = page->findChild<QCheckBox*>(QStringLiteral("optionsMixerSampleAll"));
-    auto* target = page->findChild<QToolButton*>(QStringLiteral("optionsMixerTarget"));
-    QVERIFY(preset && autoLoad && autoClean && sampleAll && target);
+    auto* pressure = page->findChild<QToolButton*>(QStringLiteral("optionsMixerPressureSize"));
+    auto* airbrush = page->findChild<QToolButton*>(QStringLiteral("optionsMixerAirbrush"));
+    QVERIFY(preset && autoLoad && autoClean && sampleAll && pressure && airbrush);
     QCOMPARE(preset->itemText(0), QStringLiteral("Custom"));
     autoLoad->setChecked(true);
     autoClean->setChecked(true);
@@ -606,31 +618,230 @@ void MixerBrushTest::optionsBarOrderAndBindings()
     QVERIFY(mixer->get().cleanAfterStroke);
     sampleAll->setChecked(true);
     QVERIFY(mixer->get().sampleAllLayers);
-    QVERIFY(target->isChecked());
-    target->click();
-    QVERIFY(!mixer->get().sampleAllLayers);
-    QVERIFY(!sampleAll->isChecked());
-    target->click();
-    QVERIFY(mixer->get().sampleAllLayers);
+    pressure->setChecked(true);
+    QVERIFY(paint->pressureSize());
     QVERIFY(sampleAll->isChecked());
+    QVERIFY(mixer->get().sampleAllLayers);
+    airbrush->setChecked(true);
+    QVERIFY(paint->airbrush());
+    paint->setAirbrush(false);
+    paint->setPressureSize(false);
+    QVERIFY(!airbrush->isChecked());
+    QVERIFY(!pressure->isChecked());
 
     auto* brushSettings = page->findChild<QToolButton*>(QStringLiteral("optionsMixerBrushSettings"));
-    auto* more = page->findChild<QToolButton*>(QStringLiteral("optionsMixerMore"));
-    auto* settings = page->findChild<QToolButton*>(QStringLiteral("optionsMixerSettings"));
-    QVERIFY(brushSettings && more && settings);
+    auto* load = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoad"));
+    auto* chevron = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoadMenuButton"));
+    auto* menu = page->findChild<QMenu*>(QStringLiteral("optionsMixerLoadMenu"));
+    QVERIFY(brushSettings && load && chevron && menu);
     QVERIFY(!brushSettings->icon().isNull());
-    QVERIFY(!more->icon().isNull());
-    QVERIFY(!settings->icon().isNull());
-    QVERIFY(!target->icon().isNull());
-    QVERIFY(more->menu());
-    QSignalSpy panelRequested(bar, &pictura::OptionsBar::panelToggleRequested);
-    settings->click();
-    QCOMPARE(panelRequested.count(), 1);
-    QCOMPARE(panelRequested.takeFirst().at(0).toString(), QStringLiteral("brushPanel"));
-    brushSettings->click();
-    auto* picker = window_->findChild<pictura::BrushPresetPicker*>();
-    QVERIFY(picker && picker->isVisible());
-    picker->hide();
+    QVERIFY(!autoLoad->icon().isNull());
+    QVERIFY(!autoClean->icon().isNull());
+    QVERIFY(!pressure->icon().isNull());
+    QVERIFY(!airbrush->icon().isNull());
+    QVERIFY(!chevron->icon().isNull());
+    QCOMPARE(load->parentWidget(), chevron->parentWidget());
+    QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerLoadBrush")));
+    QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerCleanBrush")));
+    QVERIFY(menu->findChild<QAction*>(QStringLiteral("optionsMixerSolidLoad")));
+    chevron->click();
+    QVERIFY(menu->isVisible());
+    menu->hide();
+}
+
+void MixerBrushTest::brushSettingsTogglesRailAndTabs()
+{
+    const QString name = QStringLiteral("brushPanel");
+    auto* column = window_->columnForPanel(name);
+    auto* page = mixerPage(*window_);
+    QVERIFY(column && page);
+    auto* group = column->groupForPanel(name);
+    auto* button = page->findChild<QToolButton*>(QStringLiteral("optionsMixerBrushSettings"));
+    QVERIFY(group && button);
+    column->setRailMode(true);
+    button->click();
+    QVERIFY(column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->iconFlyoutGroupForTest(), group);
+    QCOMPARE(group->currentPanelName(), name);
+    button->click();
+    QVERIFY(!column->iconFlyoutVisibleForTest());
+    QVERIFY(column->isPanelVisible(name));
+
+    column->setRailMode(false);
+    column->showPanel(name, false);
+    button->click();
+    QVERIFY(!column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->groupForPanel(name), group);
+    QCOMPARE(group->currentPanelName(), name);
+    QVERIFY(column->isPanelVisible(name));
+    button->click();
+    QVERIFY(!column->isPanelVisible(name));
+}
+
+void MixerBrushTest::loadSwatchColorPicker()
+{
+    paint_fixture::Fixture f(*window_, twoColourSeed(), QStringLiteral("mixer_color_picker"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::MixerBrush);
+    auto* mixer = f.tools->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush);
+    auto* page = mixerPage(*window_);
+    QVERIFY(mixer && page);
+    auto* load = page->findChild<QToolButton*>(QStringLiteral("optionsMixerLoad"));
+    QVERIFY(load);
+    f.tools->setForeground(Qt::green);
+    clickAt(f.canvas, QPointF(20, 10), Qt::AltModifier);
+    const MixerOptions prior = mixer->get();
+    QVERIFY(!prior.sampledLoad.isNull());
+    const int history = f.view->history_count();
+    auto* toolbox = window_->findChild<pictura::Toolbox*>();
+    auto* bar = optionsBar(*window_);
+    QVERIFY(toolbox && bar);
+    const auto& eyedropper = pictura::toolInfo(pictura::ToolId::Eyedropper);
+    auto* eyedropperButton = toolbox->slotButton(eyedropper.group);
+    auto* mixerButton = toolbox->slotButton(pictura::toolInfo(pictura::ToolId::MixerBrush).group);
+    auto* eyedropperPage = bar->pageForTest(pictura::ToolId::Eyedropper);
+    QVERIFY(eyedropperButton && mixerButton && eyedropperPage);
+    QVERIFY(mixerButton->isChecked());
+    enum class CloseMethod { Cancel, Close, Accept };
+    for (const auto method : {CloseMethod::Cancel, CloseMethod::Close, CloseMethod::Accept}) {
+        const bool accept = method == CloseMethod::Accept;
+        bool opened = false;
+        QColor sampled;
+        QTimer::singleShot(0, window_.get(), [&] {
+            auto* dialog = window_->findChild<pictura::ColorPickerDialog*>();
+            if (!dialog) {
+                for (auto* other : window_->findChildren<QDialog*>()) {
+                    if (other->isVisible()) {
+                        other->reject();
+                    }
+                }
+                return;
+            }
+            opened = dialog->windowTitle() == QStringLiteral("Color Picker (Mixer Brush Color)")
+                && eyedropperButton->isChecked() && !mixerButton->isChecked()
+                && bar->currentPageForTest() == eyedropperPage
+                && f.tools->canvasSamplerActive()
+                && f.canvas->cursor() == pictura::cursor(QStringLiteral("tool.eyedropper"),
+                                                       eyedropper.hotspotX, eyedropper.hotspotY);
+            clickAt(f.canvas, QPointF(7, 7));
+            sampled = dialog->selectedColor();
+            if (method == CloseMethod::Close) {
+                dialog->close();
+            } else {
+                dialog->done(accept ? QDialog::Accepted : QDialog::Rejected);
+            }
+        });
+        load->click();
+        QVERIFY(opened);
+        QCOMPARE(sampled, QColor(Qt::red));
+        QVERIFY(!f.tools->canvasSamplerActive());
+        QVERIFY(f.tools->activeTool() == pictura::ToolId::MixerBrush);
+        QVERIFY(mixerButton->isChecked());
+        QVERIFY(!eyedropperButton->isChecked());
+        QCOMPARE(bar->currentPageForTest(), page);
+        QCOMPARE(f.tools->foreground(), QColor(Qt::green));
+        QCOMPARE(f.view->history_count(), history);
+        QCOMPARE(mixer->get().reservoir, accept ? QColor(Qt::red) : prior.reservoir);
+        QCOMPARE(mixer->get().sampledLoad, accept ? QImage() : prior.sampledLoad);
+    }
+}
+
+void MixerBrushTest::scrubbyLabelsShowCursor()
+{
+    pictura::NumericFieldConfig config;
+    config.minimum = 0;
+    config.maximum = 1000;
+    config.step = 1;
+    config.suffix = QStringLiteral("%");
+    config.namePrefix = QStringLiteral("scrub");
+    pictura::NumericField field(QStringLiteral("Size"), config, window_.get());
+    field.resize(240, 24);
+    field.show();
+    auto* label = field.findChild<QLabel*>(QStringLiteral("scrubLabel"));
+    auto* suffix = field.findChild<QLabel*>(QStringLiteral("scrubSuffix"));
+    QVERIFY(label && suffix);
+    const QCursor hand = pictura::cursor(QStringLiteral("cursor.scrubHorizontal"), 17, 9);
+    QVERIFY(!hand.pixmap().isNull());
+    QVERIFY(label->cursor() == hand);
+    QVERIFY(suffix->cursor() == hand);
+    QSignalSpy committed(&field, &pictura::NumericField::valueCommitted);
+    for (const auto& [mods, expected] : {std::pair{Qt::NoModifier, 130.0},
+                                        std::pair{Qt::ShiftModifier, 400.0},
+                                        std::pair{Qt::ControlModifier, 103.0}}) {
+        field.setValue(100);
+        const QPoint start(2, 2);
+        const QPoint end = start + QPoint(30, 0);
+        QMouseEvent press(QEvent::MouseButtonPress, start, label->mapToGlobal(start),
+                          Qt::LeftButton, Qt::LeftButton, mods);
+        QCoreApplication::sendEvent(label, &press);
+        QMouseEvent move(QEvent::MouseMove, end, label->mapToGlobal(end),
+                         Qt::NoButton, Qt::LeftButton, mods);
+        QCoreApplication::sendEvent(label, &move);
+        QVERIFY(label->cursor() == hand);
+        QCOMPARE(field.value(), expected);
+        QVERIFY(committed.isEmpty());
+        QMouseEvent release(QEvent::MouseButtonRelease, end, label->mapToGlobal(end),
+                            Qt::LeftButton, Qt::NoButton, mods);
+        QCoreApplication::sendEvent(label, &release);
+        QCOMPARE(committed.size(), 1);
+        committed.clear();
+    }
+}
+
+void MixerBrushTest::pressureSizeOverridesPreset()
+{
+    auto* page = mixerPage(*window_);
+    QVERIFY(page);
+    auto* pressure = page->findChild<QToolButton*>(QStringLiteral("optionsMixerPressureSize"));
+    auto* paint = tools_->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush);
+    QVERIFY(pressure && paint);
+    paint->setSize(12);
+    paint->setHardness(100);
+    auto dynamics = paint->dynamics();
+    dynamics.shapeEnabled = false;
+    dynamics.sizeControl = 0;
+    dynamics.minDiameter = 0;
+    paint->setDynamics(dynamics);
+    tools_->setForeground(Qt::black);
+    tools_->setPressure(0.25);
+    clickAt(canvas_, QPointF(10, 20));
+    pressure->click();
+    clickAt(canvas_, QPointF(30, 20));
+    QVERIFY(qRed(view_->sample_argb(14, 20)) < 240);
+    QCOMPARE(qRed(view_->sample_argb(34, 20)), 255);
+    QVERIFY(qRed(view_->sample_argb(30, 20)) < 240);
+    QVERIFY(!paint->dynamics().shapeEnabled);
+    QCOMPARE(paint->dynamics().sizeControl, 0);
+}
+
+void MixerBrushTest::airbrushBuildsUpWhileHeld()
+{
+    auto* page = mixerPage(*window_);
+    QVERIFY(page);
+    auto* airbrush = page->findChild<QToolButton*>(QStringLiteral("optionsMixerAirbrush"));
+    auto* mixer = tools_->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush);
+    auto* paint = tools_->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush);
+    QVERIFY(airbrush && mixer && paint);
+    paint->setSize(8);
+    paint->setHardness(100);
+    tools_->setForeground(Qt::black);
+    auto options = mixer->get();
+    options.flow = 10;
+    options.load = 100;
+    mixer->set(options);
+    clickAt(canvas_, QPointF(10, 20));
+    const int first = qRed(view_->sample_argb(10, 20));
+    const int history = view_->history_count();
+    airbrush->click();
+    canvas_->mousePressed(QPointF(30, 20), Qt::LeftButton, Qt::NoModifier);
+    QTest::qWait(6 * pictura::kAirbrushHoldDabMs);
+    canvas_->mouseReleased(QPointF(30, 20));
+    const int held = qRed(view_->sample_argb(30, 20));
+    QVERIFY(held < first);
+    QCOMPARE(view_->history_count(), history + 1);
+    QTest::qWait(2 * pictura::kAirbrushHoldDabMs);
+    QCOMPARE(qRed(view_->sample_argb(30, 20)), held);
+    QCOMPARE(view_->history_count(), history + 1);
 }
 
 PICTURA_QT_TEST_MAIN(MixerBrushTest)

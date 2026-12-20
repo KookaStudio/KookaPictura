@@ -504,6 +504,36 @@ void PanelColumn::ensureFlyout()
     flyout_->onHidden = [this]() { restoreFlyoutGroup(); };
 }
 
+void PanelColumn::togglePanelPresentation(const QString& objectName)
+{
+    PanelGroup* group = resolveFlyoutGroup(objectName);
+    if (!group) {
+        return;
+    }
+    const bool activeTab = group->isPanelVisible(objectName)
+        && group->currentPanelName() == objectName && !group->isMinimized();
+    if (flyoutGroup_ == group && flyout_ && flyout_->isVisible()) {
+        if (activeTab) {
+            closeIconFlyout();
+        } else if (showPanel(objectName, true)) {
+            group->setMinimized(false);
+        }
+        return;
+    }
+    if (railMode_ || group->isCollapsedToIcons()) {
+        if (!group->isPanelVisible(objectName) && !showPanel(objectName, true)) {
+            return;
+        }
+        const QToolButton* button = flyoutButtonFor(objectName);
+        const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
+                                     : mapToGlobal(QPoint(width(), 0));
+        openIconFlyout(objectName, anchor);
+        group->setMinimized(false);
+    } else if (showPanel(objectName, !activeTab) && !activeTab) {
+        group->setMinimized(false);
+    }
+}
+
 void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos)
 {
     // The same icon toggles its flyout closed; another icon in the same column

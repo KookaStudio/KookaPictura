@@ -716,13 +716,20 @@ void ToolController::applyToolPolicy()
 }
 
 void ToolController::setCanvasSampler(
-    std::function<void(const QPointF&, Qt::KeyboardModifiers)> sampler, bool continuous)
+    std::function<void(const QPointF&, Qt::KeyboardModifiers)> sampler,
+    bool continuous, bool showEyedropper)
 {
+    const bool presentEyedropper = sampler && showEyedropper;
+    const bool presentationChanged = presentEyedropper != showSamplerTool_;
+    showSamplerTool_ = presentEyedropper;
     canvasSampler_ = std::move(sampler);
     canvasSamplerContinuous_ = continuous;
     // A replaced or disarmed sampler must not leave a press gesture live.
     canvasSampling_ = false;
     refreshCursor();
+    if (presentationChanged) {
+        emit samplerToolPresentationChanged();
+    }
 }
 
 void ToolController::handlePressed(const QPointF& imagePos, int button, int modifiers)

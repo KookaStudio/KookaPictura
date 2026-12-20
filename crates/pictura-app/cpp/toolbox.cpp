@@ -537,6 +537,10 @@ Toolbox::Toolbox(ToolController* controller, ColorState* colors, QWidget* parent
             currentByGroup_[g] = id;
             refreshSlot(g);
         });
+        connect(controller_, &ToolController::samplerToolPresentationChanged, this, [this] {
+            refreshSlot(toolInfo(ToolId::Eyedropper).group);
+            refreshSlot(toolInfo(controller_->activeTool()).group);
+        });
     }
 }
 
@@ -1055,11 +1059,12 @@ void Toolbox::refreshSlot(int group)
     if (!button) {
         return;
     }
-    const ToolId id = groupCurrentTool(group);
+    const ToolId presented = controller_ ? controller_->presentedTool() : groupCurrentTool(group);
+    const ToolId id = toolInfo(presented).group == group ? presented : groupCurrentTool(group);
     const ToolInfo& info = toolInfo(id);
     button->setIcon(icon(QStringLiteral("tool.") + toolIdName(id)));
     button->setToolTip(available(id) ? enabledTooltip(info) : disabledTooltip(info));
-    button->setChecked(controller_ && controller_->activeTool() == id);
+    button->setChecked(controller_ && presented == id);
 }
 
 void Toolbox::refreshToolAvailability()

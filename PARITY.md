@@ -162,7 +162,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-23 | Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-24 | Pencil | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-25 | Color Replacement | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_colorreplacement.cpp; crates/pictura-app/cpp/tool_catalog.cpp | none | The full CS6 mode list, 32-bit subset, and Bitmap/Indexed/Multichannel availability gates ship | #547 |
-| P-TOOL-26 | Mixer Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_mixerbrush.cpp; crates/pictura-app/cpp/options_bar_paint.cpp; crates/pictura-app/cpp/panels/brush_preset_picker.cpp | none | Sampled loads, shortcuts, compact right-click brush popup and CS6-order options bar; pigment sampling is an approximation | #540 |
+| P-TOOL-26 | Mixer Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_mixerbrush.cpp; crates/pictura-app/cpp/options_bar_paint.cpp; crates/pictura-app/cpp/panels/brush_preset_picker.cpp | none | Sampled loads, shortcuts, compact right-click brush popup, Brush Settings toggle, reservoir colour picker, Airbrush build-up and pressure-size override; pigment sampling is an approximation | #540 |
 | P-TOOL-27 | Clone Stamp | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-28 | Pattern Stamp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Cross-document colour-mode rule and Impressionist remain | TOOL-28 |
 | P-TOOL-29 | History Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Merged/composite source and Edit > Fill > History remain | TOOL-15 |

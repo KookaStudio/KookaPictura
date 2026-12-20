@@ -75,6 +75,7 @@ signals:
     // A panel toggle (Toggle the Brush panel, Toggle the Clone Source panel)
     // asks the frame to show or hide the panel with this object name.
     void panelToggleRequested(const QString& panel);
+    void panelPresentationToggleRequested(const QString& panel);
     // The Move tool's Align / Distribute buttons; `edge` is 0 Top ... 5 Right.
     void alignRequested(int edge);
     void distributeRequested(int edge);

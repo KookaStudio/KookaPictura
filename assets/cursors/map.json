@@ -62,8 +62,13 @@
     },
     "cursor.resizeHorizontal": {
       "glyph": "f1402.svg",
-      "description": "Horizontal double arrow for left and right resizing or scrubbing.",
+      "description": "Horizontal double arrow for left and right resizing.",
       "tags": ["resize", "horizontal", "double-arrow"]
+    },
+    "cursor.scrubHorizontal": {
+      "glyph": "f1580.svg",
+      "description": "Pointing hand between left and right arrows for scrubbing a numeric label.",
+      "tags": ["hand", "scrubby", "horizontal", "drag"]
     },
     "cursor.resizeVertical": {
       "glyph": "f1401.svg",

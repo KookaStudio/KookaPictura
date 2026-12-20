@@ -226,6 +226,7 @@ public:
     ~ToolController() override;
 
     ToolId activeTool() const { return active_; }
+    ToolId presentedTool() const { return showSamplerTool_ ? ToolId::Eyedropper : active_; }
     bool cloneOverlayPendingForTest() const;
     void setActiveTool(ToolId id);
     bool filterMixerNumericShortcut(QKeyEvent* key);
@@ -297,9 +298,10 @@ public:
 
     // While set, a left press on the canvas samples for a dialog (Color Range)
     // instead of reaching the active tool, under the eyedropper cursor; clear
-    // it with an empty function.
+    // it with an empty function. A picker can also show the temporary
+    // Eyedropper in the toolbox and options bar.
     void setCanvasSampler(std::function<void(const QPointF&, Qt::KeyboardModifiers)> sampler,
-                          bool continuous = true);
+                          bool continuous = true, bool showEyedropper = false);
     bool canvasSamplerActive() const { return bool(canvasSampler_); }
 
     // While set, hover and left-button canvas input goes to a dialog's
@@ -621,6 +623,7 @@ public:
 
 signals:
     void activeToolChanged(ToolId id);
+    void samplerToolPresentationChanged();
     void brushSizeChanged(int size);
     void magneticWidthChanged(int width);
     void foregroundSampled(const QColor& color);
@@ -819,6 +822,7 @@ private:
 
     std::function<void(const QPointF&, Qt::KeyboardModifiers)> canvasSampler_;
     bool canvasSamplerContinuous_ = true;
+    bool showSamplerTool_ = false;
     // True while a press with an armed `canvasSampler_` has the left button
     // down, so `handleMoved` samples on every move and `handleReleased` ends it.
     bool canvasSampling_ = false;

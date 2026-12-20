@@ -15,7 +15,10 @@
 #include "api/paint_bridge.h"
 
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
 #include <QtGui/QColor>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/private/qkeymapper_p.h>
 
@@ -36,6 +39,25 @@ public:
     {
         addOptions(paint_.get());
         addOptions(mixer_.get());
+        holdTimer_.setInterval(kAirbrushHoldDabMs);
+        QObject::connect(&holdTimer_, &QTimer::timeout, &holdTimer_, [this] {
+            if (stroke_ && strokeView_) {
+                stroke_->hold();
+            }
+        });
+        QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, &holdTimer_,
+                         [this](Qt::ApplicationState state) {
+            if (state != Qt::ApplicationActive) {
+                holdTimer_.stop();
+            }
+        });
+    }
+
+    ~MixerBrushToolHandler() override
+    {
+        if (stroke_ && !strokeView_) {
+            stroke_->abandon();
+        }
     }
 
     bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
@@ -43,6 +65,9 @@ public:
         PictureView* v = ctx.view();
         if (!v) {
             return true;
+        }
+        if (stroke_) {
+            finishStroke(ctx);
         }
         if (mods.testFlag(Qt::AltModifier)) {
             MixerOptions options = mixer_->get();
@@ -57,12 +82,18 @@ public:
             return true;
         }
         const MixerOptions o = mixer_->get();
+        PaintTip tip = paintTip(*paint_);
+        if (paint_->pressureSize()) {
+            // PaintDynamics uses the engine Control indices: 2 is Pen Pressure.
+            tip.dynamics.shape_enabled = true;
+            tip.dynamics.size_control = 2;
+        }
         // The bar has no Mode or Opacity, so a stroke is Normal at 100 % rather
         // than inheriting what the Brush last set on the shared options.
         {
             pictura::ScopedTimer beginTimer("cxx_begin_mixer_brush (call)");
             stroke_.emplace(*v, [&] {
-                return begin_mixer_brush(*v, o.reservoir.rgba(), o.sampledLoad, paintTip(*paint_),
+                return begin_mixer_brush(*v, o.reservoir.rgba(), o.sampledLoad, tip,
                                          o.wet, o.load, o.mix, o.flow, o.sampleAllLayers, 100,
                                          QStringLiteral("normal"));
             });
@@ -78,6 +109,7 @@ public:
             }
             return true;
         }
+        strokeView_ = v;
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         {
@@ -85,12 +117,15 @@ public:
             stroke_->dab(imagePos.x(), imagePos.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
                          ctx.pointerRotation(), ctx.stylusWheel());
         }
+        if (paint_->airbrush()) {
+            holdTimer_.start();
+        }
         return true;
     }
 
     void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
     {
-        if (!ctx.dragging() || !stroke_) {
+        if (!ctx.dragging() || !stroke_ || !strokeView_) {
             return;
         }
         pictura::ScopedTimer t("cxx_paint_dab (call)");
@@ -100,33 +135,29 @@ public:
 
     void onRelease(ToolServices& ctx, const QPointF&, Qt::KeyboardModifiers) override
     {
-        if (!ctx.dragging()) {
-            return;
+        finishStroke(ctx);
+    }
+
+    void onDeactivate(ToolServices& ctx) override
+    {
+        finishStroke(ctx);
+    }
+
+    void onDocumentRefreshed(ToolServices& ctx) override
+    {
+        if (stroke_ && strokeView_.data() != ctx.view()) {
+            finishStroke(ctx);
         }
-        ctx.setDragging(false);
-        PictureView* v = ctx.view();
-        if (!v || !stroke_) {
-            return;
-        }
-        const QColor carried = QColor::fromRgba(mixer_reservoir(*v));
-        const QImage carriedLoad = mixer_sampled_load(*v);
-        {
-            pictura::ScopedTimer t("cxx_end_paint (call)");
-            stroke_->finish();
+    }
+
+    void onSessionCancelled(ToolServices& ctx) override
+    {
+        holdTimer_.stop();
+        if (stroke_) {
+            stroke_->abandon();
             stroke_.reset();
-        }
-        // Clean wins over Load when both are on: a cleaned brush is not then
-        // reloaded.
-        const MixerOptions o = mixer_->get();
-        if (o.cleanAfterStroke) {
-            setReservoir(QColor(Qt::transparent));
-        } else if (o.loadAfterStroke) {
-            setReservoir(ctx.foreground());
-        } else {
-            MixerOptions options = mixer_->get();
-            options.reservoir = carried;
-            options.sampledLoad = carriedLoad;
-            mixer_->set(options);
+            strokeView_.clear();
+            ctx.setDragging(false);
         }
     }
 
@@ -140,6 +171,40 @@ public:
     }
 
 private:
+    void finishStroke(ToolServices& ctx)
+    {
+        holdTimer_.stop();
+        if (!stroke_) {
+            return;
+        }
+        ctx.setDragging(false);
+        auto stroke = std::move(*stroke_);
+        stroke_.reset();
+        PictureView* view = strokeView_.data();
+        strokeView_.clear();
+        if (!view) {
+            stroke.abandon();
+            return;
+        }
+        const QColor carried = QColor::fromRgba(mixer_reservoir(*view));
+        const QImage carriedLoad = mixer_sampled_load(*view);
+        {
+            pictura::ScopedTimer t("cxx_end_paint (call)");
+            stroke.finish();
+        }
+        const MixerOptions o = mixer_->get();
+        if (o.cleanAfterStroke) {
+            setReservoir(QColor(Qt::transparent));
+        } else if (o.loadAfterStroke) {
+            setReservoir(ctx.foreground());
+        } else {
+            MixerOptions options = o;
+            options.reservoir = carried;
+            options.sampledLoad = carriedLoad;
+            mixer_->set(options);
+        }
+    }
+
     void setReservoir(const QColor& color)
     {
         MixerOptions options = mixer_->get();
@@ -149,8 +214,10 @@ private:
     }
 
     std::optional<paint_api::Stroke> stroke_;
+    QPointer<PictureView> strokeView_;
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<MixerGroup> mixer_;
+    QTimer holdTimer_;
 };
 
 } // namespace

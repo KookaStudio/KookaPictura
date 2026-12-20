@@ -170,6 +170,7 @@ public:
     PanelSide side() const;
 
     bool showPanel(const QString& objectName, bool visible);
+    void togglePanelPresentation(const QString& objectName);
     bool isPanelVisible(const QString& objectName) const;
     void closeGroup(PanelGroup* group);
 

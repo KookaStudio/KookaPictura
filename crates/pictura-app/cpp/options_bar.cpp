@@ -141,7 +141,9 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
     workspaceSwitcher_->setFocusPolicy(Qt::NoFocus);
     connect(workspaceSwitcher_, &QToolButton::clicked, workspaceSwitcher_, &QToolButton::showMenu);
     if (controller_) {
-        showTool(controller_->activeTool());
+        showTool(controller_->presentedTool());
+        connect(controller_, &ToolController::samplerToolPresentationChanged,
+                this, &OptionsBar::showActivePage);
         // A Free Transform session switches the bar to its own page and back.
         // The Move tool's Show Transform Controls box keeps the Move page while
         // idle or mid-gesture; a released changed gesture becomes a pending
@@ -159,12 +161,15 @@ void OptionsBar::showActivePage()
     if (!controller_) {
         return;
     }
-    if (controller_->puppetWarpActive()) {
+    const ToolId presented = controller_->presentedTool();
+    if (presented != controller_->activeTool()) {
+        showTool(presented);
+    } else if (controller_->puppetWarpActive()) {
         showPuppetWarp();
     } else if (controller_->transformSessionActive() && !controller_->transformControlsSession()) {
         showTransform();
     } else {
-        showTool(controller_->activeTool());
+        showTool(presented);
     }
 }
 

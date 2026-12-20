@@ -277,6 +277,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       (#539)
 - [x] Mixer Brush Sample All Layers (#911)
 - [x] Mixer Brush Load Solid Colors Only and keyboard shortcuts (#540)
+- [x] Mixer Brush Brush Settings toggle, separate reservoir colour picker and
+      load menu, Airbrush build-up, and pressure-size override (#540)
 - [ ] Bristle brush preview, tilt projection, and preset keys (#1520)
 - [x] Type on path and area type (#683)
 - [x] Warp text (#684)

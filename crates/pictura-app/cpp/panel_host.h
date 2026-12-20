@@ -244,6 +244,7 @@ public:
     void setPanelsHidden(bool hidden);
     void setPanelColumnsVisible(bool visible);
     void togglePanel(const QString& objectName);
+    void togglePanelPresentation(const QString& objectName);
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void handleShellResize();
