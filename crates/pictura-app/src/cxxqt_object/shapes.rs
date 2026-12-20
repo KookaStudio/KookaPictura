@@ -175,7 +175,7 @@ pub mod ffi {
         /// The active shape layer's outline in the flat anchor/handle form; empty without a shape layer.
         fn shape_active_outline(view: &PictureView) -> Vec<f64>;
 
-        /// Replace the active shape layer's outline from the flat form; one "Path Operation" state. False (no state) when there is no shape layer or nothing changed.
+        /// Replace the active shape's outline; empty input writes an explicit-empty mask on an eligible shape. One "Path Operation" state on change.
         fn shape_replace_active_outline(view: Pin<&mut PictureView>, coords: &[f64]) -> bool;
 
         /// Replace the active shape layer's outline from the flat form and clear the Work Path in the same "Path Operation" state. False (no state) when there is no shape layer or nothing changed.

@@ -350,6 +350,28 @@ pub(super) fn path_target_outline(view: &PictureView) -> Vec<f64> {
 }
 
 pub(super) fn path_replace_target_outline(mut view: Pin<&mut PictureView>, coords: &[f64]) -> bool {
+    if coords.is_empty() {
+        let edit = view.as_mut().edit("Path Operation", |rust| {
+            if layer_target(rust).is_some() {
+                return Edit::None;
+            }
+            let active = rust.active_path;
+            let Some(path) = rust
+                .session
+                .doc
+                .as_mut()
+                .and_then(|doc| active_path_mut(doc, active))
+            else {
+                return Edit::None;
+            };
+            if path.subpaths.is_empty() {
+                return Edit::None;
+            }
+            *path = VectorPath::default();
+            Edit::Meta
+        });
+        return !matches!(edit, Edit::None);
+    }
     let Some(subpaths) = super::super::shape_coords::decode(coords) else {
         return false;
     };

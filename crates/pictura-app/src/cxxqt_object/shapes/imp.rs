@@ -982,19 +982,7 @@ pub(super) fn shape_active_outline(view: &PictureView) -> Vec<f64> {
 }
 
 pub(super) fn shape_replace_active_outline(view: Pin<&mut PictureView>, coords: &[f64]) -> bool {
-    let Some(paths) = super::super::shape_coords::decode(coords) else {
-        return false;
-    };
-    edit_active(view, "Path Operation", |layer, width, height| {
-        if pictura_render::layer_shape_paths(layer, width, height).as_deref()
-            == Some(paths.as_slice())
-        {
-            return false;
-        }
-        pictura_render::set_layer_shape_paths(layer, &paths, width, height);
-        pictura_render::set_layer_live_shape(layer, None);
-        true
-    })
+    helpers::replace_shape_boolean_outline(view, coords, false)
 }
 
 pub(super) fn shape_set_active_fill(view: Pin<&mut PictureView>, on: bool, argb: u32) -> bool {

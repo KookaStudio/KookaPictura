@@ -388,13 +388,13 @@ private:
     }
 
     // Combine the new outline with the target through Qt's path booleans.
-    // False means "no target and Combine", so the caller creates a new layer.
+    // With no editable shape target, Combine may fall back to creating a layer.
     bool applyPathOperation(PictureView& v, const ShapeSpec& spec, int op)
     {
         const bool pathMode = shape_->get().mode == 1;
         const ::rust::Vec<double> existing =
             pathMode ? path_target_outline(v) : shape_active_outline(v);
-        if (existing.empty() && !pathMode && op == 1) {
+        if (existing.empty() && !pathMode && op == 1 && !path_editable_shape_layer(v)) {
             return false;
         }
         const QPainterPath before = existing.empty() ? QPainterPath() : pathFromOutlineCoords(existing);
@@ -416,8 +416,9 @@ private:
         default:
             return false;
         }
-        const ::rust::Vec<double> coords = encodeOutlinePath(result);
-        if (coords.empty()) {
+        const bool empty = result.isEmpty();
+        const ::rust::Vec<double> coords = empty ? ::rust::Vec<double>() : encodeOutlinePath(result);
+        if (!empty && coords.empty()) {
             return true;
         }
         const ::rust::Slice<const double> flat(coords.data(), coords.size());

@@ -42,8 +42,16 @@ pub(super) fn apply_shape_appearance(layer: &mut Layer, spec: &ShapeSpec, foregr
 }
 
 pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
+    view: Pin<&mut PictureView>,
+    coords: &[f64],
+) -> bool {
+    replace_shape_boolean_outline(view, coords, true)
+}
+
+pub(super) fn replace_shape_boolean_outline(
     mut view: Pin<&mut PictureView>,
     coords: &[f64],
+    clear_work_path: bool,
 ) -> bool {
     let paths = if coords.is_empty() {
         Vec::new()
@@ -59,12 +67,16 @@ pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
             return Edit::None;
         };
         let path = path.to_string();
-        let Some(layer) = pictura_render::resolve_path(doc, &path)
-            .filter(|layer| super::super::super::paths::editable_shape_layer(doc, &path, layer))
-        else {
+        let empty = paths.is_empty();
+        let Some(layer) = pictura_render::resolve_path(doc, &path).filter(|layer| {
+            if empty || clear_work_path {
+                super::super::super::paths::editable_shape_layer(doc, &path, layer)
+            } else {
+                pictura_render::is_shape_layer(layer)
+            }
+        }) else {
             return Edit::None;
         };
-        let empty = paths.is_empty();
         if empty
             && layer.vector_mask.as_ref().is_some_and(|mask| {
                 mask.explicit_empty || mask.invert || mask.disabled || mask.density != 255
@@ -88,7 +100,9 @@ pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
             pictura_render::set_layer_shape_paths(layer, &paths, width, height);
         }
         pictura_render::set_layer_live_shape(layer, None);
-        doc.work_path = VectorPath::default();
+        if clear_work_path {
+            doc.work_path = VectorPath::default();
+        }
         let after = pictura_render::damage::influence(doc, &path);
         match pictura_render::damage::union(before, after) {
             Some(rect) => Edit::regions(vec![rect], true),

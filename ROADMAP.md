@@ -266,6 +266,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-core/src/path/mirror.rs`,
       `crates/pictura-app/cpp/path_mirror.cpp`.
 - [x] Merge Shape Components normalizes overlapping contours in the active path (#532)
+- [x] Shape tool path operations commit empty results on eligible shapes and paths (#532)
 - [x] Path Selection canvas picking, shape controls, component alignment, and path display options (#532)
 - [ ] Editable per-component overlap modes and Adobe-specific constraint behavior (#542)
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
