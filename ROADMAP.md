@@ -535,12 +535,21 @@ gaps are the CS6 Extended 3D object and camera tools.
 
 ## Camera raw
 
-- [x] **Pictura Raw**, reached through `Filter > Pictura Raw…`, with eight tabs:
-      Basic, Tone Curve, Detail, HSL/Grayscale, Split Toning, Lens Corrections,
-      Effects and Camera Calibration, all wired to a Rust renderer. It applies
-      to an already-decoded image — it does not read a camera raw file.
+- [x] **Pictura Raw**, reached through `Filter > Pictura Raw…`, with eleven
+      tabs: Basic, Tone Curve, Detail, HSL/Grayscale, Split Toning, Lens
+      Corrections, Transform, Effects, Camera Calibration, Presets and
+      Snapshots, all wired to a Rust renderer. Its toolbar has working Zoom,
+      Hand, White Balance, Color Sampler, Targeted Adjustment, Crop, Straighten,
+      Rotate, Adjustment Brush, Graduated Filter, Radial Filter, Spot Removal
+      and Red Eye tools; tool state persists in the settings and the preview
+      has a Before/After toggle (#1484). It applies to an already-decoded image
+      — it does not read a camera raw file. The dialog's header names the
+      document filename and active layer and opens at about 90% of the main
+      window height, centred and clamped to the screen.
       `crates/pictura-app/cpp/pictura_raw_dialog.cpp`,
-      `crates/pictura-adjust/src/pictura_raw/`.
+      `crates/pictura-app/cpp/acr/`,
+      `crates/pictura-adjust/src/pictura_raw/`,
+      `crates/pictura-core/src/raw_tools.rs`.
 - [x] **DNG sensor reader** — `pictura_codec::read_dng` reads a DNG's CFA plane
       (TIFF or BigTIFF, uncompressed or lossless JPEG) normalized by its levels
       and active area, with its colour tags (#396).
@@ -745,12 +754,18 @@ gaps are the CS6 Extended 3D object and camera tools.
       Raw dialog save every tab's settings as `crs:` XMP in a per-user Camera
       Raw database keyed by the file's content hash or in a `<name>.xmp`
       sidecar (Preferences ▸ File Handling), falling back to the database on a
-      read-only folder; unknown keys are kept and the raw file is never
-      written (#401, #632).
+      read-only folder. The external stores preserve unknown keys and leave
+      vendor raw files unchanged (#401, #632).
       `crates/pictura-codec/src/pictura_raw/xmp.rs`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open/store.rs`.
-- [ ] Export Settings To XMP, settings inside existing DNGs and Update DNG
-      Previews (#1484)
+- [x] Export Settings To XMP, settings inside existing DNGs and Update DNG
+      Previews (#1484). File Handling can skip a DNG's `.xmp` sidecar.
+- [x] DNG `ProfileToneCurve` is applied in linear ProPhoto and exposure joins
+      `BaselineExposure` before the clip; the shared Light tone bands keep
+      pure black fixed and reduce the washed rendering of Shadows/Highlights
+      (#1484). `crates/pictura-codec/src/dng/develop.rs`,
+      `crates/pictura-adjust/src/light.rs`,
+      `crates/pictura-render/src/gpu/shader.rs`.
 - [ ] JPEG, TIFF and PSD from Save Options, file-naming templates (#633)
 - [ ] ACR Workflow Options, ACR preferences, batch raw processing, and Purge
       Camera Raw (#633)

@@ -12,6 +12,7 @@
 
 #include "acr/acr_controls.h"
 #include "acr/acr_panels.h"
+#include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
 #include "dialogs.h"
 #include "frame.h"
@@ -23,10 +24,12 @@
 #include "api/document_bridge.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QAction>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
@@ -126,11 +129,18 @@ private slots:
     void rawDialogShowsAbsoluteSliders();
     void rawDialogShowsPhotoInfo();
     void opcodeWarningNamesSkippedOpcodes();
+    void dngPreviewUsesNativeZoomAndDetail();
     void reciprocalSliderSpreadsDaylight();
 
     void settingsStorePreferencePersists();
+    void ignoreDngSidecarPreferencePersists();
     void okWritesSidecar();
     void doneWritesDatabaseOnly();
+    void okEmbedsDngSettings();
+    void doneEmbedsDngSettings();
+    void dngSaveFailureKeepsSettings();
+    void exportsDatabaseSettingsToSidecarAndDng();
+    void updatesDngPreviewsWhileDialogStaysOpen();
     void cancelAndNonInteractiveWriteNothing();
     void unwritableStoresWarnAndOpen();
 
@@ -181,6 +191,7 @@ void RawOpenTest::cleanup()
     window_->statusBar()->clearMessage();
     if (ImportSaveCoordinator* importSave = coordinator()) {
         importSave->setRawSettingsStore(0);
+        importSave->setRawIgnoreDngSidecar(false);
     }
     QDir(databaseDir()).removeRecursively();
 }
@@ -343,6 +354,16 @@ void RawOpenTest::rawDialogShowsAbsoluteSliders()
     QCOMPARE(tint->minimum(), -150.0);
     QCOMPARE(tint->maximum(), 150.0);
 
+    auto* exportSettings = raw.findChild<QAction*>(QStringLiteral("rawExportSettingsToXmp"));
+    auto* updatePreviews = raw.findChild<QAction*>(QStringLiteral("rawUpdateDngPreviews"));
+    auto* saveImage = raw.findChild<QPushButton*>(QStringLiteral("rawSaveImageButton"));
+    auto* done = raw.findChild<QPushButton*>(QStringLiteral("rawDoneButton"));
+    QVERIFY(exportSettings && !exportSettings->isEnabled());
+    QVERIFY(updatePreviews && !updatePreviews->isEnabled());
+    QVERIFY(saveImage && !saveImage->isEnabled());
+    QVERIFY(done && !done->isEnabled());
+    QVERIFY(!raw.embedSettings());
+
     PicturaRawDialog layer(nullptr, QString(), QString(), nullptr);
     auto* relative = layer.findChild<AcrSlider*>(QString::fromLatin1(acr::Temp));
     QVERIFY(relative);
@@ -357,8 +378,10 @@ void RawOpenTest::rawDialogShowsPhotoInfo()
     const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
     QString name;
     QString info;
+    QString title;
     window_->setImportDialogDriverForTest([&](QDialog& dialog) {
         if (auto* raw = qobject_cast<PicturaRawDialog*>(&dialog)) {
+            title = raw->windowTitle();
             if (auto* label = raw->findChild<QLabel*>(QStringLiteral("rawPhotoName"))) {
                 name = label->text();
             }
@@ -372,6 +395,8 @@ void RawOpenTest::rawDialogShowsPhotoInfo()
     QVERIFY2(name.contains(QStringLiteral("shot.dng")), qPrintable(name));
     QVERIFY2(info.contains(QStringLiteral("16 by 12")), qPrintable(info));
     QVERIFY2(info.contains(QStringLiteral("16 bits")), qPrintable(info));
+    QVERIFY2(title.contains(QStringLiteral("shot.dng")), qPrintable(title));
+    QVERIFY2(title.contains(QStringLiteral("Background")), qPrintable(title));
 }
 
 // rb_opcode_warning
@@ -402,6 +427,38 @@ void RawOpenTest::opcodeWarningNamesSkippedOpcodes()
     QVERIFY2(text.contains(QStringLiteral("WarpRectilinear2")), qPrintable(text));
     window_->openDocumentAtPathOutcome(plain, true);
     QVERIFY(hidden);
+}
+
+void RawOpenTest::dngPreviewUsesNativeZoomAndDetail()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("detail.dng"), test::rawDng(1152, 24, true));
+    bool loaded = false;
+    QString zoom;
+    QSize coarse;
+    QSize tile;
+    QRect photo;
+    window_->setImportDialogDriverForTest([&](QDialog& dialog) {
+        auto* raw = qobject_cast<PicturaRawDialog*>(&dialog);
+        if (!raw) return false;
+        raw->show();
+        auto* pane = raw->previewPaneForTest();
+        auto* edit = pane->zoomEditForTest();
+        coarse = pane->image().size();
+        edit->setText(QStringLiteral("4000%"));
+        QTest::keyClick(edit, Qt::Key_Return);
+        zoom = edit->text();
+        loaded = QTest::qWaitFor([&] { return !pane->rawDetailSizeForTest().isEmpty(); }, 5000);
+        tile = pane->rawDetailSizeForTest();
+        photo = pane->imageRectForTest();
+        return false;
+    });
+    window_->openDocumentAtPathOutcome(path, true);
+    QVERIFY(loaded);
+    QCOMPARE(zoom, QStringLiteral("3200%"));
+    QCOMPARE(photo.size(), QSize(1152 * 32, 24 * 32));
+    QVERIFY(coarse.width() < 1152);
+    QVERIFY(tile.width() < coarse.width());
 }
 
 // raw_open_reciprocal_slider
@@ -438,11 +495,35 @@ void RawOpenTest::settingsStorePreferencePersists()
     QCOMPARE(combo->currentIndex(), 1);
 }
 
+void RawOpenTest::ignoreDngSidecarPreferencePersists()
+{
+    test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    const auto checkbox = [](PicturaMainWindow& window) {
+        window.showPreferences(PreferencesDialog::kFileHandling);
+        return window.preferencesDialog()->findChild<QCheckBox*>(
+            QStringLiteral("preferences_rawIgnoreDngSidecar"));
+    };
+    {
+        auto window = test::makeMainWindow();
+        auto* box = checkbox(*window);
+        QVERIFY(box);
+        QVERIFY(!box->isChecked());
+        box->setChecked(true);
+        QVERIFY(window->findChild<ImportSaveCoordinator*>()->rawIgnoreDngSidecar());
+    }
+    auto window = test::makeMainWindow();
+    auto* box = checkbox(*window);
+    QVERIFY(box);
+    QVERIFY(box->isChecked());
+    QVERIFY(window->findChild<ImportSaveCoordinator*>()->rawIgnoreDngSidecar());
+}
+
 // raw_store_ok_writes
 void RawOpenTest::okWritesSidecar()
 {
     QTemporaryDir dir;
-    const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    const QString path = writeFile(dir, QStringLiteral("shot.orf"), test::rawOrf(16, 12));
     QVERIFY(!path.isEmpty());
     coordinator()->setRawSettingsStore(1);
     window_->setImportDialogDriverForTest([](QDialog& dialog) {
@@ -467,7 +548,7 @@ void RawOpenTest::okWritesSidecar()
 void RawOpenTest::doneWritesDatabaseOnly()
 {
     QTemporaryDir dir;
-    const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    const QString path = writeFile(dir, QStringLiteral("shot.orf"), test::rawOrf(16, 12));
     int doneButtons = 0;
     window_->setImportDialogDriverForTest([&doneButtons](QDialog& dialog) {
         auto* done = dialog.findChild<QPushButton*>(QStringLiteral("rawDoneButton"));
@@ -485,11 +566,157 @@ void RawOpenTest::doneWritesDatabaseOnly()
     QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("shot.xmp"))));
 }
 
+void RawOpenTest::okEmbedsDngSettings()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("embed.dng"), test::rawDng(16, 12, true));
+    QVERIFY(!path.isEmpty());
+    coordinator()->setRawSettingsStore(1);
+    window_->setImportDialogDriverForTest([](QDialog& dialog) {
+        auto* exposure = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Exposure));
+        if (!exposure) {
+            return false;
+        }
+        exposure->setValue(1.0);
+        emit exposure->valueChanged();
+        return true;
+    });
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true), PicturaMainWindow::OpenOutcome::Opened);
+    QCOMPARE(window_->documentCount(), 1);
+    QVERIFY(readFile(path).contains("crs:Exposure2012=\"+1.00\""));
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("embed.xmp"))));
+    QVERIFY(databaseRecords().isEmpty());
+}
+
+void RawOpenTest::doneEmbedsDngSettings()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("embed.dng"), test::rawDng(16, 12, true));
+    QVERIFY(!path.isEmpty());
+    window_->setImportDialogDriverForTest([](QDialog& dialog) {
+        if (auto* done = dialog.findChild<QPushButton*>(QStringLiteral("rawDoneButton"))) {
+            done->click();
+        }
+        return false;
+    });
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true), PicturaMainWindow::OpenOutcome::Cancelled);
+    QCOMPARE(window_->documentCount(), 0);
+    QVERIFY(readFile(path).contains("crs:WhiteBalance=\"As Shot\""));
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("embed.xmp"))));
+    QVERIFY(databaseRecords().isEmpty());
+}
+
+void RawOpenTest::dngSaveFailureKeepsSettings()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("busy.dng"), test::rawDng(16, 12, true));
+    const QByteArray replacement = test::rawDng(12, 12, true);
+    QVERIFY(!path.isEmpty());
+    int visits = 0;
+    bool settingsRetained = false;
+    window_->setImportDialogDriverForTest([&](QDialog& dialog) {
+        if (!qobject_cast<PicturaRawDialog*>(&dialog)) {
+            return false;
+        }
+        auto* exposure = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Exposure));
+        if (!exposure) {
+            return false;
+        }
+        ++visits;
+        if (visits == 1) {
+            exposure->setValue(1.0);
+            emit exposure->valueChanged();
+            return writeFile(dir, QStringLiteral("busy.dng"), replacement) == path;
+        }
+        const auto* status = dialog.findChild<QLabel*>(QStringLiteral("rawSaveStatus"));
+        settingsRetained = exposure->value() == 1.0 && status
+            && status->text().contains(QStringLiteral("changed after it was opened"));
+        return false;
+    });
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true), PicturaMainWindow::OpenOutcome::Cancelled);
+    QCOMPARE(visits, 2);
+    QVERIFY(settingsRetained);
+    QCOMPARE(window_->documentCount(), 0);
+    QCOMPARE(readFile(path), replacement);
+}
+
+void RawOpenTest::exportsDatabaseSettingsToSidecarAndDng()
+{
+    QTemporaryDir dir;
+    QVERIFY(QDir().mkpath(databaseDir()));
+    const QByteArray stored = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="+0.75" crs:Unknown="keep"/></rdf:RDF></x:xmpmeta>)";
+    const QByteArray sidecarMetadata = R"(<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" dc:creator="Original"/></rdf:RDF></x:xmpmeta>)";
+    for (const bool dng : {false, true}) {
+        const QByteArray bytes = dng ? test::rawDng(16, 12, true) : test::rawOrf(16, 12);
+        const QString path = writeFile(dir, dng ? QStringLiteral("edit.dng") : QStringLiteral("vendor.orf"), bytes);
+        const QByteArray key = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+        QFile record(QDir(databaseDir()).filePath(QString::fromLatin1(key) + QStringLiteral(".xmp")));
+        QVERIFY(record.open(QIODevice::WriteOnly));
+        QCOMPARE(record.write(stored), stored.size());
+        record.close();
+        const QString sidecar = dng ? QString() : writeFile(dir, QStringLiteral("vendor.xmp"), sidecarMetadata);
+        bool exported = false;
+        window_->setImportDialogDriverForTest([&exported, dng](QDialog& dialog) {
+            auto* action = dialog.findChild<QAction*>(QStringLiteral("rawExportSettingsToXmp"));
+            auto* previews = dialog.findChild<QAction*>(QStringLiteral("rawUpdateDngPreviews"));
+            auto* exposure = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Exposure));
+            auto* status = dialog.findChild<QLabel*>(QStringLiteral("rawSaveStatus"));
+            if (!action || !action->isEnabled() || !previews || previews->isEnabled() != dng
+                || !exposure || !status) {
+                return false;
+            }
+            exposure->setValue(2.0);
+            emit exposure->valueChanged();
+            action->trigger();
+            exported = status->text().contains(QStringLiteral("exported"));
+            return false;
+        });
+        QCOMPARE(window_->openDocumentAtPathOutcome(path, true), PicturaMainWindow::OpenOutcome::Cancelled);
+        QVERIFY(exported);
+        const QByteArray output = readFile(dng ? path : sidecar);
+        QVERIFY(output.contains("crs:Exposure2012=\"+0.75\""));
+        QVERIFY(output.contains("crs:Unknown=\"keep\""));
+        if (!dng) {
+            QVERIFY(output.contains("dc:creator=\"Original\""));
+            QCOMPARE(readFile(path), bytes);
+        }
+    }
+}
+
+void RawOpenTest::updatesDngPreviewsWhileDialogStaysOpen()
+{
+    QTemporaryDir dir;
+    const QByteArray original = test::rawDng(16, 12, true);
+    const QString path = writeFile(dir, QStringLiteral("preview.dng"), original);
+    QVERIFY(!path.isEmpty());
+    bool updated = false;
+    window_->setImportDialogDriverForTest([&updated](QDialog& dialog) {
+        auto* action = dialog.findChild<QAction*>(QStringLiteral("rawUpdateDngPreviews"));
+        auto* exposure = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Exposure));
+        auto* status = dialog.findChild<QLabel*>(QStringLiteral("rawSaveStatus"));
+        if (!action || !action->isEnabled() || !exposure || !status) {
+            return false;
+        }
+        exposure->setValue(1.0);
+        emit exposure->valueChanged();
+        action->trigger();
+        updated = status->text().contains(QStringLiteral("previews updated")) && exposure->value() == 1.0;
+        return false;
+    });
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true), PicturaMainWindow::OpenOutcome::Cancelled);
+    QVERIFY(updated);
+    const QByteArray changed = readFile(path);
+    QCOMPARE(changed.mid(8, original.size() - 8), original.mid(8));
+    QVERIFY(changed.mid(original.size()).contains(QByteArray("\xff\xd8\xff", 3)));
+    QVERIFY(!changed.contains("crs:Exposure2012"));
+}
+
 // raw_store_cancel_writes_nothing
 void RawOpenTest::cancelAndNonInteractiveWriteNothing()
 {
     QTemporaryDir dir;
-    const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    const QByteArray raw = test::rawDng(16, 12, true);
+    const QString path = writeFile(dir, QStringLiteral("shot.dng"), raw);
     coordinator()->setRawSettingsStore(1);
     Seen seen;
     window_->setImportDialogDriverForTest(driver(&seen, false));
@@ -500,13 +727,14 @@ void RawOpenTest::cancelAndNonInteractiveWriteNothing()
     QCOMPARE(seen.rawDialogs, 1);
     QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("shot.xmp"))));
     QVERIFY(databaseRecords().isEmpty());
+    QCOMPARE(readFile(path), raw);
 }
 
 // raw_store_unwritable_warns
 void RawOpenTest::unwritableStoresWarnAndOpen()
 {
     QTemporaryDir dir;
-    const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    const QString path = writeFile(dir, QStringLiteral("shot.orf"), test::rawOrf(16, 12));
     const QString blocker = writeFile(dir, QStringLiteral("not-a-folder"), QByteArray("x"));
     QVERIFY(!path.isEmpty() && !blocker.isEmpty());
     const QFileDevice::Permissions normal = QFile::permissions(dir.path());

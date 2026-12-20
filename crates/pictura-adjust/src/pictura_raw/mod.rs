@@ -17,6 +17,7 @@ mod lens;
 mod ranges;
 mod split_toning;
 mod tone_curve;
+mod tools;
 
 #[cfg(test)]
 mod rgb16_tests;
@@ -69,7 +70,30 @@ pub fn render_pictura_raw(
         return Ok(input.clone());
     }
 
-    let (w, h) = (input.width as usize, input.height as usize);
+    let (src_w, src_h) = (input.width as usize, input.height as usize);
+    let (w, h, planar) = if settings.tools.has_geometry() {
+        // PixelBuffer is planar while the geometry sampler works interleaved.
+        let in_planar = &input.data;
+        let interleaved: Vec<u8> = (0..n)
+            .flat_map(|i| (0..ch).map(move |c| in_planar[c * n + i]))
+            .collect();
+        let Some((nw, nh, data)) =
+            tools::apply_geometry_u8(src_w, src_h, &interleaved, ch, &settings.tools)
+        else {
+            return Ok(input.clone());
+        };
+        let plane = nw * nh;
+        let mut planar = vec![0u8; plane * ch];
+        for i in 0..plane {
+            for c in 0..ch {
+                planar[c * plane + i] = data[i * ch + c];
+            }
+        }
+        (nw, nh, planar)
+    } else {
+        (src_w, src_h, input.data.to_vec())
+    };
+    let n = w * h;
     let mut p = Planes {
         r: vec![0f32; n],
         g: vec![0f32; n],
@@ -78,21 +102,21 @@ pub fn render_pictura_raw(
         h,
     };
     for i in 0..n {
-        p.r[i] = input.data[i] as f32 / 255.0;
-        p.g[i] = input.data[n + i] as f32 / 255.0;
-        p.b[i] = input.data[2 * n + i] as f32 / 255.0;
+        p.r[i] = planar[i] as f32 / 255.0;
+        p.g[i] = planar[n + i] as f32 / 255.0;
+        p.b[i] = planar[2 * n + i] as f32 / 255.0;
     }
 
     run_stages(&mut p, settings);
 
-    let mut out = PixelBuffer::new(input.width, input.height, input.channels);
+    let mut out = PixelBuffer::new(w as u32, h as u32, input.channels);
     for i in 0..n {
         out.data[i] = (p.r[i] * 255.0).round().clamp(0.0, 255.0) as u8;
         out.data[n + i] = (p.g[i] * 255.0).round().clamp(0.0, 255.0) as u8;
         out.data[2 * n + i] = (p.b[i] * 255.0).round().clamp(0.0, 255.0) as u8;
     }
     if ch == 4 {
-        out.data[3 * n..4 * n].copy_from_slice(&input.data[3 * n..4 * n]);
+        out.data[3 * n..4 * n].copy_from_slice(&planar[3 * n..4 * n]);
     }
     Ok(out)
 }
@@ -106,6 +130,17 @@ pub fn render_pictura_raw_rgb16(
     rgb: &[u16],
     settings: &PicturaRawSettings,
 ) -> Result<Vec<u16>, AdjustError> {
+    render_pictura_raw_rgb16_sized(width, height, rgb, settings).map(|(_, _, rgb)| rgb)
+}
+
+/// [`render_pictura_raw_rgb16`] carrying the transformed dimensions when the
+/// tool state contains rotate/crop/straighten geometry.
+pub fn render_pictura_raw_rgb16_sized(
+    width: usize,
+    height: usize,
+    rgb: &[u16],
+    settings: &PicturaRawSettings,
+) -> Result<(usize, usize, Vec<u16>), AdjustError> {
     let n = width * height;
     if n == 0 {
         return Err(AdjustError::InvalidParams("empty buffer".into()));
@@ -116,8 +151,17 @@ pub fn render_pictura_raw_rgb16(
         ));
     }
     if settings == &PicturaRawSettings::default() {
-        return Ok(rgb.to_vec());
+        return Ok((width, height, rgb.to_vec()));
     }
+    let (width, height, rgb): (usize, usize, Vec<u16>) = if settings.tools.has_geometry() {
+        match tools::apply_geometry_u16(width, height, rgb, &settings.tools) {
+            Some((nw, nh, data)) => (nw, nh, data),
+            None => (width, height, rgb.to_vec()),
+        }
+    } else {
+        (width, height, rgb.to_vec())
+    };
+    let n = width * height;
     let channel = |c: usize| -> Vec<f32> {
         rgb.iter()
             .skip(c)
@@ -138,9 +182,17 @@ pub fn render_pictura_raw_rgb16(
     for i in 0..n {
         out.extend([to16(p.r[i]), to16(p.g[i]), to16(p.b[i])]);
     }
-    Ok(out)
+    Ok((width, height, out))
 }
 
+/// The transformed output size for `tools` without rendering pixels.
+pub fn raw_geometry_size(
+    width: usize,
+    height: usize,
+    tools: &pictura_core::RawTools,
+) -> (usize, usize) {
+    tools::geometry_size(width, height, tools)
+}
 fn run_stages(p: &mut Planes, settings: &PicturaRawSettings) {
     basic::apply(p, &settings.basic);
     tone_curve::apply(p, &settings.tone_curve);
@@ -150,6 +202,7 @@ fn run_stages(p: &mut Planes, settings: &PicturaRawSettings) {
     lens::apply(p, &settings.lens);
     effects::apply(p, &settings.effects);
     calibration::apply(p, &settings.calibration);
+    tools::apply(p, &settings.tools);
 }
 
 /// Separable box blur with clamped edges, `O(pixels)`. `radius` is the half

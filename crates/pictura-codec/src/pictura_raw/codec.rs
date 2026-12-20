@@ -7,7 +7,7 @@
 
 use pictura_core::{
     CameraCalibration, CrsSettings, Detail, Effects, Hsl, Lens, PicturaRawSettings, RawMode,
-    SplitToning, ToneCurve, HSL_RANGES,
+    RawTools, SplitToning, ToneCurve, HSL_RANGES,
 };
 
 use crate::descriptor::{get_object_item, DescValue};
@@ -32,6 +32,9 @@ pub(super) fn decode_items(items: &[(Vec<u8>, DescValue)]) -> PicturaRawSettings
         lens: decode_lens(items),
         effects: decode_effects(items),
         calibration: decode_calibration(items),
+        tools: text(items, b"PkOp")
+            .map(|value| RawTools::from_text(&value))
+            .unwrap_or_default(),
     }
 }
 
@@ -151,6 +154,11 @@ pub(super) fn encode_items(settings: &PicturaRawSettings) -> Vec<(Vec<u8>, DescV
     push_int(&mut items, b"BHue", c.blue_hue);
     push_int(&mut items, b"BSat", c.blue_saturation);
     push_int(&mut items, b"BlkB", c.shadow_tint);
+
+    let tools_text = settings.tools.to_text();
+    if !tools_text.is_empty() {
+        push_text(&mut items, b"PkOp", Some(tools_text.as_str()));
+    }
 
     items
 }

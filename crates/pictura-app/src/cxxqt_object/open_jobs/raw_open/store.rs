@@ -1,6 +1,6 @@
 //! Where a raw file's settings record lives (#401, `document/raw-settings-storage`):
 //! the per-user Camera Raw database, one `<content hash>.xmp` per file, or the
-//! `<stem>.xmp` sidecar beside it. The raw file itself is never written.
+//! `<stem>.xmp` sidecar beside it. DNG storage is handled by the file update job.
 
 use crate::cxxqt_object::helpers::safe_io;
 use pictura_codec::{pictura_raw_to_xmp, WhiteBalance};
@@ -8,7 +8,7 @@ use pictura_core::PicturaRawSettings;
 use std::path::{Path, PathBuf};
 
 /// A record larger than this is not read.
-const RECORD_LIMIT: u64 = 4 * 1024 * 1024;
+pub(super) const RECORD_LIMIT: u64 = 4 * 1024 * 1024;
 
 /// The Save Camera Raw Settings In preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +39,7 @@ impl StoreKind {
 #[derive(Clone, Debug)]
 pub(in crate::cxxqt_object) struct RawStores {
     pub(super) preferred: StoreKind,
+    pub(super) ignore_dng_sidecar: bool,
     /// The database folder; `None` when the user has no data folder.
     pub(super) database: Option<PathBuf>,
 }
@@ -46,9 +47,10 @@ pub(in crate::cxxqt_object) struct RawStores {
 impl RawStores {
     /// The user's stores: the database under `$XDG_DATA_HOME`, else
     /// `~/.local/share`.
-    pub(super) fn for_user(preferred: StoreKind) -> Self {
+    pub(super) fn for_user(preferred: StoreKind, ignore_dng_sidecar: bool) -> Self {
         Self {
             preferred,
+            ignore_dng_sidecar,
             database: database_dir(&|key| std::env::var(key).ok()),
         }
     }
@@ -68,7 +70,7 @@ fn database_dir(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 
 /// The sidecar beside `raw`: an existing `<stem>.XMP` when there is no
 /// `<stem>.xmp`, else `<stem>.xmp`.
-fn sidecar_path(raw: &Path) -> PathBuf {
+pub(super) fn sidecar_path(raw: &Path) -> PathBuf {
     let lower = raw.with_extension("xmp");
     let upper = raw.with_extension("XMP");
     if !lower.exists() && upper.exists() {
@@ -97,6 +99,28 @@ pub(super) fn read_record(raw: &Path, key: &str, stores: &RawStores) -> Option<V
             let path = record_path(kind, raw, key, stores)?;
             safe_io::read_capped(path, RECORD_LIMIT)
         })
+}
+
+pub(super) fn read_database(raw: &Path, key: &str, stores: &RawStores) -> Option<Vec<u8>> {
+    let path = record_path(StoreKind::Database, raw, key, stores)?;
+    safe_io::read_capped(path, RECORD_LIMIT)
+}
+
+pub(super) fn copy_database_record(
+    key: &str,
+    record: &[u8],
+    stores: &RawStores,
+) -> Result<Option<PathBuf>, String> {
+    use std::io::Write;
+    let path = record_path(StoreKind::Database, Path::new(""), key, stores)
+        .ok_or_else(|| "there is no Camera Raw database folder".to_string())?;
+    match safe_io::write_new_atomically_with(&path, |out| out.write_all(record)) {
+        Ok(()) => Ok(Some(path)),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
+        Err(error) => Err(format!(
+            "the Camera Raw database record could not be kept: {error}"
+        )),
+    }
 }
 
 /// Where a save went.

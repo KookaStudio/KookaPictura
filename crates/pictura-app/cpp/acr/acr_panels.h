@@ -1,6 +1,6 @@
 #pragma once
 
-// The nine ACR tab panels. One `.cpp` per tab; each exposes the controls the
+// The eleven ACR panels. One `.cpp` per tab or shared module; each exposes the controls the
 // reference screenshots list and writes them into the shared `AcrSettings`.
 
 #include "acr_controls.h"
@@ -41,6 +41,7 @@ public:
 
     // Feed the preview image so the parametric graph can draw its histogram.
     void setPreviewImage(const QImage& image);
+    void reloadFromSettings() override;
 
 private:
     AcrParamCurveGraph* graph_ = nullptr;
@@ -58,6 +59,10 @@ class AcrHslPanel : public AcrPanel {
 
 public:
     explicit AcrHslPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
+
+private:
+    QWidget* gray_ = nullptr;
 };
 
 class AcrSplitToningPanel : public AcrPanel {
@@ -74,11 +79,21 @@ public:
     explicit AcrLensPanel(AcrSettings* settings, QWidget* parent = nullptr);
 };
 
+class AcrTransformPanel : public AcrPanel {
+    Q_OBJECT
+
+public:
+    explicit AcrTransformPanel(AcrSettings* settings, QWidget* parent = nullptr);
+
+    void reloadFromSettings() override;
+};
+
 class AcrEffectsPanel : public AcrPanel {
     Q_OBJECT
 
 public:
     explicit AcrEffectsPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
 };
 
 class AcrCalibrationPanel : public AcrPanel {
@@ -86,6 +101,7 @@ class AcrCalibrationPanel : public AcrPanel {
 
 public:
     explicit AcrCalibrationPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
 };
 
 } // namespace pictura

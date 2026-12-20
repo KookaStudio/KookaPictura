@@ -143,12 +143,17 @@ fn fixture_dng_edited(
         tags.push((700, Value::Byte(packet.as_bytes().to_vec())));
     }
     edit(&mut tags);
-    tags.sort_by_key(|(tag, _)| *tag);
-
     let mut out = b"II".to_vec();
     out.extend(42u16.to_le_bytes());
     out.extend(ifd_at.to_le_bytes());
     out.extend(&samples);
+    append_fixture_ifd(&mut out, tags);
+    out
+}
+
+fn append_fixture_ifd(out: &mut Vec<u8>, mut tags: Vec<(u16, Value)>) -> u32 {
+    tags.sort_by_key(|(tag, _)| *tag);
+    let ifd_at = out.len() as u32;
     let table_len = 2 + tags.len() as u32 * 12 + 4;
     let mut blob_at = ifd_at + table_len;
     let mut table = Vec::new();
@@ -199,6 +204,46 @@ fn fixture_dng_edited(
     table.extend(0u32.to_le_bytes());
     out.extend(table);
     out.extend(blobs);
+    ifd_at
+}
+
+pub(super) fn fixture_orf() -> Vec<u8> {
+    let width = 16u32;
+    let height = 12u32;
+    let mut out = b"IIRO\0\0\0\0".to_vec();
+    for i in 0..width * height {
+        out.extend((8000u16 + i as u16 * 170).to_le_bytes());
+    }
+    let mut note = b"OLYMPUS\0II\x03\0".to_vec();
+    append_fixture_ifd(
+        &mut note,
+        vec![
+            (0x1011, Value::Short(vec![256, 0, 0, 0, 256, 0, 0, 0, 256])),
+            (0x1017, Value::Short(vec![256])),
+            (0x1018, Value::Short(vec![256])),
+        ],
+    );
+    let exif = append_fixture_ifd(
+        &mut out,
+        vec![
+            (37500, Value::Byte(note)),
+            (0xa302, Value::Byte(vec![2, 0, 2, 0, 0, 1, 1, 2])),
+        ],
+    );
+    let first = append_fixture_ifd(
+        &mut out,
+        vec![
+            (256, Value::Long(vec![width])),
+            (257, Value::Long(vec![height])),
+            (258, Value::Short(vec![16])),
+            (259, Value::Short(vec![1])),
+            (273, Value::Long(vec![8])),
+            (278, Value::Long(vec![height])),
+            (279, Value::Long(vec![width * height * 2])),
+            (34665, Value::Long(vec![exif])),
+        ],
+    );
+    out[4..8].copy_from_slice(&first.to_le_bytes());
     out
 }
 
@@ -212,6 +257,7 @@ pub(super) fn write(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
 pub(super) fn stores(dir: &Path, preferred: StoreKind) -> RawStores {
     RawStores {
         preferred,
+        ignore_dng_sidecar: false,
         database: Some(dir.join("db")),
     }
 }
@@ -552,4 +598,54 @@ fn negative_exposure_recovers_clipped_highlights() {
         dim.iter().zip(&bright).all(|(d, b)| d < b),
         "{dim:?} {bright:?}"
     );
+}
+
+#[test]
+fn develop_applies_tool_geometry_and_local_tools() {
+    let dir = temp_dir();
+    let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
+    let pending = pending(&path);
+    let source = &pending.source;
+    let seed = pending.seed.clone();
+    let develop = |settings: &pictura_core::PicturaRawSettings| {
+        develop_pixels(
+            source.camera.clone(),
+            &source.look,
+            source.as_shot,
+            settings,
+        )
+        .unwrap()
+    };
+    let base = develop(&seed);
+    assert_eq!((base.width, base.height), (16, 12));
+
+    let mut rotated = seed.clone();
+    rotated.tools.rotation = Some(1);
+    let turned = develop(&rotated);
+    assert_eq!((turned.width, turned.height), (12, 16));
+
+    let mut cropped = seed.clone();
+    cropped.tools.crop = Some(pictura_core::RawCrop {
+        x: 0.0,
+        y: 0.0,
+        width: 0.5,
+        height: 0.5,
+        angle_deg: 0.0,
+    });
+    let cut = develop(&cropped);
+    assert_eq!((cut.width, cut.height), (8, 6));
+
+    let mut local = seed.clone();
+    local.tools.locals.push(pictura_core::RawLocalAdjustment {
+        kind: pictura_core::RawLocalKind::Brush,
+        points: vec![[0.5, 0.5]],
+        radius: 0.4,
+        feather: 0.2,
+        effects: pictura_core::RawLocalEffects {
+            exposure: 1.0,
+            ..Default::default()
+        },
+    });
+    let edited = develop(&local);
+    assert_ne!(edited.rgb, base.rgb);
 }

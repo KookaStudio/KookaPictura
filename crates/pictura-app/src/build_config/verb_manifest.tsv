@@ -115,8 +115,13 @@ free	purge_history	purge_history	api/document_bridge.h	pictura_app/src/cxxqt_obj
 free	purge_named_history	purge_named_history	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_history/purge.cxxqt.h
 free	raw_as_shot_temperature	raw_as_shot_temperature	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_as_shot_tint	raw_as_shot_tint	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_can_export_settings	raw_can_export_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_dng_default_path	raw_dng_default_path	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_preview	raw_preview	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_crop	raw_preview_detail_crop	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_new	raw_preview_detail_new	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_prepare	raw_preview_detail_prepare	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_dimensions	raw_preview_dimensions	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_cancel	raw_save_dng_cancel	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_finish	raw_save_dng_finish	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_progress	raw_save_dng_progress	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
@@ -125,6 +130,8 @@ free	raw_save_dng_start	raw_save_dng_start	api/document_bridge.h	pictura_app/src
 free	raw_save_settings	raw_save_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_seed_settings	raw_seed_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_sniff_path	raw_sniff_path	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_source_is_dng	raw_source_is_dng	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_start_settings_update	raw_start_settings_update	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	recovery_checkpoint	recovery_checkpoint	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/recovery.cxxqt.h
 free	recovery_discard	recovery_discard	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/recovery.cxxqt.h
 free	recovery_discard_async	recovery_discard_async	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/recovery.cxxqt.h

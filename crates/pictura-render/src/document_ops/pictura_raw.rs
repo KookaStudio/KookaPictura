@@ -11,7 +11,7 @@
 
 use pictura_core::{
     layer_pixel_locked, Channel, ColorMode, Document, FilterMask, Layer, PicturaRawSettings,
-    PixelBuffer, PsdRect, SmartObjectKind,
+    PixelBuffer, PsdRect, RawTools, SmartObjectKind,
 };
 
 use super::layer_ops::{resolve_path, resolve_path_mut};
@@ -24,6 +24,15 @@ use super::layer_ops::{resolve_path, resolve_path_mut};
 /// the filtered source at the layer rect, alpha is preserved, and the settings
 /// are attached to the camera-raw smart filter.
 pub fn apply_pictura_raw(
+    doc: &mut Document,
+    path: &str,
+    settings: &PicturaRawSettings,
+    selection: Option<FilterMask>,
+) -> bool {
+    apply_with_raw_geometry(doc, path, settings, selection, apply_smart_pixels)
+}
+
+fn apply_smart_pixels(
     doc: &mut Document,
     path: &str,
     settings: &PicturaRawSettings,
@@ -58,6 +67,188 @@ pub fn apply_pictura_raw(
         return false;
     }
     write_proxy(layer, &filtered, color_channels);
+    true
+}
+
+fn apply_with_raw_geometry(
+    doc: &mut Document,
+    path: &str,
+    settings: &PicturaRawSettings,
+    selection: Option<FilterMask>,
+    apply_pixels: impl FnOnce(&mut Document, &str, &PicturaRawSettings, Option<FilterMask>) -> bool,
+) -> bool {
+    let tools = &settings.tools;
+    if !tools.has_geometry() {
+        return apply_pixels(doc, path, settings, selection);
+    }
+    let Some(before) = resolve_path(doc, path).map(|layer| layer.rect) else {
+        return false;
+    };
+    let mut next = doc.clone();
+    if before.is_empty() || !apply_pictura_raw_geometry(&mut next, tools) {
+        return false;
+    }
+    let Some(after) = resolve_path(&next, path).map(|layer| layer.rect) else {
+        return false;
+    };
+    if after.is_empty() {
+        return false;
+    }
+    let mut pixel_settings = settings.clone();
+    pixel_settings.tools.clear_geometry();
+    if let Some(crop) = &tools.crop {
+        reframe_local_edits(&mut pixel_settings.tools, tools, crop, before, after);
+    }
+    let selection = if let Some(mask) = selection {
+        let Some(mask) = reframe_selection(doc, tools, mask) else {
+            return false;
+        };
+        Some(mask)
+    } else {
+        None
+    };
+    if !apply_pixels(&mut next, path, &pixel_settings, selection) {
+        return false;
+    }
+    *doc = next;
+    true
+}
+
+/// Use the same rect offsets and sampling as a document layer mask. The
+/// scratch document contains only the coverage plane.
+fn reframe_selection(doc: &Document, tools: &RawTools, mask: FilterMask) -> Option<FilterMask> {
+    let mut carrier = Layer::default();
+    carrier.mask = Some(pictura_core::LayerMask {
+        rect: mask.rect,
+        data: Some(mask.data),
+        default_color: 0,
+        disabled: false,
+        flags: 0,
+        extra: Default::default(),
+        density: 255,
+        feather_bits: 0,
+    });
+    let mut frame = Document {
+        width: doc.width,
+        height: doc.height,
+        layers: pictura_core::LayerStack::from_layers(vec![carrier]),
+        ..Default::default()
+    };
+    if !apply_pictura_raw_geometry(&mut frame, tools) {
+        return None;
+    }
+    let mask = frame.layers.pop()?.mask?;
+    Some(FilterMask {
+        rect: mask.rect,
+        data: mask.data?,
+    })
+}
+
+// Cropping shifts layers while retaining their off-canvas pixels. Expand the
+// crop-relative gestures back into the complete transformed layer.
+fn reframe_local_edits(
+    pixels: &mut RawTools,
+    tools: &RawTools,
+    crop: &pictura_core::RawCrop,
+    before: PsdRect,
+    after: PsdRect,
+) {
+    let (src_w, src_h) = (before.width() as usize, before.height() as usize);
+    let straighten = RawTools {
+        rotation: tools.rotation,
+        crop: Some(pictura_core::RawCrop {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+            angle_deg: crop.angle_deg,
+        }),
+        ..Default::default()
+    };
+    let (frame_w, frame_h) = pictura_adjust::raw_geometry_size(src_w, src_h, &straighten);
+    let (crop_w, crop_h) = pictura_adjust::raw_geometry_size(src_w, src_h, tools);
+    let (layer_w, layer_h) = (after.width() as usize, after.height() as usize);
+    let crop_start = |offset: f64, frame: usize, layer: usize| {
+        let start = (offset.clamp(0.0, 1.0) * frame as f64).round() as usize;
+        layer.saturating_sub(frame) / 2 + start.min(frame - 1)
+    };
+    let left = crop_start(crop.x, frame_w, layer_w);
+    let top = crop_start(crop.y, frame_h, layer_h);
+    let normalized = |v: f64, start: usize, span: usize, full: usize| {
+        (start as f64 + v * (span - 1) as f64) / (full - 1).max(1) as f64
+    };
+    let radius_scale = crop_w.min(crop_h) as f64 / layer_w.min(layer_h) as f64;
+    for spot in &mut pixels.spots {
+        spot.x = normalized(spot.x, left, crop_w, layer_w);
+        spot.y = normalized(spot.y, top, crop_h, layer_h);
+        spot.radius *= radius_scale;
+    }
+    for eye in &mut pixels.red_eyes {
+        eye.x = (left as f64 + eye.x * crop_w as f64) / layer_w as f64;
+        eye.y = (top as f64 + eye.y * crop_h as f64) / layer_h as f64;
+        eye.width *= crop_w as f64 / layer_w as f64;
+        eye.height *= crop_h as f64 / layer_h as f64;
+    }
+    for local in &mut pixels.locals {
+        for [x, y] in &mut local.points {
+            *x = normalized(*x, left, crop_w, layer_w);
+            *y = normalized(*y, top, crop_h, layer_h);
+        }
+        local.radius *= radius_scale;
+    }
+}
+
+/// Apply the tool state's rotate/crop/straighten geometry to the whole
+/// document, matching the pixel transform used by the dialog previews.
+/// Returns whether the document changed.
+pub fn apply_pictura_raw_geometry(doc: &mut Document, tools: &RawTools) -> bool {
+    if !tools.has_geometry() {
+        return false;
+    }
+    let turns = tools.rotation.unwrap_or(0).rem_euclid(4) as u8;
+    if turns != 0 && super::rotate_document(doc, turns).is_err() {
+        return false;
+    }
+    if let Some(crop) = &tools.crop {
+        if crop.angle_deg.abs() > 1e-6 && crop.angle_deg.abs() < 89.0 {
+            let w = doc.width;
+            let h = doc.height;
+            let rad = crop.angle_deg.to_radians();
+            let (sin, cos) = (rad.sin().abs(), rad.cos().abs());
+            let scale = (w as f64 / (w as f64 * cos + h as f64 * sin))
+                .min(h as f64 / (w as f64 * sin + h as f64 * cos));
+            let ow = ((w as f64 * scale).round() as u32).max(1);
+            let oh = ((h as f64 * scale).round() as u32).max(1);
+            if !super::rotate_document_in_with(
+                doc,
+                crop.angle_deg,
+                (w as f64 / 2.0, h as f64 / 2.0),
+                super::Interpolation::Bicubic,
+            ) {
+                return false;
+            }
+            let x = (doc.width as i32 - ow as i32) / 2;
+            let y = (doc.height as i32 - oh as i32) / 2;
+            if !super::crop_document(doc, x, y, ow, oh) {
+                return false;
+            }
+        }
+        let w = doc.width as f64;
+        let h = doc.height as f64;
+        let x0 = (crop.x.clamp(0.0, 1.0) * w)
+            .round()
+            .clamp(0.0, (doc.width.saturating_sub(1)) as f64) as i32;
+        let y0 = (crop.y.clamp(0.0, 1.0) * h)
+            .round()
+            .clamp(0.0, (doc.height.saturating_sub(1)) as f64) as i32;
+        let cw = (crop.width.clamp(0.01, 1.0) * w)
+            .round()
+            .clamp(1.0, (doc.width as i32 - x0) as f64) as u32;
+        let ch = (crop.height.clamp(0.01, 1.0) * h)
+            .round()
+            .clamp(1.0, (doc.height as i32 - y0) as f64) as u32;
+        return super::crop_document(doc, x0, y0, cw, ch);
+    }
     true
 }
 
@@ -112,8 +303,8 @@ fn has_color_channels(layer: &Layer, color_channels: usize) -> bool {
 /// Returns `false` without mutating unless [`can_apply_pictura_raw_destructive`]
 /// accepts `path`. On success the layer's color channels hold the filtered pixels
 /// over the layer rect, while its alpha, channel set, rect and Background
-/// identity are preserved, no smart object is created, and the settings are not
-/// retained.
+/// identity are preserved during filtering. A geometry edit also transforms the
+/// document. The operation retains no settings and creates no smart object.
 ///
 /// The engine always edits the 8-bit working planes; a 16/32-bit document
 /// re-widens them on save (`codec/write.rs` `native_plane`), so no retained-store
@@ -126,6 +317,12 @@ pub fn apply_pictura_raw_destructive(
     if !can_apply_pictura_raw_destructive(doc, path) {
         return false;
     }
+    apply_with_raw_geometry(doc, path, settings, None, |doc, path, settings, _| {
+        apply_raster_pixels(doc, path, settings)
+    })
+}
+
+fn apply_raster_pixels(doc: &mut Document, path: &str, settings: &PicturaRawSettings) -> bool {
     let color_channels = doc.mode.color_channels() as usize;
     let layer = resolve_path(doc, path).expect("eligibility checked above");
     let Some(src) = raster_source(layer, color_channels) else {
@@ -328,6 +525,9 @@ fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> Pix
 }
 
 #[cfg(test)]
+mod geometry_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use pictura_core::{
@@ -335,7 +535,7 @@ mod tests {
         SourceChannels,
     };
 
-    fn rgb_settings() -> PicturaRawSettings {
+    pub(super) fn rgb_settings() -> PicturaRawSettings {
         PicturaRawSettings {
             basic: CrsSettings {
                 exposure: Some(1.5),
@@ -345,7 +545,7 @@ mod tests {
         }
     }
 
-    fn raster_layer(alpha: Option<u8>) -> Layer {
+    pub(super) fn raster_layer(alpha: Option<u8>) -> Layer {
         let mut layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
             name: "Layer".to_string(),
             rect: PsdRect {
@@ -418,7 +618,7 @@ mod tests {
         doc
     }
 
-    fn channel_of(doc: &Document, id: i16) -> Vec<u8> {
+    pub(super) fn channel_of(doc: &Document, id: i16) -> Vec<u8> {
         doc.layers[0]
             .channels()
             .iter()
@@ -591,5 +791,27 @@ mod tests {
             edited,
             "the save re-widens the edited plane, not the stale native"
         );
+    }
+
+    #[test]
+    fn geometry_transform_rotates_and_crops_document() {
+        let mut doc = Document::new(4, 2, ColorMode::Rgb, BitDepth::Eight);
+        doc.layers = pictura_core::LayerStack::from_layers(vec![raster_layer(None)]);
+        let mut tools = RawTools {
+            rotation: Some(1),
+            ..Default::default()
+        };
+        assert!(apply_pictura_raw_geometry(&mut doc, &tools));
+        assert_eq!((doc.width, doc.height), (2, 4));
+        tools.rotation = None;
+        tools.crop = Some(pictura_core::RawCrop {
+            x: 0.0,
+            y: 0.0,
+            width: 0.5,
+            height: 0.5,
+            angle_deg: 0.0,
+        });
+        assert!(apply_pictura_raw_geometry(&mut doc, &tools));
+        assert_eq!((doc.width, doc.height), (1, 2));
     }
 }

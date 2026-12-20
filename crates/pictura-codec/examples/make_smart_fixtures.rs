@@ -484,6 +484,7 @@ fn camera_raw_options() -> Vec<u8> {
             blue_saturation: Some(-17),
             shadow_tint: Some(-7),
         },
+        tools: Default::default(),
     };
     let mut fltr = encode_pictura_raw_fltr(&settings);
     if let pictura_codec::DescValue::Object { items, .. } = &mut fltr {

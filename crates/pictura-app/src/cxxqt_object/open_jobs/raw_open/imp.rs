@@ -17,6 +17,7 @@ use pictura_core::{
 use pictura_render::DocumentComposite;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::Arc;
 
 /// The prefix read to recognise a raw container.
 const SNIFF_BYTES: u64 = 256 * 1024;
@@ -70,12 +71,13 @@ impl RawPhotoInfo {
 /// A decoded raw file waiting for the dialog's settings.
 pub(in crate::cxxqt_object) struct PendingRaw {
     pub(super) path: String,
-    pub(super) source: RawSource,
+    pub(super) source: Arc<RawSource>,
     pub(super) preview: CameraRgb,
     pub(super) preview_look: RawLook,
     pub(super) seed: PicturaRawSettings,
     /// The file's settings-database key (its content hash).
     pub(super) key: String,
+    pub(super) is_dng: bool,
     /// The settings record the seed came from, the base of a later save.
     pub(super) record: Option<Vec<u8>>,
     /// The photo information the dialog's status bar and histogram show.
@@ -86,17 +88,19 @@ pub(in crate::cxxqt_object) struct PendingRaw {
 
 /// The size the develop produces: the default crop, turned by the
 /// orientation.
-fn developed_size(look: &RawLook, camera: &CameraRgb) -> (usize, usize) {
-    let side = |v: f64, max: usize| {
-        if v.is_finite() {
-            (v.round().max(1.0) as usize).min(max)
+pub(super) fn developed_size(look: &RawLook, camera: &CameraRgb) -> (usize, usize) {
+    let whole = |value: f64| {
+        if value.is_finite() {
+            value.round().max(0.0) as usize
         } else {
-            max
+            0
         }
     };
+    let x = whole(look.crop.x).min(camera.width.saturating_sub(1));
+    let y = whole(look.crop.y).min(camera.height.saturating_sub(1));
     let (w, h) = (
-        side(look.crop.width, camera.width),
-        side(look.crop.height, camera.height),
+        whole(look.crop.width).clamp(1, camera.width.saturating_sub(x).max(1)),
+        whole(look.crop.height).clamp(1, camera.height.saturating_sub(y).max(1)),
     );
     if (5..=8).contains(&look.orientation) {
         (h, w)
@@ -173,8 +177,14 @@ pub(super) fn decode_pending(
     let preview = pictura_codec::downscale_camera(&source.camera, PREVIEW_EDGE);
     let preview_look = scaled_look(&source.look, &source.camera, &preview);
     let key = pictura_codec::raw_settings_key(&bytes);
-    let record = store::read_record(Path::new(path), &key, stores)
-        .or_else(|| pictura_codec::raw_xmp(&bytes));
+    let is_dng = pictura_codec::sniff_raw(&bytes) == Some(pictura_codec::RawFormat::Dng);
+    let record = if is_dng && stores.ignore_dng_sidecar {
+        pictura_codec::raw_xmp(&bytes)
+            .filter(|packet| pictura_codec::raw_xmp_has_settings(packet))
+            .or_else(|| store::read_database(Path::new(path), &key, stores))
+    } else {
+        store::read_record(Path::new(path), &key, stores).or_else(|| pictura_codec::raw_xmp(&bytes))
+    };
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);
     let info = RawPhotoInfo {
@@ -183,18 +193,19 @@ pub(super) fn decode_pending(
     };
     Ok(PendingRaw {
         path: path.to_string(),
-        source,
+        source: Arc::new(source),
         preview,
         preview_look,
         seed,
         key,
+        is_dng,
         record,
         info,
         dng_job: None,
     })
 }
 
-fn scaled_look(look: &RawLook, full: &CameraRgb, copy: &CameraRgb) -> RawLook {
+pub(super) fn scaled_look(look: &RawLook, full: &CameraRgb, copy: &CameraRgb) -> RawLook {
     look.scaled(
         copy.width as f64 / full.width.max(1) as f64,
         copy.height as f64 / full.height.max(1) as f64,
@@ -282,13 +293,16 @@ pub(super) fn develop_pixels(
         _ => look,
     };
     let mut developed = pictura_codec::develop_raw(camera, look, white_balance).map_err(reason)?;
-    developed.rgb = pictura_render::render_pictura_raw_rgb16(
+    let (width, height, rgb) = pictura_render::render_pictura_raw_rgb16_sized(
         developed.width,
         developed.height,
         &developed.rgb,
         &rest,
     )
     .map_err(|error| error.to_string())?;
+    developed.width = width;
+    developed.height = height;
+    developed.rgb = rgb;
     Ok(developed)
 }
 
@@ -376,6 +390,7 @@ pub(super) fn develop_document(
     progress(10, "Developing");
     let name = document_name(&pending.path);
     let PendingRaw { source, .. } = pending;
+    let source = Arc::unwrap_or_clone(source);
     let developed = develop_pixels(source.camera, &source.look, source.as_shot, settings)?;
     progress(75, "Preparing layers");
     let mut doc = raw_document(&name, &developed, gpu)
@@ -394,9 +409,14 @@ pub(super) fn develop_document(
     })
 }
 
-pub fn open_raw_start(mut view: Pin<&mut PictureView>, path: &QString, store: i32) {
+pub fn open_raw_start(
+    mut view: Pin<&mut PictureView>,
+    path: &QString,
+    store: i32,
+    ignore_dng_sidecar: bool,
+) {
     let path = path.to_string();
-    let stores = RawStores::for_user(StoreKind::from_index(store));
+    let stores = RawStores::for_user(StoreKind::from_index(store), ignore_dng_sidecar);
     view.as_mut().rust_mut().pending_raw = None;
     let (budget, _) = open_budget();
     let request = view.as_mut().rust_mut().begin_open_request();
@@ -467,7 +487,10 @@ pub fn raw_save_settings(view: &PictureView, settings: &QString, store: i32) -> 
     let Some(pending) = view.rust().pending_raw.as_ref() else {
         return QString::from("error:the raw file is no longer loaded");
     };
-    let stores = RawStores::for_user(StoreKind::from_index(store));
+    if pending.is_dng {
+        return QString::from("error:DNG settings require an embedded update");
+    }
+    let stores = RawStores::for_user(StoreKind::from_index(store), false);
     let status = match save_settings(pending, &settings, &stores) {
         Ok(Saved::Sidecar) => "sidecar".to_string(),
         Ok(Saved::Database) => "database".to_string(),

@@ -20,14 +20,34 @@ whatever camera took it.
 
 ## The window
 
-The photo is at the left, with a **histogram** at the top right. Click **Fit** or the **−** and **+** buttons to
-change the zoom, or turn the mouse wheel over the photo. Hover the photo to read the pixel's **R**, **G** and **B**
-values under the histogram; the camera's f-number, shutter speed, ISO and focal length appear beside them when the
-file carries them. **Shadows** and **Highlights** at the bottom show where the picture is clipped. The status bar
-below the photo shows the file name, colour space, bit depth, dimensions, resolution and file size. Drag the
-bottom-right corner to resize the window. Click **OK** to apply or **Cancel** to leave the picture alone.
+The title bar shows the document's file name and the active layer's name, such as
+`IMG_6328.DNG - Background`. The window opens at about 90% of the main window's height, centred and
+kept inside the screen, and can still be resized or maximised. The photo is at the left, with a
+**toolbar** above it and a **histogram** at the top right.
 
-Eight tabs run along the top of the controls.
+The toolbar carries the Camera Raw tools. **Zoom** (click the photo, or Alt-click to zoom out),
+**Hand** (drag a zoomed photo to pan), **White Balance** (click a neutral area to set Temperature
+and Tint) and **Color Sampler** (click to place numbered samples, with the last sample's RGB in the
+status bar) act directly on the preview. **Targeted Adjustment** drags over the preview to adjust
+the active Tone Curve region or HSL/Grayscale colour range. **Crop** drags a crop rectangle (click
+without dragging to reset); **Straighten** drags across the image to set the straighten angle;
+**Rotate** turns the image in 90° steps. **Adjustment Brush**, **Graduated Filter** and **Radial
+Filter** use the local-adjustment controls that appear below the toolbar for exposure, contrast,
+highlights, shadows, saturation, temperature, tint and clarity. **Spot Removal** clicks or drags
+over a blemish to heal it from nearby pixels, and **Red Eye** drags a box around a red pupil with
+Pupil Size and Darken controls.
+
+Click **Fit** or the **−** and **+** buttons to change the zoom, or turn the mouse wheel over the
+photo. Hover the photo to read the pixel's **R**, **G** and **B** values under the histogram; the
+camera's f-number, shutter speed, ISO and focal length appear beside them when the file carries
+them. **Preview** toggles between the current edits and the starting image. **Shadows** and
+**Highlights** at the bottom show where the picture is clipped. The status bar below the photo
+shows the file name, colour space, bit depth, dimensions, resolution and file size. Drag the
+bottom-right corner to resize the window. Click **OK** to apply or **Cancel** to leave the
+picture alone. Crop, straighten, rotate and the local tools are stored in the Pictura Raw
+settings, so they round-trip through the sidecar, Camera Raw database, DNG XMP and Smart Filter.
+
+Eleven tabs run along the top of the controls, and the panel column scrolls on short windows.
 
 ## Basic
 
@@ -70,6 +90,12 @@ colour it adds.
 **Distortion**, **Defringe** for purple and green fringes, and **Vignetting**. A note on the page says that Upright
 has moved to the Transform tool.
 
+## Transform
+
+Correct vertical and horizontal keystone, rotation, aspect, scale and X and Y offset. **Upright**
+offers Off, Auto, Level, Vertical and Full approximations; these controls are behaviourally
+approximate rather than lens-profile analysis.
+
 ## Effects
 
 ![Effects](images/raw-tab7.jpg)
@@ -82,6 +108,25 @@ has moved to the Transform tool.
 
 Choose the **Process** version and camera profile, then adjust the primary colours (Red, Green and Blue Hue and
 Saturation) and the **Shadows Tint**.
+
+## Presets
+
+A list of built-in looks (**Default**, **Natural**, **Landscape**, **Portrait**, **Black & White**,
+**Punch** and **Dramatic**). Click one to write its settings into the tabs and refresh the preview.
+Saved user presets are not available yet.
+
+## Snapshots
+
+**New Snapshot** stores the current settings under a numbered name. Click a snapshot in the list
+to restore it; **Delete** removes the selected snapshot. Snapshots last for the dialog session and
+are not written to the file.
+
+## Rendering notes
+
+Pictura Raw develops a DNG through its own colour matrix, `AsShotNeutral` white balance,
+`BaselineExposure` and any embedded `ProfileToneCurve`. It does not read Adobe camera profiles
+(DCP), so default contrast and colour are an approximation of Adobe Camera Raw rather than a
+measured match.
 
 ## Supported cameras
 

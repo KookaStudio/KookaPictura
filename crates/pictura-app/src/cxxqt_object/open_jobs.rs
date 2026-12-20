@@ -28,9 +28,11 @@ pub use imp::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint,
-    raw_dng_default_path, raw_preview, raw_save_dng_cancel, raw_save_dng_finish,
-    raw_save_dng_progress, raw_save_dng_running, raw_save_dng_start, raw_save_settings,
-    raw_seed_settings, raw_sniff_path,
+    raw_can_export_settings, raw_dng_default_path, raw_preview, raw_preview_detail_crop,
+    raw_preview_detail_new, raw_preview_detail_prepare, raw_preview_dimensions,
+    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
+    raw_save_dng_start, raw_save_settings, raw_seed_settings, raw_sniff_path, raw_source_is_dng,
+    raw_start_settings_update, RawPreviewDetail,
 };
 
 #[cxx_qt::bridge]
@@ -58,6 +60,7 @@ pub mod ffi {
     extern "Rust" {
         type HdrBracket;
         type HdrResult;
+        type RawPreviewDetail;
 
         fn hdr_bracket_open(paths: &QStringList) -> Box<HdrBracket>;
         fn hdr_bracket_error(bracket: &HdrBracket) -> QString;
@@ -155,7 +158,12 @@ pub mod ffi {
         /// settings record with `store` (0 database, 1 sidecar) read first.
         /// `open_finished` reports `"raw"` with the source kept on the view,
         /// or `"error:<reason>"`.
-        fn open_raw_start(view: Pin<&mut PictureView>, path: &QString, store: i32);
+        fn open_raw_start(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            store: i32,
+            ignore_dng_sidecar: bool,
+        );
 
         /// Start developing the kept source with `settings` (Pictura Raw text)
         /// on a worker; `open_finished` reports `"ok"` with the document
@@ -172,6 +180,16 @@ pub mod ffi {
         /// written; the database holds it), or `"error:<reason>"`.
         fn raw_save_settings(view: &PictureView, settings: &QString, store: i32) -> QString;
 
+        fn raw_source_is_dng(view: &PictureView) -> bool;
+        fn raw_can_export_settings(view: &PictureView) -> bool;
+        /// Starts an update through the DNG save job. Action 0 saves settings,
+        /// 1 exports the database record, and 2 regenerates the DNG previews.
+        fn raw_start_settings_update(
+            view: Pin<&mut PictureView>,
+            settings: &QString,
+            action: i32,
+        ) -> bool;
+
         /// The kept source's as-shot temperature (kelvin) and tint, rounded;
         /// 0 without one.
         fn raw_as_shot_temperature(view: &PictureView) -> i32;
@@ -180,6 +198,21 @@ pub mod ffi {
         /// The kept source developed with `settings` with its long side at most
         /// `max_dim`; a null image without a source or when it cannot develop.
         fn raw_preview(view: &PictureView, settings: &QString, max_dim: i32) -> QImage;
+        fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32>;
+        fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail>;
+        fn raw_preview_detail_prepare(
+            detail: &mut RawPreviewDetail,
+            settings: &QString,
+            generation: u64,
+            level: u32,
+        ) -> Vec<i32>;
+        fn raw_preview_detail_crop(
+            detail: &mut RawPreviewDetail,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+        ) -> QImage;
 
         // Save Image (#402), `raw_open/save_dng.rs`.
         /// The kept source's default DNG path: `<stem>.dng` beside it, or

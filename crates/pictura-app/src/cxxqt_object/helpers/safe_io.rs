@@ -130,6 +130,17 @@ pub(in crate::cxxqt_object) fn write_atomically_with(
     sync: bool,
     write: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
+    write_atomically_checked(path, sync, write, || Ok(()))
+}
+
+/// The same atomic publication with a last source check after the temporary
+/// file has been flushed and before the destination is replaced.
+pub(in crate::cxxqt_object) fn write_atomically_checked(
+    path: &str,
+    sync: bool,
+    write: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> std::io::Result<()>,
+    before_rename: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
     reject_protected_destination(path)?;
     let tmp = format!(
         "{path}.{:016x}.tmp",
@@ -153,6 +164,7 @@ pub(in crate::cxxqt_object) fn write_atomically_with(
         });
     written?;
     reject_protected_destination(path)?;
+    before_rename()?;
     rename(&tmp, path, sync)?;
     cleanup.0 = None;
     Ok(())

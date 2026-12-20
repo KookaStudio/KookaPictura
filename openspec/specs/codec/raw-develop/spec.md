@@ -35,10 +35,14 @@ a supported raw container SHALL be refused with `PsdError::Unsupported`.
 
 `develop_raw` SHALL take camera RGB, white-balance it at the chosen
 temperature and tint and convert it to linear ProPhoto (`white_balance_transform`
-and `to_pro_photo`), scale it by `2^BaselineExposure` with clipping, apply the
-default crop rounded to whole pixels and clamped to the image, apply the TIFF
-orientation (1–8), and convert linear ProPhoto to 16-bit sRGB through lcms2.
-The output SHALL be interleaved RGB at 16 bits per channel.
+and `to_pro_photo`), scaling by `2^BaselineExposure` in linear light before the
+clip so a negative value can recover highlights the positive stop would clip.
+When the colour tags carry a valid `ProfileToneCurve` (DNG tag 50940, monotone
+0..1 input/output float pairs), the develop SHALL apply that curve to linear
+ProPhoto before the crop; a malformed curve SHALL be ignored. It SHALL then
+apply the default crop rounded to whole pixels and clamped to the image, apply
+the TIFF orientation (1–8), and convert linear ProPhoto to 16-bit sRGB through
+lcms2. The output SHALL be interleaved RGB at 16 bits per channel.
 
 #### Scenario: A neutral grey develops to sRGB grey [raw_develop_neutral_grey]
 
@@ -54,6 +58,21 @@ The output SHALL be interleaved RGB at 16 bits per channel.
 
 - **WHEN** a uniform 0.1 grey develops with `BaselineExposure` 0 and with 1
 - **THEN** the second result encodes linear 0.2 within 0.01, and a 0.8 grey with `BaselineExposure` 1 clips to white
+
+#### Scenario: Negative exposure recovers clipped camera highlights [raw_develop_baseline_before_clip]
+
+- **WHEN** a camera with a positive baseline exposure and values above the normal white level develops with a negative Exposure offset that leaves a non-zero baseline
+- **THEN** the negative offset recovers highlight separation before the clip instead of scaling a clipped white
+
+#### Scenario: A profile tone curve maps linear ProPhoto [raw_develop_profile_tone_curve]
+
+- **WHEN** a DNG camera colour carries a `ProfileToneCurve` mapping linear input 0.5 to output 0.25 and a uniform 0.5 camera grey develops
+- **THEN** the output encodes sRGB 0.25 within 0.01 of full scale
+
+#### Scenario: A DNG profile tone curve tag is read [raw_develop_profile_tone_curve_tag]
+
+- **WHEN** a synthetic DNG IFD0 carries tag 50940 as float input/output pairs
+- **THEN** the decoded colour tags contain the same pairs
 
 #### Scenario: The default crop is applied [raw_develop_default_crop]
 
