@@ -827,7 +827,7 @@ availability, including `ui/actions-panel`, `ui/adjustments-panel`,
 
 | Panel | Fixed rows before the close entries |
 |---|---|
-| Layers | New Layer…, Copy CSS<br>Duplicate Layer/Group…, Delete Layer/Group, Delete Hidden Layers<br>New Group…, New Group from Layers…, Lock Layers…, Convert to Smart Object, Rasterize Layer<br>Group Layers, Ungroup Layers, Hide Layers<br>Arrange (Bring to Front, Bring Forward, Send Backward, Send to Back, Reverse, Move Layer Up, Move Layer Down)<br>Link Layers, Select Linked Layers<br>Merge Down, Merge Visible, Merge Clipping Mask<br>Flatten Image<br>Blending Options…, Animation Options<br>Panel Options… |
+| Layers | New Layer…, Copy CSS, Copy SVG<br>Duplicate Layer…, Delete Layer, Delete Hidden Layers<br>Quick Export as PNG, Export As…<br>New Group…, New Group from Layers…, Collapse All Groups<br>New Artboard…, Artboard from Group…, Artboard from Layers…, Frame from Layers…, Convert to Frame<br>Lock Layers…<br>Convert to Smart Object, Edit Contents, Reset Transform, Convert to Layers<br>Blending Options…, Edit Adjustment…, Create Clipping Mask<br>Link Layers, Select Linked Layers<br>Merge Down, Merge Visible, Flatten Image<br>Animation Options<br>Panel Options… |
 | Channels | New Channel…, Duplicate Channel…, Delete Channel<br>New Spot Channel…, Merge Spot Channel(s)<br>Split Channels, Merge Channels…, Channel Options…<br>Panel Options… |
 | Paths | New Path…, Duplicate Path…, Delete Path, Save Path…<br>Make Work Path…, Make Selection…<br>Fill Path…, Fill Subpath…, Stroke Path…, Stroke Subpath…<br>Clipping Path…<br>Panel Options… |
 | Color | Sliders (Grayscale, RGB, HSB, CMYK, Lab, Web Color Sliders)<br>RGB Spectrum, CMYK Spectrum, Grayscale Ramp, Current Colors, Make Ramp Web Safe |

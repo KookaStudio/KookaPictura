@@ -3027,6 +3027,54 @@ GPU-Treiber: %5</translation>
         <source>Files</source>
         <translation>Dateien</translation>
     </message>
+    <message>
+        <source>Convert to Linked…</source>
+        <translation>In verknüpftes Smartobjekt umwandeln…</translation>
+    </message>
+    <message>
+        <source>Embed All Linked</source>
+        <translation>Alle verknüpften Smartobjekte einbetten</translation>
+    </message>
+    <message>
+        <source>Embed Linked</source>
+        <translation>Verknüpftes Smartobjekt einbetten</translation>
+    </message>
+    <message>
+        <source>Inspect Linked Source…</source>
+        <translation>Verknüpfte Quelle prüfen…</translation>
+    </message>
+    <message>
+        <source>New Group from Layers…</source>
+        <translation>Neue Gruppe aus Ebenen…</translation>
+    </message>
+    <message>
+        <source>New Group…</source>
+        <translation>Neue Gruppe…</translation>
+    </message>
+    <message>
+        <source>New Layer…</source>
+        <translation>Neue Ebene…</translation>
+    </message>
+    <message>
+        <source>Relink to File…</source>
+        <translation>Erneut mit Datei verknüpfen…</translation>
+    </message>
+    <message>
+        <source>Relink to Library Graphic…</source>
+        <translation>Erneut mit Bibliotheksgrafik verknüpfen…</translation>
+    </message>
+    <message>
+        <source>Reveal in File Manager</source>
+        <translation>In der Dateiverwaltung anzeigen</translation>
+    </message>
+    <message>
+        <source>Update All Modified Content</source>
+        <translation>Alle geänderten Inhalte aktualisieren</translation>
+    </message>
+    <message>
+        <source>Update Modified Content</source>
+        <translation>Geänderten Inhalt aktualisieren</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>

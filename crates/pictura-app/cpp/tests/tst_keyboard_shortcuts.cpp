@@ -658,7 +658,7 @@ void KeyboardShortcutsTest::listsPanelCommands()
     const QString id = QString::fromLatin1(pictura::command_ids::PanelLayersNewLayer);
     QVERIFY(dialog.selectRowForTest(id));
     QCOMPARE(dialog.selectedRowForTest(), id);
-    QCOMPARE(dialog.rowLabelForTest(id), QStringLiteral("New Layer"));
+    QCOMPARE(dialog.rowLabelForTest(id), QStringLiteral("New Layer…"));
     QCOMPARE(dialog.rowGroupForTest(id), QStringLiteral("Layers Panel"));
 
     // The actions/character/paragraph prefixes group by their first segment.
