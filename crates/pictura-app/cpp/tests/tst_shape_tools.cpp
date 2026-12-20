@@ -731,6 +731,9 @@ void ShapeToolsTest::stylePicker()
 
     grid->setCurrentRow(softShadow);
     QCoreApplication::processEvents();
+    QVERIFY(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
+    emit grid->itemActivated(grid->item(softShadow));
+    QCoreApplication::processEvents();
     QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset,
              rows.at(softShadow - 1).native);
     QVERIFY(!picker->icon().isNull());
@@ -750,6 +753,10 @@ void ShapeToolsTest::stylePicker()
 
     // No Style draws an unstyled shape.
     grid->setCurrentRow(0);
+    QCoreApplication::processEvents();
+    QVERIFY(!f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
+    emit grid->itemClicked(grid->item(0));
+    QCoreApplication::processEvents();
     QVERIFY(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
     base = f.view->history_index();
     f.drag({QPointF(10, 10), QPointF(30, 30), QPointF(50, 50)});

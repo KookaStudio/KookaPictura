@@ -33,7 +33,6 @@ private:
     std::function<void(const QByteArray&)> choose_;
     QMenu* menu_ = nullptr;
     QListWidget* list_ = nullptr;
-    bool rebuilding_ = false;
 };
 
 } // namespace pictura

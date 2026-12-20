@@ -2,6 +2,7 @@
 
 #include "api/layers_bridge.h"
 #include "preset_store.h"
+#include "rust_bytes.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
@@ -28,25 +29,17 @@ namespace {
 
 constexpr int kThumbnailPixels = 48;
 
-::rust::Slice<const std::uint8_t> bytes(const QByteArray& data)
-{
-    return {reinterpret_cast<const std::uint8_t*>(data.constData()), size_t(data.size())};
-}
-
 QIcon noStyleIcon()
 {
-    static const QIcon icon = [] {
-        QPixmap pixmap(kThumbnailPixels, kThumbnailPixels);
-        pixmap.fill(Qt::white);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(QPen(QColor(0xd0, 0x20, 0x20), 3));
-        painter.drawLine(6, kThumbnailPixels - 6, kThumbnailPixels - 6, 6);
-        painter.setPen(QApplication::palette().color(QPalette::Mid));
-        painter.drawRect(0, 0, kThumbnailPixels - 1, kThumbnailPixels - 1);
-        return QIcon(pixmap);
-    }();
-    return icon;
+    QPixmap pixmap(kThumbnailPixels, kThumbnailPixels);
+    pixmap.fill(Qt::white);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(QColor(0xd0, 0x20, 0x20), 3));
+    painter.drawLine(6, kThumbnailPixels - 6, kThumbnailPixels - 6, 6);
+    painter.setPen(QApplication::palette().color(QPalette::Mid));
+    painter.drawRect(0, 0, kThumbnailPixels - 1, kThumbnailPixels - 1);
+    return QIcon(pixmap);
 }
 
 QIcon styleIcon(const QByteArray& native)
@@ -55,7 +48,7 @@ QIcon styleIcon(const QByteArray& native)
     if (const auto it = cache.constFind(native); it != cache.cend()) {
         return *it;
     }
-    const auto rgba = style_preset_thumbnail(bytes(native), kThumbnailPixels);
+    const auto rgba = style_preset_thumbnail(byteSlice(native), kThumbnailPixels);
     QIcon icon;
     if (rgba.size() == size_t(kThumbnailPixels * kThumbnailPixels * 4)) {
         const QImage image(rgba.data(), kThumbnailPixels, kThumbnailPixels, kThumbnailPixels * 4,
@@ -97,12 +90,9 @@ StylePresetButton::StylePresetButton(const QString& objectName, const QByteArray
     menu_->addAction(action);
     setMenu(menu_);
 
-    connect(list_, &QListWidget::currentRowChanged, this, [this](int row) {
-        if (!rebuilding_) {
-            applyRow(row);
-        }
-    });
     connect(list_, &QListWidget::itemClicked, this,
+            [this](QListWidgetItem* item) { applyRow(list_->row(item)); });
+    connect(list_, &QListWidget::itemActivated, this,
             [this](QListWidgetItem* item) { applyRow(list_->row(item)); });
 
     rebuild();
@@ -120,7 +110,6 @@ StylePresetButton::StylePresetButton(const QString& objectName, const QByteArray
 
 void StylePresetButton::rebuild()
 {
-    rebuilding_ = true;
     const QSignalBlocker block(list_);
     list_->clear();
     auto* none = new QListWidgetItem(noStyleIcon(),
@@ -132,7 +121,6 @@ void StylePresetButton::rebuild()
         item->setData(Qt::UserRole, row.native);
         item->setToolTip(row.name);
     }
-    rebuilding_ = false;
 }
 
 void StylePresetButton::syncSelection()

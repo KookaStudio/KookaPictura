@@ -33,6 +33,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/pictura_debug_timing.h
     crates/pictura-app/cpp/pictura_pch.h
     crates/pictura-app/cpp/quick_mask_ui.h
+    crates/pictura-app/cpp/rust_bytes.h
     crates/pictura-app/cpp/raster_size_fields.cpp
     crates/pictura-app/cpp/raster_size_fields.h
     crates/pictura-app/cpp/recovery_store.cpp

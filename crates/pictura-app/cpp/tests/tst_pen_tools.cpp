@@ -337,6 +337,9 @@ void PenToolsTest::penStylePicker()
         QVERIFY(freeformGrid);
         freeformGrid->setCurrentRow(softShadow);
         QCoreApplication::processEvents();
+        QVERIFY(group->get().stylePreset.isEmpty());
+        emit freeformGrid->itemActivated(freeformGrid->item(softShadow));
+        QCoreApplication::processEvents();
         QCOMPARE(group->get().stylePreset, rows.at(softShadow - 1).native);
         QVERIFY(freeform->toolTip().contains(QStringLiteral("Soft Shadow")));
         QVERIFY(picker->toolTip().contains(QStringLiteral("Soft Shadow")));
@@ -365,7 +368,15 @@ void PenToolsTest::penStylePicker()
         QVERIFY(picker);
         auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsPenStyleGrid"));
         QVERIFY(grid);
+        pictura::PenOptions withStyle = group->get();
+        withStyle.stylePreset = rows.at(softShadow - 1).native;
+        group->set(withStyle);
+        QCoreApplication::processEvents();
         grid->setCurrentRow(0);
+        QCoreApplication::processEvents();
+        QVERIFY(!group->get().stylePreset.isEmpty());
+        emit grid->itemClicked(grid->item(0));
+        QCoreApplication::processEvents();
         QVERIFY(group->get().stylePreset.isEmpty());
         const int layers = f.view->layer_count();
         drawSquare(f);
