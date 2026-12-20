@@ -88,8 +88,12 @@ void DuotoneOptionsTest::duotoneAvailability()
                                 QStringLiteral("white")));
     window->registry()->refresh();
     QVERIFY(!action->isEnabled());
-    QVERIFY(window->newDocument(QStringLiteral("Gray16"), 8, 8, QStringLiteral("grayscale"), 16,
+    QVERIFY(window->newDocument(QStringLiteral("Gray16"), 8, 8, QStringLiteral("grayscale"), 8,
                                 QStringLiteral("white")));
+    auto* gray16 = window->activeView();
+    QVERIFY(gray16);
+    QVERIFY(pictura::convert_image_depth(*gray16, 16));
+    QCOMPARE(pictura::image_depth_bits(*gray16), 16);
     window->registry()->refresh();
     QVERIFY(!action->isEnabled());
     QVERIFY(window->newDocument(QStringLiteral("Gray"), 8, 8, QStringLiteral("grayscale"), 8,
@@ -286,6 +290,8 @@ void DuotoneOptionsTest::duotoneAcceptsAndReeditsInOneStep()
     QCOMPARE(view->history_count(), history + 1);
     QCOMPARE(view->history_label(view->history_index()), QStringLiteral("Convert Mode"));
     const auto first = pictura::duotone_document_settings(*view);
+    QVERIFY(!first.isEmpty());
+    QVERIFY(action->isEnabled());
 
     scheduleOptions(*window, [](DuotoneOptionsDialog& dialog) {
         if (auto* name = dialog.findChild<QLineEdit*>(QStringLiteral("duotoneInkName0"))) {
@@ -322,6 +328,7 @@ void DuotoneOptionsTest::duotoneSeparationsUndo()
     duotone->trigger();
     QCOMPARE(pictura::image_mode(*view), QStringLiteral("duotone"));
     const auto settings = pictura::duotone_document_settings(*view);
+    QVERIFY(!settings.isEmpty());
     const auto appearance = view->composite_argb(0, 0);
     const int history = view->history_count();
 

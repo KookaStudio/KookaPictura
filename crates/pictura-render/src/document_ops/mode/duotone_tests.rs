@@ -49,6 +49,30 @@ fn duotone_option_reedit_keeps_original_gray() {
 }
 
 #[test]
+fn duotone_stays_editable_after_composite_refresh() {
+    use crate::{CompositeScope, DocumentComposite};
+
+    let mut doc = gray_doc();
+    let mut spec = DuotoneSpec::defaults(2).unwrap();
+    assert!(convert_to_duotone(&mut doc, &spec).unwrap());
+    let original_gray = doc.source.planes().clone();
+    let original_preview = doc.composite.clone();
+
+    DocumentComposite::new(&mut doc).refresh(CompositeScope::Full, false);
+    assert_eq!(doc.composite, original_preview);
+    assert!(can_edit_duotone(&doc));
+    spec.inks[0].name = "Edited Ink".to_owned();
+    assert!(convert_to_duotone(&mut doc, &spec).unwrap());
+    DocumentComposite::new(&mut doc).refresh(CompositeScope::Full, false);
+    assert_eq!(doc.source.planes(), &original_gray);
+
+    let reopened = pictura_codec::read_psd(&pictura_codec::write_psd(&doc).unwrap()).unwrap();
+    assert_eq!(duotone_document_options(&reopened), Some(spec));
+    super::super::convert_mode(&mut doc, ColorMode::Multichannel).unwrap();
+    assert_eq!(doc.channels.len(), 2);
+}
+
+#[test]
 fn duotone_refusals_do_not_change_source() {
     let spec = DuotoneSpec::defaults(4).unwrap();
     let mut invalid = spec.clone();

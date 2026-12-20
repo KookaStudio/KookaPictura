@@ -64,7 +64,11 @@ impl<'a> DocumentComposite<'a> {
     /// `min(rendered, composite)` planes, so a 1-plane grayscale composite stays
     /// 1-plane. A composite whose dimensions no longer match is replaced.
     pub fn store(&mut self, rendered: &PixelBuffer) {
-        if self.doc.source.multichannel_plates() {
+        // Both flat plate modes derive the preview from their retained source.
+        // Expanding a Duotone preview to RGBA would invalidate its PSD encoding.
+        if self.doc.source.multichannel_plates()
+            || (self.doc.source.mode() == Some(ColorMode::Duotone) && self.doc.layers.is_empty())
+        {
             return;
         }
         if !self.doc.composite_is_authoritative() {
