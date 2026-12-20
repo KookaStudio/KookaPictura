@@ -445,7 +445,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-20 | Actions panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #301 |
 | P-PAN-21 | Layer Comps panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #265 |
 | P-PAN-22 | Tool Presets panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | Loads `.tpl` brush/pencil payloads; saves native `.kpset` | — |
-| P-PAN-23 | Styles panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Thumbnails, display modes, apply/Shift-append, drag apply, create/clear/rename/delete, `.asl` load and save, original default set (not CS6 library); thumbnail artwork approximate; Shape/Pen picker and Blending Options in presets remain (#1911) | #1910 |
+| P-PAN-23 | Styles panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; crates/pictura-app/cpp/panels/style_preset_button.cpp | none | Thumbnails, display modes, apply/Shift-append, drag apply, create/clear/rename/delete, `.asl` load and save, original default set (not CS6 library), and the Shape/Pen options-bar picker; thumbnail artwork approximate; Blending Options in presets remain (#1911) | #1911 |
 | P-PAN-24 | Measurement Log panel | N/A | Y | Y | Missing | in-scope | — | none | edition:Extended-only; Record Measurements and export workflow are absent | #510 |
 | P-PAN-25 | Timeline panel | Y | Y | Y | Missing | non-goal | — | none | Video/Timeline is an intentional non-goal; src:1; src:7 | non-goal:feasibility:73 |
 | P-PAN-26 | 3D panel | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |

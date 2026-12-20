@@ -4,6 +4,7 @@ use super::super::helpers::{paint_timing, rgba_from_argb};
 use super::super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
 use super::super::paint_tools::fills::{apply, refresh_edit};
 use crate::cxxqt_object::edit::{structural, Edit};
+use crate::cxxqt_object::layer_style::apply_style_preset_to_layer;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};
@@ -462,6 +463,12 @@ pub(super) fn shape_add_layer(
             reach = pictura_render::shape_bounds(layer, width, height)
                 .map(|bounds| shape_reach(bounds, stroke_width));
         }
+        // A style's effects can extend past the outline and stroke.
+        if !spec.style_preset.is_empty()
+            && apply_style_preset_to_layer(doc, &created, &spec.style_preset, false)
+        {
+            reach = None;
+        }
         // A clipped layer just above now clips to the new layer: what it shows
         // changes wherever it reaches, not only under the shape.
         if clipped_above(doc, &created) {
@@ -485,6 +492,7 @@ pub(super) fn shape_add_work_path_layer(
     mut view: Pin<&mut PictureView>,
     foreground: u32,
     label: &str,
+    style: &[u8],
 ) -> QString {
     let subpaths = {
         let rust = view.rust();
@@ -531,6 +539,9 @@ pub(super) fn shape_add_work_path_layer(
             }
             reach = pictura_render::shape_bounds(layer, width, height)
                 .map(|bounds| shape_reach(bounds, 0));
+        }
+        if !style.is_empty() && apply_style_preset_to_layer(doc, &created, style, false) {
+            reach = None;
         }
         doc.work_path = VectorPath::default();
         if clipped_above(doc, &created) {
@@ -1163,31 +1174,5 @@ pub(super) fn shape_rasterize(mut view: Pin<&mut PictureView>, path: &QString) -
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use pictura_core::shape::outline_in_box;
-    use pictura_core::{BitDepth, ColorMode, Document};
-
-    #[test]
-    fn extreme_document_shape_thumbnail_aspect_is_clamped() {
-        for (width, height, expected) in [(200u32, 20u32, (24, 8)), (20, 200, (8, 24))] {
-            let mut doc = Document::new(width, height, ColorMode::Rgb, BitDepth::Eight);
-            let outline = outline_in_box(
-                ShapeOptions::new(ShapeKind::Rectangle, 0.0, 3),
-                (4.0, 4.0, width as f64 - 8.0, height as f64 - 8.0),
-            )
-            .expect("outline");
-            let path = pictura_render::add_shape_layer(
-                &mut doc,
-                "",
-                [0, 0, 0, 255],
-                "Shape",
-                &outline,
-                None,
-            );
-            let layer = pictura_render::resolve_path(&doc, &path).expect("shape layer");
-            let image = shape_thumbnail(layer, &doc, 24);
-            assert_eq!((image.width(), image.height()), expected);
-        }
-    }
-}
+#[path = "tests.rs"]
+mod tests;

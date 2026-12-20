@@ -10,17 +10,20 @@
 #include "paint_options.h"
 #include "path_mirror.h"
 #include "path_overlay.h"
+#include "rust_bytes.h"
 #include "tools.h"
 
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QLineF>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPointer>
 #include <QtWidgets/QApplication>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -549,7 +552,9 @@ private:
             paths_next_name(*v));
         bool landed = added;
         if (added && workTarget && mode == 0) {
-            const QString created = shape_add_work_path_layer(*v, ctx.foreground().rgba(), "Freeform Pen");
+            const PenOptions options = pen_->get();
+            const QString created = shape_add_work_path_layer(
+                *v, ctx.foreground().rgba(), "Freeform Pen", byteSlice(options.stylePreset));
             landed = !created.isEmpty();
             if (landed) ctx.notifyLayerCreated(created);
         } else if (added && workTarget && mode == 2) {
@@ -704,8 +709,9 @@ private:
         const int mode = pen_->get().mode;
         if (mode == 0) {
             const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
-            const QString created =
-                shape_add_work_path_layer(v, ctx.foreground().rgba(), label);
+            const PenOptions options = pen_->get();
+            const QString created = shape_add_work_path_layer(
+                v, ctx.foreground().rgba(), label, byteSlice(options.stylePreset));
             if (!created.isEmpty()) {
                 ctx.notifyLayerCreated(created);
             }

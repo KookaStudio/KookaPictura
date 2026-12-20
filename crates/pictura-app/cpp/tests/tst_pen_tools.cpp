@@ -6,6 +6,7 @@
 #include "icons.h"
 #include "panels/numeric_field.h"
 #include "panels/paths_panel.h"
+#include "preset_store.h"
 #include "selftest_paint_fixture.h"
 
 #include "api/layers_bridge.h"
@@ -18,6 +19,8 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QToolButton>
 
 #include "qt_test_support.h"
 
@@ -81,6 +84,7 @@ private slots:
     void penTool();
     void penModeBar();
     void penShapeMode();
+    void penStylePicker();
     void penPathMode();
     void penPixelsMode();
     void penAutoAddDelete();
@@ -271,6 +275,117 @@ void PenToolsTest::penShapeMode()
     QVERIFY2(!pictura::paths_has_work_path(*f.view), "shape left a Work Path");
     QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Pen Tool"));
     QVERIFY(f.view->sample_argb(30, 30) != QColor(Qt::white).rgba());
+}
+
+void PenToolsTest::penStylePicker()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    const auto& rows = pictura::PresetStore::current().rows(pictura::PresetType::Styles);
+    int softShadow = -1;
+    for (int i = 0; i < rows.size(); ++i) {
+        if (rows.at(i).name == QStringLiteral("Soft Shadow")) {
+            softShadow = i + 1;
+            break;
+        }
+    }
+    QVERIFY(softShadow > 0);
+    auto* controller = frame.findChild<pictura::ToolController*>();
+    QVERIFY(controller);
+    auto* group = controller->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen);
+    const pictura::PenOptions saved = group->get();
+    {
+        QImage seed(100, 100, QImage::Format_RGB32);
+        seed.fill(Qt::white);
+        Fixture f(frame, seed, QStringLiteral("pictura_pen_style_seed"));
+        QVERIFY2(f.ok(), "pen style fixture");
+        group->set({});
+        frame.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&frame));
+        QCoreApplication::processEvents();
+        frame.setActiveTool(pictura::ToolId::Pen);
+
+        auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsPenStyle"));
+        QVERIFY2(picker, "pen style picker");
+        QVERIFY(picker->isVisible());
+        auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsPenStyleGrid"));
+        QVERIFY(grid);
+        QCOMPARE(grid->count(), rows.size() + 1);
+        QCOMPARE(grid->item(0)->toolTip(), QStringLiteral("No Style"));
+        for (int i = 0; i < rows.size(); ++i) {
+            QCOMPARE(grid->item(i + 1)->toolTip(), rows.at(i).name);
+            QVERIFY(!grid->item(i + 1)->icon().isNull());
+            QCOMPARE(grid->item(i + 1)->data(Qt::UserRole).toByteArray(), rows.at(i).native);
+        }
+
+        // Mode visibility on the Pen bar.
+        auto* mode = visibleChild<QComboBox>(frame, QStringLiteral("optionsPenMode"));
+        QVERIFY(mode);
+        mode->setCurrentIndex(1);
+        QVERIFY(!picker->isVisible());
+        mode->setCurrentIndex(2);
+        QVERIFY(!picker->isVisible());
+        mode->setCurrentIndex(0);
+        QVERIFY(picker->isVisible());
+
+        // Freeform Pen has its own picker over the shared Pen options.
+        frame.setActiveTool(pictura::ToolId::FreeformPen);
+        auto* freeform = visibleChild<QToolButton>(frame, QStringLiteral("optionsPenStyle"));
+        QVERIFY2(freeform && freeform != picker, "freeform pen style picker");
+        QVERIFY(freeform->isVisible());
+        auto* freeformGrid =
+            freeform->menu()->findChild<QListWidget*>(QStringLiteral("optionsPenStyleGrid"));
+        QVERIFY(freeformGrid);
+        freeformGrid->setCurrentRow(softShadow);
+        QCoreApplication::processEvents();
+        QVERIFY(group->get().stylePreset.isEmpty());
+        emit freeformGrid->itemActivated(freeformGrid->item(softShadow));
+        QCoreApplication::processEvents();
+        QCOMPARE(group->get().stylePreset, rows.at(softShadow - 1).native);
+        QVERIFY(freeform->toolTip().contains(QStringLiteral("Soft Shadow")));
+        QVERIFY(picker->toolTip().contains(QStringLiteral("Soft Shadow")));
+        QCOMPARE(grid->currentRow(), softShadow);
+
+        // Pen Shape mode applies the selected style in the creation state.
+        frame.setActiveTool(pictura::ToolId::Pen);
+        const int layers = f.view->layer_count();
+        drawSquare(f);
+        QCOMPARE(f.view->layer_count(), layers + 1);
+        QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Pen Tool"));
+        const QString created = f.view->active_layer_path();
+        QVERIFY(!created.isEmpty());
+        QCOMPARE(pictura::layer_style_value(*f.view, created, QStringLiteral("dropShadow.on")), 1.0);
+        QVERIFY(f.view->undo());
+        QCOMPARE(f.view->layer_count(), layers);
+    }
+    {
+        QImage seed(100, 100, QImage::Format_RGB32);
+        seed.fill(Qt::white);
+        Fixture f(frame, seed, QStringLiteral("pictura_pen_no_style_seed"));
+        QVERIFY2(f.ok(), "pen no-style fixture");
+        group->set({});
+        frame.setActiveTool(pictura::ToolId::Pen);
+        auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsPenStyle"));
+        QVERIFY(picker);
+        auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsPenStyleGrid"));
+        QVERIFY(grid);
+        pictura::PenOptions withStyle = group->get();
+        withStyle.stylePreset = rows.at(softShadow - 1).native;
+        group->set(withStyle);
+        QCoreApplication::processEvents();
+        grid->setCurrentRow(0);
+        QCoreApplication::processEvents();
+        QVERIFY(!group->get().stylePreset.isEmpty());
+        emit grid->itemClicked(grid->item(0));
+        QCoreApplication::processEvents();
+        QVERIFY(group->get().stylePreset.isEmpty());
+        const int layers = f.view->layer_count();
+        drawSquare(f);
+        QCOMPARE(f.view->layer_count(), layers + 1);
+        const QString created = f.view->active_layer_path();
+        QVERIFY(!created.isEmpty());
+        QVERIFY(!pictura::layer_style_has(*f.view, created));
+    }
+    group->set(saved);
 }
 
 void PenToolsTest::penPathMode()

@@ -215,6 +215,8 @@ struct PenOptions {
     // 2 Horizontal; the axis at this fraction of the document's width or height.
     int mirrorAxis = 0;
     double mirrorPosition = 0.5;
+    // The style preset applied to each new shape layer; empty for No Style.
+    QByteArray stylePreset;
 };
 
 // The shape tools' options bar, shared by the six tools: Mode 0 Shape /
@@ -280,6 +282,8 @@ struct ShapeOptions {
     // The live mirror (#691), as on PenOptions.
     int mirrorAxis = 0;
     double mirrorPosition = 0.5;
+    // The style preset applied to each new shape layer; empty for No Style.
+    QByteArray stylePreset;
 };
 
 // The Type tools' options bar, shared by all four (the tool is the

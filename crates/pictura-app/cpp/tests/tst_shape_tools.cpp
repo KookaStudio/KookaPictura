@@ -7,6 +7,7 @@
 #include "panels/layers_panel.h"
 #include "path_overlay.h"
 #include "panels/numeric_field.h"
+#include "preset_store.h"
 #include "selftest_paint_fixture.h"
 #include "session.h"
 #include "preferences.h"
@@ -154,6 +155,7 @@ private slots:
     void createDialogs();
     void lineAndCustomShape();
     void optionsBar();
+    void stylePicker();
     void fillStrokeOptions();
     void pathOperations();
     void fillPixelsOptions();
@@ -679,6 +681,89 @@ void ShapeToolsTest::optionsBar()
     QCOMPARE(line->count(), 3);
     line->setCurrentIndex(1);
     QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().strokeLine, 1);
+}
+
+// The options-bar style picker: its Styles list, mode visibility, and applying
+// the chosen preset to newly drawn shape layers.
+void ShapeToolsTest::stylePicker()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("pictura_shape_style_seed"));
+    QVERIFY2(f.ok(), "style picker fixture");
+    const State state(f.tools);
+    frame.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&frame));
+    QCoreApplication::processEvents();
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeStyle"));
+    QVERIFY2(picker, "shape style picker");
+    QVERIFY(picker->isVisible());
+    auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeStyleGrid"));
+    QVERIFY2(grid, "shape style grid");
+    const auto& rows = pictura::PresetStore::current().rows(pictura::PresetType::Styles);
+    QVERIFY(!rows.isEmpty());
+    QCOMPARE(grid->count(), rows.size() + 1);
+    QCOMPARE(grid->item(0)->toolTip(), QStringLiteral("No Style"));
+    int softShadow = -1;
+    for (int i = 0; i < rows.size(); ++i) {
+        QListWidgetItem* item = grid->item(i + 1);
+        QCOMPARE(item->toolTip(), rows.at(i).name);
+        QVERIFY(!item->icon().isNull());
+        QCOMPARE(item->data(Qt::UserRole).toByteArray(), rows.at(i).native);
+        if (rows.at(i).name == QStringLiteral("Soft Shadow")) {
+            softShadow = i + 1;
+        }
+    }
+    QVERIFY(softShadow > 0);
+
+    // Hidden outside Shape mode.
+    auto* mode = visibleChild<QComboBox>(frame, QStringLiteral("optionsShapeMode"));
+    QVERIFY(mode);
+    mode->setCurrentIndex(1);
+    QVERIFY(!picker->isVisible());
+    mode->setCurrentIndex(2);
+    QVERIFY(!picker->isVisible());
+    mode->setCurrentIndex(0);
+    QVERIFY(picker->isVisible());
+
+    grid->setCurrentRow(softShadow);
+    QCoreApplication::processEvents();
+    QVERIFY(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
+    emit grid->itemActivated(grid->item(softShadow));
+    QCoreApplication::processEvents();
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset,
+             rows.at(softShadow - 1).native);
+    QVERIFY(!picker->icon().isNull());
+    QVERIFY(picker->toolTip().contains(QStringLiteral("Soft Shadow")));
+
+    // Drawing applies the selected style in the creation state.
+    int layers = f.view->layer_count();
+    int base = f.view->history_index();
+    f.drag({QPointF(10, 10), QPointF(30, 30), QPointF(50, 50)});
+    QVERIFY2(f.committedOnce(base, "Rectangle Tool"), "styled shape");
+    QCOMPARE(f.view->layer_count(), layers + 1);
+    QString created = f.view->active_layer_path();
+    QVERIFY(!created.isEmpty());
+    QCOMPARE(pictura::layer_style_value(*f.view, created, QStringLiteral("dropShadow.on")), 1.0);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->layer_count(), layers);
+
+    // No Style draws an unstyled shape.
+    grid->setCurrentRow(0);
+    QCoreApplication::processEvents();
+    QVERIFY(!f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
+    emit grid->itemClicked(grid->item(0));
+    QCoreApplication::processEvents();
+    QVERIFY(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().stylePreset.isEmpty());
+    base = f.view->history_index();
+    f.drag({QPointF(10, 10), QPointF(30, 30), QPointF(50, 50)});
+    QVERIFY2(f.committedOnce(base, "Rectangle Tool"), "unstyled shape");
+    created = f.view->active_layer_path();
+    QVERIFY(!created.isEmpty());
+    QVERIFY(!pictura::layer_style_has(*f.view, created));
 }
 
 // Gradient and pattern Fill/Stroke, appearance mirroring, and dashed gaps.

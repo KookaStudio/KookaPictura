@@ -24,6 +24,7 @@
 #include "image_view.h"
 #include "path_mirror.h"
 #include "path_overlay.h"
+#include "rust_bytes.h"
 #include "shape_dialogs.h"
 #include "tools.h"
 
@@ -61,17 +62,6 @@ int shapeKind(ToolId id)
     default:
         return 0;
     }
-}
-
-::rust::Vec<std::uint8_t> bytesOf(const QString& text)
-{
-    ::rust::Vec<std::uint8_t> out;
-    const QByteArray bytes = text.toUtf8();
-    out.reserve(std::size_t(bytes.size()));
-    for (const char value : bytes) {
-        out.push_back(std::uint8_t(value));
-    }
-    return out;
 }
 
 QPainterPath pathFromCoords(const ::rust::Vec<double>& coords)
@@ -312,13 +302,13 @@ private:
         spec.align_edges = o.alignEdges;
         spec.no_fill = !o.fillEnabled;
         spec.fill_kind = o.fillEnabled ? o.fillKind : 0;
-        spec.fill_gradient = bytesOf(o.fillGradient);
-        spec.fill_pattern = bytesOf(o.fillPattern);
+        spec.fill_gradient = byteVec(o.fillGradient.toUtf8());
+        spec.fill_pattern = byteVec(o.fillPattern.toUtf8());
         spec.stroke = o.strokeEnabled;
         spec.stroke_kind = o.strokeKind;
         spec.stroke_color = o.strokeColor.rgba();
-        spec.stroke_gradient = bytesOf(o.strokeGradient);
-        spec.stroke_pattern = bytesOf(o.strokePattern);
+        spec.stroke_gradient = byteVec(o.strokeGradient.toUtf8());
+        spec.stroke_pattern = byteVec(o.strokePattern.toUtf8());
         spec.stroke_width = o.strokeWidth;
         spec.stroke_align = o.strokeAlign;
         spec.stroke_line = o.strokeLine;
@@ -330,6 +320,7 @@ private:
         spec.fill_mode = o.paintMode;
         spec.fill_opacity = o.paintOpacity;
         spec.fill_antialias = o.paintAntialias;
+        spec.style_preset = byteVec(o.stylePreset);
         const PathMirror m = mirror(ctx);
         spec.mirror_axis = m.on() ? m.axis : 0;
         spec.mirror_at = m.at;

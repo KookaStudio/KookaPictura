@@ -164,6 +164,20 @@ fn merge_effects(mut current: ActionDescriptor, added: &ActionDescriptor) -> Act
     current
 }
 
+/// Apply the style preset in `data` to the layer at `path` without recording
+/// history; false when the preset or layer cannot take it.
+pub(crate) fn apply_style_preset_to_layer(
+    doc: &mut Document,
+    path: &str,
+    data: &[u8],
+    append: bool,
+) -> bool {
+    let Some(preset) = StylePreset::decode(data) else {
+        return false;
+    };
+    preset.apply(doc, path, append)
+}
+
 /// Apply the style preset in `data` to every layer in `paths` that can carry
 /// a style, as one "Apply Style" history state. Returns how many changed.
 pub(super) fn style_preset_apply(

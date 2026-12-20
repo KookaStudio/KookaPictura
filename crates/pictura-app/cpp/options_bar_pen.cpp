@@ -5,6 +5,7 @@
 #include <QtCore/QCoreApplication>
 
 #include "panels/numeric_field.h"
+#include "panels/style_preset_button.h"
 #include "path_mirror.h"
 
 #include <QtCore/QSignalBlocker>
@@ -50,12 +51,25 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
         layout->addWidget(mirror);
         connect(mirror, &QComboBox::currentIndexChanged, this,
                 [update](int i) { update([i](PenOptions& o) { o.mirrorAxis = i; }); });
+        auto* style = new StylePresetButton(
+            QStringLiteral("optionsPenStyle"), initial.stylePreset,
+            [update](const QByteArray& preset) {
+                update([preset](PenOptions& o) { o.stylePreset = preset; });
+            },
+            page);
+        style->setStyle(initial.stylePreset);
+        style->setVisible(initial.mode == 0);
+        layout->addWidget(style);
         if (controller_) {
-            connect(controller_, &ToolController::penOptionsChanged, page, [this, mode, mirror]() {
-                const QSignalBlocker block(mode), blockMirror(mirror);
-                mode->setCurrentIndex(pen_->get().mode);
-                mirror->setCurrentIndex(pen_->get().mirrorAxis);
-            });
+            connect(controller_, &ToolController::penOptionsChanged, page,
+                    [this, mode, mirror, style]() {
+                        const PenOptions o = pen_->get();
+                        const QSignalBlocker block(mode), blockMirror(mirror);
+                        mode->setCurrentIndex(o.mode);
+                        mirror->setCurrentIndex(o.mirrorAxis);
+                        style->setStyle(o.stylePreset);
+                        style->setVisible(o.mode == 0);
+                    });
         }
     }
     if (id == ToolId::PathSelection) {

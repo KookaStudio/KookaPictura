@@ -134,6 +134,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/swatches_panel.h
     crates/pictura-app/cpp/panels/tool_presets_panel.cpp
     crates/pictura-app/cpp/panels/tool_presets_panel.h
+    crates/pictura-app/cpp/panels/style_preset_button.cpp
+    crates/pictura-app/cpp/panels/style_preset_button.h
     crates/pictura-app/cpp/panels/styles_panel.cpp
     crates/pictura-app/cpp/panels/styles_panel.h
 )
