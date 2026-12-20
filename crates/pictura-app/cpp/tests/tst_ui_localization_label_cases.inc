@@ -27,9 +27,10 @@ void UiLocalizationTest::liveUserLabelsStayVerbatim()
     QVERIFY(floating);
     auto* tabs = floating->findChild<QTabWidget*>(QStringLiteral("documentFloatTabs"));
     auto* switcher = window->findChild<QToolButton*>(QStringLiteral("workspaceSwitcher"));
-    auto* column = window->panelColumn();
+    const QString layersPanel = QStringLiteral("layersPanel");
+    auto* column = window->columnForPanel(layersPanel);
     QVERIFY(tabs && switcher && column);
-    auto* layers = column->groupForPanel(QStringLiteral("layersPanel"));
+    auto* layers = column->groupForPanel(layersPanel);
     QVERIFY(layers);
 
     window->setActiveDocumentIndex(0);
@@ -44,7 +45,7 @@ void UiLocalizationTest::liveUserLabelsStayVerbatim()
 
     for (const QString& language : {QStringLiteral("fi"), QStringLiteral("en")}) {
         QVERIFY(applyPreparedUiTranslation(prepareUiTranslation(language)));
-        QCOMPARE(panelTabTitle(layers, QStringLiteral("layersPanel")),
+        QCOMPARE(panelTabTitle(layers, layersPanel),
                  language == QStringLiteral("fi") ? QStringLiteral("Tasot") : name);
         QCOMPARE(switcher->text(), name);
         QVERIFY(window->workspaceMenuLabelsForTest().contains(name));

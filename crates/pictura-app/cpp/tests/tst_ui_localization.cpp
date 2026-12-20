@@ -675,8 +675,7 @@ void UiLocalizationTest::languageSaveFailurePreservesChoice()
     selectLanguage(*picker, QStringLiteral("en"));
     QCOMPARE(picker->currentData().toString(), QStringLiteral("fi"));
     QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
-    QCOMPARE(languageStatus(*window),
-             QStringLiteral("The language selection could not be saved."));
+    QCOMPARE(languageStatus(*window), QStringLiteral("Kielivalintaa ei voitu tallentaa."));
     QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
 
     QVERIFY(QDir().rmdir(backupPath));
@@ -977,9 +976,10 @@ void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
     window->setActiveTool(ToolId::Move);
     QCoreApplication::processEvents();
 
-    PanelColumn* column = window->panelColumn();
+    const QString layersPanel = QStringLiteral("layersPanel");
+    PanelColumn* column = window->columnForPanel(layersPanel);
     QVERIFY(column);
-    PanelGroup* layersGroup = column->groupForPanel(QStringLiteral("layersPanel"));
+    PanelGroup* layersGroup = column->groupForPanel(layersPanel);
     QVERIFY(layersGroup);
     PanelGroup* colorGroup = column->groupForPanel(QStringLiteral("colorPanel"));
     QVERIFY(colorGroup);
@@ -998,14 +998,14 @@ void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
     autoCombo->setCurrentIndex(autoCombo->findData(1));
     QCOMPARE(autoCombo->currentData().toInt(), 1);
 
-    auto* layers = window->findChild<QWidget*>(QStringLiteral("layersPanel"));
+    auto* layers = window->findChild<QWidget*>(layersPanel);
     QVERIFY(layers);
     QPointer<QWidget> layersGuard(layers);
     auto* opacityField = layers->findChild<QWidget*>(QStringLiteral("layersOpacityField"));
     auto* filter = layers->findChild<QComboBox*>(QStringLiteral("layersFilterDimension"));
     auto* blend = layers->findChild<QComboBox*>(QStringLiteral("layersBlendCombo"));
     QVERIFY(opacityField && filter && blend);
-    QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")), QStringLiteral("Layers"));
+    QCOMPARE(panelTabTitle(layersGroup, layersPanel), QStringLiteral("Layers"));
     QCOMPARE(panelTabTitle(floatingGroup, QStringLiteral("colorPanel")), QStringLiteral("Color"));
     QCOMPARE(opacityField->toolTip(), QStringLiteral("Opacity"));
     QCOMPARE(filter->currentText(), QStringLiteral("Kind"));
@@ -1074,38 +1074,38 @@ void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
          "Tavaran kuvaus", "Kenttä", "Historia", "Nimi"},
     };
     for (const Expected& expected : expectations) {
-        selectLanguage(*picker, QString::fromLatin1(expected.language));
+        selectLanguage(*picker, QString::fromUtf8(expected.language));
         QCoreApplication::processEvents();
-        QCOMPARE(loadPreferences().uiLanguage, QString::fromLatin1(expected.language));
-        QCOMPARE(firstMenu(*window), QString::fromLatin1(expected.menu));
-        QCOMPARE(window->menuBar()->actions().at(1)->text(), QString::fromLatin1(expected.edit));
-        QCOMPARE(openAction->text(), QString::fromLatin1(expected.open));
-        QCOMPARE(newAction->text(), QString::fromLatin1(expected.newLabel));
+        QCOMPARE(loadPreferences().uiLanguage, QString::fromUtf8(expected.language));
+        QCOMPARE(firstMenu(*window), QString::fromUtf8(expected.menu));
+        QCOMPARE(window->menuBar()->actions().at(1)->text(), QString::fromUtf8(expected.edit));
+        QCOMPARE(openAction->text(), QString::fromUtf8(expected.open));
+        QCOMPARE(newAction->text(), QString::fromUtf8(expected.newLabel));
         QCOMPARE(newAction->shortcut(), QKeySequence(QStringLiteral("Ctrl+N")));
         QCOMPARE(newAction->data().toString(), QString::fromLatin1(command_ids::FileNew));
 
-        QCOMPARE(autoSelect->text(), QString::fromLatin1(expected.autoSelect));
+        QCOMPARE(autoSelect->text(), QString::fromUtf8(expected.autoSelect));
         QVERIFY(autoSelect->isChecked());
-        QCOMPARE(autoCombo->itemText(0), QString::fromLatin1(expected.group));
-        QCOMPARE(autoCombo->itemText(1), QString::fromLatin1(expected.layer));
+        QCOMPARE(autoCombo->itemText(0), QString::fromUtf8(expected.group));
+        QCOMPARE(autoCombo->itemText(1), QString::fromUtf8(expected.layer));
         QCOMPARE(autoCombo->itemData(0).toInt(), 0);
         QCOMPARE(autoCombo->itemData(1).toInt(), 1);
         QCOMPARE(autoCombo->currentIndex(), 1);
         QVERIFY(infoTool->text().contains(QString::fromUtf8(expected.nudge)));
 
         QCOMPARE(layersGuard.data(), layers);
-        QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")),
-                 QString::fromLatin1(expected.layersTab));
-        QCOMPARE(opacityField->toolTip(), QString::fromLatin1(expected.opacity));
-        QCOMPARE(filter->currentText(), QString::fromLatin1(expected.kind));
+        QCOMPARE(panelTabTitle(layersGroup, layersPanel),
+                 QString::fromUtf8(expected.layersTab));
+        QCOMPARE(opacityField->toolTip(), QString::fromUtf8(expected.opacity));
+        QCOMPARE(filter->currentText(), QString::fromUtf8(expected.kind));
         QCOMPARE(filter->currentData().toString(), QStringLiteral("kind"));
-        QCOMPARE(blend->itemText(0), QString::fromLatin1(expected.blend));
+        QCOMPARE(blend->itemText(0), QString::fromUtf8(expected.blend));
         QCOMPARE(panelTabTitle(floatingGroup, QStringLiteral("colorPanel")),
-                 QString::fromLatin1(expected.colorTab));
+                 QString::fromUtf8(expected.colorTab));
         QVERIFY(!floatGuard.isNull() && floatGuard.data() == column->floatForTest(0));
 
-        QCOMPARE(preferences->windowTitle(), QString::fromLatin1(expected.prefsTitle));
-        QCOMPARE(picker->currentData().toString(), QString::fromLatin1(expected.language));
+        QCOMPARE(preferences->windowTitle(), QString::fromUtf8(expected.prefsTitle));
+        QCOMPARE(picker->currentData().toString(), QString::fromUtf8(expected.language));
         QVERIFY(dialog.windowTitle() != QStringLiteral("File Info"));
         QCOMPARE(dialog.categoriesForTest().value(0),
                  QString::fromUtf8(expected.description));
@@ -1113,12 +1113,12 @@ void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
         QCOMPARE(table->horizontalHeaderItem(0)->text(), QString::fromUtf8(expected.field));
         QCOMPARE(table->item(0, 0)->text(), QString::fromUtf8(expected.history));
         QCOMPARE(actionsModel->headerData(2, Qt::Horizontal, Qt::DisplayRole).toString(),
-                 QString::fromLatin1(expected.modelName));
+                 QString::fromUtf8(expected.modelName));
 
         QCOMPARE(window->activeView(), view);
         QVERIFY(window->isDocumentDirty(0));
         QCOMPARE(window->documentName(0), QStringLiteral("My Document"));
-        QCOMPARE(window->panelColumn(), column);
+        QCOMPARE(window->columnForPanel(layersPanel), column);
         QCOMPARE(window->workspaceLayoutForTest(), layout);
     }
 
@@ -1167,21 +1167,24 @@ void UiLocalizationTest::liveImportedPartialCatalogFallsBackToEnglish()
     QVERIFY(automatic && transform);
     QCOMPARE(automatic->text(), QStringLiteral("Sélection automatique"));
     QCOMPARE(transform->text(), QStringLiteral("Show Transform Controls"));
-    PanelColumn* column = window->panelColumn();
+    const QString layersPanel = QStringLiteral("layersPanel");
+    PanelColumn* column = window->columnForPanel(layersPanel);
     QVERIFY(column);
-    PanelGroup* layersGroup = column->groupForPanel(QStringLiteral("layersPanel"));
+    PanelGroup* layersGroup = column->groupForPanel(layersPanel);
     QVERIFY(layersGroup);
-    QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")), QStringLiteral("Layers"));
+    QCOMPARE(panelTabTitle(layersGroup, layersPanel), QStringLiteral("Layers"));
 
     selectLanguage(*picker, QStringLiteral("de"));
     QCoreApplication::processEvents();
     QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
     QCOMPARE(automatic->text(), QStringLiteral("Automatisch auswählen"));
+    QCOMPARE(panelTabTitle(layersGroup, layersPanel), QStringLiteral("Ebenen"));
     selectLanguage(*picker, imported);
     QCoreApplication::processEvents();
     QCOMPARE(firstMenu(*window), QStringLiteral("Fichier"));
     QCOMPARE(automatic->text(), QStringLiteral("Sélection automatique"));
     QCOMPARE(openAction->text(), QStringLiteral("Open..."));
+    QCOMPARE(panelTabTitle(layersGroup, layersPanel), QStringLiteral("Layers"));
     QCOMPARE(picker->currentData().toString(), imported);
 }
 
