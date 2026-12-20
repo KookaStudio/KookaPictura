@@ -289,20 +289,17 @@ public:
         if (!v) {
             return;
         }
-        bool committed = false;
-        if (strokePattern_) {
-            committed = healing_commit(*v, 0, true, 0, 0, false);
-        } else {
-            const CloneSource& slot = strokeSource_;
-            const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
-            const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
-            committed = healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
-                                                   slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
-                                                   sx, sy, slot.angle);
-        }
+        const CloneSource& slot = strokeSource_;
+        const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
+        const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
+        const bool committed = strokePattern_
+            ? healing_commit(*v, 0, true, 0, 0, false)
+            : healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
+                                         slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
+                                         sx, sy, slot.angle);
         if (!committed) {
             healing_cancel(*v);
-        } else {
+        } else if (!strokePattern_ && slot.healingView() == v) {
             QJsonObject params;
             params.insert(QStringLiteral("size"), paint_->size());
             params.insert(QStringLiteral("hardness"), paint_->hardness());

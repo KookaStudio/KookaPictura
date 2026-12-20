@@ -169,7 +169,12 @@ pub(super) fn heal_layer_channels(
     if layer_pixel_locked(layer) {
         return Err(HealError::Locked);
     }
-    let ids: Vec<i16> = layer.channels().iter().filter(|c| c.id >= 0).map(|c| c.id).collect();
+    let ids: Vec<i16> = layer
+        .channels()
+        .iter()
+        .filter(|c| c.id >= 0)
+        .map(|c| c.id)
+        .collect();
     if ids.is_empty() {
         return Err(HealError::NoRasterLayer);
     }
@@ -179,30 +184,58 @@ pub(super) fn heal_layer_channels(
     for id in ids {
         let mut one = doc.clone();
         let layer = layer_at_mut(&mut one, &indices).ok_or(HealError::NoRasterLayer)?;
-        let plane = layer.channels().iter().find(|c| c.id == id)
-            .ok_or(HealError::NoRasterLayer)?.data.clone();
+        let plane = layer
+            .channels()
+            .iter()
+            .find(|c| c.id == id)
+            .ok_or(HealError::NoRasterLayer)?
+            .data
+            .clone();
         let alpha = layer.channels().iter().find(|c| c.id == -1).cloned();
         let channels = layer.channels_mut();
         channels.clear();
         for channel_id in 0..3 {
-            channels.push(pictura_core::Channel { id: channel_id, data: plane.clone() });
+            channels.push(pictura_core::Channel {
+                id: channel_id,
+                data: plane.clone(),
+            });
         }
         if let Some(alpha) = alpha {
             channels.push(alpha);
         }
-        let changed = heal_layer(&mut one, path, region, coverage, window,
-                                 |image, rect, mask| op(image, rect, mask))?;
+        let changed = heal_layer(
+            &mut one,
+            path,
+            region,
+            coverage,
+            window,
+            |image, rect, mask| op(image, rect, mask),
+        )?;
         if changed.is_some() {
             dirty = changed;
             let result = layer_at_mut(&mut one, &indices).ok_or(HealError::NoRasterLayer)?;
-            let data = result.channels().iter().find(|c| c.id == 0)
-                .ok_or(HealError::NoRasterLayer)?.data.clone();
-            let alpha = result.channels().iter().find(|c| c.id == -1).map(|c| c.data.clone());
+            let data = result
+                .channels()
+                .iter()
+                .find(|c| c.id == 0)
+                .ok_or(HealError::NoRasterLayer)?
+                .data
+                .clone();
+            let alpha = result
+                .channels()
+                .iter()
+                .find(|c| c.id == -1)
+                .map(|c| c.data.clone());
             let dest = layer_at_mut(&mut output, &indices).ok_or(HealError::NoRasterLayer)?;
-            dest.channels_mut().iter_mut().find(|c| c.id == id)
-                .ok_or(HealError::NoRasterLayer)?.data = data;
+            dest.channels_mut()
+                .iter_mut()
+                .find(|c| c.id == id)
+                .ok_or(HealError::NoRasterLayer)?
+                .data = data;
             if !alpha_written {
-                if let (Some(alpha), Some(dest_alpha)) = (alpha, dest.channels_mut().iter_mut().find(|c| c.id == -1)) {
+                if let (Some(alpha), Some(dest_alpha)) =
+                    (alpha, dest.channels_mut().iter_mut().find(|c| c.id == -1))
+                {
                     dest_alpha.data = alpha;
                 }
                 alpha_written = true;

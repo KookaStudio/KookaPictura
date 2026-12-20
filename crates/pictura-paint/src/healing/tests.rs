@@ -1350,7 +1350,6 @@ fn healing_reads_a_tiled_selection() {
 }
 
 mod coverage;
-mod coverage;
 
-mod transformed;
 mod options;
+mod transformed;

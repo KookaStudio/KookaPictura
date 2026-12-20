@@ -33,9 +33,18 @@ pub enum HealBlendMode {
 
 impl HealBlendMode {
     pub fn from_i32(value: i32) -> Option<Self> {
-        [Self::Normal, Self::Replace, Self::Multiply, Self::Screen, Self::Darken,
-         Self::Lighten, Self::Color, Self::Luminosity]
-            .get(usize::try_from(value).ok()?).copied()
+        [
+            Self::Normal,
+            Self::Replace,
+            Self::Multiply,
+            Self::Screen,
+            Self::Darken,
+            Self::Lighten,
+            Self::Color,
+            Self::Luminosity,
+        ]
+        .get(usize::try_from(value).ok()?)
+        .copied()
     }
 }
 
@@ -68,12 +77,19 @@ impl HealStroke {
         let target = layer_at(doc, &indices).ok_or(HealError::NoRasterLayer)?;
         let mode = doc.document_color_mode();
         if doc.document_bit_depth() != pictura_core::BitDepth::Eight
-            || !matches!(mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale
-                | pictura_core::ColorMode::Cmyk | pictura_core::ColorMode::Lab
-                | pictura_core::ColorMode::Multichannel)
+            || !matches!(
+                mode,
+                pictura_core::ColorMode::Rgb
+                    | pictura_core::ColorMode::Grayscale
+                    | pictura_core::ColorMode::Cmyk
+                    | pictura_core::ColorMode::Lab
+                    | pictura_core::ColorMode::Multichannel
+            )
             || mode != doc.mode
-            || (!matches!(mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale)
-                && target.source_channels.is_some())
+            || (!matches!(
+                mode,
+                pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale
+            ) && target.source_channels.is_some())
         {
             return Err(HealError::UnsupportedFormat);
         }
@@ -98,7 +114,12 @@ impl HealStroke {
             source_surface: None,
             source_repeats: false,
             rect,
-            canvas: PsdRect { left: 0, top: 0, right: doc.width as i32, bottom: doc.height as i32 },
+            canvas: PsdRect {
+                left: 0,
+                top: 0,
+                right: doc.width as i32,
+                bottom: doc.height as i32,
+            },
             path: path.to_string(),
             placer: DabPlacer::new(SpacingMode::Fixed(25), cfg.diameter as f32),
             cfg,
@@ -137,19 +158,34 @@ impl HealStroke {
     pub fn dab(&mut self, x: f32, y: f32) -> Option<PsdRect> {
         let reach = self.cfg.diameter as f32 * 0.5 + 12.0;
         let wanted = PsdRect {
-            left: (x - reach).floor() as i32, top: (y - reach).floor() as i32,
-            right: (x + reach).ceil() as i32, bottom: (y + reach).ceil() as i32,
-        }.intersect(self.canvas);
+            left: (x - reach).floor() as i32,
+            top: (y - reach).floor() as i32,
+            right: (x + reach).ceil() as i32,
+            bottom: (y + reach).ceil() as i32,
+        }
+        .intersect(self.canvas);
         if let Some(wanted) = wanted {
-            let expanded = if self.rect.is_empty() { wanted } else { self.rect.union(wanted) };
+            let expanded = if self.rect.is_empty() {
+                wanted
+            } else {
+                self.rect.union(wanted)
+            };
             if expanded != self.rect {
                 let old = self.rect;
                 let old_w = old.width().max(0) as usize;
                 let old_h = old.height().max(0) as usize;
                 let new_w = expanded.width().max(0) as usize;
                 let new_h = expanded.height().max(0) as usize;
-                let dx = if old.is_empty() { 0 } else { (old.left - expanded.left) as usize };
-                let dy = if old.is_empty() { 0 } else { (old.top - expanded.top) as usize };
+                let dx = if old.is_empty() {
+                    0
+                } else {
+                    (old.left - expanded.left) as usize
+                };
+                let dy = if old.is_empty() {
+                    0
+                } else {
+                    (old.top - expanded.top) as usize
+                };
                 let mut coverage = vec![0.0; new_w * new_h];
                 for row in 0..old_h {
                     coverage[(row + dy) * new_w + dx..(row + dy) * new_w + dx + old_w]
@@ -157,8 +193,10 @@ impl HealStroke {
                 }
                 self.coverage = coverage;
                 self.dirty = self.dirty.map(|r| PsdRect {
-                    left: r.left + dx as i32, right: r.right + dx as i32,
-                    top: r.top + dy as i32, bottom: r.bottom + dy as i32,
+                    left: r.left + dx as i32,
+                    right: r.right + dx as i32,
+                    top: r.top + dy as i32,
+                    bottom: r.bottom + dy as i32,
                 });
                 self.placer.shift(dx as f32, dy as f32);
                 self.rect = expanded;
@@ -186,10 +224,12 @@ impl HealStroke {
             let y1 = ((cy + radius).ceil() as i32).min(h - 1);
             for py in y0..=y1 {
                 for px in x0..=x1 {
-                    let tip = tip_coverage(&self.cfg, (px as f32 + 0.5) - cx, (py as f32 + 0.5) - cy)
-                        * self.selection.as_ref().map_or(1.0, |selection| {
-                            f32::from(selection.sample(px + self.rect.left, py + self.rect.top)) / 255.0
-                        });
+                    let tip =
+                        tip_coverage(&self.cfg, (px as f32 + 0.5) - cx, (py as f32 + 0.5) - cy)
+                            * self.selection.as_ref().map_or(1.0, |selection| {
+                                f32::from(selection.sample(px + self.rect.left, py + self.rect.top))
+                                    / 255.0
+                            });
                     if tip <= 0.0 {
                         continue;
                     }
@@ -302,13 +342,20 @@ impl HealStroke {
             move |img, local, cov| {
                 let original = img.clone();
                 if let Some(selection) = selection.as_ref() {
-                    if !extend_selection_boundary(img, selection, actual_window) { return None; }
+                    if !extend_selection_boundary(img, selection, actual_window) {
+                        return None;
+                    }
                 }
                 let replace_coverage;
                 let solve_cov = if blend_mode != HealBlendMode::Normal {
-                    replace_coverage = cov.iter().map(|&weight| if weight > 0.0 { 1.0 } else { 0.0 }).collect::<Vec<_>>();
+                    replace_coverage = cov
+                        .iter()
+                        .map(|&weight| if weight > 0.0 { 1.0 } else { 0.0 })
+                        .collect::<Vec<_>>();
                     replace_coverage.as_slice()
-                } else { cov };
+                } else {
+                    cov
+                };
                 let changed = match (source, source_surface.as_ref()) {
                     (Some((dx, dy)), Some(surface)) => {
                         let mut working = img.clone();
@@ -317,8 +364,12 @@ impl HealStroke {
                                 for x in 0..working.width {
                                     let sx = x + actual_window.left;
                                     let sy = y + actual_window.top;
-                                    if working.get(x, y)[3] == 0 && sx >= 0 && sy >= 0
-                                        && sx < surface.width && sy < surface.height {
+                                    if working.get(x, y)[3] == 0
+                                        && sx >= 0
+                                        && sy >= 0
+                                        && sx < surface.width
+                                        && sy < surface.height
+                                    {
                                         working.set(x, y, surface.get(sx, sy));
                                     }
                                 }
@@ -332,8 +383,12 @@ impl HealStroke {
                                     anchor.0 - actual_window.left as f32,
                                     anchor.1 - actual_window.top as f32,
                                 );
-                                let source =
-                                    StampSource::transformed(Arc::clone(surface), offset, anchor, t);
+                                let source = StampSource::transformed(
+                                    Arc::clone(surface),
+                                    offset,
+                                    anchor,
+                                    t,
+                                );
                                 clone_region_sampled(
                                     &mut working,
                                     &source,
@@ -359,8 +414,15 @@ impl HealStroke {
                                     if pixel != before.get(x, y) {
                                         img.set(x, y, pixel);
                                     }
-                                    copy_transparent_sample(img, &original, pixel, local, cov, x, y,
-                                                            blend_mode == HealBlendMode::Normal);
+                                    copy_transparent_sample(
+                                        img,
+                                        &original,
+                                        pixel,
+                                        local,
+                                        cov,
+                                        (x, y),
+                                        blend_mode == HealBlendMode::Normal,
+                                    );
                                 }
                             }
                         }
@@ -382,7 +444,8 @@ impl HealStroke {
                             )
                         }
                         _ if selection.is_some() => clone_region_from(
-                            img, &original, local, solve_cov, offset, transfer, false),
+                            img, &original, local, solve_cov, offset, transfer, false,
+                        ),
                         _ => clone_region(img, local, solve_cov, offset, transfer),
                     },
                     (None, Some(surface)) => {
@@ -397,13 +460,23 @@ impl HealStroke {
                             }
                         }
                         if let Some(selection) = selection.as_ref() {
-                            if !extend_selection_boundary(&mut composite, selection, actual_window) { return None; }
+                            if !extend_selection_boundary(&mut composite, selection, actual_window)
+                            {
+                                return None;
+                            }
                         }
                         let before = composite.clone();
                         let changed = if blend_mode == HealBlendMode::Normal {
                             heal_region(&mut composite, local, solve_cov, mode)
                         } else {
-                            super::heal_region_with_write_strength(&mut composite, local, solve_cov, mode, super::Adaptation::Medium, true)
+                            super::heal_region_with_write_strength(
+                                &mut composite,
+                                local,
+                                solve_cov,
+                                mode,
+                                super::Adaptation::Medium,
+                                true,
+                            )
                         };
                         if let Some(rect) = changed {
                             for y in rect.top..rect.bottom {
@@ -412,28 +485,53 @@ impl HealStroke {
                                     if pixel != before.get(x, y) {
                                         img.set(x, y, pixel);
                                     }
-                                    copy_transparent_sample(img, &original, pixel, local, cov, x, y,
-                                                            blend_mode == HealBlendMode::Normal);
+                                    copy_transparent_sample(
+                                        img,
+                                        &original,
+                                        pixel,
+                                        local,
+                                        cov,
+                                        (x, y),
+                                        blend_mode == HealBlendMode::Normal,
+                                    );
                                 }
                             }
                         }
                         changed
                     }
-                    (None, None) => if blend_mode == HealBlendMode::Normal {
-                        heal_region(img, local, solve_cov, mode)
-                    } else {
-                        super::heal_region_with_write_strength(img, local, solve_cov, mode, super::Adaptation::Medium, true)
-                    },
+                    (None, None) => {
+                        if blend_mode == HealBlendMode::Normal {
+                            heal_region(img, local, solve_cov, mode)
+                        } else {
+                            super::heal_region_with_write_strength(
+                                img,
+                                local,
+                                solve_cov,
+                                mode,
+                                super::Adaptation::Medium,
+                                true,
+                            )
+                        }
+                    }
                 };
                 if let Some(dirty) = changed {
                     if blend_mode != HealBlendMode::Normal {
-                        blend_result(img, &original, local, cov, dirty, blend_mode,
-                                     source.is_none().then_some((mode, solve_cov)));
+                        blend_result(
+                            img,
+                            &original,
+                            local,
+                            cov,
+                            dirty,
+                            blend_mode,
+                            source.is_none().then_some((mode, solve_cov)),
+                        );
                     }
                     if let Some(selection) = selection.as_ref() {
                         for y in dirty.top..dirty.bottom {
                             for x in dirty.left..dirty.right {
-                                if selection.sample(x + actual_window.left, y + actual_window.top) == 0 {
+                                if selection.sample(x + actual_window.left, y + actual_window.top)
+                                    == 0
+                                {
                                     img.set(x, y, original.get(x, y));
                                 }
                             }
@@ -443,7 +541,9 @@ impl HealStroke {
                 changed
             },
         )?;
-        if changed.is_some() { *doc = staged; }
+        if changed.is_some() {
+            *doc = staged;
+        }
         Ok(changed.map(|dirty| StrokeOutcome {
             document: doc.clone(),
             dirty,
@@ -451,9 +551,19 @@ impl HealStroke {
     }
 }
 
-pub(super) fn healing_growth_rect(layer: PsdRect, region: PsdRect, canvas: PsdRect) -> Option<PsdRect> {
-    let requested = region.grow(BORDER + proximity::MAX_MARGIN).intersect(canvas)?;
-    Some(if layer.is_empty() { requested } else { layer.union(requested) })
+pub(super) fn healing_growth_rect(
+    layer: PsdRect,
+    region: PsdRect,
+    canvas: PsdRect,
+) -> Option<PsdRect> {
+    let requested = region
+        .grow(BORDER + proximity::MAX_MARGIN)
+        .intersect(canvas)?;
+    Some(if layer.is_empty() {
+        requested
+    } else {
+        layer.union(requested)
+    })
 }
 
 fn slice(coverage: &[f32], layer: PsdRect, dirty: PsdRect) -> Vec<f32> {
@@ -482,16 +592,34 @@ fn offset(r: PsdRect, by: PsdRect) -> PsdRect {
 }
 
 fn copy_transparent_sample(
-    image: &mut RgbaImage, original: &RgbaImage, pixel: [u8; 4], region: PsdRect,
-    coverage: &[f32], x: i32, y: i32, apply_coverage: bool,
+    image: &mut RgbaImage,
+    original: &RgbaImage,
+    pixel: [u8; 4],
+    region: PsdRect,
+    coverage: &[f32],
+    position: (i32, i32),
+    apply_coverage: bool,
 ) {
-    if original.get(x, y)[3] != 0 || x < region.left || x >= region.right
-        || y < region.top || y >= region.bottom { return; }
+    let (x, y) = position;
+    if original.get(x, y)[3] != 0
+        || x < region.left
+        || x >= region.right
+        || y < region.top
+        || y >= region.bottom
+    {
+        return;
+    }
     let i = ((y - region.top) * region.width() + x - region.left) as usize;
-    let Some(&weight) = coverage.get(i) else { return };
-    if weight <= 0.0 { return; }
+    let Some(&weight) = coverage.get(i) else {
+        return;
+    };
+    if weight <= 0.0 {
+        return;
+    }
     let mut pixel = pixel;
-    if apply_coverage { pixel[3] = (f32::from(pixel[3]) * weight).round() as u8; }
+    if apply_coverage {
+        pixel[3] = (f32::from(pixel[3]) * weight).round() as u8;
+    }
     image.set(x, y, pixel);
 }
 
@@ -518,23 +646,33 @@ pub(super) fn blend_result(
     let margin_work = spot.and_then(|(kind, _)| {
         let margin = match kind {
             HealMode::ContentAware => 0,
-            HealMode::ProximityMatch | HealMode::CreateTexture => proximity::margin(region, coverage),
+            HealMode::ProximityMatch | HealMode::CreateTexture => {
+                proximity::margin(region, coverage)
+            }
         };
         super::Work::new(image.rect(), region, coverage, margin)
     });
     for y in dirty.top..dirty.bottom {
         for x in dirty.left..dirty.right {
-            let inside = x >= region.left && x < region.right && y >= region.top && y < region.bottom;
+            let inside =
+                x >= region.left && x < region.right && y >= region.top && y < region.bottom;
             let weight = if let Some(work) = margin_work.as_ref() {
-                if x < work.rect.left || x >= work.rect.right || y < work.rect.top || y >= work.rect.bottom {
+                if x < work.rect.left
+                    || x >= work.rect.right
+                    || y < work.rect.top
+                    || y >= work.rect.bottom
+                {
                     0.0
                 } else {
-                    work.weight[(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize]
+                    work.weight
+                        [(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize]
                 }
             } else if inside {
                 let i = (y - region.top) as usize * width + (x - region.left) as usize;
                 coverage.get(i).copied().unwrap_or(0.0)
-            } else { 0.0 };
+            } else {
+                0.0
+            };
             if weight <= 0.0 {
                 image.set(x, y, original.get(x, y));
                 continue;
@@ -544,7 +682,9 @@ pub(super) fn blend_result(
             let mut result = healed;
             if mode == HealBlendMode::Replace {
                 for c in 0..4 {
-                    result[c] = (f32::from(base[c]) * (1.0 - weight) + f32::from(healed[c]) * weight).round() as u8;
+                    result[c] = (f32::from(base[c]) * (1.0 - weight)
+                        + f32::from(healed[c]) * weight)
+                        .round() as u8;
                 }
             } else if base[3] == 0 {
                 result[3] = (f32::from(healed[3]) * weight).round() as u8;
@@ -553,7 +693,9 @@ pub(super) fn blend_result(
                 let heal_rgb = [healed[0], healed[1], healed[2]].map(|v| f32::from(v) / 255.0);
                 let mixed = pictura_core::blend::blend(blend, base_rgb, heal_rgb);
                 for c in 0..3 {
-                    result[c] = (255.0 * (base_rgb[c] + weight * (mixed[c] - base_rgb[c]))).round().clamp(0.0, 255.0) as u8;
+                    result[c] = (255.0 * (base_rgb[c] + weight * (mixed[c] - base_rgb[c])))
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
                 }
             }
             image.set(x, y, result);
@@ -563,7 +705,11 @@ pub(super) fn blend_result(
 
 // Extend the nearest selected pixel across a selection edge before the solve.
 // ponytail: Manhattan nearest-neighbour extension approximates Neumann boundaries.
-fn extend_selection_boundary(image: &mut RgbaImage, selection: &pictura_core::Coverage, origin: PsdRect) -> bool {
+fn extend_selection_boundary(
+    image: &mut RgbaImage,
+    selection: &pictura_core::Coverage,
+    origin: PsdRect,
+) -> bool {
     use std::collections::VecDeque;
     let (width, height) = (image.width as usize, image.height as usize);
     let mut distance = vec![usize::MAX; width * height];
@@ -577,13 +723,20 @@ fn extend_selection_boundary(image: &mut RgbaImage, selection: &pictura_core::Co
             }
         }
     }
-    if queue.is_empty() { return false; }
+    if queue.is_empty() {
+        return false;
+    }
     while let Some(index) = queue.pop_front() {
         let (x, y) = (index % width, index / width);
-        for next in [x.checked_sub(1).map(|nx| y * width + nx),
-                     (x + 1 < width).then_some(y * width + x + 1),
-                     y.checked_sub(1).map(|ny| ny * width + x),
-                     (y + 1 < height).then_some((y + 1) * width + x)].into_iter().flatten() {
+        for next in [
+            x.checked_sub(1).map(|nx| y * width + nx),
+            (x + 1 < width).then_some(y * width + x + 1),
+            y.checked_sub(1).map(|ny| ny * width + x),
+            (y + 1 < height).then_some((y + 1) * width + x),
+        ]
+        .into_iter()
+        .flatten()
+        {
             if distance[next] == usize::MAX {
                 distance[next] = distance[index];
                 queue.push_back(next);

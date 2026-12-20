@@ -349,7 +349,9 @@ fn heal_region_with_write_strength(
     };
     if full_strength {
         for weight in &mut work.weight {
-            if *weight > 0.0 { *weight = 1.0; }
+            if *weight > 0.0 {
+                *weight = 1.0;
+            }
         }
     }
     work.write_back(img, &rgba, &filled);
@@ -430,7 +432,9 @@ fn clone_region_from(
     transfer: Transfer,
     repeat: bool,
 ) -> Option<PsdRect> {
-    if source_img.width <= 0 || source_img.height <= 0 { return None; }
+    if source_img.width <= 0 || source_img.height <= 0 {
+        return None;
+    }
     let work = Work::new(img.rect(), region, coverage, 0)?;
     let dest = work.read(img, (0, 0));
     let src = if repeat {
@@ -443,7 +447,9 @@ fn clone_region_from(
             }
         }
         src
-    } else { work.read(source_img, source_offset) };
+    } else {
+        work.read(source_img, source_offset)
+    };
     let mut out = poisson_fill(&dest, &src, &work.hole, work.w, work.h);
     if transfer == Transfer::TextureOnly {
         keep_destination_colour(&mut out, &dest, &work.hole);
