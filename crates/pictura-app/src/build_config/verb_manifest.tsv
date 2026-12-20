@@ -1271,6 +1271,10 @@ free	healing_cancel	healing_cancel	api/paint_bridge.h	pictura_app/src/cxxqt_obje
 free	healing_commit	healing_commit	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
 free	healing_commit_transformed	healing_commit_transformed	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
 free	healing_dab	healing_dab	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
+free	healing_set_blend	healing_set_blend	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
+free	healing_set_pattern	healing_set_pattern	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
+free	healing_set_source	healing_set_source	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
+free	healing_set_source_current	healing_set_source_current	api/paint_bridge.h	pictura_app/src/cxxqt_object/healing.cxxqt.h
 free	history_brush_source_snapshot	history_brush_source_snapshot	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	history_brush_source_state	history_brush_source_state	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	history_states	history_states	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h

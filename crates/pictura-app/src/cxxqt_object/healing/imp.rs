@@ -476,20 +476,13 @@ pub(super) fn red_eye(
 mod source_size_tests {
     #[test]
     fn healing_source_depth() {
-        use pictura_core::{BitDepth, ColorMode, Document};
-        assert!(super::healing_source_depth_supported(&Document::new(
-            2,
-            2,
-            ColorMode::Rgb,
-            BitDepth::Eight
-        )));
+        use pictura_core::{BitDepth, Document};
+        let mut source = Document::from_rgba("Source", 2, 2, &[255; 16]);
+        assert!(super::healing_source_depth_supported(&source));
         for depth in [BitDepth::Sixteen, BitDepth::ThirtyTwo] {
-            assert!(!super::healing_source_depth_supported(&Document::new(
-                2,
-                2,
-                ColorMode::Rgb,
-                depth
-            )));
+            pictura_render::convert_bit_depth(&mut source, depth).expect("native source depth");
+            assert_eq!(source.document_bit_depth(), depth);
+            assert!(!super::healing_source_depth_supported(&source));
         }
     }
 
