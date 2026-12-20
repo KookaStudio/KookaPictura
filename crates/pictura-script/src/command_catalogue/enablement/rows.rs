@@ -253,6 +253,8 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("image.calculations", DOC),
     ("image.analysis.set.measurement.scale.default", DOC),
     ("image.analysis.set.measurement.scale.custom", DOC),
+    ("image.analysis.select.data.points.custom", NONE),
+    ("image.analysis.record.measurements", DOC),
     ("layer.new.layer", DOC),
     ("layer.new.layerFromBackground", DOC),
     ("layer.new.group", DOC),
