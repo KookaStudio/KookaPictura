@@ -28,6 +28,7 @@
 #include "merge_to_hdr_dialog.h"
 #include "memory_refusal.h"
 #include "script_host.h"
+#include "plugin_host.h"
 #include "statistics_dialog.h"
 
 #include "api/engine_bridge.h"
@@ -484,6 +485,7 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
     registry.setHandler(command_ids::HelpSystemInfo, [this]() { showSystemInfo(); });
     registry.setHandler(command_ids::HelpSubmitIssue, [this]() { submitIssue(); });
 
+    registry.setHandler(command_ids::HelpAboutPlugin, [this]() { pluginHost_->openAboutDialog(); });
     registry.setHandler(command_ids::HelpAbout, [this]() {
         PictureView probe;
         const QString diagnostics = aboutText(activeBackendLabel(gpuCompute_), probe.gpu_adapter_info());

@@ -4,6 +4,7 @@
 
 #include <QtCore/QCoreApplication>
 #include "preset_store.h"
+#include "preferences_plugins_page.h"
 #include <QtWidgets/QMessageBox>
 
 #include "canvas_ruler.h"
@@ -44,6 +45,8 @@ const QString PreferencesDialog::kAgentControl =
     QString::fromLatin1(QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Agent Control"));
 const QString PreferencesDialog::kUpdates =
     QString::fromLatin1(QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Updates"));
+const QString PreferencesDialog::kPlugins =
+    QString::fromLatin1(QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Plug-ins"));
 
 namespace {
 
@@ -351,6 +354,11 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
         ->setChecked(true);
     typeLayout->addStretch(1);
     stack_->addWidget(typePage);
+
+    pluginsPage_ = new PluginsPreferencesPage(this);
+    pluginsPage_->setObjectName(QStringLiteral("preferencesPluginsPage"));
+    realPages_.append(kPlugins);
+    stack_->addWidget(pluginsPage_);
 
     // List rows carry their pane name in Qt::UserRole: the CS6 pane order does
     // not match the stack's real-page order, so the row maps by name.

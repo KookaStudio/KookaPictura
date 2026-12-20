@@ -1,6 +1,7 @@
 #include "frame_quick_compare.h"
 #include "script_host.h"
 #include "frame_includes.h"
+#include "plugin_host.h"
 #include <QtWidgets/QProgressBar>
 #include "file_info_dialog.h"
 #include "new_document_dialog.h"
@@ -310,6 +311,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
 
     const auto prefs = loadPreferences();
     preferencesBaseline_ = prefs;
+    pluginHost_ = new PluginHost(*this);
+    pluginHost_->configure(prefs);
     startupUiLanguage_ = startupUiLanguage.isNull() ? prefs.uiLanguage : startupUiLanguage;
     const SessionState state = pictura::loadSession();
     restoreHistoryLog(prefs);
@@ -386,6 +389,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         ensureUpdateChecker(*this, prefs.checkForUpdatesOnLaunch);
     }
     menu_->buildMenus(menuBar());
+    pluginHost_->attachMenus(registry());
     menuSets_->attachMenuBar(menuBar());
     if (auto* scripts = registry()->menu({QStringLiteral("File"), QStringLiteral("Scripts")})) {
         scriptHost_->populateMenu(*scripts);

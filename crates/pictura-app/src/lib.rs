@@ -20,6 +20,7 @@ mod history;
 mod history_log;
 pub(crate) mod layer_target;
 mod mcp_entry;
+mod plugin_bridge;
 mod preferences_bridge;
 mod prefs;
 mod worker_threads;

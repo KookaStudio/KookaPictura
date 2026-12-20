@@ -127,6 +127,8 @@ fields! {
     "interface" / "showMenuColors": bool = true;
     "menus" / "menuSet": String = String::new();
     "menus" / "menuItems": BTreeMap<String, String> = BTreeMap::new();
+    "plugins" / "additionalPluginsFolder": String = String::new();
+    "plugins" / "disabledPluginIds": Vec<String> = Vec::new();
 }
 
 pub(super) fn version(table: &Table) -> Result<i64, String> {

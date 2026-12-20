@@ -13,6 +13,7 @@ Search, updates, system information and the about commands.
 | Check for Updates… | `—` | Checks for a newer release. |  |
 | System Info | `—` | Shows the system and build information. |  |
 | Submit Issue | `—` | Opens the issue tracker. |  |
+| About Plug-in | `—` | Shows the selected plug-in's name, version, category and capabilities. |  |
 | About Kooka Pictura | `—` | Shows the version and licence. |  |
 
 ## Developer
@@ -32,7 +33,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **Help ▸ Online Support**
 - **Help ▸ Full Product Family Help**
 - **Help ▸ Product Improvement Program**
-- **Help ▸ About Plug-in**
 
 <!-- pictura-commands
 help.search

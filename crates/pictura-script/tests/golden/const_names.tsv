@@ -67,6 +67,7 @@ EditPreferencesGuides	edit.preferences.guidesGridSlices
 EditPreferencesTransparencyGamut	edit.preferences.transparency..gamut
 EditPreferencesType	edit.preferences.type
 EditPreferencesAgentControl	edit.preferences.agentControl
+EditPreferencesPlugins	edit.preferences.plug.ins
 EditAssignProfile	edit.assignProfile
 EditConvertProfile	edit.convertProfile
 EditColorSettings	edit.colorSettings
@@ -320,6 +321,7 @@ HelpCheckForUpdates	help.checkForUpdates
 HelpSystemInfo	help.system.info
 HelpSubmitIssue	help.submit.issue
 HelpAbout	help.about
+HelpAboutPlugin	help.about.plug.in
 HelpDeveloperDesignSystem	help.developer.designSystem
 HelpDeveloperDebugToolset	help.developer.debugToolset
 FilePrint	file.print

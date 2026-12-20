@@ -73,6 +73,7 @@ class IndexedColorDialog;
 class PlaceholderPanel;
 class AdjustmentsPanel;
 class PreferencesDialog;
+class PluginHost;
 class PropertiesPanel;
 class ScriptHost;
 class SearchBar;

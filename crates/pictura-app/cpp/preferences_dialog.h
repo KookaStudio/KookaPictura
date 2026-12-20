@@ -25,6 +25,7 @@ namespace pictura {
 
 class ColorSwatchWidget;
 class NumericField;
+class PluginsPreferencesPage;
 
 // The M41 CS6 Preferences dialog: a left pane list plus a QStackedWidget.
 // General, Interface, File Handling, Performance, Units & Rulers, Guides,
@@ -44,6 +45,7 @@ public:
     static const QString kType;
     static const QString kAgentControl;
     static const QString kUpdates;
+    static const QString kPlugins;
 
     explicit PreferencesDialog(QWidget* parent = nullptr);
 
@@ -109,6 +111,8 @@ public:
     void setTypeShowAsianOptions(bool on);
     void setTypeMiddleEastern(bool on);
     void setTypeMissingGlyphProtection(bool on);
+
+    PluginsPreferencesPage* pluginsPage() const { return pluginsPage_; }
 
     // Test hooks.
     QStringList pagesForTest() const;
@@ -178,6 +182,7 @@ private:
     void showGuideColor(const QColor& color);
 
     QListWidget* pageList_ = nullptr;
+    PluginsPreferencesPage* pluginsPage_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QStringList realPages_;
     QHash<QString, QCheckBox*> checkboxes_;

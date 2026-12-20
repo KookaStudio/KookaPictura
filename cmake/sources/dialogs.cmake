@@ -69,6 +69,16 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/picture_frame_dialog.h
     crates/pictura-app/cpp/preferences_agent_page.cpp
     crates/pictura-app/cpp/preferences_agent_page.h
+    crates/pictura-app/cpp/preferences_plugins_page.cpp
+    crates/pictura-app/cpp/preferences_plugins_page.h
+    crates/pictura-app/cpp/plugin_models.cpp
+    crates/pictura-app/cpp/plugin_models.h
+    crates/pictura-app/cpp/plugin_manager_dialog.cpp
+    crates/pictura-app/cpp/plugin_manager_dialog.h
+    crates/pictura-app/cpp/about_plugin_dialog.cpp
+    crates/pictura-app/cpp/about_plugin_dialog.h
+    crates/pictura-app/cpp/plugin_error_banner.cpp
+    crates/pictura-app/cpp/plugin_error_banner.h
     crates/pictura-app/cpp/guide_colors.cpp
     crates/pictura-app/cpp/guide_colors.h
     crates/pictura-app/cpp/preferences_dialog.cpp

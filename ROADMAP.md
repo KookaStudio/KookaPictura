@@ -838,7 +838,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] A script console, sandbox limits, a security prompt, and the progress
       bridge (#621)
 - [x] Variables and data-driven graphics (#622)
-- [ ] A Rust C-ABI plug-in loader and the Plug-in manager dialog (#623)
+- [x] A Rust C-ABI plug-in loader and the Plug-in manager dialog (#623): discovery, capability negotiation, selector dispatch, Plug-in manager, Plug-ins preferences page, About Plug-in dialog and error banner
 - [ ] The Mini-Bridge replacement Files panel (#624)
 
 ## Application frame, menus and preferences
@@ -922,8 +922,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       smart-object option (#1277)
 - [x] File ▸ Browse… (the Bridge replacement) and File ▸ Scripts ▸ Statistics…;
       the remaining File-menu leaves are tracked by #617/#619/#620/#630 (#504)
-- [ ] The Cursors, Transparency and Gamut, Plug-ins, Type and 3D preferences
-      panes (#505)
+- [x] The Plug-ins preferences page (#623); the Cursors, Transparency and
+      Gamut, Type and 3D panes remain (#505)
 - [ ] The sparse existing panes: General, Interface, File Handling, Performance,
       Units and Guides (#506)
 - [x] **Memory governor** — one process-wide ceiling (Memory Usage % of RAM,
