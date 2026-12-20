@@ -10,11 +10,13 @@
 #include "qt_test_support.h"
 
 #include <QtCore/QAbstractItemModel>
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QLockFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -32,7 +34,6 @@
 #include <QtWidgets/QToolButton>
 
 #include <cmath>
-#include <functional>
 #include <memory>
 
 namespace {
@@ -65,16 +66,34 @@ struct State {
     }
 };
 
-std::unique_ptr<QTimer> answerNextModal(std::function<void(QWidget*)> answer, int* seen)
+template <typename Dialog, typename Answer>
+std::unique_ptr<QTimer> answerNextDialog(pictura::PicturaMainWindow& frame, Answer answer,
+                                         int* seen, const QString& name = {})
 {
     auto timer = std::make_unique<QTimer>();
     timer->setInterval(5);
     QTimer* raw = timer.get();
-    QObject::connect(raw, &QTimer::timeout, [raw, answer, seen] {
-        if (QWidget* modal = QApplication::activeModalWidget()) {
+    QObject::connect(raw, &QTimer::timeout, &frame,
+                     [raw, &frame, answer, seen, name, deadline = QDeadlineTimer(5000)] {
+        QWidget* modal = QApplication::activeModalWidget();
+        auto* dialog = modal ? qobject_cast<Dialog*>(modal) : visibleChild<Dialog>(frame, name);
+        if (dialog && (name.isEmpty() || dialog->objectName() == name)) {
             raw->stop();
             ++*seen;
-            answer(modal);
+            QPointer<Dialog> guarded(dialog);
+            answer(dialog);
+            if (guarded && guarded->isVisible()) {
+                guarded->reject();
+            }
+            return;
+        }
+        if (deadline.hasExpired()) {
+            raw->stop();
+            QTest::qFail("Expected custom-shape dialog did not appear", __FILE__, __LINE__);
+            auto* unexpected = modal ? qobject_cast<QDialog*>(modal) : visibleChild<QDialog>(frame, {});
+            if (unexpected) {
+                unexpected->reject();
+            }
         }
     });
     timer->start();
@@ -206,9 +225,7 @@ void CustomShapeLibrariesTest::customShapeLibraries()
         auto* action = gear->menu()->findChild<QAction*>(name);
         QVERIFY(action);
         int seen = 0;
-        auto timer = answerNextModal([&](QWidget* modal) {
-            auto* dialog = qobject_cast<QFileDialog*>(modal);
-            QVERIFY(dialog);
+        auto timer = answerNextDialog<QFileDialog>(frame, [&](QFileDialog* dialog) {
             dialog->selectFile(file);
             static_cast<QDialog*>(dialog)->accept();
         }, &seen);
@@ -233,9 +250,7 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QVERIFY(managerList);
     QCOMPARE(managerList->model()->rowCount(), before.size());
     int cancelled = 0;
-    auto cancel = answerNextModal([](QWidget* modal) {
-        auto* dialog = qobject_cast<QFileDialog*>(modal);
-        QVERIFY(dialog);
+    auto cancel = answerNextDialog<QFileDialog>(frame, [](QFileDialog* dialog) {
         dialog->reject();
     }, &cancelled);
     gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomLoad"))->trigger();
@@ -247,30 +262,20 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QCOMPARE(corrupt.write("invalid"), qint64(7));
     corrupt.close();
     int errors = 0;
-    QTimer answer;
-    answer.setInterval(5);
-    connect(&answer, &QTimer::timeout, &frame, [&] {
-        if (auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) {
-            dialog->selectFile(bad);
-            static_cast<QDialog*>(dialog)->accept();
-        } else if (auto* message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
-            ++errors;
-            message->accept();
-            answer.stop();
-        }
-    });
-    answer.start();
-    gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReplace"))->trigger();
+    runPicker(QStringLiteral("optionsShapeCustomReplace"), bad);
+    auto answer = answerNextDialog<QMessageBox>(frame, [](QMessageBox* message) {
+        message->accept();
+    }, &errors);
     QTRY_COMPARE(errors, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
     runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
     QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() * 2);
     QTRY_COMPARE(managerList->model()->rowCount(), before.size() * 2);
     int resetSeen = 0;
-    auto reset = answerNextModal([](QWidget* modal) {
-        auto* message = qobject_cast<QMessageBox*>(modal);
-        QVERIFY(message);
-        message->button(QMessageBox::Yes)->click();
+    auto reset = answerNextDialog<QMessageBox>(frame, [](QMessageBox* message) {
+        auto* yes = message->button(QMessageBox::Yes);
+        QVERIFY(yes);
+        yes->click();
     }, &resetSeen);
     gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReset"))->trigger();
     QCOMPARE(resetSeen, 1);
@@ -313,25 +318,21 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QVERIFY(lock.tryLock());
     int importWarning = 0;
     runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
-    auto warnImport = answerNextModal([](QWidget* modal) {
-        auto* warning = qobject_cast<QMessageBox*>(modal);
-        QVERIFY(warning);
+    auto warnImport = answerNextDialog<QMessageBox>(frame, [](QMessageBox* warning) {
         warning->accept();
     }, &importWarning);
     QTRY_COMPARE(importWarning, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
     int resetWarning = 0;
     int resetPrompt = 0;
-    auto warnReset = answerNextModal([&](QWidget* modal) {
-        auto* question = qobject_cast<QMessageBox*>(modal);
-        QVERIFY(question);
-        QTimer::singleShot(0, [&] {
-            if (auto* warning = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
-                ++resetWarning;
-                warning->accept();
-            }
-        });
-        question->button(QMessageBox::Yes)->click();
+    std::unique_ptr<QTimer> resetFailure;
+    auto warnReset = answerNextDialog<QMessageBox>(frame, [&](QMessageBox* question) {
+        auto* yes = question->button(QMessageBox::Yes);
+        QVERIFY(yes);
+        resetFailure = answerNextDialog<QMessageBox>(frame, [](QMessageBox* warning) {
+            warning->accept();
+        }, &resetWarning);
+        yes->click();
     }, &resetPrompt);
     gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReset"))->trigger();
     QCOMPARE(resetPrompt, 1);
@@ -368,26 +369,16 @@ void CustomShapeLibrariesTest::pickerSaveConfirmsFinalPath()
     int confirmationCount = 0;
     bool declined = false;
     QString selected;
-    auto answerPicker = answerNextModal([&](QWidget* modal) {
-        auto* dialog = qobject_cast<QFileDialog*>(modal);
-        if (!dialog) {
-            if (auto* unexpected = qobject_cast<QDialog*>(modal)) unexpected->reject();
-            return;
-        }
+    auto answerPicker = answerNextDialog<QFileDialog>(frame, [&](QFileDialog* dialog) {
         dialog->selectFile(directory.filePath(QStringLiteral("shapes")));
         selected = dialog->selectedFiles().value(0);
-        auto answerConfirmation = answerNextModal([&](QWidget* prompt) {
-            if (auto* message = qobject_cast<QMessageBox*>(prompt)) {
-                if (auto* no = message->button(QMessageBox::No)) {
-                    declined = true;
-                    no->click();
-                } else {
-                    message->reject();
-                }
-            }
+        auto answerConfirmation = answerNextDialog<QMessageBox>(frame, [&](QMessageBox* message) {
+            auto* no = message->button(QMessageBox::No);
+            QVERIFY(no);
+            declined = true;
+            no->click();
         }, &confirmationCount);
         static_cast<QDialog*>(dialog)->accept();
-        dialog->reject();
     }, &pickerCount);
     action->trigger();
 
@@ -423,22 +414,18 @@ void CustomShapeLibrariesTest::defineCustomShape()
     registry->refresh();
     QVERIFY(action->isEnabled());
     int seen = 0;
-    auto answer = answerNextModal([](QWidget* modal) {
-        auto* dialog = qobject_cast<QInputDialog*>(modal);
-        QVERIFY(dialog);
+    auto answer = answerNextDialog<QInputDialog>(frame, [](QInputDialog* dialog) {
         dialog->setTextValue(QStringLiteral("Triangle"));
         dialog->accept();
-    }, &seen);
+    }, &seen, QStringLiteral("defineCustomShapeDialog"));
     action->trigger();
     QCOMPARE(seen, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).last().name, QStringLiteral("Triangle"));
     seen = 0;
-    auto cancel = answerNextModal([](QWidget* modal) {
-        auto* dialog = qobject_cast<QInputDialog*>(modal);
-        QVERIFY(dialog);
+    auto cancel = answerNextDialog<QInputDialog>(frame, [](QInputDialog* dialog) {
         dialog->reject();
-    }, &seen);
+    }, &seen, QStringLiteral("defineCustomShapeDialog"));
     action->trigger();
     QCOMPARE(seen, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
@@ -447,18 +434,14 @@ void CustomShapeLibrariesTest::defineCustomShape()
     QVERIFY(lock.tryLock());
     int warningSeen = 0;
     seen = 0;
-    auto failSave = answerNextModal([&](QWidget* modal) {
-        auto* dialog = qobject_cast<QInputDialog*>(modal);
-        QVERIFY(dialog);
+    std::unique_ptr<QTimer> saveFailure;
+    auto failSave = answerNextDialog<QInputDialog>(frame, [&](QInputDialog* dialog) {
         dialog->setTextValue(QStringLiteral("Cannot save"));
-        QTimer::singleShot(0, [&] {
-            if (auto* warning = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
-                ++warningSeen;
-                warning->accept();
-            }
-        });
+        saveFailure = answerNextDialog<QMessageBox>(frame, [](QMessageBox* warning) {
+            warning->accept();
+        }, &warningSeen);
         dialog->accept();
-    }, &seen);
+    }, &seen, QStringLiteral("defineCustomShapeDialog"));
     action->trigger();
     QCOMPARE(seen, 1);
     QCOMPARE(warningSeen, 1);
@@ -467,12 +450,10 @@ void CustomShapeLibrariesTest::defineCustomShape()
     QCOMPARE(pictura::paths_save_work(*f.view, QStringLiteral("Saved")), 0);
     registry->refresh();
     seen = 0;
-    auto saved = answerNextModal([](QWidget* modal) {
-        auto* dialog = qobject_cast<QInputDialog*>(modal);
-        QVERIFY(dialog);
+    auto saved = answerNextDialog<QInputDialog>(frame, [](QInputDialog* dialog) {
         dialog->setTextValue(QStringLiteral("Saved path"));
         dialog->accept();
-    }, &seen);
+    }, &seen, QStringLiteral("defineCustomShapeDialog"));
     action->trigger();
     QCOMPARE(seen, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 2);
@@ -485,12 +466,10 @@ void CustomShapeLibrariesTest::defineCustomShape()
     QVERIFY(pictura::paths_set_active(*f.view, -4));
     registry->refresh();
     seen = 0;
-    auto mask = answerNextModal([](QWidget* modal) {
-        auto* dialog = qobject_cast<QInputDialog*>(modal);
-        QVERIFY(dialog);
+    auto mask = answerNextDialog<QInputDialog>(frame, [](QInputDialog* dialog) {
         dialog->setTextValue(QStringLiteral("Mask"));
         dialog->accept();
-    }, &seen);
+    }, &seen, QStringLiteral("defineCustomShapeDialog"));
     action->trigger();
     QCOMPARE(seen, 1);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 3);
@@ -769,9 +748,8 @@ void CustomShapeLibrariesTest::initialFillPathUi()
             auto* define = window_->registry()->action(QStringLiteral("edit.define.custom.shape"));
             QVERIFY(define && define->isEnabled());
             int warned = 0;
-            auto answer = answerNextModal([](QWidget* modal) {
-                auto* warning = qobject_cast<QMessageBox*>(modal);
-                QVERIFY(warning && warning->text().contains(QStringLiteral("unsupported")));
+            auto answer = answerNextDialog<QMessageBox>(*window_, [](QMessageBox* warning) {
+                QVERIFY(warning->text().contains(QStringLiteral("unsupported")));
                 warning->accept();
             }, &warned);
             define->trigger();
