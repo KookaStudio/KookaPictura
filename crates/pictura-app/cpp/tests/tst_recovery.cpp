@@ -838,6 +838,7 @@ void RecoveryTest::metadataOnlyEditSurvivesRecovery()
     QCOMPARE(settings.value(QStringLiteral("border")).toDouble(), 4.0);
     pictura::VanishingPointDialog dialog(after->activeView(), QStringLiteral("Recovered"));
     QVERIFY(dialog.ready());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady(), 10000);
     QCOMPARE(pictura::vp_plane_count(), 1);
     dialog.reject();
 }
