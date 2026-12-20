@@ -29,6 +29,7 @@
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 
@@ -935,15 +936,26 @@ void ViewMenuTest::sliceToolbarStyles()
     QCOMPARE(pictura::user_slice_count(*view), 0);
     drag(QPointF(12, 12), QPointF(34, 30));
 
+    const auto enterDimension = [](pictura::NumericField* field, int value) {
+        auto* editor = field->findChild<QLineEdit*>();
+        if (!editor || !editor->isEnabled()) {
+            return false;
+        }
+        editor->clear();
+        QTest::keyClicks(editor, QString::number(value));
+        QTest::keyClick(editor, Qt::Key_Return);
+        return field->value() == value;
+    };
+
     style->setCurrentIndex(1);
     QVERIFY(ratioW->isEnabled());
-    ratioW->setValue(2);
+    QVERIFY(enterDimension(ratioW, 2));
     drag(QPointF(50, 20), QPointF(70, 32));
     QCOMPARE(rectAt(1), QRect(50, 20, 24, 12));
 
     style->setCurrentIndex(2);
-    width->setValue(18);
-    height->setValue(23);
+    QVERIFY(enterDimension(width, 18));
+    QVERIFY(enterDimension(height, 23));
     drag(QPointF(25, 55), QPointF(25, 55));
     QCOMPARE(rectAt(2), QRect(25, 55, 18, 23));
 }
