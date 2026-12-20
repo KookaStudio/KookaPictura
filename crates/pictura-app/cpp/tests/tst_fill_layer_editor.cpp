@@ -7,22 +7,28 @@
 #include "api/layers_api.h"
 
 #include "api/layers_bridge.h"
+#include "api/type_api.h"
 
 #include "color_picker_dialog.h"
 #include "fill_layer_editor.h"
 #include "frame.h"
 #include "gradient_fill_dialog.h"
+#include "image_view.h"
 #include "layer_new_dialog.h"
 #include "panels/adjustments_panel.h"
+#include "panels/color_panel.h"
 #include "panels/layers_panel.h"
 #include "panels/layers_panel_model.h"
+#include "panels/swatches_panel.h"
 #include "pattern_fill_dialog.h"
 #include "qt_test_support.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QMimeData>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
+#include <QtGui/QDropEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -30,6 +36,7 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QTreeView>
 
 #include "commands.h"
 #include "panels/numeric_field.h"
@@ -102,6 +109,9 @@ private slots:
     void cleanup();
 
     void solidApply();
+    void swatchAppliesToSelectedLayerContent();
+    void swatchDropOnLayer_data();
+    void swatchDropOnLayer();
     void solidCancel();
     void gradientApply();
     void gradientEditorOpens();
@@ -200,6 +210,115 @@ void FillLayerEditorTest::solidApply()
     QVERIFY(set_layer_fill_color(*view_, path, 0xff112233u));
     QCOMPARE(layer_fill_kind(*view_, path), QStringLiteral("solid-color"));
     QCOMPARE(layer_fill_color(*view_, path), 0xff112233u);
+}
+
+void FillLayerEditorTest::swatchAppliesToSelectedLayerContent()
+{
+    QVERIFY(newDoc(QStringLiteral("SwatchApply")));
+    auto* swatches = window_->findChild<pictura::SwatchesPanel*>();
+    auto* colors = window_->findChild<pictura::ColorState*>();
+    QVERIFY(swatches && colors);
+
+    const QString first = view_->add_solid_fill(0xff000000u);
+    const QString second = view_->add_solid_fill(0xff00ff00u);
+    const QString pixel = view_->add_layer_in(QString());
+    QVERIFY(!first.isEmpty() && !second.isEmpty() && !pixel.isEmpty());
+
+    pictura::ShapeSpec geometry{};
+    geometry.boxed = true;
+    geometry.x0 = 2;
+    geometry.y0 = 2;
+    geometry.x1 = 12;
+    geometry.y1 = 12;
+    const QString shape = pictura::shape_add_layer(*view_, geometry, 0xffff0000u);
+    QVERIFY(!shape.isEmpty());
+
+    pictura::TypeSetting placement{};
+    placement.x = 2;
+    placement.y = 12;
+    placement.xx = 1;
+    placement.yy = 1;
+    auto character = pictura::type_api::defaultCharacterSetting();
+    character.size = 10;
+    const QString text = pictura::type_api::commitLayer(
+        *view_, {QStringLiteral("Swatch"), QStringLiteral("Liberation Sans"), placement, character,
+                 pictura::type_api::defaultParagraphSetting()});
+    QVERIFY(!text.isEmpty());
+
+    const QColor color(0x33, 0x66, 0xcc);
+    const int history = view_->history_count();
+    pictura::select_layer_path(*view_, pixel);
+    swatches->grid()->foregroundPicked(color);
+    QCOMPARE(colors->foreground(), color);
+    QCOMPARE(view_->history_count(), history);
+
+    pictura::set_layer_target(*view_, {first, second, shape, text}, text);
+    swatches->grid()->foregroundPicked(color);
+    QCOMPARE(layer_fill_color(*view_, first), color.rgba());
+    QCOMPARE(layer_fill_color(*view_, second), color.rgba());
+    QCOMPARE(pictura::type_api::layerCharacterSetting(*view_, text).color, color.rgba());
+    QCOMPARE(view_->history_count(), history + 1);
+
+    pictura::select_layer_path(*view_, shape);
+    const auto shapeInfo = pictura::shape_active(*view_);
+    QCOMPARE(shapeInfo.size(), std::size_t(8));
+    QCOMPARE(shapeInfo[3], double(color.rgba()));
+    swatches->grid()->foregroundPicked(color);
+    QCOMPARE(view_->history_count(), history + 1);
+}
+
+void FillLayerEditorTest::swatchDropOnLayer_data()
+{
+    QTest::addColumn<bool>("onCanvas");
+    QTest::newRow("layer row") << false;
+    QTest::newRow("canvas") << true;
+}
+
+void FillLayerEditorTest::swatchDropOnLayer()
+{
+    QFETCH(bool, onCanvas);
+    QVERIFY(newDoc(QStringLiteral("SwatchDrop")));
+    QWidget* destination = nullptr;
+    QPoint point;
+    QString target;
+    if (onCanvas) {
+        auto* canvas = window_->imageView();
+        QVERIFY(canvas);
+        destination = canvas;
+        point = canvas->imageToWidget(QPointF(8, 8)).toPoint();
+        target = QStringLiteral("0"); // The opaque background under the drop.
+    } else {
+        target = view_->add_layer_in(QString());
+        QVERIFY(!target.isEmpty());
+        auto* tree = panel_->findChild<QTreeView*>();
+        QVERIFY(tree);
+        panel_->selectPaths({target}, target);
+        QCoreApplication::processEvents();
+        const QModelIndex index = tree->currentIndex();
+        QCOMPARE(index.data(pictura::PathRole).toString(), target);
+        const QRect row = tree->visualRect(index);
+        QVERIFY(!row.isEmpty());
+        destination = tree->viewport();
+        point = row.center();
+    }
+
+    QMimeData mime;
+    const QColor color(0x33, 0x66, 0xcc);
+    mime.setColorData(color);
+    const int history = view_->history_count();
+    QDragEnterEvent enter(point, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(destination, &enter);
+    QDragMoveEvent move(point, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(destination, &move);
+    QDropEvent drop(QPointF(point), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(destination, &drop);
+
+    QVERIFY(drop.isAccepted());
+    const QString created = pictura::layer_selection_anchor(*view_);
+    QVERIFY(!created.isEmpty() && created != target);
+    QCOMPARE(layer_fill_color(*view_, created), color.rgba());
+    QVERIFY(pictura::layers_api::rowForPath(*view_, created).clipping);
+    QCOMPARE(view_->history_count(), history + 1);
 }
 
 void FillLayerEditorTest::solidCancel()

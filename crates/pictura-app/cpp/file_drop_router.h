@@ -63,6 +63,7 @@ private:
     // A Styles-panel style dropped on a canvas: applied to the layer with
     // pixels under the pointer (#512).
     bool routeStyleDrag(QObject* watched, QEvent* event);
+    bool routeSwatchDrag(QObject* watched, QEvent* event);
     // The Channels-panel and selection-outline drag branches.
     bool routeChannelDrag(QObject* watched, QEvent* event);
     bool routeSelectionDrag(QObject* watched, QEvent* event);

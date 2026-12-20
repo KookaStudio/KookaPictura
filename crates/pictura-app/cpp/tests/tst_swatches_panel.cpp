@@ -17,6 +17,7 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QToolButton>
 
 #include "panels/color_panel.h"
@@ -25,6 +26,7 @@
 #include "preset_manager.h"
 
 #include "frame.h"
+#include "icons.h"
 #include "preset_store.h"
 #include "qt_test_support.h"
 
@@ -69,6 +71,16 @@ QAction* byLabel(QMenu* menu, const QString& text)
         }
     }
     return nullptr;
+}
+
+QPoint swatchPoint(pictura::SwatchGrid& grid, int index)
+{
+    for (int y = 0; y < grid.heightFor(grid.width()); ++y) {
+        for (int x = 0; x < grid.width(); ++x) {
+            if (grid.indexAt({x, y}) == index) return {x, y};
+        }
+    }
+    return {-1, -1};
 }
 
 QStringList panelNames(const pictura::SwatchesPanel& panel)
@@ -240,6 +252,14 @@ private slots:
     void replaceRefusesStaleOrFailedSave();
     void saveFormats();
     void namedLibrariesAndReset();
+    void groupedStoreRoundTrip();
+    void groupSearch();
+    void selectedGroupExport();
+    void moveSelectedSwatches();
+    void namedNewSwatch();
+    void footerUsesLayersIcons();
+    void contextMenusUseClickedItem();
+    void contextDeletePreservesSelection();
 };
 
 void SwatchesPanelTest::gridReflowsToWidth()
@@ -489,6 +509,9 @@ void SwatchesPanelTest::displayModesPreserveSelection()
     QVERIFY(panel && colors);
     auto* grid = panel->grid();
     QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, QPoint(3, 3));
+    const auto firstColor = swatchPoint(*grid, 0);
+    QVERIFY(firstColor.x() >= 0);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, firstColor);
     const auto names = panelNames(*panel);
     const auto smallColumns = grid->columnsForWidth(180);
     const auto smallHeight = grid->heightFor(180);
@@ -496,6 +519,7 @@ void SwatchesPanelTest::displayModesPreserveSelection()
     QVERIFY(menu);
     for (const QString& name : {QStringLiteral("Large Thumbnail"), QStringLiteral("Small List"),
                                 QStringLiteral("Large List"), QStringLiteral("Text Only"),
+                                QStringLiteral("Tiny Thumbnail"),
                                 QStringLiteral("Small Thumbnail")}) {
         QAction* action = byLabel(menu, name);
         QVERIFY(action && action->isEnabled());
@@ -507,8 +531,11 @@ void SwatchesPanelTest::displayModesPreserveSelection()
         if (name.endsWith(QStringLiteral("List")) || name == QLatin1String("Text Only")) {
             QCOMPARE(grid->columnsForWidth(180), 1);
             QVERIFY(grid->heightFor(180) > smallHeight);
-            QTest::mouseClick(grid, Qt::LeftButton, Qt::ControlModifier, QPoint(3, 3));
+            const auto first = swatchPoint(*grid, 0);
+            QVERIFY(first.x() >= 0);
+            QTest::mouseClick(grid, Qt::LeftButton, Qt::ControlModifier, first);
             QCOMPARE(colors->background().toRgb(), grid->swatches().first().color.toRgb());
+            QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, first);
         } else if (name == QLatin1String("Large Thumbnail")) {
             QVERIFY(grid->columnsForWidth(180) < smallColumns);
         }
@@ -795,14 +822,324 @@ void SwatchesPanelTest::namedLibrariesAndReset()
                 context->close();
                 action->trigger();
             });
-            QVERIFY(QMetaObject::invokeMethod(panel->grid(), "customContextMenuRequested",
-                                              Q_ARG(QPoint, QPoint(3, 3))));
+            const QPoint emptyArea(panel->grid()->width() - 1, panel->grid()->heightFor(panel->grid()->width()) + 2);
+            QVERIFY(QMetaObject::invokeMethod(panel->grid(), "customContextMenuRequested", Q_ARG(QPoint, emptyArea)));
         }
         QVERIFY(driver.waitForCompletion());
         QVERIFY(driver.choices.isEmpty());
         QCOMPARE(panel->grid()->swatches().size(), choice == QLatin1String("Cancel") ? 2 : 50);
         QCOMPARE(panelNames(*panel).mid(0, 2), original);
     }
+}
+
+void SwatchesPanelTest::groupedStoreRoundTrip()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    PresetStore store;
+    QCOMPARE(store.swatchGroups().size(), 9);
+    QCOMPARE(store.swatchGroups().first().name, QStringLiteral("RGB"));
+    QCOMPARE(store.swatchGroups().last().name, QStringLiteral("Pale"));
+
+    const auto flat = PresetRows{pictura::makeSwatchPreset(QStringLiteral("Old green"), Qt::green),
+                                 pictura::makeSwatchPreset(QStringLiteral("Old blue"), Qt::blue)};
+    QVERIFY(store.replaceSwatches(flat, {}));
+    PresetStore flatStore;
+    QVERIFY(flatStore.swatchGroups().isEmpty());
+    QCOMPARE(flatStore.rows(kSwatches).first().name, flat.first().name);
+    QCOMPARE(flatStore.rows(kSwatches).last().name, flat.last().name);
+    QVERIFY(flatStore.rows(kSwatches).first().values.value(pictura::swatchGroupKey).toString().isEmpty());
+
+    auto rows = flatStore.rows(kSwatches);
+    const auto root = QStringLiteral("root");
+    const auto child = QStringLiteral("child");
+    rows.last().values.insert(pictura::swatchGroupKey, child);
+    const pictura::SwatchGroups groups{{root, {}, QStringLiteral("Studio"), true},
+                                        {child, root, QStringLiteral("Web")}};
+    QVERIFY(flatStore.replaceSwatches(rows, groups));
+    pictura::PresetSnapshot snapshot;
+    QVERIFY(pictura::collectPresetSnapshot(&snapshot, nullptr));
+    QVERIFY(pictura::validatePresetSnapshot(snapshot, nullptr));
+    PresetStore restored;
+    QCOMPARE(restored.swatchGroups().size(), 2);
+    QCOMPARE(restored.swatchGroups().first().id, root);
+    QVERIFY(restored.swatchGroups().first().expanded);
+    QCOMPARE(restored.swatchGroups().last().parent, root);
+    QCOMPARE(restored.rows(kSwatches).last().values.value(pictura::swatchGroupKey).toString(), child);
+    QCOMPARE(restored.rows(kSwatches).last().native, flat.last().native);
+    auto invalidGroups = groups;
+    invalidGroups.first().parent = child;
+    QVERIFY(!restored.replaceSwatches(rows, invalidGroups));
+    QCOMPARE(restored.swatchGroups().first().parent, QString{});
+    QVERIFY(restored.appendLegacySwatches());
+    QCOMPARE(restored.swatchGroups().last().name, QStringLiteral("Legacy Swatches"));
+    QCOMPARE(restored.rows(kSwatches).at(2).color, pictura::SwatchGrid::defaultSwatches().first().color);
+}
+
+void SwatchesPanelTest::groupSearch()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    PresetStore store;
+    const auto studio = QStringLiteral("studio");
+    const auto project = QStringLiteral("project");
+    auto sea = pictura::makeSwatchPreset(QStringLiteral("Sea foam"), Qt::green);
+    auto stone = pictura::makeSwatchPreset(QStringLiteral("Dark basalt"), Qt::blue);
+    sea.values.insert(pictura::swatchGroupKey, project);
+    stone.values.insert(pictura::swatchGroupKey, project);
+    QVERIFY(store.replaceSwatches({sea, stone}, {{studio, {}, QStringLiteral("Studio")},
+                                                {project, studio, QStringLiteral("Project")}}));
+    pictura::ColorState state;
+    pictura::SwatchesPanel panel(&state);
+    panel.attachPresetStore(store);
+    auto* grid = panel.grid();
+    grid->resize(140, 180);
+    auto* search = panel.findChild<QLineEdit*>(QStringLiteral("swatchesSearch"));
+    auto* recent = panel.findChild<QScrollArea*>(QStringLiteral("swatchesRecents"));
+    QVERIFY(search && recent);
+    QCOMPARE(swatchPoint(*grid, 0), QPoint(-1, -1));
+    search->setText(QStringLiteral("SEA"));
+    QVERIFY(swatchPoint(*grid, 0).x() >= 0);
+    QCOMPARE(swatchPoint(*grid, 1), QPoint(-1, -1));
+    panel.runPresetCommand(QStringLiteral("swatches.display.tinyThumbnail"));
+    QVERIFY(swatchPoint(*grid, 0).x() >= 0);
+    search->setText(QStringLiteral("studio"));
+    QVERIFY(swatchPoint(*grid, 0).x() >= 0);
+    QVERIFY(swatchPoint(*grid, 1).x() >= 0);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, swatchPoint(*grid, 0));
+    auto* chips = panel.findChild<pictura::SwatchGrid*>(QStringLiteral("recentSwatchGrid"));
+    QVERIFY(chips && !chips->swatches().isEmpty());
+    QCOMPARE(chips->swatches().first().color, QColor(Qt::green));
+    panel.runPresetCommand(QStringLiteral("swatches.showSearch"));
+    QVERIFY(search->isHidden());
+    QCOMPARE(swatchPoint(*grid, 0), QPoint(-1, -1));
+    panel.runPresetCommand(QStringLiteral("swatches.showRecents"));
+    QVERIFY(recent->isHidden());
+    pictura::SwatchesPanel reopened(&state);
+    QVERIFY(reopened.findChild<QLineEdit*>(QStringLiteral("swatchesSearch"))->isHidden());
+    QVERIFY(reopened.findChild<QScrollArea*>(QStringLiteral("swatchesRecents"))->isHidden());
+}
+
+void SwatchesPanelTest::selectedGroupExport()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir directory;
+    QVERIFY(home.isValid() && directory.isValid());
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QVERIFY(panel);
+    auto& store = PresetStore::current();
+    const auto group = QStringLiteral("group");
+    auto selected = pictura::makeSwatchPreset(QStringLiteral("Chosen"), Qt::green);
+    selected.values.insert(pictura::swatchGroupKey, group);
+    const auto unselected = pictura::makeSwatchPreset(QStringLiteral("Excluded"), Qt::red);
+    QVERIFY(store.replaceSwatches({unselected, selected}, {{group, {}, QStringLiteral("Palette")}}));
+    panel->grid()->markGroup(group);
+    QMenu* menu = swatchesMenu(*window);
+    for (bool exchange : {false, true}) {
+        auto* action = byLabel(menu, exchange ? QStringLiteral("Export Swatches for Exchange…")
+                                             : QStringLiteral("Export Selected Swatches…"));
+        QVERIFY(action && action->isEnabled());
+        const auto path = directory.filePath(exchange ? QStringLiteral("selected.ase") : QStringLiteral("selected.aco"));
+        DialogDriver driver;
+        driver.files = {path};
+        action->trigger();
+        QTRY_VERIFY(QFile::exists(path));
+        const auto report = pictura::readPresetFile(path, kSwatches);
+        QVERIFY(report.ok);
+        QCOMPARE(report.rows.size(), 1);
+        QCOMPARE(report.rows.first().name, QStringLiteral("Chosen"));
+        QCOMPARE(report.rows.first().color, QColor(Qt::green));
+        QCOMPARE(report.swatchGroups.size(), exchange ? 1 : 0);
+        if (exchange) {
+            QCOMPARE(report.swatchGroups.first().name, QStringLiteral("Palette"));
+            QCOMPARE(report.rows.first().values.value(pictura::swatchGroupKey).toString(), report.swatchGroups.first().id);
+        }
+    }
+}
+
+void SwatchesPanelTest::moveSelectedSwatches()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    PresetStore store;
+    const auto group = QStringLiteral("group");
+    const auto nested = QStringLiteral("nested");
+    const auto first = pictura::makeSwatchPreset(QStringLiteral("First"), Qt::red);
+    const auto second = pictura::makeSwatchPreset(QStringLiteral("Second"), Qt::green);
+    auto existing = pictura::makeSwatchPreset(QStringLiteral("Existing"), Qt::blue);
+    existing.values.insert(pictura::swatchGroupKey, nested);
+    QVERIFY(store.replaceSwatches({first, second, existing}, {{group, {}, QStringLiteral("Group"), true},
+                                                              {nested, group, QStringLiteral("Nested"), true}}));
+    pictura::SwatchesPanel panel(nullptr);
+    panel.attachPresetStore(store);
+    auto* grid = panel.grid();
+    grid->resize(180, 180);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, swatchPoint(*grid, 0));
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::ShiftModifier, swatchPoint(*grid, 1));
+    QCOMPARE(grid->selectedSwatches().size(), 2);
+    const auto before = store.rows(kSwatches).last().id;
+    Q_EMIT grid->moveRequested(nested, before, {});
+    for (const auto& moved : store.rows(kSwatches)) {
+        QCOMPARE(moved.values.value(pictura::swatchGroupKey).toString(), nested);
+    }
+    QCOMPARE(store.rows(kSwatches).at(0).name, first.name);
+    QCOMPARE(store.rows(kSwatches).at(1).name, second.name);
+    grid->markGroup(group);
+    Q_EMIT grid->moveRequested(nested, 0, {});
+    QCOMPARE(store.swatchGroups().first().parent, QString{});
+}
+
+void SwatchesPanelTest::namedNewSwatch()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    pictura::ColorState state;
+    state.setForeground(Qt::cyan);
+    pictura::SwatchesPanel panel(&state);
+    PresetStore store;
+    panel.attachPresetStore(store);
+    const auto id = store.swatchGroups().first().id;
+    panel.grid()->markGroup(id);
+    auto* button = panel.findChild<QToolButton*>(QStringLiteral("swatchesNew"));
+    QVERIFY(button);
+    const auto before = store.rows(kSwatches).size();
+    QTimer::singleShot(0, [] {
+        auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        QVERIFY(prompt);
+        QCOMPARE(prompt->textValue(), QStringLiteral("Swatch 1"));
+        prompt->setTextValue(QStringLiteral("Water"));
+        prompt->accept();
+    });
+    button->click();
+    QCOMPARE(store.rows(kSwatches).size(), before + 1);
+    const auto& swatch = store.rows(kSwatches).last();
+    QCOMPARE(swatch.name, QStringLiteral("Water"));
+    QCOMPARE(swatch.color, QColor(Qt::cyan));
+    QCOMPARE(swatch.values.value(pictura::swatchGroupKey).toString(), id);
+
+    QTimer::singleShot(0, [] {
+        auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        QVERIFY(prompt);
+        prompt->reject();
+    });
+    button->click();
+    QCOMPARE(store.rows(kSwatches).size(), before + 1);
+}
+
+void SwatchesPanelTest::footerUsesLayersIcons()
+{
+    pictura::SwatchesPanel panel(nullptr);
+    const QList<QPair<QString, QString>> assets{
+        {QStringLiteral("swatchesNewGroup"), QStringLiteral("layers.group")},
+        {QStringLiteral("swatchesNew"), QStringLiteral("layers.newLayer")},
+        {QStringLiteral("swatchesDelete"), QStringLiteral("layers.delete")},
+    };
+    const QSize iconSize(16, 16);
+    for (const auto& [buttonName, asset] : assets) {
+        const auto* button = panel.findChild<QToolButton*>(buttonName);
+        QVERIFY(button && !button->icon().isNull());
+        QCOMPARE(button->iconSize(), iconSize);
+        QCOMPARE(button->icon().pixmap(iconSize).toImage(), pictura::icon(asset).pixmap(iconSize).toImage());
+    }
+}
+
+void SwatchesPanelTest::contextMenusUseClickedItem()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    pictura::SwatchesPanel panel(nullptr);
+    PresetStore store;
+    const auto groupId = QStringLiteral("studio");
+    const auto rootColor = pictura::makeSwatchPreset(QStringLiteral("Root"), Qt::red);
+    auto inGroup = pictura::makeSwatchPreset(QStringLiteral("Grouped"), Qt::blue);
+    inGroup.values.insert(pictura::swatchGroupKey, groupId);
+    QVERIFY(store.replaceSwatches({rootColor, inGroup}, {{groupId, {}, QStringLiteral("Studio")}}));
+    panel.attachPresetStore(store);
+    auto* grid = panel.grid();
+    grid->resize(180, 130);
+    const auto colorPoint = swatchPoint(*grid, 0);
+    QVERIFY(colorPoint.x() >= 0);
+    QPoint groupPoint(-1, -1);
+    for (int y = 0; y < grid->heightFor(grid->width()); ++y) {
+        if (grid->groupAt({3, y}) == groupId) {
+            groupPoint = {3, y};
+            break;
+        }
+    }
+    QVERIFY(groupPoint.y() >= 0);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, colorPoint);
+
+    for (const bool group : {true, false}) {
+        const QStringList expected{
+            QStringLiteral("Append Default Swatches…"),
+            QStringLiteral("Import Swatches…"),
+            QStringLiteral("Export Selected Swatches…"),
+            QStringLiteral("Export Swatches for Exchange…"),
+            group ? QStringLiteral("Rename Group…") : QStringLiteral("Rename Swatch…"),
+            group ? QStringLiteral("Delete Group…") : QStringLiteral("Delete Swatch…"),
+            QString{},
+            QStringLiteral("New Swatch Preset…"),
+            QStringLiteral("New Swatch Group…"),
+        };
+        bool observed = false;
+        QTimer::singleShot(0, &panel, [&] {
+            auto* context = panel.findChild<QMenu*>(QStringLiteral("swatchesContextMenu"));
+            QVERIFY(context);
+            const auto closeMenu = qScopeGuard([context] { context->close(); });
+            QStringList actual;
+            for (const auto* action : context->actions()) {
+                actual.append(action->isSeparator() ? QString{} : action->text());
+                if (!action->isSeparator()) QVERIFY(action->isEnabled());
+            }
+            QCOMPARE(actual, expected);
+            observed = true;
+        });
+        const QPoint pos = group ? groupPoint : colorPoint;
+        QVERIFY(QMetaObject::invokeMethod(grid, "customContextMenuRequested", Q_ARG(QPoint, pos)));
+        QVERIFY(observed);
+        if (group) {
+            QCOMPARE(grid->selectedGroups(), QSet<QString>{groupId});
+            QVERIFY(grid->selectedSwatches().isEmpty());
+        } else {
+            QCOMPARE(grid->selectedSwatches(), QSet<quint64>{store.rows(kSwatches).first().id});
+            QVERIFY(grid->selectedGroups().isEmpty());
+        }
+    }
+}
+
+void SwatchesPanelTest::contextDeletePreservesSelection()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    pictura::SwatchesPanel panel(nullptr);
+    PresetStore store;
+    QVERIFY(store.replaceSwatches({
+        pictura::makeSwatchPreset(QStringLiteral("First"), Qt::red),
+        pictura::makeSwatchPreset(QStringLiteral("Second"), Qt::green),
+        pictura::makeSwatchPreset(QStringLiteral("Keep"), Qt::blue),
+    }, {}));
+    panel.attachPresetStore(store);
+    auto* grid = panel.grid();
+    grid->resize(180, 130);
+    const auto first = swatchPoint(*grid, 0);
+    const auto second = swatchPoint(*grid, 1);
+    QVERIFY(first.x() >= 0 && second.x() >= 0);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, first);
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::ShiftModifier, second);
+    QCOMPARE(grid->selectedSwatches().size(), 2);
+
+    QTimer::singleShot(0, &panel, [&] {
+        auto* context = panel.findChild<QMenu*>(QStringLiteral("swatchesContextMenu"));
+        QVERIFY(context);
+        const auto closeMenu = qScopeGuard([context] { context->close(); });
+        QCOMPARE(grid->selectedSwatches().size(), 2);
+        auto* remove = byLabel(context, QStringLiteral("Delete Swatch…"));
+        QVERIFY(remove && remove->isEnabled());
+        remove->trigger();
+    });
+    QVERIFY(QMetaObject::invokeMethod(grid, "customContextMenuRequested", Q_ARG(QPoint, first)));
+    QTRY_COMPARE(panelNames(panel), QStringList{QStringLiteral("Keep")});
 }
 
 PICTURA_QT_TEST_MAIN(SwatchesPanelTest)

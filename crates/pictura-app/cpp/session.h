@@ -103,6 +103,9 @@ struct SessionState {
     QJsonArray swatches;
     bool swatchesLoaded = false;
     int swatchesDisplayMode = 1;
+    bool swatchesShowSearch = true;
+    bool swatchesShowRecents = true;
+    QJsonArray swatchesRecents;
     // Actions panel state. Expansion and selection are name-path identities
     // (set/action name plus ordinal, then step index); unknown identities are
     // ignored on restore.

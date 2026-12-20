@@ -14,7 +14,7 @@ use crate::{PatternPixels, PsdError};
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use asl::encode_asl;
 pub use native::encode_native;
-pub use swatches::encode_swatches;
+pub use swatches::{encode_grouped_ase, encode_swatches, AseLayoutItem};
 
 const MAX_LIBRARY_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ENTRIES: usize = 100_000;
@@ -192,6 +192,7 @@ pub struct Diagnostic {
 pub struct Import {
     pub library: Library,
     pub diagnostics: Vec<Diagnostic>,
+    pub ase_layout: Vec<AseLayoutItem>,
 }
 
 impl Import {
@@ -202,6 +203,7 @@ impl Import {
                 entries: Vec::new(),
             },
             diagnostics: Vec::new(),
+            ase_layout: Vec::new(),
         }
     }
 }

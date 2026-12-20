@@ -51,6 +51,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/settings_backup.cpp
     crates/pictura-app/cpp/settings_backup.h
     crates/pictura-app/cpp/preset_store.cpp
+    crates/pictura-app/cpp/swatch_library.cpp
     crates/pictura-app/cpp/preset_store.h
     crates/pictura-app/cpp/tool_presets.cpp
     crates/pictura-app/cpp/tool_presets.h

@@ -440,7 +440,7 @@ void PresetManager::importFile(QString path, bool replace, bool offerSaveFirst)
                     return;
                 }
                 if (!dialog || dialog->type() != kind || !dialog->store_.isCurrentImport(kind, request)) return;
-                if (!replace && report.rows.isEmpty()) return;
+                if (!replace && report.rows.isEmpty() && report.swatchGroups.isEmpty()) return;
                 if (kind == PresetType::Swatches && replace && offerSaveFirst
                     && !dialog->confirmSwatchReplacement(request)) {
                     return;
@@ -450,13 +450,22 @@ void PresetManager::importFile(QString path, bool replace, bool offerSaveFirst)
                     return;
                 }
                 auto rows = replace ? PresetRows{} : dialog->store_.rows(kind);
-                for (auto row : report.rows) {
-                    row.id = 0;
-                    rows.push_back(std::move(row));
+                SwatchGroups groups;
+                if (kind == PresetType::Swatches) {
+                    auto merged = mergeSwatchImport(report, std::move(rows),
+                        replace ? SwatchGroups{} : dialog->store_.swatchGroups());
+                    rows = std::move(merged.rows);
+                    groups = std::move(merged.swatchGroups);
+                } else {
+                    for (auto row : report.rows) {
+                        row.id = 0;
+                        rows.push_back(std::move(row));
+                    }
                 }
-                QThreadPool::globalInstance()->start([dialog, kind, request, rows = std::move(rows)]() mutable {
+                QThreadPool::globalInstance()->start([dialog, kind, request, rows = std::move(rows),
+                                                       groups = std::move(groups)]() mutable {
                     QString error;
-                    auto staged = stagePresetImport(kind, rows, &error);
+                    auto staged = stagePresetImport(kind, rows, &error, std::move(groups));
                     QMetaObject::invokeMethod(QCoreApplication::instance(),
                         [dialog, kind, request, rows = std::move(rows), staged = std::move(staged), error]() mutable {
                             if (!dialog || dialog->type() != kind || !dialog->store_.isCurrentImport(kind, request)) return;
@@ -501,7 +510,7 @@ QString PresetManager::pickFormattedSave(const QString& format)
 bool PresetManager::confirmSwatchReplacement(quint64 request)
 {
     const auto kind = PresetType::Swatches;
-    if (store_.rows(kind).isEmpty()) {
+    if (store_.rows(kind).isEmpty() && store_.swatchGroups().isEmpty()) {
         return true;
     }
     const auto choice = QMessageBox::question(this, tr("Replace Swatches"),
@@ -568,21 +577,24 @@ void PresetManager::exportFile(QString path, bool selectionOnly)
     const auto kind = type();
     auto rows = store_.rows(kind);
     const auto indices = list_->selectionModel()->selectedIndexes();
-    if (selectionOnly && !indices.isEmpty()) {
-        QSet<quint64> ids;
-        for (const auto& index : indices) {
-            ids.insert(index.data(Qt::UserRole).toULongLong());
-        }
-        rows.removeIf([&](const auto& row) { return !ids.contains(row.id); });
+    QSet<quint64> selected;
+    if (selectionOnly) {
+        for (const auto& index : indices) selected.insert(index.data(Qt::UserRole).toULongLong());
     }
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    const bool grouped = kind == PresetType::Swatches && (suffix == QStringLiteral("ase") || suffix == QStringLiteral("kpset"));
+    const auto groups = grouped ? store_.swatchGroups() : SwatchGroups{};
+    if (!grouped && !selected.isEmpty()) rows.removeIf([&](const auto& row) { return !selected.contains(row.id); });
     const QPointer<PresetManager> dialog(this);
-    QThreadPool::globalInstance()->start([dialog, kind, path = std::move(path), rows = std::move(rows)] {
+    QThreadPool::globalInstance()->start([dialog, kind, path = std::move(path), rows = std::move(rows),
+                                          grouped, groups, selected] {
         QString error;
-        if (!savePresetFile(path, kind, rows, &error)) {
+        const bool ok = grouped
+            ? saveSwatchLibrary(path, makeSwatchExport(rows, groups, selected, {}, selected.isEmpty()), &error)
+            : savePresetFile(path, kind, rows, &error);
+        if (!ok) {
             QMetaObject::invokeMethod(QCoreApplication::instance(), [dialog, error] {
-                if (dialog) {
-                    failure(dialog, error);
-                }
+                if (dialog) failure(dialog, error);
             }, Qt::QueuedConnection);
         }
     });

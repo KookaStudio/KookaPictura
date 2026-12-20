@@ -75,6 +75,11 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     swatchesPanel_->setObjectName(QStringLiteral("swatchesPanel"));
     ColorPickerDialog::setDefaultSwatchGrid(swatchesPanel_->grid());
     swatchesPanel_->attachPresetStore(PresetStore::current());
+    connect(swatchesPanel_->grid(), &SwatchGrid::foregroundPicked, this, [this](const QColor& color) {
+        if (PictureView* view = hooks_.activeView ? hooks_.activeView() : nullptr) {
+            apply_swatch_to_selected_layers(*view, color.rgba());
+        }
+    });
     setPanelMenuHook(QStringLiteral("swatchesPanel"),
                      [this](QMenu* menu) { swatchesPanel_->updatePanelMenu(menu); });
 

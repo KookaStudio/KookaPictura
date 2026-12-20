@@ -250,6 +250,25 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
     if (watched == tree_->viewport() && event->type() == QEvent::MouseButtonPress) {
         clearOpacityShortcut();
     }
+    if (watched == tree_->viewport()
+        && (event->type() == QEvent::DragEnter || event->type() == QEvent::DragMove
+            || event->type() == QEvent::Drop)) {
+        auto* drag = static_cast<QDropEvent*>(event);
+        if (drag->mimeData()->hasColor()) {
+            const QModelIndex index = tree_->indexAt(drag->position().toPoint());
+            const QString target = owningLayerPath(pathForProxyIndex(index));
+            const QColor color = drag->mimeData()->colorData().value<QColor>();
+            if (!view_ || !color.isValid()
+                || (event->type() != QEvent::DragEnter && target.isEmpty())
+                || (event->type() == QEvent::Drop && !apply_swatch_drop(*view_, target, color.rgba()))) {
+                drag->ignore();
+            } else {
+                drag->setDropAction(Qt::CopyAction);
+                drag->accept();
+            }
+            return true;
+        }
+    }
     if (auto* button = qobject_cast<QToolButton*>(watched)) {
         const QString dropAction = button->property("layerDropAction").toString();
         if (!dropAction.isEmpty()) {

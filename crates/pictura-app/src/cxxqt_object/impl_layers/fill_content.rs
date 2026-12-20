@@ -35,6 +35,10 @@ pub mod ffi {
         fn layer_fill_gradient(view: &PictureView, path: &QString) -> QString;
         /// `id|scale|link|x|y`; empty for a non-pattern.
         fn layer_fill_pattern(view: &PictureView, path: &QString) -> QString;
+        /// Apply one swatch to the selected editable color layers in one history state.
+        fn apply_swatch_to_selected_layers(view: Pin<&mut PictureView>, color: u32);
+        /// Recolor the drop target or create a solid fill clipped immediately above it.
+        fn apply_swatch_drop(view: Pin<&mut PictureView>, target: &QString, color: u32) -> bool;
         fn set_layer_fill_color(view: Pin<&mut PictureView>, path: &QString, color: u32) -> bool;
         fn set_layer_fill_gradient(
             view: Pin<&mut PictureView>,

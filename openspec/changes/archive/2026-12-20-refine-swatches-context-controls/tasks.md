@@ -1,0 +1,3 @@
+- [x] Use the shared Layers assets on the Swatches footer.
+- [x] Wire group and swatch context menus and preserve selection behavior.
+- [x] Add regression coverage and archive the change.

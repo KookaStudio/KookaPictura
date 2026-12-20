@@ -130,6 +130,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/color_range_bar.h
     crates/pictura-app/cpp/panels/spectrum_bar.cpp
     crates/pictura-app/cpp/panels/spectrum_bar.h
+    crates/pictura-app/cpp/panels/swatch_grid.cpp
     crates/pictura-app/cpp/panels/swatches_panel.cpp
     crates/pictura-app/cpp/panels/swatches_panel.h
     crates/pictura-app/cpp/panels/tool_presets_panel.cpp

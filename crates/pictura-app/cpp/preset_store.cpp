@@ -12,6 +12,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLockFile>
@@ -28,6 +29,7 @@ namespace pictura {
 
 struct StagedPresetImport {
     QString path;
+    SwatchGroups swatchGroups;
     explicit StagedPresetImport(QString name) : path(std::move(name)) {}
     ~StagedPresetImport() { QFile::remove(path); }
 };
@@ -124,27 +126,78 @@ bool readStored(const QJsonObject& manifest, PresetType type, QByteArray* bytes,
     return readFile(currentListDir() + QLatin1Char('/') + name, bytes, error, max);
 }
 
-bool encode(PresetType type, const QString& extension, const PresetRows& rows, QByteArray* bytes,
-            QString* error)
+bool encodeRows(const PresetRows& rows, QByteArray* input, QString* error)
 {
-    QByteArray input;
     for (const auto& row : rows) {
         const auto name = row.name.toUtf8();
-        if (input.size() + name.size() + row.native.size() + 8 > maxPresetBytes || row.native.isEmpty()) {
+        if (input->size() + name.size() + row.native.size() + 8 > maxPresetBytes || row.native.isEmpty()) {
             return fail(error, QObject::tr("Cannot encode preset %1.").arg(row.name));
         }
         for (const auto* field : {&name, &row.native}) {
             const auto length = qToBigEndian(quint32(field->size()));
-            input.append(reinterpret_cast<const char*>(&length), sizeof(length));
-            input.append(*field);
+            input->append(reinterpret_cast<const char*>(&length), sizeof(length));
+            input->append(*field);
         }
     }
+    return true;
+}
+
+constexpr char groupedSwatchMagic[] = "KPSW1";
+constexpr qsizetype groupedSwatchPrefix = sizeof(groupedSwatchMagic) - 1 + sizeof(quint32);
+constexpr qsizetype maxSwatchMetadata = 16 * 1024 * 1024;
+constexpr int maxSwatchDepth = 64;
+
+bool validateGroups(const SwatchGroups& groups, const PresetRows& rows)
+{
+    QHash<QString, QString> parents;
+    for (const auto& group : groups) {
+        if (group.id.isEmpty() || group.name.isEmpty() || parents.contains(group.id)) return false;
+        parents.insert(group.id, group.parent);
+    }
+    for (const auto& group : groups) {
+        int depth = 1;
+        for (auto parent = group.parent; !parent.isEmpty(); parent = parents.value(parent)) {
+            if (!parents.contains(parent) || ++depth > maxSwatchDepth) return false;
+        }
+    }
+    return std::all_of(rows.cbegin(), rows.cend(), [&parents](const auto& row) {
+        const auto group = row.values.value(swatchGroupKey).toString();
+        return group.isEmpty() || parents.contains(group);
+    });
+}
+
+bool encode(PresetType type, const QString& extension, const PresetRows& rows, QByteArray* bytes,
+            QString* error, const SwatchGroups& groups = {})
+{
+    QByteArray input;
+    if (!encodeRows(rows, &input, error)) return false;
     ::rust::Vec<std::uint8_t> output;
     const auto failure = preset_encode_set(int(type), extension, slice(input), output);
     if (!failure.isEmpty()) {
         return fail(error, failure);
     }
     *bytes = asBytes(output);
+    if (type != PresetType::Swatches || extension != QStringLiteral("kpset")) return true;
+    if (!validateGroups(groups, rows)) return fail(error, QObject::tr("The swatch groups are invalid."));
+    if (groups.isEmpty()) return true;
+    QJsonArray catalog;
+    for (const auto& group : groups) {
+        catalog.append(QJsonObject{{QStringLiteral("id"), group.id}, {QStringLiteral("name"), group.name},
+                                   {QStringLiteral("parent"), group.parent},
+                                   {QStringLiteral("expanded"), group.expanded}});
+    }
+    QJsonArray membership;
+    for (const auto& row : rows) membership.append(row.values.value(swatchGroupKey).toString());
+    const QByteArray metadata = QJsonDocument(QJsonObject{{QStringLiteral("groups"), catalog},
+        {QStringLiteral("membership"), membership}}).toJson(QJsonDocument::Compact);
+    if (metadata.size() > maxSwatchMetadata || bytes->size() + metadata.size() + groupedSwatchPrefix > maxPresetBytes) {
+        return fail(error, QObject::tr("The swatch library exceeds its size limit."));
+    }
+    const auto length = qToBigEndian(quint32(metadata.size()));
+    QByteArray header(groupedSwatchMagic);
+    header.append(reinterpret_cast<const char*>(&length), sizeof(length));
+    header.append(metadata);
+    bytes->prepend(header);
     return true;
 }
 
@@ -325,6 +378,35 @@ QStringList discoveredPresetFiles(PresetType type)
 
 PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes)
 {
+    if (type == PresetType::Swatches && extension.compare(QStringLiteral("kpset"), Qt::CaseInsensitive) == 0
+        && bytes.startsWith(groupedSwatchMagic)) {
+        const auto invalid = [] { return PresetImport{false, false, {}, QObject::tr("Invalid swatch group data.")}; };
+        if (bytes.size() < groupedSwatchPrefix || bytes.size() > maxPresetBytes) return invalid();
+        const auto length = qFromBigEndian<quint32>(bytes.constData() + sizeof(groupedSwatchMagic) - 1);
+        if (length > maxSwatchMetadata || length >= bytes.size() - groupedSwatchPrefix) return invalid();
+        const auto header = QJsonDocument::fromJson(bytes.mid(groupedSwatchPrefix, length)).object();
+        const auto groups = header.value(QStringLiteral("groups"));
+        const auto membership = header.value(QStringLiteral("membership"));
+        if (!groups.isArray() || !membership.isArray()) return invalid();
+        const auto payload = bytes.mid(groupedSwatchPrefix + length);
+        if (payload.startsWith(groupedSwatchMagic)) return invalid();
+        auto report = readPresetLibrary(type, extension, payload);
+        if (!report.ok) return report;
+        const auto members = membership.toArray();
+        if (members.size() != report.rows.size()) return invalid();
+        for (const auto& item : groups.toArray()) {
+            const auto group = item.toObject();
+            report.swatchGroups.push_back({group.value(QStringLiteral("id")).toString(),
+                group.value(QStringLiteral("parent")).toString(), group.value(QStringLiteral("name")).toString(),
+                group.value(QStringLiteral("expanded")).toBool()});
+        }
+        for (qsizetype i = 0; i < members.size(); ++i) {
+            if (!members.at(i).isString()) return invalid();
+            report.rows[i].values.insert(swatchGroupKey, members.at(i));
+        }
+        if (!validateGroups(report.swatchGroups, report.rows)) return invalid();
+        return report;
+    }
     const auto read = preset_read_set(int(type), extension, slice(bytes));
     const auto error = preset_set_error(*read);
     if (!error.isEmpty()) {
@@ -344,6 +426,28 @@ PresetImport readPresetLibrary(PresetType type, const QString& extension, const 
         const auto values = QJsonDocument::fromJson(preset_row_values(*read, index).toUtf8()).object();
         result.rows.push_back({0, preset_row_name(*read, index), color, std::move(native), values,
                                preset_row_preview(*read, index)});
+    }
+    if (type == PresetType::Swatches && extension.compare(QStringLiteral("ase"), Qt::CaseInsensitive) == 0) {
+        const auto layout = QJsonDocument::fromJson(preset_set_ase_layout(*read).toUtf8()).array();
+        QStringList path;
+        for (const auto& item : layout) {
+            const auto record = item.toObject();
+            if (record.contains(QStringLiteral("begin"))) {
+                const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                auto name = record.value(QStringLiteral("begin")).toString();
+                if (name.trimmed().isEmpty()) name = QObject::tr("Swatch Group");
+                result.swatchGroups.push_back({id, path.isEmpty() ? QString() : path.last(), name});
+                path.push_back(id);
+            } else if (record.contains(QStringLiteral("end"))) {
+                if (!path.isEmpty()) path.removeLast();
+            } else {
+                const int index = record.value(QStringLiteral("row")).toInt(-1);
+                if (index >= 0 && index < result.rows.size() && !path.isEmpty()) {
+                    result.rows[index].values.insert(swatchGroupKey, path.last());
+                }
+            }
+        }
+        result.explicitEmpty = result.rows.isEmpty() && !result.swatchGroups.isEmpty();
     }
     return result;
 }
@@ -387,6 +491,22 @@ bool savePresetFile(const QString& path, PresetType type, const PresetRows& rows
     return encode(type, QFileInfo(path).suffix(), rows, &bytes, error) && writeFile(path, bytes, error);
 }
 
+bool saveSwatchLibrary(const QString& path, const SwatchExport& selection, QString* error)
+{
+    const auto extension = QFileInfo(path).suffix().toLower();
+    if (extension != QStringLiteral("ase")) {
+        QByteArray bytes;
+        return encode(PresetType::Swatches, extension, selection.rows, &bytes, error, selection.groups)
+            && writeFile(path, bytes, error);
+    }
+    QByteArray input;
+    if (!encodeRows(selection.rows, &input, error)) return false;
+    ::rust::Vec<std::uint8_t> output;
+    const auto failure = preset_encode_grouped_swatches(slice(input),
+        QString::fromUtf8(QJsonDocument(selection.layout).toJson(QJsonDocument::Compact)), output);
+    return failure.isEmpty() ? writeFile(path, asBytes(output), error) : fail(error, failure);
+}
+
 bool collectPresetSnapshot(PresetSnapshot* snapshot, QString* error)
 {
     if (!QDir().mkpath(currentListDir())) return fail(error, QObject::tr("Cannot create the current preset directory."));
@@ -415,16 +535,22 @@ bool collectPresetSnapshot(PresetSnapshot* snapshot, QString* error)
         const auto type = PresetType(i);
         QByteArray bytes = std::move(storedBytes[type]);
         const bool stored = manifest.contains(presetTypeKey(type));
-        if (!stored && !encode(type, QStringLiteral("kpset"), initialRows(type, state), &bytes, error)) {
-            return false;
+        if (!stored) {
+            const auto stock = type == PresetType::Swatches && !state.swatchesLoaded
+                ? defaultSwatchPalette() : PresetImport{};
+            const auto rows = stock.ok ? stock.rows : initialRows(type, state);
+            if (!encode(type, QStringLiteral("kpset"), rows, &bytes, error, stock.swatchGroups)) return false;
         }
         if (bytes.size() > maxSnapshotBytes - total) {
             return fail(error, QObject::tr("Current preset lists exceed the settings backup size limit."));
         }
         if (stored) {
-            const auto result = preset_read_set(i, QStringLiteral("kpset"), slice(bytes));
-            if (const auto failure = preset_set_error(*result); !failure.isEmpty()) {
-                return fail(error, failure);
+            if (type == PresetType::Swatches) {
+                const auto result = readPresetLibrary(type, QStringLiteral("kpset"), bytes);
+                if (!result.ok) return fail(error, result.diagnostics);
+            } else {
+                const auto result = preset_read_set(i, QStringLiteral("kpset"), slice(bytes));
+                if (const auto failure = preset_set_error(*result); !failure.isEmpty()) return fail(error, failure);
             }
         }
         total += bytes.size();
@@ -436,9 +562,12 @@ bool collectPresetSnapshot(PresetSnapshot* snapshot, QString* error)
 bool validatePresetSnapshot(const PresetSnapshot& snapshot, QString* error)
 {
     for (auto it = snapshot.cbegin(); it != snapshot.cend(); ++it) {
-        const auto result = preset_read_set(int(it.key()), QStringLiteral("kpset"), slice(it.value()));
-        if (const auto failure = preset_set_error(*result); !failure.isEmpty()) {
-            return fail(error, failure);
+        if (it.key() == PresetType::Swatches) {
+            const auto result = readPresetLibrary(it.key(), QStringLiteral("kpset"), it.value());
+            if (!result.ok) return fail(error, result.diagnostics);
+        } else {
+            const auto result = preset_read_set(int(it.key()), QStringLiteral("kpset"), slice(it.value()));
+            if (const auto failure = preset_set_error(*result); !failure.isEmpty()) return fail(error, failure);
         }
     }
     return true;
@@ -470,20 +599,36 @@ PresetStore::PresetStore(QObject* parent) : QObject(parent)
     const auto state = loadSession();
     for (int i = 0; i < presetTypeCount; ++i) {
         const auto type = PresetType(i);
+        const auto useDefaults = [&] {
+            if (type == PresetType::Swatches) {
+                auto stock = defaultSwatchPalette();
+                lists_[i] = std::move(stock.rows);
+                swatchGroups_ = std::move(stock.swatchGroups);
+            } else {
+                lists_[i] = defaults(type);
+            }
+        };
         if (!loaded) {
-            lists_[i] = defaults(type);
+            useDefaults();
         } else if (!manifest.contains(presetTypeKey(type))) {
-            lists_[i] = initialRows(type, state);
             if (type == PresetType::Swatches && state.swatchesLoaded) {
-                replace(type, lists_[i], &error);
+                lists_[i] = initialRows(type, state);
+                replaceSwatches(lists_[i], {}, &error);
+            } else {
+                useDefaults();
             }
         } else if (!failures[i].isEmpty()) {
             error = failures[i];
-            lists_[i] = defaults(type);
+            useDefaults();
         } else {
             auto report = readPresetLibrary(type, QStringLiteral("kpset"), stored.take(type));
-            if (report.ok) lists_[i] = std::move(report.rows);
-            else { error = report.diagnostics; lists_[i] = defaults(type); }
+            if (report.ok) {
+                lists_[i] = std::move(report.rows);
+                if (type == PresetType::Swatches) swatchGroups_ = std::move(report.swatchGroups);
+            } else {
+                error = report.diagnostics;
+                useDefaults();
+            }
         }
         assignIds(lists_[i]);
         if (!error.isEmpty()) {
@@ -505,8 +650,37 @@ PresetStore& PresetStore::current()
 
 const PresetRows& PresetStore::rows(PresetType type) const { return lists_.at(int(type)); }
 
+bool PresetStore::replaceSwatches(PresetRows rows, SwatchGroups groups, QString* error)
+{
+    const auto type = PresetType::Swatches;
+    QByteArray bytes;
+    if (!encode(type, QStringLiteral("kpset"), rows, &bytes, error, groups) || !publish({{type, bytes}}, error)) {
+        return false;
+    }
+    assignIds(rows);
+    swatchGroups_ = std::move(groups);
+    lists_.at(int(type)) = std::move(rows);
+    ++imports_.at(int(type));
+    emit changed(int(type));
+    return true;
+}
+
+bool PresetStore::appendLegacySwatches(QString* error)
+{
+    const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto groups = swatchGroups_;
+    groups.push_back({id, {}, tr("Legacy Swatches")});
+    auto rows = this->rows(PresetType::Swatches);
+    for (auto row : defaults(PresetType::Swatches)) {
+        row.values.insert(swatchGroupKey, id);
+        rows.push_back(std::move(row));
+    }
+    return replaceSwatches(std::move(rows), std::move(groups), error);
+}
+
 bool PresetStore::replace(PresetType type, PresetRows rows, QString* error)
 {
+    if (type == PresetType::Swatches) return replaceSwatches(std::move(rows), swatchGroups_, error);
     if (type == PresetType::Brushes) {
         fillMissingBrushPreviews(rows);
     }
@@ -536,17 +710,27 @@ bool PresetStore::append(PresetType type, const PresetRows& rows, QString* error
 
 bool PresetStore::reset(PresetType type, bool appendDefaults, QString* error)
 {
-    return appendDefaults ? append(type, defaults(type), error) : replace(type, defaults(type), error);
+    if (type != PresetType::Swatches) {
+        return appendDefaults ? append(type, defaults(type), error) : replace(type, defaults(type), error);
+    }
+    auto stock = defaultSwatchPalette();
+    if (!appendDefaults) return replaceSwatches(std::move(stock.rows), std::move(stock.swatchGroups), error);
+    auto merged = rows(type);
+    merged.append(stock.rows);
+    auto groups = swatchGroups_;
+    groups.append(stock.swatchGroups);
+    return replaceSwatches(std::move(merged), std::move(groups), error);
 }
 
 bool PresetStore::resetAll(QString* error)
 {
     std::array<PresetRows, presetTypeCount> rows;
     PresetSnapshot snapshot;
+    auto stock = defaultSwatchPalette();
     for (int i = 0; i < presetTypeCount; ++i) {
         const auto type = PresetType(i);
-        rows[i] = defaults(type);
-        if (!encode(type, QStringLiteral("kpset"), rows[i], &snapshot[type], error)) {
+        rows[i] = type == PresetType::Swatches ? std::move(stock.rows) : defaults(type);
+        if (!encode(type, QStringLiteral("kpset"), rows[i], &snapshot[type], error, stock.swatchGroups)) {
             return false;
         }
     }
@@ -554,6 +738,7 @@ bool PresetStore::resetAll(QString* error)
         return false;
     }
     lists_ = std::move(rows);
+    swatchGroups_ = std::move(stock.swatchGroups);
     for (int i = 0; i < presetTypeCount; ++i) {
         assignIds(lists_[i]);
         ++imports_[i];
@@ -562,14 +747,16 @@ bool PresetStore::resetAll(QString* error)
     return true;
 }
 
-std::shared_ptr<StagedPresetImport> stagePresetImport(PresetType type, const PresetRows& rows, QString* error)
+std::shared_ptr<StagedPresetImport> stagePresetImport(PresetType type, const PresetRows& rows,
+                                                       QString* error, SwatchGroups groups)
 {
     QByteArray bytes;
-    if (!encode(type, QStringLiteral("kpset"), rows, &bytes, error)
+    if (!encode(type, QStringLiteral("kpset"), rows, &bytes, error, groups)
         || !QDir().mkpath(currentListDir())) return {};
     auto staged = std::make_shared<StagedPresetImport>(currentListDir() + QStringLiteral("/staged-")
         + QUuid::createUuid().toString(QUuid::WithoutBraces));
     if (!writeFile(staged->path, bytes, error)) return {};
+    staged->swatchGroups = std::move(groups);
     return staged;
 }
 
@@ -577,6 +764,7 @@ bool PresetStore::commitStagedImport(PresetType type, PresetRows rows,
                                      const std::shared_ptr<StagedPresetImport>& staged, QString* error)
 {
     if (!staged || !publish({{type, {}}}, error, staged)) return false;
+    if (type == PresetType::Swatches) swatchGroups_ = staged->swatchGroups;
     assignIds(rows);
     lists_.at(int(type)) = std::move(rows);
     ++imports_.at(int(type));
@@ -590,6 +778,11 @@ bool PresetStore::commitImport(PresetType type, const PresetImport& report, bool
     if (!report.ok || (!report.explicitEmpty && report.rows.isEmpty())
         || (!acceptPartial && !report.diagnostics.isEmpty())) {
         return fail(error, report.diagnostics);
+    }
+    if (type == PresetType::Swatches) {
+        auto merged = mergeSwatchImport(report, replaceList ? PresetRows{} : rows(type),
+                                        replaceList ? SwatchGroups{} : swatchGroups_);
+        return replaceSwatches(std::move(merged.rows), std::move(merged.swatchGroups), error);
     }
     return replaceList ? replace(type, report.rows, error) : append(type, report.rows, error);
 }
