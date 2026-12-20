@@ -296,6 +296,10 @@ void RtlInterfaceLayoutTest::chromeMirrors()
             groups.removeLast();
             extra.insert(QStringLiteral("groups"), QJsonArray{lastGroup});
             extra.insert(QStringLiteral("order"), layout.size());
+            // Give the secondary rail a remembered normal width independent
+            // of how the splitter distributes the current window width.
+            extra.insert(QStringLiteral("railMode"), QStringLiteral("iconic"));
+            extra.insert(QStringLiteral("width"), PanelColumn::maxNormalWidth());
             entry.insert(QStringLiteral("groups"), groups);
             layout[i] = entry;
             layout.append(extra);
@@ -305,6 +309,11 @@ void RtlInterfaceLayoutTest::chromeMirrors()
         QVERIFY(split);
         window->applyWorkspaceLayoutForTest(layout);
         initial = window->workspaceLayoutForTest();
+        QVERIFY(!initial.isEmpty());
+        const auto secondary = initial.last().toObject();
+        QCOMPARE(secondary.value(QStringLiteral("railMode")).toString(),
+                 QStringLiteral("iconic"));
+        QCOMPARE(secondary.value(QStringLiteral("width")).toInt(), PanelColumn::maxNormalWidth());
         QVERIFY(!window->menuBar()->actions().isEmpty());
         ltrMenu = window->menuBar()->actionGeometry(window->menuBar()->actions().first());
         menuTitles = window->topLevelMenuTitles();
@@ -335,18 +344,21 @@ void RtlInterfaceLayoutTest::chromeMirrors()
         window->updateWidgetColumnResize(x + 24);
         window->endWidgetColumnResize();
         QVERIFY(column->width() > beforeWidth);
-        window->applyWorkspaceLayoutForTest(initial);
         auto* extra = window->createPanelColumn(PanelSide::Right, nullptr);
         QVERIFY(extra);
         QCOMPARE(window->sideOf(extra), PanelSide::Right);
         QVERIFY(window->movePanelColumn(extra, 0, window->panelColumn()));
         window->removeColumnIfEmpty(extra);
+        window->applyWorkspaceLayoutForTest(initial);
         window->saveSessionNow();
     }
     qApp->setLayoutDirection(Qt::LeftToRight);
     {
-        auto window = test::makeMainWindow();
-        QCOMPARE(window->workspaceLayoutForTest(), initial);
+        auto reopenedLtr = test::makeMainWindow();
+        reopenedLtr->resize(1400, 900);
+        reopenedLtr->show();
+        QVERIFY(QTest::qWaitForWindowExposed(reopenedLtr.get()));
+        QCOMPARE(reopenedLtr->workspaceLayoutForTest(), initial);
     }
 }
 
