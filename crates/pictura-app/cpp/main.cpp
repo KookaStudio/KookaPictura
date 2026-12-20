@@ -76,6 +76,63 @@
 #include "selftest.h"
 #include "selftest_report.h"
 
+#include <cstdlib>
+#include <string>
+
+namespace {
+
+// libICE's default IO error handler calls exit() from inside the QApplication
+// constructor when the X session manager accepts the connection and then drops
+// it (cinnamon-session does this while it believes the session is shutting
+// down), leaving only libICE's cryptic line. Explain it from an exit hook armed
+// for the constructor alone, so no libICE link is needed.
+bool g_constructingApplication = false;
+// argv[0] single-quoted for a POSIX shell, so the suggested command pastes as-is.
+std::string g_quotedProgramPath = "pictura";
+
+std::string shellQuoted(const char* text)
+{
+    std::string quoted = "'";
+    for (const char* c = text; *c != '\0'; ++c) {
+        if (*c == '\'') {
+            quoted += "'\\''";
+        } else {
+            quoted += *c;
+        }
+    }
+    quoted += '\'';
+    return quoted;
+}
+
+void explainExitDuringStartup()
+{
+    if (!g_constructingApplication) {
+        return;
+    }
+    const QByteArray sessionManager = qgetenv("SESSION_MANAGER");
+    if (sessionManager.isEmpty()) {
+        std::fputs("Kooka Pictura could not start: the Qt platform layer exited during "
+                   "start-up.\n",
+                   stderr);
+        return;
+    }
+    std::fprintf(stderr,
+                 "\nKooka Pictura could not start: the Qt platform layer exited during "
+                 "start-up.\n"
+                 "  If an \"ICE default IO error handler\" line appears above, the desktop "
+                 "session manager refused\n"
+                 "  or dropped the connection, usually because it believes your session is "
+                 "shutting down (a logout\n"
+                 "  that never finished). Other Qt applications started from this session "
+                 "will fail the same way.\n"
+                 "  SESSION_MANAGER=%s\n"
+                 "  Fix: log out and back in, or start Pictura without session management:\n"
+                 "    env -u SESSION_MANAGER %s\n",
+                 sessionManager.constData(), g_quotedProgramPath.c_str());
+}
+
+} // namespace
+
 int main(int argc, char* argv[])
 {
     if (argc == 2 && std::strcmp(argv[1], "--script-helper") == 0) {
@@ -146,7 +203,13 @@ int main(int argc, char* argv[])
     std::optional<QTemporaryDir> selfTestStateDir;
     pictura::DiagnosticLogging logging;
     pictura::worker_threads_init();
+    if (argc > 0 && argv[0] != nullptr) {
+        g_quotedProgramPath = shellQuoted(argv[0]);
+    }
+    g_constructingApplication = true;
+    std::atexit(explainExitDuringStartup);
     QApplication app(argc, argv);
+    g_constructingApplication = false;
     pictura::visual_assets::load();
     QApplication::setWindowIcon(pictura::icon(QStringLiteral("app")));
     // Pin the UI to the bundled Noto Sans so every OS resolves the same family
