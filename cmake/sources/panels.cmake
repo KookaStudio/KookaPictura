@@ -21,6 +21,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/actions_tool_recording_bridge.h
     crates/pictura-app/cpp/panels/actions_tree_model.cpp
     crates/pictura-app/cpp/panels/actions_tree_model.h
+    crates/pictura-app/cpp/panels/actions_tree_params.cpp
+    crates/pictura-app/cpp/panels/actions_tree_params.h
     crates/pictura-app/cpp/panels/adjustment_controls.cpp
     crates/pictura-app/cpp/panels/adjustments_panel.cpp
     crates/pictura-app/cpp/panels/angle_dial.cpp
@@ -70,6 +72,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/layers_panel_mask_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_model.h
+    crates/pictura-app/cpp/panels/layers_panel_paint.cpp
     crates/pictura-app/cpp/panels/layers_panel_preview.cpp
     crates/pictura-app/cpp/panels/layers_panel_target.cpp
     crates/pictura-app/cpp/panels/layers_panel_test.cpp

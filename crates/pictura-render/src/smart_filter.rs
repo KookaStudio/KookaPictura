@@ -427,12 +427,7 @@ pub(crate) fn mix_filter_mask(
     so: &SmartObject,
     origin: [i32; 2],
 ) -> PixelBuffer {
-    if so
-        .filter_mask
-        .as_ref()
-        .filter(|_| so.filter_mask_enabled)
-        .is_none()
-    {
+    if !filter_mask_limits_coverage(so) {
         return filtered;
     }
     let plane = base.width as usize * base.height as usize;
@@ -451,6 +446,18 @@ pub(crate) fn mix_filter_mask(
         }
     }
     filtered
+}
+
+/// Whether the mask can keep any unfiltered source pixels. The one-pixel
+/// white mask with white exterior does not require rendering a second source.
+pub(crate) fn filter_mask_limits_coverage(so: &SmartObject) -> bool {
+    so.filter_mask.as_ref().is_some_and(|mask| {
+        so.filter_mask_enabled
+            && !(so.filter_mask_extend_with_white
+                && mask.rect.width() == 1
+                && mask.rect.height() == 1
+                && mask.data.sample(0) == Some(255))
+    })
 }
 
 /// The mask coverage at document pixel `(x, y)`, `1.0` when the filter applies.
@@ -489,7 +496,7 @@ pub(crate) fn composite_smart_filtered_source(
     layer: &Layer,
     doc: &Document,
     cached: &crate::layer_source::CachedBuffer,
-    filter_base: Option<&pictura_core::PixelBuffer>,
+    source: Option<&PixelBuffer>,
     ctx: &crate::composite_blend::BlendCtx<'_>,
     over: Option<&crate::composite_blend::BlendOverride>,
 ) -> bool {
@@ -502,10 +509,14 @@ pub(crate) fn composite_smart_filtered_source(
         bottom: layer.rect.bottom.min(canvas.y1()),
         right: layer.rect.right.min(canvas.x1()),
     };
-    if region.width() <= 0 || region.height() <= 0 {
+    let Some(region) = region.intersect(cached.rect) else {
         return false;
-    }
-    let base = filter_base;
+    };
+    let base = source
+        .filter(|_| filter_mask_limits_coverage(so))
+        .and_then(|source| crate::smart_source::scale_smart_source(source, layer.rect, region));
+    let region_width = region.width() as usize;
+    let region_pixels = region_width * region.height() as usize;
 
     let full = &cached.buffer;
     let fw = full.width as usize;
@@ -523,8 +534,9 @@ pub(crate) fn composite_smart_filtered_source(
             if let Some(base) = base.as_ref() {
                 let m = mask_value(so, x, y);
                 if m < 1.0 {
+                    let bi = (y - region.top) as usize * region_width + (x - region.left) as usize;
                     for (k, value) in c.iter_mut().enumerate() {
-                        let b = f32::from(base.data[k * plane + i]);
+                        let b = f32::from(base.data[k * region_pixels + bi]);
                         let f = f32::from(full.data[k * plane + i]);
                         *value = (b + (f - b) * m).round().clamp(0.0, 255.0) as u8;
                     }
@@ -577,7 +589,7 @@ mod tests {
             ),
             ..Default::default()
         });
-        pictura_codec::attach_lens_correction_filter(&mut layer, slots).expect("attaches");
+        pictura_codec::attach_lens_correction_filter(&mut layer, slots, None).expect("attaches");
         layer.smart_object().expect("smart object").smart_filters[0].clone()
     }
 

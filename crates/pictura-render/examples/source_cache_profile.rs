@@ -83,7 +83,7 @@ fn smart_filtered_layer() -> Layer {
     let slots = [
         1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0,
     ];
-    pictura_codec::attach_lens_correction_filter(&mut layer, &slots).expect("attaches");
+    pictura_codec::attach_lens_correction_filter(&mut layer, &slots, None).expect("attaches");
     layer
 }
 

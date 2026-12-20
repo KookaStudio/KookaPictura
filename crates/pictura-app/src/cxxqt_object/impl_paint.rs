@@ -87,7 +87,8 @@ impl PictureViewRust {
             ctx.stroke.cancel(&mut ctx.document);
             if let Some(doc) = self.session.doc.as_mut() {
                 if let Some(baseline) = ctx.baseline {
-                    if let Some(layer) = pictura_render::resolve_path_mut(doc, &ctx.path) {
+                    let base = crate::cxxqt_object::helpers::mask_target_base(&ctx.path);
+                    if let Some(layer) = pictura_render::resolve_path_mut(doc, base) {
                         *layer = baseline;
                     }
                 } else {
@@ -426,6 +427,7 @@ impl PictureViewRust {
                 label,
                 &cfg,
                 tool_recording::ToolStrokeKind::Mask,
+                Default::default(),
                 |rust| mask::mask_plan(rust, &path, cfg),
             );
         }
@@ -434,6 +436,7 @@ impl PictureViewRust {
             label,
             &cfg,
             tool_recording::ToolStrokeKind::Paint,
+            Default::default(),
             |rust| layer_paint_plan(rust, &path, cfg),
         )
     }

@@ -32,9 +32,79 @@
 #include "api/layers_bridge.h"
 #include "api/filters_bridge.h"
 
+#include <QtCore/QByteArray>
+#include <QtCore/QJsonArray>
+
+#include <utility>
+
 namespace pictura {
 
 namespace {
+
+::rust::Slice<const std::uint8_t> byteSlice(const QByteArray& bytes)
+{
+    return {reinterpret_cast<const std::uint8_t*>(bytes.constData()),
+            std::size_t(bytes.size())};
+}
+
+QByteArray blockBytes(const ::rust::Vec<std::uint8_t>& value)
+{
+    return QByteArray(reinterpret_cast<const char*>(value.data()), qsizetype(value.size()));
+}
+
+bool hasHueSaturationSettings(const CommandParams& params)
+{
+    for (const char* key : {"colorize", "hue", "saturation", "lightness"}) {
+        if (params.values.contains(QString::fromLatin1(key))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool applyHueSaturationParams(QByteArray* block, const CommandParams& params, bool cmyk)
+{
+    const auto set = [&](const char* key, double value) {
+        *block = blockBytes(image_adjustment_set(byteSlice(*block), QString::fromLatin1(key),
+                                                 value, cmyk));
+        return !block->isEmpty();
+    };
+    const bool colorize = params.values.value(QStringLiteral("colorize")).toBool();
+    if (!set("colorize", colorize ? 1.0 : 0.0)) {
+        return false;
+    }
+    const double hue = params.values.value(QStringLiteral("hue")).toDouble(0.0);
+    const double saturation = params.values.value(QStringLiteral("saturation")).toDouble(0.0);
+    const double lightness = params.values.value(QStringLiteral("lightness")).toDouble(0.0);
+    if (colorize) {
+        return set("colorizeHue", hue) && set("colorizeSaturation", saturation)
+               && set("colorizeLightness", lightness);
+    }
+    return set("hue", hue) && set("saturation", saturation) && set("lightness", lightness);
+}
+
+bool adjustmentLayerBlock(PictureView* view, const QString& kind, const CommandParams& params,
+                          QByteArray* block)
+{
+    block->clear();
+    if (kind == QLatin1String("gradient-map")) {
+        const QString stops = params.values.value(QStringLiteral("stops")).toString();
+        if (stops.isEmpty()) {
+            return true;
+        }
+        const bool reverse = params.values.value(QStringLiteral("reverse")).toBool(false);
+        const bool dither = params.values.value(QStringLiteral("dither")).toBool(false);
+        *block = blockBytes(gradient_map_block(stops, 0, reverse, dither));
+        return !block->isEmpty();
+    }
+    if (kind != QLatin1String("hue-saturation") || !hasHueSaturationSettings(params)) {
+        return true;
+    }
+    const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+    *block = blockBytes(image_adjustment_default(QStringLiteral("hue-saturation"), 0x000000u,
+                                                 0xffffffu, cmyk));
+    return !block->isEmpty() && applyHueSaturationParams(block, params, cmyk);
+}
 
 bool adjustmentChannelAvailable(const QString& kind, PictureView* view, PanelHost* panels)
 {
@@ -137,6 +207,329 @@ void MenuRegistrar::wireImageAdjustments()
             }
         });
     }
+
+    const QString hueSaturationId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Hue/Saturation")});
+    commands_->setExecutor(hueSaturationId, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Hue/Saturation needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("hue-saturation"), false)) {
+            commands_->refuseReplay(tr("Hue/Saturation is unavailable for this document"));
+            return false;
+        }
+        const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+        QByteArray block = blockBytes(image_adjustment_default(
+            QStringLiteral("hue-saturation"), 0x000000u, 0xffffffu, cmyk));
+        if (block.isEmpty()) {
+            commands_->refuseReplay(tr("Hue/Saturation could not be prepared"));
+            return false;
+        }
+        const bool edited = applyHueSaturationParams(&block, params, cmyk);
+        if (!edited) {
+            commands_->refuseReplay(tr("Hue/Saturation could not be prepared"));
+            return false;
+        }
+        const bool applied = image_adjust_apply(*view, byteSlice(block),
+                                                QStringLiteral("Hue/Saturation"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Hue/Saturation could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString channelMixerId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Channel Mixer")});
+    commands_->setExecutor(channelMixerId, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Channel Mixer needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("channel-mixer"), false)) {
+            commands_->refuseReplay(tr("Channel Mixer is unavailable for this document"));
+            return false;
+        }
+        const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+        QByteArray block = blockBytes(image_adjustment_default(
+            QStringLiteral("channel-mixer"), 0x000000u, 0xffffffu, cmyk));
+        if (block.isEmpty()) {
+            commands_->refuseReplay(tr("Channel Mixer could not be prepared"));
+            return false;
+        }
+        const auto setParam = [&](const char* key, double value) {
+            block = blockBytes(image_adjustment_set(byteSlice(block), QString::fromLatin1(key),
+                                                    value, cmyk));
+            return !block.isEmpty();
+        };
+        const bool edited =
+            setParam("monochrome",
+                     params.values.value(QStringLiteral("monochrome")).toBool() ? 1.0 : 0.0)
+            && setParam("0.red", params.values.value(QStringLiteral("red")).toDouble(0.0))
+            && setParam("0.green", params.values.value(QStringLiteral("green")).toDouble(0.0))
+            && setParam("0.blue", params.values.value(QStringLiteral("blue")).toDouble(0.0));
+        if (!edited) {
+            commands_->refuseReplay(tr("Channel Mixer could not be prepared"));
+            return false;
+        }
+        const bool applied = image_adjust_apply(*view, byteSlice(block),
+                                                QStringLiteral("Channel Mixer"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Channel Mixer could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString levelsId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Levels")});
+    commands_->setExecutor(levelsId, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Levels needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("levels"), false)) {
+            commands_->refuseReplay(tr("Levels is unavailable for this document"));
+            return false;
+        }
+        const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+        QByteArray block = blockBytes(image_adjustment_default(
+            QStringLiteral("levels"), 0x000000u, 0xffffffu, cmyk));
+        if (block.isEmpty()) {
+            commands_->refuseReplay(tr("Levels could not be prepared"));
+            return false;
+        }
+        const QString channel =
+            params.values.value(QStringLiteral("channel")).toString(QStringLiteral("composite"));
+        QString prefix;
+        if (channel.isEmpty() || channel == QLatin1String("composite")
+            || channel == QLatin1String("composite channel")) {
+            prefix = QString();
+        } else if (channel == QLatin1String("red")) {
+            prefix = QStringLiteral("red.");
+        } else if (channel == QLatin1String("green")) {
+            prefix = QStringLiteral("green.");
+        } else if (channel == QLatin1String("blue")) {
+            prefix = QStringLiteral("blue.");
+        } else {
+            commands_->refuseReplay(tr("Levels channel \"%1\" is not supported").arg(channel));
+            return false;
+        }
+        const auto setParam = [&](const QString& key, double value) {
+            block = blockBytes(image_adjustment_set(byteSlice(block), key, value, cmyk));
+            return !block.isEmpty();
+        };
+        bool edited = true;
+        bool any = false;
+        const std::pair<const char*, const char*> fields[] = {
+            {"inputBlack", "inputBlack"},
+            {"inputWhite", "inputWhite"},
+            {"gamma", "gamma"},
+            {"outputBlack", "outputBlack"},
+            {"outputWhite", "outputWhite"},
+        };
+        for (const auto& [param, blockKey] : fields) {
+            const QString name = QString::fromLatin1(param);
+            if (!params.values.contains(name)) {
+                continue;
+            }
+            any = true;
+            edited = setParam(prefix + QString::fromLatin1(blockKey),
+                              params.values.value(name).toDouble())
+                && edited;
+        }
+        if (!any || !edited) {
+            commands_->refuseReplay(tr("Levels could not be prepared"));
+            return false;
+        }
+        const bool applied = image_adjust_apply(*view, byteSlice(block), QStringLiteral("Levels"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Levels could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString curvesId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Curves")});
+    commands_->setExecutor(curvesId, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Curves needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("curves"), false)) {
+            commands_->refuseReplay(tr("Curves is unavailable for this document"));
+            return false;
+        }
+        const QString channel =
+            params.values.value(QStringLiteral("channel")).toString(QStringLiteral("composite"));
+        int channelIndex = 0;
+        if (channel.isEmpty() || channel == QLatin1String("composite")
+            || channel == QLatin1String("composite channel")) {
+            channelIndex = 0;
+        } else if (channel == QLatin1String("red")) {
+            channelIndex = 1;
+        } else if (channel == QLatin1String("green")) {
+            channelIndex = 2;
+        } else if (channel == QLatin1String("blue")) {
+            channelIndex = 3;
+        } else {
+            commands_->refuseReplay(tr("Curves channel \"%1\" is not supported").arg(channel));
+            return false;
+        }
+        const QString points = params.values.value(QStringLiteral("points")).toString();
+        if (points.trimmed().isEmpty()) {
+            commands_->refuseReplay(tr("Curves needs recorded points"));
+            return false;
+        }
+        const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+        const QByteArray block = blockBytes(image_adjustment_default(
+            QStringLiteral("curves"), 0x000000u, 0xffffffu, cmyk));
+        if (block.isEmpty()) {
+            commands_->refuseReplay(tr("Curves could not be prepared"));
+            return false;
+        }
+        const QByteArray edited =
+            blockBytes(image_adjustment_set_curve(byteSlice(block), channelIndex, points));
+        if (edited.isEmpty()) {
+            commands_->refuseReplay(tr("Curves could not be prepared"));
+            return false;
+        }
+        const bool applied = image_adjust_apply(*view, byteSlice(edited), QStringLiteral("Curves"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Curves could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString colorBalanceId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Color Balance")});
+    commands_->setExecutor(colorBalanceId, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Color Balance needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("color-balance"), false)) {
+            commands_->refuseReplay(tr("Color Balance is unavailable for this document"));
+            return false;
+        }
+        const bool cmyk = document_api::documentMode(*view) == QLatin1String("cmyk");
+        QByteArray block = blockBytes(image_adjustment_default(
+            QStringLiteral("color-balance"), 0x000000u, 0xffffffu, cmyk));
+        if (block.isEmpty()) {
+            commands_->refuseReplay(tr("Color Balance could not be prepared"));
+            return false;
+        }
+        const auto setParam = [&](const QString& key, double value) {
+            block = blockBytes(image_adjustment_set(byteSlice(block), key, value, cmyk));
+            return !block.isEmpty();
+        };
+        bool edited = true;
+        bool any = false;
+        const std::pair<const char*, const char*> bands[] = {
+            {"shadows", "shadowLevels"},
+            {"midtones", "midtoneLevels"},
+            {"highlights", "highlightLevels"},
+        };
+        const char* channels[] = {"cyanRed", "magentaGreen", "yellowBlue"};
+        for (const auto& [prefix, param] : bands) {
+            const QString key = QString::fromLatin1(param);
+            if (!params.values.contains(key)) {
+                continue;
+            }
+            const QJsonArray levels = params.values.value(key).toArray();
+            if (levels.size() != 3) {
+                commands_->refuseReplay(tr("Color Balance %1 must have three values").arg(key));
+                return false;
+            }
+            any = true;
+            for (int index = 0; index < 3; ++index) {
+                edited = setParam(QStringLiteral("%1.%2").arg(QLatin1String(prefix),
+                                                              QLatin1String(channels[index])),
+                                  levels.at(index).toDouble()) && edited;
+            }
+        }
+        if (params.values.contains(QStringLiteral("preserveLuminosity"))) {
+            any = true;
+            edited = setParam(QStringLiteral("preserveLuminosity"),
+                              params.values.value(QStringLiteral("preserveLuminosity")).toBool(true)
+                                  ? 1.0
+                                  : 0.0)
+                && edited;
+        }
+        if (!any || !edited) {
+            commands_->refuseReplay(tr("Color Balance could not be prepared"));
+            return false;
+        }
+        const bool applied =
+            image_adjust_apply(*view, byteSlice(block), QStringLiteral("Color Balance"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Color Balance could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString invertId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Invert")});
+    commands_->setExecutor(invertId, [this](const CommandParams&) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Invert needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("invert"), false)) {
+            commands_->refuseReplay(tr("Invert is unavailable for this document"));
+            return false;
+        }
+        const bool applied = image_adjust_direct(*view, QStringLiteral("invert"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Invert could not be applied"));
+        }
+        return applied;
+    });
+
+    const QString desaturateId = commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Desaturate")});
+    commands_->setExecutor(desaturateId, [this](const CommandParams&) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Desaturate needs an active document"));
+            return false;
+        }
+        if (!filter_target_ready(*view)
+            || !adjustment_document_takes(*view, QStringLiteral("desaturate"), false)) {
+            commands_->refuseReplay(tr("Desaturate is unavailable for this document"));
+            return false;
+        }
+        const bool applied = image_adjust_direct(*view, QStringLiteral("desaturate"));
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("Desaturate could not be applied"));
+        }
+        return applied;
+    });
 
     // HDR Toning is a neighborhood operator, not a pointwise adjustment, so it
     // runs through the filter preview/apply path via its own dialog.
@@ -290,19 +683,89 @@ void MenuRegistrar::wireLayerAdjustments()
         if (entry.layerEllipsis) {
             commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
         }
-        commands_->setHandler(id, [this, kind]() {
+        commands_->setHandler(id, [this, id, kind]() {
             PictureView* view = activeView();
-            if (view && adjustmentChannelAvailable(kind, view, panels_)
-                && createAdjustmentLayer(kind, dialogParent(), true,
-                                         [this]() { return activeView(); })) {
+            if (!view || !adjustmentChannelAvailable(kind, view, panels_)) {
+                return;
+            }
+            AdjustmentLayerCreation created;
+            if (createAdjustmentLayer(kind, dialogParent(), true,
+                                      [this]() { return activeView(); }, &created)) {
+                CommandParams command;
+                command.values.insert(QStringLiteral("kind"), created.kind);
+                command.values.insert(QStringLiteral("name"), created.name);
+                command.values.insert(QStringLiteral("color"), created.color);
+                command.values.insert(QStringLiteral("blend"), created.blend);
+                command.values.insert(QStringLiteral("opacity"), created.opacity);
+                command.values.insert(QStringLiteral("clipping"), created.clipping);
+                commands_->recordCommand(id, command);
                 refresh();
             }
+        });
+        commands_->setExecutor(id, [this, kind](const CommandParams& params) {
+            PictureView* view = activeView();
+            if (!view || !view->has_document()) {
+                commands_->refuseReplay(tr("The adjustment layer needs an active document"));
+                return false;
+            }
+            QByteArray block;
+            if (!adjustmentLayerBlock(view, kind, params, &block)) {
+                commands_->refuseReplay(tr("The adjustment layer could not be prepared"));
+                return false;
+            }
+            const bool applied =
+                params.values.isEmpty()
+                    ? view->add_adjustment(params.values.value(QStringLiteral("kind"))
+                                               .toString(kind))
+                    : add_adjustment_layer(
+                          *view,
+                          params.values.value(QStringLiteral("kind")).toString(kind),
+                          params.values.value(QStringLiteral("name")).toString(),
+                          params.values.value(QStringLiteral("color")).toInt(0),
+                          params.values.value(QStringLiteral("blend"))
+                              .toString(QStringLiteral("norm")),
+                          params.values.value(QStringLiteral("opacity")).toInt(255),
+                          params.values.value(QStringLiteral("clipping")).toBool(false),
+                          byteSlice(block));
+            if (!applied) {
+                commands_->refuseReplay(tr("The adjustment layer could not be created"));
+                return false;
+            }
+            refresh();
+            return true;
         });
         commands_->setEnabledProvider(id, [this, ready, kind]() {
             return ready() && adjustment_document_takes(*activeView(), kind, true)
                 && adjustmentChannelAvailable(kind, activeView(), panels_);
         });
     }
+    commands_->setExecutor(QStringLiteral("layer.new.adjustment"), [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        const QString kind = params.values.value(QStringLiteral("kind")).toString();
+        if (!view || !view->has_document() || kind.isEmpty()) {
+            commands_->refuseReplay(tr("The adjustment layer needs an active document and kind"));
+            return false;
+        }
+        QByteArray block;
+        if (!adjustmentLayerBlock(view, kind, params, &block)) {
+            commands_->refuseReplay(tr("The adjustment layer could not be prepared"));
+            return false;
+        }
+        const bool applied =
+            add_adjustment_layer(
+                *view, kind, params.values.value(QStringLiteral("name")).toString(),
+                params.values.value(QStringLiteral("color")).toInt(0),
+                params.values.value(QStringLiteral("blend")).toString(QStringLiteral("norm")),
+                params.values.value(QStringLiteral("opacity")).toInt(255),
+                params.values.value(QStringLiteral("clipping")).toBool(false),
+                byteSlice(block));
+        if (!applied) {
+            commands_->refuseReplay(tr("The adjustment layer could not be created"));
+            return false;
+        }
+        refresh();
+        return true;
+    });
 }
 
 // Layer > Layer Content Options opens the active fill/adjustment layer's

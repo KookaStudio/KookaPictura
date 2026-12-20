@@ -150,6 +150,12 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             commandRegistry()->dispatch(id);
         }
     });
+    connect(tools_, &ToolController::actionCommandRecorded, this,
+            [this](const QString& id, const QJsonObject& params) {
+                if (commandRegistry()) {
+                    commandRegistry()->recordCommand(id, CommandParams{params});
+                }
+            });
     panels_->pathsPanel()->setToolServices(tools_);
     panels_->propertiesPanel()->setTools(tools_);
 

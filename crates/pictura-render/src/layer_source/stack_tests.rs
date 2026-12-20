@@ -88,15 +88,15 @@ fn stack_mode_change_invalidates_the_composited_raster() {
         rect(0, 0, 4, 4),
     );
     let d = doc(4, 4, vec![layer.clone()]);
-    let first = composited_source(&layer, &d, RasterRoute::SmartSource).expect("first");
-    let second = composited_source(&layer, &d, RasterRoute::SmartSource).expect("second");
+    let first = composited_source(&layer, &d, RasterRoute::SmartSource, None).expect("first");
+    let second = composited_source(&layer, &d, RasterRoute::SmartSource, None).expect("second");
     assert!(Arc::ptr_eq(&first.buffer, &second.buffer));
 
     pictura_codec::edit_layer(layer.as_mut(), |parts| {
         parts.smart_object.as_mut().expect("object").stack_mode =
             Some(pictura_core::StackMode::Maximum)
     });
-    let third = composited_source(&layer, &d, RasterRoute::SmartSource).expect("third");
+    let third = composited_source(&layer, &d, RasterRoute::SmartSource, None).expect("third");
     assert!(!Arc::ptr_eq(&first.buffer, &third.buffer));
 }
 

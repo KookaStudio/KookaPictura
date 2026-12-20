@@ -5,6 +5,10 @@
 
 #include "api/selection_bridge.h"
 
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
+#include <QtGui/QPolygonF>
+
 #include <memory>
 
 namespace pictura {
@@ -31,6 +35,14 @@ public:
                                     selection_->tolerance(), selection_->contiguous(),
                                     selectionModeString(ctx.dragMode()), selection_->antiAlias());
         if (committed) {
+            QJsonObject params;
+            params.insert(QStringLiteral("x"), qRound(imagePos.x()));
+            params.insert(QStringLiteral("y"), qRound(imagePos.y()));
+            params.insert(QStringLiteral("tolerance"), selection_->tolerance());
+            params.insert(QStringLiteral("contiguous"), selection_->contiguous());
+            params.insert(QStringLiteral("mode"), selectionModeString(ctx.dragMode()));
+            params.insert(QStringLiteral("antialias"), selection_->antiAlias());
+            ctx.recordActionCommand(QStringLiteral("tool.magicWand"), params);
             ctx.emitSelectionCommitted();
         }
         return true;
@@ -62,6 +74,8 @@ public:
         }
         ctx_ = &ctx;
         ctx.setDragMode(ctx.resolveSelectionMode(mods, v->has_selection()));
+        initialMode_ = selectionModeString(ctx.dragMode());
+        points_.clear();
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         if (!pictura::quick_select_begin(*v)) {
@@ -95,6 +109,15 @@ public:
         }
         if (ctx.dragCommitted()) {
             if (pictura::quick_select_commit(*v)) {
+                QJsonArray points;
+                for (const QPointF& point : points_) {
+                    points.append(QJsonArray{qRound(point.x()), qRound(point.y())});
+                }
+                QJsonObject params;
+                params.insert(QStringLiteral("points"), points);
+                params.insert(QStringLiteral("mode"), initialMode_);
+                params.insert(QStringLiteral("tolerance"), selection_->tolerance());
+                ctx.recordActionCommand(QStringLiteral("tool.quickSelection"), params);
                 ctx.emitSelectionCommitted();
             }
         } else {
@@ -143,6 +166,7 @@ private:
         if (!v) {
             return false;
         }
+        points_ << imagePos;
         if (!pictura::quick_select_preview(*v, qRound(imagePos.x()), qRound(imagePos.y()),
                                            selection_->tolerance(),
                                            selectionModeString(ctx.dragMode()),
@@ -159,6 +183,8 @@ private:
 
     std::shared_ptr<SelectionOptions> selection_;
     ToolServices* ctx_ = nullptr;
+    QString initialMode_;
+    QPolygonF points_;
 };
 
 } // namespace

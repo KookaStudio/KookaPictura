@@ -16,6 +16,7 @@
 
 #include <QtCore/QDebug>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
 #include <QtGui/QAction>
@@ -165,6 +166,7 @@ public:
         }
         QElapsedTimer pressClock;
         pressClock.start();
+        sourcePath_ = layer_selection_anchor(*v);
         const bool prepared = v->begin_move_preview();
         pendingDuplicate_ = alt;
         duplicated_ = false;
@@ -276,6 +278,14 @@ public:
                 // until `moveCommitted`; a small one reports it before returning.
                 moved = v->commit_move(dx, dy);
                 committed = moved && pictura::move_composite_pending(*v);
+                if (moved) {
+                    QJsonObject params;
+                    params.insert(QStringLiteral("dx"), dx);
+                    params.insert(QStringLiteral("dy"), dy);
+                    params.insert(QStringLiteral("duplicate"), duplicated_);
+                    params.insert(QStringLiteral("layerPath"), sourcePath_);
+                    ctx.recordActionCommand(QStringLiteral("tool.move"), params);
+                }
                 if (edit_refused_for_memory()) {
                     ctx.refused(moveMemoryRefusalMessage());
                 }
@@ -397,6 +407,7 @@ private:
     bool pressed_ = false;
     // The drag moves the whole layer and the selection with it (#1778).
     bool carrySelection_ = false;
+    QString sourcePath_;
     std::shared_ptr<MoveGroup> move_;
 };
 

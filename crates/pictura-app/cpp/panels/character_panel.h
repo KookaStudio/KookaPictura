@@ -21,6 +21,7 @@ namespace pictura {
 
 class TextSession;
 
+class CommandRegistry;
 class NumericField;
 class PictureView;
 
@@ -42,6 +43,7 @@ public:
     explicit CharacterPanel(QWidget* parent = nullptr);
 
     void setView(PictureView* view);
+    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     // The open type session, if any: while one is open the panel edits that
     // session instead of the selected layer.
     void setTextSession(std::function<TextSession*()> session);
@@ -104,6 +106,7 @@ private:
     void updateColorIcon();
 
     PictureView* view_ = nullptr;
+    CommandRegistry* registry_ = nullptr;
     bool showAsianOptions_ = false;
     std::function<TextSession*()> session_;
     // A session edit in progress: its options echo must not rewrite the

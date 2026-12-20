@@ -79,6 +79,7 @@ ActionsEngineBridge::ActionsEngineBridge(ActionsEngine* engine, QObject* parent)
     : ActionsEngineApi(parent)
     , engine_(engine)
 {
+    previousActive_ = g_activeActionsEngine;
     set_tool_recording_hooks(&tool_recording_active_hook, &record_tool_stroke_hook,
                              &tool_stroke_refused_hook);
     if (engine_) {
@@ -99,8 +100,10 @@ ActionsEngineBridge::ActionsEngineBridge(ActionsEngine* engine, QObject* parent)
 ActionsEngineBridge::~ActionsEngineBridge()
 {
     if (g_activeActionsEngine == this) {
-        g_activeActionsEngine = nullptr;
-        set_tool_recording_hooks(nullptr, nullptr, nullptr);
+        g_activeActionsEngine = previousActive_.data();
+        if (!g_activeActionsEngine) {
+            set_tool_recording_hooks(nullptr, nullptr, nullptr);
+        }
     }
 }
 
@@ -1110,6 +1113,18 @@ bool ActionsEngineBridge::reset(bool append)
     }
     engine_->reset_actions(append);
     return true;
+}
+
+bool ActionsEngineBridge::upgradeDefaultActions(int fromRevision)
+{
+    if (!engine_) {
+        return false;
+    }
+    const bool changed = engine_->upgrade_default_actions(fromRevision);
+    if (changed) {
+        refreshSignals();
+    }
+    return changed;
 }
 
 bool ActionsEngineBridge::clearAll()

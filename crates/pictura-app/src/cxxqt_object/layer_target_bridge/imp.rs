@@ -46,7 +46,11 @@ pub(super) fn select_layer_path(mut view: Pin<&mut PictureView>, path: &QString)
         rust.layer_target
             .select(std::iter::once(path.clone()), Some(path), doc);
         let anchor = rust.layer_target.anchor().map(str::to_string);
-        if rust.mask_edit_target.as_deref() != anchor.as_deref() {
+        let target_base = rust
+            .mask_edit_target
+            .as_deref()
+            .map(crate::cxxqt_object::helpers::mask_target_base);
+        if target_base != anchor.as_deref() {
             rust.mask_edit_target = None;
         }
         let target = rust.layer_target.clone();

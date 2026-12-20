@@ -486,7 +486,7 @@ fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Opt
         for row in 0..height {
             let from = channel * source_plane + (y + row) * source.width as usize + x;
             let to = channel * dest_plane + row * width;
-            out.data[to..to + width].copy_from_slice(&source.data[from..from + width]);
+            source.data.read_into(from, &mut out.data[to..to + width]);
         }
     }
     Some(out)
@@ -560,6 +560,7 @@ pub(crate) fn composited_source(
     layer: &Layer,
     doc: &Document,
     route: RasterRoute,
+    region: Option<PsdRect>,
 ) -> Option<CachedBuffer> {
     match route {
         RasterRoute::Type => {
@@ -597,11 +598,36 @@ pub(crate) fn composited_source(
         RasterRoute::SmartFiltered => {
             let so = layer.smart_object()?;
             let filtered = filtered_source(layer, doc)?;
-            let has_mask = so
-                .filter_mask
-                .as_ref()
-                .is_some_and(|_| so.filter_mask_enabled);
-            if !has_mask {
+            let masked = crate::smart_filter::filter_mask_limits_coverage(so);
+            if let Some(region) = region {
+                let Some(rect) = filtered.rect.intersect(region) else {
+                    return Some(CachedBuffer {
+                        rect: PsdRect::default(),
+                        buffer: Arc::new(PixelBuffer::new(0, 0, 4)),
+                        content: 0,
+                        retain: false,
+                    });
+                };
+                if rect != filtered.rect {
+                    let mut pixels = crop_buffer(&filtered.buffer, filtered.rect, rect)?;
+                    if masked {
+                        let base = crate::smart_source::render_smart_source(so, layer.rect, rect)?;
+                        pixels = crate::smart_filter::mix_filter_mask(
+                            &base,
+                            pixels,
+                            so,
+                            [rect.left, rect.top],
+                        );
+                    }
+                    return Some(CachedBuffer {
+                        rect,
+                        buffer: Arc::new(pixels),
+                        content: 0,
+                        retain: false,
+                    });
+                }
+            }
+            if !masked {
                 return Some(filtered);
             }
             let mut hasher = DefaultHasher::new();
@@ -616,27 +642,12 @@ pub(crate) fn composited_source(
             let hash = hasher.finish();
             let buffer = cached_buffer(Kind::Composited, hash, || {
                 let base = crate::smart_source::render_smart_source(so, layer.rect, filtered.rect)?;
-                let full = &filtered.buffer;
-                let fw = full.width as usize;
-                let plane = fw * full.height as usize;
-                let mut out = PixelBuffer::new(full.width, full.height, full.channels);
-                out.data.copy_from_slice(&full.data);
-                for y in filtered.rect.top..filtered.rect.bottom {
-                    for x in filtered.rect.left..filtered.rect.right {
-                        let i = (y - filtered.rect.top) as usize * fw
-                            + (x - filtered.rect.left) as usize;
-                        let m = crate::smart_filter::mask_value(so, x, y);
-                        if m < 1.0 {
-                            for k in 0..4 {
-                                let b = f32::from(base.data[k * plane + i]);
-                                let f = f32::from(full.data[k * plane + i]);
-                                out.data[k * plane + i] =
-                                    (b + (f - b) * m).round().clamp(0.0, 255.0) as u8;
-                            }
-                        }
-                    }
-                }
-                Some(out)
+                Some(crate::smart_filter::mix_filter_mask(
+                    &base,
+                    (*filtered.buffer).clone(),
+                    so,
+                    [filtered.rect.left, filtered.rect.top],
+                ))
             })?;
             Some(CachedBuffer {
                 rect: filtered.rect,

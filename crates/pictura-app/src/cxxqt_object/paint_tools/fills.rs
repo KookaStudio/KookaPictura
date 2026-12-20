@@ -152,6 +152,18 @@ pub mod ffi {
             preserve_transparency: bool,
         ) -> bool;
 
+        /// `Edit ▸ Fill…` ignoring the active selection: fill the whole active
+        /// pixel layer (used by default actions that build a backdrop under a
+        /// feathered selection). One "Fill" state.
+        fn edit_fill_whole_layer(
+            view: Pin<&mut PictureView>,
+            foreground: u32,
+            pattern: i32,
+            mode: &QString,
+            opacity: i32,
+            preserve_transparency: bool,
+        ) -> bool;
+
         /// Materialize a native pattern preset into a portable pixel snapshot.
         fn pattern_preset_snapshot(preset: &[u8]) -> Vec<u8>;
 

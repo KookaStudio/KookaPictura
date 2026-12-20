@@ -9,6 +9,8 @@ use crate::command::{label_for, CommandId, CommandParams};
 use crate::error::ActionError;
 use std::path::Path;
 
+mod default_actions;
+
 /// How Reset Actions applies the compiled-in default set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResetMode {
@@ -37,41 +39,178 @@ impl ActionLibrary {
         Self { sets }
     }
 
-    /// The project-authored reset set: four actions, each with its own color.
+    /// The project-authored reset set: fifteen actions, each with a palette color.
     pub fn default_set() -> ActionSet {
         let mut set = ActionSet::new("Default Actions");
-        set.actions = vec![
-            default_action(
-                "Duplicate Layer",
-                ActionColor::RED,
-                ActionStep::command("layer.duplicate.layer", CommandParams::new()),
-            ),
-            default_action(
-                "Flatten Image",
-                ActionColor::ORANGE,
-                ActionStep::command("layer.flatten.image", CommandParams::new()),
-            ),
-            default_action(
-                "Grayscale",
-                ActionColor::YELLOW,
-                ActionStep::command(
-                    "image.mode.grayscale",
-                    CommandParams::new().with("mode", "grayscale"),
-                ),
-            ),
-            default_action(
-                "Resize to 1000 px",
-                ActionColor::GREEN,
-                ActionStep::command(
-                    "image.image.size",
-                    CommandParams::new()
-                        .with("width", 1000)
-                        .with("constrainProportions", true)
-                        .with("resample", "bicubic"),
-                ),
-            ),
-        ];
+        set.actions = default_actions::default_actions();
         set
+    }
+
+    /// Upgrade a loaded `Default Actions` set to the current compiled-in
+    /// revision. Revision 1 adds missing compiled-in actions (Vignette first);
+    /// revision 2 makes the Vignette Fill step span the whole layer; revision 3
+    /// clears modal replay from an older Vignette action whose steps asked for
+    /// dialogs; revision 4 adds Frame Channel - 50 pixel after Vignette;
+    /// revision 5 adds Wood Frame - 50 pixel after Frame Channel; revision 6
+    /// adds Cast Shadow (type) after Wood Frame; revision 7 adds Water
+    /// Reflection (type) after Cast Shadow; revision 8 adds Custom RGB to
+    /// Grayscale after Water Reflection (type); revision 9 adds Molten Lead
+    /// after Custom RGB to Grayscale; revision 10 adds Sepia Toning (layer)
+    /// after Molten Lead; revision 11 adds Quadrant Colors after Sepia Toning
+    /// (layer); revision 12 adds Save as Photoshop PDF after Quadrant Colors;
+    /// revision 13 adds Gradient Map after Save as Photoshop PDF.
+    /// Existing actions and their order stay intact, and a deliberately deleted
+    /// action is not re-added after its revision was recorded.
+    pub fn upgrade_default_actions(&mut self, from_revision: u32) -> bool {
+        let Some(set) = self
+            .sets
+            .iter_mut()
+            .find(|set| set.name == "Default Actions")
+        else {
+            return false;
+        };
+        let defaults = Self::default_set();
+        let mut changed = false;
+        if from_revision < 1 {
+            for index in 0..defaults.actions.len() {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 4 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Frame Channel - 50 pixel")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 5 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Wood Frame - 50 pixel")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 6 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Cast Shadow (type)")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 7 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Water Reflection (type)")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 8 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Custom RGB to Grayscale")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 9 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Molten Lead")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 10 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Sepia Toning (layer)")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 11 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Quadrant Colors")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 12 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Save as Photoshop PDF")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 13 {
+            if let Some(index) = defaults
+                .actions
+                .iter()
+                .position(|action| action.name == "Gradient Map")
+            {
+                changed |= insert_default_action(set, &defaults, index);
+            }
+        }
+        if from_revision < 2 {
+            if let Some(action) = set
+                .actions
+                .iter_mut()
+                .find(|action| action.name == "Vignette (selection)")
+            {
+                for step in &mut action.steps {
+                    let StepKind::Command { command, params } = step.kind() else {
+                        continue;
+                    };
+                    if command.as_str() != "edit.fill"
+                        || matches!(
+                            params.get("wholeLayer"),
+                            Some(serde_json::Value::Bool(true))
+                        )
+                    {
+                        continue;
+                    }
+                    let mut updated = params.clone();
+                    updated.set("wholeLayer", true);
+                    if step.set_params(updated) {
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if from_revision < 3 {
+            if let Some(action) = set
+                .actions
+                .iter_mut()
+                .find(|action| action.name == "Vignette (selection)")
+            {
+                for step in &mut action.steps {
+                    if !matches!(step.kind(), StepKind::Command { .. }) {
+                        continue;
+                    }
+                    if step.flags.with_dialog || step.dialog_options != DialogOptions::OPTIONAL {
+                        step.flags.with_dialog = false;
+                        step.dialog_options = DialogOptions::OPTIONAL;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        changed
     }
 
     pub fn sets(&self) -> &[ActionSet] {
@@ -749,15 +888,30 @@ impl ActionLibrary {
     }
 }
 
-fn default_action(name: &str, color: ActionColor, step: ActionStep) -> Action {
-    Action {
-        name: name.into(),
-        function_key: crate::action::FunctionKey::NONE,
-        color,
-        expanded: true,
-        steps: vec![step],
-        raw_name: None,
+fn insert_default_action(set: &mut ActionSet, defaults: &ActionSet, index: usize) -> bool {
+    let Some(action) = defaults.actions.get(index) else {
+        return false;
+    };
+    if set
+        .actions
+        .iter()
+        .any(|existing| existing.name == action.name)
+    {
+        return false;
     }
+    let at = defaults
+        .actions
+        .iter()
+        .enumerate()
+        .filter(|(later, _)| *later > index)
+        .find_map(|(_, later)| {
+            set.actions
+                .iter()
+                .position(|existing| existing.name == later.name)
+        })
+        .unwrap_or(set.actions.len());
+    set.actions.insert(at, action.clone());
+    true
 }
 
 fn error_offset(error: &ActionError) -> Option<usize> {

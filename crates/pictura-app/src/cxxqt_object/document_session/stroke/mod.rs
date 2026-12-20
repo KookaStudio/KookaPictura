@@ -163,6 +163,7 @@ impl PictureViewRust {
         label: &str,
         cfg: &StrokeConfig,
         recording: ToolStrokeKind,
+        extra: pictura_script::command::CommandParams,
         build: impl FnOnce(&PictureViewRust) -> Option<StrokePlan>,
     ) -> bool {
         if self.session.read_only() || !self.slot_allows(kind) {
@@ -206,7 +207,7 @@ impl PictureViewRust {
         {
             self.session.live.reset_stroke_tiles(width, height);
         }
-        tool_recording::begin(label, &cfg.sanitized(), recording);
+        tool_recording::begin_with_extra(label, &cfg.sanitized(), recording, extra);
         true
     }
 }

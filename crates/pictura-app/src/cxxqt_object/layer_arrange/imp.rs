@@ -113,10 +113,15 @@ pub(super) fn reverse_layers_run(mut view: Pin<&mut PictureView>, paths: &QStrin
     !matches!(edit, Edit::None)
 }
 
-pub(super) fn stamp_visible_run(mut view: Pin<&mut PictureView>, path: &QString) -> QString {
+pub(super) fn stamp_visible_run(
+    mut view: Pin<&mut PictureView>,
+    path: &QString,
+    title: &QString,
+) -> QString {
     let active = path.to_string();
+    let title = title.to_string();
     let mut created = String::new();
-    view.as_mut().edit("Stamp Visible", |rust| {
+    view.as_mut().edit(&title, |rust| {
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };

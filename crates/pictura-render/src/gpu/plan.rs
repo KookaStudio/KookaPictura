@@ -181,21 +181,21 @@ fn plan_layer<'a>(layer: &'a Layer, doc: &Document, region: Option<PsdRect>) -> 
             Body::Decline(GpuError::UnsupportedAdjustment)
         }
         ContentRoute::SmartFiltered => {
-            match layer_source::composited_source(layer, doc, RasterRoute::SmartFiltered) {
+            match layer_source::composited_source(layer, doc, RasterRoute::SmartFiltered, region) {
                 Some(cached) => Body::Raster(cached),
                 None if crate::channel_plane(layer, 0).is_some() => Body::Pixels,
                 None => Body::Decline(GpuError::UnsupportedSmartObject),
             }
         }
         ContentRoute::SmartSource => {
-            match layer_source::composited_source(layer, doc, RasterRoute::SmartSource) {
+            match layer_source::composited_source(layer, doc, RasterRoute::SmartSource, region) {
                 Some(cached) => Body::Raster(cached),
                 None if crate::channel_plane(layer, 0).is_some() => Body::Pixels,
                 None => Body::Decline(GpuError::UnsupportedSmartObject),
             }
         }
         ContentRoute::TypeSource => {
-            match layer_source::composited_source(layer, doc, RasterRoute::Type) {
+            match layer_source::composited_source(layer, doc, RasterRoute::Type, region) {
                 Some(cached) => Body::Raster(cached),
                 None if crate::channel_plane(layer, 0).is_some() => Body::Pixels,
                 None => Body::Decline(GpuError::UnsupportedText),

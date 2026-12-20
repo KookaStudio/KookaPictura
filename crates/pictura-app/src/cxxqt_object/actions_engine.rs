@@ -370,6 +370,9 @@ pub mod ffi {
         fn reset_actions(self: Pin<&mut Self>, append: bool);
 
         #[qinvokable]
+        fn upgrade_default_actions(self: Pin<&mut Self>, from_revision: i32) -> bool;
+
+        #[qinvokable]
         fn clear_actions(self: Pin<&mut Self>);
 
         /// Validate Batch options JSON against the library; empty when valid,

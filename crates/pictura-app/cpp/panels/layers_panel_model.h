@@ -15,6 +15,7 @@
 
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QModelIndex>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
@@ -264,6 +265,10 @@ public:
     }
 
     void setView(PictureView* view) { view_ = view; }
+    void setActionRecorder(std::function<void(const char*, const QJsonObject&)> recorder)
+    {
+        actionRecorder_ = std::move(recorder);
+    }
 
     void setRows(QVector<LayerRowNode> rows)
     {
@@ -506,6 +511,11 @@ public:
             if (!view_->set_layer_name_path(node->row.path, name)) {
                 return false;
             }
+            if (actionRecorder_) {
+                QJsonObject params;
+                params.insert(QStringLiteral("name"), name);
+                actionRecorder_("layer.rename", params);
+            }
             // Patch the name in place so a pending refresh's pre-reset name
             // capture sees it (mirroring setVisible); a rename keeps the path,
             // so the group's expansion survives the reset.
@@ -557,6 +567,19 @@ public:
         const QModelIndex idx = indexForPath(path);
         if (idx.isValid()) {
             emit dataChanged(idx, idx, {ActiveThumbRole});
+        }
+    }
+
+    void setMaskTarget(const QString& path, bool target)
+    {
+        Node* node = byPath_.value(path, nullptr);
+        if (!node || node->row.maskTarget == target) {
+            return;
+        }
+        node->row.maskTarget = target;
+        const QModelIndex idx = indexForPath(path);
+        if (idx.isValid()) {
+            emit dataChanged(idx, idx, {MaskTargetRole});
         }
     }
 
@@ -687,6 +710,7 @@ private:
     }
 
     PictureView* view_ = nullptr;
+    std::function<void(const char*, const QJsonObject&)> actionRecorder_;
     std::unique_ptr<Node> root_;
     QHash<QString, Node*> byPath_;
 };

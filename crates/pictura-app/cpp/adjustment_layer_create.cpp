@@ -26,14 +26,25 @@ QWidget* ownerWindow(QWidget* widget)
 } // namespace
 
 bool createAdjustmentLayer(const QString& kind, QWidget* parent, bool showNewLayerDialog,
-                           const std::function<PictureView*()>& activeView)
+                           const std::function<PictureView*()>& activeView,
+                           AdjustmentLayerCreation* created)
 {
+    if (created) {
+        *created = AdjustmentLayerCreation{};
+    }
     PictureView* initial = activeView ? activeView() : nullptr;
     if (!initial) {
         return false;
     }
     if (!showNewLayerDialog) {
-        return initial->add_adjustment(kind);
+        if (!initial->add_adjustment(kind)) {
+            return false;
+        }
+        if (created) {
+            *created = AdjustmentLayerCreation{kind, QString(), 0, QStringLiteral("norm"), 255,
+                                               false};
+        }
+        return true;
     }
     QString title;
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
@@ -57,8 +68,15 @@ bool createAdjustmentLayer(const QString& kind, QWidget* parent, bool showNewLay
     if (!target || activeView() != target.data()) {
         return false;
     }
-    return add_adjustment_layer(*target, kind, spec.name, spec.color, spec.blend, spec.opacity,
-                                spec.clipping);
+    if (!add_adjustment_layer(*target, kind, spec.name, spec.color, spec.blend, spec.opacity,
+                              spec.clipping, ::rust::Slice<const std::uint8_t>{nullptr, 0})) {
+        return false;
+    }
+    if (created) {
+        *created = AdjustmentLayerCreation{kind, spec.name, spec.color, spec.blend, spec.opacity,
+                                           spec.clipping};
+    }
+    return true;
 }
 
 } // namespace pictura

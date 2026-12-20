@@ -56,10 +56,20 @@ bool LayersPanel::canCreateAdjustment(const QString& kind) const
 
 bool LayersPanel::createAdjustment(const QString& kind, bool showNewLayerDialog)
 {
+    AdjustmentLayerCreation created;
     if (!canCreateAdjustment(kind)
-        || !createAdjustmentLayer(kind, this, showNewLayerDialog, [this]() { return view_; })) {
+        || !createAdjustmentLayer(kind, this, showNewLayerDialog, [this]() { return view_; },
+                                  &created)) {
         return false;
     }
+    QJsonObject params;
+    params.insert(QStringLiteral("kind"), created.kind);
+    params.insert(QStringLiteral("name"), created.name);
+    params.insert(QStringLiteral("color"), created.color);
+    params.insert(QStringLiteral("blend"), created.blend);
+    params.insert(QStringLiteral("opacity"), created.opacity);
+    params.insert(QStringLiteral("clipping"), created.clipping);
+    recordLayerAction("layer.new.adjustment", params);
     refresh();
     return true;
 }
@@ -76,8 +86,15 @@ void LayersPanel::addAdjustmentMenuAction(QMenu* menu, const AdjustmentKind& ent
         action->setEnabled(canCreateAdjustment(kind));
     });
     connect(action, &QAction::triggered, this, [this, kind] {
-        if (canCreateAdjustment(kind)) {
-            view_->add_adjustment(kind);
+        if (canCreateAdjustment(kind) && view_->add_adjustment(kind)) {
+            QJsonObject params;
+            params.insert(QStringLiteral("kind"), kind);
+            params.insert(QStringLiteral("name"), QString());
+            params.insert(QStringLiteral("color"), 0);
+            params.insert(QStringLiteral("blend"), QStringLiteral("norm"));
+            params.insert(QStringLiteral("opacity"), 255);
+            params.insert(QStringLiteral("clipping"), false);
+            recordLayerAction("layer.new.adjustment", params);
         }
     });
 }

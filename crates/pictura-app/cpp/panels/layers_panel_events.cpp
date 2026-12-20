@@ -9,6 +9,7 @@
 #include "layers_filter_proxy.h"
 #include "layers_panel_internal.h"
 
+#include "command_ids.h"
 #include "icons.h"
 #include "percent_field.h"
 #include "session.h"
@@ -372,13 +373,67 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
             // rename, select, or start a drag.
             if (index.isValid() && view_) {
                 const QRect vr = tree_->visualRect(index);
+                const QString maskRowKind = index.data(KindRole).toString();
+                if (maskRowKind == QLatin1String("smart-filters")) {
+                    const QRect maskThumb = delegate_->maskThumbRect(vr, index);
+                    const Qt::KeyboardModifiers mods = mouse->modifiers();
+                    if (!maskThumb.isEmpty() && maskThumb.contains(pos)
+                        && !(mods & Qt::ControlModifier)
+                        && !(mods & ~(Qt::AltModifier | Qt::ShiftModifier))) {
+                        const QString groupPath = pathForProxyIndex(index);
+                        const int at = groupPath.indexOf(QStringLiteral("/@sf"));
+                        const QString base = at >= 0 ? groupPath.left(at) : groupPath;
+                        const auto selectOwner = [&] {
+                            const QModelIndex owner = delegate_->owningLayer(index);
+                            if (owner.isValid()) {
+                                tree_->selectionModel()->select(
+                                    owner, QItemSelectionModel::ClearAndSelect);
+                                tree_->setCurrentIndex(owner);
+                            }
+                        };
+                        const bool alt = mods.testFlag(Qt::AltModifier);
+                        const bool shift = mods.testFlag(Qt::ShiftModifier);
+                        if (alt && shift) {
+                            selectOwner();
+                            mask_overlay_toggle(*view_, groupPath);
+                            emit maskDisplayChanged();
+                            return true;
+                        }
+                        if (shift) {
+                            if (set_layer_smart_filter_mask_enabled(
+                                    *view_, base, index.data(MaskDisabledRole).toBool())) {
+                                refresh();
+                            }
+                            return true;
+                        }
+                        selectOwner();
+                        const int vector =
+                            activeThumbByPath_.value(base, 0) & ActiveThumbVector;
+                        setActiveThumb(base, vector);
+                        mask_edit_target_set(*view_, groupPath);
+                        if (alt) {
+                            const QString soloed = mask_solo_get(*view_);
+                            mask_solo_set(*view_, soloed == groupPath ? QString() : groupPath);
+                        } else {
+                            mask_solo_set(*view_, QString());
+                        }
+                        syncEditTarget();
+                        refresh();
+                        return true;
+                    }
+                }
                 // A plain layer-thumbnail click returns to editing the layer's
                 // pixels; the click still selects the row or starts a drag.
                 const QRect layerThumb = delegate_->thumbRect(vr, index);
                 if (!layerThumb.isEmpty() && layerThumb.contains(pos)
                     && !(mouse->modifiers() & Qt::ControlModifier)) {
+                    const QString oldTarget = mask_edit_target_get(*view_);
                     mask_edit_target_set(*view_, QString());
                     mask_solo_set(*view_, QString());
+                    if (oldTarget.endsWith(QStringLiteral("/@sf")) && model_) {
+                        model_->setActiveThumb(oldTarget, 0);
+                        model_->setMaskTarget(oldTarget, false);
+                    }
                     syncEditTarget();
                 }
                 const QRect maskThumb = delegate_->maskThumbRect(vr, index);
@@ -551,6 +606,10 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                 && delegate_->lockRect(tree_->visualRect(index)).contains(pos)) {
                 view_->set_layers_lock(QStringList{pathForProxyIndex(index)},
                                        QStringLiteral("all"), false);
+                QJsonObject params;
+                params.insert(QStringLiteral("flag"), QStringLiteral("all"));
+                params.insert(QStringLiteral("on"), false);
+                recordLayerAction("layer.lock", params);
                 return true;
             }
             if (index.isValid()
@@ -584,6 +643,9 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                     // these rows synchronously, so a second quick toggle reads
                     // the new value instead of a stale one.
                     view_->set_layers_visible(targets, on);
+                    QJsonObject params;
+                    params.insert(QStringLiteral("visible"), on);
+                    recordLayerAction("layer.visibility", params);
                 }
                 return true;
             }

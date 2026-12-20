@@ -1,25 +1,82 @@
 #include "layers_panel.h"
 
 #include "layers_panel_internal.h"
+#include "command_ids.h"
+#include "commands.h"
 #include "dialogs.h"
+#include "fill_layer_editor.h"
 #include "layer_new_dialog.h"
 #include "layer_style_dialog.h"
+#include "color_panel.h"
 #include "memory_refusal.h"
 
 #include "api/layers_bridge.h"
 
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
 namespace pictura {
+
+namespace {
+
+void recordLayerCommand(CommandRegistry* registry, const char* id, const QJsonObject& params = {})
+{
+    if (registry) {
+        registry->recordCommand(QString::fromLatin1(id), CommandParams{params});
+    }
+}
+
+QJsonObject layerSpecParams(const LayerNewSpec& spec, bool group)
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("name"), spec.name);
+    params.insert(QStringLiteral("color"), spec.color);
+    params.insert(QStringLiteral("blend"), spec.blend);
+    params.insert(QStringLiteral("opacity"), spec.opacity);
+    if (!group) {
+        params.insert(QStringLiteral("neutralFill"), spec.neutralFill);
+        params.insert(QStringLiteral("clipping"), spec.clipping);
+    }
+    return params;
+}
+
+} // namespace
+
+void LayersPanel::recordLayerAction(const char* id, const QJsonObject& params)
+{
+    recordLayerCommand(registry_, id, params);
+}
+
+void LayersPanel::createFillLayerAction(const char* commandId, const QString& kind)
+{
+    if (!view_) {
+        return;
+    }
+    const QColor fg = colors_ ? colors_->foreground() : QColor(Qt::black);
+    FillLayerCreation created;
+    if (!createFillLayerFromDialog(*view_, kind, fg, this, false, &created)) {
+        return;
+    }
+    recordLayerAction(commandId,
+                      QJsonObject{{QStringLiteral("kind"), created.kind},
+                                  {QStringLiteral("payload"), created.payload},
+                                  {QStringLiteral("name"), created.name},
+                                  {QStringLiteral("color"), created.color},
+                                  {QStringLiteral("blend"), created.blend},
+                                  {QStringLiteral("opacity"), created.opacity},
+                                  {QStringLiteral("clipping"), created.clipping}});
+}
 
 void LayersPanel::syncEditTarget()
 {
     // Mirrors the bridge's `active_mask_target`: a target only routes strokes
     // while its layer is the active one.
     const QString target = view_ ? mask_edit_target_get(*view_) : QString();
-    const bool mask = !target.isEmpty() && target == layer_selection_anchor(*view_);
+    const int at = target.indexOf(QStringLiteral("/@sf"));
+    const QString base = at >= 0 ? target.left(at) : target;
+    const bool mask = !target.isEmpty() && base == layer_selection_anchor(*view_);
     if (mask != maskEditing_) {
         maskEditing_ = mask;
         emit editTargetChanged(mask);
@@ -34,16 +91,20 @@ void LayersPanel::syncMaskSolo()
     if (!view_) {
         return;
     }
+    const auto basePath = [](const QString& path) {
+        const int at = path.indexOf(QStringLiteral("/@sf"));
+        return at >= 0 ? path.left(at) : path;
+    };
     const QString active = layer_selection_anchor(*view_);
     const QString soloed = mask_solo_get(*view_);
-    if (!soloed.isEmpty() && soloed != active) {
+    if (!soloed.isEmpty() && basePath(soloed) != active) {
         mask_solo_set(*view_, QString());
     }
     // The rubylith overlay follows the same rule; its path is positional, so
     // a structural edit that moves the layer ends it rather than letting it
     // land on another layer's mask.
     const QString overlay = mask_overlay_path(*view_);
-    if (!overlay.isEmpty() && overlay != active) {
+    if (!overlay.isEmpty() && basePath(overlay) != active) {
         mask_overlay_toggle(*view_, overlay);
         emit maskDisplayChanged();
     }
@@ -57,6 +118,7 @@ void LayersPanel::addLayerAt(const QString& path)
     clearSolo();
     const QString created = view_->add_layer_in(path);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::PanelLayersNewLayer);
         refresh();
     } else {
         reportMemoryRefusal(this, tr("add a layer"));
@@ -71,6 +133,7 @@ void LayersPanel::addGroupAt(const QString& path)
     clearSolo();
     const QString created = view_->add_group_in(path);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::PanelLayersNewGroup);
         expandPath(created);
         refresh();
     }
@@ -90,6 +153,8 @@ void LayersPanel::openNewLayerDialog()
                                                     spec.opacity, 255, spec.neutralFill,
                                                     spec.clipping);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::LayerNewLayer,
+                           layerSpecParams(spec, false));
         refresh();
     }
 }
@@ -107,6 +172,8 @@ void LayersPanel::openNewGroupDialog()
     const QString created =
         view_->new_group_dialog(layer_selection_anchor(*view_), spec.name, spec.color, spec.blend, spec.opacity);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::LayerNewGroup,
+                           layerSpecParams(spec, true));
         expandPath(created);
         refresh();
     }
@@ -129,6 +196,8 @@ void LayersPanel::openGroupFromLayersDialog()
     const QString created = view_->group_from_layers_dialog(paths, spec.name, spec.color, spec.blend,
                                                             spec.opacity);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::LayerNewGroupFromLayers,
+                           layerSpecParams(spec, true));
         expandPath(created);
         refresh();
     }
@@ -146,6 +215,7 @@ void LayersPanel::duplicateSelection()
     clearSolo();
     const QStringList created = view_->duplicate_layers(paths);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::LayerDuplicateLayer);
         refresh();
     }
 }
@@ -161,6 +231,7 @@ void LayersPanel::deleteSelection()
     }
     clearSolo();
     view_->delete_layers(paths);
+    recordLayerCommand(registry_, command_ids::LayerDeleteLayer);
 }
 
 void LayersPanel::deleteActiveMask()
@@ -174,7 +245,13 @@ void LayersPanel::deleteActiveMask()
     }
     // No confirmation dialog: Delete removes the mask without applying it, as
     // the mask menu's Delete Layer Mask does.
-    layer_mask_delete_path(*view_, target);
+    if (target.endsWith(QStringLiteral("/@sf"))) {
+        if (delete_layer_smart_filter_mask(*view_, target)) {
+            refresh();
+        }
+    } else {
+        layer_mask_delete_path(*view_, target);
+    }
     syncEditTarget();
 }
 
@@ -190,6 +267,7 @@ void LayersPanel::groupSelection()
     clearSolo();
     const QString created = view_->group_layers(paths);
     if (!created.isEmpty()) {
+        recordLayerCommand(registry_, command_ids::LayerGroupLayers);
         expandPath(created);
         refresh();
     }
@@ -206,6 +284,7 @@ void LayersPanel::ungroupSelection()
     }
     clearSolo();
     view_->ungroup_layers(paths);
+    recordLayerCommand(registry_, command_ids::LayerUngroupLayers);
 }
 
 bool LayersPanel::canMoveCurrent(int delta) const
@@ -232,7 +311,10 @@ void LayersPanel::moveCurrent(int delta)
         return;
     }
     clearSolo();
-    view_->move_layer_path(path, delta);
+    if (view_->move_layer_path(path, delta)) {
+        recordLayerAction(delta > 0 ? command_ids::PanelLayersMoveUp
+                                    : command_ids::PanelLayersMoveDown);
+    }
 }
 
 void LayersPanel::createLayerAtAnchor()

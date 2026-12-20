@@ -2,6 +2,7 @@
 
 #include "tool_handler.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QPointF>
 #include <QtGui/QPolygonF>
@@ -28,6 +29,8 @@ protected:
     virtual bool apply(ToolServices& ctx, PictureView& view, int dx, int dy) = 0;
     // The refusal verb, e.g. "patch" in "Could not patch: ...".
     virtual QString verb() const = 0;
+    // Tool-specific parameters recorded with the move.
+    virtual QJsonObject actionParams() const { return {}; }
 
 private:
     bool regionDrag_ = false;

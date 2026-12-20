@@ -75,7 +75,8 @@ fn smart_layer(rect: pictura_core::PsdRect) -> Layer {
 
 fn filtered_layer(rect: pictura_core::PsdRect) -> Layer {
     let mut layer = smart_layer(rect);
-    pictura_codec::attach_lens_correction_filter(&mut layer, &lens_slots()).expect("attaches");
+    pictura_codec::attach_lens_correction_filter(&mut layer, &lens_slots(), None)
+        .expect("attaches");
     layer
 }
 
@@ -693,7 +694,7 @@ fn editing_text_invalidates_the_composite() {
     let _guard = locked();
     let mut d = doc(60, 60, vec![type_layer(Some(type_style()))]);
     let first = crate::composite_rgba(&d);
-    pictura_codec::edit_layer(d.layers[0].as_mut(), |parts| {
+    pictura_codec::edit_layer(&mut d.layers[0], |parts| {
         parts.type_tool.as_mut().expect("type").text = "Changed".into()
     });
     let warm = crate::composite_rgba(&d);
@@ -729,7 +730,7 @@ fn replacing_smart_object_contents_invalidates_the_composite() {
         .replace(crate::composite_rgba(&other))
         .expect("valid composite");
     let payload = pictura_codec::write_psd(&other).expect("other writes");
-    pictura_codec::edit_layer(d.layers[0].as_mut(), |parts| {
+    pictura_codec::edit_layer(&mut d.layers[0], |parts| {
         parts
             .smart_object
             .as_mut()
@@ -1009,12 +1010,48 @@ fn filtered_with_mask() -> Layer {
 }
 
 #[test]
+fn masked_smart_filter_prepares_only_the_requested_region() {
+    let _guard = locked();
+    let mut d = doc(4, 4, vec![filtered_with_mask()]);
+    let filtered = filtered_source(&d.layers[0], &d).unwrap();
+    let region = rect(1, 0, 3, 2);
+    for value in [19, 201] {
+        pictura_codec::edit_layer(&mut d.layers[0], |parts| {
+            let mask = parts
+                .smart_object
+                .as_mut()
+                .unwrap()
+                .filter_mask
+                .as_mut()
+                .unwrap();
+            mask.data.as_mut_slice()[5] = value;
+        });
+        let layer = &d.layers[0];
+        let cached = filtered_source(layer, &d).unwrap();
+        assert!(Arc::ptr_eq(&cached.buffer, &filtered.buffer));
+
+        let whole = composited_source(layer, &d, RasterRoute::SmartFiltered, None).unwrap();
+        let cropped =
+            composited_source(layer, &d, RasterRoute::SmartFiltered, Some(region)).unwrap();
+        assert_eq!(cropped.rect, region);
+        assert!(!cropped.retain);
+        let expected = crop_buffer(&whole.buffer, whole.rect, region).unwrap();
+        assert_eq!(cropped.buffer.data, expected.data);
+
+        let whole = crate::composite_rgba(&d);
+        let cropped = crate::composite_region(&d, region);
+        let expected = crop_buffer(&whole, rect(0, 0, 4, 4), region).unwrap();
+        assert_eq!(cropped.data, expected.data);
+    }
+}
+
+#[test]
 fn composited_smart_filter_mask_mix_is_cached() {
     let _guard = locked();
     let layer = filtered_with_mask();
     let d = doc(4, 4, vec![layer.clone()]);
-    let first = composited_source(&layer, &d, RasterRoute::SmartFiltered).expect("mix");
-    let second = composited_source(&layer, &d, RasterRoute::SmartFiltered).expect("mix");
+    let first = composited_source(&layer, &d, RasterRoute::SmartFiltered, None).expect("mix");
+    let second = composited_source(&layer, &d, RasterRoute::SmartFiltered, None).expect("mix");
     assert!(Arc::ptr_eq(&first.buffer, &second.buffer));
 }
 
@@ -1023,8 +1060,8 @@ fn composited_smart_source_is_cached() {
     let _guard = locked();
     let layer = smart_layer(rect(0, 0, 4, 4));
     let d = doc(4, 4, vec![layer.clone()]);
-    let first = composited_source(&layer, &d, RasterRoute::SmartSource).expect("source");
-    let second = composited_source(&layer, &d, RasterRoute::SmartSource).expect("source");
+    let first = composited_source(&layer, &d, RasterRoute::SmartSource, None).expect("source");
+    let second = composited_source(&layer, &d, RasterRoute::SmartSource, None).expect("source");
     assert!(Arc::ptr_eq(&first.buffer, &second.buffer));
 }
 
@@ -1033,8 +1070,8 @@ fn composited_type_raster_is_cached() {
     let _guard = locked();
     let layer = type_layer(Some(type_style()));
     let d = doc(4, 4, vec![layer.clone()]);
-    let first = composited_source(&layer, &d, RasterRoute::Type).expect("raster");
-    let second = composited_source(&layer, &d, RasterRoute::Type).expect("raster");
+    let first = composited_source(&layer, &d, RasterRoute::Type, None).expect("raster");
+    let second = composited_source(&layer, &d, RasterRoute::Type, None).expect("raster");
     assert!(Arc::ptr_eq(&first.buffer, &second.buffer));
 }
 
@@ -1043,7 +1080,7 @@ fn composited_source_invalidates_on_filter_mask() {
     let _guard = locked();
     let mut layer = filtered_with_mask();
     let d = doc(4, 4, vec![layer.clone()]);
-    let first = composited_source(&layer, &d, RasterRoute::SmartFiltered).expect("mix");
+    let first = composited_source(&layer, &d, RasterRoute::SmartFiltered, None).expect("mix");
     pictura_codec::edit_layer(layer.as_mut(), |parts| {
         parts
             .smart_object
@@ -1055,7 +1092,7 @@ fn composited_source_invalidates_on_filter_mask() {
             .data
             .as_mut_slice()[0] ^= 0xFF;
     });
-    let second = composited_source(&layer, &d, RasterRoute::SmartFiltered).expect("mix");
+    let second = composited_source(&layer, &d, RasterRoute::SmartFiltered, None).expect("mix");
     assert!(!Arc::ptr_eq(&first.buffer, &second.buffer));
 }
 
@@ -1064,7 +1101,7 @@ fn composited_source_invalidates_on_payload_or_text() {
     let _guard = locked();
     let mut smart = smart_layer(rect(0, 0, 4, 4));
     let d = doc(4, 4, vec![smart.clone()]);
-    let first = composited_source(&smart, &d, RasterRoute::SmartSource).expect("source");
+    let first = composited_source(&smart, &d, RasterRoute::SmartSource, None).expect("source");
     pictura_codec::edit_layer(smart.as_mut(), |parts| {
         parts
             .smart_object
@@ -1072,16 +1109,16 @@ fn composited_source_invalidates_on_payload_or_text() {
             .expect("smart object")
             .set_payload(pictura_codec::write_psd(&other_source_doc()).expect("payload"));
     });
-    let second = composited_source(&smart, &d, RasterRoute::SmartSource).expect("source");
+    let second = composited_source(&smart, &d, RasterRoute::SmartSource, None).expect("source");
     assert!(!Arc::ptr_eq(&first.buffer, &second.buffer));
 
     let mut text = type_layer(Some(type_style()));
     let d = doc(4, 4, vec![text.clone()]);
-    let first = composited_source(&text, &d, RasterRoute::Type).expect("raster");
+    let first = composited_source(&text, &d, RasterRoute::Type, None).expect("raster");
     pictura_codec::edit_layer(text.as_mut(), |parts| {
         parts.type_tool.as_mut().expect("type").text = "Changed".into()
     });
-    let second = composited_source(&text, &d, RasterRoute::Type).expect("raster");
+    let second = composited_source(&text, &d, RasterRoute::Type, None).expect("raster");
     assert!(!Arc::ptr_eq(&first.buffer, &second.buffer));
 }
 

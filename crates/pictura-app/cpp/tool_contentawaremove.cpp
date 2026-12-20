@@ -36,6 +36,13 @@ protected:
 
     QString verb() const override { return QStringLiteral("move"); }
 
+    QJsonObject actionParams() const override
+    {
+        const pictura::ContentAwareMoveOptions o = contentAware_->get();
+        return QJsonObject{{QStringLiteral("extend"), o.extend},
+                           {QStringLiteral("adaptation"), o.adaptation}};
+    }
+
 private:
     std::shared_ptr<ContentAwareMoveGroup> contentAware_;
 };

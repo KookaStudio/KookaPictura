@@ -1,9 +1,9 @@
 # ui/mask-solo-view Specification
 
 ## Purpose
-Show a layer mask on its own: an `Alt`-click of the mask thumbnail replaces the
-canvas composite with the mask's grayscale channel, and a second click restores
-it. The mode is a transient display state that never touches the document, and it
+Show a layer mask or Smart Filter mask on its own: an `Alt`-click of the mask
+thumbnail replaces the canvas composite with the mask's grayscale channel, and
+a second click restores it. The mode is a transient display state that never touches the document, and it
 presents through the same view-pyramid level-crop path as the composite so zoom
 and pan behave identically and a large document is never scaled full-resolution
 per paint. Only the document canvas reads the mask; every other display consumer
@@ -13,8 +13,9 @@ keeps reading the composite.
 
 ### Requirement: The canvas renders the mask plane alone
 
-When a raster layer mask is the solo target, the document canvas SHALL present
-that mask's grayscale plane in place of the composite: each sample SHALL be a
+When a raster layer mask, or a Smart Filter mask addressed by its synthetic
+`<layer>/@sf` target, is the solo target, the document canvas SHALL present that
+mask's grayscale plane in place of the composite: each sample SHALL be a
 uniformly grey, fully opaque pixel (the sample replicated across red, green, and
 blue, alpha 255). Samples outside the mask's own rectangle SHALL use the mask's
 own `default_color`, and a data-less mask SHALL be fully revealing white. A
@@ -23,7 +24,9 @@ reveal-all white, so the mask's raster stays visible while it is switched off (t
 display shows the mask, not what the mask does to the layer). The mask plane SHALL
 be presented at the document's size and position, so the canvas keeps the
 document's dimensions and the same pan/zoom transform.
-The mask SHALL be the sole canvas *source*: the Channels panel, the Histogram
+A Smart Filter mask's off-rect samples SHALL use its `filterMaskExtendWithWhite`
+value (white when set, black otherwise). The mask SHALL be the sole canvas
+*source*: the Channels panel, the Histogram
 panel, the Navigator thumbnail, the filter and adjustment previews, and every
 save/export accessor SHALL continue to read the document composite. The mode
 SHALL apply only to a raster layer mask; a row without a raster mask SHALL have
@@ -41,6 +44,12 @@ only on a mask thumbnail that exists).
 - **WHEN** a mask is soloed
 - **THEN** the canvas still reports the document's width and height and the view
   transform is unchanged
+
+#### Scenario: A soloed Smart Filter mask shows its coverage [msv_plane_filter_mask]
+
+- **WHEN** a Smart Filter mask is soloed through its synthetic `@sf` target
+- **THEN** the canvas draws its coverage as opaque greyscale, using the
+  extend-with-white value outside its stored rectangle
 
 #### Scenario: Off-rect and data-less samples render the mask's own extent [msv_plane_edges]
 
@@ -64,7 +73,7 @@ only on a mask thumbnail that exists).
 
 #### Scenario: A row without a raster mask does not solo [msv_plane_none]
 
-- **WHEN** the solo target path has no raster mask
+- **WHEN** the solo target path has no raster layer mask or Smart Filter mask
 - **THEN** the bridge reports no solo source and the canvas shows the composite
 
 ### Requirement: Mask solo presents through the view pyramid
@@ -132,8 +141,8 @@ soloed.
 
 #### Scenario: Removing the mask or its layer ends solo [msv_removed]
 
-- **WHEN** the soloed mask is deleted, or its layer is deleted, grouped away, or
-  the document is otherwise reset
+- **WHEN** the soloed mask is deleted (including a deleted Smart Filter mask),
+  or its layer is deleted, grouped away, or the document is otherwise reset
 - **THEN** the solo state is cleared and the composite is shown
 
 #### Scenario: Switching documents ends solo [msv_reset]

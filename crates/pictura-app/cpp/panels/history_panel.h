@@ -11,6 +11,7 @@ class QPushButton;
 
 namespace pictura {
 
+class CommandRegistry;
 class PictureView;
 
 class HistoryPanel : public QWidget {
@@ -27,6 +28,7 @@ public:
 
     void setView(PictureView* view);
     void refresh();
+    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
 
     // Phase D: run a wired History per-widget menu entry by its action id.
     // Returns false for ids this panel does not own.
@@ -57,6 +59,7 @@ private:
     void persistOptions();
 
     PictureView* view_ = nullptr;
+    CommandRegistry* registry_ = nullptr;
     QListWidget* list_ = nullptr;
     QPushButton* snapshotButton_ = nullptr;
     QMetaObject::Connection viewConnection_;

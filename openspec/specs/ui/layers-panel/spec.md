@@ -1332,7 +1332,9 @@ group's folder glyph keeps its square slot. A **type card, an adjustment-kind
 icon card, and a fill preview SHALL be drawn as a 1:1 square** instead of the
 letterboxed rect (see the thumbnail-layout requirement), so an icon is not
 stretched and a gradient ramp or pattern tile is not squashed. A synthetic
-effect or filter row draws no thumbnail card at all.
+effect row or individual filter row draws no thumbnail card at all; a Smart
+Filters group row carrying a filter mask draws the shared document-aspect mask
+card (`ui/smart-filter-context-menus`).
 
 #### Scenario: A non-square document is not stretched [lpr_thumb_aspect]
 
@@ -1481,7 +1483,7 @@ the other out. The row SHALL stay usable at the panel's shared minimum width.
 
 ### Requirement: Smart Filters tree rows
 
-When a smart-object layer carries one or more smart filters, the Layers panel SHALL show a `Smart Filters` parent row directly under that layer, with one child row per filter carrying that filter's name, the most recently added filter on top (the reverse of the apply order), as CS6 stacks them. The parent row SHALL expose a visibility toggle for the group enable flag and each child row SHALL expose a visibility toggle for that filter's enable flag. Toggling either SHALL update the composite, record one history state, and persist the flag to the layer's preserved smart-object descriptor so it survives a write and re-read; the synthetic rows SHALL be non-editable and SHALL NOT appear as selectable layers to layer operations. A filter row SHALL drag up or down within its own Smart Filters list and nowhere else; the drop SHALL move that filter in the chain and record one history state, and because the chain applies bottom-up, a filter dragged above another SHALL apply after it, so its effect shows over the lower one. The Smart Filters parent row SHALL NOT drag. Double-clicking a filter row SHALL re-edit that filter instead of renaming it.
+When a smart-object layer carries one or more smart filters, the Layers panel SHALL show a `Smart Filters` parent row directly under that layer, with one child row per filter carrying that filter's name, the most recently added filter on top (the reverse of the apply order), as CS6 stacks them. The parent row SHALL expose a visibility toggle for the group enable flag and each child row SHALL expose a visibility toggle for that filter's enable flag. Toggling either SHALL update the composite, record one history state, and persist the flag to the layer's preserved smart-object descriptor so it survives a write and re-read; the synthetic rows SHALL be non-editable and SHALL NOT appear as selectable layers to layer operations. A filter row SHALL drag up or down within its own Smart Filters list and nowhere else; the drop SHALL move that filter in the chain and record one history state, and because the chain applies bottom-up, a filter dragged above another SHALL apply after it, so its effect shows over the lower one. The Smart Filters parent row's mask thumbnail SHALL follow the raster-mask thumbnail gestures in `ui/smart-filter-context-menus`: plain click targets the filter mask, Alt-click toggles its solo view, and Alt+Shift-click toggles its overlay. The Smart Filters parent row SHALL NOT drag. Double-clicking a filter row SHALL re-edit that filter instead of renaming it.
 The layer row SHALL expose the lists through one right-edge toggle: the toggle
 points down when the lists are closed and up when they are open, and closing it
 SHALL hide the whole Smart Filters group and any layer-effects group on the same

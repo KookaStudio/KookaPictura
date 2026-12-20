@@ -850,7 +850,8 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
     return saveActiveAs(path, false, std::nullopt, saveFormatIdForKind(kind));
 }
 
-bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed)
+bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed, int preferredFilter,
+                                             const QJsonObject& stepOptions)
 {
     PictureView* view = documents_.activeView();
     if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
@@ -858,7 +859,9 @@ bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed)
     }
     const QStringList& filters = saveFileFilters();
     const int sourceIndex = defaultSaveFilterIndex(view);
-    QString selected = filters.at(sourceIndex);
+    const int initialIndex =
+        preferredFilter >= 0 && preferredFilter < filters.size() ? preferredFilter : sourceIndex;
+    QString selected = filters.at(initialIndex);
     QString path = getSaveFileName(dialogParent_, QCoreApplication::translate("PicturaFiles", "Save As"),
                                    documents_.activeFilePath(),
                                    filters, &selected);
@@ -867,11 +870,11 @@ bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed)
     }
     // The chosen filter owns the extension; All Formats keeps a typed suffix.
     const int chosen = filters.indexOf(selected);
-    const int filterIndex = chosen >= 0 ? chosen : sourceIndex;
+    const int filterIndex = chosen >= 0 ? chosen : initialIndex;
     const SaveFormatKind hint = saveFormatKindForFilter(filterIndex);
     path = pathForSaveFilter(path, filterIndex, sourceIndex);
     if (isPdfPath(path)) {
-        const bool saved = savePdfWithDialog(path);
+        const bool saved = savePdfWithDialog(path, false, stepOptions);
         if (saved && !saveActiveInProgress()) {
             recordCommand(command_ids::FileSaveAs,
                           QJsonObject{

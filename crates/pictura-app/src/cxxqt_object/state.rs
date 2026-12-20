@@ -96,6 +96,9 @@ pub struct PictureViewRust {
     /// The layer whose raster mask is the edit target, so the brush, fill, and
     /// filters write its coverage; `None` edits the layer's pixels.
     pub(super) mask_edit_target: Option<String>,
+    /// The document extra channel an action is currently editing; `None` means
+    /// the RGB composite/layer target.
+    pub(super) active_channel: Option<usize>,
     /// The layer whose raster mask is shown alone on the canvas (view-only, no
     /// history); `None` shows the composite. See `impl_core/display.rs`.
     pub(super) mask_solo: Option<String>,
@@ -323,6 +326,7 @@ impl Default for PictureViewRust {
             source_format: "psd".to_string(),
             interop: None,
             mask_edit_target: None,
+            active_channel: None,
             mask_solo: None,
             mask_overlay: None,
             mask_display: (0xFFFF_0000, 50),
@@ -434,7 +438,11 @@ impl PictureViewRust {
     pub(super) fn set_layer_target(&mut self, target: crate::layer_target::LayerTarget) {
         // The mask target follows its layer: keep it whenever the new anchor is
         // that layer, even when the previous anchor was stale.
-        if self.mask_edit_target.as_deref() != target.anchor() {
+        let target_base = self
+            .mask_edit_target
+            .as_deref()
+            .map(super::helpers::mask_target_base);
+        if target_base != target.anchor() {
             self.mask_edit_target = None;
         }
         // A vector-mask row stands for its layer: CS6 drops it with the layer.

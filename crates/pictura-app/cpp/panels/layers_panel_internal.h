@@ -439,6 +439,7 @@ public:
         if (kind == QLatin1String("group")) {
             return false;
         }
+        if (isSyntheticRow(index) && !index.data(ThumbnailRole).value<QImage>().isNull()) return false;
         return kind == QLatin1String("adjustment") || iconOnlyRow(index);
     }
 
@@ -464,8 +465,15 @@ public:
     /// fill card). Empty when thumbnails are off.
     QRect thumbRect(const QRect& itemRect, const QModelIndex& index) const
     {
-        if (thumbSize() <= 0 || isSyntheticRow(index)) {
+        if (thumbSize() <= 0) {
             return {};
+        }
+        if (isSyntheticRow(index)) {
+            if (index.data(ThumbnailRole).value<QImage>().isNull()) {
+                return {};
+            }
+            const int left = eyeColumnRect(itemRect, index).right() + 1 + kNameGap / 2;
+            return letterboxedThumb(thumbSlot(itemRect, left), index);
         }
         return thumbnailCard(imageThumbBox(itemRect, index), index);
     }
@@ -525,9 +533,8 @@ public:
     QRect maskThumbRect(const QRect& itemRect, const QModelIndex& index) const
     {
         const int thumb = thumbSize();
-        if (thumb <= 0 || index.data(MaskThumbnailRole).value<QImage>().isNull()) {
-            return {};
-        }
+        if (isSyntheticRow(index)) return thumb > 0 ? thumbRect(itemRect, index) : QRect();
+        if (thumb <= 0 || index.data(MaskThumbnailRole).value<QImage>().isNull()) return {};
         const int side = linkSide(thumb);
         const int left = imageSlotRight(itemRect, index) + kThumbLinkGap + side + kThumbLinkGap;
         return letterboxedThumb(thumbSlot(itemRect, left), index);
@@ -576,7 +583,9 @@ public:
     int thumbsRight(const QRect& itemRect, const QModelIndex& index) const
     {
         if (isSyntheticRow(index)) {
-            return eyeColumnRect(itemRect, index).right() + 1;
+            const int right = eyeColumnRect(itemRect, index).right() + 1;
+            return thumbSize() > 0 && !index.data(ThumbnailRole).value<QImage>().isNull()
+                ? right + kNameGap / 2 + thumbSize() : right;
         }
         const int thumb = thumbSize();
         if (thumb > 0 && !index.data(VectorMaskThumbnailRole).value<QImage>().isNull()) {
@@ -639,6 +648,7 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         if (isSyntheticRow(index)) {
+            if (!index.data(ThumbnailRole).value<QImage>().isNull()) return QSize(200, rowHeight());
             const int fontHeight = QFontMetrics(nameFont(option.font, index)).height();
             return QSize(200, qMax(kSyntheticRowMin, fontHeight + 2 * kSyntheticRowPad));
         }
@@ -692,336 +702,7 @@ public:
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option,
-               const QModelIndex& index) const override
-    {
-        // Paint the surfaces ourselves rather than through the style: the list
-        // is a flat base and every row sits one shade step lighter, so the rows
-        // read as a distinct surface. A selected row takes the neutral
-        // list-selection grey (the same value the stylesheet uses) instead of
-        // the palette's blue Highlight, and the eye gutter is refilled with the
-        // row surface so it matches an unselected row.
-        const QRect rect = option.rect;
-        const int height = qMax(1, rect.height());
-        const bool selected = option.state & QStyle::State_Selected;
-        // The item surface matches the widget surface; the gutter and a selected
-        // row step off it so the row still reads. Never the palette blue.
-        const QColor rowSurface = Theme::contrastShade(option.palette.color(QPalette::Window), 1);
-        const bool quickMask=parent()->property("quickMaskActivePath").toString()==index.data(PathRole).toString()
-            && !index.data(PathRole).toString().isEmpty();
-        const QColor selectionSurface = quickMask?Theme::tokenColor(QStringLiteral("quick-mask-active"))
-            : Theme::contrastShade(option.palette.color(QPalette::Window), 3);
-        const QColor gutterSurface = selected
-            ? selectionSurface
-            : Theme::contrastShade(option.palette.color(QPalette::Window), 2);
-        painter->fillRect(rect, selected ? selectionSurface : rowSurface);
-        // The Effects bar and effect rows drag (#692), so they light up under
-        // the pointer; the gutter below repaints over the eye column.
-        const QString rowKind = index.data(KindRole).toString();
-        if (!selected && option.state.testFlag(QStyle::State_MouseOver)
-            && (rowKind == QLatin1String("layer-effects") || rowKind == QLatin1String("layer-effect"))) {
-            painter->fillRect(rect, Theme::contrastShade(option.palette.color(QPalette::Window), 2));
-        }
-        const QRect eye = eyeRect(rect, index);
-        // The visibility gutter never takes the selection highlight.
-        painter->fillRect(QRect(rect.left(), rect.top(), kEyeColumn, height), gutterSurface);
-        // A non-None color label fills the whole visibility column behind the
-        // eye glyph. Paint it before the bottom rule so the rule stays visible.
-        const QColor label = layerLabelColor(index.data(ColorRole).toInt());
-        if (label.isValid()) {
-            painter->fillRect(QRect(rect.left(), rect.top(), kEyeColumn, height), label);
-        }
-        // A 1 px bottom rule closes a block; an open list's rows continue it.
-        if (!continuesBlock(index, option.widget)) {
-            painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
-                              option.palette.color(QPalette::Base).darker(115));
-        }
-
-        painter->save();
-        const QPalette& palette = option.palette;
-        // Eye icon, anchored at the panel's left edge for every depth.
-        const QColor glyphTint = labelGlyphTint(label);
-        if (index.data(VisibleRole).toBool()) {
-            paintAsset(painter, eye, QStringLiteral("layers.eyeOn"), glyphTint);
-        } else {
-            painter->save();
-            painter->setOpacity(0.5);
-            paintAsset(painter, eye, QStringLiteral("layers.eyeOff"), glyphTint);
-            painter->restore();
-        }
-        // 1 px darker-grey separator at the gutter's right edge, between the
-        // eye and the row content. It runs through the layer + list block.
-        const QColor separator = palette.color(QPalette::Base).darker(115);
-        painter->fillRect(QRect(rect.left() + kEyeColumn - 1, rect.top(), 1, height), separator);
-
-        if (isSyntheticRow(index)) {
-            QString nameText;
-            const QRect nr = nameRect(rect, index, option.font, &nameText);
-            painter->setFont(nameFont(option.font, index));
-            painter->setPen(selected ? palette.color(QPalette::HighlightedText)
-                                     : palette.color(QPalette::Text));
-            painter->drawText(nr, Qt::AlignVCenter | Qt::AlignLeft, nameText);
-            painter->restore();
-            return;
-        }
-
-        // Content (disclosure, clipping glyph, thumbnail, name) starts after the
-        // gutter; the chevron slot is reserved only for expandable rows.
-        const int thumb = qMax(0, thumbnailSize_);
-        int x = contentLeft(rect, index);
-        QRect thumbBox;
-        if (index.data(ExpandableRole).toBool()) {
-            const auto* treeView = qobject_cast<const QTreeView*>(option.widget);
-            const bool expanded = treeView && treeView->isExpanded(index);
-            paintAsset(painter, chevronRect(rect, index),
-                       expanded ? QStringLiteral("layers.disclosureDown")
-                                : QStringLiteral("layers.disclosureRight"));
-        }
-        if (index.data(ClippingRole).toBool()) {
-            const int side = clipGlyphSide();
-            const QPixmap clip =
-                pictura::icon(QStringLiteral("layers.clipMask")).pixmap(side, side);
-            if (!clip.isNull()) {
-                painter->drawPixmap(
-                    QRect(x, rect.top() + (height - side) / 2, side, side), clip);
-                x += side + kClipGap;
-            }
-        }
-        if (thumb > 0) {
-            const QRect box = thumbSlot(rect, x);
-            const QRect shaped = thumbnailCard(box, index);
-            thumbBox = shaped;
-            if (index.data(KindRole).toString() == QLatin1String("group")) {
-                // The folder glyph is about three quarters of the row thumbnail,
-                // centred in its slot, so a folder reads close to a layer
-                // thumbnail in size.
-                const int gs = groupIconSide();
-                const QPixmap glyph =
-                    pictura::icon(QStringLiteral("layers.group")).pixmap(gs, gs);
-                if (!glyph.isNull()) {
-                    painter->drawPixmap(QRect(box.left() + (box.width() - gs) / 2,
-                                              box.top() + (box.height() - gs) / 2, gs, gs),
-                                        glyph);
-                }
-            } else if (index.data(KindRole).toString().startsWith(QLatin1String("smart-filter"))
-                       || index.data(KindRole).toString().startsWith(QLatin1String("layer-effect"))) {
-                // The Smart Filters and layer-effects group/rows show the fx
-                // badge instead of a checkerboard (they have no raster pixels).
-                const QPixmap glyph =
-                    pictura::icon(QStringLiteral("layers.fx")).pixmap(thumb, thumb);
-                if (!glyph.isNull()) {
-                    painter->drawPixmap(shaped, glyph);
-                }
-            } else if (index.data(KindRole).toString() == QLatin1String("type")) {
-                // CS6 shows a type layer as a T on white, not its pixels; the
-                // stroke is `layers.kindType`'s glyph, dark for the white card.
-                painter->fillRect(shaped, Qt::white);
-                const QRectF t = QRectF(shaped).adjusted(thumb / 4.0, thumb / 4.0, -thumb / 4.0,
-                                                        -thumb / 4.0);
-                painter->save();
-                painter->setRenderHint(QPainter::Antialiasing, true);
-                painter->setPen(QPen(QColor(0x20, 0x20, 0x20), qMax(1.5, thumb / 12.0)));
-                painter->drawLine(t.topLeft(), t.topRight());
-                // A warped layer's T stands on a bent baseline, as CS6 marks
-                // Warp Text.
-                const bool warped = index.data(LayerRowWarpedRole).toBool();
-                const double foot = warped ? t.top() + t.height() * 0.6 : t.bottom();
-                painter->drawLine(QPointF(t.center().x(), t.top()),
-                                  QPointF(t.center().x(), foot));
-                if (warped) {
-                    QPainterPath arc(t.bottomLeft());
-                    arc.quadTo(QPointF(t.center().x(), t.top() + t.height() * 0.55),
-                               t.bottomRight());
-                    painter->setBrush(Qt::NoBrush);
-                    painter->drawPath(arc);
-                }
-                painter->restore();
-            } else if (index.data(HasAdjustmentRole).toBool()
-                       && !index.data(AdjustmentKindRole).toString().isEmpty()
-                       && index.data(ThumbnailRole).value<QImage>().isNull()) {
-                // CS6 shows an adjustment layer as its type icon on a neutral
-                // card, not a checkerboard with no pixels under it. A fill row
-                // carries a content preview in ThumbnailRole, so it falls
-                // through to the checkerboard+image branch below.
-                painter->fillRect(shaped, palette.color(QPalette::Base));
-                const QString kind = index.data(AdjustmentKindRole).toString();
-                const QPixmap glyph =
-                    pictura::icon(QStringLiteral("adjustments.") + kind).pixmap(thumb, thumb);
-                if (!glyph.isNull()) {
-                    painter->drawPixmap(shaped, glyph);
-                }
-            } else {
-                painter->drawTiledPixmap(shaped, checkerTile());
-                const QImage image = index.data(ThumbnailRole).value<QImage>();
-                if (!image.isNull()) {
-                    painter->drawImage(shaped, image);
-                }
-            }
-            // 1 px black outline around a raster image thumbnail card. An
-            // icon-only row (a type card, an adjustment-kind icon, a
-            // content-less synthetic row, or a group's folder glyph) has no
-            // raster image to frame.
-            if (!iconOnlyRow(index)) {
-                painter->setPen(QPen(Qt::black, 1));
-                painter->setBrush(Qt::NoBrush);
-                painter->drawRect(shaped.adjusted(0, 0, -1, -1));
-            }
-            // A shape layer's vector badge sits on the thumbnail's bottom-right
-            // corner, as CS6 marks a shape layer.
-            if (index.data(LayerRowShapeRole).toBool()) {
-                paintKindBadge(painter, kindBadgeRect(rect, index),
-                               QStringLiteral("layers.kindShape"), palette.color(QPalette::Base));
-            }
-            // A smart-object layer shows the CS6 page badge at the same
-            // lower-right corner (embedded or placed).
-            if (index.data(SmartObjectRole).toBool()) {
-                paintKindBadge(painter, kindBadgeRect(rect, index),
-                               QStringLiteral("layers.kindSmartObject"),
-                               palette.color(QPalette::Base));
-            }
-            // A type layer whose font is not installed carries a warning
-            // triangle on the card's top-right corner, as CS6 flags it.
-            if (index.data(LayerRowMissingFontRole).toBool()) {
-                const double side = qMax(8, thumb / 2);
-                const QRectF corner(box.right() - side + 2, box.top() - 1, side, side);
-                QPainterPath triangle(QPointF(corner.center().x(), corner.top()));
-                triangle.lineTo(corner.bottomRight());
-                triangle.lineTo(corner.bottomLeft());
-                triangle.closeSubpath();
-                painter->save();
-                painter->setRenderHint(QPainter::Antialiasing, true);
-                painter->setPen(QPen(QColor(0x20, 0x20, 0x20), 1));
-                painter->setBrush(QColor(0xf5, 0xc5, 0x18));
-                painter->drawPath(triangle);
-                const double x = corner.center().x();
-                painter->setPen(QPen(QColor(0x20, 0x20, 0x20), qMax(1.0, side / 8.0)));
-                painter->drawLine(QPointF(x, corner.top() + side * 0.35),
-                                  QPointF(x, corner.top() + side * 0.65));
-                painter->drawPoint(QPointF(x, corner.top() + side * 0.8));
-                painter->restore();
-            }
-        }
-        // Thumbnails run left-to-right from the image thumb: [image][chain][mask]
-        // [chain][vector]. The chain glyph is always drawn (link-2 when the mask
-        // is linked to the layer, unlink-2 otherwise).
-        const QImage mask = index.data(MaskThumbnailRole).value<QImage>();
-        const QRect imageRect = thumbBox;
-        QRect maskRect;
-        QRect vectorRect;
-        if (thumb > 0 && !mask.isNull()) {
-            const int side = linkSide(thumb) + 2;
-            const QPixmap linkPix = linkPixmap(index.data(MaskLinkedRole).toBool(), side);
-            const QRect link = linkGlyphRect(rect, index);
-            if (!linkPix.isNull()) {
-                painter->drawPixmap(QRect(link.center().x() - side / 2,
-                                          link.center().y() - side / 2, side, side),
-                                    linkPix);
-            }
-            maskRect = maskThumbRect(rect, index);
-            // Both grids represent the document; fitting the rounded preview
-            // again can leave an uncovered edge in a taller row slot.
-            painter->drawImage(maskRect, mask);
-            painter->save();
-            painter->setBrush(Qt::NoBrush);
-            painter->setPen(QPen(Qt::black, 1));
-            painter->drawRect(maskRect.adjusted(0, 0, -1, -1));
-            painter->restore();
-            if (index.data(MaskDisabledRole).toBool()) {
-                paintDisabledCross(painter, maskRect, thumb);
-            }
-        }
-        const QImage vectorMask = index.data(VectorMaskThumbnailRole).value<QImage>();
-        if (thumb > 0 && !vectorMask.isNull()) {
-            const int side = linkSide(thumb) + 2;
-            const QPixmap linkPix = linkPixmap(index.data(VectorMaskLinkedRole).toBool(), side);
-            const QRect link = vectorLinkGlyphRect(rect, index);
-            if (!linkPix.isNull()) {
-                painter->drawPixmap(QRect(link.center().x() - side / 2,
-                                          link.center().y() - side / 2, side, side),
-                                    linkPix);
-            }
-            vectorRect = vectorMaskThumbRect(rect, index);
-            painter->drawImage(vectorRect, vectorMask);
-            if (index.data(VectorMaskDisabledRole).toBool()) {
-                paintDisabledCross(painter, vectorRect, thumb);
-            }
-        }
-
-        // Right-aligned badges: the (shrunken) lock badge at the far edge, then
-        // fx. A null icon is omitted.
-        int right = rect.right() - 3;
-        const QIcon fxIcon = pictura::icon(QStringLiteral("layers.fx"));
-        if (index.data(LockBadgeRole).toInt() != 0) {
-            const int lockSide = lockBadgeSide();
-            const QPixmap lockPix =
-                pictura::icon(QStringLiteral("layers.lockAll")).pixmap(lockSide, lockSide);
-            if (!lockPix.isNull()) {
-                painter->drawPixmap(
-                    QRect(right - lockSide, rect.top() + (height - lockSide) / 2, lockSide,
-                          lockSide),
-                    lockPix);
-                right -= lockSide + 3;
-            }
-        }
-        const QRect listToggle = listToggleRect(rect, index);
-        if (!listToggle.isEmpty()) {
-            paintListToggle(painter, listToggle, listOpen(index));
-            right -= kChevronWidth + 3;
-        }
-        const int badge = fxBadgeSide();
-        if (showsFx(index) && !fxIcon.isNull()) {
-            const QPixmap badgePix = fxIcon.pixmap(badge, badge);
-            if (!badgePix.isNull()) {
-                painter->drawPixmap(
-                    QRect(right - badge, rect.top() + (height - badge) / 2, badge, badge),
-                    badgePix);
-                right -= badge + 3;
-            }
-        }
-        // A link-set member shows the chain glyph left of the fx badge, as CS6
-        // marks a linked layer.
-        if (linkBadgeAdvance(index) != 0) {
-            const int linkSide = linkBadgeSide();
-            const QPixmap linkPix =
-                pictura::icon(QStringLiteral("layers.link2")).pixmap(linkSide, linkSide);
-            if (!linkPix.isNull()) {
-                painter->drawPixmap(
-                    QRect(right - linkSide, rect.top() + (height - linkSide) / 2, linkSide,
-                          linkSide),
-                    linkPix);
-                right -= linkSide + 3;
-            }
-        }
-        if (index.data(HasBlendIfRole).toBool()) {
-            const QRect badge = blendIfRect(rect, index);
-            const QColor color = selected ? palette.color(QPalette::HighlightedText)
-                                          : palette.color(QPalette::Text);
-            painter->drawPixmap(badge, pictura::icon(QStringLiteral("layers.blend-if"), color)
-                                           .pixmap(badge.size()));
-            right -= blendIfChipWidth() + 3;
-        }
-
-        // Name, after the thumbnail block, drawn at the rendered label width.
-        QString nameText;
-        const QRect name = nameRect(rect, index, option.font, &nameText);
-        painter->setFont(nameFont(option.font, index));
-        painter->setPen(selected ? palette.color(QPalette::HighlightedText)
-                                 : palette.color(QPalette::Text));
-        painter->drawText(name, Qt::AlignVCenter | Qt::AlignLeft, nameText);
-
-        // White 1 px corner brackets one pixel outside each selected mask or
-        // content thumbnail; never around a group's icon.
-        const int active = index.data(ActiveThumbRole).toInt();
-        const bool masked = (active & ActiveThumbMask) != 0 && !maskRect.isEmpty();
-        const bool vectored = (active & ActiveThumbVector) != 0 && !vectorRect.isEmpty();
-        if (thumb > 0 && singularActive(selected, option.widget, index)) {
-            if (masked) paintBrackets(painter, maskRect.adjusted(-1, -1, 1, 1));
-            if (vectored) paintBrackets(painter, vectorRect.adjusted(-1, -1, 1, 1));
-            if ((active & ActiveThumbContent) != 0
-                && index.data(KindRole).toString() != QLatin1String("group"))
-                paintBrackets(painter, imageRect.adjusted(-1, -1, 1, 1));
-        }
-        painter->restore();
-    }
+               const QModelIndex& index) const override;
 
 private:
     static bool singularActive(bool selected, const QWidget* widget, const QModelIndex& index)

@@ -7,6 +7,7 @@ class QToolButton;
 
 namespace pictura {
 
+class CommandRegistry;
 class PictureView;
 
 // Type > Character Styles / Window > Character Styles: the document's named
@@ -21,6 +22,7 @@ public:
     explicit CharacterStylesPanel(QWidget* parent = nullptr);
 
     void setView(PictureView* view);
+    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     void refresh();
 
     QListWidget* listForTest() const { return list_; }
@@ -35,6 +37,7 @@ private:
     void applyRow(int row);
 
     PictureView* view_ = nullptr;
+    CommandRegistry* registry_ = nullptr;
     QListWidget* list_ = nullptr;
     QToolButton* add_ = nullptr;
     QToolButton* remove_ = nullptr;

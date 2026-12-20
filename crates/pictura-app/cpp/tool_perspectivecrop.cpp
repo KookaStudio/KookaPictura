@@ -10,6 +10,8 @@
 #include "api/transform_bridge.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtCore/QStringList>
 #include <QtGui/QPolygonF>
 #include <QtWidgets/QApplication>
@@ -208,6 +210,15 @@ private:
                                        "corners do not form a usable quadrilateral."));
             return false;
         }
+        QJsonArray recordedCorners;
+        for (double value : corners) {
+            recordedCorners.append(value);
+        }
+        QJsonObject params;
+        params.insert(QStringLiteral("corners"), recordedCorners);
+        params.insert(QStringLiteral("outWidth"), outW_);
+        params.insert(QStringLiteral("outHeight"), outH_);
+        ctx.recordActionCommand(QStringLiteral("tool.perspectiveCrop"), params);
         quad_.clear();
         showQuad(ctx);
         notifyStateChanged(ctx);

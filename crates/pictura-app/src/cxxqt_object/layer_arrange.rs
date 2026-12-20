@@ -44,9 +44,13 @@ pub mod ffi {
         fn reverse_layers_run(view: Pin<&mut PictureView>, paths: &QStringList) -> bool;
 
         /// Composite the eye-visible layers into a NEW layer directly above
-        /// `path`, leaving the originals. One "Stamp Visible" state. Returns
+        /// `path`, leaving the originals. One `title` history state. Returns
         /// the new path, or empty on refusal.
-        fn stamp_visible_run(view: Pin<&mut PictureView>, path: &QString) -> QString;
+        fn stamp_visible_run(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            title: &QString,
+        ) -> QString;
 
         /// Composite the selected layers into a NEW layer directly above
         /// `active`, leaving the originals. One "Stamp Selected" state. Returns

@@ -4,6 +4,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPoint>
@@ -423,6 +424,8 @@ public:
     // The command table the row and flyout menus dispatch through.
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     CommandRegistry* commandRegistry() const { return registry_; }
+    void recordLayerAction(const char* id, const QJsonObject& params = {});
+    void createFillLayerAction(const char* commandId, const QString& kind);
 
     // Adjustments panel "Add Mask by Default" preference (session-persisted).
     bool addMaskByDefault() const { return addMaskByDefault_; }

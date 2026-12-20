@@ -18,6 +18,7 @@
 
 #include "api/paint_bridge.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QtMath>
 
@@ -199,6 +200,18 @@ public:
             } else if (v->active_layer_path().isEmpty()) {
                 ctx.refused(QObject::tr("Could not erase: select a single layer first."));
             }
+        } else {
+            QJsonObject params;
+            params.insert(QStringLiteral("x"), qFloor(imagePos.x()));
+            params.insert(QStringLiteral("y"), qFloor(imagePos.y()));
+            params.insert(QStringLiteral("tolerance"), o.tolerance);
+            params.insert(QStringLiteral("antialias"), o.antialias);
+            params.insert(QStringLiteral("contiguous"), o.contiguous);
+            params.insert(QStringLiteral("sampleAllLayers"), o.sampleAllLayers);
+            params.insert(QStringLiteral("opacity"), o.opacity);
+            params.insert(QStringLiteral("background"),
+                          static_cast<double>(ctx.background().rgba()));
+            ctx.recordActionCommand(QStringLiteral("tool.magicEraser"), params);
         }
         return true;
     }
