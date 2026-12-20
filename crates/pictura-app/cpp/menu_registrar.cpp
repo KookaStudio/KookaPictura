@@ -918,28 +918,18 @@ void MenuRegistrar::registerPanelCommands()
         return panels_ && panels_->toolsColumn() && panels_->toolsColumn()->isVisible();
     });
 
-    // Every other panel is a content widget hosted by the PanelColumn; the
-    // Window > Panels toggles drive and reflect the column's registry rather
-    // than a dock's visibility.
+    // PanelHost routes Window > Panels to the panel's workspace container.
     for (const PanelToggle& toggle : panelToggles()) {
         const QString command = QString::fromLatin1(toggle.command);
         const QString panel = QString::fromLatin1(toggle.panel);
         commands_->setHandler(command, [this, command, panel]() {
             QAction* action = commands_->action(command);
-            PanelColumn* owner = panels_ ? panels_->columnForPanel(panel) : nullptr;
-            if (!owner && panels_) {
-                owner = panels_->panelColumn();
-            }
-            if (owner && action) {
-                owner->showPanel(panel, action->isChecked());
+            if (panels_ && action) {
+                panels_->setPanelVisible(panel, action->isChecked());
             }
         });
         commands_->setCheckedProvider(command, [this, panel]() {
-            PanelColumn* owner = panels_ ? panels_->columnForPanel(panel) : nullptr;
-            if (!owner && panels_) {
-                owner = panels_->panelColumn();
-            }
-            return owner && owner->isPanelVisible(panel);
+            return panels_ && panels_->isPanelVisible(panel);
         });
     }
     // The catalogue keeps this row disabled; the generic toggle owns it now.

@@ -1,6 +1,7 @@
 #include "panel_host.h"
 #include "icons.h"
 
+#include "api/engine_bridge.h"
 #include "api/filters_bridge.h"
 #include "commands.h"
 #include "document_registry.h"
@@ -49,6 +50,8 @@
 #include <QtWidgets/QStyle>
 #include <QtCore/QTimer>
 
+#include <algorithm>
+
 namespace pictura {
 namespace {
 
@@ -87,13 +90,18 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
     centerSplitter_->setObjectName(QStringLiteral("centerSplitter"));
     centerSplitter_->setHandleWidth(0);
     centerSplitter_->setContentsMargins(kWorkspaceFrameWidth, 0, kWorkspaceFrameWidth, 0);
-    if (documents_ && documents_->documentArea()) {
-        centerSplitter_->addWidget(documents_->documentArea());
+    if (documents_ && documents_->documentArea() && edition_is_extended()) {
+        documentSplitter_ = new QSplitter(Qt::Vertical, centerSplitter_);
+        documentSplitter_->setObjectName(QStringLiteral("documentFooterSplitter"));
+        documentSplitter_->setChildrenCollapsible(false);
+        documentSplitter_->addWidget(documents_->documentArea());
+        documentSplitter_->setStretchFactor(0, 1);
+    }
+    if (QWidget* pane = documentPane()) {
+        centerSplitter_->addWidget(pane);
+        pane->setMinimumWidth(kWorkspaceMinWidth);
     }
     centerSplitter_->addWidget(panelColumn_);
-    if (documents_ && documents_->documentArea()) {
-        documents_->documentArea()->setMinimumWidth(kWorkspaceMinWidth);
-    }
     centerSplitter_->setStretchFactor(0, 1);
     centerSplitter_->setStretchFactor(1, 0);
     centerSplitter_->setChildrenCollapsible(false);
@@ -146,6 +154,14 @@ void PanelHost::buildFrameLines()
         line->setAttribute(Qt::WA_StyledBackground, true);
         line->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     }
+}
+
+QWidget* PanelHost::documentPane() const
+{
+    if (documentSplitter_) {
+        return documentSplitter_;
+    }
+    return documents_ ? documents_->documentArea() : nullptr;
 }
 
 QWidget* PanelHost::workspaceWidget() const
@@ -269,7 +285,10 @@ void PanelHost::wirePanelColumn(PanelColumn* column)
     if (!column) {
         return;
     }
-    connect(column, &PanelColumn::stateChanged, this, [this]() { requestSessionSave(); });
+    connect(column, &PanelColumn::stateChanged, this, [this]() {
+        updateFooterVisibility();
+        requestSessionSave();
+    });
     connect(column, &PanelColumn::interfaceOptionsRequested, this, [this]() {
         if (hooks_.interfaceOptionsRequested) {
             hooks_.interfaceOptionsRequested();
@@ -279,12 +298,12 @@ void PanelHost::wirePanelColumn(PanelColumn* column)
 
 void PanelHost::reapplyColumnStretch()
 {
-    if (!centerSplitter_ || !documents_ || !documents_->documentArea()) {
+    if (!centerSplitter_ || !documentPane()) {
         return;
     }
     for (int i = 0; i < centerSplitter_->count(); ++i) {
         centerSplitter_->setStretchFactor(
-            i, centerSplitter_->widget(i) == documents_->documentArea() ? 1 : 0);
+            i, centerSplitter_->widget(i) == documentPane() ? 1 : 0);
     }
     // The visible width drags come from the widget columns' own 4 px grips on
     // their workspace-facing edge; the splitter's handles are kept inert so a
@@ -307,9 +326,9 @@ void PanelHost::onCenterSplitterMoved(int, int)
     // A divider between two widget columns resizes only the outer column;
     // restore the workspace-side column and let the workspace absorb the change.
     if (!adjustingColumns_ && resizeAnchorColumn_ && resizeAnchorWidth_ > 0
-        && centerSplitter_ && documents_ && documents_->documentArea()) {
+        && centerSplitter_ && documentPane()) {
         const int ai = centerSplitter_->indexOf(resizeAnchorColumn_);
-        const int ti = centerSplitter_->indexOf(documents_->documentArea());
+        const int ti = centerSplitter_->indexOf(documentPane());
         if (ai >= 0 && ti >= 0 && ai != ti) {
             QList<int> sizes = centerSplitter_->sizes();
             if (ai < sizes.size() && ti < sizes.size()) {
@@ -330,7 +349,7 @@ void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
     resizeHandleIndex_ = -1;
     resizeAnchorColumn_ = nullptr;
     resizeAnchorWidth_ = -1;
-    if (!centerSplitter_ || !documents_ || !documents_->documentArea() || !column) {
+    if (!centerSplitter_ || !documentPane() || !column) {
         return;
     }
     const int k = centerSplitter_->indexOf(column);
@@ -353,7 +372,7 @@ void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
     auto* left = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex));
     auto* right = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex + 1));
     if (left && right) {
-        const int areaIndex = centerSplitter_->indexOf(documents_->documentArea());
+        const int areaIndex = centerSplitter_->indexOf(documentPane());
         PanelColumn* anchor = handleIndex < areaIndex ? right : left;
         resizeAnchorColumn_ = anchor;
         resizeAnchorWidth_ = anchor->width();
@@ -464,6 +483,9 @@ QList<PanelColumn*> PanelHost::panelColumns() const
 QList<PanelColumn*> PanelHost::allPanelColumns() const
 {
     QList<PanelColumn*> out = panelColumns();
+    if (footerColumn_) {
+        out.append(footerColumn_);
+    }
     const QList<PanelFloat*> overlays =
         shell_->findChildren<PanelFloat*>(Qt::FindDirectChildrenOnly);
     for (PanelFloat* overlay : overlays) {
@@ -482,10 +504,10 @@ int PanelHost::columnCount() const
 
 PanelSide PanelHost::sideOf(const PanelColumn* column) const
 {
-    if (!column || !centerSplitter_ || !documents_ || !documents_->documentArea()) {
+    if (!column || !centerSplitter_ || !documentPane()) {
         return PanelSide::Right;
     }
-    const int areaIndex = centerSplitter_->indexOf(documents_->documentArea());
+    const int areaIndex = centerSplitter_->indexOf(documentPane());
     const int index = centerSplitter_->indexOf(const_cast<PanelColumn*>(column));
     if (index < 0 || areaIndex < 0) {
         return PanelSide::Right;
@@ -540,9 +562,14 @@ void PanelHost::removeColumnIfEmpty(PanelColumn* column)
     }
     // The primary column keeps its identity but hides when empty; a hidden
     // splitter child takes no space and `PanelColumn::showPanel` re-shows it.
-    if (column == panelColumn_) {
+    if (column == panelColumn_ || column == footerColumn_
+        || (measurementLogPanel_ && column->groupForPanel(measurementLogPanel_->objectName()))) {
         column->closeFlyout();
-        column->hide();
+        if (column == footerColumn_) {
+            updateFooterVisibility();
+        } else {
+            column->hide();
+        }
         refreshSharedFloor();
         requestSessionSave();
         return;
@@ -791,19 +818,43 @@ void PanelHost::setPanelsHidden(bool hidden)
 
 void PanelHost::setPanelColumnsVisible(bool visible)
 {
+    panelChromeVisible_ = visible;
     for (PanelColumn* column : panelColumns()) {
         column->setVisible(visible);
     }
+    updateFooterVisibility();
 }
 
 void PanelHost::togglePanel(const QString& objectName)
+{
+    setPanelVisible(objectName, !isPanelVisible(objectName));
+}
+
+bool PanelHost::isPanelVisible(const QString& objectName) const
+{
+    const PanelColumn* owner = columnForPanel(objectName);
+    if (!owner) {
+        owner = panelColumn_;
+    }
+    return owner && owner->isPanelVisible(objectName);
+}
+
+void PanelHost::setPanelVisible(const QString& objectName, bool visible)
 {
     PanelColumn* owner = columnForPanel(objectName);
     if (!owner) {
         owner = panelColumn_;
     }
     if (owner) {
-        owner->showPanel(objectName, !owner->isPanelVisible(objectName));
+        const bool openingFooter = visible && owner == footerColumn_ && owner->isHidden();
+        owner->showPanel(objectName, visible);
+        if (openingFooter && !owner->isHidden()) {
+            resizeMeasurementLogFooter();
+        }
+        if (visible && panelChromeVisible_ && measurementLogPanel_
+            && objectName == measurementLogPanel_->objectName()) {
+            owner->revealPanelContent(objectName);
+        }
     }
 }
 
@@ -812,6 +863,52 @@ void PanelHost::togglePanelPresentation(const QString& objectName)
     if (PanelColumn* owner = columnForPanel(objectName)) {
         owner->togglePanelPresentation(objectName);
     }
+}
+
+void PanelHost::updateFooterVisibility()
+{
+    if (!footerColumn_ || restoringPanelSession_) {
+        return;
+    }
+    const auto groups = footerColumn_->groups();
+    const bool populated = std::any_of(groups.cbegin(), groups.cend(), [](const PanelGroup* group) {
+        return group && !group->visibleTitles().isEmpty();
+    });
+    if (commands_ && measurementLogPanel_) {
+        commands_->applyState(commands_->action(command_ids::WindowPanelsMeasurementLog));
+    }
+    const bool show = populated && panelChromeVisible_;
+    if (show == !footerColumn_->isHidden()) {
+        return;
+    }
+    if (!show && footerColumn_->height() > 0) {
+        measurementLogHeight_ = footerColumn_->height();
+    }
+    footerColumn_->setVisible(show);
+    if (show) {
+        resizeMeasurementLogFooter();
+    }
+}
+
+void PanelHost::resizeMeasurementLogFooter()
+{
+    const int available = documentSplitter_->height() - documentSplitter_->handleWidth();
+    documentSplitter_->setSizes({qMax(1, available - measurementLogHeight_), measurementLogHeight_});
+}
+
+QRect PanelHost::footerDropRect() const
+{
+    if (!footerColumn_ || !footerColumn_->isHidden() || !panelChromeVisible_) {
+        return {};
+    }
+    constexpr int dropHeight = 24;
+    const QPoint bottom = documentSplitter_->mapToGlobal(QPoint(0, documentSplitter_->height()));
+    return QRect(bottom - QPoint(0, dropHeight), QSize(documentSplitter_->width(), dropHeight));
+}
+
+PanelColumn* PanelHost::emptyFooterAt(const QPoint& globalPos) const
+{
+    return footerDropRect().contains(globalPos) ? footerColumn_ : nullptr;
 }
 
 void PanelHost::schedulePanelRefresh()

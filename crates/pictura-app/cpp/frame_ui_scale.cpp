@@ -78,7 +78,7 @@ void PicturaMainWindow::applyUiScaleToChrome(int oldPercent, int newPercent)
         if (!column) {
             continue;
         }
-        if (column == panels_->toolsColumn()) {
+        if (column == panels_->toolsColumn() || column->isFooter()) {
             column->applyUiScale();
             continue;
         }

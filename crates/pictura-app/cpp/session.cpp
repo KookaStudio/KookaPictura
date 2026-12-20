@@ -248,6 +248,9 @@ SessionState loadSession()
     state.autoShowHidden = obj.value(QStringLiteral("autoShowHidden")).toBool(false);
     state.panelGroups = obj.value(QStringLiteral("panelGroups")).toArray();
     state.panelColumns = obj.value(QStringLiteral("panelColumns")).toArray();
+    state.measurementLogOpen = obj.value(QStringLiteral("measurementLogOpen")).toBool();
+    state.measurementLogAutoDisplay = obj.value(QStringLiteral("measurementLogAutoDisplay")).toBool(true);
+    state.measurementLogHeight = obj.value(QStringLiteral("measurementLogHeight")).toInt();
     // v5 (or older) stores have no per-column layout: synthesise one right-hand
     // column from the legacy flat per-group state so they open unchanged. A
     // store with no legacy groups is a fresh/default store, not a one-column
@@ -389,6 +392,9 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("autoShowHidden"), state.autoShowHidden);
     obj.insert(QStringLiteral("panelGroups"), state.panelGroups);
     obj.insert(QStringLiteral("panelColumns"), state.panelColumns);
+    obj.insert(QStringLiteral("measurementLogOpen"), state.measurementLogOpen);
+    obj.insert(QStringLiteral("measurementLogAutoDisplay"), state.measurementLogAutoDisplay);
+    obj.insert(QStringLiteral("measurementLogHeight"), state.measurementLogHeight);
     obj.insert(QStringLiteral("layout"), QString::fromLatin1(state.layout.toBase64()));
     obj.insert(QStringLiteral("layoutRevision"), state.layoutRevision);
     obj.insert(QStringLiteral("windowGeometry"),

@@ -484,6 +484,18 @@
       "glyph": "app-link-github",
       "asset": "icons/link.github.svg"
     },
+    "measurementLog.deselectAll": {
+      "glyph": "measurenone",
+      "asset": "icons/measurementLog.deselectAll.svg"
+    },
+    "measurementLog.export": {
+      "glyph": "measureexport",
+      "asset": "icons/measurementLog.export.svg"
+    },
+    "measurementLog.selectAll": {
+      "glyph": "measureall",
+      "asset": "icons/measurementLog.selectAll.svg"
+    },
     "options.airbrush": {
       "glyph": "airbrushmode",
       "asset": "icons/options.airbrush.svg"

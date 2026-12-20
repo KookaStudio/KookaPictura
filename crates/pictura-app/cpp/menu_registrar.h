@@ -152,6 +152,8 @@ private:
     void wireMeasurementScale();
     void wireMeasurementLog();
     void buildMeasurementLogMenu();
+    void populateMeasurementLogPanelMenu(QMenu* menu);
+    void reloadMeasurementDataPointPresets();
     void buildMeasurementScaleMenu();
     void reloadMeasurementScalePresets();
     void openMeasurementScaleDialog();
@@ -204,6 +206,7 @@ private:
     QPointer<QMenu> documentMenu_;
     QPointer<QMenu> windowMenu_;
     QPointer<QMenu> measurementScaleMenu_;
+    QPointer<QMenu> measurementDataPointsMenu_;
     QPointer<QDialog> measurementScaleDialog_;
     QPointer<ColorRangeDialog> colorRangeDialog_;
     QPointer<ReplaceColorDialog> replaceColorDialog_;

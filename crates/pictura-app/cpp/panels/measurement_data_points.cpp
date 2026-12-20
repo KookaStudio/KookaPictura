@@ -89,6 +89,10 @@ MeasurementPointSettings MeasurementPointSettings::load()
             settings.presets.insert(it.key(), mask);
         }
     }
+    const QString name = data.value(QStringLiteral("presetName")).toString();
+    if (settings.presets.value(name, kAllMeasurementPoints + 1) == settings.enabled) {
+        settings.presetName = name;
+    }
     return settings;
 }
 
@@ -103,7 +107,8 @@ bool MeasurementPointSettings::save() const
         savedPresets.insert(it.key(), int(it.value()));
     }
     const QJsonObject data{{QStringLiteral("enabled"), int(enabled)},
-                           {QStringLiteral("presets"), savedPresets}};
+                           {QStringLiteral("presets"), savedPresets},
+                           {QStringLiteral("presetName"), presetName}};
     const QByteArray bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
     QSaveFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
@@ -176,7 +181,7 @@ bool MeasurementPointSettings::edit(QWidget* parent)
         presets->setCurrentIndex(qMax(0, presets->findData(name)));
         updateButtons();
     };
-    reload({});
+    reload(draft.presetName);
     checkPoints(draft.enabled);
     QObject::connect(presets, &QComboBox::currentIndexChanged, &dialog, [&](int index) {
         if (index > 0) {
@@ -208,6 +213,9 @@ bool MeasurementPointSettings::edit(QWidget* parent)
         return false;
     }
     draft.enabled = checkedPoints();
+    const QString name = presets->currentData().toString();
+    draft.presetName = draft.presets.value(name, kAllMeasurementPoints + 1) == draft.enabled
+        ? name : QString();
     *this = std::move(draft);
     return true;
 }

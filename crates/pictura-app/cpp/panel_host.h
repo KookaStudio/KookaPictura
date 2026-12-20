@@ -159,6 +159,8 @@ public:
     PathsPanel* pathsPanel() const { return pathsPanel_; }
     LayerCompsPanel* layerCompsPanel() const { return layerCompsPanel_; }
     MeasurementLogPanel* measurementLogPanel() const { return measurementLogPanel_; }
+    PanelColumn* emptyFooterAt(const QPoint& globalPos) const;
+    QRect footerDropRect() const;
     ActionsPanel* actionsPanel() const { return actionsPanel_; }
     BrushPanel* brushPanel() const { return brushPanel_; }
     CloneSourcePanel* cloneSourcePanel() const { return cloneSourcePanel_; }
@@ -253,6 +255,8 @@ public:
     void setPanelColumnsVisible(bool visible);
     void togglePanel(const QString& objectName);
     void togglePanelPresentation(const QString& objectName);
+    bool isPanelVisible(const QString& objectName) const;
+    void setPanelVisible(const QString& objectName, bool visible);
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void handleShellResize();
@@ -278,6 +282,11 @@ Q_SIGNALS:
 private:
     void requestSessionSave();
     void buildFrameLines();
+    QWidget* documentPane() const;
+    void buildMeasurementLogFooter();
+    void updateFooterVisibility();
+    void resizeMeasurementLogFooter();
+    void restoreMeasurementLogFooter(const SessionState& state);
     void wireStaticPanels();
     void wireActionsPanel(const SessionState& state);
     int workspaceIndexOf(const QString& name) const;
@@ -292,6 +301,10 @@ private:
     Hooks hooks_;
 
     QSplitter* centerSplitter_ = nullptr;
+    QSplitter* documentSplitter_ = nullptr;
+    PanelColumn* footerColumn_ = nullptr;
+    int measurementLogHeight_ = 160;
+    bool panelChromeVisible_ = true;
     QWidget* workspaceFrameLeft_ = nullptr;
     QWidget* workspaceFrameRight_ = nullptr;
     PanelColumn* panelColumn_ = nullptr;

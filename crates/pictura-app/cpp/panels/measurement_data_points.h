@@ -16,6 +16,7 @@ QString measurementColumnName(int column);
 struct MeasurementPointSettings {
     uint32_t enabled = kAllMeasurementPoints;
     QMap<QString, uint32_t> presets;
+    QString presetName;
 
     static MeasurementPointSettings load();
     bool save() const;

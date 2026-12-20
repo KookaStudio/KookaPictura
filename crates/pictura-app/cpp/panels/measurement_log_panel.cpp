@@ -3,6 +3,7 @@
 #include "api/paint_bridge.h"
 #include "busy_job.h"
 #include "dialogs.h"
+#include "icons.h"
 
 #include <QtCore/QAbstractTableModel>
 #include <QtCore/QDateTime>
@@ -153,22 +154,34 @@ MeasurementLogPanel::MeasurementLogPanel(QWidget* parent)
     : QWidget(parent), points_(MeasurementPointSettings::load()),
       model_(new MeasurementLogModel(this)), sort_(new NumericMeasurementSort(this)),
       table_(new QTableView(this)), record_(new QToolButton(this)),
-      remove_(new QToolButton(this)), export_(new QToolButton(this))
+      selectAll_(new QAction(icon(QStringLiteral("measurementLog.selectAll")), tr("Select All"), this)),
+      deselectAll_(new QAction(icon(QStringLiteral("measurementLog.deselectAll")), tr("Deselect All"), this)),
+      export_(new QAction(icon(QStringLiteral("measurementLog.export")), tr("Export Selected…"), this)),
+      remove_(new QAction(icon(QStringLiteral("layers.delete")), tr("Delete Selected"), this)),
+      autoDisplay_(new QAction(tr("Auto Display Panel"), this))
 {
     setObjectName(QStringLiteral("measurementLogPanel"));
     record_->setObjectName(QStringLiteral("recordMeasurements"));
     record_->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    remove_->setObjectName(QStringLiteral("deleteMeasurements"));
-    remove_->setText(tr("Delete"));
-    export_->setObjectName(QStringLiteral("exportMeasurements"));
-    export_->setText(tr("Export…"));
+    autoDisplay_->setCheckable(true);
+    autoDisplay_->setChecked(true);
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     auto* toolbar = new QHBoxLayout;
     toolbar->addWidget(record_);
-    toolbar->addWidget(remove_);
-    toolbar->addWidget(export_);
     toolbar->addStretch();
+    const auto addButton = [this, toolbar](QAction* action, const char* name) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(QString::fromLatin1(name));
+        button->setAutoRaise(true);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setDefaultAction(action);
+        toolbar->addWidget(button);
+    };
+    addButton(selectAll_, "selectAllMeasurements");
+    addButton(deselectAll_, "deselectAllMeasurements");
+    addButton(export_, "exportMeasurements");
+    addButton(remove_, "deleteMeasurements");
     layout->addLayout(toolbar);
     layout->addWidget(table_);
 
@@ -192,8 +205,11 @@ MeasurementLogPanel::MeasurementLogPanel(QWidget* parent)
             &MeasurementLogPanel::showTableMenu);
     connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             &MeasurementLogPanel::updateActions);
-    connect(remove_, &QToolButton::clicked, this, &MeasurementLogPanel::deleteSelection);
-    connect(export_, &QToolButton::clicked, this, &MeasurementLogPanel::exportSelection);
+    connect(selectAll_, &QAction::triggered, table_, &QTableView::selectAll);
+    connect(deselectAll_, &QAction::triggered, this, &MeasurementLogPanel::deselectAll);
+    connect(remove_, &QAction::triggered, this, &MeasurementLogPanel::deleteSelection);
+    connect(export_, &QAction::triggered, this, &MeasurementLogPanel::exportSelection);
+    connect(autoDisplay_, &QAction::triggered, this, &MeasurementLogPanel::autoDisplayChanged);
     updateActions();
 }
 
@@ -202,12 +218,13 @@ void MeasurementLogPanel::setRecordAction(QAction* action)
     record_->setDefaultAction(action);
 }
 
-void MeasurementLogPanel::record(const PictureView& view, uint8_t source, const QString& document)
+bool MeasurementLogPanel::record(const PictureView& view, uint8_t source, const QString& document)
 {
     if (!measurement_log_ready(view, source)) {
-        return;
+        return false;
     }
-    switch (model_->record(view, source, points_.enabled, document)) {
+    const int recorded = model_->record(view, source, points_.enabled, document);
+    switch (recorded) {
     case -1: {
         QMessageBox message(QMessageBox::Information, tr("Record Measurements"),
                             tr("Choose at least one data point for the active measurement tool."),
@@ -232,6 +249,7 @@ void MeasurementLogPanel::record(const PictureView& view, uint8_t source, const 
         break;
     }
     updateActions();
+    return recorded > 0;
 }
 
 void MeasurementLogPanel::editDataPoints()
@@ -246,28 +264,34 @@ void MeasurementLogPanel::applyPreset(const QString& name)
     const auto preset = points_.presets.constFind(name);
     if (preset != points_.presets.constEnd()) {
         points_.enabled = preset.value();
+        points_.presetName = name;
         if (!points_.save()) {
             QMessageBox::warning(this, tr("Select Data Points"), tr("Could not save the data-point settings."));
         }
     }
 }
 
-void MeasurementLogPanel::updatePanelMenu(QMenu* menu)
+void MeasurementLogPanel::insertPanelActions(QMenu* menu, QAction* before)
 {
-    menu->addAction(tr("Select All"), table_, &QTableView::selectAll)->setEnabled(sort_->rowCount() > 0);
-    menu->addAction(tr("Select None"), this, [this] {
-        table_->clearSelection();
-        clearColumnSelection();
-    })->setEnabled(table_->selectionModel()->hasSelection() || !selectedColumns_.isEmpty());
-    menu->addSeparator();
-    menu->addAction(tr("Delete"), this, &MeasurementLogPanel::deleteSelection)->setEnabled(remove_->isEnabled());
-    menu->addAction(tr("Export…"), this, &MeasurementLogPanel::exportSelection)->setEnabled(export_->isEnabled());
+    menu->insertActions(before, {selectAll_, deselectAll_, export_, remove_});
+    menu->insertSeparator(before);
+    menu->insertAction(before, autoDisplay_);
+}
+
+bool MeasurementLogPanel::autoDisplay() const
+{
+    return autoDisplay_->isChecked();
+}
+
+void MeasurementLogPanel::setAutoDisplay(bool enabled)
+{
+    autoDisplay_->setChecked(enabled);
 }
 
 void MeasurementLogPanel::showTableMenu(const QPoint& pos)
 {
     QMenu menu(this);
-    updatePanelMenu(&menu);
+    menu.addActions({selectAll_, deselectAll_, export_, remove_});
     menu.exec(table_->viewport()->mapToGlobal(pos));
 }
 
@@ -350,6 +374,12 @@ void MeasurementLogPanel::clearColumnSelection()
     updateActions();
 }
 
+void MeasurementLogPanel::deselectAll()
+{
+    table_->clearSelection();
+    clearColumnSelection();
+}
+
 QList<uint32_t> MeasurementLogPanel::selectedRows() const
 {
     // selectedIndexes also works when column zero is hidden by the user.
@@ -385,7 +415,9 @@ QList<uint8_t> MeasurementLogPanel::exportColumns() const
 void MeasurementLogPanel::updateActions()
 {
     const bool rows = table_->selectionModel()->hasSelection();
-    remove_->setEnabled(rows || !selectedColumns_.isEmpty());
+    selectAll_->setEnabled(sort_->rowCount() > 0);
+    deselectAll_->setEnabled(rows || !selectedColumns_.isEmpty());
+    remove_->setEnabled(deselectAll_->isEnabled());
     export_->setEnabled(rows && !exportColumns().isEmpty());
 }
 
