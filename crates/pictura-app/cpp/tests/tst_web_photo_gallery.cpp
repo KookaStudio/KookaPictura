@@ -1,3 +1,4 @@
+#include "api/view_bridge.h"
 #include "commands.h"
 #include "frame.h"
 #include "qt_test_support.h"
