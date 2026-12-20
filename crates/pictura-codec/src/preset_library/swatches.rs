@@ -1,8 +1,23 @@
 use super::native::{float, read_role, write_floats};
 use super::{
     count, error, expect, finish, push_len, utf16, Color, Diagnostic, Format, Import, Kind,
-    Library, Payload, Preset, Reader, Swatch, SwatchRole, MAX_LIBRARY_BYTES, MAX_NAME_UNITS,
+    Library, Payload, Preset, Reader, Swatch, SwatchRole, MAX_ENTRIES, MAX_LIBRARY_BYTES,
+    MAX_NAME_UNITS,
 };
+
+const ASE_SWATCH: u16 = 0x0001;
+const ASE_GROUP_START: u16 = 0xc001;
+const ASE_GROUP_END: u16 = 0xc002;
+const MAX_ASE_GROUP_DEPTH: usize = 64;
+
+/// The group boundaries and swatch order of an ASE library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AseLayoutItem {
+    Begin(String),
+    /// Index in the accompanying library's entries.
+    Swatch(usize),
+    End,
+}
 
 pub(super) fn decode_aco(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> {
     let version = reader.u16()?;
@@ -74,27 +89,61 @@ pub(super) fn decode_ase(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
     let length = reader.u32()?;
     let length = count(reader, length, 6)?;
     let mut result = Import::new(Kind::Swatches);
+    let mut depth = 0;
     for _ in 0..length {
         let offset = reader.pos;
         let kind = reader.u16()?;
         let size = reader.u32()? as usize;
+        let payload = reader.pos;
         let mut block = Reader::new(reader.take(size)?);
         match kind {
-            1 => match read_ase_swatch(&mut block) {
-                Ok(swatch) => result.library.entries.push(swatch),
+            ASE_SWATCH => match read_ase_swatch(&mut block) {
+                Ok(swatch) => {
+                    result
+                        .ase_layout
+                        .push(AseLayoutItem::Swatch(result.library.entries.len()));
+                    result.library.entries.push(swatch);
+                }
                 Err(mut diagnostic) => {
-                    diagnostic.offset += offset + 6;
+                    diagnostic.offset += payload;
                     result.diagnostics.push(diagnostic);
                 }
             },
-            0xc001 | 0xc002 => {}
+            ASE_GROUP_START => {
+                if depth == MAX_ASE_GROUP_DEPTH {
+                    return Err(error(offset, "ASE group nesting exceeds the limit"));
+                }
+                let name = read_ase_group(&mut block).map_err(|mut diagnostic| {
+                    diagnostic.offset += payload;
+                    diagnostic
+                })?;
+                depth += 1;
+                result.ase_layout.push(AseLayoutItem::Begin(name));
+            }
+            ASE_GROUP_END => {
+                if size != 0 || depth == 0 {
+                    return Err(error(offset, "invalid ASE group end"));
+                }
+                depth -= 1;
+                result.ase_layout.push(AseLayoutItem::End);
+            }
             _ => result
                 .diagnostics
                 .push(error(offset, format!("unsupported ASE block {kind:#06x}"))),
         }
     }
     finish(reader)?;
+    if depth != 0 {
+        return Err(error(reader.pos, "unterminated ASE group"));
+    }
     Ok(result)
+}
+
+fn read_ase_group(block: &mut Reader<'_>) -> Result<String, Diagnostic> {
+    let units = usize::from(block.u16()?);
+    let name = utf16(block, units)?;
+    finish(block)?;
+    Ok(name)
 }
 
 fn read_ase_swatch(block: &mut Reader<'_>) -> Result<Preset, Diagnostic> {
@@ -180,22 +229,84 @@ pub fn encode_swatches(format: Format, library: &Library) -> Result<Vec<u8>, Dia
     let mut buffer = b"ASEF\0\x01\0\0".to_vec();
     push_len(&mut buffer, library.entries.len())?;
     for entry in &library.entries {
-        let data = representable(entry, buffer.len())?;
-        let mut block = Vec::new();
-        write_name(&mut block, &entry.name, true)?;
-        match data.color {
-            Color::Rgb(values) => write_ase_color(&mut block, b"RGB ", &values)?,
-            Color::Cmyk(values) => write_ase_color(&mut block, b"CMYK", &values)?,
-            Color::Lab([l, a, b]) => write_ase_color(&mut block, b"LAB ", &[l / 100.0, a, b])?,
-            Color::Gray(value) => write_ase_color(&mut block, b"Gray", &[value])?,
-        }
-        block.extend_from_slice(&(data.role as u16).to_be_bytes());
-        buffer.extend_from_slice(&1u16.to_be_bytes());
-        push_len(&mut buffer, block.len())?;
-        buffer.extend(block);
-        bound_export(&buffer)?;
+        write_ase_swatch(&mut buffer, entry)?;
     }
     Ok(buffer)
+}
+
+/// Encode every entry exactly once, in the order and groups specified by `layout`.
+pub fn encode_grouped_ase(
+    library: &Library,
+    layout: &[AseLayoutItem],
+) -> Result<Vec<u8>, Diagnostic> {
+    if library.kind != Kind::Swatches {
+        return Err(error(0, "expected an ASE swatch export"));
+    }
+    if layout.len() > MAX_ENTRIES || library.entries.len() > layout.len() {
+        return Err(error(0, "invalid ASE layout record count"));
+    }
+    let mut buffer = b"ASEF\0\x01\0\0".to_vec();
+    push_len(&mut buffer, layout.len())?;
+    let mut depth = 0;
+    let mut rows_seen = vec![false; library.entries.len()];
+    for item in layout {
+        match item {
+            AseLayoutItem::Begin(name) => {
+                if depth == MAX_ASE_GROUP_DEPTH {
+                    return Err(error(buffer.len(), "ASE group nesting exceeds the limit"));
+                }
+                let mut block = Vec::new();
+                write_name(&mut block, name, true)?;
+                write_ase_block(&mut buffer, ASE_GROUP_START, &block)?;
+                depth += 1;
+            }
+            AseLayoutItem::Swatch(index) => {
+                let Some(seen) = rows_seen.get_mut(*index) else {
+                    return Err(error(buffer.len(), "invalid ASE swatch index"));
+                };
+                if *seen {
+                    return Err(error(buffer.len(), "repeated ASE swatch index"));
+                }
+                *seen = true;
+                write_ase_swatch(&mut buffer, &library.entries[*index])?;
+            }
+            AseLayoutItem::End => {
+                if depth == 0 {
+                    return Err(error(buffer.len(), "invalid ASE group end"));
+                }
+                write_ase_block(&mut buffer, ASE_GROUP_END, &[])?;
+                depth -= 1;
+            }
+        }
+    }
+    if depth != 0 {
+        return Err(error(buffer.len(), "unterminated ASE group"));
+    }
+    if rows_seen.contains(&false) {
+        return Err(error(buffer.len(), "missing ASE swatch index"));
+    }
+    Ok(buffer)
+}
+
+fn write_ase_swatch(buffer: &mut Vec<u8>, entry: &Preset) -> Result<(), Diagnostic> {
+    let data = representable(entry, buffer.len())?;
+    let mut block = Vec::new();
+    write_name(&mut block, &entry.name, true)?;
+    match data.color {
+        Color::Rgb(values) => write_ase_color(&mut block, b"RGB ", &values)?,
+        Color::Cmyk(values) => write_ase_color(&mut block, b"CMYK", &values)?,
+        Color::Lab([l, a, b]) => write_ase_color(&mut block, b"LAB ", &[l / 100.0, a, b])?,
+        Color::Gray(value) => write_ase_color(&mut block, b"Gray", &[value])?,
+    }
+    block.extend_from_slice(&(data.role as u16).to_be_bytes());
+    write_ase_block(buffer, ASE_SWATCH, &block)
+}
+
+fn write_ase_block(buffer: &mut Vec<u8>, kind: u16, block: &[u8]) -> Result<(), Diagnostic> {
+    buffer.extend_from_slice(&kind.to_be_bytes());
+    push_len(buffer, block.len())?;
+    buffer.extend_from_slice(block);
+    bound_export(buffer)
 }
 
 fn bound_export(buffer: &[u8]) -> Result<(), Diagnostic> {

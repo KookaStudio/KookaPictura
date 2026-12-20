@@ -1,15 +1,32 @@
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
-    decode, encode_asl, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library,
-    Payload, Preset, Swatch, SwatchRole,
+    decode, encode_asl, encode_grouped_ase, encode_native, encode_pat, encode_swatches,
+    AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Swatch, SwatchRole,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub(super) struct ReadPresetSet {
     library: Option<Library>,
     error: String,
     warnings: String,
+    ase_layout: Vec<AseLayoutItem>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum AseLayoutRecord<'a> {
+    Begin {
+        #[serde(borrow)]
+        begin: std::borrow::Cow<'a, str>,
+    },
+    Row {
+        row: usize,
+    },
+    End {
+        end: bool,
+    },
 }
 
 fn kind(code: i32) -> Option<Kind> {
@@ -26,6 +43,7 @@ pub(super) fn preset_read_set(code: i32, extension: &QString, bytes: &[u8]) -> B
     Box::new(match result {
         Ok(result) => ReadPresetSet {
             library: Some(result.library),
+            ase_layout: result.ase_layout,
             warnings: result
                 .diagnostics
                 .iter()
@@ -36,6 +54,7 @@ pub(super) fn preset_read_set(code: i32, extension: &QString, bytes: &[u8]) -> B
         },
         Err(error) => ReadPresetSet {
             library: None,
+            ase_layout: Vec::new(),
             error,
             warnings: String::new(),
         },
@@ -52,6 +71,22 @@ pub(super) fn preset_set_size(set: &ReadPresetSet) -> i32 {
     set.library
         .as_ref()
         .map_or(0, |set| set.entries.len() as i32)
+}
+
+pub(super) fn preset_set_ase_layout(set: &ReadPresetSet) -> QString {
+    let records = set
+        .ase_layout
+        .iter()
+        .map(|item| match item {
+            AseLayoutItem::Begin(name) => AseLayoutRecord::Begin {
+                begin: name.as_str().into(),
+            },
+            AseLayoutItem::Swatch(row) => AseLayoutRecord::Row { row: *row },
+            AseLayoutItem::End => AseLayoutRecord::End { end: true },
+        })
+        .collect::<Vec<_>>();
+    let layout = serde_json::to_string(&records).expect("ASE layout records are serializable");
+    QString::from(layout.as_str())
 }
 
 fn row(set: &ReadPresetSet, index: i32) -> Option<&Preset> {
@@ -246,39 +281,14 @@ pub(super) fn preset_row_bytes(set: &ReadPresetSet, index: i32) -> Vec<u8> {
 pub(super) fn preset_encode_set(
     code: i32,
     extension: &QString,
-    mut rows: &[u8],
+    rows: &[u8],
     output: &mut Vec<u8>,
 ) -> QString {
     let result = (|| {
         let kind = kind(code).ok_or_else(|| "Unknown preset type".to_string())?;
         let format = Format::from_extension(&extension.to_string())
             .ok_or_else(|| "Unknown preset extension".to_string())?;
-        let mut entries = Vec::new();
-        if rows.len() > 128 * 1024 * 1024 {
-            return Err("Preset set exceeds the byte limit".to_string());
-        }
-        while !rows.is_empty() {
-            let name = std::str::from_utf8(take(&mut rows)?).map_err(|e| e.to_string())?;
-            let bytes = take(&mut rows)?;
-            let result = decode(kind, Format::Native, bytes).map_err(|e| e.to_string())?;
-            let mut decoded = result.library.entries.into_iter();
-            let Some(mut entry) = decoded.next() else {
-                return Err("Missing preset row".to_string());
-            };
-            if decoded.next().is_some() {
-                return Err("Multiple records in preset row".to_string());
-            }
-            entry.name = name.to_owned();
-            if format == Format::Pat {
-                if let Payload::BuiltIn(index) = &entry.payload {
-                    let pattern = pictura_render::builtin_pattern(*index as usize)
-                        .ok_or_else(|| format!("Cannot resolve built-in pattern {}", entry.name))?;
-                    entry.payload = Payload::Pattern(pattern);
-                }
-            }
-            entries.push(entry);
-        }
-        let library = Library { kind, entries };
+        let library = decode_export_rows(kind, format, rows)?;
         let encoded = match format {
             Format::Native => encode_native(&library),
             Format::Aco | Format::Ase => encode_swatches(format, &library),
@@ -288,6 +298,66 @@ pub(super) fn preset_encode_set(
         };
         encoded.map_err(|e| e.to_string())
     })();
+    write_export_result(result, output)
+}
+
+pub(super) fn preset_encode_grouped_swatches(
+    rows: &[u8],
+    layout: &QString,
+    output: &mut Vec<u8>,
+) -> QString {
+    let result = (|| {
+        let layout = layout.to_string();
+        if layout.len() > 128 * 1024 * 1024 {
+            return Err("ASE layout exceeds the byte limit".to_string());
+        }
+        let records =
+            serde_json::from_str::<Vec<AseLayoutRecord<'_>>>(&layout).map_err(|e| e.to_string())?;
+        let layout = records
+            .into_iter()
+            .map(|record| match record {
+                AseLayoutRecord::Begin { begin } => Ok(AseLayoutItem::Begin(begin.into_owned())),
+                AseLayoutRecord::Row { row } => Ok(AseLayoutItem::Swatch(row)),
+                AseLayoutRecord::End { end: true } => Ok(AseLayoutItem::End),
+                AseLayoutRecord::End { end: false } => Err("Invalid ASE group end".to_string()),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let library = decode_export_rows(Kind::Swatches, Format::Ase, rows)?;
+        encode_grouped_ase(&library, &layout).map_err(|e| e.to_string())
+    })();
+    write_export_result(result, output)
+}
+
+fn decode_export_rows(kind: Kind, format: Format, mut rows: &[u8]) -> Result<Library, String> {
+    let mut entries = Vec::new();
+    if rows.len() > 128 * 1024 * 1024 {
+        return Err("Preset set exceeds the byte limit".to_string());
+    }
+    while !rows.is_empty() {
+        let name = std::str::from_utf8(take(&mut rows)?).map_err(|e| e.to_string())?;
+        let bytes = take(&mut rows)?;
+        let result = decode(kind, Format::Native, bytes).map_err(|e| e.to_string())?;
+        let mut decoded = result.library.entries.into_iter();
+        let Some(mut entry) = decoded.next() else {
+            return Err("Missing preset row".to_string());
+        };
+        if decoded.next().is_some() {
+            return Err("Multiple records in preset row".to_string());
+        }
+        entry.name = name.to_owned();
+        if format == Format::Pat {
+            if let Payload::BuiltIn(index) = &entry.payload {
+                let pattern = pictura_render::builtin_pattern(*index as usize)
+                    .ok_or_else(|| format!("Cannot resolve built-in pattern {}", entry.name))?;
+                entry.payload = Payload::Pattern(pattern);
+            }
+        }
+        entries.push(entry);
+    }
+    Ok(Library { kind, entries })
+}
+
+fn write_export_result(result: Result<Vec<u8>, String>, output: &mut Vec<u8>) -> QString {
     match result {
         Ok(bytes) => {
             *output = bytes;

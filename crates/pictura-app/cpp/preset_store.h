@@ -3,8 +3,10 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QJsonObject>
+#include <QtCore/QJsonArray>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
+#include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -27,11 +29,22 @@ struct PresetRow {
 };
 using PresetRows = QList<PresetRow>;
 
+struct SwatchGroup {
+    QString id;
+    QString parent;
+    QString name;
+    bool expanded = false;
+};
+
+using SwatchGroups = QList<SwatchGroup>;
+inline const QString swatchGroupKey = QStringLiteral("swatchGroup");
+
 struct PresetImport {
     bool ok = false;
     bool explicitEmpty = false;
     PresetRows rows;
     QString diagnostics;
+    SwatchGroups swatchGroups{};
 };
 
 PresetRow makeSwatchPreset(const QString& name, const QColor& color);
@@ -44,8 +57,21 @@ PresetImport readPresetLibrary(PresetType type, const QString& extension, const 
 PresetImport readPresetFile(const QString& path, PresetType type);
 bool savePresetFile(const QString& path, PresetType type, const PresetRows& rows, QString* error = nullptr);
 
+struct SwatchExport {
+    PresetRows rows;
+    SwatchGroups groups;
+    QJsonArray layout;
+};
+
+PresetImport defaultSwatchPalette();
+PresetImport mergeSwatchImport(PresetImport report, PresetRows rows, SwatchGroups groups);
+SwatchExport makeSwatchExport(const PresetRows& library, const SwatchGroups& groups, const QSet<quint64>& colors,
+                             const QSet<QString>& selectedGroups, bool entireLibrary = false);
+bool saveSwatchLibrary(const QString& path, const SwatchExport& selection, QString* error = nullptr);
+
 struct StagedPresetImport;
-std::shared_ptr<StagedPresetImport> stagePresetImport(PresetType type, const PresetRows& rows, QString* error);
+std::shared_ptr<StagedPresetImport> stagePresetImport(PresetType type, const PresetRows& rows, QString* error,
+                                                      SwatchGroups groups = {});
 
 using PresetSnapshot = QMap<PresetType, QByteArray>;
 bool collectPresetSnapshot(PresetSnapshot* snapshot, QString* error);
@@ -61,6 +87,9 @@ public:
     static PresetStore& current();
 
     const PresetRows& rows(PresetType type) const;
+    const SwatchGroups& swatchGroups() const { return swatchGroups_; }
+    bool replaceSwatches(PresetRows rows, SwatchGroups groups, QString* error = nullptr);
+    bool appendLegacySwatches(QString* error = nullptr);
     bool replace(PresetType type, PresetRows rows, QString* error = nullptr);
     bool append(PresetType type, const PresetRows& rows, QString* error = nullptr);
     bool reset(PresetType type, bool appendDefaults, QString* error = nullptr);
@@ -78,6 +107,7 @@ signals:
 private:
     void assignIds(PresetRows& rows);
 
+    SwatchGroups swatchGroups_;
     std::array<PresetRows, presetTypeCount> lists_;
     std::array<quint64, presetTypeCount> imports_{};
     quint64 nextId_ = 1;

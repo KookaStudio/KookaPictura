@@ -186,7 +186,7 @@ void PresetManagerTest::editsDuplicateNamesByIdentity()
     QVERIFY(model->removeRow(1));
     QCOMPARE(names(store.rows(PresetType::Swatches)), QStringList{QStringLiteral("藍")});
     for (const auto* window : {first.get(), second.get()}) {
-        const auto* grid = window->findChild<SwatchGrid*>();
+        const auto* grid = window->findChild<SwatchGrid*>(QStringLiteral("swatchGrid"));
         QVERIFY(grid);
         QCOMPARE(grid->swatches().size(), 1);
         QCOMPARE(grid->swatches().front().color, QColor(Qt::blue));
@@ -201,7 +201,7 @@ void PresetManagerTest::editsDuplicateNamesByIdentity()
     QVERIFY(duplicate.native != original.native);
     QVERIFY(store.replace(PresetType::Swatches, {original, duplicate}));
     const auto secondId = store.rows(PresetType::Swatches).at(1).id;
-    auto* grid = first->findChild<SwatchGrid*>();
+    auto* grid = first->findChild<SwatchGrid*>(QStringLiteral("swatchGrid"));
     QVERIFY(grid->removeSwatch(0));
     QCOMPARE(store.rows(PresetType::Swatches).front().id, secondId);
     QCOMPARE(store.rows(PresetType::Swatches).front().native, duplicate.native);
@@ -265,6 +265,7 @@ void PresetManagerTest::ignoresCancelledOrSupersededImport()
     QTemporaryDir files;
     auto& store = PresetStore::current();
     const auto originalRows = store.rows(PresetType::Swatches);
+    const auto originalGroups = store.swatchGroups();
     const auto before = names(originalRows);
     const auto stagedRows = swatches({{QStringLiteral("Staged"), Qt::blue}});
     QString stageError;
@@ -273,7 +274,8 @@ void PresetManagerTest::ignoresCancelledOrSupersededImport()
     QVERIFY(store.replace(PresetType::Gradients, {}));
     QVERIFY(store.commitStagedImport(PresetType::Swatches, stagedRows, staged, &stageError));
     QCOMPARE(names(store.rows(PresetType::Swatches)), QStringList{QStringLiteral("Staged")});
-    QVERIFY(store.replace(PresetType::Swatches, originalRows));
+    QVERIFY(store.replaceSwatches(originalRows, originalGroups));
+    QCOMPARE(store.swatchGroups().size(), originalGroups.size());
     const auto path = files.filePath(QStringLiteral("delayed.kpset"));
     QVERIFY(savePresetFile(path, PresetType::Swatches, swatches({{QStringLiteral("Stale"), Qt::red}})));
     PresetManager dialog(store, PresetType::Swatches);
@@ -508,7 +510,7 @@ void PresetManagerTest::appliesImportedSwatchBrushAndToolOptions()
     const auto color = readPresetLibrary(PresetType::Swatches, QStringLiteral("aco"),
         QByteArray::fromHex("00010001 0000ffff000000000000"));
     QVERIFY(store.commitImport(PresetType::Swatches, color, true, false));
-    auto* grid = window->findChild<SwatchGrid*>();
+    auto* grid = window->findChild<SwatchGrid*>(QStringLiteral("swatchGrid"));
     QVERIFY(grid);
     QPoint swatch(5, 5);
     QCOMPARE(grid->indexAt(swatch), 0);

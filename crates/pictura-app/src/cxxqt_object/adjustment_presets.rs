@@ -27,6 +27,7 @@ pub mod ffi {
         fn preset_set_error(set: &ReadPresetSet) -> QString;
         fn preset_set_warnings(set: &ReadPresetSet) -> QString;
         fn preset_set_size(set: &ReadPresetSet) -> i32;
+        fn preset_set_ase_layout(set: &ReadPresetSet) -> QString;
         fn preset_row_name(set: &ReadPresetSet, index: i32) -> QString;
         fn preset_row_rgba(set: &ReadPresetSet, index: i32) -> u32;
         fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString;
@@ -36,6 +37,11 @@ pub mod ffi {
             kind: i32,
             extension: &QString,
             rows: &[u8],
+            output: &mut Vec<u8>,
+        ) -> QString;
+        fn preset_encode_grouped_swatches(
+            rows: &[u8],
+            layout: &QString,
             output: &mut Vec<u8>,
         ) -> QString;
         fn preset_make_swatch(name: &QString, argb: u32) -> Vec<u8>;

@@ -289,6 +289,39 @@ bool FileDropRouter::routeStyleDrag(QObject* watched, QEvent* event)
     return true;
 }
 
+bool FileDropRouter::routeSwatchDrag(QObject* watched, QEvent* event)
+{
+    auto* drag = static_cast<QDropEvent*>(event);
+    auto* canvas = qobject_cast<ImageView*>(watched);
+    if (!canvas || !drag->mimeData()->hasColor()) {
+        return false;
+    }
+    PictureView* view = frame_->viewForCanvas(canvas);
+    const QColor color = drag->mimeData()->colorData().value<QColor>();
+    if (!view || !view->has_document() || !color.isValid()) {
+        drag->ignore();
+        return true;
+    }
+    if (event->type() != QEvent::DragEnter) {
+        const QPointF image = canvas->widgetToImage(drag->position());
+        const QRectF document(0, 0, view->document_width(), view->document_height());
+        if (!document.contains(image)) {
+            drag->ignore();
+            return true;
+        }
+        if (event->type() == QEvent::Drop) {
+            const QString target = auto_select_layer(*view, qFloor(image.x()), qFloor(image.y()), false);
+            if (!apply_swatch_drop(*view, target, color.rgba())) {
+                drag->ignore();
+                return true;
+            }
+        }
+    }
+    drag->setDropAction(Qt::CopyAction);
+    drag->accept();
+    return true;
+}
+
 bool FileDropRouter::routeMovePixelsDrag(QObject* watched, QEvent* event)
 {
     auto* drag = static_cast<QDropEvent*>(event);
@@ -452,7 +485,8 @@ bool FileDropRouter::eventFilter(QObject* watched, QEvent* event)
         || event->type() == QEvent::DragMove || event->type() == QEvent::Drop;
     if (dragEvent
         && (routeLayerDrag(watched, event) || routeEffectDrag(watched, event)
-            || routeStyleDrag(watched, event) || routeMovePixelsDrag(watched, event)
+            || routeStyleDrag(watched, event) || routeSwatchDrag(watched, event)
+            || routeMovePixelsDrag(watched, event)
             || routeChannelDrag(watched, event) || routeSelectionDrag(watched, event))) {
         return true;
     }

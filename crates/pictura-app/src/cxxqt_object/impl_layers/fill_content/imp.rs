@@ -221,6 +221,140 @@ pub(super) fn set_layer_fill_color(
     set_fill(view, path, "Solid Color Fill", FillContent::Solid(rgba))
 }
 
+fn recolor_layer(doc: &mut Document, path: &str, rgb: [u8; 3]) -> bool {
+    let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
+        return false;
+    };
+    if layer.lock.is_all()
+        || (pictura_core::layer_pixel_locked(layer) && !pictura_render::has_forced_locks(layer))
+    {
+        return false;
+    }
+    let [r, g, b] = rgb;
+    match layer.kind() {
+        LayerKind::Fill => {
+            let Some(FillContent::Solid(previous)) = layer.fill_content() else {
+                return false;
+            };
+            let replacement = [r, g, b, previous[3]];
+            replacement != *previous && layer.set_fill_content(FillContent::Solid(replacement))
+        }
+        LayerKind::Shape => {
+            let opacity = layer.fill;
+            let changed = pictura_render::set_shape_fill(layer, Some([r, g, b]));
+            if changed && opacity != 0 {
+                layer.fill = opacity;
+            }
+            changed
+        }
+        LayerKind::Text => {
+            if !layer
+                .type_tool()
+                .is_some_and(pictura_codec::type_tool_has_uniform_runs)
+            {
+                return false;
+            }
+            let Some(mut spec) = pictura_render::type_layer_spec(layer) else {
+                return false;
+            };
+            if spec.rgba()[..3] == [r, g, b] {
+                return false;
+            }
+            let [alpha, ..] = spec.character.fill_color;
+            spec.character.fill_color = [
+                alpha,
+                f64::from(r) / 255.0,
+                f64::from(g) / 255.0,
+                f64::from(b) / 255.0,
+            ];
+            spec.overrides.character.fill_color = Some(spec.character.fill_color);
+            pictura_render::replace_type_layer(doc, path, &spec)
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn apply_swatch_to_selected_layers(view: Pin<&mut PictureView>, color: u32) {
+    if view.rust().has_active_session() {
+        return;
+    }
+    let [_, r, g, b] = color.to_be_bytes();
+    view.edit("Apply Swatch", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        let mut damage = Some(Vec::new());
+        let mut changed = false;
+        for path in rust.layer_target.selected() {
+            let before = pictura_render::damage::content_influence(doc, path);
+            if recolor_layer(doc, path, [r, g, b]) {
+                changed = true;
+                let after = pictura_render::damage::content_influence(doc, path);
+                let region = pictura_render::damage::union(before, after);
+                damage = damage.zip(region).map(|(mut rects, rect)| {
+                    rects.push(rect);
+                    rects
+                });
+            }
+        }
+        if !changed {
+            return Edit::None;
+        }
+        damage.map_or(Edit::Full, |rects| Edit::regions(rects, true))
+    });
+}
+
+pub(super) fn apply_swatch_drop(view: Pin<&mut PictureView>, target: &QString, color: u32) -> bool {
+    if view.rust().has_active_session() {
+        return false;
+    }
+    let target = target.to_string();
+    let [_, r, g, b] = color.to_be_bytes();
+    let mut accepted = false;
+    view.edit("Apply Swatch", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        let base = pictura_render::resolve_path(doc, &target);
+        if base.is_none() && !target.is_empty() {
+            return Edit::None;
+        }
+        let editable_color = base.is_some_and(|layer| {
+            matches!(layer.kind(), LayerKind::Shape | LayerKind::Text)
+                || matches!(layer.fill_content(), Some(FillContent::Solid(_)))
+        });
+        if editable_color {
+            accepted = recolor_layer(doc, &target, [r, g, b]);
+            return if accepted { Edit::Full } else { Edit::None };
+        }
+
+        let Some(layer) = fill_layer(
+            doc,
+            "solid-color",
+            &format!("{r:02x}{g:02x}{b:02x}"),
+            "",
+            0,
+            BlendMode::Normal,
+            255,
+            base.is_some(),
+        ) else {
+            return Edit::None;
+        };
+        let created = if target.is_empty() {
+            pictura_render::insert_layer(doc, "", layer)
+        } else {
+            pictura_render::insert_layer_above(doc, &target, layer)
+        };
+        if created.is_empty() {
+            return Edit::None;
+        }
+        accepted = true;
+        rust.select_only_layer(&created);
+        Edit::Structural { damage: None }
+    });
+    accepted
+}
+
 pub(super) fn set_layer_fill_gradient(
     view: Pin<&mut PictureView>,
     path: &QString,

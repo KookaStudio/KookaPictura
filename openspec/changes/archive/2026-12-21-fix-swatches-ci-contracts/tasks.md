@@ -1,0 +1,3 @@
+- [x] Correct the swatch recolor guard and verify the character color with an opaque fixture.
+- [x] Update the Preset Manager fixtures and the parity test reference.
+- [x] Validate the spec and archive the change.

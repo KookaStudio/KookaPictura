@@ -196,6 +196,10 @@ SessionState loadSession()
     state.cropRatio = obj.value(QStringLiteral("cropRatio")).toDouble(0.0);
     state.cropGridOverlay = obj.value(QStringLiteral("cropGridOverlay")).toInt(0);
     state.toolOptions = obj.value(QStringLiteral("toolOptions")).toObject();
+    state.swatchesDisplayMode = obj.value(QStringLiteral("swatchesDisplayMode")).toInt(1);
+    state.swatchesShowSearch = obj.value(QStringLiteral("swatchesShowSearch")).toBool(true);
+    state.swatchesShowRecents = obj.value(QStringLiteral("swatchesShowRecents")).toBool(true);
+    state.swatchesRecents = obj.value(QStringLiteral("swatchesRecents")).toArray();
     if (obj.contains(QStringLiteral("swatches"))
         && obj.value(QStringLiteral("swatches")).isArray()) {
         state.swatches = obj.value(QStringLiteral("swatches")).toArray();
@@ -372,6 +376,10 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("actionsPlaybackMode"), state.actionsPlaybackMode);
     obj.insert(QStringLiteral("actionsPlaybackPause"), state.actionsPlaybackPause);
     obj.insert(QStringLiteral("actionsDefaultRevision"), state.actionsDefaultRevision);
+    obj.insert(QStringLiteral("swatchesDisplayMode"), state.swatchesDisplayMode);
+    obj.insert(QStringLiteral("swatchesShowSearch"), state.swatchesShowSearch);
+    obj.insert(QStringLiteral("swatchesShowRecents"), state.swatchesShowRecents);
+    obj.insert(QStringLiteral("swatchesRecents"), state.swatchesRecents);
     if (state.swatchesLoaded) {
         obj.insert(QStringLiteral("swatches"), state.swatches);
     }

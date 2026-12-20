@@ -2,8 +2,9 @@ use pictura_codec::action_descriptor::{
     write_action_descriptor, ActionClass, ActionDescriptor, ActionKey, ActionValue,
 };
 use pictura_codec::preset_library::{
-    decode, encode_asl, encode_native, encode_pat, encode_swatches, style_patterns, Color, Format,
-    Kind, Library, Payload, Preset, Swatch, SwatchRole,
+    decode, encode_asl, encode_grouped_ase, encode_native, encode_pat, encode_swatches,
+    style_patterns, AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Swatch,
+    SwatchRole,
 };
 use pictura_codec::PatternPixels;
 
@@ -90,6 +91,139 @@ fn preset_swatches_decode_independently_generated_formats() {
         report.library.entries,
         [swatch("A🟣", Color::Lab([50.0, -1.0, 10.0]))]
     );
+}
+
+fn ase_fixture(blocks: &[(u16, &[u8])]) -> Vec<u8> {
+    let mut file = b"ASEF\0\x01\0\0".to_vec();
+    number(&mut file, blocks.len() as u32);
+    for (kind, body) in blocks {
+        word(&mut file, *kind);
+        number(&mut file, body.len() as u32);
+        file.extend_from_slice(body);
+    }
+    file
+}
+
+fn ase_swatch_block(name: &str, model: &[u8; 4], channels: &[f32], role: u16) -> Vec<u8> {
+    let mut body = Vec::new();
+    wide(&mut body, name, true);
+    body.extend_from_slice(model);
+    for channel in channels {
+        number(&mut body, channel.to_bits());
+    }
+    word(&mut body, role);
+    body
+}
+
+#[test]
+fn ase_group_tree_round_trips() {
+    use AseLayoutItem::{Begin, End, Swatch as Row};
+
+    let gray = ase_swatch_block("Paper", b"Gray", &[0.25], 2);
+    let spot = ase_swatch_block("Spot ink", b"CMYK", &[0.25, 0.5, 0.75, 0.0], 1);
+    let lab = ase_swatch_block("Lab", b"LAB ", &[0.5, -12.0, 9.0], 2);
+    let red = ase_swatch_block("Red", b"RGB ", &[1.0, 0.0, 0.0], 2);
+    let mut group = Vec::new();
+    wide(&mut group, "Inks 🟣", true);
+    let mut empty = Vec::new();
+    wide(&mut empty, "Empty", true);
+    let file = ase_fixture(&[
+        (1, &gray),
+        (0xc001, &group),
+        (1, &spot),
+        (0xc001, &group),
+        (1, &lab),
+        (0xc002, &[]),
+        (0xc001, &empty),
+        (0xc002, &[]),
+        (0xc002, &[]),
+        (1, &red),
+    ]);
+    let decoded = decode(Kind::Swatches, Format::Ase, &file).unwrap();
+    assert!(decoded.diagnostics.is_empty());
+    assert_eq!(
+        decoded.ase_layout,
+        [
+            Row(0),
+            Begin("Inks 🟣".into()),
+            Row(1),
+            Begin("Inks 🟣".into()),
+            Row(2),
+            End,
+            Begin("Empty".into()),
+            End,
+            End,
+            Row(3),
+        ]
+    );
+    let mut spot = swatch("Spot ink", Color::Cmyk([0.25, 0.5, 0.75, 0.0]));
+    let Payload::Swatch(ref mut data) = spot.payload else {
+        unreachable!()
+    };
+    data.role = SwatchRole::Spot;
+    assert_eq!(
+        decoded.library.entries,
+        [
+            swatch("Paper", Color::Gray(0.25)),
+            spot,
+            swatch("Lab", Color::Lab([50.0, -12.0, 9.0])),
+            swatch("Red", Color::Rgb([1.0, 0.0, 0.0])),
+        ]
+    );
+    assert_eq!(
+        encode_grouped_ase(&decoded.library, &decoded.ase_layout).unwrap(),
+        file
+    );
+}
+
+#[test]
+fn ase_rejects_malformed_groups() {
+    use AseLayoutItem::{Begin, End, Swatch as Row};
+
+    let mut group = Vec::new();
+    wide(&mut group, "Group", true);
+    let mut trailing = group.clone();
+    trailing.push(0);
+    for (blocks, message) in [
+        (vec![(0xc002, &[][..])], "invalid ASE group end"),
+        (vec![(0xc001, &group[..])], "unterminated ASE group"),
+        (
+            vec![(0xc001, group.as_slice()), (0xc002, &[0][..])],
+            "invalid ASE group end",
+        ),
+        (
+            vec![(0xc001, &[0, 2, 0, 0][..]), (0xc002, &[])],
+            "truncated",
+        ),
+        (
+            vec![(0xc001, &[0, 1, 0xd8, 0][..]), (0xc002, &[])],
+            "invalid UTF-16",
+        ),
+        (
+            vec![(0xc001, trailing.as_slice()), (0xc002, &[])],
+            "unexpected bytes",
+        ),
+        (
+            vec![(0xc001, group.as_slice()); 65],
+            "nesting exceeds the limit",
+        ),
+    ] {
+        let error = decode(Kind::Swatches, Format::Ase, &ase_fixture(&blocks)).unwrap_err();
+        assert!(error.message.contains(message), "{error}");
+    }
+    let library = Library {
+        kind: Kind::Swatches,
+        entries: vec![swatch("Gray", Color::Gray(0.5))],
+    };
+    for layout in [
+        vec![Row(0), End],
+        vec![Begin("Group".into()), Row(0)],
+        vec![Row(1)],
+        vec![Row(0), Row(0)],
+        vec![Begin("Empty".into()), End],
+    ] {
+        assert!(encode_grouped_ase(&library, &layout).is_err());
+    }
 }
 
 fn object(code: [u8; 4], items: Vec<([u8; 4], ActionValue)>) -> ActionDescriptor {

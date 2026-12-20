@@ -162,7 +162,7 @@ pub fn neutral_color(mode: BlendMode) -> Option<[u8; 4]> {
             [128, 128, 128, 255]
         }
         Normal | Dissolve | HardMix | Hue | Saturation | Color | Luminosity | PassThrough => {
-            return None
+            return None;
         }
     })
 }
@@ -288,11 +288,28 @@ pub fn ungroup_layer(doc: &mut Document, index: i32) -> bool {
 }
 
 pub(crate) fn insert_node(doc: &mut Document, selection_path: &str, node: Layer) -> String {
+    insert_at_anchor(doc, selection_path, node, true)
+}
+
+/// Insert a layer as a sibling immediately above an existing layer or group.
+pub fn insert_layer_above(doc: &mut Document, path: &str, node: Layer) -> String {
+    if resolve_path(doc, path).is_none() {
+        return String::new();
+    }
+    insert_at_anchor(doc, path, node, false)
+}
+
+fn insert_at_anchor(
+    doc: &mut Document,
+    selection_path: &str,
+    node: Layer,
+    enter_group: bool,
+) -> String {
     if doc.source.multichannel_plates() {
         return String::new();
     }
     if let Some(segments) = parse_path(selection_path) {
-        if resolve_path(doc, selection_path).is_some_and(|layer| layer.is_group()) {
+        if enter_group && resolve_path(doc, selection_path).is_some_and(|layer| layer.is_group()) {
             let index = resolve_path(doc, selection_path).map_or(0, |group| group.children().len());
             if doc.layers.insert(&segments, index, node).is_err() {
                 return String::new();

@@ -730,6 +730,8 @@ free	adjustment_reset	adjustment_reset	api/layers_bridge.h	pictura_app/src/cxxqt
 free	adjustment_set	adjustment_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	adjustment_set_block	adjustment_set_block	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	adjustment_set_curve	adjustment_set_curve	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
+free	apply_swatch_drop	apply_swatch_drop	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
+free	apply_swatch_to_selected_layers	apply_swatch_to_selected_layers	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	arrange_layer_can	arrange_layer_can	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
 free	arrange_layer_run	arrange_layer_run	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
 free	auto_select_layer	auto_select_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/auto_select.cxxqt.h
@@ -956,6 +958,7 @@ free	paths_stroke_runs	paths_stroke_runs	api/layers_bridge.h	pictura_app/src/cxx
 free	paths_vector_mask_name	paths_vector_mask_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	pattern_thumbnail	pattern_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	patterns_available	patterns_available	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
+free	preset_encode_grouped_swatches	preset_encode_grouped_swatches	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_encode_set	preset_encode_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_make_builtin	preset_make_builtin	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_make_swatch	preset_make_swatch	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
@@ -966,6 +969,7 @@ free	preset_row_name	preset_row_name	api/layers_bridge.h	pictura_app/src/cxxqt_o
 free	preset_row_preview	preset_row_preview	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_row_rgba	preset_row_rgba	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_row_values	preset_row_values	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
+free	preset_set_ase_layout	preset_set_ase_layout	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_set_error	preset_set_error	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_set_size	preset_set_size	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_set_warnings	preset_set_warnings	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
