@@ -330,6 +330,10 @@ private:
         spec.fill_mode = o.paintMode;
         spec.fill_opacity = o.paintOpacity;
         spec.fill_antialias = o.paintAntialias;
+        spec.style_preset.reserve(size_t(o.stylePreset.size()));
+        for (const char value : o.stylePreset) {
+            spec.style_preset.push_back(std::uint8_t(value));
+        }
         const PathMirror m = mirror(ctx);
         spec.mirror_axis = m.on() ? m.axis : 0;
         spec.mirror_at = m.at;

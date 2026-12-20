@@ -23,6 +23,7 @@
 #include "gradient_fill_dialog.h"
 #include "icons.h"
 #include "panels/numeric_field.h"
+#include "panels/style_preset_button.h"
 #include "pattern_fill_dialog.h"
 
 #include "api/layers_bridge.h"
@@ -356,6 +357,18 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
             [update](bool on) { update([on](ShapeOptions& o) { o.alignEdges = on; }); });
     syncs->push_back(
         [alignEdges](const ShapeOptions& o) { alignEdges->setChecked(o.alignEdges); });
+
+    auto* style = new StylePresetButton(
+        QStringLiteral("optionsShapeStyle"), initial.stylePreset,
+        [update](const QByteArray& preset) {
+            update([preset](ShapeOptions& o) { o.stylePreset = preset; });
+        },
+        page);
+    layout->addWidget(style);
+    syncs->push_back([style](const ShapeOptions& o) {
+        style->setStyle(o.stylePreset);
+        style->setVisible(o.mode == 0);
+    });
     layout->addStretch(1);
 
     const auto syncAll = [this, page, syncs]() {

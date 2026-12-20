@@ -15,12 +15,14 @@
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QLineF>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPointer>
 #include <QtWidgets/QApplication>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -40,6 +42,11 @@ PathPointView pointFromFields(const double* fields)
 {
     return {QPointF(fields[0], fields[1]), fields[2] > 0.5, QPointF(fields[3], fields[4]),
             fields[5] > 0.5, QPointF(fields[6], fields[7])};
+}
+
+::rust::Slice<const std::uint8_t> styleBytes(const QByteArray& data)
+{
+    return {reinterpret_cast<const std::uint8_t*>(data.constData()), size_t(data.size())};
 }
 
 bool readPoint(const PictureView& v, int sp, int pt, PathPointView& out)
@@ -549,7 +556,9 @@ private:
             paths_next_name(*v));
         bool landed = added;
         if (added && workTarget && mode == 0) {
-            const QString created = shape_add_work_path_layer(*v, ctx.foreground().rgba(), "Freeform Pen");
+            const PenOptions options = pen_->get();
+            const QString created = shape_add_work_path_layer(
+                *v, ctx.foreground().rgba(), "Freeform Pen", styleBytes(options.stylePreset));
             landed = !created.isEmpty();
             if (landed) ctx.notifyLayerCreated(created);
         } else if (added && workTarget && mode == 2) {
@@ -704,8 +713,9 @@ private:
         const int mode = pen_->get().mode;
         if (mode == 0) {
             const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
-            const QString created =
-                shape_add_work_path_layer(v, ctx.foreground().rgba(), label);
+            const PenOptions options = pen_->get();
+            const QString created = shape_add_work_path_layer(
+                v, ctx.foreground().rgba(), label, styleBytes(options.stylePreset));
             if (!created.isEmpty()) {
                 ctx.notifyLayerCreated(created);
             }

@@ -107,6 +107,7 @@ template <typename F> void fields(PenOptions& o, F&& f)
     f("magneticPressure", o.magneticPressure);
     f("mirrorAxis", o.mirrorAxis);
     f("mirrorPosition", o.mirrorPosition);
+    f("stylePreset", o.stylePreset);
 }
 
 template <typename F> void fields(ShapeOptions& o, F&& f)
@@ -139,6 +140,7 @@ template <typename F> void fields(ShapeOptions& o, F&& f)
     f("linkSize", o.linkSize);
     f("mirrorAxis", o.mirrorAxis);
     f("mirrorPosition", o.mirrorPosition);
+    f("stylePreset", o.stylePreset);
 }
 
 template <typename F> void fields(CropSettings& o, F&& f)

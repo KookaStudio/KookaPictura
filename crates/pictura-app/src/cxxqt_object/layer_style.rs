@@ -14,6 +14,7 @@ mod presets;
 
 use super::qobject::PictureView;
 pub(super) use imp::*;
+pub(crate) use presets::apply_style_preset_to_layer;
 use presets::{
     style_builtin_count, style_builtin_name, style_builtin_preset, style_preset_apply,
     style_preset_can_apply, style_preset_thumbnail,
