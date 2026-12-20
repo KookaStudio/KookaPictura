@@ -69,13 +69,17 @@ struct State {
 
 template <typename Dialog, typename Answer>
 std::unique_ptr<QTimer> answerNextDialog(pictura::PicturaMainWindow& frame, Answer answer,
-                                         int* seen, const QString& name = {})
+                                         int* seen, const QString& name = {},
+                                         const int* prerequisite = nullptr)
 {
     auto timer = std::make_unique<QTimer>();
     timer->setInterval(5);
     QTimer* raw = timer.get();
     QObject::connect(raw, &QTimer::timeout, &frame,
-                     [raw, &frame, answer, seen, name, deadline = QDeadlineTimer(5000)] {
+                     [raw, &frame, answer, seen, name, prerequisite,
+                      deadline = QDeadlineTimer(QDeadlineTimer::Forever)]() mutable {
+        if (prerequisite && *prerequisite == 0) return;
+        if (deadline.isForever()) deadline = QDeadlineTimer(5000);
         QWidget* modal = QApplication::activeModalWidget();
         auto* dialog = modal ? qobject_cast<Dialog*>(modal) : visibleChild<Dialog>(frame, name);
         if (dialog && (name.isEmpty() || dialog->objectName() == name)) {
@@ -91,14 +95,26 @@ std::unique_ptr<QTimer> answerNextDialog(pictura::PicturaMainWindow& frame, Answ
         if (deadline.hasExpired()) {
             raw->stop();
             QTest::qFail("Expected custom-shape dialog did not appear", __FILE__, __LINE__);
-            auto* unexpected = modal ? qobject_cast<QDialog*>(modal) : visibleChild<QDialog>(frame, {});
-            if (unexpected) {
-                unexpected->reject();
-            }
         }
     });
     timer->start();
     return timer;
+}
+
+void selectLibraryFile(QFileDialog& dialog, const QString& path)
+{
+    const QFileInfo file(path);
+    dialog.setDirectory(file.absolutePath());
+    if (!file.suffix().isEmpty()) {
+        const QString glob = QStringLiteral("*.") + file.suffix();
+        for (const QString& filter : dialog.nameFilters()) {
+            if (filter.contains(glob, Qt::CaseInsensitive)) {
+                dialog.selectNameFilter(filter);
+                break;
+            }
+        }
+    }
+    dialog.selectFile(file.fileName());
 }
 
 QRectF subpathBounds(const Fixture& f, int sp)
@@ -147,6 +163,7 @@ class CustomShapeLibrariesTest : public QObject {
     Q_OBJECT
 private slots:
     void initTestCase();
+    void cleanupTestCase();
     void customShapeLibraries();
     void pickerSaveConfirmsFinalPath();
     void defineCustomShape();
@@ -157,6 +174,11 @@ private slots:
     void initialFillPathUi();
     void customShapeAppearance();
 private:
+    void rejectStalledDialog();
+
+    QTimer dialogWatchdog_;
+    QPointer<QDialog> watchedDialog_;
+    QDeadlineTimer dialogDeadline_;
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
 };
@@ -164,10 +186,45 @@ private:
 void CustomShapeLibrariesTest::initTestCase()
 {
     QVERIFY(stateHome_.isValid());
+    connect(&dialogWatchdog_, &QTimer::timeout, this, &CustomShapeLibrariesTest::rejectStalledDialog);
+    dialogWatchdog_.start(100);
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_ != nullptr);
     window_->show();
     QCoreApplication::processEvents();
+}
+
+void CustomShapeLibrariesTest::cleanupTestCase()
+{
+    window_.reset();
+    dialogWatchdog_.stop();
+}
+
+void CustomShapeLibrariesTest::rejectStalledDialog()
+{
+    auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (!dialog) {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            dialog = qobject_cast<QDialog*>(widget);
+            if (dialog && dialog->isVisible()) break;
+            dialog = nullptr;
+        }
+    }
+    if (dialog != watchedDialog_.data()) {
+        watchedDialog_ = dialog;
+        dialogDeadline_ = QDeadlineTimer(6000);
+        return;
+    }
+    if (!dialog || !dialogDeadline_.hasExpired()) return;
+
+    // Queued import errors can open a nested event loop inside QTRY's event processing.
+    const auto* message = qobject_cast<QMessageBox*>(dialog);
+    const auto detail = QStringLiteral("Stalled %1 dialog \"%2\": %3")
+        .arg(QString::fromLatin1(dialog->metaObject()->className()), dialog->windowTitle(),
+             message ? message->text() : dialog->objectName());
+    watchedDialog_.clear();
+    QTest::qFail(qPrintable(detail), __FILE__, __LINE__);
+    dialog->reject();
 }
 
 void CustomShapeLibrariesTest::customShapeLibraries()
@@ -224,16 +281,27 @@ void CustomShapeLibrariesTest::customShapeLibraries()
         QVERIFY(tools);
         QCOMPARE(tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().custom, -1);
     }
-    auto runPicker = [&](const QString& name, const QString& file) {
+    auto runPicker = [&](const QString& name, const QString& file, bool expectWarning = false) {
         auto* action = gear->menu()->findChild<QAction*>(name);
         QVERIFY(action);
         int seen = 0;
+        int warnings = 0;
+        std::unique_ptr<QTimer> warningTimer;
+        if (expectWarning) {
+            warningTimer = answerNextDialog<QMessageBox>(frame, [](QMessageBox* warning) {
+                QCOMPARE(warning->icon(), QMessageBox::Warning);
+                QCOMPARE(warning->windowTitle(), QObject::tr("Preset Manager"));
+                warning->accept();
+            }, &warnings, {}, &seen);
+        }
         auto timer = answerNextDialog<QFileDialog>(frame, [&](QFileDialog* dialog) {
-            dialog->selectFile(file);
+            selectLibraryFile(*dialog, file);
+            QCOMPARE(dialog->selectedFiles(), QStringList{file});
             static_cast<QDialog*>(dialog)->accept();
         }, &seen);
         action->trigger();
         QCOMPARE(seen, 1);
+        if (expectWarning) QTRY_COMPARE(warnings, 1);
     };
     runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
     QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
@@ -264,12 +332,7 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QVERIFY(corrupt.open(QIODevice::WriteOnly));
     QCOMPARE(corrupt.write("invalid"), qint64(7));
     corrupt.close();
-    int errors = 0;
-    runPicker(QStringLiteral("optionsShapeCustomReplace"), bad);
-    auto answer = answerNextDialog<QMessageBox>(frame, [](QMessageBox* message) {
-        message->accept();
-    }, &errors);
-    QTRY_COMPARE(errors, 1);
+    runPicker(QStringLiteral("optionsShapeCustomReplace"), bad, true);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
     runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
     QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() * 2);
@@ -319,12 +382,7 @@ void CustomShapeLibrariesTest::customShapeLibraries()
     QLockFile lock(QFileInfo(pictura::sessionFilePath()).absolutePath()
                    + QStringLiteral("/preset-current/active.lock"));
     QVERIFY(lock.tryLock());
-    int importWarning = 0;
-    runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
-    auto warnImport = answerNextDialog<QMessageBox>(frame, [](QMessageBox* warning) {
-        warning->accept();
-    }, &importWarning);
-    QTRY_COMPARE(importWarning, 1);
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), path, true);
     QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
     int resetWarning = 0;
     int resetPrompt = 0;
@@ -372,15 +430,16 @@ void CustomShapeLibrariesTest::pickerSaveConfirmsFinalPath()
     int confirmationCount = 0;
     bool declined = false;
     QString selected;
+    auto answerConfirmation = answerNextDialog<QMessageBox>(frame, [&](QMessageBox* message) {
+        QCOMPARE(pickerCount, 1);
+        auto* no = message->button(QMessageBox::No);
+        QVERIFY(no);
+        declined = true;
+        no->click();
+    }, &confirmationCount, {}, &pickerCount);
     auto answerPicker = answerNextDialog<QFileDialog>(frame, [&](QFileDialog* dialog) {
-        dialog->selectFile(directory.filePath(QStringLiteral("shapes")));
+        selectLibraryFile(*dialog, directory.filePath(QStringLiteral("shapes")));
         selected = dialog->selectedFiles().value(0);
-        auto answerConfirmation = answerNextDialog<QMessageBox>(frame, [&](QMessageBox* message) {
-            auto* no = message->button(QMessageBox::No);
-            QVERIFY(no);
-            declined = true;
-            no->click();
-        }, &confirmationCount);
         static_cast<QDialog*>(dialog)->accept();
     }, &pickerCount);
     action->trigger();
