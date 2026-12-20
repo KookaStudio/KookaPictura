@@ -90,26 +90,26 @@ bool runContactSheet(PicturaMainWindow& frame, PictureView& colorContext,
     return true;
 }
 
-void PicturaMainWindow::showContactSheet()
+void showContactSheet(PicturaMainWindow& frame)
 {
-    ContactSheetDialog dialog(rememberedFileDialogDirectory(), this);
-    if (runDialog(dialog, this) != QDialog::Accepted) return;
+    ContactSheetDialog dialog(rememberedFileDialogDirectory(), &frame);
+    if (runDialog(dialog, &frame) != QDialog::Accepted) return;
     const ContactSheetOptions options = dialog.options();
     QString error;
     const QStringList paths = contactSheetFiles(options.folder, &error);
     if (!error.isEmpty()) {
-        QMessageBox::warning(this, tr("Contact Sheet II"), error);
+        QMessageBox::warning(&frame, PicturaMainWindow::tr("Contact Sheet II"), error);
         return;
     }
     PictureView scratch;
-    applyColorSettings(&scratch);
-    PictureView* context = activeView();
+    frame.applyColorSettings(&scratch);
+    PictureView* context = frame.activeView();
     if (!context) context = &scratch;
-    if (!runContactSheet(*this, *context, options, paths, [](int) { return true; }, &error)) {
+    if (!runContactSheet(frame, *context, options, paths, [](int) { return true; }, &error)) {
         if (error == QLatin1String("contact sheet cancelled")) {
-            statusBar()->showMessage(tr("Contact sheet creation cancelled."), 5000);
+            frame.statusBar()->showMessage(PicturaMainWindow::tr("Contact sheet creation cancelled."), 5000);
         } else {
-            QMessageBox::warning(this, tr("Contact Sheet II"), error);
+            QMessageBox::warning(&frame, PicturaMainWindow::tr("Contact Sheet II"), error);
         }
     }
 }

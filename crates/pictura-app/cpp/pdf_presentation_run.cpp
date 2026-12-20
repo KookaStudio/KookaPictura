@@ -81,28 +81,28 @@ bool runPdfPresentation(PicturaMainWindow& frame, PictureView& colorContext,
     return true;
 }
 
-void PicturaMainWindow::showPdfPresentation()
+void showPdfPresentation(PicturaMainWindow& frame)
 {
     QList<PresentationSource> openDocuments;
-    for (int i = 0; i < documentCount(); ++i) {
-        if (auto* view = viewAt(i)) openDocuments.append({documentName(i), {}, view});
+    for (int i = 0; i < frame.documentCount(); ++i) {
+        if (auto* view = frame.viewAt(i)) openDocuments.append({frame.documentName(i), {}, view});
     }
-    PdfPresentationDialog dialog(openDocuments, rememberedFileDialogDirectory(), this);
-    if (runDialog(dialog, this) != QDialog::Accepted) return;
-    const QString destination = getSaveFileName(this, tr("Save PDF Presentation"),
-        rememberedFileDialogDirectory(), {tr("PDF (*.pdf)")}, nullptr, true, QStringLiteral("pdf"));
+    PdfPresentationDialog dialog(openDocuments, rememberedFileDialogDirectory(), &frame);
+    if (runDialog(dialog, &frame) != QDialog::Accepted) return;
+    const QString destination = getSaveFileName(&frame, PicturaMainWindow::tr("Save PDF Presentation"),
+        rememberedFileDialogDirectory(), {PicturaMainWindow::tr("PDF (*.pdf)")}, nullptr, true, QStringLiteral("pdf"));
     if (destination.isEmpty()) return;
     PictureView scratch;
-    applyColorSettings(&scratch);
-    PictureView* context = activeView();
+    frame.applyColorSettings(&scratch);
+    PictureView* context = frame.activeView();
     if (!context) context = &scratch;
     QString error;
     const auto config = dialog.presentationOptions();
-    if (!runPdfPresentation(*this, *context, dialog.sources(), destination, &error, &config)) {
+    if (!runPdfPresentation(frame, *context, dialog.sources(), destination, &error, &config)) {
         if (error.contains(QLatin1String("cancelled"), Qt::CaseInsensitive))
-            statusBar()->showMessage(tr("PDF presentation cancelled."), 5000);
+            frame.statusBar()->showMessage(PicturaMainWindow::tr("PDF presentation cancelled."), 5000);
         else
-            QMessageBox::warning(this, tr("PDF Presentation"), error);
+            QMessageBox::warning(&frame, PicturaMainWindow::tr("PDF Presentation"), error);
     }
 }
 

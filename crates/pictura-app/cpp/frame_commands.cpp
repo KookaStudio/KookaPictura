@@ -22,6 +22,8 @@
 
 #include "import_save_coordinator.h"
 #include "batch_runner.h"
+#include "contact_sheet_run.h"
+#include "pdf_presentation_run.h"
 #include "panels/actions_panel.h"
 
 #include "auto_align_dialog.h"
@@ -673,10 +675,10 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
     registry.setHandler(imageProcessor, [this]() { showImageProcessor(); });
     const QString contactSheet = QStringLiteral("file.automate.contact.sheet.ii");
     registry.setImplemented(contactSheet, true);
-    registry.setHandler(contactSheet, [this]() { showContactSheet(); });
+    registry.setHandler(contactSheet, [this]() { showContactSheet(*this); });
     const QString pdfPresentation = QStringLiteral("file.automate.pdf.presentation");
     registry.setImplemented(pdfPresentation, true);
-    registry.setHandler(pdfPresentation, [this]() { showPdfPresentation(); });
+    registry.setHandler(pdfPresentation, [this]() { showPdfPresentation(*this); });
     const QString photomerge = QStringLiteral("file.automate.photomerge");
     registry.setImplemented(photomerge, true);
     registry.setHandler(photomerge, [this]() { pictura::showPhotomergeDialog(*this); });

@@ -10,4 +10,6 @@ class PicturaMainWindow;
 bool runContactSheet(PicturaMainWindow& frame, PictureView& colorContext,
                      const ContactSheetOptions& options, const QStringList& paths,
                      const std::function<bool(int)>& admitPage, QString* error);
+
+void showContactSheet(PicturaMainWindow& frame);
 }
