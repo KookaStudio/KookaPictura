@@ -33,6 +33,7 @@ void PicturaMainWindow::changeEvent(QEvent* event)
         panels_->refreshPanels();
     }
     if (optionsBar_) {
+        optionsBar_->retranslateUi();
         optionsBar_->refreshDocumentFacts();
         optionsBar_->refreshRulerReadout();
     }

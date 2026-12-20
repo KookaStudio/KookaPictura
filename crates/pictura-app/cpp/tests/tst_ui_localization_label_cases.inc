@@ -22,6 +22,7 @@ void UiLocalizationTest::liveUserLabelsStayVerbatim()
                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
     QVERIFY(window->newDocument(name, 24, 24,
                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    window->setDocumentNameForTest(1, name);
     QVERIFY(window->floatDocumentForTest(1));
     auto* floating = window->floatWindowForTest(1);
     QVERIFY(floating);
@@ -30,6 +31,11 @@ void UiLocalizationTest::liveUserLabelsStayVerbatim()
     const QString layersPanel = QStringLiteral("layersPanel");
     auto* column = window->columnForPanel(layersPanel);
     QVERIFY(tabs && switcher && column);
+    const QString documentTitle = floating->windowTitle();
+    QVERIFY(documentTitle.startsWith(name + QStringLiteral(" @ ")));
+    QCOMPARE(floating->headerText(), documentTitle);
+    QCOMPARE(tabs->tabText(0), documentTitle);
+    QCOMPARE(tabs->tabToolTip(0), documentTitle);
     auto* layers = column->groupForPanel(layersPanel);
     QVERIFY(layers);
 
@@ -49,9 +55,11 @@ void UiLocalizationTest::liveUserLabelsStayVerbatim()
                  language == QStringLiteral("fi") ? QStringLiteral("Tasot") : name);
         QCOMPARE(switcher->text(), name);
         QVERIFY(window->workspaceMenuLabelsForTest().contains(name));
-        QCOMPARE(floating->windowTitle(), name);
-        QCOMPARE(tabs->tabText(0), name);
-        QCOMPARE(tabs->tabToolTip(0), name);
+        QCOMPARE(window->documentName(1), name);
+        QCOMPARE(floating->windowTitle(), documentTitle);
+        QCOMPARE(floating->headerText(), documentTitle);
+        QCOMPARE(tabs->tabText(0), documentTitle);
+        QCOMPARE(tabs->tabToolTip(0), documentTitle);
         QCOMPARE(countGroups->itemText(group), name);
     }
 }

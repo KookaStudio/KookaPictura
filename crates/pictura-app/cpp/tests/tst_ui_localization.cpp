@@ -1126,6 +1126,9 @@ void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
     QCoreApplication::processEvents();
     QCOMPARE(firstMenu(*window), QStringLiteral("File"));
     QCOMPARE(autoSelect->text(), QStringLiteral("Auto-Select"));
+    QCOMPARE(autoCombo->itemText(0), QStringLiteral("Group"));
+    QCOMPARE(autoCombo->itemText(1), QStringLiteral("Layer"));
+    QCOMPARE(autoCombo->currentData().toInt(), 1);
     QCOMPARE(actionsModel->headerData(2, Qt::Horizontal, Qt::DisplayRole).toString(),
              QStringLiteral("Name"));
 }

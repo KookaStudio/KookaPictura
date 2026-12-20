@@ -43,6 +43,18 @@ constexpr const char* kDistributeLabels[] = {
 
 } // namespace
 
+void OptionsBar::retranslateUi()
+{
+    if (!moveAutoSelect_) {
+        return;
+    }
+    const QSignalBlocker blocker(moveAutoSelect_);
+    moveAutoSelect_->setItemText(moveAutoSelect_->findData(0),
+                                 QCoreApplication::translate("PicturaUi", "Group"));
+    moveAutoSelect_->setItemText(moveAutoSelect_->findData(1),
+                                 QCoreApplication::translate("PicturaUi", "Layer"));
+}
+
 // The Move tool's options bar: Auto-Select, Show Transform Controls, CS6's six
 // Align and six Distribute buttons, and a three-dots menu with the same actions
 // plus the Align To: Selection/Canvas choice.
@@ -62,8 +74,10 @@ QWidget* OptionsBar::buildMovePage(ToolId id)
 
     auto* autoSelect = new QComboBox(page);
     autoSelect->setObjectName(QStringLiteral("optionsMoveAutoSelect"));
-    autoSelect->addItem(QCoreApplication::translate("PicturaUi", "Group"), 0);
-    autoSelect->addItem(QCoreApplication::translate("PicturaUi", "Layer"), 1);
+    autoSelect->addItem(QString(), 0);
+    autoSelect->addItem(QString(), 1);
+    moveAutoSelect_ = autoSelect;
+    retranslateUi();
     autoSelect->setCurrentIndex(controller_ ? move_->get().autoSelect : 0);
     autoSelect->setEnabled(autoSelectOn->isChecked());
     layout->addWidget(autoSelect);
