@@ -154,8 +154,14 @@ bool createNewBrush(PicturaMainWindow& window, const QString& name, bool accept,
                     bool captureSize = true, bool includeToolSettings = true,
                     bool includeColor = false, bool* defaultStatesSeen = nullptr)
 {
+    auto* options = window.findChild<OptionsBar*>();
+    auto* picker = options ? options->brushPicker() : nullptr;
+    auto* add = picker ? picker->findChild<QToolButton*>(QStringLiteral("brushPickerAdd")) : nullptr;
+    if (!add) {
+        return false;
+    }
     bool shown = false;
-    QTimer::singleShot(0, [&] {
+    QTimer::singleShot(0, &window, [&] {
         for (auto* widget : QApplication::topLevelWidgets()) {
             auto* dialog = qobject_cast<NewBrushDialog*>(widget);
             if (!dialog || !dialog->isVisible()
@@ -190,12 +196,7 @@ bool createNewBrush(PicturaMainWindow& window, const QString& name, bool accept,
             dialog->accept();
         }
     });
-    if (auto* picker = window.findChild<BrushPresetPicker*>()) {
-        auto* add = picker->findChild<QToolButton*>(QStringLiteral("brushPickerAdd"));
-        if (add) {
-            add->click();
-        }
-    }
+    add->click();
     QCoreApplication::processEvents();
     return shown;
 }
@@ -405,12 +406,20 @@ void ExtendedBrushTipsTest::sampleSizeAndHardnessFollowTheTip()
 {
     Fixture fixture;
     QVERIFY(fixture.open());
-    auto* view = fixture.window->activeView();
-    QVERIFY(view->select_rect(0, 0, 8, 5, QStringLiteral("new"), 0.0));
-    QVERIFY(define(*fixture.window, QStringLiteral("Size fixture"), true));
+    QImage source(12, 9, QImage::Format_ARGB32);
+    source.fill(Qt::black);
+    paint_fixture::Fixture subject(*fixture.window, source, QStringLiteral("sample_size"));
+    QVERIFY(subject.ok());
+    QVERIFY(subject.view->select_rect(1, 1, 8, 5, QStringLiteral("new"), 0.0));
+    auto& store = PresetStore::current();
+    const auto index = store.rows(PresetType::Brushes).size();
+    const QString name = QStringLiteral("Size fixture");
+    QVERIFY(define(*fixture.window, name, true));
+    QCOMPARE(store.rows(PresetType::Brushes).size(), index + 1);
+    QCOMPARE(store.rows(PresetType::Brushes).at(index).name, name);
     BrushPresetPicker picker(fixture.controller, fixture.window.get());
     fixture.paint->setSize(31);
-    picker.choosePresetForTest(PresetStore::current().rows(PresetType::Brushes).size() - 1);
+    picker.choosePresetForTest(index);
     QCOMPARE(fixture.paint->size(), 8);
     QCOMPARE(fixture.paint->sampledSize(), 8);
     QVERIFY(!picker.findChild<QSpinBox*>(QStringLiteral("brushPickerHardness"))->isEnabled());
@@ -596,7 +605,13 @@ void ExtendedBrushTipsTest::newBrushKeepsDabGeometry()
     QVERIFY(before.height() > before.width());
     QVERIFY(view->undo());
 
-    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Rotated Ellipse"), true));
+    auto& store = PresetStore::current();
+    const auto count = store.rows(PresetType::Brushes).size();
+    const QString name = QStringLiteral("Rotated Ellipse");
+    QVERIFY(createNewBrush(*fixture.window, name, true));
+    QCOMPARE(store.rows(PresetType::Brushes).size(), count + 1);
+    QCOMPARE(store.rows(PresetType::Brushes).last().name, name);
+    QVERIFY(!fixture.paint->sampledPreset().isEmpty());
     const QRect restored = dabBounds();
     QVERIFY(restored.height() > restored.width());
     QVERIFY(qAbs(restored.width() - before.width()) <= 2);
