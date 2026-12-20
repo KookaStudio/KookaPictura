@@ -151,5 +151,9 @@ fn package_outputs_profiled_transparency_white_and_print_resolution() {
     );
     let current = crate::cxxqt_object::helpers_composite::current_buffer(document, false);
     let rgba = crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes(&current);
-    assert!(rgba.chunks_exact(4).all(|pixel| pixel == [255; 4]));
+    assert!(rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| *pixel == [255; 4]));
 }

@@ -14,7 +14,7 @@ fn writes_all_selected_formats_without_replacing_existing_output() {
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     std::fs::create_dir(&dir).unwrap();
-    let source = Document::from_rgba("source", 8, 4, &vec![120; 8 * 4 * 4]);
+    let source = Document::from_rgba("source", 8, 4, &[120; 8 * 4 * 4]);
     let mut settings = ImageProcessorSettings::default();
     settings.jpeg.enabled = true;
     settings.psd.enabled = true;

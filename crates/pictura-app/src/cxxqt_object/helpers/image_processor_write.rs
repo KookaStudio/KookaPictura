@@ -58,10 +58,8 @@ pub(super) fn write_output_in_directory(
     let mut prepared =
         prepare_output(source, format, settings, first_profile).map_err(str::to_string)?;
     let doc = &mut prepared.document;
-    let mut save_options = pictura_codec::SaveOptions::default();
-    save_options.tiff_compression = if settings.tiff_lzw { 2 } else { 0 };
-    if settings.include_icc {
-        save_options.icc = match pictura_render::document_color_mode(doc) {
+    let icc = if settings.include_icc {
+        match pictura_render::document_color_mode(doc) {
             ColorMode::Rgb => Some(
                 doc.source
                     .working_profile()
@@ -71,8 +69,15 @@ pub(super) fn write_output_in_directory(
             ),
             ColorMode::Cmyk => pictura_codec::document_cmyk_profile(doc).map(|p| p.to_icc()),
             _ => None,
-        };
-    }
+        }
+    } else {
+        None
+    };
+    let save_options = pictura_codec::SaveOptions {
+        tiff_compression: if settings.tiff_lzw { 2 } else { 0 },
+        icc,
+        ..Default::default()
+    };
     let cost = match format {
         OutputFormat::Psd => super::save_gate::save_cost(doc),
         OutputFormat::Jpeg => super::save_gate::qt_raster_cost(doc),

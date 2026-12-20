@@ -41,9 +41,14 @@ pub(in crate::cxxqt_object) fn decode_jpeg_source(path: &Path) -> Result<JpegSou
     let working = pictura_core::memory::governor()
         .reserve(estimate, "an Image Processor source")
         .map_err(|_| "Not enough memory to decode the input.")?;
-    let (rgba, width, height, icc, exif) =
-        super::automate_raster::decode_oriented_with_profile(&bytes, extension)
-            .map_err(|_| "Could not decode JPEG or its metadata.")?;
+    let super::automate_raster::OrientedRaster {
+        rgba,
+        width,
+        height,
+        icc,
+        exif,
+    } = super::automate_raster::decode_oriented_with_profile(&bytes, extension)
+        .map_err(|_| "Could not decode JPEG or its metadata.")?;
     let name = path
         .file_stem()
         .and_then(|name| name.to_str())

@@ -96,7 +96,7 @@ fn encoded_quality_and_format_options_match_requested_values() {
         )
         .unwrap();
         let expected =
-            super::super::super::pdf_export::ffi::encode_jpeg(&vec![100; 8 * 4 * 3], 8, 4, 3, qt);
+            super::super::super::pdf_export::ffi::encode_jpeg(&[100; 8 * 4 * 3], 8, 4, 3, qt);
         assert_eq!(dqt(&std::fs::read(path).unwrap()), dqt(&expected));
     }
     settings.psd.enabled = true;
@@ -295,7 +295,7 @@ fn rgb_jpeg_without_conversion_keeps_profile_and_decoded_samples() {
         Some(adobe.as_slice())
     );
     let (rgba, _, _) = super::super::decode_import(&bytes).unwrap();
-    for pixel in rgba.chunks_exact(4) {
+    for pixel in rgba.as_chunks::<4>().0 {
         for (sample, expected) in pixel[..3].iter().zip([40u8, 100, 180]) {
             assert!((*sample as i16 - expected as i16).abs() <= 8);
         }

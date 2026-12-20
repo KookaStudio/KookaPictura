@@ -5,6 +5,7 @@ use std::io;
 use cxx_qt::CxxQtType;
 use pictura_core::{ColorMode, Document, PixelBuffer};
 
+use super::super::helpers::automate_raster::{decode_oriented_with_profile, OrientedRaster};
 use super::super::qobject::PictureView;
 
 pub(super) fn describe_open(view: &PictureView) -> io::Result<(u32, u32, u64)> {
@@ -50,9 +51,13 @@ pub(super) fn decode_bytes_after_admission(
     extension: &str,
     policy: pictura_codec::Policy,
 ) -> io::Result<Document> {
-    let (mut rgba, width, height, icc, exif) =
-        super::super::helpers::automate_raster::decode_oriented_with_profile(bytes, extension)
-            .map_err(io::Error::other)?;
+    let OrientedRaster {
+        mut rgba,
+        width,
+        height,
+        icc,
+        exif,
+    } = decode_oriented_with_profile(bytes, extension).map_err(io::Error::other)?;
     drop(exif);
     if icc
         .as_ref()
@@ -68,9 +73,10 @@ pub(super) fn decode_bytes_after_admission(
     let gray = profile
         .as_ref()
         .is_some_and(|profile| profile.channels() == Some(1));
+    let pixels = rgba.as_chunks::<4>().0;
     if gray
-        && rgba
-            .chunks_exact(4)
+        && pixels
+            .iter()
             .any(|pixel| pixel[0] != pixel[1] || pixel[0] != pixel[2])
     {
         return Err(io::Error::other(
@@ -78,7 +84,7 @@ pub(super) fn decode_bytes_after_admission(
         ));
     }
     if gray && policy == pictura_codec::Policy::Convert {
-        let samples: Vec<u8> = rgba.chunks_exact(4).map(|pixel| pixel[0]).collect();
+        let samples: Vec<u8> = pixels.iter().map(|pixel| pixel[0]).collect();
         let rgb = pictura_color::convert_space(
             profile.as_ref().expect("gray profile"),
             &pictura_codec::Profile::srgb(),
@@ -87,7 +93,12 @@ pub(super) fn decode_bytes_after_admission(
             false,
         )
         .map_err(io::Error::other)?;
-        for (pixel, color) in rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)) {
+        for (pixel, color) in rgba
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(rgb.as_chunks::<3>().0)
+        {
             pixel[..3].copy_from_slice(color);
         }
     }

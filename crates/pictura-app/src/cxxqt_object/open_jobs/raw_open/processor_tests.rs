@@ -46,8 +46,7 @@ fn raw_source_reports_unsupported_record_without_writing() {
         &stores,
         None,
     )
-    .err()
-    .expect("unsupported setting");
+    .expect_err("unsupported setting");
     assert!(error.contains("Texture"));
     assert!(!path.with_extension("xmp").exists());
 }
@@ -179,8 +178,7 @@ fn reused_settings_do_not_hide_unsupported_source_record() {
         &stores,
         Some(&reused),
     )
-    .err()
-    .unwrap();
+    .unwrap_err();
     assert!(failure.contains("Texture"));
 }
 

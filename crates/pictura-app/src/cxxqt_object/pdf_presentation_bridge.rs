@@ -191,7 +191,7 @@ pub(super) fn pdf_presentation_load_open(
     };
     job.worker
         .as_ref()
-        .is_some_and(|worker| worker.reply(Reply::Load(result)))
+        .is_some_and(|worker| worker.reply(Reply::Load(result.map(Box::new))))
 }
 
 pub(super) fn pdf_presentation_refuse_source(job: &mut PdfPresentationBridge) -> bool {

@@ -4,7 +4,7 @@ use pictura_script::image_processor::model::{ImageProcessorSettings, ResizeBound
 
 #[test]
 fn jpeg_depth_and_resize_do_not_change_psd_or_source() {
-    let mut source = Document::from_rgba("source", 8, 4, &vec![120; 8 * 4 * 4]);
+    let mut source = Document::from_rgba("source", 8, 4, &[120; 8 * 4 * 4]);
     pictura_render::convert_bit_depth(&mut source, BitDepth::Sixteen).unwrap();
     let mut settings = ImageProcessorSettings::default();
     settings.jpeg.enabled = true;

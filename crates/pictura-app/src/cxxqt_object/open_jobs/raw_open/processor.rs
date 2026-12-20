@@ -34,7 +34,8 @@ pub(in crate::cxxqt_object) fn decode_for_processor(
 /// A bounded Raw input and the reservations retained while it is processed.
 pub(in crate::cxxqt_object) struct BoundedRawSource {
     pub document: Document,
-    pub settings: PicturaRawSettings,
+    #[cfg(test)]
+    pub settings: Box<PicturaRawSettings>,
     _input: pictura_core::memory::Reservation<'static>,
     _decode: pictura_core::memory::Reservation<'static>,
     _develop: pictura_core::memory::Reservation<'static>,
@@ -68,7 +69,8 @@ pub(in crate::cxxqt_object) fn load_bounded_processor_raw(
     let opened = develop_document(pending, &settings, false, &|_, _| {})?;
     Ok(BoundedRawSource {
         document: opened.doc,
-        settings,
+        #[cfg(test)]
+        settings: Box::new(settings),
         _input: input,
         _decode: decode,
         _develop: develop,

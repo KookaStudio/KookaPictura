@@ -8,7 +8,7 @@ mod contact_sheet_job;
 pub(in crate::cxxqt_object) use self::contact_sheet_job::install_generated_page;
 use self::contact_sheet_job::{install_page, ContactSheetSettings, ContactSheetWorker};
 use super::qobject::PictureView;
-use super::{helpers, helpers_composite, open_jobs, qobject};
+use super::{helpers, qobject};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
 use pictura_core::{ColorMode, Document};

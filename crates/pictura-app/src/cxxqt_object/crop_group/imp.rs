@@ -520,45 +520,6 @@ pub(super) fn remove_user_slice(mut view: Pin<&mut PictureView>, index: i32) -> 
     removed
 }
 
-#[cfg(test)]
-mod tests {
-    use super::apply_crop;
-    use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
-
-    fn background_doc() -> Document {
-        let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
-        let mut layer = crate::cxxqt_object::tests::pixel_layer("Background", 4, 4, (9, 9, 9));
-        layer.background = true;
-        doc.layers = LayerStack::from_layers(vec![layer]);
-        doc
-    }
-
-    #[test]
-    fn a_growing_crop_fills_the_background() {
-        let mut doc = background_doc();
-        assert!(apply_crop(&mut doc, -1, -1, 6, 6, false, 0xff0000));
-        assert_eq!((doc.width, doc.height), (6, 6));
-        let rect = doc.layers[0].rect;
-        assert_eq!((rect.width(), rect.height()), (6, 6));
-    }
-
-    #[test]
-    fn a_refused_background_fill_refuses_the_crop() {
-        let mut doc = background_doc();
-        pictura_core::memory::fail_next_plane_for_test();
-        assert!(!apply_crop(&mut doc, -1, -1, 6, 6, false, 0xff0000));
-        pictura_core::memory::clear_refusal();
-        assert_eq!((doc.width, doc.height), (4, 4));
-        let full = PsdRect {
-            top: 0,
-            left: 0,
-            bottom: 4,
-            right: 4,
-        };
-        assert_eq!(doc.layers[0].rect, full);
-    }
-}
-
 pub struct ScanPhotos {
     documents: Vec<Document>,
     error: String,
@@ -763,4 +724,43 @@ pub(super) fn scan_photos_install(
         .edit("Crop And Straighten Photos", |_| Edit::Full);
     target.as_mut().session_cancelled();
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_crop;
+    use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
+
+    fn background_doc() -> Document {
+        let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+        let mut layer = crate::cxxqt_object::tests::pixel_layer("Background", 4, 4, (9, 9, 9));
+        layer.background = true;
+        doc.layers = LayerStack::from_layers(vec![layer]);
+        doc
+    }
+
+    #[test]
+    fn a_growing_crop_fills_the_background() {
+        let mut doc = background_doc();
+        assert!(apply_crop(&mut doc, -1, -1, 6, 6, false, 0xff0000));
+        assert_eq!((doc.width, doc.height), (6, 6));
+        let rect = doc.layers[0].rect;
+        assert_eq!((rect.width(), rect.height()), (6, 6));
+    }
+
+    #[test]
+    fn a_refused_background_fill_refuses_the_crop() {
+        let mut doc = background_doc();
+        pictura_core::memory::fail_next_plane_for_test();
+        assert!(!apply_crop(&mut doc, -1, -1, 6, 6, false, 0xff0000));
+        pictura_core::memory::clear_refusal();
+        assert_eq!((doc.width, doc.height), (4, 4));
+        let full = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 4,
+            right: 4,
+        };
+        assert_eq!(doc.layers[0].rect, full);
+    }
 }

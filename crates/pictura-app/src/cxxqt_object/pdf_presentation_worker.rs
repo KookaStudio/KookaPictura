@@ -21,7 +21,7 @@ pub(super) enum Request {
 pub(super) enum Reply {
     Estimate(io::Result<[u64; 4]>),
     Admission(bool),
-    Load(io::Result<Document>),
+    Load(io::Result<Box<Document>>),
 }
 
 fn receive(
@@ -189,7 +189,7 @@ impl PdfPresentationWorker {
                 |index| {
                     let document = if sources[index].is_empty() {
                         match call(Request::Load(index))? {
-                            Reply::Load(result) => result?,
+                            Reply::Load(result) => *result?,
                             _ => return Err(io::Error::other("invalid PDF source response")),
                         }
                     } else {
@@ -316,7 +316,7 @@ mod tests {
                         pictura_core::ColorMode::Rgb,
                         pictura_core::BitDepth::Eight,
                     );
-                    assert!(job.reply(Reply::Load(Ok(doc))));
+                    assert!(job.reply(Reply::Load(Ok(Box::new(doc)))));
                 }
                 Some(_) => panic!("unexpected worker request"),
                 None => std::thread::yield_now(),
@@ -405,7 +405,7 @@ mod tests {
                                 pictura_core::ColorMode::Rgb,
                                 pictura_core::BitDepth::Eight,
                             );
-                            assert!(job.reply(Reply::Load(Ok(doc))));
+                            assert!(job.reply(Reply::Load(Ok(Box::new(doc)))));
                         }
                     }
                     Some(_) => panic!("unexpected worker request"),

@@ -4,6 +4,9 @@ use pictura_codec::{set_document_resolution, Resolution};
 use pictura_core::{BitDepth, ColorMode, Document, TypeSpec};
 use pictura_render::SheetGrid;
 
+#[cfg(test)]
+use crate::cxxqt_object::helpers_composite;
+
 pub(super) struct ContactSheetPage {
     document: Document,
     grid: SheetGrid,
@@ -263,7 +266,7 @@ fn decode_psd_fixture(
             .ok_or("could not read PSD fixture")?;
     let document =
         pictura_codec::read_psd_with(&bytes, policy).map_err(|_| "could not decode PSD fixture")?;
-    let composite = super::helpers_composite::current_buffer(&document, false);
+    let composite = helpers_composite::current_buffer(&document, false);
     let srgb = if policy == pictura_codec::Policy::Off {
         std::borrow::Cow::Borrowed(&composite)
     } else {
@@ -273,7 +276,7 @@ fn decode_psd_fixture(
         path.to_owned(),
         document.width,
         document.height,
-        super::helpers_composite::buffer_to_rgba_bytes(&srgb),
+        helpers_composite::buffer_to_rgba_bytes(&srgb),
     ))
 }
 
@@ -381,6 +384,111 @@ pub(in crate::cxxqt_object) fn install_generated_page(
     rust.session.dirty = true;
 }
 
+/// The GUI answers page-admission requests; the worker never accesses the
+/// thread-local memory gate or publishes documents itself.
+pub(super) struct ContactSheetWorker {
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    progress: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    requests: std::sync::mpsc::Receiver<usize>,
+    answers: std::sync::mpsc::Sender<bool>,
+    worker: Option<std::thread::JoinHandle<Result<Vec<Document>, String>>>,
+}
+
+impl ContactSheetWorker {
+    pub(super) fn start(
+        paths: Vec<String>,
+        settings: ContactSheetSettings,
+        policy: pictura_codec::Policy,
+        reservation: Option<std::sync::Arc<pictura_core::memory::Reservation<'static>>>,
+    ) -> Self {
+        use std::sync::atomic::Ordering;
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let progress = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let (request_tx, requests) = std::sync::mpsc::channel();
+        let (answers, answer_rx) = std::sync::mpsc::channel();
+        let worker_cancel = cancel.clone();
+        let worker_progress = progress.clone();
+        let worker = std::thread::spawn(move || {
+            let _reservation = reservation;
+            let count = paths.len();
+            build_pages(
+                count,
+                &settings,
+                &worker_cancel,
+                |page| {
+                    if request_tx.send(page).is_err() {
+                        return false;
+                    }
+                    loop {
+                        if worker_cancel.load(Ordering::Acquire) {
+                            return false;
+                        }
+                        match answer_rx.recv_timeout(std::time::Duration::from_millis(50)) {
+                            Ok(answer) => return answer,
+                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return false,
+                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                        }
+                    }
+                },
+                |index| {
+                    let source = decode_source(&paths[index], policy)?;
+                    worker_progress.store(
+                        ((index + 1) as u64 * 1000 / count as u64) as u32,
+                        Ordering::Release,
+                    );
+                    Ok(source)
+                },
+            )
+        });
+        Self {
+            cancel,
+            progress,
+            requests,
+            answers,
+            worker: Some(worker),
+        }
+    }
+
+    pub(super) fn admission_request(&self) -> Option<usize> {
+        self.requests.try_recv().ok()
+    }
+    pub(super) fn answer_admission(&self, admitted: bool) -> bool {
+        self.answers.send(admitted).is_ok()
+    }
+    pub(super) fn progress(&self) -> u32 {
+        self.progress.load(std::sync::atomic::Ordering::Acquire)
+    }
+    pub(super) fn running(&self) -> bool {
+        self.worker.as_ref().is_some_and(|job| !job.is_finished())
+    }
+    pub(super) fn cancel(&self) {
+        self.cancel
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+    pub(super) fn finish(&mut self) -> Result<Vec<Document>, String> {
+        if self.running() {
+            return Err("contact-sheet job is still running".into());
+        }
+        let result = self
+            .worker
+            .take()
+            .ok_or("contact-sheet job already finished")?
+            .join()
+            .map_err(|_| "contact-sheet worker failed")?;
+        if self.cancel.load(std::sync::atomic::Ordering::Acquire) {
+            Err("contact sheet cancelled".into())
+        } else {
+            result
+        }
+    }
+}
+
+impl Drop for ContactSheetWorker {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -427,11 +535,11 @@ mod tests {
             if !profiled {
                 assert!(reopened.layers.is_empty());
             }
-            let source = super::super::helpers_composite::current_buffer(&reopened, false);
-            let raw = super::super::helpers_composite::buffer_to_rgba_bytes(&source);
-            let expected = super::super::helpers_composite::buffer_to_rgba_bytes(
-                &pictura_codec::buffer_to_srgb(&reopened, &source),
-            );
+            let source = helpers_composite::current_buffer(&reopened, false);
+            let raw = helpers_composite::buffer_to_rgba_bytes(&source);
+            let expected = helpers_composite::buffer_to_rgba_bytes(&pictura_codec::buffer_to_srgb(
+                &reopened, &source,
+            ));
             if profiled {
                 assert_ne!(expected, raw, "fixture must exercise conversion");
             }
@@ -497,7 +605,7 @@ mod tests {
         assert_eq!((red.left, red.right), (0, 2));
         assert_eq!((blue.left, blue.right), (2, 3));
         let image = pictura_render::composite_rgba(&doc);
-        let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(&image);
+        let rgba = helpers_composite::buffer_to_rgba_bytes(&image);
         assert_eq!(&rgba[0..4], &[255, 0, 0, 255]);
         assert_eq!(&rgba[8..12], &[0, 0, 255, 255]);
     }
@@ -709,110 +817,5 @@ mod tests {
         assert!(page
             .finish(ColorMode::Rgb, false, None, None, Default::default())
             .is_err());
-    }
-}
-
-/// The GUI answers page-admission requests; the worker never accesses the
-/// thread-local memory gate or publishes documents itself.
-pub(super) struct ContactSheetWorker {
-    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    progress: std::sync::Arc<std::sync::atomic::AtomicU32>,
-    requests: std::sync::mpsc::Receiver<usize>,
-    answers: std::sync::mpsc::Sender<bool>,
-    worker: Option<std::thread::JoinHandle<Result<Vec<Document>, String>>>,
-}
-
-impl ContactSheetWorker {
-    pub(super) fn start(
-        paths: Vec<String>,
-        settings: ContactSheetSettings,
-        policy: pictura_codec::Policy,
-        reservation: Option<std::sync::Arc<pictura_core::memory::Reservation<'static>>>,
-    ) -> Self {
-        use std::sync::atomic::Ordering;
-        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let progress = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
-        let (request_tx, requests) = std::sync::mpsc::channel();
-        let (answers, answer_rx) = std::sync::mpsc::channel();
-        let worker_cancel = cancel.clone();
-        let worker_progress = progress.clone();
-        let worker = std::thread::spawn(move || {
-            let _reservation = reservation;
-            let count = paths.len();
-            build_pages(
-                count,
-                &settings,
-                &worker_cancel,
-                |page| {
-                    if request_tx.send(page).is_err() {
-                        return false;
-                    }
-                    loop {
-                        if worker_cancel.load(Ordering::Acquire) {
-                            return false;
-                        }
-                        match answer_rx.recv_timeout(std::time::Duration::from_millis(50)) {
-                            Ok(answer) => return answer,
-                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return false,
-                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-                        }
-                    }
-                },
-                |index| {
-                    let source = decode_source(&paths[index], policy)?;
-                    worker_progress.store(
-                        ((index + 1) as u64 * 1000 / count as u64) as u32,
-                        Ordering::Release,
-                    );
-                    Ok(source)
-                },
-            )
-        });
-        Self {
-            cancel,
-            progress,
-            requests,
-            answers,
-            worker: Some(worker),
-        }
-    }
-
-    pub(super) fn admission_request(&self) -> Option<usize> {
-        self.requests.try_recv().ok()
-    }
-    pub(super) fn answer_admission(&self, admitted: bool) -> bool {
-        self.answers.send(admitted).is_ok()
-    }
-    pub(super) fn progress(&self) -> u32 {
-        self.progress.load(std::sync::atomic::Ordering::Acquire)
-    }
-    pub(super) fn running(&self) -> bool {
-        self.worker.as_ref().is_some_and(|job| !job.is_finished())
-    }
-    pub(super) fn cancel(&self) {
-        self.cancel
-            .store(true, std::sync::atomic::Ordering::Release);
-    }
-    pub(super) fn finish(&mut self) -> Result<Vec<Document>, String> {
-        if self.running() {
-            return Err("contact-sheet job is still running".into());
-        }
-        let result = self
-            .worker
-            .take()
-            .ok_or("contact-sheet job already finished")?
-            .join()
-            .map_err(|_| "contact-sheet worker failed")?;
-        if self.cancel.load(std::sync::atomic::Ordering::Acquire) {
-            Err("contact sheet cancelled".into())
-        } else {
-            result
-        }
-    }
-}
-
-impl Drop for ContactSheetWorker {
-    fn drop(&mut self) {
-        self.cancel();
     }
 }

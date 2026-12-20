@@ -158,28 +158,19 @@ pub(in crate::cxxqt_object) fn photo_folder(
     Ok(entries.into_iter().map(|(_, _, path)| path).collect())
 }
 
-/// Decode the exact probed bytes and retain their original profile samples.
-pub(in crate::cxxqt_object) fn decode_oriented_unconverted(
-    bytes: &[u8],
-    extension: &str,
-) -> Result<(Vec<u8>, u32, u32), String> {
-    let (width, height) = probe(bytes, extension)?;
-    let rotation = ImageInfo::inspect(bytes)?
-        .exif
-        .map(orientation)
-        .transpose()?
-        .unwrap_or(1);
-    let (rgba, actual_width, actual_height) =
-        super::super::decode_import(bytes).ok_or("Could not decode image.")?;
-    check_dimensions((width, height), (actual_width, actual_height))?;
-    Ok(orient(rgba, width, height, rotation))
+pub(in crate::cxxqt_object) struct OrientedRaster {
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub icc: Option<Vec<u8>>,
+    pub exif: Option<Vec<u8>>,
 }
 
 /// Decode oriented pixels while retaining the validated, ordered ICC bytes.
 pub(in crate::cxxqt_object) fn decode_oriented_with_profile(
     bytes: &[u8],
     extension: &str,
-) -> Result<(Vec<u8>, u32, u32, Option<Vec<u8>>, Option<Vec<u8>>), String> {
+) -> Result<OrientedRaster, String> {
     let (width, height) = probe(bytes, extension)?;
     let info = ImageInfo::inspect(bytes)?;
     let rotation = info.exif.map(orientation).transpose()?.unwrap_or(1);
@@ -197,7 +188,13 @@ pub(in crate::cxxqt_object) fn decode_oriented_with_profile(
         super::super::decode_import(bytes).ok_or("Could not decode image.")?;
     check_dimensions((width, height), (actual_width, actual_height))?;
     let (rgba, width, height) = orient(rgba, width, height, rotation);
-    Ok((rgba, width, height, icc, exif))
+    Ok(OrientedRaster {
+        rgba,
+        width,
+        height,
+        icc,
+        exif,
+    })
 }
 
 fn encoded_profile_channels(bytes: &[u8]) -> Option<u8> {
@@ -415,8 +412,10 @@ fn orientation(tiff: &[u8]) -> Result<u8, &'static str> {
     let entries = directory.get(2..2 + count * 12).ok_or(error)?;
     let mut turn = None;
     for entry in entries
-        .chunks_exact(12)
-        .filter(|entry| short(entry) == 0x0112)
+        .as_chunks::<12>()
+        .0
+        .iter()
+        .filter(|entry| short(entry.as_slice()) == 0x0112)
     {
         if short(&entry[2..]) != 3 || long(&entry[4..]) != 1 {
             return Err(error);
@@ -488,13 +487,19 @@ fn to_srgb(
         )
         .map_err(|error| error.to_string()),
         Some(1) => {
-            if rgba.chunks_exact(4).any(|p| p[0] != p[1] || p[0] != p[2]) {
+            let pixels = rgba.as_chunks::<4>().0;
+            if pixels.iter().any(|p| p[0] != p[1] || p[0] != p[2]) {
                 return Err("A grayscale color profile cannot be applied to RGB pixels.".into());
             }
-            let gray: Vec<_> = rgba.chunks_exact(4).map(|p| p[0]).collect();
+            let gray: Vec<_> = pixels.iter().map(|p| p[0]).collect();
             let rgb = pictura_color::convert_space(profile, &destination, &gray, intent, false)
                 .map_err(|error| error.to_string())?;
-            for (pixel, color) in rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)) {
+            for (pixel, color) in rgba
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(rgb.as_chunks::<3>().0)
+            {
                 pixel[..3].copy_from_slice(color);
             }
             Ok(rgba)
@@ -510,7 +515,7 @@ fn orient(input: Vec<u8>, width: u32, height: u32, orientation: u8) -> (Vec<u8>,
     let (w, h) = (width as usize, height as usize);
     let (output_w, output_h) = if orientation >= 5 { (h, w) } else { (w, h) };
     let mut output = vec![0; input.len()];
-    for (index, sample) in input.chunks_exact(4).enumerate() {
+    for (index, sample) in input.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (index % w, index / w);
         let (sx, sy) = match orientation {
             2 => (w - 1 - x, y),
@@ -551,7 +556,11 @@ mod tests {
             let (rgba, w, h) = orient(image.clone(), 3, 2, index as u8 + 1);
             assert_eq!((w, h), if index < 4 { (3, 2) } else { (2, 3) });
             assert_eq!(
-                rgba.chunks_exact(4).map(|px| px[0]).collect::<Vec<_>>(),
+                rgba.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|px| px[0])
+                    .collect::<Vec<_>>(),
                 expected
             );
         }
