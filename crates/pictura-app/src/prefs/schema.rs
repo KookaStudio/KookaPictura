@@ -129,6 +129,10 @@ fields! {
     "menus" / "menuItems": BTreeMap<String, String> = BTreeMap::new();
     "plugins" / "additionalPluginsFolder": String = String::new();
     "plugins" / "disabledPluginIds": Vec<String> = Vec::new();
+    "browser" / "browserStartLocation": String = String::new();
+    "browser" / "browserFavorites": Vec<String> = Vec::new();
+    "browser" / "thumbnailSize": i32 = 128;
+    "browser" / "thumbnailCacheLimit": i32 = 256 * 1024 * 1024;
 }
 
 pub(super) fn version(table: &Table) -> Result<i64, String> {

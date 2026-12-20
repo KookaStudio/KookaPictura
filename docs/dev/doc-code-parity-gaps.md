@@ -256,7 +256,7 @@ Quick Mask is tracked by `#172`.
 | AUTO-6 | `rust-scripting-replacement.md` | Script console, sandbox limits, security prompt, progress bridge | MISSING | none found | #621 |
 | AUTO-7 | `variables-and-data-driven-graphics.md` | Variables / data-driven graphics | MISSING | `crates/pictura-script/src/command_catalogue/entries.rs` | #622 |
 | AUTO-8 | `plugin-sdk.md` | Rust C-ABI plugin loader + Plug-in manager dialog | SHIPPED | `crates/pictura-plugin/src/`; `crates/pictura-app/cpp/plugin_host.cpp`; `crates/pictura-app/cpp/plugin_manager_dialog.cpp`; `crates/pictura-app/cpp/preferences_plugins_page.cpp` | #623 |
-| AUTO-9 | `mini-bridge.md` | Mini-Bridge replacement Files panel | MISSING | none found | #624 |
+| AUTO-9 | `mini-bridge.md` | Mini-Bridge replacement Files panel | SHIPPED | `crates/pictura-app/cpp/panels/files_panel.cpp`; `crates/pictura-app/cpp/panels/files_model.cpp`; `crates/pictura-app/src/cxxqt_object/helpers/browser.rs`; `tst_files_panel` | #624 |
 
 The Actions panel and engine shipped in `#301` (`crates/pictura-app/cpp/panels/actions_panel.*`, `crates/pictura-app/cpp/panels/actions_tree_model.*`, `crates/pictura-app/src/cxxqt_object/actions_engine.rs`, `crates/pictura-script`). The command-recording coverage matrix lives with the catalogue: every implemented id is classified **Adobe-verified**, **app-native** (`pictura.<id>`), or **non-recordable**, and the catalogue test fails on an unclassified id. Tool strokes, conditional steps, and Insert Path are app-native `TEXT` events, not Adobe-interoperable; a `.atn` produced with them preserves and replays in Kooka Pictura but is not claimed as CS6-compatible. Supported tool strokes (Brush, Pencil, Color Replacement, Mixer Brush, Clone Stamp, Pattern Stamp, History/Art History Brush, Eraser, Background Eraser, Blur, Sharpen, Smudge, Dodge, Burn, Sponge) and toolbar tool operations replay; native tool-specific and mask strokes are refused until replay paths land. Unknown imported event identifiers are preserved and reported at playback; an unknown descriptor type fails closed.
 
@@ -278,7 +278,7 @@ The Actions panel and engine shipped in `#301` (`crates/pictura-app/cpp/panels/a
 | WF-11 | `measurement-and-count.md` | Measurement scale/presets, exporters, PSD resource 1074 | SHIPPED | `crates/pictura-app/cpp`; #635 | #635 |
 | WF-12 | `scratch-disks-and-memory.md` | Performance pane shipped (#636): Memory Usage slider and ceiling, History States applied at once, Cache Levels capping the view pyramid (default 8, a deliberate departure from CS6's 4) with approximated presets, a fixed 256 px Cache Tile Size, the Scratch Disks list, the graphics-processor line, and Scratch Sizes (governor used/ceiling) and Efficiency (latest interval) status-bar readouts; no Basic/Normal/Advanced GPU modes (owner decision), and the Info panel does not offer the readouts | SHIPPED | `preferences_performance.cpp`; `status_readouts.cpp`; `pictura-app/src/history/depth.rs`; `pictura-render/src/tile_pyramid.rs`; `tst_performance_preferences` | #636 |
 | WF-13 | `document-lifecycle.md`, `crash-recovery-and-autosave.md` | Background Save, durable crash journal, PSD 1086/1087 | SHIPPED | `crates/pictura-app/src/history/recovery.rs`; `crates/pictura-codec/src/image_resources.rs` | #637 |
-| WF-14 | `bridge-and-interop.md` | Edit Contents, PDF Paste As, and repair of supported external Smart Object links ship. Editable Illustrator clipboard paste as Paths or Shape Layer and the Files panel remain. | PARTIAL | `crates/pictura-app/src/cxxqt_object/pdf_export/import/imp/vector.rs`; `crates/pictura-app/cpp/panels/layers_row_actions.cpp` | #638, #624 |
+| WF-14 | `bridge-and-interop.md` | Edit Contents, PDF Paste As, repair of supported external Smart Object links, and the native Files panel ship. Editable Illustrator clipboard paste as Paths or Shape Layer remains. | PARTIAL | `crates/pictura-app/src/cxxqt_object/pdf_export/import/imp/vector.rs`; `crates/pictura-app/cpp/panels/layers_row_actions.cpp`; `crates/pictura-app/cpp/panels/files_panel.cpp` | #638 |
 | WF-15 | `document-lifecycle.md` | Maximize PSD/PSB Compatibility preference | SHIPPED | `crates/pictura-app/cpp/import_save_save.cpp`; `tst_psd_compatibility` | #639 |
 | WF-16 | `update-and-versioning.md` | Document-format version policy (`opDocumentVersion`/`minReaderVersion`, Version Info 1057) | SHIPPED | `crates/pictura-codec/src/document_version.rs`; `tst_document_version_policy` | #640 |
 
@@ -402,6 +402,7 @@ Pictura Raw · `#436`/`#437`/`#438` mask/channel click · `#448` slider recompos
 - **Corrections from the `#1522` tracker sweep.** Seven rows are now `SHIPPED`
   (`TOOL-23` #547, `WF-13` #637, `WF-15` #639, `WF-16` #640, `XC-1` #641,
   `XC-5` #645, `XC-9` #649). `WF-14` records the shipped interop work and the
-  remaining editable Illustrator paste (#638) and Files panel (#624).
-  `XC-11` (#651) records the shipped frame budget, tile cache, and scratch
-  paging, leaving the scheduler and cancellation (#944/#945).
+  remaining editable Illustrator paste (#638); the native Files panel ships
+  (`AUTO-9`, #624). `XC-11` (#651) records the shipped frame budget, tile
+  cache, and scratch paging, leaving the scheduler and cancellation
+  (#944/#945).

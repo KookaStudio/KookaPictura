@@ -47,6 +47,10 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/curve_widget.h
     crates/pictura-app/cpp/panels/curves_controls.cpp
     crates/pictura-app/cpp/panels/curves_controls.h
+    crates/pictura-app/cpp/panels/files_model.cpp
+    crates/pictura-app/cpp/panels/files_model.h
+    crates/pictura-app/cpp/panels/files_panel.cpp
+    crates/pictura-app/cpp/panels/files_panel.h
     crates/pictura-app/cpp/panels/glyphs_panel.cpp
     crates/pictura-app/cpp/panels/histogram_panel.cpp
     crates/pictura-app/cpp/panels/histogram_panel.h

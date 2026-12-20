@@ -23,6 +23,7 @@
 #include "panels/character_styles_panel.h"
 #include "panels/clone_source_panel.h"
 #include "panels/color_panel.h"
+#include "panels/files_panel.h"
 #include "panels/glyphs_panel.h"
 #include "panels/histogram_panel.h"
 #include "panels/history_panel.h"
@@ -241,6 +242,34 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
                      [this](QMenu* menu) { stylesPanel_->updatePanelMenu(menu); });
     layersPanel_->installStyleDrops();
 
+    filesPanel_ = new FilesPanel(shell_);
+    filesPanel_->setObjectName(QStringLiteral("filesPanel"));
+    connect(filesPanel_, &FilesPanel::openRequested, this, [this](const QStringList& paths) {
+        if (hooks_.openFiles) {
+            hooks_.openFiles(paths);
+        }
+    });
+    connect(filesPanel_, &FilesPanel::placeRequested, this, [this](const QStringList& paths) {
+        if (hooks_.placeFiles) {
+            hooks_.placeFiles(paths);
+        }
+    });
+    connect(filesPanel_, &FilesPanel::openAsSmartObjectRequested, this, [this](const QString& path) {
+        if (hooks_.openAsSmartObject) {
+            hooks_.openAsSmartObject(path);
+        }
+    });
+    connect(filesPanel_, &FilesPanel::revealRequested, this, [this](const QString& path) {
+        if (hooks_.revealInFileManager) {
+            hooks_.revealInFileManager(path);
+        }
+    });
+    connect(filesPanel_, &FilesPanel::statusMessage, this, [this](const QString& message) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(message, 6000);
+        }
+    });
+
     brushPanel_ = new BrushPanel(shell_);
     brushPanel_->setObjectName(QStringLiteral("brushPanel"));
 
@@ -293,6 +322,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     registerPanel(glyphsPanel_, Qt::RightDockWidgetArea);
     registerPanel(paragraphStylesPanel_, Qt::RightDockWidgetArea);
     registerPanel(characterStylesPanel_, Qt::RightDockWidgetArea);
+    registerPanel(filesPanel_, Qt::RightDockWidgetArea);
 
     // CS6 Essentials groups and order. The tab text is the panel title and the
     // tab icon reuses the panel's `window.panels.<name>` asset.
@@ -384,6 +414,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
              QString::fromLatin1(command_ids::WindowPanelsToolPresets));
     addPanel(overflowGroup, layerCompsPanel_, tr("Layer Comps"),
              QStringLiteral("window.panels.layer.comps"));
+    addPanel(overflowGroup, filesPanel_, tr("Files"), QStringLiteral("file.open"));
     attachGroup(overflowGroup);
 
     // CS6 docks Character and Paragraph as one group, opened from the Window
@@ -424,6 +455,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     panelColumn_->showPanel(QStringLiteral("paragraphStylesPanel"), false);
     panelColumn_->showPanel(QStringLiteral("characterStylesPanel"), false);
     panelColumn_->showPanel(QStringLiteral("layerCompsPanel"), false);
+    panelColumn_->showPanel(QStringLiteral("filesPanel"), false);
 
     wireStaticPanels();
     buildingPanels_ = false;

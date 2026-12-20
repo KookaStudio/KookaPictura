@@ -13,6 +13,7 @@
 #include "panels/character_styles_panel.h"
 #include "panels/clone_source_panel.h"
 #include "panels/color_panel.h"
+#include "panels/files_panel.h"
 #include "panels/glyphs_panel.h"
 #include "panels/histogram_panel.h"
 #include "panels/history_panel.h"
@@ -158,7 +159,8 @@ QList<QWidget*> PanelHost::panelWidgets() const
             gradientsPanel_, patternsPanel_,     notesPanel_,         propertiesPanel_,
             adjustmentsPanel_, channelsPanel_,   pathsPanel_,         actionsPanel_,
             stylesPanel_,   brushPanel_,         cloneSourcePanel_,   characterPanel_,
-            paragraphPanel_, glyphsPanel_,       paragraphStylesPanel_, characterStylesPanel_};
+            paragraphPanel_, glyphsPanel_,       paragraphStylesPanel_, characterStylesPanel_,
+            filesPanel_};
 }
 
 bool PanelHost::registerPanel(QWidget* panel, Qt::DockWidgetArea area)

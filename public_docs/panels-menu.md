@@ -12,8 +12,11 @@ Choose **Window ▸ Panels**.
 A tick means the panel is open. Click a name to open or close it. A greyed name is not available yet.
 
 The panels include Actions, Adjustments, Brush, Channels, Character, Character Styles, Clone Source,
-Color, Glyphs, Gradients, Histogram, History, Info, Layers, Navigator, Notes, Paragraph, Paragraph
-Styles, Paths, Patterns, Properties and more.
+Color, Files, Glyphs, Gradients, Histogram, History, Info, Layers, Navigator, Notes, Paragraph,
+Paragraph Styles, Paths, Patterns, Properties and more.
+
+**Files** is the local file browser: it shows favorites, a folder tree, thumbnails, a preview and
+read-only metadata, and can open, place or drag files into the workspace.
 
 Some have a shortcut shown in the menu, such as `F9` for Actions and `F5` for Brush.
 

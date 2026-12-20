@@ -19,6 +19,7 @@
 #include "api/document_api.h"
 #include "busy_job.h"
 #include "file_drop_router.h"
+#include "frame_place.h"
 #include "fonts.h"
 #include "localization.h"
 #include "frame_canvas.h"
@@ -189,6 +190,16 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     scriptHost_ = new ScriptHost(*this, *actionsModel);
     PanelHost::Hooks panelHooks;
     panelHooks.saveSession = [this]() { saveSession(); };
+    panelHooks.openFiles = [this](const QStringList& paths) { openUserPaths(paths); };
+    panelHooks.placeFiles = [this](const QStringList& paths) { placeDocuments(*this, paths); };
+    panelHooks.openAsSmartObject = [this](const QString& path) {
+        startOpenAsSmartObjectPath(path);
+    };
+    panelHooks.revealInFileManager = [this](const QString& path) {
+        const QFileInfo info(path);
+        const QString folder = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
+        openExternalUrl(QUrl::fromLocalFile(folder));
+    };
     panelHooks.interfaceOptionsRequested = [this]() {
         showPreferences(PreferencesDialog::kInterface);
     };

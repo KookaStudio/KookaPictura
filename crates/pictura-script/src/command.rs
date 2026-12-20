@@ -397,7 +397,7 @@ static NON_RECORDABLE: &[&str] = &[
     "window.arrange.new.window.for.file",
     "window.panels.actions", "window.panels.adjustments", "window.panels.brushes",
     "window.panels.channels", "window.panels.character", "window.panels.cloneSource",
-    "window.panels.color", "window.panels.glyphs", "window.panels.gradients",
+    "window.panels.color", "window.panels.files", "window.panels.glyphs", "window.panels.gradients",
     "window.panels.histogram", "window.panels.history", "window.panels.info",
     "window.panels.layers", "window.panels.navigator", "window.panels.notes",
     "window.panels.paragraph", "window.panels.paragraphStyles", "window.panels.paths",

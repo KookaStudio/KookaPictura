@@ -3,6 +3,7 @@ use pictura_core::{BlendMode, ColorLabel, Document, Layer, LayerMask, LockFlags,
 use pictura_paint::{PaintMode, Rgba};
 use pictura_select::CombineMode;
 
+pub(crate) mod browser;
 mod geometry_admit;
 pub(super) mod memory_gate;
 pub(super) mod memory_report;

@@ -64,6 +64,7 @@ constexpr PanelTitleSource kPanelTitleSources[] = {
     {"glyphsPanel", "Glyphs"},
     {"paragraphStylesPanel", "Paragraph Styles"},
     {"characterStylesPanel", "Character Styles"},
+    {"filesPanel", "Files"},
 };
 
 QString panelTitleSource(const QString& objectName)
