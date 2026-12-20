@@ -134,13 +134,12 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
     // no tool page renders underneath it.
     workspaceSwitcher_ = new QToolButton(this);
     workspaceSwitcher_->setObjectName(QStringLiteral("workspaceSwitcher"));
+    workspaceSwitcher_->setProperty("picturaUserLabel", true);
     workspaceSwitcher_->setPopupMode(QToolButton::MenuButtonPopup);
     workspaceSwitcher_->setToolButtonStyle(Qt::ToolButtonTextOnly);
     workspaceSwitcher_->setAutoRaise(true);
     workspaceSwitcher_->setFocusPolicy(Qt::NoFocus);
-    connect(workspaceSwitcher_, &QToolButton::clicked, workspaceSwitcher_,
-            [this]() { workspaceSwitcher_->showMenu(); });
-
+    connect(workspaceSwitcher_, &QToolButton::clicked, workspaceSwitcher_, &QToolButton::showMenu);
     if (controller_) {
         showTool(controller_->activeTool());
         // A Free Transform session switches the bar to its own page and back.
@@ -760,9 +759,9 @@ QWidget* OptionsBar::buildCountPage(ToolId id)
 
     auto* group = new QComboBox(page);
     group->setObjectName(QStringLiteral("optionsCountGroup"));
+    group->setProperty("picturaUserLabel", true);
     group->setMinimumWidth(130);
     layout->addWidget(group);
-
     auto* eye = new QToolButton(page);
     eye->setObjectName(QStringLiteral("optionsCountVisible"));
     eye->setCheckable(true);
@@ -1091,6 +1090,7 @@ QToolButton* OptionsBar::toolButton(ToolId id, QWidget* parent)
                 continue;
             }
             auto* action = menu->addAction(preset.name);
+            action->setProperty("picturaUserLabel", true);
             action->setProperty("libraryToolPreset", true);
             connect(action, &QAction::triggered, this, [this, values = preset.values] {
                 if (controller_) {

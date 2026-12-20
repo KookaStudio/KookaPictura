@@ -192,6 +192,9 @@ public:
                  int role = Qt::EditRole) override;
     QVariant headerData(int section, Qt::Orientation orientation,
                         int role = Qt::DisplayRole) const override;
+    // Re-emit the localized tooltip/accessibility/header text after a live
+    // language switch without resetting rows or selection.
+    void retranslate();
     Qt::ItemFlags flags(const QModelIndex& index) const override;
 
     QStringList mimeTypes() const override;

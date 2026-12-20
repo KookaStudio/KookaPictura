@@ -2,15 +2,35 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QHash>
+#include <QtCore/QPair>
+#include <QtCore/QPointer>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QResource>
 #include <QtCore/QSaveFile>
+#include <QtCore/QSet>
+#include <QtCore/QSignalBlocker>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QThread>
 #include <QtCore/QUuid>
 #include <QtCore/QXmlStreamReader>
+#include <QtGui/QAction>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QTextDocument>
+#include <QtWidgets/QAbstractButton>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QGroupBox>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QTabWidget>
+#include <QtWidgets/QWidget>
 
 #include <optional>
 #include <utility>
@@ -280,21 +300,688 @@ QString importPath(const QString& selection)
     return QDir(uiTranslationsDirectory()).filePath(id + QStringLiteral(".ts"));
 }
 
-QString systemLanguage(const QStringList& preferred)
+// ---- Translation lookup tracking and live UI retranslation ----
+
+struct MessageRef {
+    QString context;
+    QString source;
+    QString disambiguation;
+};
+
+using TextIndex = QHash<QString, QList<MessageRef>>;
+
+TextIndex g_textIndex;
+TextIndex g_pendingIndex;
+bool g_hasPendingIndex = false;
+std::unique_ptr<QTranslator> g_ownedTranslator;
+QPointer<QTranslator> g_activeTranslator;
+bool g_runtimeReady = false;
+
+void recordTranslation(const char* context, const char* source, const char* disambiguation,
+                       const QString& result)
 {
-    for (const auto& tag : preferred) {
-        const auto language = QLocale(tag).language();
-        switch (language) {
-        case QLocale::English: return QStringLiteral("en");
-        case QLocale::German: return QStringLiteral("de");
-        case QLocale::Finnish: return QStringLiteral("fi");
-        default: break;
+    const auto* app = QCoreApplication::instance();
+    // Only GUI-thread lookups can populate the in-place widget text index.
+    if (!app || QThread::currentThread() != app->thread()
+        || !context || !source || result.isEmpty()) {
+        return;
+    }
+    const QString keyContext = QString::fromUtf8(context);
+    const QString keySource = QString::fromUtf8(source);
+    const QString keyDisambiguation = disambiguation ? QString::fromUtf8(disambiguation) : QString();
+    auto& refs = g_textIndex[result];
+    for (const MessageRef& ref : refs) {
+        if (ref.context == keyContext && ref.source == keySource
+            && ref.disambiguation == keyDisambiguation) {
+            return;
         }
     }
-    return QStringLiteral("en");
+    if (refs.size() < 64) {
+        refs.append(MessageRef{keyContext, keySource, keyDisambiguation});
+    }
+}
+
+class RecordingTranslator final : public QTranslator {
+public:
+    explicit RecordingTranslator(std::unique_ptr<QTranslator> inner)
+        : inner_(std::move(inner))
+    {
+    }
+
+    bool isEmpty() const override { return !inner_ || inner_->isEmpty(); }
+
+    QString translate(const char* context, const char* sourceText, const char* disambiguation,
+                      int n) const override
+    {
+        if (!inner_) {
+            return {};
+        }
+        const QString result = inner_->translate(context, sourceText, disambiguation, n);
+        if (!result.isNull() && !result.isEmpty()) {
+            recordTranslation(context, sourceText, disambiguation, result);
+        }
+        return result;
+    }
+
+private:
+    std::unique_ptr<QTranslator> inner_;
+};
+
+class SourceTracker final : public QTranslator {
+public:
+    bool isEmpty() const override { return false; }
+
+    QString translate(const char* context, const char* sourceText, const char* disambiguation,
+                      int n) const override
+    {
+        Q_UNUSED(n);
+        if (context && sourceText) {
+            recordTranslation(context, sourceText, disambiguation,
+                              QString::fromUtf8(sourceText));
+        }
+        return {};
+    }
+};
+
+class LanguageChangeBlocker final : public QObject {
+public:
+    explicit LanguageChangeBlocker(QObject* application)
+        : application_(application)
+    {
+        if (application_) {
+            application_->installEventFilter(this);
+        }
+    }
+
+    ~LanguageChangeBlocker() override { release(); }
+
+    void release()
+    {
+        if (application_) {
+            if (QCoreApplication::instance() == application_) {
+                application_->removeEventFilter(this);
+            }
+            application_ = nullptr;
+        }
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == application_ && event->type() == QEvent::LanguageChange) {
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    QObject* application_ = nullptr;
+};
+
+QString substitutePlaceholders(const QString& text, const QHash<QString, QString>& args)
+{
+    if (args.isEmpty() || text.isEmpty()) {
+        return text;
+    }
+    QString out;
+    out.reserve(text.size() + 16);
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        if (text.at(i) != QLatin1Char('%')) {
+            out += text.at(i);
+            continue;
+        }
+        qsizetype j = i + 1;
+        if (j < text.size() && text.at(j) == QLatin1Char('L')) {
+            ++j;
+        }
+        if (j >= text.size() || !(text.at(j).isDigit() || text.at(j) == QLatin1Char('n'))) {
+            out += text.at(i);
+            continue;
+        }
+        qsizetype start = j;
+        if (text.at(j) == QLatin1Char('n')) {
+            ++j;
+        } else {
+            while (j < text.size() && text.at(j).isDigit()) {
+                ++j;
+            }
+        }
+        const QString token = text.mid(start, j - start);
+        const auto found = args.constFind(token);
+        if (found != args.cend()) {
+            out += found.value();
+        } else {
+            out += text.mid(i, j - i);
+        }
+        i = j - 1;
+    }
+    return out;
+}
+
+struct TemplateEntry {
+    QRegularExpression regex;
+    QList<QPair<QString, int>> captures;
+    QList<MessageRef> refs;
+};
+
+QList<TemplateEntry> buildTemplates(const TextIndex& index)
+{
+    QList<TemplateEntry> templates;
+    for (auto it = index.cbegin(); it != index.cend(); ++it) {
+        const QString& text = it.key();
+        bool hasPlaceholder = false;
+        for (qsizetype i = 0; i + 1 < text.size(); ++i) {
+            if (text.at(i) != QLatin1Char('%')) {
+                continue;
+            }
+            qsizetype j = i + 1;
+            if (j < text.size() && text.at(j) == QLatin1Char('L')) {
+                ++j;
+            }
+            if (j < text.size() && (text.at(j).isDigit() || text.at(j) == QLatin1Char('n'))) {
+                hasPlaceholder = true;
+                break;
+            }
+        }
+        if (!hasPlaceholder) {
+            continue;
+        }
+        QString pattern = QStringLiteral("^");
+        QList<QPair<QString, int>> captures;
+        int groups = 0;
+        for (qsizetype i = 0; i < text.size();) {
+            bool placeholder = false;
+            if (text.at(i) == QLatin1Char('%')) {
+                qsizetype j = i + 1;
+                if (j < text.size() && text.at(j) == QLatin1Char('L')) {
+                    ++j;
+                }
+                if (j < text.size() && (text.at(j).isDigit() || text.at(j) == QLatin1Char('n'))) {
+                    const qsizetype start = j;
+                    if (text.at(j) == QLatin1Char('n')) {
+                        ++j;
+                    } else {
+                        while (j < text.size() && text.at(j).isDigit()) {
+                            ++j;
+                        }
+                    }
+                    const QString token = text.mid(start, j - start);
+                    if (token == QLatin1String("n") || (token.toInt() > 0 && !token.startsWith(QLatin1Char('0')))) {
+                        pattern += token == QLatin1String("n") ? QStringLiteral("(\\d+)")
+                                                               : QStringLiteral("(.*?)");
+                        captures.append(qMakePair(token, ++groups));
+                        i = j;
+                        placeholder = true;
+                    }
+                }
+            }
+            if (!placeholder) {
+                pattern += QRegularExpression::escape(QString(text.at(i)));
+                ++i;
+            }
+        }
+        pattern += QLatin1Char('$');
+        TemplateEntry entry;
+        entry.regex = QRegularExpression(pattern, QRegularExpression::DotMatchesEverythingOption);
+        if (!entry.regex.isValid()) {
+            continue;
+        }
+        entry.captures = std::move(captures);
+        entry.refs = it.value();
+        templates.append(std::move(entry));
+    }
+    return templates;
+}
+
+void collectOutputs(const QList<MessageRef>& refs, const QHash<QString, QString>& args,
+                    QSet<QString>& outputs)
+{
+    for (const MessageRef& ref : refs) {
+        const QByteArray context = ref.context.toUtf8();
+        const QByteArray source = ref.source.toUtf8();
+        const QByteArray disambiguation = ref.disambiguation.toUtf8();
+        QString translated = QCoreApplication::translate(
+            context.constData(), source.constData(),
+            ref.disambiguation.isEmpty() ? nullptr : disambiguation.constData());
+        if (!args.isEmpty()) {
+            translated = substitutePlaceholders(translated, args);
+        }
+        if (!translated.isEmpty()) {
+            outputs.insert(translated);
+        }
+    }
+}
+
+QString resolveText(const QString& text, const TextIndex& oldIndex,
+                    const QList<TemplateEntry>& templates)
+{
+    if (text.isEmpty()) {
+        return text;
+    }
+    QSet<QString> outputs;
+    const auto direct = oldIndex.constFind(text);
+    if (direct != oldIndex.cend()) {
+        collectOutputs(direct.value(), {}, outputs);
+    } else {
+        for (const TemplateEntry& entry : templates) {
+            const QRegularExpressionMatch match = entry.regex.match(text);
+            if (!match.hasMatch()) {
+                continue;
+            }
+            QHash<QString, QString> args;
+            for (const auto& capture : entry.captures) {
+                if (!args.contains(capture.first)) {
+                    args.insert(capture.first, match.captured(capture.second));
+                }
+            }
+            collectOutputs(entry.refs, args, outputs);
+            if (outputs.size() > 1) {
+                break;
+            }
+        }
+    }
+    return outputs.size() == 1 ? *outputs.cbegin() : text;
+}
+
+QString mapDisplayedText(const QString& text, const TextIndex& oldIndex,
+                         const QList<TemplateEntry>& templates)
+{
+    if (text.isEmpty()) {
+        return text;
+    }
+    if (text.startsWith(QLatin1String("<qt>")) && text.endsWith(QLatin1String("</qt>"))) {
+        QTextDocument document;
+        document.setHtml(text);
+        const QString plain = document.toPlainText();
+        const QString mappedPlain = resolveText(plain, oldIndex, templates);
+        if (mappedPlain != plain) {
+            return plainUiTooltip(mappedPlain);
+        }
+        return text;
+    }
+    return resolveText(text, oldIndex, templates);
+}
+
+QString mapActionText(const QString& text, const TextIndex& oldIndex,
+                      const QList<TemplateEntry>& templates)
+{
+    const QString direct = mapDisplayedText(text, oldIndex, templates);
+    if (direct != text) {
+        return direct;
+    }
+    if (text.contains(QLatin1Char('&&'))) {
+        QString plain = text;
+        plain.replace(QLatin1String("&&"), QLatin1String("&"));
+        const QString mapped = mapDisplayedText(plain, oldIndex, templates);
+        if (mapped != plain) {
+            QString escaped = mapped;
+            escaped.replace(QLatin1Char('&'), QLatin1String("&&"));
+            return escaped;
+        }
+    }
+    const qsizetype tab = text.lastIndexOf(QLatin1Char('\t'));
+    if (tab > 0) {
+        const QString base = text.left(tab);
+        const QString mapped = mapDisplayedText(base, oldIndex, templates);
+        if (mapped != base) {
+            return mapped + text.mid(tab);
+        }
+    }
+    return text;
+}
+
+void retranslateWidget(QWidget* widget, const TextIndex& oldIndex,
+                       const QList<TemplateEntry>& templates)
+{
+    if (!widget || widget->property("picturaUserLabel").toBool()) {
+        return;
+    }
+    const QSignalBlocker blocker(widget);
+    const auto update = [&](const QString& value) {
+        return mapDisplayedText(value, oldIndex, templates);
+    };
+    if (!widget->windowTitle().isEmpty()) {
+        const QString mapped = update(widget->windowTitle());
+        if (mapped != widget->windowTitle()) {
+            widget->setWindowTitle(mapped);
+        }
+    }
+    if (!widget->toolTip().isEmpty()) {
+        const QString mapped = update(widget->toolTip());
+        if (mapped != widget->toolTip()) {
+            widget->setToolTip(mapped);
+        }
+    }
+    if (!widget->whatsThis().isEmpty()) {
+        const QString mapped = update(widget->whatsThis());
+        if (mapped != widget->whatsThis()) {
+            widget->setWhatsThis(mapped);
+        }
+    }
+    if (!widget->statusTip().isEmpty()) {
+        const QString mapped = update(widget->statusTip());
+        if (mapped != widget->statusTip()) {
+            widget->setStatusTip(mapped);
+        }
+    }
+    if (!widget->accessibleName().isEmpty()) {
+        const QString mapped = update(widget->accessibleName());
+        if (mapped != widget->accessibleName()) {
+            widget->setAccessibleName(mapped);
+        }
+    }
+    if (!widget->accessibleDescription().isEmpty()) {
+        const QString mapped = update(widget->accessibleDescription());
+        if (mapped != widget->accessibleDescription()) {
+            widget->setAccessibleDescription(mapped);
+        }
+    }
+    if (auto* menu = qobject_cast<QMenu*>(widget)) {
+        if (!menu->title().isEmpty()) {
+            const QString mapped = update(menu->title());
+            if (mapped != menu->title()) {
+                menu->setTitle(mapped);
+            }
+        }
+    }
+    if (auto* label = qobject_cast<QLabel*>(widget)) {
+        const QString mapped = update(label->text());
+        if (mapped != label->text()) {
+            label->setText(mapped);
+        }
+    } else if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
+        if (!button->text().isEmpty()) {
+            const QString mapped = update(button->text());
+            if (mapped != button->text()) {
+                button->setText(mapped);
+            }
+        }
+    } else if (auto* group = qobject_cast<QGroupBox*>(widget)) {
+        const QString mapped = update(group->title());
+        if (mapped != group->title()) {
+            group->setTitle(mapped);
+        }
+    } else if (auto* edit = qobject_cast<QLineEdit*>(widget)) {
+        if (!edit->placeholderText().isEmpty()) {
+            const QString mapped = update(edit->placeholderText());
+            if (mapped != edit->placeholderText()) {
+                edit->setPlaceholderText(mapped);
+            }
+        }
+    } else if (auto* spin = qobject_cast<QSpinBox*>(widget)) {
+        const QString prefix = update(spin->prefix());
+        if (prefix != spin->prefix()) {
+            spin->setPrefix(prefix);
+        }
+        const QString suffix = update(spin->suffix());
+        if (suffix != spin->suffix()) {
+            spin->setSuffix(suffix);
+        }
+    } else if (auto* spin = qobject_cast<QDoubleSpinBox*>(widget)) {
+        const QString prefix = update(spin->prefix());
+        if (prefix != spin->prefix()) {
+            spin->setPrefix(prefix);
+        }
+        const QString suffix = update(spin->suffix());
+        if (suffix != spin->suffix()) {
+            spin->setSuffix(suffix);
+        }
+    }
+    if (auto* combo = qobject_cast<QComboBox*>(widget)) {
+        for (int i = 0; i < combo->count(); ++i) {
+            const QString mapped = update(combo->itemText(i));
+            if (mapped != combo->itemText(i)) {
+                combo->setItemText(i, mapped);
+            }
+        }
+    }
+    if (auto* tabs = qobject_cast<QTabWidget*>(widget)) {
+        for (int i = 0; i < tabs->count(); ++i) {
+            const QString mapped = update(tabs->tabText(i));
+            if (mapped != tabs->tabText(i)) {
+                tabs->setTabText(i, mapped);
+            }
+            if (!tabs->tabToolTip(i).isEmpty()) {
+                const QString tip = update(tabs->tabToolTip(i));
+                if (tip != tabs->tabToolTip(i)) {
+                    tabs->setTabToolTip(i, tip);
+                }
+            }
+        }
+    }
+}
+
+void retranslateAllUi(const TextIndex& oldIndex)
+{
+    const QList<TemplateEntry> templates = buildTemplates(oldIndex);
+    const auto widgets = QApplication::allWidgets();
+    QSet<QAction*> actions;
+    for (QWidget* widget : widgets) {
+        retranslateWidget(widget, oldIndex, templates);
+        for (QAction* action : widget->actions()) {
+            actions.insert(action);
+        }
+        for (QAction* action : widget->findChildren<QAction*>(QString(), Qt::FindDirectChildrenOnly)) {
+            actions.insert(action);
+        }
+    }
+    for (QAction* action : actions) {
+        if (!action || action->property("picturaUserLabel").toBool()) {
+            continue;
+        }
+        const QSignalBlocker blocker(action);
+        const QString text = mapActionText(action->text(), oldIndex, templates);
+        if (text != action->text()) {
+            action->setText(text);
+        }
+        if (!action->toolTip().isEmpty()) {
+            const QString tip = mapDisplayedText(action->toolTip(), oldIndex, templates);
+            if (tip != action->toolTip()) {
+                action->setToolTip(tip);
+            }
+        }
+        if (!action->whatsThis().isEmpty()) {
+            const QString tip = mapDisplayedText(action->whatsThis(), oldIndex, templates);
+            if (tip != action->whatsThis()) {
+                action->setWhatsThis(tip);
+            }
+        }
+        if (!action->statusTip().isEmpty()) {
+            const QString tip = mapDisplayedText(action->statusTip(), oldIndex, templates);
+            if (tip != action->statusTip()) {
+                action->setStatusTip(tip);
+            }
+        }
+    }
+}
+
+class LanguageRelay final : public QObject {
+public:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == QCoreApplication::instance() && event->type() == QEvent::LanguageChange
+            && g_hasPendingIndex) {
+            TextIndex old = std::move(g_pendingIndex);
+            g_pendingIndex.clear();
+            g_hasPendingIndex = false;
+            retranslateAllUi(old);
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+bool bundledLanguageCode(const QString& code)
+{
+    return code == QLatin1String("en") || code == QLatin1String("de")
+        || code == QLatin1String("fi") || code == QLatin1String("ar")
+        || code == QLatin1String("he");
+}
+
+Qt::LayoutDirection directionForBundledLanguage(const QString& code)
+{
+    return code == QLatin1String("ar") || code == QLatin1String("he") ? Qt::RightToLeft
+                                                                       : Qt::LeftToRight;
+}
+
+std::unique_ptr<QTranslator> loadBundledTranslator(const QString& code)
+{
+    if (code == QLatin1String("en") || code.isEmpty()) {
+        return {};
+    }
+    initTranslationResources();
+    auto translator = std::make_unique<QTranslator>();
+    if (!translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(code))) {
+        return {};
+    }
+    return std::make_unique<RecordingTranslator>(std::move(translator));
+}
+
+PreparedUiTranslation prepareImpl(const QString& selection, const QStringList& systemLanguages,
+                                  bool strict)
+{
+    PreparedUiTranslation result;
+    result.selection = selection;
+    const auto fail = [&result]() {
+        result.ok = false;
+        result.error = QCoreApplication::translate(
+            "PicturaFiles", "The selected language could not be loaded.");
+        return std::move(result);
+    };
+    const auto succeedWith = [&result](QString resolved, std::unique_ptr<QTranslator> translator,
+                                       Qt::LayoutDirection direction) {
+        result.ok = true;
+        result.error.clear();
+        result.resolvedLanguage = std::move(resolved);
+        result.translator = std::move(translator);
+        result.direction = direction;
+        return std::move(result);
+    };
+
+    if (selection.startsWith(QLatin1String(kImportPrefix))) {
+        const QString path = importPath(selection);
+        if (!path.isEmpty()) {
+            if (auto catalog = parseCatalog(readCatalogFile(path))) {
+                const auto direction = catalog->language.textDirection();
+                auto translator = std::make_unique<CommunityTranslator>(std::move(*catalog));
+                return succeedWith(selection,
+                                   std::make_unique<RecordingTranslator>(std::move(translator)),
+                                   direction);
+            }
+        }
+        if (strict) {
+            return fail();
+        }
+    } else if (bundledLanguageCode(selection)) {
+        if (selection == QLatin1String("en")) {
+            return succeedWith(selection, {}, Qt::LeftToRight);
+        }
+        if (auto translator = loadBundledTranslator(selection)) {
+            return succeedWith(selection, std::move(translator),
+                               directionForBundledLanguage(selection));
+        }
+        if (strict) {
+            return fail();
+        }
+    } else if (selection != QLatin1String("system") && !selection.isEmpty() && strict) {
+        return fail();
+    }
+
+    for (const auto& tag : systemLanguages) {
+        const QString code = QLocale(tag).name().section(QLatin1Char('_'), 0, 0);
+        if (!bundledLanguageCode(code)) {
+            continue;
+        }
+        if (code == QLatin1String("en")) {
+            return succeedWith(code, {}, Qt::LeftToRight);
+        }
+        if (auto translator = loadBundledTranslator(code)) {
+            return succeedWith(code, std::move(translator), directionForBundledLanguage(code));
+        }
+    }
+    return succeedWith(QStringLiteral("en"), {}, Qt::LeftToRight);
+}
+
+bool publishTranslator(QTranslator* candidate, std::unique_ptr<QTranslator> ownedCandidate,
+                       Qt::LayoutDirection direction)
+{
+    QCoreApplication* app = QCoreApplication::instance();
+    if (!app) {
+        return false;
+    }
+    ensureUiTranslationRuntime();
+    const TextIndex previousIndex = g_textIndex;
+    QTranslator* old = g_activeTranslator.data();
+    std::unique_ptr<QTranslator> oldOwned = std::move(g_ownedTranslator);
+    bool installed = true;
+    {
+        LanguageChangeBlocker blocker(app);
+        if (old) {
+            QCoreApplication::removeTranslator(old);
+        }
+        if (candidate) {
+            installed = QCoreApplication::installTranslator(candidate);
+            if (!installed && old) {
+                QCoreApplication::installTranslator(old);
+            }
+        }
+    }
+    if (!installed) {
+        g_ownedTranslator = std::move(oldOwned);
+        return false;
+    }
+    g_ownedTranslator = std::move(ownedCandidate);
+    g_activeTranslator = candidate;
+    if (auto* gui = qobject_cast<QGuiApplication*>(app)) {
+        gui->setLayoutDirection(direction);
+    }
+    g_textIndex.clear();
+    g_pendingIndex = previousIndex;
+    g_hasPendingIndex = true;
+    QEvent event(QEvent::LanguageChange);
+    QCoreApplication::sendEvent(app, &event);
+    // Qt posts the per-window LanguageChange events to the next loop turn;
+    // flush only those now so the transaction leaves surfaces updated before
+    // returning without running unrelated posted work.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LanguageChange);
+    return true;
 }
 
 } // namespace
+
+void ensureUiTranslationRuntime()
+{
+    if (g_runtimeReady) {
+        return;
+    }
+    QCoreApplication* app = QCoreApplication::instance();
+    if (!app) {
+        return;
+    }
+    g_runtimeReady = true;
+    auto* relay = new LanguageRelay;
+    app->installEventFilter(relay);
+    auto* tracker = new SourceTracker;
+    {
+        LanguageChangeBlocker blocker(app);
+        app->installTranslator(tracker);
+    }
+}
+
+PreparedUiTranslation prepareUiTranslation(const QString& selection,
+                                           const QStringList& systemLanguages)
+{
+    ensureUiTranslationRuntime();
+    return prepareImpl(selection, systemLanguages, true);
+}
+
+bool applyPreparedUiTranslation(PreparedUiTranslation prepared)
+{
+    if (!prepared.ok) {
+        return false;
+    }
+    QTranslator* raw = prepared.translator.get();
+    auto owned = std::move(prepared.translator);
+    return publishTranslator(raw, std::move(owned), prepared.direction);
+}
 
 QString uiTranslationsDirectory()
 {
@@ -313,6 +1000,13 @@ QList<UiLanguageOption> availableUiLanguages()
         {QStringLiteral("de"), QStringLiteral("Deutsch")},
         {QStringLiteral("fi"), QStringLiteral("Suomi")},
     };
+    initTranslationResources();
+    if (QFile::exists(QStringLiteral(":/i18n/pictura_ar.qm"))) {
+        options.push_back({QStringLiteral("ar"), QString::fromUtf8("العربية")});
+    }
+    if (QFile::exists(QStringLiteral(":/i18n/pictura_he.qm"))) {
+        options.push_back({QStringLiteral("he"), QString::fromUtf8("עברית")});
+    }
     QHash<QString, int> labelCounts;
     const auto files = QDir(uiTranslationsDirectory()).entryInfoList(
         {QStringLiteral("*.ts")}, QDir::Files, QDir::Time | QDir::Reversed);
@@ -359,35 +1053,27 @@ QString importUiTranslation(const QString& sourcePath, QString* error)
     return id;
 }
 
-std::unique_ptr<QTranslator> installUiTranslation(
-    const QString& selection, const QStringList& systemLanguages)
+std::unique_ptr<QTranslator> installUiTranslation(const QString& selection,
+                                                  const QStringList& systemLanguages)
 {
-    if (const auto path = importPath(selection); !path.isEmpty()) {
-        if (auto catalog = parseCatalog(readCatalogFile(path))) {
-            auto translator = std::make_unique<CommunityTranslator>(std::move(*catalog));
-            if (QCoreApplication::installTranslator(translator.get())) {
-                return translator;
-            }
-        }
+    ensureUiTranslationRuntime();
+    PreparedUiTranslation prepared = prepareImpl(selection, systemLanguages, false);
+    if (!prepared.ok) {
+        return {};
     }
-    const QString system = systemLanguage(systemLanguages);
-    const bool bundled = selection == QLatin1String("en") || selection == QLatin1String("de")
-        || selection == QLatin1String("fi");
-    const QString selected = bundled ? selection : system;
-    if (selected != QLatin1String("en")) {
-        initTranslationResources();
-        auto translator = std::make_unique<QTranslator>();
-        if (translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(selected))
-            && QCoreApplication::installTranslator(translator.get())) {
-            return translator;
+    if (!prepared.translator) {
+        QCoreApplication* app = QCoreApplication::instance();
+        if (!app) {
+            return {};
         }
-        if (selected != system && system != QLatin1String("en")
-            && translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(system))
-            && QCoreApplication::installTranslator(translator.get())) {
-            return translator;
-        }
+        publishTranslator(nullptr, {}, prepared.direction);
+        return {};
     }
-    return {};
+    QTranslator* raw = prepared.translator.get();
+    if (!publishTranslator(raw, {}, prepared.direction)) {
+        return {};
+    }
+    return std::move(prepared.translator);
 }
 
 QLocale uiNumericLocale()
@@ -396,6 +1082,22 @@ QLocale uiNumericLocale()
     locale.setNumberOptions(locale.numberOptions() | QLocale::OmitGroupSeparator
                             | QLocale::RejectGroupSeparator);
     return locale;
+}
+
+QString isolateUiData(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2068) + text + QChar(0x2069);
+}
+
+QString isolateUiNumber(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2066) + text + QChar(0x2069);
 }
 
 QString plainUiTooltip(const QString& text)
