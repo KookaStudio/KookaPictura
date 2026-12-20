@@ -834,11 +834,13 @@ void MixerBrushTest::airbrushBuildsUpWhileHeld()
     const int history = view_->history_count();
     airbrush->click();
     canvas_->mousePressed(QPointF(30, 20), Qt::LeftButton, Qt::NoModifier);
+    // The paint is compared after release; give the timer time for multiple held dabs.
     QTest::qWait(6 * pictura::kAirbrushHoldDabMs);
     canvas_->mouseReleased(QPointF(30, 20));
     const int held = qRed(view_->sample_argb(30, 20));
     QVERIFY(held < first);
     QCOMPARE(view_->history_count(), history + 1);
+    // A stopped timer emits no signal. Allow two intervals to catch a late dab.
     QTest::qWait(2 * pictura::kAirbrushHoldDabMs);
     QCOMPARE(qRed(view_->sample_argb(30, 20)), held);
     QCOMPARE(view_->history_count(), history + 1);

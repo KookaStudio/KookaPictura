@@ -25,7 +25,6 @@ use pictura_paint::eraser::{
     begin_erase, ensure_alpha, magic_erase, BackgroundEraseOptions, EraserMode,
 };
 use pictura_paint::focus::{Focus, FocusOptions, RetouchMode};
-use pictura_paint::mixer::MixerOptions;
 use pictura_paint::replace::{Limits, ReplaceMode, Sampling};
 use pictura_paint::smudge::SmudgeOptions;
 use pictura_paint::spacing::SpacingMode;
@@ -55,77 +54,6 @@ pub(super) fn color_replacement_available(mode: &QString) -> bool {
         mode.to_string().as_str(),
         "bitmap" | "indexed" | "multichannel"
     )
-}
-
-pub(super) fn begin_mixer_brush(
-    view: Pin<&mut PictureView>,
-    reservoir: u32,
-    sampled_load: &QImage,
-    tip: &PaintTip,
-    wet: i32,
-    load: i32,
-    mix: i32,
-    flow: i32,
-    sample_all: bool,
-    opacity: i32,
-    mode: &QString,
-) -> bool {
-    let unit = |v: i32| v.clamp(0, 100) as f32 / 100.0;
-    let options = MixerOptions {
-        wet: unit(wet),
-        load: unit(load),
-        mix: unit(mix),
-        flow: unit(flow),
-    };
-    let reservoir_argb = reservoir;
-    let reservoir = rgba_from_argb(reservoir_argb);
-    let cfg = StrokeConfig {
-        opacity: opacity.clamp(0, 100) as u8,
-        mode: paint_mode_from(&mode.to_string()),
-        ..tip_config(tip)
-    };
-    let load_image = super::mixer::sampled_load_image(sampled_load);
-    let extra = CommandParams::new()
-        .with("native_tool", "mixer_brush")
-        .with("reservoir", reservoir_argb)
-        .with("wet", wet)
-        .with("load", load)
-        .with("mix", mix)
-        .with("flow", flow)
-        .with("sample_all", sample_all);
-    begin_native(view, "Mixer Brush Tool", cfg, extra, |doc, path, view| {
-        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, None).ok()?;
-        if sample_all && options.wet > 0.0 {
-            if super::super::picture::stored_is_current(doc, view) {
-                let snapshot = doc.composite.buffer().clone();
-                stroke.set_mixer_canvas_source(move |rect| {
-                    surface_from_composite_rect(&snapshot, rect)
-                });
-            } else {
-                let snapshot = doc.clone();
-                stroke.set_mixer_canvas_source(move |rect| {
-                    pictura_paint::stamp::surface_from_composite(&pictura_render::composite_region(
-                        &snapshot, rect,
-                    ))
-                });
-            }
-        }
-        if let Some(load) = load_image {
-            stroke.set_mixer_sampled_load(load, false);
-        }
-        Some(stroke)
-    })
-}
-
-pub(super) fn mixer_reservoir(view: &PictureView) -> u32 {
-    view.rust()
-        .session
-        .live
-        .stroke()
-        .and_then(Stroke::mixer_reservoir)
-        .map_or(0, |c| {
-            (c.a as u32) << 24 | (c.r as u32) << 16 | (c.g as u32) << 8 | c.b as u32
-        })
 }
 
 fn control(index: i32, fade: i32) -> Control {

@@ -1,19 +1,95 @@
-//! Mixer Brush sampled-load capture and transport.
+//! Mixer Brush stroke setup and sampled loads.
 
+use super::super::helpers::{paint_mode_from, rgba_from_argb};
 use super::super::helpers_composite::rgba_image;
 use super::super::picture::picture_region;
 use super::super::qobject::PictureView;
 use super::ffi::PaintTip;
+use super::imp::{begin_native, tip_config};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QImage;
+use cxx_qt_lib::{QImage, QString};
 use pictura_core::PsdRect;
 use pictura_paint::healing::RgbaImage;
+use pictura_paint::mixer::MixerOptions;
+use pictura_paint::stamp::surface_from_composite_rect;
 use pictura_paint::tip::TipParams;
-use pictura_paint::{BristleDab, Stroke};
+use pictura_paint::{BristleDab, Stroke, StrokeConfig};
+use pictura_script::command::CommandParams;
+
+pub(super) fn begin_mixer_brush(
+    view: Pin<&mut PictureView>,
+    reservoir: u32,
+    sampled_load: &QImage,
+    tip: &PaintTip,
+    wet: i32,
+    load: i32,
+    mix: i32,
+    flow: i32,
+    sample_all: bool,
+    opacity: i32,
+    mode: &QString,
+) -> bool {
+    let unit = |v: i32| v.clamp(0, 100) as f32 / 100.0;
+    let options = MixerOptions {
+        wet: unit(wet),
+        load: unit(load),
+        mix: unit(mix),
+        flow: unit(flow),
+    };
+    let reservoir_argb = reservoir;
+    let reservoir = rgba_from_argb(reservoir_argb);
+    let cfg = StrokeConfig {
+        opacity: opacity.clamp(0, 100) as u8,
+        mode: paint_mode_from(&mode.to_string()),
+        ..tip_config(tip)
+    };
+    let load_image = sampled_load_image(sampled_load);
+    let extra = CommandParams::new()
+        .with("native_tool", "mixer_brush")
+        .with("reservoir", reservoir_argb)
+        .with("wet", wet)
+        .with("load", load)
+        .with("mix", mix)
+        .with("flow", flow)
+        .with("sample_all", sample_all);
+    begin_native(view, "Mixer Brush Tool", cfg, extra, |doc, path, view| {
+        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, None).ok()?;
+        if sample_all && options.wet > 0.0 {
+            if super::super::picture::stored_is_current(doc, view) {
+                let snapshot = doc.composite.buffer().clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    surface_from_composite_rect(&snapshot, rect)
+                });
+            } else {
+                let snapshot = doc.clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    pictura_paint::stamp::surface_from_composite(&pictura_render::composite_region(
+                        &snapshot, rect,
+                    ))
+                });
+            }
+        }
+        if let Some(load) = load_image {
+            stroke.set_mixer_sampled_load(load, false);
+        }
+        Some(stroke)
+    })
+}
+
+pub(super) fn mixer_reservoir(view: &PictureView) -> u32 {
+    view.rust()
+        .session
+        .live
+        .stroke()
+        .and_then(Stroke::mixer_reservoir)
+        .map_or(0, |c| {
+            (c.a as u32) << 24 | (c.r as u32) << 16 | (c.g as u32) << 8 | c.b as u32
+        })
+}
 
 /// The sampled load as an RGBA surface, or `None` for an empty sample.
-pub(super) fn sampled_load_image(sampled_load: &QImage) -> Option<RgbaImage> {
+fn sampled_load_image(sampled_load: &QImage) -> Option<RgbaImage> {
     (sampled_load.width() > 0 && sampled_load.height() > 0).then(|| RgbaImage {
         width: sampled_load.width(),
         height: sampled_load.height(),
@@ -72,7 +148,7 @@ pub(super) fn sample_mixer_load(
     solid: bool,
     reservoir: &mut u32,
 ) -> QImage {
-    let cfg = super::imp::tip_config(tip);
+    let cfg = tip_config(tip);
     let size = cfg.diameter.clamp(1, 5000) as usize;
     let edge = if solid { 1 } else { size.min(MAX_LOAD_EDGE) };
     let mut bins = vec![LoadPixel::default(); edge * edge];

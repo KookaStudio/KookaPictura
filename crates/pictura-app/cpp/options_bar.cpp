@@ -156,23 +156,6 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
     }
 }
 
-void OptionsBar::showActivePage()
-{
-    if (!controller_) {
-        return;
-    }
-    const ToolId presented = controller_->presentedTool();
-    if (presented != controller_->activeTool()) {
-        showTool(presented);
-    } else if (controller_->puppetWarpActive()) {
-        showPuppetWarp();
-    } else if (controller_->transformSessionActive() && !controller_->transformControlsSession()) {
-        showTransform();
-    } else {
-        showTool(presented);
-    }
-}
-
 void OptionsBar::resizeEvent(QResizeEvent* event)
 {
     QToolBar::resizeEvent(event);
@@ -1146,14 +1129,6 @@ void OptionsBar::showTool(ToolId id)
     }
 }
 
-void OptionsBar::showPuppetWarp()
-{
-    if (stack_ && puppetWarpPage_) {
-        stack_->setCurrentWidget(puppetWarpPage_);
-        updateStackPolicies();
-    }
-}
-
 void OptionsBar::showPage(QWidget* page)
 {
     if (!stack_ || !page) {
@@ -1163,15 +1138,6 @@ void OptionsBar::showPage(QWidget* page)
         stack_->addWidget(page);
     }
     stack_->setCurrentWidget(page);
-    updateStackPolicies();
-}
-
-void OptionsBar::showTransform()
-{
-    if (!stack_ || !transformPage_) {
-        return;
-    }
-    stack_->setCurrentIndex(stack_->indexOf(transformPage_));
     updateStackPolicies();
 }
 
