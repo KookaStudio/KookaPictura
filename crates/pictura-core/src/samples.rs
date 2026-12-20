@@ -140,6 +140,94 @@ impl Samples {
         }
     }
 
+    /// A zeroed sample plane at `depth` with `len` samples.
+    pub fn zeros(depth: BitDepth, len: usize) -> Samples {
+        match depth {
+            BitDepth::Sixteen => Samples::U16(vec![0u16; len].into()),
+            BitDepth::ThirtyTwo => Samples::F32(vec![0.0f32; len].into()),
+            _ => Samples::U8(vec![0u8; len].into()),
+        }
+    }
+
+    /// Replace `range` with `replacement` when both hold the same sample type
+    /// and the range is in bounds. A tiled plane is materialized by the write.
+    pub fn replace_range(&mut self, range: std::ops::Range<usize>, replacement: &Samples) -> bool {
+        if range.start > range.end || range.end > self.len() || range.len() != replacement.len() {
+            return false;
+        }
+        match (self, replacement) {
+            (Samples::U8(v), Samples::U8(r)) => {
+                v.as_mut_slice()[range].copy_from_slice(r.as_slice());
+                true
+            }
+            (Samples::U16(v), Samples::U16(r)) => {
+                v.as_mut_slice()[range].copy_from_slice(r.as_slice());
+                true
+            }
+            (Samples::F32(v), Samples::F32(r)) => {
+                v.as_mut_slice()[range].copy_from_slice(r.as_slice());
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Resize to `new_len` samples, truncating or zero-extending in place.
+    pub fn resize(&mut self, new_len: usize) {
+        if self.len() == new_len {
+            return;
+        }
+        match self {
+            Samples::U8(v) => {
+                let mut data = v.as_slice().to_vec();
+                data.resize(new_len, 0);
+                *v = data.into();
+            }
+            Samples::U16(v) => {
+                let mut data = v.as_slice().to_vec();
+                data.resize(new_len, 0);
+                *v = data.into();
+            }
+            Samples::F32(v) => {
+                let mut data = v.as_slice().to_vec();
+                data.resize(new_len, 0.0);
+                *v = data.into();
+            }
+        }
+    }
+
+    /// Remove `range` from the sample plane, keeping the same sample type.
+    pub fn remove_range(&mut self, range: std::ops::Range<usize>) -> bool {
+        if range.start > range.end || range.end > self.len() {
+            return false;
+        }
+        let keep = self.len() - range.len();
+        match self {
+            Samples::U8(v) => {
+                let src = v.as_slice();
+                let mut data = Vec::with_capacity(keep);
+                data.extend_from_slice(&src[..range.start]);
+                data.extend_from_slice(&src[range.end..]);
+                *v = data.into();
+            }
+            Samples::U16(v) => {
+                let src = v.as_slice();
+                let mut data = Vec::with_capacity(keep);
+                data.extend_from_slice(&src[..range.start]);
+                data.extend_from_slice(&src[range.end..]);
+                *v = data.into();
+            }
+            Samples::F32(v) => {
+                let src = v.as_slice();
+                let mut data = Vec::with_capacity(keep);
+                data.extend_from_slice(&src[..range.start]);
+                data.extend_from_slice(&src[range.end..]);
+                *v = data.into();
+            }
+        }
+        true
+    }
+
     /// A cloned sub-range, or `None` when it is out of bounds. Views one channel
     /// plane of a flat multi-plane store.
     pub fn slice(&self, range: std::ops::Range<usize>) -> Option<Samples> {

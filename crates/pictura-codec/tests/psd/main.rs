@@ -7,6 +7,7 @@ mod content_constructors;
 mod depth_oracle;
 mod empty_layer_oracle;
 mod guide_resource_oracle;
+mod high_depth_channels_oracle;
 mod layer_content;
 mod layer_record_flags;
 mod mask_link_state;

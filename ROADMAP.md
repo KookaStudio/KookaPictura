@@ -340,7 +340,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       document cap (#614); control-server selection ops stay binary.
 - [x] Combine operations, the layer-mask target, modifier-click combine on
       saved selections, and channel names (#615)
-- [ ] Native 16/32-bit selection and alpha channels for Save and Load Selection (#1331)
+- [x] Native 16/32-bit selection and alpha channels for Save and Load Selection (#1331)
 - [x] Duplicate Channel, channel drags between documents, selection-outline
       drags between documents, and the alpha-channel eye view (#1332)
 - [x] Quick Mask (#172)

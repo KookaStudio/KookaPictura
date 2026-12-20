@@ -29,6 +29,9 @@ pub use magnetic::{EdgeMap, EdgePeak, OwnedTileFetch};
 
 mod matcher;
 
+mod native_channel;
+pub use native_channel::{combine_native_samples, complement_native_samples};
+
 mod refine;
 pub use refine::{
     coverage_plane, decontaminate, decontaminate_into, edge_band_from, refine, refine_from,
@@ -379,8 +382,10 @@ impl Selection {
         (sel, bounds)
     }
 
-    /// Export this selection as a document-level channel (8-bit grayscale
-    /// coverage, one byte per pixel).
+    /// Export this selection as an 8-bit document-level working channel (one
+    /// byte per pixel). For a 16/32-bit document channel use
+    /// [`Selection::to_channel_samples`] and the document's native channel
+    /// helper; the working `Channel` plane always stays 8-bit.
     pub fn to_channel(&self, id: i16) -> Channel {
         Channel {
             id,
@@ -388,8 +393,9 @@ impl Selection {
         }
     }
 
-    /// Interpret a document-level channel as a selection. `width`/`height` are
-    /// the document dimensions the channel must match.
+    /// Interpret an 8-bit working document channel as a selection. `width`/`height`
+    /// are the document dimensions the channel must match. For a 16/32-bit
+    /// channel use [`Selection::from_channel_samples`] on its native samples.
     pub fn from_channel(ch: &Channel, width: u32, height: u32) -> Result<Selection, SelectError> {
         let expected = width as usize * height as usize;
         if ch.data.len() != expected {
