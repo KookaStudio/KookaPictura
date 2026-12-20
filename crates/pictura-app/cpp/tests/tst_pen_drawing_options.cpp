@@ -138,12 +138,26 @@ bool chooseSolid(pictura::PicturaMainWindow& window, const char* button, const c
     return picked;
 }
 
-void rectangle(rust::Vec<double>& paths, double x, double y)
+constexpr QRgb kShapeRed = 0xffff0000u;
+
+void setSolidShapeFill(Fixture& f)
+{
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    pictura::ShapeOptions options = group->get();
+    options.fillEnabled = true;
+    options.fillKind = 1;
+    options.fillColor = QColor::fromRgba(kShapeRed);
+    options.strokeEnabled = false;
+    group->set(options);
+}
+
+void rectangle(rust::Vec<double>& paths, double x, double y,
+               double width = 32, double height = 32)
 {
     paths.push_back(std::numeric_limits<double>::quiet_NaN());
     for (double n : {1.0, 0.0, 0.0, 0.0, 0.0}) paths.push_back(n);
-    for (QPointF p : {QPointF(x, y), QPointF(x + 32, y),
-                      QPointF(x + 32, y + 32), QPointF(x, y + 32)}) {
+    for (QPointF p : {QPointF(x, y), QPointF(x + width, y),
+                      QPointF(x + width, y + height), QPointF(x, y + height)}) {
         for (double n : {p.x(), p.y(), p.x(), p.y(), p.x(), p.y()}) paths.push_back(n);
     }
 }
@@ -344,6 +358,10 @@ void PenDrawingOptionsTest::penPathOperationsMenu()
     Fixture f(*window, seed(), QStringLiteral("pen_path_ops_menu"));
     QVERIFY(f.ok());
     window->setActiveTool(pictura::ToolId::Pen);
+    auto* mode = visible<QComboBox>(*window, "optionsPenMode");
+    QVERIFY(mode);
+    mode->setCurrentIndex(0);
+    setSolidShapeFill(f);
     auto* pathOps = visible<QToolButton>(*window, "optionsPenPathOperations");
     QVERIFY(pathOps && pathOps->menu());
     const QList<QAction*> actions = pathOps->menu()->actions();
@@ -377,9 +395,12 @@ void PenDrawingOptionsTest::penPathOperationsMenu()
     auto* merge = menuAction(*window, "optionsPenPathOperations", "optionsPenMergeShapeComponents");
     QVERIFY(merge && !merge->isEnabled());
     rust::Vec<double> contours;
+    // The overlap meets the right edge, so even-odd fill leaves one notched contour.
     rectangle(contours, 16, 16);
-    rectangle(contours, 32, 32);
+    rectangle(contours, 32, 24, 16, 16);
     QVERIFY(pictura::shape_replace_active_outline(*f.view, {contours.data(), contours.size()}));
+    QCOMPARE(f.view->sample_argb(24, 32), kShapeRed);
+    QCOMPARE(f.view->sample_argb(40, 32), QColor(Qt::white).rgba());
     merge = menuAction(*window, "optionsPenPathOperations", "optionsPenMergeShapeComponents");
     QVERIFY(merge && merge->isEnabled());
     const int before = f.view->history_index();
@@ -388,6 +409,8 @@ void PenDrawingOptionsTest::penPathOperationsMenu()
     QCOMPARE(f.view->history_index(), before + 1);
     QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Merge Shape Components"));
     QCOMPARE(pictura::path_subpath_count(*f.view), 1);
+    QCOMPARE(f.view->sample_argb(24, 32), kShapeRed);
+    QCOMPARE(f.view->sample_argb(40, 32), QColor(Qt::white).rgba());
 }
 
 void PenDrawingOptionsTest::penPathOperationsSubtract()
@@ -403,10 +426,16 @@ void PenDrawingOptionsTest::penPathOperationsSubtract()
     auto* mode = visible<QComboBox>(*window, "optionsPenMode");
     QVERIFY(mode);
     mode->setCurrentIndex(0);
+    setSolidShapeFill(f);
+    auto* newLayer = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations0");
+    QVERIFY(newLayer);
+    newLayer->trigger();
+    const int before = f.view->layer_count();
     drawSquare(f);
     const int layers = f.view->layer_count();
-    const QRgb kept = f.view->sample_argb(24, 24);
-    QVERIFY(kept != QColor(Qt::white).rgba());
+    QCOMPARE(layers, before + 1);
+    QCOMPARE(f.view->sample_argb(24, 24), kShapeRed);
+    QCOMPARE(f.view->sample_argb(48, 48), kShapeRed);
     auto* operations = visible<QToolButton>(*window, "optionsPenPathOperations");
     QVERIFY(operations && operations->menu());
     auto* subtract = operations->menu()->findChild<QAction*>(QStringLiteral("optionsPenPathOperations2"));
@@ -418,7 +447,7 @@ void PenDrawingOptionsTest::penPathOperationsSubtract()
         click(f, p);
     }
     QCOMPARE(f.view->layer_count(), layers);
-    QCOMPARE(f.view->sample_argb(24, 24), kept);
+    QCOMPARE(f.view->sample_argb(24, 24), kShapeRed);
     QCOMPARE(f.view->sample_argb(48, 48), QColor(Qt::white).rgba());
     QCOMPARE(f.view->sample_argb(72, 72), QColor(Qt::white).rgba());
     QVERIFY(!pictura::paths_has_work_path(*f.view));
@@ -492,16 +521,18 @@ void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
     auto* mode = visible<QComboBox>(*window, "optionsPenMode");
     QVERIFY(mode);
     mode->setCurrentIndex(0);
+    setSolidShapeFill(f);
     auto* newLayer = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations0");
     QVERIFY(newLayer);
     newLayer->trigger();
+    const int before = f.view->layer_count();
     drawSquare(f);
 
     const QString target = f.view->active_layer_path();
     const int layers = f.view->layer_count();
+    QCOMPARE(layers, before + 1);
     const QRgb white = QColor(Qt::white).rgba();
-    const QRgb inside = f.view->sample_argb(24, 24);
-    QVERIFY(inside != white);
+    QCOMPARE(f.view->sample_argb(24, 24), kShapeRed);
     const QByteArray actionName = QStringLiteral("optionsPenPathOperations%1").arg(operation).toLatin1();
     auto* action = menuAction(*window, "optionsPenPathOperations", actionName.constData());
     QVERIFY(action);
@@ -519,7 +550,7 @@ void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
     QCOMPARE(f.view->sample_argb(24, 24), white);
     QCOMPARE(f.view->sample_argb(120, 120), white);
     QVERIFY(f.view->undo());
-    QCOMPARE(f.view->sample_argb(24, 24), inside);
+    QCOMPARE(f.view->sample_argb(24, 24), kShapeRed);
     QVERIFY(f.view->redo());
     QCOMPARE(f.view->sample_argb(24, 24), white);
 
@@ -540,7 +571,7 @@ void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
     combine->trigger();
     drawSquare(f);
     QCOMPARE(f.view->layer_count(), layers);
-    QCOMPARE(f.view->sample_argb(24, 24), inside);
+    QCOMPARE(f.view->sample_argb(24, 24), kShapeRed);
     QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
 }
 

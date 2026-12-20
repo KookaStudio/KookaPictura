@@ -1098,9 +1098,12 @@ void ShapeToolsTest::pathOperationsMenu()
         }
     };
     rust::Vec<double> contours;
+    // The overlap meets the right edge, so even-odd fill leaves one notched contour.
     appendContour(contours, 5, 5, 35, 35);
-    appendContour(contours, 20, 20, 50, 50);
+    appendContour(contours, 25, 15, 35, 25);
     QVERIFY(pictura::shape_replace_active_outline(*f.view, {contours.data(), contours.size()}));
+    QCOMPARE(f.view->sample_argb(15, 20), kRed);
+    QCOMPARE(f.view->sample_argb(30, 20), QColor(Qt::white).rgba());
     QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
     QVERIFY(merge->isEnabled());
     const int before = f.view->history_index();
@@ -1109,6 +1112,8 @@ void ShapeToolsTest::pathOperationsMenu()
     const auto merged = pictura::shape_active_outline(*f.view);
     QCOMPARE(std::count_if(merged.begin(), merged.end(),
                            [](double value) { return std::isnan(value); }), 1);
+    QCOMPARE(f.view->sample_argb(15, 20), kRed);
+    QCOMPARE(f.view->sample_argb(30, 20), QColor(Qt::white).rgba());
     QMetaObject::invokeMethod(pathOps->menu(), "aboutToShow");
     QVERIFY(!merge->isEnabled());
 
