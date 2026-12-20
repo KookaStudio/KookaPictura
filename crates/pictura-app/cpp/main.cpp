@@ -77,6 +77,7 @@
 #include "selftest_report.h"
 
 #include <cstdlib>
+#include <string>
 
 namespace {
 
@@ -86,7 +87,22 @@ namespace {
 // down), leaving only libICE's cryptic line. Explain it from an exit hook armed
 // for the constructor alone, so no libICE link is needed.
 bool g_constructingApplication = false;
-const char* g_programPath = "pictura";
+// argv[0] single-quoted for a POSIX shell, so the suggested command pastes as-is.
+std::string g_quotedProgramPath = "pictura";
+
+std::string shellQuoted(const char* text)
+{
+    std::string quoted = "'";
+    for (const char* c = text; *c != '\0'; ++c) {
+        if (*c == '\'') {
+            quoted += "'\\''";
+        } else {
+            quoted += *c;
+        }
+    }
+    quoted += '\'';
+    return quoted;
+}
 
 void explainExitDuringStartup()
 {
@@ -101,16 +117,18 @@ void explainExitDuringStartup()
         return;
     }
     std::fprintf(stderr,
-                 "\nKooka Pictura could not start: the desktop session manager refused or "
-                 "dropped its connection.\n"
-                 "  SESSION_MANAGER=%s\n"
-                 "  This usually means the session manager believes your desktop session is "
+                 "\nKooka Pictura could not start: the Qt platform layer exited during "
+                 "start-up.\n"
+                 "  If an \"ICE default IO error handler\" line appears above, the desktop "
+                 "session manager refused\n"
+                 "  or dropped the connection, usually because it believes your session is "
                  "shutting down (a logout\n"
                  "  that never finished). Other Qt applications started from this session "
                  "will fail the same way.\n"
+                 "  SESSION_MANAGER=%s\n"
                  "  Fix: log out and back in, or start Pictura without session management:\n"
                  "    env -u SESSION_MANAGER %s\n",
-                 sessionManager.constData(), g_programPath);
+                 sessionManager.constData(), g_quotedProgramPath.c_str());
 }
 
 } // namespace
@@ -186,7 +204,7 @@ int main(int argc, char* argv[])
     pictura::DiagnosticLogging logging;
     pictura::worker_threads_init();
     if (argc > 0 && argv[0] != nullptr) {
-        g_programPath = argv[0];
+        g_quotedProgramPath = shellQuoted(argv[0]);
     }
     g_constructingApplication = true;
     std::atexit(explainExitDuringStartup);
