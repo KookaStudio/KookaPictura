@@ -15,8 +15,8 @@ fn cached_smart_filter_prefix_is_reused_before_later_filters() {
         )
         .unwrap()
     };
-    pictura_codec::append_smart_filter(&mut layer, make("gaussian-blur", vec![1.0])).unwrap();
-    pictura_codec::append_smart_filter(&mut layer, make("solarize", vec![])).unwrap();
+    pictura_codec::append_smart_filter(&mut layer, make("gaussian-blur", vec![1.0]), None).unwrap();
+    pictura_codec::append_smart_filter(&mut layer, make("solarize", vec![]), None).unwrap();
     let document = doc(16, 16, vec![layer.clone()]);
     let prefix = filtered_source(&layer, &document).unwrap().buffer;
     let prefix_hash = filtered_hash(layer.smart_object().unwrap(), layer.rect, &document, 2);
@@ -25,7 +25,7 @@ fn cached_smart_filter_prefix_is_reused_before_later_filters() {
     let suffix = make("gaussian-blur", vec![2.0]);
     let expected =
         crate::smart_filter::apply_smart_filter_chain(&prefix, std::slice::from_ref(&suffix), true);
-    pictura_codec::append_smart_filter(&mut layer, suffix).unwrap();
+    pictura_codec::append_smart_filter(&mut layer, suffix, None).unwrap();
     let before = PREFIX_REUSES.with(std::cell::Cell::get);
     let actual = filtered_source(&layer, &document).unwrap().buffer;
     assert_eq!(
@@ -56,7 +56,7 @@ fn middle_smart_filter_reedit_consumes_cached_preview_prefix() {
         make("gaussian-blur", vec![1.0]),
         make("solarize", vec![]),
     ] {
-        pictura_codec::append_smart_filter(&mut layer, record).unwrap();
+        pictura_codec::append_smart_filter(&mut layer, record, None).unwrap();
     }
     for filter in &layer.smart_object().unwrap().smart_filters {
         filter.options.ident();
