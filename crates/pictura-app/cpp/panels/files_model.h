@@ -65,6 +65,7 @@ public:
     bool pendingThumbnailsForTest() const { return !pending_.isEmpty(); }
     QImage cachedThumbnailForTest(const QString& path) const;
     bool cacheContainsForTest(const QString& path) const;
+    bool failedThumbnailForTest(const QString& path) const;
     void setJobDelayForTest(int ms) { jobDelayMs_ = ms; }
     static bool isImagePath(const QString& path);
 
@@ -84,6 +85,7 @@ private:
     mutable QHash<QString, QImage> cache_;
     mutable QList<QString> lru_;
     mutable QSet<QString> pending_;
+    mutable QSet<QString> failed_;
     mutable qint64 cacheBytes_ = 0;
     qint64 cacheLimit_ = 256 * 1024 * 1024;
     int thumbnailSize_ = 128;

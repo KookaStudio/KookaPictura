@@ -109,6 +109,17 @@ bool FilesModel::cacheContainsForTest(const QString& path) const
     return false;
 }
 
+bool FilesModel::failedThumbnailForTest(const QString& path) const
+{
+    const QString prefix = path + QLatin1Char('|');
+    for (const QString& key : failed_) {
+        if (key.startsWith(prefix)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void FilesModel::storeCache(const QString& key, const QImage& image)
 {
     if (image.isNull()) {
@@ -162,6 +173,7 @@ void FilesModel::setFolder(const QString& folder)
     error_.clear();
     const quint64 gen = ++generation_;
     pending_.clear();
+    failed_.clear();
     rowByPath_.clear();
     beginResetModel();
     entries_.clear();
@@ -240,7 +252,7 @@ void FilesModel::requestThumbnail(int row)
         return;
     }
     const QString key = cacheKey(entry);
-    if (cache_.contains(key) || pending_.contains(key)) {
+    if (cache_.contains(key) || pending_.contains(key) || failed_.contains(key)) {
         return;
     }
     pending_.insert(key);
@@ -253,12 +265,16 @@ void FilesModel::requestThumbnail(int row)
         const QImage image = browser_thumbnail(entry.path, pixels);
         QMetaObject::invokeMethod(
             this,
-            [this, gen, key, path = entry.path, image]() {
+            [this, gen, key, path = entry.path, image, pixels = thumbnailSize_]() {
                 if (gen != generation_.load()) {
                     return;
                 }
                 pending_.remove(key);
+                if (pixels != thumbnailSize_) {
+                    return;
+                }
                 if (image.isNull()) {
+                    failed_.insert(key);
                     return;
                 }
                 storeCache(key, image);
@@ -305,7 +321,9 @@ QVariant FilesModel::data(const QModelIndex& index, int role) const
             if (cache_.contains(key)) {
                 return QIcon(QPixmap::fromImage(cache_.value(key)));
             }
-            const_cast<FilesModel*>(this)->requestThumbnail(index.row());
+            if (!failed_.contains(key)) {
+                const_cast<FilesModel*>(this)->requestThumbnail(index.row());
+            }
             return QIcon(QApplication::style()->standardIcon(QStyle::SP_FileIcon));
         }
         return iconProvider_.icon(QFileInfo(entry.path));

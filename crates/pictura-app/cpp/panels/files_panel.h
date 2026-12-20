@@ -17,6 +17,7 @@ class QListView;
 class QListWidget;
 class QSlider;
 class QSplitter;
+class QTimer;
 class QToolButton;
 class QTreeView;
 class QTreeWidget;
@@ -89,7 +90,9 @@ private:
     void updatePreviewPixmap();
     void populateFileInfo(const QString& path, bool isDir);
     void applySort();
-    void goTo(const QString& folder, bool recordHistory);
+    void applyThumbnailSize();
+    void startInitialNavigation();
+    bool goTo(const QString& folder, bool recordHistory);
     void savePreference(const std::function<void(struct Preferences&)>& mutate);
     QMenu* buildGridMenu(QWidget* parent);
     void showGridContextMenu(const QPoint& pos);
@@ -113,6 +116,7 @@ private:
     QToolButton* refreshButton_ = nullptr;
     QToolButton* favoriteButton_ = nullptr;
     QSlider* sizeSlider_ = nullptr;
+    QTimer* thumbnailTimer_ = nullptr;
     QLabel* status_ = nullptr;
     QWidget* previewPane_ = nullptr;
 
@@ -121,9 +125,11 @@ private:
     int historyIndex_ = -1;
     QStringList favorites_;
     QString startLocation_;
+    QString initialFolder_;
     int thumbnailSize_ = 128;
     bool loadingPrefs_ = false;
     bool sizedSplitter_ = false;
+    bool initialNavigationPending_ = false;
     QThreadPool pool_;
     quint64 previewGeneration_ = 0;
     QImage previewImage_;

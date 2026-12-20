@@ -6,7 +6,6 @@ use super::{decode_import, safe_io};
 use cxx_qt_lib::{QImage, QString, QStringList};
 use pictura_codec::{DocumentMetadata, ImageBudget, ImageFormat, OpenOptions};
 use pictura_core::{Document, PsdRect};
-use std::path::Path;
 
 fn mode_name(mode: pictura_core::ColorMode) -> &'static str {
     use pictura_core::ColorMode;
@@ -78,6 +77,8 @@ fn decode_pixels(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     decode_import(bytes)
 }
 
+// ponytail: nearest-neighbour sampling keeps thumbnail decoding cheap on large
+// images; fine-detail aliasing is acceptable at this ceiling.
 fn downscale_rgba(rgba: &[u8], width: u32, height: u32, max_side: u32) -> (Vec<u8>, u32, u32) {
     let longest = width.max(height);
     if longest <= max_side || width == 0 || height == 0 {
@@ -176,15 +177,13 @@ pub(crate) fn metadata_rows(path: &str) -> QStringList {
             let metadata = pictura_codec::read_metadata(&doc);
             push_metadata_rows(&mut rows, &metadata);
         }
-    } else if let Ok(bytes) = std::fs::read(Path::new(path)) {
-        if let Some(resources) = pictura_codec::raster_image_resources(&bytes) {
-            let doc = Document {
-                image_resources: resources.into(),
-                ..Document::default()
-            };
-            let metadata = pictura_codec::read_metadata(&doc);
-            push_metadata_rows(&mut rows, &metadata);
-        }
+    } else if let Some(resources) = pictura_codec::raster_image_resources(&bytes) {
+        let doc = Document {
+            image_resources: resources.into(),
+            ..Document::default()
+        };
+        let metadata = pictura_codec::read_metadata(&doc);
+        push_metadata_rows(&mut rows, &metadata);
     }
     rows.into_iter().map(QString::from).collect()
 }
@@ -192,7 +191,7 @@ pub(crate) fn metadata_rows(path: &str) -> QStringList {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

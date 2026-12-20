@@ -9,6 +9,7 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QMetaObject>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtGui/QFileSystemModel>
 #include <QtGui/QKeyEvent>
@@ -134,14 +135,14 @@ void FilesPanel::buildUi()
 
     auto* leftSplitter = new QSplitter(Qt::Vertical, splitter);
     leftSplitter->setObjectName(QStringLiteral("filesNavigation"));
-    leftSplitter->setMinimumWidth(80);
+    leftSplitter->setMinimumWidth(50);
     leftSplitter->setMaximumWidth(130);
     favoritesList_ = new QListWidget(leftSplitter);
     favoritesList_->setObjectName(QStringLiteral("filesFavorites"));
     favoritesList_->setToolTip(tr("Favorites and standard folders"));
     favoritesList_->setContextMenuPolicy(Qt::CustomContextMenu);
-    favoritesList_->setMinimumWidth(70);
-    favoritesList_->setMaximumWidth(160);
+    favoritesList_->setMinimumWidth(50);
+    favoritesList_->setMaximumWidth(140);
     treeModel_ = new QFileSystemModel(this);
     treeModel_->setFilter(QDir::Dirs | QDir::NoDotAndDotDot);
     treeModel_->setRootPath(QDir::homePath());
@@ -158,7 +159,7 @@ void FilesPanel::buildUi()
     leftSplitter->setStretchFactor(1, 1);
 
     auto* center = new QWidget(splitter);
-    center->setMinimumWidth(100);
+    center->setMinimumWidth(50);
     auto* centerLayout = new QVBoxLayout(center);
     centerLayout->setContentsMargins(0, 0, 0, 0);
     centerLayout->setSpacing(2);
@@ -194,7 +195,7 @@ void FilesPanel::buildUi()
     auto* grid = new FileGridView(center);
     grid_ = grid;
     grid_->setObjectName(QStringLiteral("filesGrid"));
-    grid_->setMinimumWidth(90);
+    grid_->setMinimumWidth(60);
     model_ = new FilesModel(this);
     proxy_ = new FileFilterProxyModel(this);
     proxy_->setSourceModel(model_);
@@ -208,14 +209,14 @@ void FilesPanel::buildUi()
 
     previewPane_ = new QWidget(splitter);
     previewPane_->setObjectName(QStringLiteral("filesPreviewPane"));
-    previewPane_->setMinimumWidth(170);
+    previewPane_->setMinimumWidth(70);
     auto* previewLayout = new QVBoxLayout(previewPane_);
     previewLayout->setContentsMargins(0, 0, 0, 0);
     previewLayout->setSpacing(4);
     preview_ = new QLabel(previewPane_);
     preview_->setObjectName(QStringLiteral("filesPreview"));
     preview_->setAlignment(Qt::AlignCenter);
-    preview_->setMinimumSize(80, 60);
+    preview_->setMinimumSize(60, 40);
     preview_->setFrameShape(QFrame::StyledPanel);
     preview_->setText(tr("No preview"));
     previewLayout->addWidget(preview_, 1);
@@ -225,8 +226,8 @@ void FilesPanel::buildUi()
     metadata_->setHeaderLabels({tr("Field"), tr("Value")});
     metadata_->setRootIsDecorated(false);
     metadata_->setAlternatingRowColors(true);
-    metadata_->setMinimumSize(80, 60);
-    metadata_->setColumnWidth(0, 100);
+    metadata_->setMinimumSize(60, 40);
+    metadata_->setColumnWidth(0, 90);
     metadata_->header()->setStretchLastSection(true);
     previewLayout->addWidget(metadata_, 1);
 
@@ -241,14 +242,20 @@ void FilesPanel::buildUi()
             [this]() { navigateTo(pathEdit_->text()); });
     connect(backButton_, &QToolButton::clicked, this, [this]() {
         if (historyIndex_ > 0) {
-            --historyIndex_;
-            goTo(history_.at(historyIndex_), false);
+            const int target = historyIndex_ - 1;
+            if (goTo(history_.at(target), false)) {
+                historyIndex_ = target;
+                updateHistoryButtons();
+            }
         }
     });
     connect(forwardButton_, &QToolButton::clicked, this, [this]() {
         if (historyIndex_ + 1 < history_.size()) {
-            ++historyIndex_;
-            goTo(history_.at(historyIndex_), false);
+            const int target = historyIndex_ + 1;
+            if (goTo(history_.at(target), false)) {
+                historyIndex_ = target;
+                updateHistoryButtons();
+            }
         }
     });
     connect(upButton_, &QToolButton::clicked, this, [this]() {
@@ -270,12 +277,20 @@ void FilesPanel::buildUi()
         orderButton_->setToolTip(ascending ? tr("Descending") : tr("Ascending"));
         applySort();
     });
-    connect(sizeSlider_, &QSlider::valueChanged, this, [this](int value) {
-        model_->setThumbnailSize(value);
-        updateGridMetrics();
-        if (!loadingPrefs_) {
-            savePreference([value](Preferences& prefs) { prefs.thumbnailSize = value; });
+    thumbnailTimer_ = new QTimer(this);
+    thumbnailTimer_->setSingleShot(true);
+    thumbnailTimer_->setInterval(150);
+    connect(thumbnailTimer_, &QTimer::timeout, this, &FilesPanel::applyThumbnailSize);
+    connect(sizeSlider_, &QSlider::valueChanged, this, [this](int) {
+        if (thumbnailTimer_) {
+            thumbnailTimer_->start();
         }
+    });
+    connect(sizeSlider_, &QSlider::sliderReleased, this, [this]() {
+        if (thumbnailTimer_) {
+            thumbnailTimer_->stop();
+        }
+        applyThumbnailSize();
     });
     connect(tree_, &QTreeView::clicked, this,
             [this](const QModelIndex& index) {
@@ -342,6 +357,9 @@ void FilesPanel::applyPreferences()
     startLocation_ = prefs.browserStartLocation;
     model_->setThumbnailSize(thumbnailSize_);
     model_->setCacheLimitBytes(prefs.thumbnailCacheLimit);
+    if (thumbnailTimer_) {
+        thumbnailTimer_->stop();
+    }
     sizeSlider_->setValue(thumbnailSize_);
     updateGridMetrics();
     populateFavorites();
@@ -350,9 +368,41 @@ void FilesPanel::applyPreferences()
     if (start.isEmpty() || !QFileInfo(start).isDir()) {
         start = QDir::homePath();
     }
+    initialFolder_ = start;
+    initialNavigationPending_ = true;
+    if (isVisible()) {
+        startInitialNavigation();
+    }
+}
+
+void FilesPanel::startInitialNavigation()
+{
+    if (!initialNavigationPending_) {
+        return;
+    }
+    initialNavigationPending_ = false;
     history_.clear();
     historyIndex_ = -1;
-    goTo(start, true);
+    const bool previousLoading = loadingPrefs_;
+    loadingPrefs_ = true;
+    goTo(initialFolder_, true);
+    loadingPrefs_ = previousLoading;
+}
+
+void FilesPanel::applyThumbnailSize()
+{
+    if (!model_ || !sizeSlider_) {
+        return;
+    }
+    const int value = sizeSlider_->value();
+    if (model_->thumbnailSize() != value) {
+        model_->setThumbnailSize(value);
+    }
+    thumbnailSize_ = value;
+    updateGridMetrics();
+    if (!loadingPrefs_) {
+        savePreference([value](Preferences& prefs) { prefs.thumbnailSize = value; });
+    }
 }
 
 void FilesPanel::populateFavorites()
@@ -424,14 +474,14 @@ void FilesPanel::navigateTo(const QString& folder, bool recordHistory)
     goTo(folder, recordHistory);
 }
 
-void FilesPanel::goTo(const QString& folder, bool recordHistory)
+bool FilesPanel::goTo(const QString& folder, bool recordHistory)
 {
     const QString clean = QDir::cleanPath(folder.trimmed());
     if (clean.isEmpty() || !QFileInfo(clean).isDir() || !QFileInfo(clean).isReadable()) {
         const QString message = tr("Cannot read folder: %1").arg(folder);
         status_->setText(message);
         emit statusMessage(message);
-        return;
+        return false;
     }
     if (recordHistory && clean != currentFolder_) {
         while (history_.size() > historyIndex_ + 1) {
@@ -453,6 +503,7 @@ void FilesPanel::goTo(const QString& folder, bool recordHistory)
     if (!loadingPrefs_ && recordHistory) {
         savePreference([clean](Preferences& prefs) { prefs.browserStartLocation = clean; });
     }
+    return true;
 }
 
 QStringList FilesPanel::selectedPaths() const
@@ -689,10 +740,11 @@ void FilesPanel::resizeEvent(QResizeEvent* event)
 void FilesPanel::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    startInitialNavigation();
     if (!sizedSplitter_ && splitter_ && width() > 0) {
-        const int left = qBound(80, width() / 5, 130);
-        const int preview = qBound(150, width() / 3, 230);
-        const int center = qMax(100, width() - left - preview - 10);
+        const int left = qBound(60, width() / 5, 130);
+        const int preview = qBound(90, width() * 2 / 5, 230);
+        const int center = qMax(60, width() - left - preview - 10);
         splitter_->setSizes({left, center, preview});
         sizedSplitter_ = true;
     }

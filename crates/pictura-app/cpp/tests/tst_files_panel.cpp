@@ -103,6 +103,7 @@ private slots:
     void navigationAndStartLocation();
     void unreadableFolderReportsError();
     void thumbnailsPreviewAndMetadata();
+    void failedThumbnailIsNotRetried();
     void sortAndFilterKeepThumbnails();
     void rapidFolderSwitchDropsStaleResults();
     void cacheLimitEvictsOldest();
@@ -315,6 +316,30 @@ void FilesPanelTest::thumbnailsPreviewAndMetadata()
     QTRY_VERIFY(panel_->metadataForTest()->topLevelItemCount() > 0);
 }
 
+void FilesPanelTest::failedThumbnailIsNotRetried()
+{
+    const QString folder = dir_->filePath(QStringLiteral("corrupt"));
+    QVERIFY(QDir().mkpath(folder));
+    const QString corrupt = QDir(folder).filePath(QStringLiteral("corrupt.png"));
+    QFile file(corrupt);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("not a png");
+    file.close();
+    window_.reset();
+    writeStartLocation(folder);
+    openWindow();
+    QTRY_COMPARE(panel_->modelForTest()->rowCount(), 1);
+    FilesModel* model = panel_->modelForTest();
+    triggerThumbnail(corrupt);
+    QTRY_VERIFY(model->failedThumbnailForTest(corrupt));
+    QVERIFY(model->cachedThumbnailForTest(corrupt).isNull());
+    const QModelIndex index = sourceIndexForPath(model, corrupt);
+    model->data(index, Qt::DecorationRole);
+    QTest::qWait(0);
+    QVERIFY(!model->pendingThumbnailsForTest());
+    QVERIFY(model->failedThumbnailForTest(corrupt));
+}
+
 void FilesPanelTest::sortAndFilterKeepThumbnails()
 {
     const QString folder = dir_->filePath(QStringLiteral("sort"));
@@ -381,6 +406,7 @@ void FilesPanelTest::rapidFolderSwitchDropsStaleResults()
     QTRY_COMPARE(model->rowCount(), 1);
     QTRY_COMPARE(model->index(0, 0).data(FilesModel::NameRole).toString(),
                  QStringLiteral("b.png"));
+    // Let the delayed thumbnail job from folder A finish and be dropped.
     QTest::qWait(150);
     QCOMPARE(model->rowCount(), 1);
     QCOMPARE(model->index(0, 0).data(FilesModel::NameRole).toString(),

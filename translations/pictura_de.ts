@@ -3015,6 +3015,10 @@ GPU-Treiber: %5</translation>
         <source>Match Rotation</source>
         <translation>Drehung angleichen</translation>
     </message>
+    <message>
+        <source>Files</source>
+        <translation>Dateien</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>
