@@ -45,11 +45,13 @@ pictura::PictureView* CropStraightenPhotosTest::makeScan(bool photos)
     if (photos) {
         QPainter painter(&image);
         for (const auto& item : {QPointF(58, 62), QPointF(161, 68)}) {
+            const bool first = item.x() < 100;
             painter.save();
             painter.translate(item);
-            painter.rotate(item.x() < 100 ? 12 : -9);
+            painter.rotate(first ? 12 : -9);
             painter.fillRect(QRect(-32, -18, 64, 36), QColor(25, 25, 25));
-            painter.fillRect(QRect(-29, -15, 58, 30), QColor(110, 150, 100));
+            painter.fillRect(QRect(-29, -15, 58, 30),
+                             first ? QColor(110, 150, 100) : QColor(100, 110, 150));
             painter.fillRect(QRect(-23, -10, 9, 8), QColor(210, 45, 50));
             painter.fillRect(QRect(12, 4, 9, 7), QColor(35, 60, 200));
             painter.restore();
@@ -87,14 +89,28 @@ void CropStraightenPhotosTest::selectedPhoto()
 {
     auto* source = makeScan();
     QVERIFY(source);
-    QVERIFY(source->select_rect(40, 50, 20, 20, QStringLiteral("new"), 0));
+    QVERIFY(source->select_rect(151, 58, 20, 20, QStringLiteral("new"), 0));
+    const int history = source->history_count();
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto* nativeWindow = window_->windowHandle();
+    QVERIFY(nativeWindow);
     window_->registry()->refresh();
-    QTest::keyPress(window_.get(), Qt::Key_Alt);
-    const bool dispatched = window_->registry()->dispatch(QStringLiteral("file.automate.crop.and.straighten.photos"));
-    QTest::keyRelease(window_.get(), Qt::Key_Alt);
+    QTest::keyPress(nativeWindow, Qt::Key_Alt, Qt::AltModifier);
+    const bool altHeld = QGuiApplication::keyboardModifiers().testFlag(Qt::AltModifier);
+    const bool dispatched = altHeld
+        && window_->registry()->dispatch(QStringLiteral("file.automate.crop.and.straighten.photos"));
+    QTest::keyRelease(nativeWindow, Qt::Key_Alt);
+    QVERIFY(altHeld);
     QVERIFY(dispatched);
     QCOMPARE(window_->documentCount(), 2);
-    QVERIFY(qAbs(window_->viewAt(1)->document_width() - 64) <= 3);
+    QCOMPARE(source->history_count(), history);
+    auto* photo = window_->viewAt(1);
+    QVERIFY(qAbs(photo->document_width() - 64) <= 3);
+    QVERIFY(qAbs(photo->document_height() - 36) <= 3);
+    const QColor center = QColor::fromRgba(photo->composite_argb(
+        photo->document_width() / 2, photo->document_height() / 2));
+    QVERIFY(center.blue() > center.green() + 25);
 }
 
 void CropStraightenPhotosTest::ambiguousSelection()
