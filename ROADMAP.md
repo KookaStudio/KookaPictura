@@ -678,6 +678,15 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-codec/src/dng/codecs.rs`,
       `crates/pictura-codec/src/dng/cfa_colors.rs`,
       `crates/pictura-codec/src/dng/write/encode.rs`.
+- [x] **Every DNG 1.4 opcode** — both DNG readers apply `OpcodeList1` to the
+      stored values, `OpcodeList2` to the normalized plane and `OpcodeList3`
+      after the demosaic: gain maps, per-row and per-column deltas and
+      scales, bad pixels (constant and listed), bounds trims, radial
+      vignette, and rectilinear and fisheye warps, always on as in CS6
+      (warp and bad-pixel interpolation approximate). Unknown non-optional
+      opcodes open with a warning in the Pictura Raw dialog, and a mosaic
+      Save Image keeps the source's `OpcodeList3` (#1814).
+      `crates/pictura-codec/src/dng/opcodes/`.
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample
       for sample as LibRaw does, ported from LibRaw (#1535).

@@ -16147,6 +16147,10 @@ Adobe, Photoshop ja Camera Raw ovat Adobe Inc.:n tavaramerkkejä; Kooka Pictura 
 <context>
     <name>pictura::PicturaRawDialog</name>
     <message>
+        <source>This DNG asks for corrections Pictura cannot apply yet: %1. The image may differ from Camera Raw&apos;s.</source>
+        <translation>Tämä DNG pyytää korjauksia, joita Pictura ei vielä osaa tehdä: %1. Kuva voi poiketa Camera Raw’n kuvasta.</translation>
+    </message>
+    <message>
         <source>Basic</source>
         <translation>Perus</translation>
     </message>

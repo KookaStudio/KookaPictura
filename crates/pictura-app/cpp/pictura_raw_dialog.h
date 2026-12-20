@@ -81,6 +81,7 @@ private:
     QLabel* saveStatus_ = nullptr;
     QLabel* photoName_ = nullptr;
     QLabel* photoInfo_ = nullptr;
+    QLabel* opcodeWarning_ = nullptr;
     std::function<bool(QDialog&)> runner_;
     bool renderPending_ = false;
     bool saveOnly_ = false;

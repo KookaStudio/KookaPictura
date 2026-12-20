@@ -367,5 +367,6 @@ pub(super) fn read_rw2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         make,
         model,
         color,
+        opcodes: super::DngOpcodes::default(),
     })
 }

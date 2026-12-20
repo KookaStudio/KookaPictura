@@ -328,5 +328,6 @@ pub(super) fn read_cr3(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         color: camera_color(make.as_deref(), model.as_deref(), neutral),
         make,
         model,
+        opcodes: super::DngOpcodes::default(),
     })
 }

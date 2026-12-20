@@ -358,5 +358,6 @@ pub(super) fn read_orf(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         make: tags.ascii(MAKE),
         model: tags.ascii(MODEL),
         color: meta.color(),
+        opcodes: super::DngOpcodes::default(),
     })
 }

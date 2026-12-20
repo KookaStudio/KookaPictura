@@ -39,6 +39,32 @@ pub(in crate::cxxqt_object) struct RawPhotoInfo {
     pub file_size: u64,
     /// `(row key, formatted value)` for the exposure tags the file carries.
     pub exposure: Vec<(&'static str, String)>,
+    /// Non-optional DNG opcodes the decode could not apply (#1814).
+    pub skipped_opcodes: Vec<String>,
+}
+
+impl RawPhotoInfo {
+    /// The dialog's `(key, value)` photo-information rows, `ppi` formatted.
+    pub(in crate::cxxqt_object) fn rows(&self, ppi: String) -> Vec<(String, String)> {
+        let mut rows: Vec<(String, String)> = vec![
+            ("name".into(), self.name.clone()),
+            ("width".into(), self.width.to_string()),
+            ("height".into(), self.height.to_string()),
+            ("depth".into(), "16".into()),
+            ("ppi".into(), ppi),
+            ("profile".into(), "sRGB".into()),
+        ];
+        if self.file_size > 0 {
+            rows.push(("file_size".into(), self.file_size.to_string()));
+        }
+        for (key, value) in &self.exposure {
+            rows.push(((*key).to_string(), value.clone()));
+        }
+        if !self.skipped_opcodes.is_empty() {
+            rows.push(("skipped_opcodes".into(), self.skipped_opcodes.join(", ")));
+        }
+        rows
+    }
 }
 
 /// A decoded raw file waiting for the dialog's settings.
@@ -91,6 +117,7 @@ fn raw_photo_info(path: &str, bytes: &[u8], width: usize, height: usize) -> RawP
         ppi: pictura_codec::resolution_ppi(&exif),
         file_size: bytes.len() as u64,
         exposure: pictura_codec::camera_exposure_rows(&exif),
+        skipped_opcodes: Vec::new(),
     }
 }
 
@@ -150,7 +177,10 @@ pub(super) fn decode_pending(
         .or_else(|| pictura_codec::raw_xmp(&bytes));
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);
-    let info = raw_photo_info(path, &bytes, width, height);
+    let info = RawPhotoInfo {
+        skipped_opcodes: source.skipped_opcodes.clone(),
+        ..raw_photo_info(path, &bytes, width, height)
+    };
     Ok(PendingRaw {
         path: path.to_string(),
         source,
@@ -551,6 +581,21 @@ mod photo_info_tests {
         assert_eq!(row("iso"), Some("ISO 100"));
         assert_eq!(row("focal_length"), Some("50 mm"));
         assert_eq!(info.ppi, Some(240.0));
+    }
+
+    // rb_opcode_row
+    #[test]
+    fn photo_info_lists_skipped_opcodes() {
+        let mut info = raw_photo_info("shot.dng", &tiff_with_exposure(), 16, 12);
+        let row = |info: &RawPhotoInfo| {
+            info.rows("240 ppi".into())
+                .into_iter()
+                .find(|(key, _)| key == "skipped_opcodes")
+                .map(|(_, value)| value)
+        };
+        assert_eq!(row(&info), None);
+        info.skipped_opcodes = vec!["WarpRectilinear2".into(), "opcode 40".into()];
+        assert_eq!(row(&info).as_deref(), Some("WarpRectilinear2, opcode 40"));
     }
 
     /// A RAF header naming a camera JPEG whose Exif is `tiff`.

@@ -54,6 +54,7 @@ fn image(width: usize, height: usize, samples: Vec<u16>, cfa: CfaPattern) -> Dng
         make: None,
         model: None,
         color: DngColor::default(),
+        opcodes: Default::default(),
     }
 }
 

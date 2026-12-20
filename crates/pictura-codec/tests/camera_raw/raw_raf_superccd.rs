@@ -258,6 +258,7 @@ fn grid_image(width: usize, height: usize, fw: usize, samples: Vec<u16>) -> DngI
         make: None,
         model: None,
         color: DngColor::default(),
+        opcodes: Default::default(),
     }
 }
 

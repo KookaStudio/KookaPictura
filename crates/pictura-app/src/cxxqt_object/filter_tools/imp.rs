@@ -583,19 +583,7 @@ pub(super) fn photo_info(view: &PictureView) -> QStringList {
     let rust = view.rust();
     let mut rows: Vec<(String, String)> = Vec::new();
     if let Some(pending) = rust.pending_raw.as_ref() {
-        let info = &pending.info;
-        rows.push(("name".into(), info.name.clone()));
-        rows.push(("width".into(), info.width.to_string()));
-        rows.push(("height".into(), info.height.to_string()));
-        rows.push(("depth".into(), "16".into()));
-        rows.push(("ppi".into(), format_ppi(info.ppi)));
-        rows.push(("profile".into(), "sRGB".into()));
-        if info.file_size > 0 {
-            rows.push(("file_size".into(), info.file_size.to_string()));
-        }
-        for (key, value) in &info.exposure {
-            rows.push(((*key).to_string(), value.clone()));
-        }
+        rows = pending.info.rows(format_ppi(pending.info.ppi));
     } else if let Some(doc) = rust.session.doc.as_ref() {
         let name = rust
             .path

@@ -56,6 +56,13 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     root->setContentsMargins(8, 8, 8, 4);
     root->setSpacing(4);
 
+    opcodeWarning_ = new QLabel(this);
+    opcodeWarning_->setObjectName(QStringLiteral("rawOpcodeWarning"));
+    opcodeWarning_->setWordWrap(true);
+    opcodeWarning_->setTextFormat(Qt::PlainText);
+    opcodeWarning_->hide();
+    root->addWidget(opcodeWarning_);
+
     auto* outer = new QHBoxLayout;
     outer->setSpacing(14);
 
@@ -198,6 +205,13 @@ void PicturaRawDialog::updatePhotoInfo()
     if (photoName_) {
         photoName_->setText(info.value(QStringLiteral("name")));
     }
+    const QString skipped = info.value(QStringLiteral("skipped_opcodes"));
+    opcodeWarning_->setText(skipped.isEmpty()
+                                ? QString()
+                                : tr("This DNG asks for corrections Pictura cannot apply yet: %1. "
+                                     "The image may differ from Camera Raw's.")
+                                      .arg(skipped));
+    opcodeWarning_->setVisible(!skipped.isEmpty());
     if (!photoInfo_) {
         return;
     }

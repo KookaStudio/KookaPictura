@@ -6,7 +6,8 @@
 //! Camera Raw is approximate. White balance and the colour
 //! matrix are the colour stage's job (#398); default crop and orientation are
 //! applied after this stage. A non-RGB CFA (#1796) is interpolated bilinearly
-//! over its N planes and projected through its reduction.
+//! over its N planes and projected through its reduction. The DNG's
+//! `OpcodeList3` (#1814) runs on the result.
 
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
@@ -97,8 +98,13 @@ pub fn demosaic(
     };
     let rotated = upright.map_or(Ok(0), |(w, h)| rgb_bytes(w, h))?;
     let input = (image.samples.len() * 2) as u64;
+    let copy = if image.opcodes.list3_copies()? {
+        out
+    } else {
+        0
+    };
     if out.max(rotated) > budget.max_alloc_bytes
-        || out + rotated + input > budget.max_document_bytes
+        || out + rotated + input + copy > budget.max_document_bytes
     {
         return Err(invalid("output exceeds the allocation budget"));
     }
@@ -114,12 +120,18 @@ pub fn demosaic(
         (DemosaicMethod::Ahd, _) if xtrans::applies(&mosaic) => xtrans::demosaic(&mosaic),
         _ => bilinear::demosaic(&mosaic),
     };
-    match (image.fuji_width, upright) {
-        (Some(fw), Some((wide, high))) => Ok(CameraRgb {
+    let mut camera = match (image.fuji_width, upright) {
+        (Some(fw), Some((wide, high))) => CameraRgb {
             width: wide,
             height: high,
             rgb: superccd::rotate(&rgb, (width, height), fw, (wide, high)),
-        }),
-        _ => Ok(CameraRgb { width, height, rgb }),
-    }
+        },
+        _ => CameraRgb { width, height, rgb },
+    };
+    image.opcodes.apply_list3(
+        &mut camera.rgb,
+        (camera.width, camera.height),
+        budget.max_alloc_bytes,
+    )?;
+    Ok(camera)
 }
