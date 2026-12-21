@@ -12,7 +12,7 @@ the Rust/C++ boundary as JSON; `BatchSource` is a serde enum with `Folder` and
   existence check for Bridge because the Files panel supplies its own folder or
   selection.
 - **Selected files win:** when the Files panel has selected files, those files
-  are the inputs in the panel's selection order. Otherwise Batch resolves the
+  are the inputs in the panel's display order. Otherwise Batch resolves the
   Files panel's current folder as a top-level Folder source using the openable
   extensions; `Include All Subfolders` stays Folder-only.
 - **Unavailable provider:** if the main window has no Files panel, `BatchRunner`

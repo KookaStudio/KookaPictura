@@ -50,7 +50,7 @@ bool BatchRunner::start()
             inputs_ << Input{path, nullptr, QFileInfo(path).fileName()};
         }
     } else if (options_.source == BatchOptions::Source::Bridge) {
-        FilesPanel* files = frame_.filesPanel();
+        FilesPanel* files = frame_.findChild<FilesPanel*>(QStringLiteral("filesPanel"));
         if (!files) {
             startError_ = tr("The Files panel is not available.");
             return false;

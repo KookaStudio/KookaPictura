@@ -255,7 +255,8 @@ void BatchRunTest::bridgeSourceProcessesCurrentFolder()
     const QString a = writePng(path(QStringLiteral("in/a.png")), 8, 4);
     const QString b = writePng(path(QStringLiteral("in/b.png")), 8, 4);
     const QString nested = writePng(path(QStringLiteral("in/sub/c.png")), 8, 4);
-    pictura::FilesPanel* files = window_->filesPanel();
+    pictura::FilesPanel* files =
+        window_->findChild<pictura::FilesPanel*>(QStringLiteral("filesPanel"));
     QVERIFY(files);
     files->navigateTo(path(QStringLiteral("in")));
     if (files->gridForTest() && files->gridForTest()->selectionModel()) {
@@ -278,7 +279,8 @@ void BatchRunTest::bridgeSourceProcessesSelectedFiles()
 {
     const QString a = writePng(path(QStringLiteral("in/a.png")), 8, 4);
     const QString b = writePng(path(QStringLiteral("in/b.png")), 8, 4);
-    pictura::FilesPanel* files = window_->filesPanel();
+    pictura::FilesPanel* files =
+        window_->findChild<pictura::FilesPanel*>(QStringLiteral("filesPanel"));
     QVERIFY(files);
     files->navigateTo(path(QStringLiteral("in")));
     QTRY_COMPARE(files->proxyForTest()->rowCount(), 2);

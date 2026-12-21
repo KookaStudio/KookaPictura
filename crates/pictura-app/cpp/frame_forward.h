@@ -43,7 +43,6 @@ class DocumentFloatWindow;
 class DocumentTileHost;
 class DocumentTilePane;
 class FileDropRouter;
-class FilesPanel;
 class LoadingCard;
 class HistogramPanel;
 class HistoryPanel;

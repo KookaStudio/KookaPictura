@@ -19,13 +19,14 @@ QString compactJson(const QJsonObject& object)
 QString sourceKey(BatchOptions::Source source)
 {
     switch (source) {
+    case BatchOptions::Source::Folder:
+        return QStringLiteral("folder");
     case BatchOptions::Source::OpenedFiles:
         return QStringLiteral("openedFiles");
     case BatchOptions::Source::Bridge:
         return QStringLiteral("bridge");
-    default:
-        return QStringLiteral("folder");
     }
+    return QStringLiteral("folder");
 }
 
 QString destinationKey(BatchOptions::Destination destination)

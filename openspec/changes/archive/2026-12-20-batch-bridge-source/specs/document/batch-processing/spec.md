@@ -3,7 +3,8 @@
 ### Requirement: Bridge source resolution
 
 A `Bridge` source SHALL resolve to the Files panel's selected files when any
-files are selected; selected files SHALL be processed in selection order and
+files are selected; selected files SHALL be processed in the Files panel's
+display order and
 SHALL take precedence over the current folder. When no files are selected, the
 source SHALL resolve to the regular files directly in the Files panel's current
 folder whose extension the application can open, skipping hidden entries and
