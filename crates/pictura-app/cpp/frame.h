@@ -515,8 +515,7 @@ private:
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void refreshPanels();
-    StatusReadoutContext statusReadoutContext(const DocEntry* doc,
-                                              const DocWindow* window) const;
+    StatusReadoutContext statusReadoutContext(const DocEntry* doc, const DocWindow* window) const;
     void updateStatus();
     void updateToolHint();
     void updateTabTitle(int index);
@@ -592,7 +591,6 @@ private:
     ToolController* tools_ = nullptr;
     QuickMaskUiState quickMaskUi_;
     QuickCompareUi* quickCompareUi_ = nullptr;
-
     OptionsBar* optionsBar_ = nullptr;
     Toolbox* toolbox_ = nullptr;
     NumericField* zoomField_ = nullptr;
