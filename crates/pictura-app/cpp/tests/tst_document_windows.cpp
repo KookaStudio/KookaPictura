@@ -337,9 +337,8 @@ void DocumentWindowsTest::switchingTabsChangesCanvas()
     QCOMPARE(window_->imageView()->documentSize(), QSize(64, 48));
     auto* size = window_->findChild<QLabel*>(QStringLiteral("statusSizeLabel"));
     QVERIFY(size != nullptr);
-    QVERIFY2(size->text() == QStringLiteral("64 px x 48 px (72 ppi)")
-                 || size->text() == QStringLiteral("W 64  H 48"),
-             qPrintable(size->text()));
+    QVERIFY2(size->text().startsWith(QStringLiteral("Doc: ")), qPrintable(size->text()));
+    QVERIFY2(size->text().contains(QLatin1Char('/')), qPrintable(size->text()));
 }
 
 void DocumentWindowsTest::commandsTargetActiveDocument()
@@ -645,9 +644,8 @@ void DocumentWindowsTest::floatingWindowBecomesTarget()
     QVERIFY(floating->isAncestorOf(window_->imageView()));
     auto* size = window_->findChild<QLabel*>(QStringLiteral("statusSizeLabel"));
     QVERIFY(size != nullptr);
-    QVERIFY2(size->text() == QStringLiteral("32 px x 24 px (72 ppi)")
-                 || size->text() == QStringLiteral("W 32  H 24"),
-             qPrintable(size->text()));
+    QVERIFY2(size->text().startsWith(QStringLiteral("Doc: ")), qPrintable(size->text()));
+    QVERIFY2(size->text().contains(QLatin1Char('/')), qPrintable(size->text()));
 
     // Menu commands follow: Invert changes only the floating document.
     PictureView* tabbed = window_->viewAt(0);

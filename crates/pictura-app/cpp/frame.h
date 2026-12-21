@@ -515,6 +515,7 @@ private:
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void refreshPanels();
+    StatusReadoutContext statusReadoutContext(const DocEntry* doc, const DocWindow* window) const;
     void updateStatus();
     void updateToolHint();
     void updateTabTitle(int index);
@@ -590,7 +591,6 @@ private:
     ToolController* tools_ = nullptr;
     QuickMaskUiState quickMaskUi_;
     QuickCompareUi* quickCompareUi_ = nullptr;
-
     OptionsBar* optionsBar_ = nullptr;
     Toolbox* toolbox_ = nullptr;
     NumericField* zoomField_ = nullptr;
@@ -700,7 +700,7 @@ private:
     QJsonObject pixelAspectPresets_;
     void registerHdrPreviewHandler();
     void showHdrPreviewOptions();
-    void buildHdrStatus(QStatusBar* bar, QMenu* menu, QActionGroup* group);
+    void buildHdrStatus(QStatusBar* bar);
     void updateHdrStatus(bool visible);
     void showExtrasOptions();
     bool extraMember(const QString& id) const;

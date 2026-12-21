@@ -12,8 +12,10 @@
 #include <optional>
 
 class QAbstractButton;
+class QMenu;
 class QTabBar;
 class QTabWidget;
+class QTimer;
 class QToolButton;
 class QVBoxLayout;
 
@@ -99,6 +101,7 @@ public:
     // title and tab strip are styled through `setDocumentFocusStyle`.
     void setDocumentFocus(bool focused);
     QWidget* header() const { return header_; }
+    QWidget* headerIcon() const;
     QWidget* headerTitle() const;
     // The tab strip, hidden while the float hosts a single document: the
     // header already names it.
@@ -108,10 +111,15 @@ public:
     QAbstractButton* maximizeButton() const;
     QWidget* zoomField() const;
     QWidget* docSizesLabel() const;
+    QWidget* readoutLabel() const { return docSizesLabel(); }
+    QToolButton* statusOptionsButton() const;
+    QMenu* readoutMenu() const;
+    QString readoutKey() const { return readoutKey_; }
+    bool setReadout(const QString& key);
 
     // The status bar's readouts: the window's zoom as an integer percent and
-    // its document-sizes line.
-    void setStatusReadouts(int zoomPercent, const QString& docSizes);
+    // the selected document readout text.
+    void setStatusReadouts(int zoomPercent, const QString& readout);
 
     bool isMaximized() const { return maximized_; }
     // Maximize to the screen's available area, or restore the previous
@@ -162,6 +170,8 @@ public:
     std::function<void(DocWindow* window)> onTabActivated;
     // A tab's close control was clicked.
     std::function<void(DocWindow* window)> onTabCloseRequested;
+    // The footer readout key changed or a live readout timer fired.
+    std::function<void()> onReadoutChanged;
 
 protected:
     bool event(QEvent* event) override;
@@ -176,6 +186,7 @@ private:
     void releaseClaimedKey();
 
     QWidget* header_ = nullptr;
+    QLabel* icon_ = nullptr;
     DocumentWindowTitle* title_ = nullptr;
     QToolButton* minimize_ = nullptr;
     QToolButton* maximize_ = nullptr;
@@ -186,6 +197,10 @@ private:
     QWidget* statusBar_ = nullptr;
     NumericField* zoom_ = nullptr;
     QLabel* docSizes_ = nullptr;
+    QToolButton* statusOptions_ = nullptr;
+    QMenu* readoutMenu_ = nullptr;
+    QTimer* readoutTimer_ = nullptr;
+    QString readoutKey_ = QStringLiteral("dimensions");
     QWidget* grip_ = nullptr;
     bool dragging_ = false;
     bool dragMoved_ = false;

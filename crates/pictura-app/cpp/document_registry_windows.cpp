@@ -419,6 +419,13 @@ bool DocumentRegistry::floatWindow(DocWindow* window, const QRect& globalGeometr
             updateTabTitle(indexOfDoc(active->doc));
         }
     };
+    floating->onReadoutChanged = [this, floating]() {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                updateTabTitle(indexOfDoc(active->doc));
+            }
+        }
+    };
     floating->onTabCloseRequested = [this, floating](DocWindow* target) {
         QTimer::singleShot(0, this, [this, target, guard = QPointer<DocumentFloatWindow>(floating)] {
             if (guard && windows_.contains(target) && target->floating == guard) {

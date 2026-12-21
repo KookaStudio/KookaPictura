@@ -98,19 +98,11 @@ void PicturaMainWindow::showHdrPreviewOptions()
     apply(runDialog(dialog, this) == QDialog::Accepted ? 1 : 2);
 }
 
-void PicturaMainWindow::buildHdrStatus(QStatusBar* bar, QMenu* menu, QActionGroup* group)
+void PicturaMainWindow::buildHdrStatus(QStatusBar* bar)
 {
-    hdrExposureAction_ = menu->addAction(tr("32-Bit Exposure"));
-    hdrExposureAction_->setCheckable(true);
-    hdrExposureAction_->setData(QStringLiteral("hdrExposure"));
-    group->addAction(hdrExposureAction_);
-    connect(hdrExposureAction_, &QAction::triggered, this, [this] {
-        statusReadout_ = QStringLiteral("hdrExposure");
-        updateStatus();
-    });
     hdrExposureSlider_ = new ExposureSlider(bar);
     hdrExposureSlider_->setObjectName(QStringLiteral("hdrExposureSlider"));
-    hdrExposureSlider_->setAccessibleName(tr("32-Bit Exposure"));
+    hdrExposureSlider_->setAccessibleName(tr("32-bit Exposure"));
     hdrExposureSlider_->setRange(-160, 160);
     hdrExposureSlider_->setMaximumWidth(Theme::scaled(120));
     hdrExposureSlider_->hide();

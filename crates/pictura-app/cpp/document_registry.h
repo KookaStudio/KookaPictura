@@ -66,6 +66,8 @@ public:
         std::function<QColor()> loadingPageColor;
         std::function<bool()> scrollAllWindows;
         std::function<ImageView*()> toolCanvas;
+        // The status bar readout text for `key` on a document window.
+        std::function<QString(const QString&, const DocEntry&, const DocWindow&)> statusReadout;
     };
 
     explicit DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent = nullptr);

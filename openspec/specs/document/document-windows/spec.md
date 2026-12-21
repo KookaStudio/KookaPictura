@@ -195,16 +195,17 @@ activate it, whether or not docking is enabled.
 
 ### Requirement: Floating document window
 
-A floating document window SHALL show a header carrying the active document
-window's full label, elided only to the header's width, followed by the modified
-marker while that document is modified, and the window controls. The window
-SHALL host one or more document windows as tabs. A document opened while the
-float is active SHALL open as a tab in that float, not in the tab strip behind
-it. Selecting a tab SHALL make its document the active document. The header
-close control SHALL close the active tab, and the window SHALL close with its
-last tab. The window SHALL stay above the application frame and hide with it. A
-floating window's header SHALL stay inside the document area when the window is
-placed by a command, so that no command produces an unreachable window.
+A floating document window SHALL show a header carrying the Pictura application
+icon on the left, the active document window's full label beside it, elided
+only to the header's width, followed by the modified marker while that document
+is modified, and the window controls on the right. The window SHALL host one or
+more document windows as tabs. A document opened while the float is active
+SHALL open as a tab in that float, not in the tab strip behind it. Selecting a
+tab SHALL make its document the active document. The header close control SHALL
+close the active tab, and the window SHALL close with its last tab. The window
+SHALL stay above the application frame and hide with it. A floating window's
+header SHALL stay inside the document area when the window is placed by a
+command, so that no command produces an unreachable window.
 
 On every platform, a floating document window SHALL be a frameless top-level
 window with the application icon, so the desktop shows it as its own object with
@@ -219,6 +220,10 @@ floating windows together.
 #### Scenario: Header label follows the active tab [dtw_float_header_label]
 - **WHEN** the active document in a floating window is modified
 - **THEN** its header shows the label followed by the modified marker
+
+#### Scenario: Header carries the application icon [dtw_float_standalone_header]
+- **WHEN** a document tab is dragged out of a multi-document tab bar
+- **THEN** exactly one standalone floating window appears with no visible tab strip, the Pictura icon and document title on the left of its header, and the minimize, maximize-restore, and close controls on the right
 
 #### Scenario: Hosting follows the platform [dtw_float_hosting]
 - **WHEN** a document is floated with in-frame hosting forced for testing, and
@@ -697,12 +702,21 @@ header drag.
 
 A floating document window SHALL show a status bar along its bottom edge, below
 the tabs. The status bar SHALL contain an editable magnification field that
-shows the active tab's zoom as an integer percent and a document-sizes readout
-in the form `Doc: <used>/<limit>`. Committing a percentage SHALL set the active
-window's zoom about the canvas centre and SHALL NOT change another window of the
-same document. The field and the readout SHALL follow the active window's zoom
-and its document's size as they change. Tabbed windows and tile panes SHALL NOT
-show a per-window status bar and SHALL keep the application status bar.
+shows the active tab's zoom as an integer percent, a separator, a readout
+showing the selected document readout, and a small menu control that switches
+the readout. The readout SHALL default to Document Dimensions in the form
+`<width> px x <height> px (<ppi> ppi)`. The menu SHALL list, in order, Document
+Sizes, Document Profile, Document Dimensions, Measurement Scale (when the
+Extended edition is active), Scratch Sizes, Efficiency, Timing, Current Tool,
+32-bit Exposure, Save Progress, Smart Objects, and Layer Count; the active
+readout SHALL be checked. Selecting a readout SHALL show it in the footer and
+SHALL stay in sync with document and view changes using the same readout
+formatting as the application status bar. Committing a percentage SHALL set the
+active window's zoom about the canvas centre and SHALL NOT change another
+window of the same document. The field and the readout SHALL follow the active
+window's zoom and its document's state as they change. Tabbed windows and tile
+panes SHALL NOT show a per-window status bar and SHALL keep the application
+status bar.
 
 #### Scenario: The field reads and drives the window's zoom [dtw_float_status_zoom]
 
@@ -711,8 +725,33 @@ show a per-window status bar and SHALL keep the application status bar.
 
 #### Scenario: The readout shows the document sizes [dtw_float_status_doc_sizes]
 
-- **WHEN** a document is shown in a floating window
+- **WHEN** a document is shown in a floating window and Document Sizes is chosen
 - **THEN** its status bar shows `Doc: <used>/<limit>` for that document
+
+#### Scenario: The footer defaults to document dimensions [dtw_float_readout_default]
+
+- **WHEN** a document is shown in a floating window
+- **THEN** its status bar shows the zoom, a separator, and `<width> px x <height> px (<ppi> ppi)` for that document
+
+#### Scenario: The readout menu lists the document readouts [dtw_float_readout_menu]
+
+- **WHEN** the floating window's footer menu is opened
+- **THEN** it lists the document readouts in order, with the active readout checked
+
+#### Scenario: Choosing a readout switches the footer [dtw_float_readout_switch]
+
+- **WHEN** the user chooses another entry from the floating window's footer menu
+- **THEN** the footer shows that readout and checks only that entry
+
+#### Scenario: Readouts follow document changes [dtw_float_readout_sync]
+
+- **WHEN** the document's dimensions or layers change while a floating window is shown
+- **THEN** the floating window's footer shows the updated readout
+
+#### Scenario: Re-docking restores the tabbed layout [dtw_float_redock_standalone]
+
+- **WHEN** a standalone floating window is re-docked into the document tab strip
+- **THEN** the floating window is gone and the document is a tab again
 
 ### Requirement: Floating document windows stay below the panel overlays
 
