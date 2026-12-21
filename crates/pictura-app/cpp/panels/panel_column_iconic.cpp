@@ -527,10 +527,7 @@ void PanelColumn::togglePanelPresentation(const QString& objectName)
         if (!group->isPanelVisible(objectName) && !showPanel(objectName, true)) {
             return;
         }
-        const QToolButton* button = flyoutButtonFor(objectName);
-        const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
-                                     : mapToGlobal(QPoint(width(), 0));
-        openIconFlyout(objectName, anchor);
+        revealPanelContent(objectName);
         group->setMinimized(false);
     } else if (showPanel(objectName, !activeTab) && !activeTab) {
         group->setMinimized(false);
@@ -542,9 +539,14 @@ void PanelColumn::revealPanelContent(const QString& objectName)
     if (flyout_ && flyout_->isVisible() && flyoutName_ == objectName) {
         return;
     }
-    if (QToolButton* button = flyoutButtonFor(objectName); button && button->isVisible()) {
-        openIconFlyout(objectName, button->mapToGlobal(button->rect().center()));
+    const PanelGroup* group = resolveFlyoutGroup(objectName);
+    if (!group || (!railMode_ && !group->isCollapsedToIcons())) {
+        return;
     }
+    const QToolButton* button = flyoutButtonFor(objectName);
+    const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
+                                 : mapToGlobal(QPoint(width(), 0));
+    openIconFlyout(objectName, anchor);
 }
 
 void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos)

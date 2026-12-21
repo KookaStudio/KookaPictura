@@ -393,6 +393,9 @@ void MeasurementLogTest::footerDocking()
     QCOMPARE(window.columnForPanel(name), right);
     QVERIFY(fixture.record());
     QVERIFY(right->iconFlyoutVisibleForTest());
+    QVERIFY(fixture.record());
+    QVERIFY(right->iconFlyoutVisibleForTest());
+    QCOMPARE(fixture.table->model()->rowCount(), 3);
 }
 
 void MeasurementLogTest::emptyInputDoesNotRecord()
