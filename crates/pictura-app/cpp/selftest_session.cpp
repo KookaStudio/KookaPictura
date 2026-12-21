@@ -258,24 +258,28 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
             }
             pump(6);
             auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
-            // The splitter pane is the document area that hosts the tabs.
             auto* area = frame.findChild<QWidget*>(QStringLiteral("documentArea"));
             auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
-            const int wsIndex = (cs && area) ? cs->indexOf(area) : -1;
+            QWidget* pane = area;
+            while (pane && pane->parentWidget() != cs) {
+                pane = pane->parentWidget();
+            }
+            const int wsIndex = (cs && pane) ? cs->indexOf(pane) : -1;
             const int splitterW = cs ? cs->width() : -1;
-            const int wsWidth = area ? area->width() : -1;
-            const bool paneShown = tabs && area && tabs->isVisible() && area->isVisible();
+            const int wsWidth = pane ? pane->width() : -1;
+            const bool paneShown = tabs && area && pane && tabs->isVisible()
+                && area->isVisible() && pane->isVisible();
             const bool stripHidden =
                 tabs && tabs->tabBar() && !tabs->tabBar()->isVisible();
-            const bool handleLeft =
-                cs && wsIndex <= 0 ? true : (cs->handle(wsIndex - 1) != nullptr);
+            const bool handleLeft = cs && wsIndex >= 0
+                && (wsIndex == 0 || cs->handle(wsIndex - 1) != nullptr);
             const bool handleRight = cs && wsIndex >= 0 && wsIndex < cs->count() - 1
                                      && cs->handle(wsIndex) != nullptr;
             int columnsW = 0;
             for (pictura::PanelColumn* column : frame.panelColumns()) {
                 columnsW += column->width();
             }
-            const bool reserved = splitterW > 0 && wsWidth >= area->minimumWidth()
+            const bool reserved = pane && splitterW > 0 && wsWidth >= pane->minimumWidth()
                                   && columnsW + wsWidth <= splitterW;
 
             pictura::PanelColumn* primary = frame.panelColumn();
@@ -285,7 +289,7 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
             int beforeCol = -1;
             int afterWs = -1;
             int afterCol = -1;
-            if (primary) {
+            if (primary && pane) {
                 primary->setRailMode(true);
                 pump(6);
                 iconicNarrow = primary->width() > 0
@@ -293,11 +297,11 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
                                && primary->maximumWidth() > primary->minimumWidthForTest();
                 primary->setRailMode(false);
                 pump(6);
-                beforeWs = area->width();
+                beforeWs = pane->width();
                 beforeCol = primary->width();
                 primary->setPreferredWidth(beforeCol + 60);
                 pump(6);
-                afterWs = area->width();
+                afterWs = pane->width();
                 afterCol = primary->width();
                 // The workspace yields exactly what the column gains: the handle
                 // sits between them, not beside a hidden pane.

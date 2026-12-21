@@ -4406,7 +4406,7 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         }
 
         // m43_session (151): the v6 store carries the per-column layout. A
-        // two-column layout built through the real drop path round-trips
+        // two-side-column layout built through the real drop path round-trips
         // (sides, order, nested groups) and re-applies to the same column
         // count; a v5 flat store loads as one right-hand column; an unknown key
         // survives a rewrite.
@@ -4428,11 +4428,11 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             int widgetColumns = 0;
             for (const QJsonValue& value : multicolumnLoaded.panelColumns) {
                 const QJsonObject column = value.toObject();
-                if (column.value(QStringLiteral("tools")).toBool()) {
+                const QString side = column.value(QStringLiteral("side")).toString();
+                if (column.value(QStringLiteral("tools")).toBool() || side == QStringLiteral("bottom")) {
                     continue;
                 }
                 ++widgetColumns;
-                const QString side = column.value(QStringLiteral("side")).toString();
                 if (side == QStringLiteral("left")) {
                     hasLeft = true;
                     const QJsonArray groups =

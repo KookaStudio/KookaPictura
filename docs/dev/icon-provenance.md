@@ -129,6 +129,9 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `layers.unlink2` | `biglinkicon-disabled` | `icons/layers.unlink2.svg` | sol-study | MIT |
 | `link.discord` | `app-link-discord` | `icons/link.discord.svg` | simple-icons:discord | CC0-1.0 |
 | `link.github` | `app-link-github` | `icons/link.github.svg` | simple-icons:github | CC0-1.0 |
+| `measurementLog.deselectAll` | `measurenone` | `icons/measurementLog.deselectAll.svg` | sol-study | MIT |
+| `measurementLog.export` | `measureexport` | `icons/measurementLog.export.svg` | sol-study | MIT |
+| `measurementLog.selectAll` | `measureall` | `icons/measurementLog.selectAll.svg` | sol-study | MIT |
 | `options.airbrush` | `airbrushmode` | `icons/options.airbrush.svg` | sol-study | MIT |
 | `options.brushSettings` | `brushpanel` | `icon-library/glyphs/brushpanel.svg` | sol-study | MIT |
 | `options.dynamicText` | `app-options-dynamictext` | `icons/options.dynamicText.svg` | original | MIT |

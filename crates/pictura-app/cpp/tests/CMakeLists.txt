@@ -84,6 +84,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_hdr_toning_curve
     tst_align_distribute
     tst_measurement_scale
+    tst_measurement_log
     tst_memory_governor
     tst_busy_job
     tst_document_jobs

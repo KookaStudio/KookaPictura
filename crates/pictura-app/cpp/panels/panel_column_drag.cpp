@@ -285,16 +285,31 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
     }
     // M43: the workspace-edge new-column band is resolved before the local
     // column grammar, so a drop at an outer edge always means a new column on
-    // that side. Compact strips are exempt (they sit on the edge), so the
-    // iconic pass runs first.
-    if (railMode_) {
+    // that side. The rail under the pointer gets first claim on its icons,
+    // including when the drag started in another dock.
+    const PanelColumn* rail = railMode_ ? this : nullptr;
+    if (auto* host = owningHost()) {
+        const PanelColumn* column = host->columnAtGlobal(globalPos);
+        if (column && column->railMode()) {
+            rail = column;
+        }
+    }
+    if (rail) {
         DropTarget iconic;
-        if (resolveIconicDrop(globalPos, iconic)) {
-            iconic.owner = const_cast<PanelColumn*>(this);
+        if (rail->resolveIconicDrop(globalPos, dragIsPanel_, iconic)) {
+            iconic.owner = const_cast<PanelColumn*>(rail);
             return iconic;
         }
     }
     if (auto* host = owningHost()) {
+        if (PanelColumn* footer = host->emptyFooterAt(globalPos)) {
+            DropTarget target;
+            target.valid = true;
+            target.kind = DropKind::BelowGroup;
+            target.boundary = footer->groups_.size();
+            target.owner = footer;
+            return target;
+        }
         const int side = host->newColumnSideAt(globalPos);
         if (side >= 0) {
             DropTarget target;
@@ -355,8 +370,7 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
                 if (other != this) {
                     DropTarget delegated =
                         other->resolveLocalDrop(globalPos, dragIsPanel_, dragGroup_);
-                    if (delegated.valid && !delegated.outside
-                        && delegated.kind != DropKind::OnStrip) {
+                    if (delegated.valid && !delegated.outside) {
                         delegated.owner = other;
                         return delegated;
                     }
@@ -398,7 +412,7 @@ PanelColumn::DropTarget PanelColumn::resolveLocalDrop(const QPoint& globalPos, b
         return target;
     }
     if (railMode_) {
-        if (resolveIconicDrop(globalPos, target)) {
+        if (resolveIconicDrop(globalPos, dragIsPanel, target)) {
             return target;
         }
         target.valid = true;
@@ -773,7 +787,7 @@ bool PanelColumn::commitDrop()
                                                                           : PanelSide::Right,
                                     target.anchorColumn);
         } else if (target.onStrip) {
-            ok = applyStripDrop(dragGroup_, dragPanel_, target.stripIndex);
+            ok = applyStripDrop(dragGroup_, dragPanel_, target.stripIndex, target.owner);
         } else if (dragIsPanel_) {
             // A tab drag always moves one panel: from the source tab stack when
             // it never left, or from a one-panel float when it did.
@@ -900,29 +914,32 @@ bool PanelColumn::applyPanelDrop(PanelGroup* source, const QString& name,
     return true;
 }
 
-bool PanelColumn::applyStripDrop(PanelGroup* source, const QString& name, int stripIndex)
+bool PanelColumn::applyStripDrop(PanelGroup* source, const QString& name, int stripIndex,
+                                 PanelColumn* owner)
 {
     if (!source) {
         return false;
     }
+    auto* destination = owner ? owner : this;
+    const auto& entries = destination->stripEntries_;
     // Map the flat strip insertion index to a target group and its local index.
     PanelGroup* targetGroup = nullptr;
     int localIndex = 0;
-    const int count = stripEntries_.size();
+    const int count = entries.size();
     if (count == 0) {
         targetGroup = source;
         localIndex = qMax(0, source->indexOfPanel(name));
     } else if (stripIndex < count) {
         const int index = qBound(0, stripIndex, count);
-        targetGroup = stripEntries_.at(index).group;
+        targetGroup = entries.at(index).group;
         for (int i = 0; i < index; ++i) {
-            if (stripEntries_.at(i).group == targetGroup) {
+            if (entries.at(i).group == targetGroup) {
                 ++localIndex;
             }
         }
     } else {
-        targetGroup = stripEntries_.last().group;
-        for (const StripEntry& entry : stripEntries_) {
+        targetGroup = entries.last().group;
+        for (const StripEntry& entry : entries) {
             if (entry.group == targetGroup) {
                 ++localIndex;
             }
@@ -959,6 +976,7 @@ bool PanelColumn::applyStripDrop(PanelGroup* source, const QString& name, int st
     }
     targetGroup->insertPanel(panel, title, iconValue,
                              qBound(0, localIndex, targetGroup->titleCountForTest()));
+    destination->panelVisible_[name] = true;
     cleanupEmptyGroup(source);
     return true;
 }

@@ -2180,6 +2180,10 @@ GPU-Treiber: %5</translation>
         <translation>Erneut aufzeichnen…</translation>
     </message>
     <message>
+        <source>Record Measurements</source>
+        <translation>Messungen aufzeichnen</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Wiederholen</translation>
     </message>
@@ -2402,6 +2406,10 @@ GPU-Treiber: %5</translation>
     <message>
         <source>Select</source>
         <translation>Auswahl</translation>
+    </message>
+    <message>
+        <source>Select Data Points</source>
+        <translation>Datenpunkte auswählen</translation>
     </message>
     <message>
         <source>Select Linked Layers</source>

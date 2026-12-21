@@ -270,6 +270,10 @@ PanelSide PanelColumn::side() const
         // last held while docked rather than flipping its flyout to the right.
         return lastSide_;
     }
+    if (auto* host = owningHost(); host && splitter == host->centerSplitter()) {
+        lastSide_ = host->sideOf(this);
+        return lastSide_;
+    }
     const int self = splitter->indexOf(const_cast<PanelColumn*>(this));
     for (int i = 0; i < splitter->count(); ++i) {
         QWidget* pane = splitter->widget(i);
@@ -721,8 +725,20 @@ int PanelColumn::toolsRequiredHeight() const
     return height;
 }
 
+void PanelColumn::configureFooter()
+{
+    footer_ = true;
+    header_->hide();
+    updateMinimumWidth();
+    updateResizeGrip();
+}
+
 void PanelColumn::updateMinimumWidth()
 {
+    if (footer_) {
+        setMinimumWidth(0);
+        return;
+    }
     if (toolsContent_) {
         // D2: the tools column tracks its content width (slot grid + fg/bg),
         // not the widget-column floor. It is fixed-size in both directions: the
@@ -890,7 +906,7 @@ void PanelColumn::updateResizeGrip()
         return;
     }
     // Only a docked widget column has a workspace edge to drag against.
-    if (toolsContent_ || !isVisible() || !qobject_cast<QSplitter*>(parentWidget())) {
+    if (footer_ || toolsContent_ || !isVisible() || !qobject_cast<QSplitter*>(parentWidget())) {
         resizeGrip_->hide();
         return;
     }

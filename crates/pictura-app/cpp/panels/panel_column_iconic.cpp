@@ -52,6 +52,9 @@ constexpr int kCompactDividerHeight = 0;
 
 void PanelColumn::setRailMode(bool iconic)
 {
+    if (footer_) {
+        return;
+    }
     // A tools column has no iconic rail mode; its toggle reflows the content.
     if (toolsContent_) {
         updateColumnToggle();
@@ -250,7 +253,7 @@ QWidget* PanelColumn::stripGroupBoxFor(PanelGroup* group) const
     return stripGroupBoxes_.value(group, nullptr);
 }
 
-bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, DropTarget& target) const
+bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, bool dragIsPanel, DropTarget& target) const
 {
     if (!iconStrip_ || !iconStrip_->isVisible() || stripEntries_.isEmpty()) {
         return false;
@@ -279,7 +282,7 @@ bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, DropTarget& target)
             target.valid = true;
             target.group = entry.group;
             target.stripIndex = i;
-            if (dragIsPanel_) {
+            if (dragIsPanel) {
                 // The lower half of a group's last icon is the end-of-group
                 // append target, mirroring a drop past the last tab.
                 const bool lastInGroup = i + 1 >= stripEntries_.size()
@@ -358,7 +361,7 @@ bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, DropTarget& target)
             target.valid = true;
             target.group = group;
             target.stripIndex = stripInsertionIndexAt(globalPos);
-            if (dragIsPanel_) {
+            if (dragIsPanel) {
                 // The container under a group's last icon also appends; rule 1
                 // already claimed the button's lower half.
                 int last = -1;
@@ -524,14 +527,26 @@ void PanelColumn::togglePanelPresentation(const QString& objectName)
         if (!group->isPanelVisible(objectName) && !showPanel(objectName, true)) {
             return;
         }
-        const QToolButton* button = flyoutButtonFor(objectName);
-        const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
-                                     : mapToGlobal(QPoint(width(), 0));
-        openIconFlyout(objectName, anchor);
+        revealPanelContent(objectName);
         group->setMinimized(false);
     } else if (showPanel(objectName, !activeTab) && !activeTab) {
         group->setMinimized(false);
     }
+}
+
+void PanelColumn::revealPanelContent(const QString& objectName)
+{
+    if (flyout_ && flyout_->isVisible() && flyoutName_ == objectName) {
+        return;
+    }
+    const PanelGroup* group = resolveFlyoutGroup(objectName);
+    if (!group || (!railMode_ && !group->isCollapsedToIcons())) {
+        return;
+    }
+    const QToolButton* button = flyoutButtonFor(objectName);
+    const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
+                                 : mapToGlobal(QPoint(width(), 0));
+    openIconFlyout(objectName, anchor);
 }
 
 void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos)

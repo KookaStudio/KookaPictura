@@ -30,6 +30,7 @@
 #include "panels/info_panel.h"
 #include "panels/layer_comps_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/measurement_log_panel.h"
 #include "panels/navigator_panel.h"
 #include "panels/notes_panel.h"
 #include "panels/panel_group.h"
@@ -50,6 +51,7 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QSplitter>
 
 namespace pictura {
 
@@ -236,6 +238,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     layerCompsPanel_->setObjectName(QStringLiteral("layerCompsPanel"));
     setPanelMenuHook(QStringLiteral("layerCompsPanel"),
                      [this](QMenu* menu) { layerCompsPanel_->updatePanelMenu(menu); });
+
+    buildMeasurementLogFooter();
 
     actionsPanel_ = new ActionsPanel(shell_);
     actionsPanel_->setObjectName(QStringLiteral("actionsPanel"));
@@ -467,6 +471,38 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     wireStaticPanels();
     buildingPanels_ = false;
     return staged;
+}
+
+void PanelHost::buildMeasurementLogFooter()
+{
+    if (!documentSplitter_) {
+        return;
+    }
+    footerColumn_ = new PanelColumn(documentSplitter_);
+    footerColumn_->setObjectName(QStringLiteral("workspaceFooter"));
+    footerColumn_->setHost(this);
+    footerColumn_->configureFooter();
+    footerColumn_->hide();
+    wirePanelColumn(footerColumn_);
+
+    auto* group = new PanelGroup(footerColumn_);
+    measurementLogPanel_ = new MeasurementLogPanel(group);
+    measurementLogPanel_->setRecordAction(commands_->action(command_ids::ImageAnalysisRecordMeasurements));
+    registerPanel(measurementLogPanel_, Qt::BottomDockWidgetArea);
+    group->addPanel(measurementLogPanel_, tr("Measurement Log"),
+                    pictura::icon(QString::fromLatin1(command_ids::WindowPanelsMeasurementLog)));
+    footerColumn_->addGroup(group);
+    connect(measurementLogPanel_, &MeasurementLogPanel::autoDisplayChanged,
+            this, &PanelHost::requestSessionSave);
+    connect(documentSplitter_, &QSplitter::splitterMoved, this, [this] {
+        if (footerColumn_->isVisible()) {
+            measurementLogHeight_ = footerColumn_->height();
+            scheduleSessionSave();
+        }
+    });
+    documentSplitter_->addWidget(footerColumn_);
+    documentSplitter_->setStretchFactor(1, 0);
+    footerColumn_->showPanel(measurementLogPanel_->objectName(), false);
 }
 
 void PanelHost::wireActionsPanel(const SessionState& state)

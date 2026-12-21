@@ -128,6 +128,9 @@ struct SessionState {
     bool autoShowHidden = false;
     QJsonArray panelGroups;
     QJsonArray panelColumns;
+    bool measurementLogOpen = false;
+    bool measurementLogAutoDisplay = true;
+    int measurementLogHeight = 0;    // Zero for sessions recorded before the footer.
     int schemaVersion = 13;
     QStringList recent;
     QByteArray windowGeometry;       // QMainWindow::saveGeometry(), empty = default

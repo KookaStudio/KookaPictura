@@ -1,4 +1,5 @@
 #include "panel_host.h"
+#include "panels/measurement_log_panel.h"
 
 #include "command_ids.h"
 #include "commands.h"
@@ -353,13 +354,15 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
     // Drop the (now empty) groups the primary column still holds. Names can
     // repeat after a torn-off group docks back, so remove by name one at a time.
-    const QList<PanelGroup*> stale = panelColumn_->groups();
-    for (PanelGroup* group : stale) {
-        if (!group) {
+    for (PanelColumn* column : {panelColumn_, footerColumn_}) {
+        if (!column) {
             continue;
         }
-        if (PanelGroup* taken = panelColumn_->takeGroup(group)) {
-            taken->deleteLater();
+        const QList<PanelGroup*> stale = column->groups();
+        for (PanelGroup* group : stale) {
+            if (PanelGroup* taken = column->takeGroup(group)) {
+                taken->deleteLater();
+            }
         }
     }
 
@@ -382,11 +385,15 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
     QList<int> leftIndices;
     QList<int> rightIndices;
+    int bottomIndex = -1;
     for (int i = 0; i < entries.size(); ++i) {
         if (entries.at(i).value(QStringLiteral("tools")).toBool()) {
             continue;
         }
-        if (entries.at(i).value(QStringLiteral("side")).toString() == QStringLiteral("left")) {
+        const QString side = entries.at(i).value(QStringLiteral("side")).toString();
+        if (side == QStringLiteral("bottom")) {
+            bottomIndex = i;
+        } else if (side == QStringLiteral("left")) {
             leftIndices.append(i);
         } else {
             rightIndices.append(i);
@@ -434,10 +441,15 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         column->setRailMode(entry.value(QStringLiteral("railMode")).toString()
                             == QStringLiteral("iconic"));
         const int width = entry.value(QStringLiteral("width")).toInt();
-        if (width > 0) {
+        if (width > 0 && !column->isFooter()) {
             column->setRestoredWidth(width);
         }
     };
+
+    // The bottom entry takes precedence over a stale side occurrence during layout migration.
+    if (footerColumn_ && bottomIndex >= 0) {
+        buildInto(footerColumn_, bottomIndex);
+    }
 
     // The primary column survives a rebuild; re-attach it if a float detached it.
     if (centerSplitter_->indexOf(panelColumn_) < 0) {
@@ -494,7 +506,14 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         if (used.contains(name)) {
             continue;
         }
-        overflow->addPanel(pooledPanel.panel, pooledPanel.title, pooledPanel.icon);
+        if (pooledPanel.panel == measurementLogPanel_ && footerColumn_) {
+            auto* group = new PanelGroup(footerColumn_);
+            group->addPanel(pooledPanel.panel, pooledPanel.title, pooledPanel.icon);
+            footerColumn_->addGroup(group);
+            footerColumn_->showPanel(name, false);
+        } else {
+            overflow->addPanel(pooledPanel.panel, pooledPanel.title, pooledPanel.icon);
+        }
         used.insert(name);
     }
     if (!overflow->titles().isEmpty()) {
@@ -537,7 +556,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
             continue;
         }
         PanelColumn* column = it.value();
-        if (!column || column->groups().isEmpty()) {
+        if (!column || column->isFooter() || column->groups().isEmpty()) {
             continue;
         }
         const QRect rect =
@@ -568,6 +587,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         }
     }
     restoringPanelSession_ = wasRestoring;
+    updateFooterVisibility();
     if (persist && !wasRestoring && pendingFloatRestores_.isEmpty()) {
         requestSessionSave();
     }
@@ -585,10 +605,18 @@ QJsonArray PanelHost::serializeWorkspaceLayout() const
         }
         // A detached (cancelled-float) column is still reachable through its
         // overlay until the event loop runs; it is not a live pane.
-        if (centerSplitter_->indexOf(column) < 0 && !column->isColumnFloating()) {
+        if (column != footerColumn_ && centerSplitter_->indexOf(column) < 0
+            && !column->isColumnFloating()) {
             continue;
         }
         QJsonObject entry;
+        if (column == footerColumn_) {
+            entry.insert(QStringLiteral("side"), QStringLiteral("bottom"));
+            entry.insert(QStringLiteral("order"), order++);
+            entry.insert(QStringLiteral("groups"), column->savePanelState());
+            columns.append(entry);
+            continue;
+        }
         const bool logicalLeft = (column->side() == PanelSide::Left)
             != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
         entry.insert(QStringLiteral("side"), logicalLeft ? QStringLiteral("left")

@@ -61,8 +61,7 @@ void PanelColumn::showColumnEdgeIndicator(bool left)
 
 void PanelColumn::showIndicatorFor(const DropTarget& target)
 {
-    // Any non-edge target hides the frame-level edge mark; the new-column branch
-    // below is the only one that shows it.
+    // Clear the frame-level mark before resolving the indicator for this target.
     if (edgeIndicator_) {
         edgeIndicator_->hide();
     }
@@ -97,6 +96,23 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
     // Phase 4: a whole group dropped on another group's tab bar tabifies into the
     // target group. Draw the blue region outline around the whole target group
     // instead of the thin insertion line.
+    if (isFooter() && isHidden()) {
+        auto* host = owningHost();
+        const QRect rect = host ? host->footerDropRect() : QRect();
+        if (!rect.isEmpty()) {
+            if (!edgeIndicator_) {
+                edgeIndicator_ = new QWidget(host->shellWidget());
+                edgeIndicator_->setObjectName(QStringLiteral("panelColumnEdgeIndicator"));
+                edgeIndicator_->setAttribute(Qt::WA_TransparentForMouseEvents);
+            }
+            edgeIndicator_->setGeometry(QRect(
+                host->shellWidget()->mapFromGlobal(rect.bottomLeft() - QPoint(0, 2)),
+                QSize(rect.width(), 3)));
+            edgeIndicator_->show();
+            edgeIndicator_->raise();
+            return;
+        }
+    }
     if (target.groupTabify && target.group && scroll_ && !toolsContent_) {
         QWidget* viewport = scroll_->viewport();
         if (!viewport || !outlineIndicator_) {
@@ -134,7 +150,7 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
         // M45 C2: a whole-group drag draws at the group container's insertion
         // boundary — above its drag-handle grip — not at an icon button, so the
         // line sits where the drop inserts rather than inside the group.
-        if (!dragIsPanel_) {
+        if (!target.onTabBar && !target.onStrip) {
             QWidget* box = nullptr;
             bool below = false;
             if (target.group) {

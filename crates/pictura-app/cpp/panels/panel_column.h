@@ -196,6 +196,7 @@ public:
     void redockGroupFloats();
     // Hide the flyout from the frame's hide-all / rebuild paths.
     void closeFlyout() { closeIconFlyout(); }
+    void revealPanelContent(const QString& objectName);
     // Re-place a live child-mode flyout after the frame geometry changes.
     void reclampFlyout();
 
@@ -243,6 +244,8 @@ public:
     void setPreferredWidth(int width);
     // Re-apply the theme scale to the column chrome and its groups.
     void applyUiScale();
+    void configureFooter();
+    bool isFooter() const { return footer_; }
     // A migrated v6 per-column entry carries no width; use this until one is set.
     static constexpr int kDefaultNormalWidth = 300;
     // The normal-mode width range. A restored or persisted width is clamped to it
@@ -526,7 +529,7 @@ private:
     DropTarget resolveDrop(const QPoint& globalPos) const;
     DropTarget resolveLocalDrop(const QPoint& globalPos, bool dragIsPanel = false,
                                 PanelGroup* dragGroup = nullptr) const;
-    bool resolveIconicDrop(const QPoint& globalPos, DropTarget& target) const;
+    bool resolveIconicDrop(const QPoint& globalPos, bool dragIsPanel, DropTarget& target) const;
     int boundaryIndexForGlobalY(const QPoint& globalPos) const;
     int stripInsertionIndexAt(const QPoint& globalPos) const;
     void showIndicatorFor(const DropTarget& target);
@@ -539,7 +542,7 @@ private:
     void showWorkspaceEdgeIndicator(bool left);
     QList<PanelGroup*> visibleGroups() const;
     bool applyPanelDrop(PanelGroup* source, const QString& name, const DropTarget& target);
-    bool applyStripDrop(PanelGroup* source, const QString& name, int stripIndex);
+    bool applyStripDrop(PanelGroup* source, const QString& name, int stripIndex, PanelColumn* owner);
     bool applyGroupDrop(PanelGroup* group, const DropTarget& target);
     // Phase 3/4: move every tab of `source` into `dest` at `at`, then tear the
     // emptied source down through the one cleanup path. One merge mechanism for
@@ -618,6 +621,7 @@ private:
     QHash<QString, bool> panelVisible_;
 
     bool railMode_ = false;
+    bool footer_ = false;
     bool iconLabelsShown_ = false;
     // Last side observed while docked in the central splitter. A floating column
     // has no splitter parent, so `side()` falls back to this instead of a
