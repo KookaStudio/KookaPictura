@@ -915,6 +915,11 @@ pub(crate) fn pass_build_count(layer: &Layer, doc: &Document) -> usize {
 }
 
 #[cfg(test)]
+pub(crate) fn pass_cache_len() -> usize {
+    cache_kind_count(Kind::Passes)
+}
+
+#[cfg(test)]
 fn cache_kind_count(kind: Kind) -> usize {
     cache()
         .lock()

@@ -11,10 +11,11 @@ use crate::tests::{doc, rect, solid};
 
 static LOCK: Mutex<()> = Mutex::new(());
 
-pub(super) fn locked() -> std::sync::MutexGuard<'static, ()> {
+pub(super) fn locked() -> (std::sync::MutexGuard<'static, ()>, super::CacheTestGuard) {
+    let purge = super::cache_test_guard();
     let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     purge_source_cache();
-    guard
+    (guard, purge)
 }
 
 struct BudgetGuard;

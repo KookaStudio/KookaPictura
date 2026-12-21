@@ -248,7 +248,7 @@ fn composite_banded_with_plan(
         }
         let mut canvas = Canvas::new_region(x0 as i32, top, w, r.len() / w);
         canvas.clip = clip;
-        canvas.effect_region = None;
+        canvas.effect_region = crate::composite_plan::effect_region_for(doc, clip);
         composite_layers_range(&mut canvas, doc, plan, start, plan.roots.len());
         for (i, p) in canvas.px.iter().enumerate() {
             r[i] = crate::composite::to_u8(p.r);

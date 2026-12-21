@@ -248,12 +248,16 @@ its pass covers.
 A full-canvas composite SHALL keep reusing the content-keyed cached pass.
 Newly built non-banded sub-region passes SHALL be transient and SHALL NOT be
 retained in the shared cache, so a stroke cannot evict other layers' sources.
-Pattern-driven passes SHALL continue rebuilding without whole-layer pass
-reuse. A painted channel or edited mask SHALL invalidate reuse of its prior
-content's passes; unchanged layers MAY reuse their ready passes during the
-same gesture. A banded composite MAY build the whole-layer pass and replay it
-into each band, keeping the cached full pass. Both reused and transient region
-output SHALL equal the full composite's slice.
+A banded sub-region composite SHALL likewise build each layer's effect passes
+for the requested region, once for that composite, reusing a ready whole-layer
+pass when one exists and otherwise building transient region-bounded passes
+without retaining them; it MUST NOT build whole-layer passes for a sub-region.
+A full-canvas banded composite SHALL keep building and retaining the cached
+whole-layer pass. Pattern-driven passes SHALL continue rebuilding without
+whole-layer pass reuse. A painted channel or edited mask SHALL invalidate reuse
+of its prior content's passes; unchanged layers MAY reuse their ready passes
+during the same gesture. Both reused and transient region output SHALL equal
+the full composite's slice.
 
 #### Scenario: A region pass equals the full pass
 
@@ -287,13 +291,14 @@ output SHALL equal the full composite's slice.
 
 #### Scenario: A banded sub-region reuses one pass
 
-- **WHEN** a tall sub-region is composited in bands
-- **THEN** one whole-layer pass is built and replayed into every band, and the
-  output equals the whole composite
+- **WHEN** a tall sub-region is composited in bands with a purged cache
+- **THEN** one region-bounded pass per styled layer is built and replayed into
+  every band, no whole-layer pass is built or retained, and the output equals
+  the whole composite
 
 #### Scenario: A sub-region pass is not retained
 
-- **WHEN** a non-banded sub-region composite runs
+- **WHEN** a short or tall sub-region composite runs
 - **THEN** the shared cache does not gain a pass entry for that region
 
 #### Scenario: A warm short region reuses the full pass [rep_warm]
@@ -341,8 +346,9 @@ published artifact SHALL be the one every caller receives and the one the cache
 retains. A lookup outside the pool SHALL wait for an in-flight build of its key
 instead of building a duplicate, and a build that panics SHALL release its
 claim so a later lookup of the key builds it. A banded composite SHALL still
-build each layer's whole-layer effect passes exactly once before the bands
-execute.
+build each layer's effect passes exactly once before the bands execute, over
+the whole layer for a full-canvas composite and over the requested region for a
+sub-region composite.
 
 #### Scenario: A same-key lookup run mid-build completes [lsc_steal]
 
@@ -358,8 +364,8 @@ execute.
 
 #### Scenario: Concurrent lookups outside the pool build once [lsc_dedupe]
 
-- **WHEN** eight threads outside the worker pool look up one missing key at
-  the same time
+- **WHEN** eight threads outside the worker pool look up one missing key at the
+  same time
 - **THEN** the artifact is built exactly once
 
 #### Scenario: A panicked build does not wedge its key [lsc_panic]
@@ -379,8 +385,8 @@ execute.
 
 - **WHEN** a tall sub-region of a styled document is composited in bands with a
   purged cache
-- **THEN** the layer's whole-layer pass is built exactly once and the output
-  equals the whole composite
+- **THEN** the layer's region-bounded pass is built exactly once, no whole-layer
+  pass is retained, and the output equals the whole composite
 
 ### Requirement: A build never waits on itself
 
