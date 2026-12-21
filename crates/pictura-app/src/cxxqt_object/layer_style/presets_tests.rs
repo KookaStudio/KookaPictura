@@ -138,9 +138,8 @@ fn style_apply_embeds_carried_patterns() {
     })
     .unwrap();
     let mut doc = thumbnail_document(32);
-    assert!(StylePreset::decode(&bytes)
-        .unwrap()
-        .apply(&mut doc, "1", false));
+    let preset = StylePreset::decode(&bytes).unwrap();
+    assert!(preset.apply(&mut doc, "1", false));
     let embedded = pictura_codec::decode_patterns(&doc);
     let stored = embedded
         .iter()
@@ -153,6 +152,9 @@ fn style_apply_embeds_carried_patterns() {
         &stored.pattern_id,
         None
     ));
+    let embedded_count = embedded.len();
+    assert!(!preset.apply(&mut doc, "1", false));
+    assert_eq!(pictura_codec::decode_patterns(&doc).len(), embedded_count);
 }
 
 #[test]

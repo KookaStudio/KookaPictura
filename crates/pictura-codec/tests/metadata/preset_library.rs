@@ -1260,6 +1260,21 @@ fn native_style_blend_round_trip() {
     bytes.extend_from_slice(&record);
     let decoded = decode(Kind::Styles, Format::Native, &bytes).unwrap();
     assert_eq!(decoded.library.entries[0].payload, legacy.payload);
+
+    let empty_bytes = write_action_descriptor(&object(*b"Styl", Vec::new()), false);
+    let mut record = Vec::new();
+    number(&mut record, 5);
+    record.extend_from_slice(b"Empty");
+    number(&mut record, 0);
+    record.push(6);
+    number(&mut record, empty_bytes.len() as u32);
+    record.extend_from_slice(&empty_bytes);
+    let mut bytes = b"KPPRESET\0\x01".to_vec();
+    bytes.push(Kind::Styles as u8);
+    number(&mut bytes, 1);
+    number(&mut bytes, record.len() as u32);
+    bytes.extend_from_slice(&record);
+    assert!(decode(Kind::Styles, Format::Native, &bytes).is_err());
 }
 
 #[test]

@@ -145,7 +145,7 @@ fn read_payload(kind: Kind, reader: &mut Reader<'_>) -> Result<Payload, Diagnost
             })
         }
         (Kind::Gradients, 5) => Payload::Gradient(read_descriptor(reader)?),
-        (Kind::Styles, 6) => Payload::Style(read_style(read_descriptor(reader)?)),
+        (Kind::Styles, 6) => Payload::Style(read_style(read_descriptor(reader)?)?),
         (Kind::Tools, 7) => Payload::Tool(read_descriptor(reader)?),
         (Kind::Brushes, 8) => {
             let width = reader.u32()?;
@@ -270,14 +270,14 @@ fn read_descriptor(reader: &mut Reader<'_>) -> Result<ActionDescriptor, Diagnost
 
 /// A native style payload is a `Styl` wrapper with optional `Lefx` and
 /// `blendOptions`; older sets stored the effects descriptor directly.
-fn read_style(desc: ActionDescriptor) -> super::Style {
+fn read_style(desc: ActionDescriptor) -> Result<super::Style, Diagnostic> {
     use crate::action_descriptor::{ActionKey, ActionValue};
     let is_wrapper = matches!(&desc.class.id, ActionKey::Code(code) if code == b"Styl");
     if !is_wrapper {
-        return super::Style {
+        return Ok(super::Style {
             effects: Some(desc),
             blend_options: None,
-        };
+        });
     }
     let mut effects = None;
     let mut blend_options = None;
@@ -292,10 +292,13 @@ fn read_style(desc: ActionDescriptor) -> super::Style {
             blend_options = Some(*value);
         }
     }
-    super::Style {
+    if effects.is_none() && blend_options.is_none() {
+        return Err(error(0, "native style has no effects or blending options"));
+    }
+    Ok(super::Style {
         effects,
         blend_options,
-    }
+    })
 }
 
 fn write_style(style: &super::Style) -> ActionDescriptor {

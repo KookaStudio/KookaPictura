@@ -300,7 +300,8 @@ void LayerStyleDialog::saveStyle()
     const auto bytes = layer_style_make_preset(*view_, path_, name, dialog.includeEffects(),
                                                dialog.includeBlending());
     if (bytes.empty()) {
-        QMessageBox::warning(this, tr("New Style"), tr("This layer has no supported effects to save."));
+        QMessageBox::warning(this, tr("New Style"),
+                             tr("This layer has no supported effects or Blending Options to save."));
         return;
     }
     PresetRow row;

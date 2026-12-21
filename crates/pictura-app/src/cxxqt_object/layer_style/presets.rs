@@ -63,13 +63,14 @@ impl StylePreset {
                     continue;
                 }
                 let Some(id) = preset_library::embed_document_pattern(doc, name, pattern) else {
-                    doc.layer_section_extra = before;
+                    doc.layer_section_extra = before.clone();
                     return false;
                 };
                 rewrite_pattern_reference(style, &pattern.pattern_id, Some(&id));
             }
         }
         let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
+            doc.layer_section_extra = before;
             return false;
         };
         let layer_before = layer.clone();
@@ -88,7 +89,13 @@ impl StylePreset {
                 pictura_render::apply_style_blend_options(layer, options);
             }
         }
-        *layer != layer_before
+        let changed = *layer != layer_before;
+        if !changed {
+            // Embedding patterns mutates the document; drop new blocks when the
+            // layer itself did not change.
+            doc.layer_section_extra = before;
+        }
+        changed
     }
 }
 
