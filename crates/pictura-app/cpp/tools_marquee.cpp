@@ -5,6 +5,7 @@
 
 #include "icons.h"
 #include "image_view.h"
+#include "native_window_macos.h"
 #include "selection_geometry.h"
 
 #include "api/layers_bridge.h"
@@ -58,7 +59,9 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
         const ToolInfo& info = toolInfo(ToolId::Eyedropper);
         const QCursor c = cursor(toolCursorId(ToolId::Eyedropper, Qt::NoModifier), info.hotspotX,
                                  info.hotspotY);
-        return canvas_->setCursor(c.pixmap().isNull() ? pictura::cursor(info.cursor) : c);
+        canvas_->setCursor(c.pixmap().isNull() ? pictura::cursor(info.cursor) : c);
+        native_window::applyCursor(canvas_);
+        return;
     }
     PictureView* hoverView = view();
     if (hoverView && quick_mask_active(*hoverView)

@@ -172,17 +172,21 @@ unrelated setting SHALL preserve the stored swatches.
 
 ### Requirement: Color panel swatches open the picker
 
-Clicking the Color panel's foreground or background swatch SHALL make that
-swatch active and open the Color Picker with its current colour. Accepting the
-picker SHALL set the active swatch to the chosen colour; cancelling SHALL leave
-the colour unchanged.
+A single click on the Color panel's foreground or background swatch SHALL make
+that swatch active without opening a dialog. A double-click on either swatch
+SHALL make it active and open the Color Picker with its current colour.
+Accepting the picker SHALL set the active swatch to the chosen colour;
+cancelling SHALL leave the colour unchanged.
+
+#### Scenario: Color panel swatch click selects the active swatch [cp_swatch_click_selects]
+
+- **WHEN** the user single-clicks the Color panel's background swatch
+- **THEN** the background becomes the active swatch and no Color Picker opens
 
 #### Scenario: Color panel swatch opens the picker
 
-- **WHEN** the user clicks the Color panel's foreground swatch and accepts a new
-  colour in the picker
-- **THEN** the picker was opened for the foreground and the shared foreground
-  colour becomes the accepted colour
+- **WHEN** the user double-clicks the Color panel's foreground swatch and accepts a new colour in the picker
+- **THEN** the picker was opened for the foreground and the shared foreground colour becomes the accepted colour
 
 ### Requirement: Swatches panel display modes
 
@@ -321,3 +325,25 @@ Swatch application SHALL update editable Type and Shape color metadata when the 
 #### Scenario: Swatches respect Lock All [sw_cc_lock_all]
 - **WHEN** a color is clicked while live Type with Lock All is selected
 - **THEN** the foreground changes and the locked layer's color remains unchanged
+
+### Requirement: Color panel RGB and hex fields
+
+The Color panel SHALL show the active foreground or background colour as an
+editable hexadecimal field and editable R, G, and B channel fields below the
+colour field and ramp. Editing any field SHALL update the active colour, and
+the fields SHALL follow the active swatch and any other colour change.
+
+#### Scenario: RGB fields edit the active swatch [cp_rgb_fields_edit_active]
+
+- **WHEN** the user changes the R, G, or B field in the Color panel
+- **THEN** the active foreground or background colour becomes that RGB value, the other fields update, and the inactive colour is unchanged
+
+#### Scenario: Hex field edits the active swatch [cp_hex_field_edits_active]
+
+- **WHEN** the user enters a six-digit hex value with or without a `#`/`0x` prefix, or commits a three-digit shorthand, in the Color panel hex field
+- **THEN** the active colour becomes that value and the RGB and hex fields show the canonical uppercase digits, while invalid or incomplete input restores the current colour
+
+#### Scenario: Fields follow active swatch and external colour changes [cp_fields_follow_state]
+
+- **WHEN** the active swatch changes or the foreground or background colour is changed from another control
+- **THEN** the hex and RGB fields show the active colour

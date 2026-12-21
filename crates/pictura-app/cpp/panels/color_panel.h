@@ -8,7 +8,10 @@
 #include <functional>
 #include <optional>
 
+class QEvent;
+class QLineEdit;
 class QPushButton;
+class QSpinBox;
 
 namespace pictura {
 
@@ -65,17 +68,29 @@ class ColorPanel : public QWidget {
 public:
     explicit ColorPanel(ColorState* state, QWidget* parent = nullptr);
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void syncControls();
+    void openSwatchPicker(bool foreground);
     void selectColor(const QColor& color);
     QColor activeColor() const;
     void paintSwatch(ColorSwatchWidget* button, const QColor& color, bool active);
+    void onRgbEdited();
+    void onHexEdited();
+    void onHexCommitted();
+    bool applyHex(const QString& text);
 
     ColorState* state_ = nullptr;
     ColorSwatchWidget* fgSwatch_ = nullptr;
     ColorSwatchWidget* bgSwatch_ = nullptr;
     ColorPlane* plane_ = nullptr;
     ColorRamp* ramp_ = nullptr;
+    QLineEdit* hex_ = nullptr;
+    QSpinBox* red_ = nullptr;
+    QSpinBox* green_ = nullptr;
+    QSpinBox* blue_ = nullptr;
 };
 
 } // namespace pictura

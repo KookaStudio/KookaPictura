@@ -240,7 +240,7 @@ void HdrPreviewTest::chooseColor(pictura::ColorPanel& panel, const char* entry,
             accept ? dialog->accept() : dialog->reject();
         }
     });
-    button->click();
+    QTest::mouseDClick(button, Qt::LeftButton);
     QCOMPARE(read, initial);
 }
 
@@ -317,7 +317,7 @@ void HdrPreviewTest::lossySwatchRequiresConfirmation()
         }
         dialog->reject();
     });
-    button->click();
+    QTest::mouseDClick(button, Qt::LeftButton);
     QVERIFY(cancelled);
     QVERIFY(accepted);
 }

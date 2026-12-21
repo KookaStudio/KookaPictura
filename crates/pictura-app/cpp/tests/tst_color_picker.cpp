@@ -86,7 +86,11 @@ private slots:
     void defaultAdobePicker();
     void pickerPreferenceSurvivesRestart();
     void systemPickerReturnsColor();
-    void colorPanelSwatchOpensPicker();
+    void colorPanelSwatchClickSelectsActive();
+    void colorPanelSwatchDoubleClickOpensPicker();
+    void colorPanelRgbFieldsEditActiveSwatch();
+    void colorPanelHexFieldEditsActiveSwatch();
+    void colorPanelFieldsFollowState();
     void hudOpeningGestureDoesNotPick();
     void hudGestureCommitsForeground();
     void hudDismissalRoutesBrushMenu();
@@ -407,11 +411,33 @@ void ColorPickerTest::systemPickerReturnsColor()
     QCOMPARE(chosen, QColor(10, 200, 30));
 }
 
-void ColorPickerTest::colorPanelSwatchOpensPicker()
+void ColorPickerTest::colorPanelSwatchClickSelectsActive()
+{
+    pictura::ColorState state;
+    pictura::ColorPanel panel(&state);
+    auto* fg = panel.findChild<QPushButton*>(QStringLiteral("colorPanelForeground"));
+    auto* bg = panel.findChild<QPushButton*>(QStringLiteral("colorPanelBackground"));
+    QVERIFY2(fg && bg, "foreground and background swatches present");
+    QVERIFY(state.foregroundActive());
+
+    bg->click();
+    QVERIFY2(!state.foregroundActive(), "clicking the background swatch selects it");
+    for (QWidget* widget : QApplication::topLevelWidgets()) {
+        QVERIFY2(!qobject_cast<pictura::ColorPickerDialog*>(widget),
+                 "a single click does not open the picker");
+    }
+
+    fg->click();
+    QVERIFY2(state.foregroundActive(), "clicking the foreground swatch selects it");
+}
+
+void ColorPickerTest::colorPanelSwatchDoubleClickOpensPicker()
 {
     pictura::ColorPickerDialog::setPickerPreference(0);
     pictura::ColorState state;
     pictura::ColorPanel panel(&state);
+    panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&panel));
     auto* fg = panel.findChild<QPushButton*>(QStringLiteral("colorPanelForeground"));
     QVERIFY2(fg, "foreground swatch present");
 
@@ -441,10 +467,110 @@ void ColorPickerTest::colorPanelSwatchOpensPicker()
         dialog->accept();
     });
     timer.start();
-    fg->click();
+    QTest::mouseDClick(fg, Qt::LeftButton);
     timer.stop();
-    QVERIFY2(opened, "the swatch opens the color picker");
+    QVERIFY2(opened, "double-clicking the swatch opens the color picker");
     QCOMPARE(state.foreground(), QColor(12, 34, 56));
+    panel.hide();
+}
+
+void ColorPickerTest::colorPanelRgbFieldsEditActiveSwatch()
+{
+    pictura::ColorState state;
+    pictura::ColorPanel panel(&state);
+    auto* red = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelRed"));
+    auto* green = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelGreen"));
+    auto* blue = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelBlue"));
+    auto* hex = panel.findChild<QLineEdit*>(QStringLiteral("colorPanelHex"));
+    QVERIFY(red && green && blue && hex);
+    QCOMPARE(red->value(), 0);
+    QCOMPARE(green->value(), 0);
+    QCOMPARE(blue->value(), 0);
+    QCOMPARE(hex->text(), QStringLiteral("000000"));
+
+    red->setValue(143);
+    green->setValue(19);
+    blue->setValue(19);
+    QCOMPARE(state.foreground(), QColor(143, 19, 19));
+    QCOMPARE(hex->text(), QStringLiteral("8F1313"));
+
+    state.setForegroundActive(false);
+    QCOMPARE(red->value(), 255);
+    QCOMPARE(green->value(), 255);
+    QCOMPARE(blue->value(), 255);
+    QCOMPARE(hex->text(), QStringLiteral("FFFFFF"));
+
+    green->setValue(204);
+    QCOMPARE(state.background(), QColor(255, 204, 255));
+    QCOMPARE(state.foreground(), QColor(143, 19, 19));
+    QCOMPARE(red->value(), 255);
+    QCOMPARE(blue->value(), 255);
+    QCOMPARE(hex->text(), QStringLiteral("FFCCFF"));
+}
+
+void ColorPickerTest::colorPanelHexFieldEditsActiveSwatch()
+{
+    pictura::ColorState state;
+    pictura::ColorPanel panel(&state);
+    auto* hex = panel.findChild<QLineEdit*>(QStringLiteral("colorPanelHex"));
+    auto* red = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelRed"));
+    auto* green = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelGreen"));
+    auto* blue = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelBlue"));
+    QVERIFY(hex && red && green && blue);
+
+    enterHex(hex, QStringLiteral("#aabbcc"));
+    QCOMPARE(state.foreground(), QColor(0xaa, 0xbb, 0xcc));
+    QCOMPARE(hex->text(), QStringLiteral("AABBCC"));
+    QCOMPARE(red->value(), 0xaa);
+    QCOMPARE(green->value(), 0xbb);
+    QCOMPARE(blue->value(), 0xcc);
+
+    enterHex(hex, QStringLiteral("0xAABBCC"));
+    QCOMPARE(state.foreground(), QColor(0xaa, 0xbb, 0xcc));
+    QCOMPARE(hex->text(), QStringLiteral("AABBCC"));
+
+    enterHex(hex, QStringLiteral("#123"));
+    QCOMPARE(state.foreground(), QColor(0xaa, 0xbb, 0xcc));
+    QMetaObject::invokeMethod(hex, "editingFinished");
+    QCOMPARE(state.foreground(), QColor(0x11, 0x22, 0x33));
+    QCOMPARE(hex->text(), QStringLiteral("112233"));
+    QCOMPARE(red->value(), 0x11);
+    QCOMPARE(green->value(), 0x22);
+    QCOMPARE(blue->value(), 0x33);
+
+    enterHex(hex, QStringLiteral("#12"));
+    QMetaObject::invokeMethod(hex, "editingFinished");
+    QCOMPARE(state.foreground(), QColor(0x11, 0x22, 0x33));
+    QCOMPARE(hex->text(), QStringLiteral("112233"));
+}
+
+void ColorPickerTest::colorPanelFieldsFollowState()
+{
+    pictura::ColorState state;
+    pictura::ColorPanel panel(&state);
+    auto* red = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelRed"));
+    auto* green = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelGreen"));
+    auto* blue = panel.findChild<QSpinBox*>(QStringLiteral("colorPanelBlue"));
+    auto* hex = panel.findChild<QLineEdit*>(QStringLiteral("colorPanelHex"));
+    QVERIFY(red && green && blue && hex);
+
+    state.setForeground(QColor(12, 34, 56));
+    QCOMPARE(red->value(), 12);
+    QCOMPARE(green->value(), 34);
+    QCOMPARE(blue->value(), 56);
+    QCOMPARE(hex->text(), QStringLiteral("0C2238"));
+
+    state.setForegroundActive(false);
+    QCOMPARE(red->value(), 255);
+    QCOMPARE(green->value(), 255);
+    QCOMPARE(blue->value(), 255);
+    QCOMPARE(hex->text(), QStringLiteral("FFFFFF"));
+
+    state.setBackground(QColor(143, 19, 19));
+    QCOMPARE(red->value(), 143);
+    QCOMPARE(green->value(), 19);
+    QCOMPARE(blue->value(), 19);
+    QCOMPARE(hex->text(), QStringLiteral("8F1313"));
 }
 
 namespace {
