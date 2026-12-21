@@ -38,6 +38,29 @@ pub(super) fn channels_multichannel_plates(view: &PictureView) -> bool {
 }
 
 /// Nearest-neighbour shrink of a `width` x `height` plane to fit `max_side`.
+pub(super) fn shrink_plane(
+    data: &[u8],
+    width: u32,
+    height: u32,
+    max_side: u32,
+) -> (Vec<u8>, u32, u32) {
+    let longer = width.max(height);
+    if max_side == 0 || longer <= max_side {
+        return (data.to_vec(), width, height);
+    }
+    let w = ((width as u64 * max_side as u64) / longer as u64).max(1) as u32;
+    let h = ((height as u64 * max_side as u64) / longer as u64).max(1) as u32;
+    let mut out = Vec::with_capacity(w as usize * h as usize);
+    for y in 0..h as usize {
+        let sy = (y * height as usize / h as usize).min(height as usize - 1);
+        for x in 0..w as usize {
+            let sx = (x * width as usize / w as usize).min(width as usize - 1);
+            out.push(data[sy * width as usize + sx]);
+        }
+    }
+    (out, w, h)
+}
+
 fn shift_native_samples(
     samples: &Samples,
     width: usize,
@@ -77,29 +100,6 @@ fn shift_native_samples(
         Samples::U16(v) => Samples::U16(shift(v.as_slice(), width, height, dx, dy).into()),
         Samples::F32(v) => Samples::F32(shift(v.as_slice(), width, height, dx, dy).into()),
     })
-}
-
-pub(super) fn shrink_plane(
-    data: &[u8],
-    width: u32,
-    height: u32,
-    max_side: u32,
-) -> (Vec<u8>, u32, u32) {
-    let longer = width.max(height);
-    if max_side == 0 || longer <= max_side {
-        return (data.to_vec(), width, height);
-    }
-    let w = ((width as u64 * max_side as u64) / longer as u64).max(1) as u32;
-    let h = ((height as u64 * max_side as u64) / longer as u64).max(1) as u32;
-    let mut out = Vec::with_capacity(w as usize * h as usize);
-    for y in 0..h as usize {
-        let sy = (y * height as usize / h as usize).min(height as usize - 1);
-        for x in 0..w as usize {
-            let sx = (x * width as usize / w as usize).min(width as usize - 1);
-            out.push(data[sy * width as usize + sx]);
-        }
-    }
-    (out, w, h)
 }
 
 pub(super) fn channels_alpha_thumbnail(
@@ -338,25 +338,16 @@ fn translate_alpha_channel(doc: &mut Document, index: usize, dx: i32, dy: i32) -
     }
     let mut old = vec![0u8; len];
     doc.channels[index].data.read_into(0, &mut old);
-    let mut shifted = vec![0u8; len];
-    for y in 0..height {
-        let source_y = y - dy;
-        if source_y < 0 || source_y >= height {
-            continue;
-        }
-        for x in 0..width {
-            let source_x = x - dx;
-            if source_x < 0 || source_x >= width {
-                continue;
-            }
-            let value = old[(source_y as usize) * (width as usize) + source_x as usize];
-            shifted[(y as usize) * (width as usize) + x as usize] = value;
-        }
-    }
-    if shifted == old {
+    let old_samples = Samples::U8(old.clone().into());
+    let Some(Samples::U8(shifted)) =
+        shift_native_samples(&old_samples, width as usize, height as usize, dx, dy)
+    else {
+        return Edit::None;
+    };
+    if shifted.as_slice() == old.as_slice() {
         return Edit::None;
     }
-    doc.channels[index].data = pictura_core::Plane::from(shifted);
+    doc.channels[index].data = shifted;
     Edit::Meta
 }
 

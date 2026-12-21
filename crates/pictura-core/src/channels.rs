@@ -54,12 +54,14 @@ impl Document {
     }
 
     /// The number of colour planes that precede the document extra channels in
-    /// the retained native plane store.
+    /// the retained native plane store. A signed merged alpha is the first
+    /// extra header channel and stays in the retained composite store.
     fn channel_colour_planes(&self) -> usize {
         if self.source.multichannel_plates() {
             0
         } else {
             self.source.mode().unwrap_or(self.mode).color_channels() as usize
+                + usize::from(self.composite.signed_merged_alpha())
         }
     }
 
@@ -114,7 +116,9 @@ impl Document {
                 samples: Samples::zeros(depth, total),
             },
         };
-        store.samples.resize(total);
+        if store.samples.len() < total {
+            store.samples.resize(total);
+        }
         self.source.replace_planes(Some(store)).is_ok()
     }
 
@@ -180,11 +184,16 @@ impl Document {
         else {
             return false;
         };
-        store.samples.resize(total);
         let Some(start) = (offset + index).checked_mul(plane) else {
             return false;
         };
-        if !store.samples.remove_range(start..start + plane) {
+        let Some(end) = start.checked_add(plane) else {
+            return false;
+        };
+        if store.samples.len() < total {
+            store.samples.resize(total);
+        }
+        if end > store.samples.len() || !store.samples.remove_range(start..end) {
             return false;
         }
         self.source.replace_planes(Some(store)).is_ok()
@@ -303,6 +312,48 @@ mod tests {
         assert_eq!(doc.channel_native_depth(), BitDepth::Eight);
         assert!(doc.extra_channel_samples(0).is_none());
         assert!(!doc.set_extra_channel_samples(0, Samples::zeros(BitDepth::Sixteen, 4)));
+    }
+
+    #[test]
+    fn signed_merged_alpha_stays_before_extra_channels() {
+        let mut doc = Document::new(2, 1, ColorMode::Rgb, BitDepth::Eight);
+        doc.composite
+            .replace(crate::PixelBuffer {
+                width: 2,
+                height: 1,
+                channels: 4,
+                data: vec![0u8; 8].into(),
+            })
+            .expect("valid RGBA composite");
+        doc.composite.set_signed_merged_alpha(true);
+        let mut planes = vec![0u16; 8];
+        planes[6] = 0x1111;
+        planes[7] = 0x2222;
+        planes.push(0xaaaa);
+        planes.push(0xbbbb);
+        doc.source
+            .set_native(
+                Some(BitDepth::Sixteen),
+                Some(SourcePlanes {
+                    depth: BitDepth::Sixteen,
+                    width: 2,
+                    height: 1,
+                    samples: Samples::U16(planes.into()),
+                }),
+            )
+            .expect("valid source planes");
+        doc.channels.push(Channel {
+            id: 0,
+            data: vec![0; 2].into(),
+        });
+        assert_eq!(
+            doc.extra_channel_samples(0),
+            Some(Samples::U16(vec![0xaaaa, 0xbbbb].into()))
+        );
+        assert!(doc.remove_extra_channel_samples(0));
+        doc.channels.remove(0);
+        let store = doc.source.planes().as_ref().expect("store");
+        assert_eq!(store.samples.len(), 8, "the merged-alpha plane stays");
     }
 
     #[test]
