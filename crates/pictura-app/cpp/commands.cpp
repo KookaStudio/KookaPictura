@@ -742,6 +742,8 @@ bool CommandRegistry::dispatch(const QString& id)
     if (autoRecord && qApp) {
         qApp->installEventFilter(&watcher);
     }
+    const bool outermost = dispatchDepth_ == 0;
+    const auto start = std::chrono::steady_clock::now();
     if (dispatchDepth_ == 0) {
         dispatchRecorded_ = false;
     }
@@ -759,12 +761,20 @@ bool CommandRegistry::dispatch(const QString& id)
         }
     }
     --dispatchDepth_;
+    if (outermost) {
+        lastOperationMs_ = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now() - start)
+                               .count();
+    }
     if (autoRecord && qApp) {
         qApp->removeEventFilter(&watcher);
     }
     if (handled && autoRecord && !dispatchRecorded_
         && !(watcher.sawDialog && !watcher.accepted)) {
         recordingSink_(id, CommandParams{});
+    }
+    if (outermost) {
+        Q_EMIT operationTimed();
     }
     return handled;
 }

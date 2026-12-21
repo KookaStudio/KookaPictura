@@ -204,6 +204,8 @@ public:
     // How many times refresh() has run. Test-only probe so a self-test can
     // prove the paint region path does not fan out per dab.
     int refreshCount() const { return refreshCount_; }
+    // Duration of the last outermost dispatch in milliseconds.
+    qint64 lastOperationMs() const { return lastOperationMs_; }
 
     // Run the handler for `id`; returns false and does nothing when none is set.
     bool dispatch(const QString& id);
@@ -225,6 +227,8 @@ Q_SIGNALS:
     void shortcutsChanged(const QString& id);
     // A command was inserted or removed at runtime.
     void commandsChanged();
+    // An outermost dispatch finished and updated lastOperationMs().
+    void operationTimed();
 
 private:
     bool hasHandler(const QString& id) const;
@@ -269,6 +273,7 @@ private:
     // live; these are attached to the window, never to the menu bar.
     QList<QAction*> shortcutActions_;
     int refreshCount_ = 0;
+    qint64 lastOperationMs_ = 0;
 };
 
 // Populate `registry` from the Rust command catalogue

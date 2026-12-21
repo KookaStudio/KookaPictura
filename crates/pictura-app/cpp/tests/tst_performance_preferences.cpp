@@ -348,7 +348,10 @@ void PerformancePreferencesTest::scratchSizesMenuShowsAPair()
         QStringLiteral("^([0-9.]+[MG]|—)/([0-9.]+[MG]|—)$"));
     QVERIFY2(pair.match(label->text()).hasMatch(), qPrintable(label->text()));
     QVERIFY(chooseReadout(QStringLiteral("sizes")));
-    QVERIFY(label->text().contains(QStringLiteral("px")));
+    QVERIFY2(label->text().startsWith(QStringLiteral("Doc: ")), qPrintable(label->text()));
+    QVERIFY(chooseReadout(QStringLiteral("dimensions")));
+    QVERIFY2(label->text().contains(QStringLiteral("px x")), qPrintable(label->text()));
+    QVERIFY2(label->text().contains(QStringLiteral("72 ppi")), qPrintable(label->text()));
 }
 
 void PerformancePreferencesTest::efficiencyCoversTheLatestInterval()

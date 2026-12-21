@@ -700,7 +700,7 @@ private:
     QJsonObject pixelAspectPresets_;
     void registerHdrPreviewHandler();
     void showHdrPreviewOptions();
-    void buildHdrStatus(QStatusBar* bar, QMenu* menu, QActionGroup* group);
+    void buildHdrStatus(QStatusBar* bar);
     void updateHdrStatus(bool visible);
     void showExtrasOptions();
     bool extraMember(const QString& id) const;

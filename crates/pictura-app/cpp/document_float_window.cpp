@@ -3,7 +3,9 @@
 #include "icons.h"
 #include "native_window_macos.h"
 #include "native_window_x11.h"
+#include "status_readouts.h"
 
+#include "api/engine_bridge.h"
 #include "panels/numeric_field.h"
 #include "panels/panel_column.h"
 #include "tab_spinner.h"
@@ -17,6 +19,7 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QAction>
+#include <QtGui/QActionGroup>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QShortcut>
@@ -433,6 +436,13 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     auto* headerLayout = new QHBoxLayout(header_);
     headerLayout->setContentsMargins(8, 0, 4, 0);
     headerLayout->setSpacing(4);
+    icon_ = new QLabel(header_);
+    icon_->setObjectName(QStringLiteral("documentFloatIcon"));
+    icon_->setFixedSize(Theme::scaled(16), Theme::scaled(16));
+    icon_->setAlignment(Qt::AlignCenter);
+    icon_->setPixmap(pictura::icon(QStringLiteral("app"))
+                         .pixmap(Theme::scaled(16), Theme::scaled(16)));
+    headerLayout->addWidget(icon_);
     title_ = new DocumentWindowTitle(header_);
     headerLayout->addWidget(title_, 1);
     minimize_ = makeHeaderButton(QStringLiteral("documentFloatMinimize"),
@@ -505,10 +515,48 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     zoom_->setFixedHeight(Theme::scaled(20));
     zoom_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     statusLayout->addWidget(zoom_);
+    auto* separator = new QLabel(QStringLiteral("|"), statusBar_);
+    separator->setObjectName(QStringLiteral("documentFloatStatusSeparator"));
+    separator->setTextFormat(Qt::PlainText);
+    statusLayout->addWidget(separator);
     docSizes_ = new QLabel(statusBar_);
     docSizes_->setObjectName(QStringLiteral("documentFloatDocSizes"));
     docSizes_->setTextFormat(Qt::PlainText);
     statusLayout->addWidget(docSizes_, 1);
+    statusOptions_ = new QToolButton(statusBar_);
+    statusOptions_->setObjectName(QStringLiteral("documentFloatStatusOptions"));
+    statusOptions_->setArrowType(Qt::DownArrow);
+    statusOptions_->setPopupMode(QToolButton::InstantPopup);
+    statusOptions_->setFixedSize(Theme::scaled(18), Theme::scaled(18));
+    statusOptions_->setAutoRaise(true);
+    statusOptions_->setToolTip(tr("Status Bar Readout"));
+    readoutMenu_ = new QMenu(statusOptions_);
+    auto* readoutGroup = new QActionGroup(readoutMenu_);
+    for (const auto& entry : statusReadoutMenuEntries(edition_is_extended())) {
+        const QString& key = entry.first;
+        const QString label = key == QStringLiteral("measurementScale")
+                                  ? tr("Measurement Scale")
+                                  : key == QStringLiteral("hdrExposure")
+                                        ? tr("32-bit Exposure")
+                                        : entry.second;
+        QAction* action = readoutMenu_->addAction(label);
+        action->setCheckable(true);
+        action->setData(key);
+        action->setChecked(key == readoutKey_);
+        readoutGroup->addAction(action);
+    }
+    connect(readoutGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+        setReadout(action->data().toString());
+    });
+    statusOptions_->setMenu(readoutMenu_);
+    statusLayout->addWidget(statusOptions_);
+    readoutTimer_ = new QTimer(this);
+    readoutTimer_->setInterval(2000);
+    connect(readoutTimer_, &QTimer::timeout, this, [this]() {
+        if (onReadoutChanged) {
+            onReadoutChanged();
+        }
+    });
     layout->addWidget(statusBar_);
     connect(zoom_, &NumericField::valueCommitted, this, [this](double percent) {
         if (onZoomCommitted) {
@@ -638,6 +686,11 @@ void DocumentFloatWindow::setDocumentFocus(bool focused)
     setDocumentFocusStyle(tabs_->tabBar(), focused);
 }
 
+QWidget* DocumentFloatWindow::headerIcon() const
+{
+    return icon_;
+}
+
 QWidget* DocumentFloatWindow::headerTitle() const
 {
     return title_;
@@ -678,13 +731,54 @@ QWidget* DocumentFloatWindow::docSizesLabel() const
     return docSizes_;
 }
 
-void DocumentFloatWindow::setStatusReadouts(int zoomPercent, const QString& docSizes)
+QToolButton* DocumentFloatWindow::statusOptionsButton() const
+{
+    return statusOptions_;
+}
+
+QMenu* DocumentFloatWindow::readoutMenu() const
+{
+    return readoutMenu_;
+}
+
+bool DocumentFloatWindow::setReadout(const QString& key)
+{
+    if (!readoutMenu_) {
+        return false;
+    }
+    QAction* found = nullptr;
+    for (QAction* action : readoutMenu_->actions()) {
+        if (action->data().toString() == key) {
+            found = action;
+            break;
+        }
+    }
+    if (!found) {
+        return false;
+    }
+    if (readoutKey_ == key) {
+        return true;
+    }
+    readoutKey_ = key;
+    found->setChecked(true);
+    if (statusReadoutIsLive(key)) {
+        readoutTimer_->start();
+    } else {
+        readoutTimer_->stop();
+    }
+    if (onReadoutChanged) {
+        onReadoutChanged();
+    }
+    return true;
+}
+
+void DocumentFloatWindow::setStatusReadouts(int zoomPercent, const QString& readout)
 {
     if (zoom_) {
         zoom_->setValue(zoomPercent);
     }
     if (docSizes_) {
-        docSizes_->setText(docSizes);
+        docSizes_->setText(readout);
     }
 }
 

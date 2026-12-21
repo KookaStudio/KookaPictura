@@ -13,7 +13,6 @@
 #include "fonts.h"
 #include "image_view.h"
 #include "loading_card.h"
-#include "status_readouts.h"
 #include "tab_spinner.h"
 
 #include <QtCore/QFileInfo>
@@ -545,8 +544,11 @@ void DocumentRegistry::updateTabTitle(int index)
             window->floating->setPageLabel(window, label, dirty);
             if (window->floating->activeWindow() == window) {
                 const int zoom = window->canvas ? qRound(window->canvas->zoom() * 100.0) : 0;
-                window->floating->setStatusReadouts(
-                    zoom, doc->loading ? QString() : documentSizesText(doc->view));
+                QString readout;
+                if (!doc->loading && hooks_.statusReadout) {
+                    readout = hooks_.statusReadout(window->floating->readoutKey(), *doc, *window);
+                }
+                window->floating->setStatusReadouts(zoom, readout);
             }
         }
         if (window->tile) {

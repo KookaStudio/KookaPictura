@@ -622,54 +622,40 @@ void PicturaMainWindow::buildStatusBar()
     statusOptionsButton_->setPopupMode(QToolButton::InstantPopup);
     auto* optionsMenu = new QMenu(statusOptionsButton_);
     auto* group = new QActionGroup(optionsMenu);
-    for (const QString& key : {QStringLiteral("sizes"), QStringLiteral("dimensions")}) {
-        QAction* option = optionsMenu->addAction(
-            key == QStringLiteral("sizes") ? QStringLiteral("Document Sizes")
-                                           : QStringLiteral("Document Dimensions"));
+    for (const auto& entry : statusReadoutMenuEntries(edition_is_extended())) {
+        const QString& key = entry.first;
+        const QString label = key == QStringLiteral("measurementScale") ? tr("Measurement Scale")
+                               : key == QStringLiteral("hdrExposure")    ? tr("32-bit Exposure")
+                                                                         : entry.second;
+        QAction* option = optionsMenu->addAction(label);
         option->setCheckable(true);
         option->setData(key);
-        option->setChecked(key == QStringLiteral("sizes"));
+        option->setChecked(key == statusReadout_);
         group->addAction(option);
-        connect(option, &QAction::triggered, this, [this, key]() {
-            statusReadout_ = key;
-            updateStatus();
-        });
-    }
-    if (edition_is_extended()) {
-        QAction* option = optionsMenu->addAction(tr("Measurement Scale"));
-        option->setCheckable(true);
-        group->addAction(option);
-        connect(option, &QAction::triggered, this, [this]() {
-            statusReadout_ = QStringLiteral("measurementScale");
-            updateStatus();
-        });
+        if (key == QStringLiteral("hdrExposure")) {
+            hdrExposureAction_ = option;
+        }
     }
     // Scratch Sizes and Efficiency (#636) read the governor, so a timer keeps
     // them current while one is shown.
     statusReadoutTimer_ = new QTimer(this);
     statusReadoutTimer_->setInterval(2000);
     connect(statusReadoutTimer_, &QTimer::timeout, this, [this]() { updateStatus(); });
-    const std::pair<QString, QString> memoryReadouts[] = {
-        {QStringLiteral("scratchSizes"), tr("Scratch Sizes")},
-        {QStringLiteral("efficiency"), tr("Efficiency")},
-    };
-    for (const auto& [key, label] : memoryReadouts) {
-        QAction* option = optionsMenu->addAction(label);
-        option->setCheckable(true);
-        option->setData(key);
-        group->addAction(option);
-    }
     connect(group, &QActionGroup::triggered, this, [this](QAction* option) {
         const QString key = option->data().toString();
-        if (!statusReadoutIsLive(key)) {
-            statusReadoutTimer_->stop();
-            return;
-        }
         statusReadout_ = key;
-        statusReadoutTimer_->start();
+        if (statusReadoutIsLive(key)) {
+            statusReadoutTimer_->start();
+        } else {
+            statusReadoutTimer_->stop();
+        }
         updateStatus();
     });
-    buildHdrStatus(bar, optionsMenu, group);
+    if (menu_ && menu_->commands()) {
+        connect(menu_->commands(), &CommandRegistry::operationTimed, this,
+                [this]() { updateStatus(); });
+    }
+    buildHdrStatus(bar);
     statusOptionsButton_->setMenu(optionsMenu);
 
     backendLabel_ = new QLabel(QStringLiteral("—"), bar);

@@ -1,11 +1,22 @@
 #pragma once
 
+#include <QtCore/QList>
+#include <QtCore/QPair>
 #include <QtCore/QString>
 #include <QtCore/QtTypes>
 
 namespace pictura {
 
 class PictureView;
+
+// The values a status readout needs beyond the document view itself.
+struct StatusReadoutContext {
+    PictureView* view = nullptr;
+    QString currentTool;
+    qint64 lastOperationMs = 0;
+    int saveProgress = -1;
+    int hdrExposure = 0;
+};
 
 // The governor and Efficiency figures the status bar and the Performance page
 // read (#636), from `memory_status_json()`; -1 for a figure it cannot read.
@@ -34,10 +45,23 @@ private:
     int percent_ = 100;
 };
 
-// The status bar's readout for `key` ("sizes", "dimensions",
-// "measurementScale", "scratchSizes", "efficiency"). The document readouts
-// show `—` without a document; the memory ones need none.
-QString statusReadoutText(const QString& key, PictureView* view, EfficiencyMeter& efficiency);
+// The status bar's readout menu entries in CS6 order, as (key, label) pairs.
+// Measurement Scale is Extended-only and omitted when not requested.
+QList<QPair<QString, QString>> statusReadoutMenuEntries(bool includeMeasurementScale = true);
+
+// The status bar's readout for `key` ("sizes", "profile", "dimensions",
+// "measurementScale", "scratchSizes", "efficiency", "timing", "currentTool",
+// "hdrExposure", "saveProgress", "smartObjects", "layerCount"). The document
+// readouts show `—` without a document; the memory ones need none.
+QString statusReadoutText(const QString& key, const StatusReadoutContext& context,
+                          EfficiencyMeter& efficiency);
+inline QString statusReadoutText(const QString& key, PictureView* view,
+                                 EfficiencyMeter& efficiency)
+{
+    StatusReadoutContext context;
+    context.view = view;
+    return statusReadoutText(key, context, efficiency);
+}
 
 // CS6's document-sizes line, `Doc: <used>/<limit>`, or empty without a
 // document. Shared by the Info panel and a floating window's status bar.

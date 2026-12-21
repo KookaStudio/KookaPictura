@@ -919,7 +919,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       New, Open, and the ten most recent files, shown at launch and after the
       last document closes. Not a CS6 feature; added by owner decision (#1804).
       `crates/pictura-app/cpp/start_screen.cpp`.
-- [ ] Status bar readouts and the status-bar options popup (#497)
+- [x] Status bar readouts and the status-bar options popup (#497), with the
+      full CS6 readout list in the main status bar and detached-window footers
+      (#1899)
 - [x] The active layer name in the title bar (#498)
 - [x] `Ctrl+Tab` and `Shift+Ctrl+Tab` document cycling (#499)
 - [x] Window ▸ Arrange: Float, Tile, Cascade, Match and New Window (#500)
@@ -932,7 +934,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       floating windows on Wayland, and the tab and header context menus (#317)
 - [x] Floating document windows are separate taskbar windows with minimize and
       maximize, host opened documents as tabs, and carry a per-window zoom and
-      Doc sizes status bar (#1771)
+      readout menu defaulting to Document Dimensions (#1771, #1899)
 - [x] The full document label in the tab tooltip (#917)
 - [x] The open-document list at the bottom of the Window menu (#923)
 - [x] Menu customization: Edit ▸ Menus, hidden and coloured items, Show All

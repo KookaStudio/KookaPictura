@@ -9,14 +9,17 @@
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QAction>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QScreen>
 #include <QtGui/QShortcut>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QToolButton>
 
 #include "api/document_api.h"
 #include "api/view_bridge.h"
@@ -70,6 +73,62 @@ bool writePsd(const QString& path)
         && document_api::save(view, path);
 }
 
+void sendMouse(QWidget* target, QEvent::Type type, const QPoint& global, Qt::MouseButton button,
+               Qt::MouseButtons held)
+{
+    QMouseEvent event(type, QPointF(target->mapFromGlobal(global)), QPointF(global), button,
+                      held, Qt::NoModifier);
+    QApplication::sendEvent(target, &event);
+}
+
+void dragTabOut(PicturaMainWindow& window, int tab)
+{
+    auto* bar = window.findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(bar != nullptr);
+    const QPoint from = bar->mapToGlobal(bar->tabRect(tab).center());
+    const QPoint to =
+        bar->mapToGlobal(QPoint(bar->tabRect(tab).center().x(), bar->height() + 120));
+    sendMouse(bar, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+    for (int i = 1; i <= 10; ++i) {
+        sendMouse(bar, QEvent::MouseMove, from + (to - from) * i / 10, Qt::NoButton,
+                  Qt::LeftButton);
+    }
+    sendMouse(bar, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton);
+}
+
+QAction* actionWithData(QMenu* menu, const QString& key)
+{
+    if (!menu) {
+        return nullptr;
+    }
+    for (QAction* action : menu->actions()) {
+        if (action->data().toString() == key) {
+            return action;
+        }
+    }
+    return nullptr;
+}
+
+QStringList menuLabels(QMenu* menu)
+{
+    QStringList labels;
+    if (menu) {
+        for (QAction* action : menu->actions()) {
+            labels << action->text();
+        }
+    }
+    return labels;
+}
+
+const QStringList kReadoutLabels = {
+    QStringLiteral("Document Sizes"),   QStringLiteral("Document Profile"),
+    QStringLiteral("Document Dimensions"), QStringLiteral("Measurement Scale"),
+    QStringLiteral("Scratch Sizes"),    QStringLiteral("Efficiency"),
+    QStringLiteral("Timing"),           QStringLiteral("Current Tool"),
+    QStringLiteral("32-bit Exposure"),  QStringLiteral("Save Progress"),
+    QStringLiteral("Smart Objects"),    QStringLiteral("Layer Count"),
+};
+
 } // namespace
 
 class DocumentFloatChromeTest : public QObject {
@@ -86,6 +145,12 @@ private slots:
     void maximizeFillsScreenAndRestores();
     void statusZoomFollowsAndDrivesTheWindow();
     void statusShowsDocumentSizes();
+    void detachedWindowIsStandalone();
+    void floatReadoutMenuEntries();
+    void floatReadoutDefaultsAndSwitches();
+    void floatReadoutFollowsDocument();
+    void floatRedocksAsTab();
+    void mainStatusReadoutMenuEntries();
     void newImageOpensAsTabInActiveFloat();
     void openedFileJoinsActiveFloat();
     void tabbedDocumentHasFocus();
@@ -255,10 +320,172 @@ void DocumentFloatChromeTest::statusShowsDocumentSizes()
     DocumentFloatWindow* floating = floatFirstDocument();
     QVERIFY(floating != nullptr);
     window_->registry()->refresh();
+    QAction* sizes = actionWithData(floating->readoutMenu(), QStringLiteral("sizes"));
+    QVERIFY(sizes != nullptr);
+    sizes->trigger();
+    QCoreApplication::processEvents();
     auto* label = qobject_cast<QLabel*>(floating->docSizesLabel());
     QVERIFY(label != nullptr);
     QVERIFY2(label->text().startsWith(QStringLiteral("Doc: ")), qPrintable(label->text()));
     QVERIFY(label->text().contains(QLatin1Char('/')));
+}
+
+void DocumentFloatChromeTest::detachedWindowIsStandalone()
+{
+    QVERIFY(newDoc(QStringLiteral("First")));
+    QVERIFY(newDoc(QStringLiteral("Second")));
+    dragTabOut(*window_, 1);
+    QTRY_VERIFY(window_->floatWindowForTest(1) != nullptr);
+    QCOMPARE(window_->tabOfDocumentForTest(1), -1);
+    QCOMPARE(window_->tabOfDocumentForTest(0), 0);
+    QCOMPARE(window_->findChildren<DocumentFloatWindow*>().size(), 1);
+
+    DocumentFloatWindow* floating = window_->floatWindowForTest(1);
+    QVERIFY(floating != nullptr);
+    QVERIFY(floating->isVisible());
+    QVERIFY(!floating->tabBar()->isVisible());
+    QWidget* icon = floating->headerIcon();
+    QVERIFY(icon != nullptr);
+    auto* iconLabel = qobject_cast<QLabel*>(icon);
+    QVERIFY(iconLabel != nullptr);
+    QVERIFY(!iconLabel->pixmap().isNull());
+    QVERIFY(floating->headerTitle() != nullptr);
+    QVERIFY(floating->headerText().startsWith(QStringLiteral("Untitled-")));
+    QVERIFY(floating->minimizeButton() != nullptr);
+    QVERIFY(floating->maximizeButton() != nullptr);
+    QVERIFY(floating->closeButton() != nullptr);
+    QVERIFY(floating->zoomField() != nullptr);
+    QVERIFY(floating->statusOptionsButton() != nullptr);
+    QVERIFY(floating->readoutLabel() != nullptr);
+    QWidget* separator =
+        floating->findChild<QWidget*>(QStringLiteral("documentFloatStatusSeparator"));
+    QVERIFY(separator != nullptr && separator->isVisible());
+}
+
+void DocumentFloatChromeTest::floatReadoutMenuEntries()
+{
+    QVERIFY(newDoc(QStringLiteral("Menu")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    QMenu* menu = floating->readoutMenu();
+    QVERIFY(menu != nullptr);
+    QCOMPARE(menuLabels(menu), kReadoutLabels);
+
+    int checked = 0;
+    QAction* active = nullptr;
+    for (QAction* action : menu->actions()) {
+        if (action->isChecked()) {
+            ++checked;
+            active = action;
+        }
+    }
+    QCOMPARE(checked, 1);
+    QVERIFY(active != nullptr);
+    QCOMPARE(active->data().toString(), QStringLiteral("dimensions"));
+}
+
+void DocumentFloatChromeTest::floatReadoutDefaultsAndSwitches()
+{
+    QVERIFY(newDoc(QStringLiteral("Defaults")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    window_->registry()->refresh();
+    auto* label = qobject_cast<QLabel*>(floating->docSizesLabel());
+    QVERIFY(label != nullptr);
+    QCOMPARE(label->text(), QStringLiteral("64 px x 64 px (72 ppi)"));
+    auto* zoom = qobject_cast<NumericField*>(floating->zoomField());
+    QVERIFY(zoom != nullptr);
+    QCOMPARE(qRound(zoom->value()), 100);
+
+    QAction* sizes = actionWithData(floating->readoutMenu(), QStringLiteral("sizes"));
+    QVERIFY(sizes != nullptr);
+    sizes->trigger();
+    QCoreApplication::processEvents();
+    QVERIFY2(label->text().startsWith(QStringLiteral("Doc: ")), qPrintable(label->text()));
+    QVERIFY(sizes->isChecked());
+    QAction* dimensions =
+        actionWithData(floating->readoutMenu(), QStringLiteral("dimensions"));
+    QVERIFY(dimensions != nullptr && !dimensions->isChecked());
+
+    QAction* layers = actionWithData(floating->readoutMenu(), QStringLiteral("layerCount"));
+    QVERIFY(layers != nullptr);
+    layers->trigger();
+    QCoreApplication::processEvents();
+    QCOMPARE(label->text(), QStringLiteral("1 Layer"));
+    QVERIFY(layers->isChecked());
+    QVERIFY(!sizes->isChecked());
+}
+
+void DocumentFloatChromeTest::floatReadoutFollowsDocument()
+{
+    QVERIFY(newDoc(QStringLiteral("Follow")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    window_->registry()->refresh();
+    auto* label = qobject_cast<QLabel*>(floating->docSizesLabel());
+    QVERIFY(label != nullptr);
+    QCOMPARE(label->text(), QStringLiteral("64 px x 64 px (72 ppi)"));
+
+    CommandParams params;
+    params.values.insert(QStringLiteral("width"), 32);
+    params.values.insert(QStringLiteral("height"), 24);
+    params.values.insert(QStringLiteral("resample"), QStringLiteral("bicubic"));
+    QVERIFY(window_->registry()->executeRecorded(
+        commandIdForPath({QStringLiteral("Image"), QStringLiteral("Image Size…")}), params));
+    QCoreApplication::processEvents();
+    window_->refresh();
+    QCOMPARE(label->text(), QStringLiteral("32 px x 24 px (72 ppi)"));
+
+    QAction* layers = actionWithData(floating->readoutMenu(), QStringLiteral("layerCount"));
+    QVERIFY(layers != nullptr);
+    layers->trigger();
+    QCoreApplication::processEvents();
+    QCOMPARE(label->text(), QStringLiteral("1 Layer"));
+    QVERIFY(window_->activeView()->add_layer(-1) >= 0);
+    window_->refresh();
+    QCOMPARE(label->text(), QStringLiteral("2 Layers"));
+}
+
+void DocumentFloatChromeTest::floatRedocksAsTab()
+{
+    QVERIFY(newDoc(QStringLiteral("First")));
+    QVERIFY(newDoc(QStringLiteral("Second")));
+    dragTabOut(*window_, 1);
+    QTRY_VERIFY(window_->floatWindowForTest(1) != nullptr);
+    DocumentFloatWindow* floating = window_->floatWindowForTest(1);
+    QVERIFY(floating != nullptr);
+    QWidget* header = floating->header();
+    const QPoint at = header->mapToGlobal(QPoint(header->width() / 2, header->height() / 2));
+    sendMouse(header, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton);
+    QTRY_VERIFY(window_->floatWindowForTest(1) == nullptr);
+    auto* bar = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(bar != nullptr);
+    QCOMPARE(bar->count(), 2);
+    QCOMPARE(window_->tabOfDocumentForTest(1), 1);
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+}
+
+void DocumentFloatChromeTest::mainStatusReadoutMenuEntries()
+{
+    QVERIFY(newDoc(QStringLiteral("MainMenu")));
+    auto* button = window_->findChild<QToolButton*>(QStringLiteral("statusOptionsButton"));
+    QVERIFY(button != nullptr);
+    QMenu* menu = button->menu();
+    QVERIFY(menu != nullptr);
+    QCOMPARE(menuLabels(menu), kReadoutLabels);
+    QAction* sizes = actionWithData(menu, QStringLiteral("sizes"));
+    QAction* dimensions = actionWithData(menu, QStringLiteral("dimensions"));
+    QVERIFY(sizes && dimensions);
+    QVERIFY(sizes->isChecked());
+    dimensions->trigger();
+    QCoreApplication::processEvents();
+    auto* label = window_->findChild<QLabel*>(QStringLiteral("statusSizeLabel"));
+    QVERIFY(label != nullptr);
+    QCOMPARE(label->text(), QStringLiteral("64 px x 64 px (72 ppi)"));
+    QVERIFY(dimensions->isChecked());
+    sizes->trigger();
+    QCoreApplication::processEvents();
+    QVERIFY2(label->text().startsWith(QStringLiteral("Doc: ")), qPrintable(label->text()));
 }
 
 // A new document created while a float is active opens as a tab in that float,

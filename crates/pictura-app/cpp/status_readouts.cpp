@@ -5,12 +5,93 @@
 #include <QtCore/QJsonObject>
 
 #include <algorithm>
+#include <cmath>
 
 #include "api/document_bridge.h"
+#include "api/engine_bridge.h"
+#include "api/layers_api.h"
 #include "api/paint_bridge.h"
 #include "localization.h"
 
 namespace pictura {
+
+namespace {
+
+QString formatPpi(double ppi)
+{
+    if (!std::isfinite(ppi) || ppi <= 0.0) {
+        ppi = 72.0;
+    }
+    if (std::abs(ppi - std::round(ppi)) < 1e-6) {
+        return QString::number(qRound64(ppi));
+    }
+    QString text = QString::number(ppi, 'f', 2);
+    while (text.endsWith(QLatin1Char('0'))) {
+        text.chop(1);
+    }
+    if (text.endsWith(QLatin1Char('.'))) {
+        text.chop(1);
+    }
+    return text;
+}
+
+QString formatTiming(qint64 milliseconds)
+{
+    if (milliseconds < 1000) {
+        return QStringLiteral("%1 ms").arg(qMax<qint64>(0, milliseconds));
+    }
+    return QStringLiteral("%1 s").arg(double(milliseconds) / 1000.0, 0, 'f', 2);
+}
+
+QString smartObjectsText(PictureView* view)
+{
+    int missing = 0;
+    int changed = 0;
+    if (view && view->has_document()) {
+        for (const layers_api::LayerRow& row : layers_api::rows(*view)) {
+            if (!row.smartObject) {
+                continue;
+            }
+            // Embedded smart objects carry their source; only a placed source
+            // with no resolved object is missing, and linked changes are not
+            // tracked by the engine yet.
+            if (row.placed && row.kind.isEmpty()) {
+                ++missing;
+            }
+        }
+    }
+    return QCoreApplication::translate("StatusReadouts", "Missing: %1 Changed: %2")
+        .arg(missing)
+        .arg(changed);
+}
+
+QString layerCountText(PictureView* view)
+{
+    if (!view || !view->has_document()) {
+        return QStringLiteral("—");
+    }
+    int layers = 0;
+    int groups = 0;
+    for (const layers_api::LayerRow& row : layers_api::rows(*view)) {
+        if (row.kind == QStringLiteral("group")) {
+            ++groups;
+        } else {
+            ++layers;
+        }
+    }
+    const auto countLabel = [](int count, const QString& singular, const QString& plural) {
+        return count == 1 ? QStringLiteral("1 %1").arg(singular)
+                          : QStringLiteral("%1 %2").arg(count).arg(plural);
+    };
+    QString text = countLabel(layers, QStringLiteral("Layer"), QStringLiteral("Layers"));
+    if (groups > 0) {
+        text += QStringLiteral(", ")
+                + countLabel(groups, QStringLiteral("Group"), QStringLiteral("Groups"));
+    }
+    return text;
+}
+
+} // namespace
 
 MemoryReading readMemory()
 {
@@ -55,8 +136,37 @@ int EfficiencyMeter::update(qint64 computeMs, qint64 ioMs)
     return percent_;
 }
 
-QString statusReadoutText(const QString& key, PictureView* view, EfficiencyMeter& efficiency)
+QList<QPair<QString, QString>> statusReadoutMenuEntries(bool includeMeasurementScale)
 {
+    QList<QPair<QString, QString>> entries = {
+        {QStringLiteral("sizes"), QStringLiteral("Document Sizes")},
+        {QStringLiteral("profile"), QStringLiteral("Document Profile")},
+        {QStringLiteral("dimensions"), QStringLiteral("Document Dimensions")},
+    };
+    if (includeMeasurementScale) {
+        entries.append(qMakePair(QStringLiteral("measurementScale"),
+                                 QStringLiteral("Measurement Scale")));
+    }
+    const QPair<QString, QString> rest[] = {
+        {QStringLiteral("scratchSizes"), QStringLiteral("Scratch Sizes")},
+        {QStringLiteral("efficiency"), QStringLiteral("Efficiency")},
+        {QStringLiteral("timing"), QStringLiteral("Timing")},
+        {QStringLiteral("currentTool"), QStringLiteral("Current Tool")},
+        {QStringLiteral("hdrExposure"), QStringLiteral("32-bit Exposure")},
+        {QStringLiteral("saveProgress"), QStringLiteral("Save Progress")},
+        {QStringLiteral("smartObjects"), QStringLiteral("Smart Objects")},
+        {QStringLiteral("layerCount"), QStringLiteral("Layer Count")},
+    };
+    for (const auto& entry : rest) {
+        entries.append(entry);
+    }
+    return entries;
+}
+
+QString statusReadoutText(const QString& key, const StatusReadoutContext& context,
+                          EfficiencyMeter& efficiency)
+{
+    PictureView* view = context.view;
     if (key == QStringLiteral("scratchSizes")) {
         const MemoryReading reading = readMemory();
         return formatScratchSizes(reading.used, reading.ceiling);
@@ -65,20 +175,47 @@ QString statusReadoutText(const QString& key, PictureView* view, EfficiencyMeter
         const MemoryReading reading = readMemory();
         return QStringLiteral("%1%").arg(efficiency.update(reading.computeMs, reading.ioMs));
     }
+    if (key == QStringLiteral("timing")) {
+        return formatTiming(context.lastOperationMs);
+    }
+    if (key == QStringLiteral("currentTool")) {
+        return context.currentTool.isEmpty() ? QStringLiteral("—") : context.currentTool;
+    }
+    if (key == QStringLiteral("saveProgress")) {
+        return context.saveProgress >= 0
+                   ? QStringLiteral("Saving %1%").arg(context.saveProgress)
+                   : QStringLiteral("—");
+    }
+    if (key == QStringLiteral("smartObjects")) {
+        return smartObjectsText(view);
+    }
     if (!view || !view->has_document()) {
         return QStringLiteral("—");
     }
     const int width = view->document_width();
     const int height = view->document_height();
+    if (key == QStringLiteral("sizes")) {
+        return documentSizesText(view);
+    }
+    if (key == QStringLiteral("profile")) {
+        return document_profile_name(*view);
+    }
     if (key == QStringLiteral("measurementScale")) {
         return measurement_scale_text(*view);
     }
-    if (key == QStringLiteral("dimensions")) {
-        return QStringLiteral("W %1  H %2").arg(width).arg(height);
+    if (key == QStringLiteral("hdrExposure")) {
+        if (hdr_preview_options(*view).empty()) {
+            return QStringLiteral("Exposure works in 32-bit only");
+        }
+        return QStringLiteral("%1 EV").arg(double(context.hdrExposure) / 16.0, 0, 'f', 2);
     }
-    // ponytail: 72 ppi is the PSD default; wire to document resolution once
-    // the codec surfaces it.
-    return QStringLiteral("%1 px x %2 px (72 ppi)").arg(width).arg(height);
+    if (key == QStringLiteral("layerCount")) {
+        return layerCountText(view);
+    }
+    return QStringLiteral("%1 px x %2 px (%3 ppi)")
+        .arg(width)
+        .arg(height)
+        .arg(formatPpi(document_ppi(*view)));
 }
 
 bool statusReadoutIsLive(const QString& key)

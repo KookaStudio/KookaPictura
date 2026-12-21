@@ -380,6 +380,10 @@ QToolButton#documentFloatMinimize:hover, QToolButton#documentFloatMinimize:press
 QToolButton#documentFloatMaximize:hover, QToolButton#documentFloatMaximize:pressed { background: ${surface-hover}; }
 QWidget#documentFloatStatusBar { background: ${surface-header}; border: 0; border-top: 1px solid ${border-header}; }
 QLabel#documentFloatDocSizes { color: ${content}; padding-left: 2px; }
+QLabel#documentFloatStatusSeparator { color: ${content-disabled}; }
+QToolButton#documentFloatStatusOptions { border: 0; background: transparent; }
+QToolButton#documentFloatStatusOptions:hover,
+QToolButton#documentFloatStatusOptions:pressed { background: ${surface-hover}; }
 QTabWidget#documentFloatTabs::pane { border: 0; background: ${surface-canvas}; }
 QTabWidget#documentFloatTabs QStackedWidget { background: ${surface-canvas}; }
 QTabWidget#documentFloatTabs QTabBar { background: ${surface-header}; }

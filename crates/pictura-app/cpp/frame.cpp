@@ -142,6 +142,20 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
             return hand && hand->get().scrollAll;
         };
         hooks.toolCanvas = [this]() { return tools_ ? tools_->canvas() : nullptr; };
+        hooks.statusReadout = [this](const QString& key, const DocEntry& doc,
+                                     const DocWindow& window) {
+            StatusReadoutContext context;
+            context.view = doc.view;
+            context.currentTool =
+                tools_ ? QCoreApplication::translate("PicturaTools",
+                                                      toolInfo(tools_->activeTool()).label)
+                       : QString();
+            context.lastOperationMs =
+                menu_ && menu_->commands() ? menu_->commands()->lastOperationMs() : 0;
+            context.saveProgress = doc.saveProgress;
+            context.hdrExposure = window.canvas ? window.canvas->hdrExposure() : 0;
+            return statusReadoutText(key, context, efficiency_);
+        };
         documents_ = std::make_unique<DocumentRegistry>(std::move(hooks), this, this);
     }
     connect(documents_.get(), &DocumentRegistry::aboutToRemoveDocument, this,
@@ -1076,7 +1090,18 @@ void PicturaMainWindow::updateStatus()
     }
     if (sizeLabel_) {
         sizeLabel_->setVisible(showReadouts);
-        sizeLabel_->setText(statusReadoutText(statusReadout_, activeView(), efficiency_));
+        StatusReadoutContext context;
+        context.view = activeView();
+        context.currentTool =
+            tools_ ? QCoreApplication::translate("PicturaTools",
+                                                  toolInfo(tools_->activeTool()).label)
+                   : QString();
+        context.lastOperationMs =
+            menu_ && menu_->commands() ? menu_->commands()->lastOperationMs() : 0;
+        const DocEntry* doc = documents_ ? documents_->docAt(activeDocumentIndex()) : nullptr;
+        context.saveProgress = doc ? doc->saveProgress : -1;
+        context.hdrExposure = canvas ? canvas->hdrExposure() : 0;
+        sizeLabel_->setText(statusReadoutText(statusReadout_, context, efficiency_));
     }
     updateHdrStatus(showReadouts);
     if (backendLabel_) {
