@@ -145,11 +145,12 @@ fn a_shape_drag_past_the_margin_rebuilds_the_moving_image() {
         .expect("shape view preview")
         .view;
     assert!(
-        follow(&doc, &path, view, 100, 80, false).is_none(),
+        follow(&doc, std::slice::from_ref(&path), view, 100, 80, false).is_none(),
         "inside the margin"
     );
 
-    let (image, moved) = follow(&doc, &path, view, -1000, 0, false).expect("rebuilt");
+    let (image, moved) =
+        follow(&doc, std::slice::from_ref(&path), view, -1000, 0, false).expect("rebuilt");
     let shown = rect(1400, 400, 2200, 1000);
     assert!(
         contains(moved.region, shown),
@@ -164,7 +165,7 @@ fn a_shape_drag_past_the_margin_rebuilds_the_moving_image() {
 
 // [mvp_exact_fallback]
 #[test]
-fn small_grouped_or_unviewed_moves_keep_the_exact_preview() {
+fn small_typed_or_unviewed_moves_keep_the_exact_preview() {
     let doc = document();
     let visible = rect(0, 0, 800, 600);
     assert!(
@@ -175,11 +176,6 @@ fn small_grouped_or_unviewed_moves_keep_the_exact_preview() {
         view_preview(&doc, &paths(), 0, rect(0, 0, 0, 0), false).is_none(),
         "an empty view"
     );
-    let two = vec!["1".to_string(), "0".to_string()];
-    assert!(
-        view_preview(&doc, &two, 2, visible, false).is_none(),
-        "a group"
-    );
 
     let mut small = document();
     let mut layer = pixel_layer("small", 1000, 1000, OVER);
@@ -189,11 +185,21 @@ fn small_grouped_or_unviewed_moves_keep_the_exact_preview() {
         view_preview(&small, &paths(), 2, visible, false).is_none(),
         "a small layer bakes whole"
     );
+
+    let mut typed = document();
+    let spec = pictura_core::TypeSpec::new("Pictura", "Liberation Sans", 20.0);
+    let text = pictura_render::add_type_layer(&mut typed, "1", &spec);
+    assert!(!text.is_empty(), "a type layer");
+    let group = vec![text, "1".to_string()];
+    assert!(
+        view_preview(&typed, &group, 2, visible, false).is_none(),
+        "a group holding type"
+    );
 }
 
-// [mvp_exact_fallback]
-#[test]
-fn a_document_a_reduction_would_misdraw_keeps_the_exact_preview_above_level_zero() {
+/// The document with `styled`, a 10 px layer carrying an effects block, under
+/// the canvas-sized layer: a reduced copy would misdraw it.
+fn document_with_style_below() -> Document {
     let mut doc = document();
     let mut styled: Layer = pixel_layer("styled", 10, 10, UNDER);
     pictura_codec::edit_layer(styled.as_mut(), |parts| {
@@ -202,11 +208,142 @@ fn a_document_a_reduction_would_misdraw_keeps_the_exact_preview_above_level_zero
             data: vec![0u8; 4].into(),
         })
     });
-    let layers: Vec<Layer> = doc.layers.iter().cloned().chain([styled]).collect();
+    let mut layers: Vec<Layer> = doc.layers.iter().cloned().collect();
+    layers.insert(1, styled);
     doc.layers = LayerStack::from_layers(layers);
+    doc
+}
+
+// [mvp_unfaithful_backdrop]
+#[test]
+fn a_backdrop_a_reduction_would_misdraw_is_composited_exactly() {
+    let doc = document_with_style_below();
+    assert!(!FilterProxy::reduces_faithfully(&doc));
+    let moving = vec!["2".to_string()];
+    let visible = rect(400, 400, 1200, 1000);
+    let preview = view_preview(&doc, &moving, 2, visible, false).expect("view preview");
+    assert_eq!(preview.view.level, 2);
+    assert_eq!(preview.base_origin, (400, 400));
+    let base = preview.pixels.base.as_ref().expect("backdrop pixels");
+    assert_eq!((base.width, base.height), (200, 150));
+
+    // The display pyramid of the document without the moving layer, over the
+    // same patch at level 2.
+    let mut hidden = doc.clone();
+    pictura_render::resolve_path_mut(&mut hidden, "2")
+        .expect("moving layer")
+        .visible = false;
+    let frame =
+        pictura_render::composite_region_level(&hidden, rect(100, 100, 300, 250), 2, &|chunk| {
+            into_rgba_frame(pictura_codec::display_to_srgb(&hidden, &chunk).into_owned())
+        });
+    assert_eq!(
+        straight_planar(&frame).data.as_slice(),
+        base.data.as_slice()
+    );
+    assert_eq!(rgb(&preview.base, 100, 75), UNDER);
+}
+
+/// A background under a half-opaque canvas-sized layer and an opaque blue
+/// layer over the right half of the canvas.
+fn group_document() -> (Document, Vec<String>) {
+    let mut doc = document();
+    doc.layers[1].opacity = 128;
+    let mut blue = pixel_layer("blue", W / 2, H, (0, 0, 255));
+    blue.rect = rect(W as i32 / 2, 0, W as i32, H as i32);
+    let layers: Vec<Layer> = doc.layers.iter().cloned().chain([blue]).collect();
+    doc.layers = LayerStack::from_layers(layers);
+    (doc, vec!["2".to_string(), "1".to_string()])
+}
+
+// [mvp_group_view]
+#[test]
+fn a_move_group_previews_from_the_view() {
+    let (doc, group) = group_document();
+    let visible = rect(800, 400, 1600, 1000);
+    let preview = view_preview(&doc, &group, 2, visible, false).expect("group view preview");
+    assert_eq!(preview.view.level, 2);
+    assert_eq!(preview.view.content, rect(0, 0, W as i32, H as i32));
+
+    assert_eq!(preview.base_origin, (800, 400));
+    assert_eq!((preview.base.width(), preview.base.height()), (200, 150));
+    assert_eq!(rgb(&preview.base, 50, 75), UNDER, "both members are hidden");
+    assert_eq!(rgb(&preview.base, 150, 75), UNDER);
+
+    assert_eq!(preview.view.region, rect(600, 248, 1800, 1152));
+    let half = preview.layer.pixel_color(100, 88);
+    assert_eq!(rgb(&preview.layer, 100, 88), OVER);
+    assert!(
+        (126..=130).contains(&half.alpha()),
+        "the member's opacity is baked in, got {}",
+        half.alpha()
+    );
+    assert_eq!(rgb(&preview.layer, 200, 88), (0, 0, 255));
+    assert_eq!(preview.layer.pixel_color(200, 88).alpha(), 255);
+}
+
+// [mvp_group_follow]
+#[test]
+fn a_move_group_drag_past_the_margin_rebuilds_both_layers() {
+    let (doc, group) = group_document();
+    let visible = rect(800, 400, 1600, 1000);
+    let view = view_preview(&doc, &group, 2, visible, false)
+        .expect("group view preview")
+        .view;
+    assert!(follow(&doc, &group, view, 100, 80, false).is_none());
+
+    let (pixels, moved) = follow(&doc, &group, view, -500, 0, false).expect("rebuilt");
+    assert!(contains(moved.region, rect(1300, 400, 2100, 1000)));
+    let image = buffer_to_image(&pixels);
+    let at = |x: i32| ((x - moved.region.left) / 4, 88);
+    let (hx, hy) = at(1100);
+    assert_eq!(rgb(&image, hx, hy), OVER, "the half-opaque member");
+    assert!(image.pixel_color(hx, hy).alpha() < 255);
+    let (bx, by) = at(1400);
+    assert_eq!(rgb(&image, bx, by), (0, 0, 255), "the blue member");
+}
+
+// [mvp_effects_view]
+#[test]
+fn a_styled_layer_previews_from_the_view_at_its_level() {
+    let mut doc = document();
+    // 3.96 MP of pixels: under the threshold until the stroke's reach is added.
+    let mut layer = pixel_layer("styled", 2200, 1800, OVER);
+    layer.rect = rect(100, 100, 2300, 1900);
+    for (key, value) in [
+        ("stroke.on", 1.0),
+        ("stroke.size", 20.0),
+        ("stroke.color", f64::from(0x00ff00)),
+    ] {
+        assert!(pictura_render::set_layer_style_value(
+            &mut layer, key, value
+        ));
+    }
+    doc.layers = LayerStack::from_layers(vec![pixel_layer("under", W, H, UNDER), layer]);
+    let reach = pictura_render::damage::content_influence(&doc, "1").expect("a bounded reach");
+    assert!(
+        area(reach) > VIEW_PREVIEW_PIXELS,
+        "the stroke widens the reach"
+    );
+
     let visible = rect(0, 0, 800, 600);
-    assert!(view_preview(&doc, &paths(), 2, visible, false).is_none());
-    assert!(view_preview(&doc, &paths(), 0, visible, false).is_some());
+    let preview = view_preview(&doc, &paths(), 2, visible, false).expect("styled view preview");
+    assert_eq!(preview.view.level, 2);
+    assert_eq!(preview.view.content, reach);
+    assert_eq!(rgb(&preview.base, 25, 25), UNDER, "the layer is hidden");
+
+    // The 20 px stroke is about five image rows at level 2.
+    let column = (500 - preview.view.region.left) / 4;
+    let green = (0..preview.layer.height())
+        .filter(|&y| {
+            let (r, g, _) = rgb(&preview.layer, column, y);
+            r < 50 && g > 200 && preview.layer.pixel_color(column, y).alpha() > 128
+        })
+        .count();
+    assert!(
+        (2..=8).contains(&green),
+        "the stroke should be scaled to the level, got {green} rows"
+    );
 }
 
 // [mvp_follow]
@@ -218,11 +355,11 @@ fn a_drag_past_the_margin_rebuilds_the_moving_image() {
         .expect("view preview")
         .view;
     assert!(
-        follow(&doc, "1", view, 100, 80, false).is_none(),
+        follow(&doc, &paths(), view, 100, 80, false).is_none(),
         "inside the margin"
     );
 
-    let (image, moved) = follow(&doc, "1", view, -500, 0, false).expect("rebuilt");
+    let (image, moved) = follow(&doc, &paths(), view, -500, 0, false).expect("rebuilt");
     let shown = rect(900, 400, 1700, 1000);
     assert!(
         contains(moved.region, shown),
@@ -277,7 +414,7 @@ fn a_layer_far_off_screen_starts_without_a_moving_image() {
     let preview = view_preview(&doc, &paths(), 0, visible, false).expect("view preview");
     assert!(preview.base.is_null(), "nothing of the layer is on screen");
     assert!(preview.layer.is_null());
-    assert!(follow(&doc, "1", preview.view, -4000, 0, false).is_some());
+    assert!(follow(&doc, &paths(), preview.view, -4000, 0, false).is_some());
 }
 
 // [lct_move_preview_stack]

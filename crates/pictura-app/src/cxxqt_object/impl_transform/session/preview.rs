@@ -121,7 +121,7 @@ fn reduced_transform_preview(
     // The session trimmed the layer to its content, so its rect is the patch
     // `backdrop_patch_rect` would scan the planes for.
     let patch = align(layer.rect, scale).intersect(view_preview::canvas(doc))?;
-    let base = view_preview::backdrop(doc, path, level, patch, gpu_compute)?;
+    let base = view_preview::backdrop(doc, &[path.to_string()], level, patch, gpu_compute)?;
     Some(TransformPreview {
         base,
         base_origin: Some((patch.left, patch.top)),
@@ -234,8 +234,17 @@ pub(super) fn moving_layer_buffer(
     if region.width() <= 0 || region.height() <= 0 {
         return None;
     }
-    let mut layer = pictura_render::resolve_path(doc, path)?.clone();
-    let rendered = needs_rendered_appearance(&layer);
+    let source = pictura_render::resolve_path(doc, path)?;
+    let rendered = needs_rendered_appearance(source);
+    // At level 0 the region lies inside the layer rect, so a plain layer's
+    // crop is what a scale-1 reduced copy would give, without copying every
+    // plane first (#1101).
+    if !rendered && level == 0 && contains(source.rect, region) {
+        if let Some(buffer) = layer_buffer_within(source, region) {
+            return Some(buffer);
+        }
+    }
+    let mut layer = source.clone();
     if rendered {
         layer.opacity = 255;
         layer.blend = BlendMode::Normal;
@@ -257,7 +266,7 @@ pub(super) fn moving_layer_buffer(
         // layer-effect sizes do not; scale them into the proxy's pixels so a
         // stroke keeps its document width. The descriptor rounds integer pixel
         // fields, so the preview is approximate; the commit stays exact.
-        if level > 0 && pictura_render::is_shape_layer(&single.layers[0]) {
+        if level > 0 && pictura_render::has_layer_style(&single.layers[0]) {
             pictura_render::scale_layer_effects(
                 &mut single,
                 &["0"],
@@ -283,6 +292,63 @@ pub(super) fn moving_layer_buffer(
             FilterProxy::new(&single, None, whole, 1.0 / f64::from(1u32 << level))?.into_document();
         layer_buffer(reduced.layers.iter().next()?)
     }
+}
+
+/// The Move view preview's moving image of several layers: the members at
+/// `paths` (panel order, topmost first) composited together over transparency
+/// over `region`, reduced by `level`, each keeping its own opacity and blend
+/// as [`rendered_move_group`](super::super::rendered_move_group) does, as
+/// straight sRGB. Effect sizes are scaled by the level, as for one layer.
+pub(in crate::cxxqt_object) fn moving_group_pixels(
+    doc: &pictura_core::Document,
+    paths: &[String],
+    region: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
+    if region.width() <= 0 || region.height() <= 0 {
+        return None;
+    }
+    let mut layers = Vec::with_capacity(paths.len());
+    for path in paths.iter().rev() {
+        let mut layer = pictura_render::resolve_path(doc, path)?.clone();
+        shift_into_region(&mut layer, -region.left, -region.top);
+        layers.push(layer);
+    }
+    let mut group = doc.clone();
+    group.width = u32::try_from(region.width()).ok()?;
+    group.height = u32::try_from(region.height()).ok()?;
+    group.layers = LayerStack::from_layers(layers);
+    let reduced;
+    let source = if level == 0 {
+        &group
+    } else {
+        let styled: Vec<String> = (0..group.layers.len())
+            .filter(|&i| pictura_render::has_layer_style(&group.layers[i]))
+            .map(|i| i.to_string())
+            .collect();
+        let styled: Vec<&str> = styled.iter().map(String::as_str).collect();
+        pictura_render::scale_layer_effects(&mut group, &styled, 100.0 / f64::from(1u32 << level));
+        let whole = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: region.height(),
+            right: region.width(),
+        };
+        reduced =
+            FilterProxy::new(&group, None, whole, 1.0 / f64::from(1u32 << level))?.into_document();
+        &reduced
+    };
+    let (buffer, _) =
+        pictura_render::composite(pictura_render::CompositeRequest::whole(source, gpu_compute));
+    Some(pictura_codec::buffer_to_srgb(source, &buffer).into_owned())
+}
+
+fn contains(outer: PsdRect, inner: PsdRect) -> bool {
+    inner.left >= outer.left
+        && inner.top >= outer.top
+        && inner.right <= outer.right
+        && inner.bottom <= outer.bottom
 }
 
 /// Shift everything the compositor reads in document coordinates by

@@ -490,11 +490,13 @@ impl qobject::PictureView {
         let (Some(view), Some(doc)) = (rust.move_view, rust.session.doc.as_ref()) else {
             return false;
         };
-        let Some(path) = rust.move_prepared_layer.lines().next() else {
-            return false;
-        };
+        let paths: Vec<String> = rust
+            .move_prepared_layer
+            .lines()
+            .map(str::to_string)
+            .collect();
         let Some((pixels, view)) =
-            super::view_preview::follow(doc, path, view, dx, dy, rust.gpu_compute)
+            super::view_preview::follow(doc, &paths, view, dx, dy, rust.gpu_compute)
         else {
             return false;
         };
@@ -617,10 +619,14 @@ impl PictureViewRust {
         ) else {
             return false;
         };
-        let Some(opacity) =
-            pictura_render::resolve_path(doc, &paths[0]).map(|layer| layer.opacity as i32)
-        else {
-            return false;
+        // A group's image has each member's opacity baked in; one layer's
+        // image carries none, so the preview applies it once.
+        let opacity = match paths {
+            [path] => match pictura_render::resolve_path(doc, path) {
+                Some(layer) => layer.opacity as i32,
+                None => return false,
+            },
+            _ => 255,
         };
         let above = super::view_preview::above_patch(
             doc,

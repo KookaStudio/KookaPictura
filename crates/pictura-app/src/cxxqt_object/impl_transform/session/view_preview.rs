@@ -4,11 +4,11 @@
 //! canvas presents. The work follows the view, not the document.
 
 use super::super::super::helpers::layer_has_effects;
-use super::super::super::helpers_composite::{buffer_to_image, current_buffer};
-use super::preview::moving_layer_pixels;
+use super::super::super::helpers_composite::{buffer_to_image, current_buffer, into_rgba_frame};
+use super::preview::{moving_group_pixels, moving_layer_pixels};
 use cxx_qt_lib::QImage;
 use pictura_core::{Document, PixelBuffer, PsdRect};
-use pictura_render::FilterProxy;
+use pictura_render::{FilterProxy, PyramidLevel};
 
 /// Content above this many pixels is previewed from the view. Below it the
 /// whole-content patch stays cheap and keeps full resolution.
@@ -64,11 +64,10 @@ pub(in crate::cxxqt_object) struct MoveViewPixels {
     pub(in crate::cxxqt_object) layer: Option<PixelBuffer>,
 }
 
-/// The view preview of `paths` with the canvas presenting `level` over
-/// `visible`, or `None` when the whole-content preview should run: more than
-/// one layer, a layer that is not plain pixels or a supported shape layer, or
-/// has content under [`VIEW_PREVIEW_PIXELS`], no presented view, or (above level
-/// 0) a document whose visible layers a reduced copy would not draw faithfully.
+/// The view preview of the move group at `paths` with the canvas presenting
+/// `level` over `visible`, or `None` when the whole-content preview should run:
+/// a member that is type, a smart object, a group, or adjustment content,
+/// content under [`VIEW_PREVIEW_PIXELS`], or no presented view.
 pub(super) fn view_preview(
     doc: &Document,
     paths: &[String],
@@ -76,26 +75,7 @@ pub(super) fn view_preview(
     visible: PsdRect,
     gpu_compute: bool,
 ) -> Option<ViewPreview> {
-    let [path] = paths else {
-        return None;
-    };
-    let layer = pictura_render::resolve_path(doc, path)?;
-    let shape = pictura_render::is_shape_layer(layer);
-    if layer.is_group()
-        || layer.is_type()
-        || layer.smart_object().is_some()
-        || (!shape && (layer_has_effects(layer) || layer.has_adjustment_content()))
-    {
-        return None;
-    }
-    // A shape's own rect is the canvas; its reach is what it actually draws.
-    let content = if shape {
-        pictura_render::damage::content_influence(doc, path)
-            .or_else(|| pictura_render::layer_paint_bounds(doc, path))
-            .or_else(|| pictura_render::content_rect(doc, path))?
-    } else {
-        pictura_render::content_rect(doc, path)?
-    };
+    let content = group_content(doc, paths)?;
     if area(content) <= VIEW_PREVIEW_PIXELS {
         return None;
     }
@@ -103,14 +83,11 @@ pub(super) fn view_preview(
         .ok()
         .filter(|&level| level <= MAX_LEVEL)?;
     let visible = visible.intersect(canvas(doc))?;
-    if level > 0 && !reduces_faithfully_without(doc, path, shape) {
-        return None;
-    }
     let scale = 1i32 << level;
     let (base, base_origin) = match content.intersect(visible) {
         Some(patch) => {
             let patch = align(patch, scale).intersect(canvas(doc))?;
-            let base = backdrop_pixels(doc, path, level, patch, gpu_compute)?;
+            let base = backdrop_pixels(doc, paths, level, patch, gpu_compute)?;
             (Some(base), (patch.left, patch.top))
         }
         None => (None, (0, 0)),
@@ -119,7 +96,7 @@ pub(super) fn view_preview(
     // one when a drag brings it into view.
     let (layer, region) = match moving_region(content, visible, scale) {
         Some(region) => (
-            Some(moving_layer_pixels(doc, path, region, level, gpu_compute)?),
+            Some(moving_pixels(doc, paths, region, level, gpu_compute)?),
             region,
         ),
         None => (None, EMPTY),
@@ -143,83 +120,161 @@ pub(super) fn view_preview(
     })
 }
 
-/// Whether the backdrop's visible layers reduce faithfully. A shape's own
-/// appearance is reduced separately, so it is hidden for the check; every
-/// other layer is checked as it stands.
-fn reduces_faithfully_without(doc: &Document, path: &str, shape: bool) -> bool {
-    if !shape {
-        return FilterProxy::reduces_faithfully(doc);
+/// The union of the members' reach, or `None` when a member does not resolve,
+/// is type, a smart object, a group, or adjustment content, or none has
+/// content. A shape's or styled layer's reach is what it paints, past its
+/// pixels; any other layer's is its pixel content.
+fn group_content(doc: &Document, paths: &[String]) -> Option<PsdRect> {
+    let mut content: Option<PsdRect> = None;
+    for path in paths {
+        let layer = pictura_render::resolve_path(doc, path)?;
+        let shape = pictura_render::is_shape_layer(layer);
+        if layer.is_group()
+            || layer.is_type()
+            || layer.smart_object().is_some()
+            || (!shape && layer.has_adjustment_content())
+        {
+            return None;
+        }
+        let reach = if shape || layer_has_effects(layer) {
+            pictura_render::damage::content_influence(doc, path)
+                .or_else(|| pictura_render::layer_paint_bounds(doc, path))
+                .or_else(|| pictura_render::content_rect(doc, path))
+        } else {
+            pictura_render::content_rect(doc, path)
+        };
+        if let Some(reach) = reach {
+            content = Some(content.map_or(reach, |content| content.union(reach)));
+        }
     }
-    let mut hidden = doc.clone();
-    let Some(layer) = pictura_render::resolve_path_mut(&mut hidden, path) else {
-        return false;
-    };
-    layer.visible = false;
-    FilterProxy::reduces_faithfully(&hidden)
+    content
+}
+
+/// The moving image of the group over `region` at `level`: one layer alone,
+/// or several composited together.
+fn moving_pixels(
+    doc: &Document,
+    paths: &[String],
+    region: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
+    match paths {
+        [path] => moving_layer_pixels(doc, path, region, level, gpu_compute),
+        _ => moving_group_pixels(doc, paths, region, level, gpu_compute),
+    }
 }
 
 /// The moving image's pixels again for a drag that has carried the view `(dx, dy)`
-/// across the layer, when the part of the layer now on screen leaves the
+/// across the group, when the part of its content now on screen leaves the
 /// region it covers; `None` while the current image still covers it.
 pub(super) fn follow(
     doc: &Document,
-    path: &str,
+    paths: &[String],
     view: MoveView,
     dx: i32,
     dy: i32,
     gpu_compute: bool,
 ) -> Option<(PixelBuffer, MoveView)> {
     let shown = offset(view.visible, -dx, -dy);
-    // The moving image covers the layer's content, not its canvas-sized rect:
-    // a shape's rect would always contain the view and never rebuild.
+    // The moving image covers the content, not the layers' rects: a shape's
+    // rect would always contain the view and never rebuild.
     let needed = shown.intersect(view.content)?;
     if contains(view.region, needed) {
         return None;
     }
     let region = moving_region(view.content, shown, view.scale())?;
-    let pixels = moving_layer_pixels(doc, path, region, view.level, gpu_compute)?;
+    let pixels = moving_pixels(doc, paths, region, view.level, gpu_compute)?;
     Some((pixels, MoveView { region, ..view }))
 }
 
-/// The document without the layer at `path`, composited over `patch` at
-/// `level`. Level 0 composites the patch exactly; a deeper level composites a
-/// reduced copy of it.
+/// The document without the layers at `paths`, composited over `patch` at
+/// `level` (see [`level_pixels`]).
 pub(super) fn backdrop(
     doc: &Document,
-    path: &str,
+    paths: &[String],
     level: u32,
     patch: PsdRect,
     gpu_compute: bool,
 ) -> Option<QImage> {
-    backdrop_pixels(doc, path, level, patch, gpu_compute).map(|pixels| buffer_to_image(&pixels))
+    backdrop_pixels(doc, paths, level, patch, gpu_compute).map(|pixels| buffer_to_image(&pixels))
 }
 
 /// [`backdrop`]'s straight sRGB pixels.
 fn backdrop_pixels(
     doc: &Document,
-    path: &str,
+    paths: &[String],
     level: u32,
     patch: PsdRect,
     gpu_compute: bool,
 ) -> Option<PixelBuffer> {
     let mut hidden = doc.clone();
-    let target = pictura_render::resolve_path_mut(&mut hidden, path)?;
-    target.visible = false;
-    // A hidden layer draws nothing; without its planes the reduction skips it.
-    target.channels_mut().clear();
-    let (buffer, source) = if level == 0 {
+    for path in paths {
+        let target = pictura_render::resolve_path_mut(&mut hidden, path)?;
+        target.visible = false;
+        // A hidden layer draws nothing; without its planes the reduction skips it.
+        target.channels_mut().clear();
+    }
+    level_pixels(&hidden, patch, level, gpu_compute)
+}
+
+/// `doc` composited over `rect` (on the level grid, clamped to the canvas) at
+/// `level`, as straight sRGB. Level 0 composites the rect exactly. A deeper
+/// level composites a reduced copy when it draws faithfully, and otherwise
+/// composites the rect at full resolution and halves it as the display pyramid
+/// does (#1101), which is exact for any content and costs the rect.
+fn level_pixels(
+    doc: &Document,
+    rect: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
+    if level == 0 {
         let (buffer, _) = pictura_render::composite(pictura_render::CompositeRequest::region(
-            &hidden,
-            patch,
+            doc,
+            rect,
             gpu_compute,
         ));
-        (buffer, hidden)
-    } else {
-        let reduced =
-            FilterProxy::new(&hidden, None, patch, 1.0 / f64::from(1u32 << level))?.into_document();
-        (current_buffer(&reduced, gpu_compute), reduced)
+        return Some(pictura_codec::display_to_srgb(doc, &buffer).into_owned());
+    }
+    let scale = 1i32 << level;
+    if FilterProxy::reduces_faithfully(doc) {
+        let reduced = FilterProxy::new(doc, None, rect, 1.0 / f64::from(scale))?.into_document();
+        let buffer = current_buffer(&reduced, gpu_compute);
+        return Some(pictura_codec::display_to_srgb(&reduced, &buffer).into_owned());
+    }
+    let at_level = PsdRect {
+        top: rect.top.div_euclid(scale),
+        left: rect.left.div_euclid(scale),
+        bottom: ceil_to(rect.bottom, scale) / scale,
+        right: ceil_to(rect.right, scale) / scale,
     };
-    Some(pictura_codec::display_to_srgb(&source, &buffer).into_owned())
+    let frame = pictura_render::composite_region_level(doc, at_level, level as usize, &|chunk| {
+        into_rgba_frame(pictura_codec::display_to_srgb(doc, &chunk).into_owned())
+    });
+    Some(straight_planar(&frame))
+}
+
+/// A premultiplied interleaved RGBA pyramid region as a straight planar RGBA
+/// buffer, the form the preview images and the lazy commit's stand-in take.
+fn straight_planar(level: &PyramidLevel) -> PixelBuffer {
+    let (width, height) = (level.width(), level.height());
+    let plane = width as usize * height as usize;
+    let mut buffer = PixelBuffer::new(width, height, 4);
+    let out = buffer.data.as_mut_slice();
+    for (i, px) in level.data().as_chunks::<4>().0.iter().enumerate() {
+        let a = px[3];
+        let unpremultiply = |c: u8| match a {
+            0 => 0,
+            255 => c,
+            _ => ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8,
+        };
+        out[i] = unpremultiply(px[0]);
+        out[plane + i] = unpremultiply(px[1]);
+        out[2 * plane + i] = unpremultiply(px[2]);
+        out[3 * plane + i] = a;
+    }
+    buffer
 }
 
 /// The layers above the moving group at `paths`, composited over transparency
@@ -253,22 +308,9 @@ pub(super) fn above_patch(
     }
     let visible = visible.intersect(canvas(doc))?;
     let level = level.min(MAX_LEVEL);
-    let scale = 1i32 << level;
-    let rect = align(visible, scale);
-    let (buffer, source) = if level == 0 {
-        let (buffer, _) = pictura_render::composite(pictura_render::CompositeRequest::region(
-            &above,
-            rect,
-            gpu_compute,
-        ));
-        (buffer, above)
-    } else {
-        let reduced =
-            FilterProxy::new(&above, None, rect, 1.0 / f64::from(1u32 << level))?.into_document();
-        (current_buffer(&reduced, gpu_compute), reduced)
-    };
-    let image = buffer_to_image(&pictura_codec::display_to_srgb(&source, &buffer));
-    Some((image, (rect.left, rect.top)))
+    let rect = align(visible, 1i32 << level).intersect(canvas(doc))?;
+    let pixels = level_pixels(&above, rect, level, gpu_compute)?;
+    Some((buffer_to_image(&pixels), (rect.left, rect.top)))
 }
 
 /// The part of `layer_rect` within a quarter view of `visible`, on the level

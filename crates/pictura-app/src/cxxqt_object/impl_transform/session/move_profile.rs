@@ -6,9 +6,9 @@
 use super::super::super::document_session::DocumentSession;
 use super::super::super::edit::Edit;
 use super::super::super::state::PictureViewRust;
-use super::super::translate_move_group;
-use super::preview::backdrop_patch;
-use super::view_preview::view_preview;
+use super::super::{rendered_move_group, translate_move_group};
+use super::preview::{backdrop_patch, single_layer_move_image};
+use super::view_preview::{above_patch, view_preview};
 use crate::cxxqt_object::helpers_composite::{composite_regions, layer_image};
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
@@ -90,17 +90,152 @@ fn move_gesture_profile() {
     assert!(preview.is_some());
     drop(preview);
 
+    // A 2560×1440 screen at 100%, inset from the corner when the document is
+    // large enough (#1101 runs this at 4000²).
+    let inset = |side: u32, span: i32| (side as i32 - span).clamp(0, 4000);
+    let (sx, sy) = (inset(width, 2560), inset(height, 1440));
     let screen = PsdRect {
-        top: 4000,
-        left: 4000,
-        bottom: 4000 + 1440,
-        right: 4000 + 2560,
+        top: sy,
+        left: sx,
+        bottom: sy + 1440,
+        right: sx + 2560,
     };
     let t = Instant::now();
     let preview = view_preview(doc, &paths, 0, screen, false);
     ms("view press at 100% (level 0)", t);
     assert!(preview.is_some());
     drop(preview);
+    let patch = screen.intersect(fit).expect("on screen");
+    let t = Instant::now();
+    let base = super::view_preview::backdrop(doc, &paths, 0, patch, false);
+    ms("  100% backdrop", t);
+    drop(base);
+    let grown = PsdRect {
+        top: (patch.top - 360).max(0),
+        left: (patch.left - 640).max(0),
+        bottom: (patch.bottom + 360).min(height as i32),
+        right: (patch.right + 640).min(width as i32),
+    };
+    let t = Instant::now();
+    let moving = super::preview::moving_layer_pixels(doc, "1", grown, 0, false);
+    ms("  100% moving pixels (quarter-view margin)", t);
+    drop(moving);
+
+    // The press when the view preview declines (a link set, a layer with
+    // effects, an unfaithful reduction): the full-resolution images (#1101).
+    let t = Instant::now();
+    let single = single_layer_move_image(doc, "1", false);
+    ms("fallback single-layer moving image", t);
+    assert!(single.is_some());
+    drop(single);
+    let pair = vec!["1".to_string(), "0".to_string()];
+    let t = Instant::now();
+    let group = rendered_move_group(doc, &pair, false);
+    ms("fallback two-layer moving image", t);
+    drop(group);
+    let t = Instant::now();
+    let base = backdrop_patch(doc, &pair, false);
+    ms("fallback two-layer backdrop", t);
+    drop(base);
+    let t = Instant::now();
+    let above = above_patch(doc, &["0".to_string()], 0, screen, false);
+    ms("above patch at 100% (lower layer)", t);
+    drop(above);
+
+    // The view presses #1101 added: a two-layer group, a styled layer, and a
+    // document a reduction would misdraw (an exact backdrop, then reduced).
+    for (label, level, rect) in [("fit (level 4)", 4, fit), ("100% (level 0)", 0, screen)] {
+        let t = Instant::now();
+        let preview = view_preview(doc, &pair, level, rect, false);
+        ms(&format!("group view press at {label}"), t);
+        assert!(preview.is_some());
+    }
+    let mut styled = doc.clone();
+    let layer = pictura_render::resolve_path_mut(&mut styled, "1").expect("layer");
+    pictura_render::set_layer_style_value(layer, "stroke.on", 1.0);
+    pictura_render::set_layer_style_value(layer, "stroke.size", 20.0);
+    for (label, level, rect) in [("fit (level 4)", 4, fit), ("100% (level 0)", 0, screen)] {
+        let t = Instant::now();
+        let preview = view_preview(&styled, &paths, level, rect, false);
+        ms(&format!("styled layer view press at {label}"), t);
+        assert!(preview.is_some());
+    }
+    for side in [500, 1000, 2000] {
+        let region = PsdRect {
+            top: 1000,
+            left: 1000,
+            bottom: 1000 + side,
+            right: 1000 + side,
+        };
+        let t = Instant::now();
+        let pixels = super::preview::moving_layer_pixels(&styled, "1", region, 0, false);
+        ms(&format!("  styled moving pixels {side}²"), t);
+        assert!(pixels.is_some());
+    }
+    let mut unfaithful = doc.clone();
+    let below = pictura_render::resolve_path_mut(&mut unfaithful, "0").expect("layer");
+    pictura_render::set_layer_style_value(below, "stroke.on", 1.0);
+    for (label, level, rect) in [("fit (level 4)", 4, fit), ("100% (level 0)", 0, screen)] {
+        let t = Instant::now();
+        let preview = view_preview(&unfaithful, &paths, level, rect, false);
+        ms(
+            &format!("canvas-sized styled backdrop view press at {label}"),
+            t,
+        );
+        assert!(preview.is_some());
+    }
+    let small_region = PsdRect {
+        top: 1000,
+        left: 1000,
+        bottom: 1500,
+        right: 1500,
+    };
+    let t = Instant::now();
+    let _ = pictura_render::composite(pictura_render::CompositeRequest::region(
+        &unfaithful,
+        small_region,
+        false,
+    ));
+    ms("  canvas-sized styled layer: one 500² region composite", t);
+    // The common case: a small styled layer elsewhere in the document.
+    let mut small_style = doc.clone();
+    let mut badge = pixel_layer("badge", 400, 400, (20, 200, 20));
+    badge.rect = PsdRect {
+        top: 100,
+        left: 100,
+        bottom: 500,
+        right: 500,
+    };
+    pictura_render::set_layer_style_value(&mut badge, "stroke.on", 1.0);
+    let mut layers: Vec<pictura_core::Layer> = small_style.layers.iter().cloned().collect();
+    layers.insert(1, badge);
+    small_style.layers = LayerStack::from_layers(layers);
+    let moving = vec!["2".to_string()];
+    let mut hidden = small_style.clone();
+    pictura_render::resolve_path_mut(&mut hidden, "2")
+        .expect("layer")
+        .visible = false;
+    let at_level = PsdRect {
+        top: 0,
+        left: 0,
+        bottom: height.div_ceil(16) as i32,
+        right: width.div_ceil(16) as i32,
+    };
+    let t = Instant::now();
+    let _ = pictura_render::composite_region_level(&hidden, at_level, 4, &|chunk| chunk);
+    ms("  exact level-4 composite, no conversion", t);
+    let t = Instant::now();
+    let _ = pictura_render::composite_region(&hidden, fit);
+    ms("  one whole-canvas composite_region", t);
+    for (label, level, rect) in [("fit (level 4)", 4, fit), ("100% (level 0)", 0, screen)] {
+        let t = Instant::now();
+        let preview = view_preview(&small_style, &moving, level, rect, false);
+        ms(
+            &format!("small styled layer elsewhere view press at {label}"),
+            t,
+        );
+        assert!(preview.is_some());
+    }
 
     let doc = view.session.doc.as_mut().expect("document");
     let t = Instant::now();
