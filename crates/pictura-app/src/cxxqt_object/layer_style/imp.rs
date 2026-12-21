@@ -29,6 +29,10 @@ pub(super) fn layer_style_has(view: &PictureView, path: &QString) -> bool {
     with_layer(view, path, pictura_render::has_layer_style).unwrap_or(false)
 }
 
+pub(super) fn layer_style_has_blending(view: &PictureView, path: &QString) -> bool {
+    with_layer(view, path, pictura_render::has_custom_blending_options).unwrap_or(false)
+}
+
 /// A layer's Blend If is customised when its typed view is non-default, or when
 /// a raw `blending_ranges` block is present but could not be parsed into a view
 /// (empty means absent).
@@ -723,46 +727,102 @@ pub(super) fn layer_style_make_preset(
     view: &PictureView,
     path: &QString,
     name: &QString,
+    include_effects: bool,
+    include_blend: bool,
 ) -> Vec<u8> {
-    author_preset(view, path, name).unwrap_or_default()
+    author_preset(view, path, name, include_effects, include_blend).unwrap_or_default()
 }
 
-fn author_preset(view: &PictureView, path: &QString, name: &QString) -> Option<Vec<u8>> {
+fn blend_options_of_layer(layer: &pictura_core::Layer) -> preset_library::StyleBlendOptions {
+    let pct = |v: u8| (f64::from(v) * 100.0 / 255.0).round() as u8;
+    let mut restricted = layer.restricted_channels.clone();
+    restricted.sort_unstable();
+    restricted.dedup();
+    preset_library::StyleBlendOptions {
+        mode: layer.blend,
+        opacity: pct(layer.opacity),
+        fill_opacity: pct(layer.fill),
+        knockout: layer.knockout,
+        blend_clipped: layer.blend_clipping,
+        blend_interior: layer.blend_interior,
+        transparency_shapes: layer.transparency_shapes,
+        layer_mask_hides_effects: layer.layer_mask_hides_effects,
+        vector_mask_hides_effects: layer.vector_mask_hides_effects,
+        blend_if: layer.blend_if.clone().unwrap_or_else(default_blend_if),
+        restricted_channels: restricted,
+    }
+}
+
+fn author_preset(
+    view: &PictureView,
+    path: &QString,
+    name: &QString,
+    include_effects: bool,
+    include_blend: bool,
+) -> Option<Vec<u8>> {
     let doc = style_document(view)?;
+    author_preset_from_doc(doc, path, name, include_effects, include_blend)
+}
+
+pub(super) fn author_preset_from_doc(
+    doc: &Document,
+    path: &QString,
+    name: &QString,
+    include_effects: bool,
+    include_blend: bool,
+) -> Option<Vec<u8>> {
+    if !include_effects && !include_blend {
+        return None;
+    }
     let layer = pictura_render::resolve_path(doc, &path.to_string())?;
-    let block = layer
-        .extra_block(b"lmfx")
-        .or_else(|| layer.extra_block(b"lfx2"))?;
-    let mut style =
-        pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false)
-            .ok()?;
-    let mut opaque = Vec::new();
-    for pattern in pictura_codec::decode_patterns(doc) {
-        let id = &pattern.pattern_id;
-        if !rewrite_pattern_reference(&mut style, id, None) {
-            continue;
-        }
-        let record = pictura_codec::encode_rgba_pattern(
-            id,
-            id,
-            pattern.width,
-            pattern.height,
-            &pattern.rgba,
-        )?;
-        opaque.extend_from_slice(&u32::try_from(record.len()).ok()?.to_be_bytes());
-        opaque.extend_from_slice(&record);
-        opaque.resize(opaque.len().next_multiple_of(4), 0);
+    if layer.background || layer.is_group() {
+        return None;
     }
     let name = name.to_string();
     let name = name.trim();
     if name.is_empty() {
         return None;
     }
+    let mut opaque = Vec::new();
+    let effects = if include_effects {
+        let block = layer
+            .extra_block(b"lmfx")
+            .or_else(|| layer.extra_block(b"lfx2"))?;
+        let mut style =
+            pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false)
+                .ok()?;
+        for pattern in pictura_codec::decode_patterns(doc) {
+            let id = &pattern.pattern_id;
+            if !rewrite_pattern_reference(&mut style, id, None) {
+                continue;
+            }
+            let record = pictura_codec::encode_rgba_pattern(
+                id,
+                id,
+                pattern.width,
+                pattern.height,
+                &pattern.rgba,
+            )?;
+            opaque.extend_from_slice(&u32::try_from(record.len()).ok()?.to_be_bytes());
+            opaque.extend_from_slice(&record);
+            opaque.resize(opaque.len().next_multiple_of(4), 0);
+        }
+        Some(style)
+    } else {
+        None
+    };
+    let blend_options = include_blend.then(|| blend_options_of_layer(layer).to_descriptor());
+    if effects.is_none() && blend_options.is_none() {
+        return None;
+    }
     preset_library::encode_native(&Library {
         kind: Kind::Styles,
         entries: vec![Preset {
             name: name.into(),
-            payload: Payload::Style(style),
+            payload: Payload::Style(preset_library::Style {
+                effects,
+                blend_options,
+            }),
             opaque,
         }],
     })

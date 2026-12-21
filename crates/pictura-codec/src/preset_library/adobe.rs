@@ -1,6 +1,6 @@
 use super::{
     count, error, expect, finish, utf16, Contour, ContourPoint, Diagnostic, Import, Kind, Library,
-    PatternPixels, Payload, Preset, Reader, Shape, MAX_LIBRARY_BYTES,
+    PatternPixels, Payload, Preset, Reader, Shape, Style, MAX_LIBRARY_BYTES,
 };
 use crate::action_descriptor::{
     read_action_descriptor_from, ActionDescriptor, ActionKey, ActionValue,
@@ -350,18 +350,28 @@ pub(super) fn decode_asl(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
         let mut record = Reader::new(reader.take(size)?);
         let result = descriptor(&mut record).and_then(|identity| {
             let style = descriptor(&mut record)?;
-            let effect = item(&style, b"Lefx")
-                .and_then(object)
-                .ok_or_else(|| error(offset, "the style has no supported effects"))?;
-            Ok((named(&identity), effect.clone()))
+            let effects = item(&style, b"Lefx").and_then(object).cloned();
+            let blend_options = item(&style, b"blendOptions").and_then(object).cloned();
+            if effects.is_none() && blend_options.is_none() {
+                return Err(error(offset, "the style has no supported effects"));
+            }
+            Ok((
+                named(&identity),
+                Style {
+                    effects,
+                    blend_options,
+                },
+            ))
         });
         match result {
-            Ok((name, effect)) => {
+            Ok((name, style)) => {
                 let mut opaque = Vec::new();
-                if item(&effect, b"patternFill").is_some()
-                    || item(&effect, b"ebbl").is_some()
-                    || item(&effect, b"FrFX").is_some()
-                {
+                let needs_patterns = style.effects.as_ref().is_some_and(|effect| {
+                    item(effect, b"patternFill").is_some()
+                        || item(effect, b"ebbl").is_some()
+                        || item(effect, b"FrFX").is_some()
+                });
+                if needs_patterns {
                     let total = (out.library.entries.len() + 1).saturating_mul(pattern_bytes.len());
                     if total > MAX_LIBRARY_BYTES {
                         return Err(error(
@@ -373,7 +383,7 @@ pub(super) fn decode_asl(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
                 }
                 out.library.entries.push(Preset {
                     name,
-                    payload: Payload::Style(effect),
+                    payload: Payload::Style(style),
                     opaque,
                 });
             }

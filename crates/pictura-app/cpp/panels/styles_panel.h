@@ -43,7 +43,7 @@ public:
     void refresh();
 
     void applyRow(int row, bool append);
-    bool createStyle(const QString& name);
+    bool createStyle(const QString& name, bool includeEffects = true, bool includeBlending = true);
     void clearStyle();
     void renameCurrent(const QString& name);
     void deleteRow(int row);

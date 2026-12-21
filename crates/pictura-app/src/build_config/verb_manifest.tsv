@@ -853,6 +853,7 @@ free	layer_style_global_altitude	layer_style_global_altitude	api/layers_bridge.h
 free	layer_style_global_angle	layer_style_global_angle	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_gradient	layer_style_gradient	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_has	layer_style_has	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
+free	layer_style_has_blending	layer_style_has_blending	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_instance_count	layer_style_instance_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_make_preset	layer_style_make_preset	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_paste	layer_style_paste	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h

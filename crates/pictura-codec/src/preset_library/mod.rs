@@ -5,6 +5,7 @@ mod asl;
 mod brush;
 pub mod csf;
 mod native;
+mod style;
 mod swatches;
 
 use crate::action_descriptor::ActionDescriptor;
@@ -14,6 +15,7 @@ use crate::{PatternPixels, PsdError};
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use asl::encode_asl;
 pub use native::encode_native;
+pub use style::{Style, StyleBlendOptions};
 pub use swatches::{encode_grouped_ase, encode_swatches, AseLayoutItem};
 
 const MAX_LIBRARY_BYTES: usize = 128 * 1024 * 1024;
@@ -113,7 +115,7 @@ pub enum Payload {
     Shape(Shape),
     Pattern(PatternPixels),
     Gradient(ActionDescriptor),
-    Style(ActionDescriptor),
+    Style(Style),
     Tool(ActionDescriptor),
     Brush(Brush),
 }

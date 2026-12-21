@@ -8,7 +8,7 @@ use crate::layer_effects::{
 use pictura_core::{BitDepth, Channel, ColorMode, PsdRect};
 
 /// A 4x4 red square at `(4, 4)` over a white 12x12 backdrop; path `"1"`.
-fn doc() -> Document {
+pub(super) fn doc() -> Document {
     let layer = |name: &str, rect: PsdRect, rgb: [u8; 3]| {
         let n = (rect.width() * rect.height()) as usize;
         let mut channels: Vec<Channel> = (0..3)
@@ -45,7 +45,7 @@ fn doc() -> Document {
     d
 }
 
-fn square(doc: &mut Document) -> &mut Layer {
+pub(super) fn square(doc: &mut Document) -> &mut Layer {
     resolve_path_mut(doc, "1").unwrap()
 }
 
@@ -56,7 +56,7 @@ fn rgb(doc: &Document, x: usize, y: usize) -> [u8; 3] {
     [out.data[i], out.data[plane + i], out.data[2 * plane + i]]
 }
 
-fn set(layer: &mut Layer, key: &str, value: f64) {
+pub(super) fn set(layer: &mut Layer, key: &str, value: f64) {
     assert!(set_layer_style_value(layer, key, value), "{key} = {value}");
 }
 

@@ -793,7 +793,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] **The Tool Presets panel and `.tpl` libraries (#511)** — captures every tool and its options-bar snapshot, applies through the shared picker, filters by Current Tool Only, sorts by tool, supports the three display modes, and loads/replaces/saves `.tpl` and native `.kpset` libraries. `crates/pictura-app/cpp/panels/tool_presets_panel.cpp`.
 - [x] **The Styles panel and `.asl` presets (#512)** — thumbnails in five display modes, click to apply and `Shift`-click to add effects on the selected layers, drag onto Layers rows or the canvas, create/clear/rename/delete, `.asl` load and save, and an original default style set. `crates/pictura-app/cpp/panels/styles_panel.cpp`.
 - [x] **The Styles picker on the Shape and Pen options bar (#1910)** — the Shape tools and Pen/Freeform Pen in Shape mode pick a Styles preset before drawing, persisted in the tool options, and each new shape layer carries the style in the creation history state. `crates/pictura-app/cpp/panels/style_preset_button.cpp`.
-- [ ] Blending Options in layer style presets (#1911)
+- [x] Blending Options in layer style presets (#1911) — `.asl` and native presets carry `blendOptions`, the shared New Style dialog offers Include Layer Effects and Include Layer Blending Options, applying a preset replaces or keeps Blending Options by replace/append, and Clear Style resets them. `crates/pictura-codec/src/preset_library/style.rs`; `crates/pictura-app/cpp/new_style_dialog.cpp`.
 - [ ] Channel panel spot channels, Split and Merge, and Panel Options (#513)
 - [x] History Options, Clear History and purge, and New Document from state
       (#514)

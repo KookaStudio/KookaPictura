@@ -12,8 +12,11 @@
 #include "image_view.h"
 #include "layer_style_contour.h"
 #include "layer_style_dialog.h"
+#include "new_style_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/percent_field.h"
+#include "panels/styles_panel.h"
+#include "preset_store.h"
 #include "api/layers_bridge.h"
 
 #include <QtGui/QAction>
@@ -28,7 +31,7 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QListWidget>
-#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QToolButton>
@@ -79,6 +82,8 @@ private slots:
     void repeatedEffectsAndOrdering();
     void previewStagesStyleEdits();
     void stylePresetKeepsInstances();
+    void newStyleDialogCheckboxes();
+    void stylePresetAppliesBlendingOptions();
     void bevelSubpages();
 
 private:
@@ -1061,7 +1066,7 @@ void LayerStyleTest::copyEnabledForChannelOnlyStyle()
     pictura::layer_style_commit(*view_, QStringLiteral("Channel"));
     window_->registry()->refresh();
     QVERIFY(copy->isEnabled());
-    QVERIFY(!clear->isEnabled());
+    QVERIFY(clear->isEnabled());
 }
 
 void LayerStyleTest::advancedBlendingFlags()
@@ -1225,12 +1230,14 @@ void LayerStyleTest::stylePresetKeepsInstances()
         preview->setChecked(false);
         add->click();
         QVERIFY(layer_style_set(*view_, path, QStringLiteral("colorOverlay#1.color"), 0x112233));
-        const auto native = layer_style_make_preset(*view_, path, name);
+        const auto native = layer_style_make_preset(*view_, path, name, true, false);
         QVERIFY(!native.empty());
         QTimer::singleShot(0, &dialog, [name] {
-            auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+            auto* prompt = qobject_cast<pictura::NewStyleDialog*>(QApplication::activeModalWidget());
             if (!prompt) return;
-            prompt->setTextValue(name);
+            auto* edit = prompt->findChild<QLineEdit*>(QStringLiteral("newStyleName"));
+            if (!edit) return;
+            edit->setText(name);
             prompt->accept();
         });
         save->click();
@@ -1248,6 +1255,116 @@ void LayerStyleTest::stylePresetKeepsInstances()
     QCOMPARE(layer_style_value(*view_, path, QStringLiteral("colorOverlay#1.color")), 1122867.0);
     QCOMPARE(at(15, 15), QRgb(0x112233));
     choose.reject();
+}
+
+void LayerStyleTest::newStyleDialogCheckboxes()
+{
+    using namespace pictura;
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("colorOverlay.on"), 1.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.mode"), 3.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    const QString name = QStringLiteral("Effects Only Dialog");
+    bool sawDefaults = false;
+    {
+        LayerStyleDialog dialog(view_, path, QString());
+        auto* save = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleNewPreset"));
+        QVERIFY(save);
+        QTimer::singleShot(0, &dialog, [name, &sawDefaults] {
+            auto* prompt = qobject_cast<NewStyleDialog*>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            auto* effects = prompt->findChild<QCheckBox*>(QStringLiteral("newStyleIncludeEffects"));
+            auto* blending = prompt->findChild<QCheckBox*>(QStringLiteral("newStyleIncludeBlending"));
+            auto* edit = prompt->findChild<QLineEdit*>(QStringLiteral("newStyleName"));
+            if (!effects || !blending || !edit) return;
+            sawDefaults = effects->isChecked() && blending->isChecked();
+            edit->setText(name);
+            blending->setChecked(false);
+            prompt->accept();
+        });
+        save->click();
+        dialog.reject();
+    }
+    QVERIFY(sawDefaults);
+    int row = -1;
+    const auto rows = PresetStore::current().rows(PresetType::Styles);
+    for (int i = 0; i < rows.size(); ++i) {
+        if (rows.at(i).name == name) {
+            row = i;
+            break;
+        }
+    }
+    QVERIFY(row >= 0);
+    QVERIFY(layer_style_clear(*view_, {path}) >= 0);
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.mode"), 8.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.opacity"), 60.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    const auto native = rows.at(row).native;
+    QVERIFY(applyStylePreset(*view_, {path}, native, false) > 0);
+    QVERIFY(layer_style_has(*view_, path));
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("colorOverlay.on")), 1.0);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.mode")), 8.0);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.opacity")), 60.0);
+}
+
+void LayerStyleTest::stylePresetAppliesBlendingOptions()
+{
+    using namespace pictura;
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("dropShadow.on"), 1.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.opacity"), 50.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    const QString name = QStringLiteral("Styled Preset");
+    const auto bytes = layer_style_make_preset(*view_, path, name, true, true);
+    QVERIFY(!bytes.empty());
+    PresetRow row;
+    row.name = name;
+    row.native = QByteArray(reinterpret_cast<const char*>(bytes.data()), qsizetype(bytes.size()));
+    QString error;
+    QVERIFY2(PresetStore::current().append(PresetType::Styles, {row}, &error), qPrintable(error));
+
+    QVERIFY(layer_style_clear(*view_, {path}) >= 0);
+    layer_style_commit(*view_, QStringLiteral("Clear Layer Style"));
+    const int before = view_->history_count();
+    {
+        LayerStyleDialog dialog(view_, path, QString());
+        dialog.effectList()->setCurrentRow(dialog.rowKeys().indexOf(QStringLiteral("@styles")));
+        auto* picker = dialog.findChild<QComboBox*>(QStringLiteral("layerStylePreset"));
+        QVERIFY(picker);
+        const int item = picker->findText(name);
+        QVERIFY(item >= 0);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, item)));
+        QTRY_VERIFY(layer_style_value(*view_, path, QStringLiteral("dropShadow.on")) == 1.0);
+        QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.mode")), 3.0);
+        QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.opacity")), 50.0);
+        dialog.accept();
+    }
+    QCOMPARE(view_->history_count(), before + 1);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.opacity")), 50.0);
+
+    QVERIFY(layer_style_clear(*view_, {path}) >= 0);
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("colorOverlay.on"), 1.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.mode"), 8.0));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("blending.opacity"), 80.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    {
+        LayerStyleDialog dialog(view_, path, QString());
+        dialog.effectList()->setCurrentRow(dialog.rowKeys().indexOf(QStringLiteral("@styles")));
+        auto* picker = dialog.findChild<QComboBox*>(QStringLiteral("layerStylePreset"));
+        QVERIFY(picker);
+        const int item = picker->findText(name);
+        QVERIFY(item >= 0);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, item)));
+        QTRY_VERIFY(layer_style_value(*view_, path, QStringLiteral("blending.mode")) == 3.0);
+        dialog.reject();
+    }
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("colorOverlay.on")), 1.0);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.mode")), 8.0);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("blending.opacity")), 80.0);
 }
 
 void LayerStyleTest::bevelSubpages()

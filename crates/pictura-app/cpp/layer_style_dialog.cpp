@@ -3,6 +3,7 @@
 #include "blend_modes.h"
 #include "layer_style_contour.h"
 #include "layer_style_dialog_keys.h"
+#include "new_style_dialog.h"
 #include "api/layers_api.h"
 #include "color_picker_dialog.h"
 #include "image_view.h"
@@ -18,9 +19,7 @@
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
-#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QToolButton>
@@ -293,13 +292,16 @@ QWidget* LayerStyleDialog::buildStylesPage()
 
 void LayerStyleDialog::saveStyle()
 {
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("New Style"), tr("Name"), QLineEdit::Normal,
-                                               QString(), &ok).trimmed();
-    if (!ok || name.isEmpty() || !view_) return;
-    const auto bytes = layer_style_make_preset(*view_, path_, name);
+    if (!view_) return;
+    const bool hasEffects = layer_style_has(*view_, path_);
+    NewStyleDialog dialog(QString(), hasEffects, this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString name = dialog.name().trimmed();
+    const auto bytes = layer_style_make_preset(*view_, path_, name, dialog.includeEffects(),
+                                               dialog.includeBlending());
     if (bytes.empty()) {
-        QMessageBox::warning(this, tr("New Style"), tr("This layer has no supported effects to save."));
+        QMessageBox::warning(this, tr("New Style"),
+                             tr("This layer has no supported effects or Blending Options to save."));
         return;
     }
     PresetRow row;

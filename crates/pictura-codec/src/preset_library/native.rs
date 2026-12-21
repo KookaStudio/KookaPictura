@@ -145,7 +145,7 @@ fn read_payload(kind: Kind, reader: &mut Reader<'_>) -> Result<Payload, Diagnost
             })
         }
         (Kind::Gradients, 5) => Payload::Gradient(read_descriptor(reader)?),
-        (Kind::Styles, 6) => Payload::Style(read_descriptor(reader)?),
+        (Kind::Styles, 6) => Payload::Style(read_style(read_descriptor(reader)?)?),
         (Kind::Tools, 7) => Payload::Tool(read_descriptor(reader)?),
         (Kind::Brushes, 8) => {
             let width = reader.u32()?;
@@ -219,7 +219,7 @@ fn write_payload(kind: Kind, payload: &Payload, out: &mut Vec<u8>) -> Result<(),
             write_blob(out, &pattern.rgba)?;
         }
         (Kind::Gradients, Payload::Gradient(desc)) => write_descriptor(out, 5, desc)?,
-        (Kind::Styles, Payload::Style(desc)) => write_descriptor(out, 6, desc)?,
+        (Kind::Styles, Payload::Style(style)) => write_descriptor(out, 6, &write_style(style))?,
         (Kind::Tools, Payload::Tool(desc)) => write_descriptor(out, 7, desc)?,
         (Kind::Brushes, Payload::Brush(brush)) => {
             check_raster(brush.width, brush.height, 1, brush.coverage.len())?;
@@ -266,6 +266,64 @@ fn check_raster(width: u32, height: u32, channels: usize, length: usize) -> Resu
 fn read_descriptor(reader: &mut Reader<'_>) -> Result<ActionDescriptor, Diagnostic> {
     let bytes = blob(reader)?;
     read_action_descriptor(bytes, false).map_err(|e| error(e.offset, e.message))
+}
+
+/// A native style payload is a `Styl` wrapper with optional `Lefx` and
+/// `blendOptions`; older sets stored the effects descriptor directly.
+fn read_style(desc: ActionDescriptor) -> Result<super::Style, Diagnostic> {
+    use crate::action_descriptor::{ActionKey, ActionValue};
+    let is_wrapper = matches!(&desc.class.id, ActionKey::Code(code) if code == b"Styl");
+    if !is_wrapper {
+        return Ok(super::Style {
+            effects: Some(desc),
+            blend_options: None,
+        });
+    }
+    let mut effects = None;
+    let mut blend_options = None;
+    for (key, value) in desc.items {
+        let key_bytes = super::key_bytes(&key);
+        let ActionValue::Descriptor(value) = value else {
+            continue;
+        };
+        if key_bytes == b"Lefx" {
+            effects = Some(*value);
+        } else if key_bytes == b"blendOptions" {
+            blend_options = Some(*value);
+        }
+    }
+    if effects.is_none() && blend_options.is_none() {
+        return Err(error(0, "native style has no effects or blending options"));
+    }
+    Ok(super::Style {
+        effects,
+        blend_options,
+    })
+}
+
+fn write_style(style: &super::Style) -> ActionDescriptor {
+    use crate::action_descriptor::{ActionClass, ActionKey, ActionValue};
+    let mut items = Vec::new();
+    if let Some(effects) = &style.effects {
+        items.push((
+            ActionKey::Code(*b"Lefx"),
+            ActionValue::Descriptor(Box::new(effects.clone())),
+        ));
+    }
+    if let Some(blend_options) = &style.blend_options {
+        items.push((
+            ActionKey::String(b"blendOptions".to_vec()),
+            ActionValue::Descriptor(Box::new(blend_options.clone())),
+        ));
+    }
+    ActionDescriptor {
+        name: String::new(),
+        class: ActionClass {
+            name: String::new(),
+            id: ActionKey::Code(*b"Styl"),
+        },
+        items,
+    }
 }
 
 fn write_descriptor(out: &mut Vec<u8>, tag: u8, desc: &ActionDescriptor) -> Result<(), Diagnostic> {
