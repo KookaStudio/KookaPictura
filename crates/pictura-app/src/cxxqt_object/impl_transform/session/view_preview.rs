@@ -70,12 +70,26 @@ pub(in crate::cxxqt_object) struct MoveViewPixels {
 /// `level` over `visible`, or `None` when the whole-content preview should run:
 /// a member that is type, a smart object, a group, or adjustment content,
 /// content under [`VIEW_PREVIEW_PIXELS`], or no presented view.
+#[cfg(test)]
 pub(super) fn view_preview(
     doc: &Document,
     paths: &[String],
     level: i32,
     visible: PsdRect,
     gpu_compute: bool,
+) -> Option<ViewPreview> {
+    view_preview_cached(doc, paths, level, visible, gpu_compute, &mut None)
+}
+
+/// [`view_preview`], storing the baked backdrop document (when one was built)
+/// in `baked` so [`above_patch_with_baked`] can reuse it.
+pub(super) fn view_preview_cached(
+    doc: &Document,
+    paths: &[String],
+    level: i32,
+    visible: PsdRect,
+    gpu_compute: bool,
+    baked: &mut Option<Document>,
 ) -> Option<ViewPreview> {
     let content = group_content(doc, paths)?;
     if area(content) <= VIEW_PREVIEW_PIXELS {
@@ -89,7 +103,7 @@ pub(super) fn view_preview(
     let (base, base_origin) = match content.intersect(visible) {
         Some(patch) => {
             let patch = align(patch, scale).intersect(canvas(doc))?;
-            let base = backdrop_pixels(doc, paths, level, patch, gpu_compute)?;
+            let base = backdrop_pixels_cached(doc, paths, level, patch, gpu_compute, baked)?;
             (Some(base), (patch.left, patch.top))
         }
         None => (None, (0, 0)),
@@ -210,6 +224,17 @@ fn backdrop_pixels(
     patch: PsdRect,
     gpu_compute: bool,
 ) -> Option<PixelBuffer> {
+    backdrop_pixels_cached(doc, paths, level, patch, gpu_compute, &mut None)
+}
+
+fn backdrop_pixels_cached(
+    doc: &Document,
+    paths: &[String],
+    level: u32,
+    patch: PsdRect,
+    gpu_compute: bool,
+    baked: &mut Option<Document>,
+) -> Option<PixelBuffer> {
     let mut hidden = doc.clone();
     for path in paths {
         let target = pictura_render::resolve_path_mut(&mut hidden, path)?;
@@ -217,7 +242,7 @@ fn backdrop_pixels(
         // A hidden layer draws nothing; without its planes the reduction skips it.
         target.channels_mut().clear();
     }
-    level_pixels(&hidden, patch, level, gpu_compute)
+    level_pixels_cached(&hidden, patch, level, gpu_compute, baked)
 }
 
 /// `doc` composited over `rect` (on the level grid, clamped to the canvas) at
@@ -234,6 +259,16 @@ fn level_pixels(
     level: u32,
     gpu_compute: bool,
 ) -> Option<PixelBuffer> {
+    level_pixels_cached(doc, rect, level, gpu_compute, &mut None)
+}
+
+fn level_pixels_cached(
+    doc: &Document,
+    rect: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+    baked: &mut Option<Document>,
+) -> Option<PixelBuffer> {
     if level == 0 {
         let (buffer, _) =
             pictura_render::composite(CompositeRequest::region(doc, rect, gpu_compute));
@@ -242,8 +277,11 @@ fn level_pixels(
     if FilterProxy::reduces_faithfully(doc) {
         return reduce_level(doc, rect, level, gpu_compute);
     }
-    if let Some(baked) = baked_unfaithful(doc, gpu_compute) {
-        if let Some(pixels) = reduce_level(&baked, rect, level, gpu_compute) {
+    if baked.is_none() {
+        *baked = baked_unfaithful(doc, gpu_compute);
+    }
+    if let Some(baked) = baked.as_ref() {
+        if let Some(pixels) = reduce_level(baked, rect, level, gpu_compute) {
             return Some(pixels);
         }
     }
@@ -291,9 +329,10 @@ fn baked_unfaithful(doc: &Document, gpu_compute: bool) -> Option<Document> {
         return None;
     }
     let mut baked = doc.clone();
+    let mut scratch = doc.clone();
     for path in paths {
         let layer = pictura_render::resolve_path(doc, &path)?;
-        let replacement = baked_layer(doc, &path, layer, gpu_compute)?;
+        let replacement = baked_layer(doc, &path, layer, &mut scratch, gpu_compute)?;
         *pictura_render::resolve_path_mut(&mut baked, &path)? = replacement;
     }
     FilterProxy::reduces_faithfully(&baked).then_some(baked)
@@ -349,7 +388,13 @@ fn layer_needs_bake(layer: &Layer) -> bool {
 /// The plain pixel layer that replaces `layer` in the baked document: its
 /// appearance rendered over `reach` at full resolution, keeping the blending
 /// attributes that read the backdrop.
-fn baked_layer(doc: &Document, path: &str, layer: &Layer, gpu_compute: bool) -> Option<Layer> {
+fn baked_layer(
+    doc: &Document,
+    path: &str,
+    layer: &Layer,
+    scratch: &mut Document,
+    gpu_compute: bool,
+) -> Option<Layer> {
     let reach = unfaithful_reach(doc, path, layer);
     let channels = match reach {
         Some(reach) => {
@@ -364,10 +409,9 @@ fn baked_layer(doc: &Document, path: &str, layer: &Layer, gpu_compute: bool) -> 
             rendered.knockout = Knockout::None;
             rendered.clipping = false;
             rendered.restricted_channels.clear();
-            let mut scratch = doc.clone();
             scratch.layers = LayerStack::from_layers(vec![rendered]);
             let (buffer, _) =
-                pictura_render::composite(CompositeRequest::region(&scratch, reach, gpu_compute));
+                pictura_render::composite(CompositeRequest::region(scratch, reach, gpu_compute));
             if buffer.width != reach.width().max(0) as u32
                 || buffer.height != reach.height().max(0) as u32
             {
@@ -463,6 +507,19 @@ pub(super) fn above_patch(
     visible: PsdRect,
     gpu_compute: bool,
 ) -> Option<(QImage, (i32, i32))> {
+    above_patch_with_baked(doc, None, paths, level, visible, gpu_compute)
+}
+
+/// [`above_patch`], reusing the backdrop's baked document when `baked` is
+/// present so its unfaithful layers are not rendered again.
+pub(super) fn above_patch_with_baked(
+    doc: &Document,
+    baked: Option<&Document>,
+    paths: &[String],
+    level: u32,
+    visible: PsdRect,
+    gpu_compute: bool,
+) -> Option<(QImage, (i32, i32))> {
     let rows = pictura_render::flatten_rows(doc);
     let topmost = paths
         .iter()
@@ -474,7 +531,7 @@ pub(super) fn above_patch(
     // Hiding every layer at or below the topmost moving member leaves exactly
     // the layers above the group, through their own groups and clipping runs.
     // A hidden layer draws nothing; without its planes a reduction skips it.
-    let mut above = doc.clone();
+    let mut above = baked.unwrap_or(doc).clone();
     for (path, _) in &rows[topmost..] {
         if let Some(layer) = pictura_render::resolve_path_mut(&mut above, path) {
             layer.visible = false;

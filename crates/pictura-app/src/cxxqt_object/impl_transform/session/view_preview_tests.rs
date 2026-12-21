@@ -331,6 +331,36 @@ fn a_small_styled_layer_elsewhere_reduces_from_a_baked_raster() {
     assert_eq!(base.data.as_slice(), want.data.as_slice());
 }
 
+// [mvp_unfaithful_backdrop]
+#[test]
+fn the_baked_backdrop_is_reused_for_the_above_patch() {
+    let mut doc = document();
+    let mut styled = pixel_layer("styled", 2, 2, UNDER);
+    styled.rect = rect(100, 100, 102, 102);
+    pictura_codec::edit_layer(styled.as_mut(), |parts| {
+        parts.extra_blocks.push(pictura_core::LayerBlock {
+            key: *b"lfx2",
+            data: vec![0u8; 4].into(),
+        })
+    });
+    let mut layers: Vec<Layer> = doc.layers.iter().cloned().collect();
+    layers.push(styled);
+    doc.layers = LayerStack::from_layers(layers);
+    assert!(!FilterProxy::reduces_faithfully(&doc));
+
+    let moving = vec!["1".to_string()];
+    let visible = rect(0, 0, 800, 600);
+    let mut baked = None;
+    let _preview =
+        view_preview_cached(&doc, &moving, 2, visible, false, &mut baked).expect("view preview");
+    assert!(baked.is_some(), "the styled layer above was baked");
+    let shared = above_patch_with_baked(&doc, baked.as_ref(), &moving, 2, visible, false)
+        .expect("shared above patch");
+    let fresh = above_patch(&doc, &moving, 2, visible, false).expect("fresh above patch");
+    assert_eq!(shared.1, fresh.1);
+    assert_eq!(shared.0, fresh.0);
+}
+
 // [mvp_unfaithful_fallback]
 #[test]
 fn an_unbounded_unfaithful_layer_keeps_the_exact_backdrop() {

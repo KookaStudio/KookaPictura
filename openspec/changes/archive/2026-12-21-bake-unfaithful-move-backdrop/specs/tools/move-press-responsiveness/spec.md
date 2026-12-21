@@ -20,10 +20,11 @@ faithfully, the view preview SHALL still be built by rendering each visible
 unfaithful leaf layer once at full resolution over its own reach and reducing a
 copy of the document with that plain raster in its place. The result is
 approximate where an effect or blend reads the layers below and at antialiased
-edges. A visible group that itself carries effects, or any unfaithful layer that
-cannot be bounded, SHALL fall back to compositing the patch at full resolution
-and reducing it as the display pyramid reduces the composite, so the fallback
-equals the pyramid's pixels for that patch.
+edges. A visible group that itself carries effects SHALL fall back to compositing
+the patch at full resolution and reducing it as the display pyramid reduces the
+composite, so the fallback equals the pyramid's pixels for that patch. An
+unfaithful leaf layer with no bounded reach paints nothing and SHALL be replaced
+by an empty layer.
 
 #### Scenario: A styled layer elsewhere reduces from a baked raster [mvp_unfaithful_backdrop]
 
