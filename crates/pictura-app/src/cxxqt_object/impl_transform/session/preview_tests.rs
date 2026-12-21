@@ -194,6 +194,32 @@ fn a_small_or_styled_layer_previews_at_full_size() {
     assert_eq!((styled.image.width(), styled.image.height()), (60, 40));
 }
 
+// [mvp_effects_view]
+#[test]
+fn a_styled_layer_move_image_includes_its_effect_pad() {
+    let mut layer = large_layer();
+    for (key, value) in [
+        ("stroke.on", 1.0),
+        ("stroke.size", 6.0),
+        ("stroke.color", f64::from(0x00ff00)),
+    ] {
+        assert!(pictura_render::set_layer_style_value(
+            &mut layer, key, value
+        ));
+    }
+    let doc = large_layer_document(layer);
+    let (image, x, y, offset) =
+        super::preview::single_layer_move_image(&doc, "1", false).expect("styled move image");
+    assert_eq!((x, y), (0, 0));
+    assert_eq!(offset, (-3, -5));
+    let stroke = image.pixel_color(1, 10);
+    assert!(
+        stroke.green() > 200 && stroke.red() < 50,
+        "the outside stroke is in the moving image, got {:?}",
+        (stroke.red(), stroke.green(), stroke.blue(), stroke.alpha())
+    );
+}
+
 // [tpm_bytes]
 #[test]
 fn preview_bytes_follow_the_level() {

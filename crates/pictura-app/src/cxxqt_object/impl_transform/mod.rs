@@ -278,9 +278,15 @@ pub(super) fn move_content_rect(doc: &Document, paths: &[String]) -> Option<(Psd
     } else {
         pictura_render::content_rect(doc, path)
     };
-    let rect = content
+    let mut rect = content
         .and_then(|content| content.intersect(layer.rect))
         .unwrap_or(layer.rect);
+    if !layer.is_type() && layer_has_effects(layer) {
+        let pad = pictura_render::layer_effects_pad(layer);
+        if let Some(clipped) = rect.grow(pad).clip_to(doc.width, doc.height) {
+            rect = clipped;
+        }
+    }
     Some((
         rect,
         (rect.left - layer.rect.left, rect.top - layer.rect.top),
