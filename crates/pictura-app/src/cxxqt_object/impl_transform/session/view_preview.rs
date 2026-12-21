@@ -7,8 +7,10 @@ use super::super::super::helpers::layer_has_effects;
 use super::super::super::helpers_composite::{buffer_to_image, current_buffer, into_rgba_frame};
 use super::preview::{moving_group_pixels, moving_layer_pixels};
 use cxx_qt_lib::QImage;
-use pictura_core::{Document, PixelBuffer, PsdRect};
-use pictura_render::{FilterProxy, PyramidLevel};
+use pictura_core::{
+    BlendMode, Channel, Document, Knockout, Layer, LayerStack, PixelBuffer, Plane, PsdRect,
+};
+use pictura_render::{CompositeRequest, ContentRoute, FilterProxy, PyramidLevel};
 
 /// Content above this many pixels is previewed from the view. Below it the
 /// whole-content patch stays cheap and keeps full resolution.
@@ -221,8 +223,11 @@ fn backdrop_pixels(
 /// `doc` composited over `rect` (on the level grid, clamped to the canvas) at
 /// `level`, as straight sRGB. Level 0 composites the rect exactly. A deeper
 /// level composites a reduced copy when it draws faithfully, and otherwise
-/// composites the rect at full resolution and halves it as the display pyramid
-/// does (#1101), which is exact for any content and costs the rect.
+/// bakes each unfaithful layer to a raster over its own reach and reduces that
+/// copy (#1933). The baked reduction is approximate where an effect or blend
+/// reads the layers below and at antialiased edges; when a layer cannot be
+/// baked, the rect is composited at full resolution and halved as the display
+/// pyramid does (#1101), which is exact for any content and costs the rect.
 fn level_pixels(
     doc: &Document,
     rect: PsdRect,
@@ -230,19 +235,37 @@ fn level_pixels(
     gpu_compute: bool,
 ) -> Option<PixelBuffer> {
     if level == 0 {
-        let (buffer, _) = pictura_render::composite(pictura_render::CompositeRequest::region(
-            doc,
-            rect,
-            gpu_compute,
-        ));
+        let (buffer, _) =
+            pictura_render::composite(CompositeRequest::region(doc, rect, gpu_compute));
         return Some(pictura_codec::display_to_srgb(doc, &buffer).into_owned());
     }
-    let scale = 1i32 << level;
     if FilterProxy::reduces_faithfully(doc) {
-        let reduced = FilterProxy::new(doc, None, rect, 1.0 / f64::from(scale))?.into_document();
-        let buffer = current_buffer(&reduced, gpu_compute);
-        return Some(pictura_codec::display_to_srgb(&reduced, &buffer).into_owned());
+        return reduce_level(doc, rect, level, gpu_compute);
     }
+    if let Some(baked) = baked_unfaithful(doc, gpu_compute) {
+        if let Some(pixels) = reduce_level(&baked, rect, level, gpu_compute) {
+            return Some(pixels);
+        }
+    }
+    exact_level_pixels(doc, rect, level)
+}
+
+/// The faithful reduced copy of `doc` over `rect` at `level`.
+fn reduce_level(
+    doc: &Document,
+    rect: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
+    let scale = 1i32 << level;
+    let reduced = FilterProxy::new(doc, None, rect, 1.0 / f64::from(scale))?.into_document();
+    let buffer = current_buffer(&reduced, gpu_compute);
+    Some(pictura_codec::display_to_srgb(&reduced, &buffer).into_owned())
+}
+
+/// The exact display-pyramid composite of `doc` over `rect` at `level`.
+fn exact_level_pixels(doc: &Document, rect: PsdRect, level: u32) -> Option<PixelBuffer> {
+    let scale = 1i32 << level;
     let at_level = PsdRect {
         top: rect.top.div_euclid(scale),
         left: rect.left.div_euclid(scale),
@@ -253,6 +276,158 @@ fn level_pixels(
         into_rgba_frame(pictura_codec::display_to_srgb(doc, &chunk).into_owned())
     });
     Some(straight_planar(&frame))
+}
+
+/// A copy of `doc` with each visible unfaithful leaf layer replaced by its
+/// full-resolution raster over its own reach, or `None` when nothing needs
+/// baking or a visible unfaithful group cannot be baked.
+// ponytail: approximate where an effect or blend reads the layers below,
+// because each unfaithful layer renders alone over transparency, and at
+// antialiased edges because the reduced copy averages straight channels; the
+// display tiles rebuild the exact pyramid.
+fn baked_unfaithful(doc: &Document, gpu_compute: bool) -> Option<Document> {
+    let mut paths = Vec::new();
+    if !collect_unfaithful(doc.layers.as_slice(), "", &mut paths) || paths.is_empty() {
+        return None;
+    }
+    let mut baked = doc.clone();
+    for path in paths {
+        let layer = pictura_render::resolve_path(doc, &path)?;
+        let replacement = baked_layer(doc, &path, layer, gpu_compute)?;
+        *pictura_render::resolve_path_mut(&mut baked, &path)? = replacement;
+    }
+    FilterProxy::reduces_faithfully(&baked).then_some(baked)
+}
+
+/// The panel paths of the visible leaf layers a reduced copy would misdraw.
+/// `false` when a visible group itself carries effects, which this does not
+/// bake.
+fn collect_unfaithful(layers: &[Layer], prefix: &str, out: &mut Vec<String>) -> bool {
+    for (index, layer) in layers.iter().enumerate() {
+        if !layer.visible {
+            continue;
+        }
+        let path = if prefix.is_empty() {
+            index.to_string()
+        } else {
+            format!("{prefix}/{index}")
+        };
+        if layer.is_group() {
+            if pictura_render::has_layer_style(layer) {
+                return false;
+            }
+            if !collect_unfaithful(layer.children().as_slice(), &path, out) {
+                return false;
+            }
+        } else if layer_needs_bake(layer) {
+            out.push(path);
+        }
+    }
+    true
+}
+
+/// Whether a visible leaf layer is one `FilterProxy::reduces_faithfully`
+/// rejects.
+fn layer_needs_bake(layer: &Layer) -> bool {
+    if pictura_render::has_layer_style(layer) {
+        return true;
+    }
+    match pictura_render::content_route(layer) {
+        ContentRoute::PassThroughGroup
+        | ContentRoute::IsolatedGroup
+        | ContentRoute::Adjustment(_)
+        | ContentRoute::UndecodedAdjustment
+        | ContentRoute::Pixels => false,
+        ContentRoute::Fill(_) => pictura_render::is_fill_content_layer(layer),
+        ContentRoute::SmartFiltered
+        | ContentRoute::SmartSource
+        | ContentRoute::TypeSource
+        | ContentRoute::UndecodedVectorFill => true,
+    }
+}
+
+/// The plain pixel layer that replaces `layer` in the baked document: its
+/// appearance rendered over `reach` at full resolution, keeping the blending
+/// attributes that read the backdrop.
+fn baked_layer(doc: &Document, path: &str, layer: &Layer, gpu_compute: bool) -> Option<Layer> {
+    let reach = unfaithful_reach(doc, path, layer);
+    let channels = match reach {
+        Some(reach) => {
+            let mut rendered = layer.clone();
+            rendered.visible = true;
+            rendered.opacity = 255;
+            rendered.fill = 255;
+            rendered.blend = BlendMode::Normal;
+            rendered.blend_key = None;
+            rendered.blend_if = None;
+            rendered.blending_ranges = Plane::default();
+            rendered.knockout = Knockout::None;
+            rendered.clipping = false;
+            rendered.restricted_channels.clear();
+            let mut scratch = doc.clone();
+            scratch.layers = LayerStack::from_layers(vec![rendered]);
+            let (buffer, _) =
+                pictura_render::composite(CompositeRequest::region(&scratch, reach, gpu_compute));
+            if buffer.width != reach.width().max(0) as u32
+                || buffer.height != reach.height().max(0) as u32
+            {
+                return None;
+            }
+            channels_from_buffer(&buffer)
+        }
+        None => Vec::new(),
+    };
+    let mut baked = Layer::default();
+    baked.name = layer.name.clone();
+    baked.rect = reach.unwrap_or(EMPTY);
+    baked.blend = layer.blend;
+    baked.opacity = layer.opacity;
+    baked.fill = layer.fill;
+    baked.lock = layer.lock;
+    baked.color = layer.color;
+    baked.clipping = layer.clipping;
+    baked.visible = true;
+    baked.background = layer.background;
+    baked.blending_ranges = layer.blending_ranges.clone();
+    baked.knockout = layer.knockout;
+    baked.blend_clipping = layer.blend_clipping;
+    baked.blend_interior = layer.blend_interior;
+    baked.transparency_shapes = layer.transparency_shapes;
+    baked.restricted_channels = layer.restricted_channels.clone();
+    baked.blend_if = layer.blend_if.clone();
+    baked.set_channels(channels);
+    Some(baked)
+}
+
+/// The document rect `layer` can paint inside the canvas. A type layer with a
+/// raster uses its ink plus effect pad; every other layer uses its paint
+/// bounds.
+fn unfaithful_reach(doc: &Document, path: &str, layer: &Layer) -> Option<PsdRect> {
+    let reach = if layer.is_type() && layer.channels().iter().any(|channel| channel.id == -1) {
+        pictura_render::damage::type_ink_influence(doc, path)
+    } else {
+        pictura_render::layer_paint_bounds(doc, path)
+    }?;
+    reach.clip_to(doc.width, doc.height)
+}
+
+/// A rendered straight RGBA buffer as the four layer channels of a pixel
+/// layer.
+fn channels_from_buffer(buffer: &PixelBuffer) -> Vec<Channel> {
+    let plane = buffer.width as usize * buffer.height as usize;
+    if plane == 0 || buffer.channels < 4 {
+        return Vec::new();
+    }
+    [0i16, 1, 2, -1]
+        .into_iter()
+        .enumerate()
+        .map(|(index, id)| Channel {
+            id,
+            data: buffer.data[index * plane..(index + 1) * plane]
+                .to_vec()
+                .into(),
+        })
+        .collect()
 }
 
 /// A premultiplied interleaved RGBA pyramid region as a straight planar RGBA
