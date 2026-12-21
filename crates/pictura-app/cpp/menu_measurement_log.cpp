@@ -17,6 +17,11 @@ void MenuRegistrar::wireMeasurementLog()
     if (!edition_is_extended()) {
         return;
     }
+    if (panels_) {
+        panels_->setPanelMenuHook(QStringLiteral("measurementLogPanel"), [this](QMenu* menu) {
+            populateMeasurementLogPanelMenu(menu);
+        });
+    }
     commands_->setHandler(command_ids::ImageAnalysisRecordMeasurements, [this] {
         auto* panel = panels_ ? panels_->measurementLogPanel() : nullptr;
         auto* view = activeView();
@@ -58,11 +63,6 @@ void MenuRegistrar::buildMeasurementLogMenu()
     measurementDataPointsMenu_ = menu;
     menu->setObjectName(QStringLiteral("measurementDataPointsMenu"));
     connect(menu, &QMenu::aboutToShow, this, &MenuRegistrar::reloadMeasurementDataPointPresets);
-    if (auto* panel = panels_ ? panels_->measurementLogPanel() : nullptr) {
-        panels_->setPanelMenuHook(panel->objectName(), [this](QMenu* panelMenu) {
-            populateMeasurementLogPanelMenu(panelMenu);
-        });
-    }
 }
 
 void MenuRegistrar::reloadMeasurementDataPointPresets()

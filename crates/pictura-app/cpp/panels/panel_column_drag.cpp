@@ -285,12 +285,19 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
     }
     // M43: the workspace-edge new-column band is resolved before the local
     // column grammar, so a drop at an outer edge always means a new column on
-    // that side. Compact strips are exempt (they sit on the edge), so the
-    // iconic pass runs first.
-    if (railMode_) {
+    // that side. The rail under the pointer gets first claim on its icons,
+    // including when the drag started in another dock.
+    const PanelColumn* rail = railMode_ ? this : nullptr;
+    if (auto* host = owningHost()) {
+        const PanelColumn* column = host->columnAtGlobal(globalPos);
+        if (column && column->railMode()) {
+            rail = column;
+        }
+    }
+    if (rail) {
         DropTarget iconic;
-        if (resolveIconicDrop(globalPos, dragIsPanel_, iconic)) {
-            iconic.owner = const_cast<PanelColumn*>(this);
+        if (rail->resolveIconicDrop(globalPos, dragIsPanel_, iconic)) {
+            iconic.owner = const_cast<PanelColumn*>(rail);
             return iconic;
         }
     }

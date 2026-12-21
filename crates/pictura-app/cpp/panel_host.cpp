@@ -353,11 +353,11 @@ void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
         return;
     }
     const int k = centerSplitter_->indexOf(column);
-    if (k < 0) {
+    const int areaIndex = centerSplitter_->indexOf(documentPane());
+    if (k < 0 || areaIndex < 0) {
         return;
     }
     // Splitter handles are indexed in logical order even when their visual order reverses.
-    const int areaIndex = centerSplitter_->indexOf(documents_->documentArea());
     const int handleIndex = k < areaIndex ? k : k - 1;
     if (handleIndex < 0 || handleIndex + 1 >= centerSplitter_->count()) {
         return;
@@ -372,7 +372,6 @@ void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
     auto* left = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex));
     auto* right = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex + 1));
     if (left && right) {
-        const int areaIndex = centerSplitter_->indexOf(documentPane());
         PanelColumn* anchor = handleIndex < areaIndex ? right : left;
         resizeAnchorColumn_ = anchor;
         resizeAnchorWidth_ = anchor->width();

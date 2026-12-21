@@ -385,6 +385,7 @@ void MeasurementLogTest::footerDocking()
     QCOMPARE(fixture.table->model()->rowCount(), 1);
 
     right->setRailMode(true);
+    QTRY_COMPARE(right->width(), right->minimumWidth());
     const QPoint railItem = right->stripEntryPointForTest(QStringLiteral("colorPanel"), 0);
     QVERIFY(!railItem.isNull());
     QVERIFY(footer->beginTabDragForTest(name));

@@ -270,6 +270,10 @@ PanelSide PanelColumn::side() const
         // last held while docked rather than flipping its flyout to the right.
         return lastSide_;
     }
+    if (auto* host = owningHost(); host && splitter == host->centerSplitter()) {
+        lastSide_ = host->sideOf(this);
+        return lastSide_;
+    }
     const int self = splitter->indexOf(const_cast<PanelColumn*>(this));
     for (int i = 0; i < splitter->count(); ++i) {
         QWidget* pane = splitter->widget(i);
