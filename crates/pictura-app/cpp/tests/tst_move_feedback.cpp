@@ -67,6 +67,7 @@ private slots:
     void switchingToMoveBuildsNoPreview();
     void largeLayerPreviewsFromTheView();
     void largeShapePreviewsFromTheView();
+    void largeLinkSetPreviewsFromTheView();
     void maskedLayerPreviewsMasked();
     void moveThenFillOutsideTheLayer();
     void movedLayerStaysUnderTheLayersAbove();
@@ -436,6 +437,44 @@ void MoveFeedbackTest::largeLayerPreviewsFromTheView()
         pictura::transform_api::layerRect(*f.view, QStringLiteral("1"));
     QVERIFY(moved.valid);
     QCOMPARE(QPoint(moved.left, moved.top), QPoint(40, 16));
+}
+
+// [mvp_group_view] a link set too large to bake whole previews from the view
+void MoveFeedbackTest::largeLinkSetPreviewsFromTheView()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage big(2400, 2000, QImage::Format_RGB32);
+    big.fill(Qt::white);
+    Fixture f(frame, big, QStringLiteral("pictura_move_view_link"));
+    QVERIFY2(f.ok(), "large move fixture");
+    showFrame();
+    f.canvas->setSmartGuidesEnabled(false);
+    QCOMPARE(f.view->duplicate_layer(0), 1);
+    QCOMPARE(f.view->duplicate_layer(1), 2);
+    QCOMPARE(f.view->link_layers({QStringLiteral("1"), QStringLiteral("2")}, true), 2);
+    f.view->set_active_layer(QStringLiteral("1"));
+    frame.setActiveTool(pictura::ToolId::Move);
+
+    f.canvas->setZoom(0.125, QPointF(f.canvas->width() / 2.0, f.canvas->height() / 2.0));
+    f.canvas->repaint();
+    f.canvas->mousePressed(QPointF(1200, 1000), Qt::LeftButton, int(Qt::NoModifier));
+    QVERIFY(f.canvas->movePreviewActive());
+    QCOMPARE(pictura::move_preview_scale(*f.view), 8);
+    const QImage layer = f.view->move_preview_layer();
+    QVERIFY2(!layer.isNull() && layer.width() <= 2400 / 8 && layer.height() <= 2000 / 8,
+             "the set's moving image is at the presented level");
+    QCOMPARE(f.view->move_preview_opacity(), 255);
+    QCOMPARE(f.canvas->moveOutlineForTest(), QRectF(0, 0, 2400, 2000));
+
+    f.canvas->mouseMoved(QPointF(1240, 1016));
+    f.canvas->mouseReleased(QPointF(1240, 1016));
+    QVERIFY(!f.canvas->movePreviewActive());
+    for (const QString& path : {QStringLiteral("1"), QStringLiteral("2")}) {
+        const pictura::transform_api::LayerRect moved =
+            pictura::transform_api::layerRect(*f.view, path);
+        QVERIFY(moved.valid);
+        QCOMPARE(QPoint(moved.left, moved.top), QPoint(40, 16));
+    }
 }
 
 // [mvp_shape_view] a shape too large to bake whole previews from the view

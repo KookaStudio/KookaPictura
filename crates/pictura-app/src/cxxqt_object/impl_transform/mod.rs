@@ -26,7 +26,7 @@ use super::helpers::*;
 use super::helpers_composite::*;
 use super::state::PictureViewRust;
 use crate::layer_target::LayerTarget;
-use cxx_qt_lib::{QImage, QRect};
+use cxx_qt_lib::QImage;
 use pictura_core::{layer_move_locked, Document, LayerStack, PsdRect};
 use pictura_render::patch_buffer_region;
 
@@ -184,11 +184,10 @@ pub(super) fn move_group_union(doc: &Document, paths: &[String]) -> Option<(i32,
 ///
 /// ponytail: a member whose blend mode reads the layers below previews as if
 /// over transparency (the base is excluded from this render, as the existing
-/// clipping-group preview does); the commit recomposites correctly. The scratch
-/// document is a full clone per press, so a large document pays a whole-document
-/// copy at each drag start; scope it to the layers `current_buffer` reads if a
-/// profile shows it. A group dragged entirely off the canvas has an empty
-/// clamped crop, so the preview refuses and only the keyboard nudge recovers it.
+/// clipping-group preview does); the commit recomposites correctly. Only the
+/// clamped union is composited (#1101). A group dragged entirely off the canvas
+/// has an empty clamped crop, so the preview refuses and only the keyboard
+/// nudge recovers it.
 pub(super) fn rendered_move_group(
     doc: &Document,
     paths: &[String],
@@ -206,9 +205,19 @@ pub(super) fn rendered_move_group(
     }
     let mut scratch = doc.clone();
     scratch.layers = LayerStack::from_layers(layers);
-    let rendered = current_buffer(&scratch, gpu_compute);
+    let union = PsdRect {
+        top: y0,
+        left: x0,
+        bottom: y1,
+        right: x1,
+    };
+    let (rendered, _) = pictura_render::composite(pictura_render::CompositeRequest::region(
+        &scratch,
+        union,
+        gpu_compute,
+    ));
     let image = buffer_to_image(&pictura_codec::buffer_to_srgb(&scratch, &rendered));
-    Some((image.copy(&QRect::new(x0, y0, x1 - x0, y1 - y0)), x0, y0))
+    Some((image, x0, y0))
 }
 
 /// The paths of `path`'s link set in panel order (topmost-first), or just

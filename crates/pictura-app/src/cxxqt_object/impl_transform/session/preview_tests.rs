@@ -223,3 +223,42 @@ fn preview_bytes_follow_the_level() {
     );
     set_transform_preview_pixels_for_test(-1);
 }
+
+// [mvp_small_group]
+#[test]
+fn a_small_move_group_renders_only_its_union() {
+    use pictura_core::LayerStack;
+    let mut doc = Document::new(3000, 2000, ColorMode::Rgb, BitDepth::Eight);
+    let mut red = crate::cxxqt_object::tests::pixel_layer("red", 40, 30, (255, 0, 0));
+    red.rect = PsdRect {
+        top: 100,
+        left: 100,
+        bottom: 130,
+        right: 140,
+    };
+    let mut blue = crate::cxxqt_object::tests::pixel_layer("blue", 40, 30, (0, 0, 255));
+    blue.rect = PsdRect {
+        top: 150,
+        left: 2980,
+        bottom: 180,
+        right: 3020,
+    };
+    doc.layers = LayerStack::from_layers(vec![
+        crate::cxxqt_object::tests::pixel_layer("under", 3000, 2000, (30, 60, 90)),
+        red,
+        blue,
+    ]);
+    let group = vec!["2".to_string(), "1".to_string()];
+    let (image, x, y) =
+        super::super::rendered_move_group(&doc, &group, false).expect("group image");
+    // The union reaches past the right edge; the image stops at the canvas.
+    assert_eq!((x, y), (100, 100));
+    assert_eq!((image.width(), image.height()), (2900, 80));
+    let colour = |px: i32, py: i32| {
+        let c = image.pixel_color(px - x, py - y);
+        (c.red(), c.green(), c.blue(), c.alpha())
+    };
+    assert_eq!(colour(110, 110), (255, 0, 0, 255));
+    assert_eq!(colour(2990, 160), (0, 0, 255, 255));
+    assert_eq!(colour(1000, 110).3, 0, "between the members is transparent");
+}

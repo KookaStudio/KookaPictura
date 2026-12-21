@@ -17,19 +17,24 @@ re-applies, SHALL NOT build the Move drag preview. The first press SHALL build i
 
 ### Requirement: A large layer previews from the view
 
-When the Move tool presses on one plain pixel layer (no shape, type, smart
-object, effects, group, or adjustment), or on one shape layer whose appearance
-is its solid fill, vector mask, and layer effects, and whose content is larger
+When the Move tool presses on a move group (one layer, several selected layers,
+or a link set) whose every member is a pixel layer or a shape layer, none being
+type, a smart object, a group, or adjustment content, whose content is larger
 than 4 MP, and the canvas presents a pyramid level, the press SHALL build the
-preview at that level from what the canvas shows. The backdrop SHALL cover only
-the layer's content clipped to the presented rect, with the layer hidden, and the
-moving image SHALL cover only the layer within a quarter of the presented rect
-beyond each edge. A shape layer's content SHALL be its reach (its outline box,
-its effect reach, and its clipped run), and its moving image SHALL be a reduced
-composite of the shape layer alone. Its layer-effect sizes MUST be scaled by the
-preview level so a stroke keeps its document width. At level 0 the backdrop MUST
-equal the document composited with the layer hidden. The marching ants SHALL box
-the layer's whole content.
+preview at that level from what the canvas shows. A member MAY carry a layer
+mask, a vector mask, or layer effects. The content SHALL be the union of the
+members' reach: a shape's or a styled layer's reach (its outline or pixel box
+with its effect reach and its clipped run), else its pixel content. The backdrop
+SHALL cover only the content clipped to the presented rect, with every member
+hidden, and the moving image SHALL cover only the content within a quarter of
+the presented rect beyond each edge. One member's moving image SHALL be the
+layer alone, with the preview applying its opacity; several members' moving
+image SHALL be the members composited together over transparency, each with its
+own opacity and blend, at opacity 255. A shape's or styled layer's moving image
+SHALL be a reduced composite of it alone, and its layer-effect sizes MUST be
+scaled by the preview level so a stroke keeps its document width. At level 0 the
+backdrop MUST equal the document composited with the members hidden. The
+marching ants SHALL box the whole content.
 
 #### Scenario: The preview follows the view, not the document [mvp_view_preview]
 
@@ -55,19 +60,34 @@ the layer's whole content.
 - **THEN** the moving image is built at level 2 and its stroke is about a quarter
   of its document width
 
+#### Scenario: A move group previews from the view [mvp_group_view]
+
+- **WHEN** two large half-opaque layers over a background are pressed together
+  while the canvas presents level 2 over part of the document, and the Move tool
+  drags a two-layer link set at 1/8 zoom in the app
+- **THEN** the backdrop is the background with both hidden, the moving image is
+  both layers composited together at that level with their opacity baked in and
+  a preview opacity of 255, the content is their union, and the drag commits the
+  offset to both
+
+#### Scenario: A styled layer previews from the view [mvp_effects_view]
+
+- **WHEN** a large pixel layer with a layer-effect stroke over a background is
+  pressed while the canvas presents level 2
+- **THEN** a view preview is built at level 2, its content is the layer's effect
+  reach, the backdrop hides the layer, and the stroke is scaled to the level
+
 ### Requirement: Other moves keep the full-resolution preview
 
-The press SHALL keep the full-resolution preview for several layers, a layer that
-is not plain pixels or a supported shape layer, content of at most 4 MP, a canvas
-presenting no level or an empty rect, and, above level 0, a document whose
-visible layers a reduced copy would not draw faithfully. The moving layer is
-hidden for that check, so a hidden layer never disqualifies the reduction.
+The press SHALL keep the full-resolution preview for a move group with a type,
+smart-object, group, or adjustment member, content of at most 4 MP, and a canvas
+presenting no level or an empty rect.
 
 #### Scenario: Exceptions keep the exact preview [mvp_exact_fallback]
 
-- **WHEN** a view preview is asked for with no presented level, an empty rect, two
-  layers, a 1 MP layer, or a styled layer elsewhere in the document above level 0
-- **THEN** none is built, and the styled document still builds one at level 0
+- **WHEN** a view preview is asked for with no presented level, an empty rect, a
+  1 MP layer, or a group that holds a type layer
+- **THEN** none is built
 
 ### Requirement: Only a scale-free document reduces faithfully
 
@@ -87,10 +107,11 @@ sizes SHALL be scaled by the preview level.
 
 ### Requirement: A drag past the margin rebuilds the moving image
 
-While dragging a view preview, when the layer pixels on screen leave the region
-the moving image covers, the moving image SHALL be rebuilt around the shifted
-view at the same level. A shape's coverage SHALL use its reach, not its
-canvas-sized layer rect. A drag that stays inside the region MUST NOT rebuild it.
+While dragging a view preview, when the content on screen leaves the region the
+moving image covers, the moving image SHALL be rebuilt around the shifted view at
+the same level, for every member of the move group. A shape's coverage SHALL use
+its reach, not its canvas-sized layer rect. A drag that stays inside the region
+MUST NOT rebuild it.
 
 #### Scenario: Leaving the region rebuilds [mvp_follow]
 
@@ -104,6 +125,11 @@ canvas-sized layer rect. A drag that stays inside the region MUST NOT rebuild it
   to carry the shape's reach past the margin
 - **THEN** the first drag rebuilds nothing and the second rebuilds an image around
   the shifted view
+
+#### Scenario: A move group follows as one [mvp_group_follow]
+
+- **WHEN** a two-layer view preview is dragged half a view past its margin
+- **THEN** the rebuilt image composites both layers over the new region
 
 #### Scenario: A large document stays responsive [mvp_large_manual]
 
@@ -138,3 +164,48 @@ empty or disabled effects block MUST NOT make the reach the canvas.
 #### Scenario: A clipped type layer moves by its own ink [mvp_type_clipped]
 - **WHEN** a type layer clipped to a stationary base is moved
 - **THEN** the move crop is the type's ink, not the base's reach
+
+### Requirement: A backdrop a reduction would misdraw is composited exactly
+
+Above level 0, when the backdrop (the document with every member hidden) holds a
+visible layer a reduced copy would not draw faithfully, the view preview SHALL
+still be built: its backdrop and its above-layer patch SHALL be composited at
+full resolution over their patch and reduced to the level as the display pyramid
+reduces the composite, so they equal the pyramid's pixels for that patch.
+
+#### Scenario: A styled layer elsewhere reduces exactly [mvp_unfaithful_backdrop]
+
+- **WHEN** a large plain layer is pressed at level 2 in a document that also
+  holds a styled layer below it
+- **THEN** a view preview is built, and its backdrop equals the display pyramid of
+  the document with the moving layer hidden over the same patch
+
+### Requirement: A small move group composites only its union
+
+A move group whose content is at most 4 MP SHALL render its full-resolution
+moving image by compositing the members over their union rect clamped to the
+canvas, not the whole document.
+
+#### Scenario: A small group's image is its union [mvp_small_group]
+
+- **WHEN** two small layers in a large document are rendered as a move group
+- **THEN** the image covers their union clamped to the canvas and shows both
+  layers at their places
+
+### Requirement: A Move press on the CPU stays within 50 ms
+
+With GPU compute off, on a 4000×4000 RGB document with canvas-sized layers whose
+visible layers reduce faithfully, a Move press on one plain layer or a move group
+at fit and at 100 %, and on a styled layer at fit, SHALL build its preview within
+50 ms on the reference machine, and a release SHALL return to the event loop
+within 50 ms. A styled moving layer at 100 % (#1934), a press at a reduced level
+in a document holding a layer a reduction would misdraw (#1933), and any
+composite of a canvas-sized styled layer (#1932) MAY exceed it.
+
+#### Scenario: Press and release are timed on the CPU [mvp_cpu_budget]
+
+- **WHEN** `move_gesture_profile` runs at `PICTURA_PROFILE_SIDE=4000` in a release
+  build, and on a real display a 4000×4000 document is dragged with GPU compute
+  off
+- **THEN** the one-layer, group and styled-at-fit presses and the release report
+  50 ms or less, and those drags start and end without a visible stall
