@@ -11,17 +11,21 @@
 #include "frame.h"
 #include "panels/actions_panel.h"
 #include "panels/actions_tree_model.h"
+#include "panels/files_model.h"
+#include "panels/files_panel.h"
 
 #include "api/view_bridge.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QItemSelectionModel>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QImageReader>
+#include <QtWidgets/QListView>
 #include <QtWidgets/QProgressDialog>
 
 #include <memory>
@@ -73,6 +77,17 @@ QPair<QString, QJsonObject> openStep(const QString& path)
     return {QStringLiteral("file.open"), QJsonObject{{QStringLiteral("path"), path}}};
 }
 
+QModelIndex proxyIndexForPath(pictura::FileFilterProxyModel* proxy, const QString& path)
+{
+    for (int row = 0; row < proxy->rowCount(); ++row) {
+        const QModelIndex index = proxy->index(row, 0);
+        if (index.data(pictura::FilesModel::PathRole).toString() == path) {
+            return index;
+        }
+    }
+    return {};
+}
+
 QPair<QString, QJsonObject> saveAsJpegStep(const QString& path, int quality)
 {
     return {QStringLiteral("file.saveAs"),
@@ -93,6 +108,8 @@ private slots:
     void cleanup();
 
     void openedFilesSourceProcessesTabs();
+    void bridgeSourceProcessesCurrentFolder();
+    void bridgeSourceProcessesSelectedFiles();
     void destinationNoneLeavesDocumentsOpen();
     void saveAndCloseOverwritesInPlace();
     void folderDestinationWritesNamedFiles();
@@ -231,6 +248,54 @@ void BatchRunTest::openedFilesSourceProcessesTabs()
     QCOMPARE(window_->viewAt(0)->document_width(), 4);
     QCOMPARE(window_->viewAt(1)->document_width(), 4);
     QCOMPARE(window_->batch().runner()->processedCount(), 2);
+}
+
+void BatchRunTest::bridgeSourceProcessesCurrentFolder()
+{
+    const QString a = writePng(path(QStringLiteral("in/a.png")), 8, 4);
+    const QString b = writePng(path(QStringLiteral("in/b.png")), 8, 4);
+    const QString nested = writePng(path(QStringLiteral("in/sub/c.png")), 8, 4);
+    pictura::FilesPanel* files = window_->filesPanel();
+    QVERIFY(files);
+    files->navigateTo(path(QStringLiteral("in")));
+    if (files->gridForTest() && files->gridForTest()->selectionModel()) {
+        files->gridForTest()->selectionModel()->clearSelection();
+    }
+    QVERIFY(files->selectedFilePaths().isEmpty());
+
+    pictura::BatchOptions options = folderOptions(addAction({rotateStep()}), QString());
+    options.source = pictura::BatchOptions::Source::Bridge;
+    options.destination = pictura::BatchOptions::Destination::SaveAndClose;
+    QVERIFY(runBatch(options));
+    QCOMPARE(window_->batch().runner()->processedCount(), 2);
+    QCOMPARE(imageSize(a), QSize(4, 8));
+    QCOMPARE(imageSize(b), QSize(4, 8));
+    QCOMPARE(imageSize(nested), QSize(8, 4));
+    QCOMPARE(window_->documentCount(), 0);
+}
+
+void BatchRunTest::bridgeSourceProcessesSelectedFiles()
+{
+    const QString a = writePng(path(QStringLiteral("in/a.png")), 8, 4);
+    const QString b = writePng(path(QStringLiteral("in/b.png")), 8, 4);
+    pictura::FilesPanel* files = window_->filesPanel();
+    QVERIFY(files);
+    files->navigateTo(path(QStringLiteral("in")));
+    QTRY_COMPARE(files->proxyForTest()->rowCount(), 2);
+    const QModelIndex index = proxyIndexForPath(files->proxyForTest(), a);
+    QVERIFY(index.isValid());
+    files->gridForTest()->selectionModel()->select(
+        index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    QCOMPARE(files->selectedFilePaths(), QStringList{a});
+
+    pictura::BatchOptions options = folderOptions(addAction({rotateStep()}), QString());
+    options.source = pictura::BatchOptions::Source::Bridge;
+    options.destination = pictura::BatchOptions::Destination::SaveAndClose;
+    QVERIFY(runBatch(options));
+    QCOMPARE(window_->batch().runner()->processedCount(), 1);
+    QCOMPARE(imageSize(a), QSize(4, 8));
+    QCOMPARE(imageSize(b), QSize(8, 4));
+    QCOMPARE(window_->documentCount(), 0);
 }
 
 void BatchRunTest::destinationNoneLeavesDocumentsOpen()

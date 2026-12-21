@@ -395,7 +395,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 |---|---|---|---|---|---|---|---|---|---|---|
 | P-AUT-01 | Actions panel and engine | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/actions_panel.cpp | none | — | #301 |
 | P-AUT-02 | Action recording and playback | Y | Y | Y | Complete | in-scope | crates/pictura-script/src | none | App-native events; not Adobe-interoperable | #301 |
-| P-AUT-03 | File > Automate > Batch | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/batch_runner.cpp | none | Batch Import and Bridge sources remain | #1406 |
+| P-AUT-03 | File > Automate > Batch | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/batch_runner.cpp; crates/pictura-app/cpp/panels/files_panel.cpp | none | Bridge source reads the Files panel selection or current folder; the Import source remains | #1406 |
 | P-AUT-04 | Image Processor | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
 | P-AUT-05 | Conditional Mode Change | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
 | P-AUT-06 | PDF Presentation | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |

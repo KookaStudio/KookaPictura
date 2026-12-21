@@ -429,6 +429,7 @@ public:
     void showOpenDialog();
     void openUserPaths(const QStringList& paths); // File > Open; records Open steps.
     ActionsPanel* actionsPanel() const;
+    FilesPanel* filesPanel() const;
     BatchHost& batch(); // File > Automate > Batch.
     void setSuppressProfileWarnings(bool suppress);
     void showFileInfo();

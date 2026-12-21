@@ -143,7 +143,8 @@ void BatchDialogTest::dialogShowsEveryGroup()
     QCOMPARE(comboItems(child<QComboBox>(dialog, "batchSet")), QStringList{QStringLiteral("Set")});
     QCOMPARE(comboItems(child<QComboBox>(dialog, "batchAction")), QStringList{QStringLiteral("A")});
     QCOMPARE(comboItems(child<QComboBox>(dialog, "batchSource")),
-             (QStringList{QStringLiteral("Folder"), QStringLiteral("Opened Files")}));
+             (QStringList{QStringLiteral("Folder"), QStringLiteral("Opened Files"),
+                          QStringLiteral("Bridge")}));
     QCOMPARE(comboItems(child<QComboBox>(dialog, "batchDestination")),
              (QStringList{QStringLiteral("None"), QStringLiteral("Save and Close"),
                           QStringLiteral("Folder")}));
@@ -204,6 +205,16 @@ void BatchDialogTest::controlsFollowSourceAndDestination()
     QVERIFY(!child<QPushButton>(dialog, "batchDestinationChoose")->isEnabled());
     QVERIFY(!child<QCheckBox>(dialog, "batchOverrideSave")->isEnabled());
     QVERIFY(!child<QWidget>(dialog, "batchNaming")->isEnabled());
+    QCOMPARE(dialog.options().source, pictura::BatchOptions::Source::OpenedFiles);
+
+    child<QComboBox>(dialog, "batchSource")->setCurrentIndex(2);
+    QVERIFY(!child<QPushButton>(dialog, "batchSourceChoose")->isEnabled());
+    QVERIFY(!child<QCheckBox>(dialog, "batchIncludeSubfolders")->isEnabled());
+    QCOMPARE(dialog.options().source, pictura::BatchOptions::Source::Bridge);
+    pictura::BatchOptions bridge;
+    bridge.source = pictura::BatchOptions::Source::Bridge;
+    dialog.optionsWidget()->setOptions(bridge);
+    QCOMPARE(child<QComboBox>(dialog, "batchSource")->currentIndex(), 2);
 
     child<QComboBox>(dialog, "batchDestination")->setCurrentIndex(1);
     QVERIFY(child<QCheckBox>(dialog, "batchOverrideSave")->isEnabled());

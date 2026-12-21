@@ -10,7 +10,7 @@ namespace pictura {
 // File > Automate > Batch options: the C++ mirror of the batch engine's
 // `BatchOptions` serde model (`pictura_script::batch`), crossing as JSON.
 struct BatchOptions {
-    enum class Source { Folder, OpenedFiles };
+    enum class Source { Folder, OpenedFiles, Bridge };
     enum class Destination { None, SaveAndClose, Folder };
     enum class Errors { Stop, Log };
 

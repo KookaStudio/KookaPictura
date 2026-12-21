@@ -29,6 +29,11 @@ ActionsPanel* PicturaMainWindow::actionsPanel() const
     return panels_ ? panels_->actionsPanel() : nullptr;
 }
 
+FilesPanel* PicturaMainWindow::filesPanel() const
+{
+    return panels_ ? panels_->filesPanel() : nullptr;
+}
+
 BatchHost& PicturaMainWindow::batch()
 {
     if (!batch_) {

@@ -181,7 +181,7 @@ BatchOptionsWidget::BatchOptionsWidget(QWidget* parent)
     auto* sourceLayout = new QVBoxLayout(source);
     source_ = new QComboBox(source);
     source_->setObjectName(QStringLiteral("batchSource"));
-    source_->addItems({tr("Folder"), tr("Opened Files")});
+    source_->addItems({tr("Folder"), tr("Opened Files"), tr("Bridge")});
     sourceChoose_ = new QPushButton(tr("Choose…"), source);
     sourceChoose_->setObjectName(QStringLiteral("batchSourceChoose"));
     sourcePath_ = pathLabel("batchSourcePath", source);
@@ -280,7 +280,9 @@ void BatchOptionsWidget::setOptions(const BatchOptions& options)
     if (actionIndex >= 0) {
         action_->setCurrentIndex(actionIndex);
     }
-    source_->setCurrentIndex(options.source == BatchOptions::Source::OpenedFiles ? 1 : 0);
+    source_->setCurrentIndex(options.source == BatchOptions::Source::OpenedFiles
+                                 ? 1
+                                 : options.source == BatchOptions::Source::Bridge ? 2 : 0);
     sourceFolder_ = options.sourceFolder;
     sourcePath_->setText(QDir::toNativeSeparators(sourceFolder_));
     includeSubfolders_->setChecked(options.includeSubfolders);
@@ -304,8 +306,10 @@ BatchOptions BatchOptionsWidget::options() const
     BatchOptions options;
     options.set = set_->currentText();
     options.action = action_->currentText();
-    options.source = source_->currentIndex() == 1 ? BatchOptions::Source::OpenedFiles
-                                                   : BatchOptions::Source::Folder;
+    const int sourceIndex = source_->currentIndex();
+    options.source = sourceIndex == 1
+        ? BatchOptions::Source::OpenedFiles
+        : sourceIndex == 2 ? BatchOptions::Source::Bridge : BatchOptions::Source::Folder;
     options.sourceFolder = sourceFolder_;
     options.includeSubfolders = includeSubfolders_->isChecked();
     options.overrideOpen = overrideOpen_->isChecked();

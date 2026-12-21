@@ -257,6 +257,22 @@ fn validate_accepts_a_nested_save_as_step() {
 }
 
 #[test]
+fn validate_accepts_a_bridge_source_without_a_folder() {
+    let tree = TempTree::new("bridge");
+    let library = library_with(vec![action("A", vec![])]);
+    let mut options = options_for(&tree.0, "A");
+    options.source = BatchSource::Bridge;
+    options.source_folder.clear();
+    assert_eq!(validate(&options, &library), Ok(()));
+    let text = serde_json::to_string(&options).unwrap();
+    assert!(text.contains("\"source\":\"bridge\""));
+    assert_eq!(
+        serde_json::from_str::<BatchOptions>(&text).unwrap().source,
+        BatchSource::Bridge
+    );
+}
+
+#[test]
 fn validate_rejects_missing_folders() {
     let tree = TempTree::new("folders");
     let library = library_with(vec![action("A", vec![])]);
@@ -362,6 +378,13 @@ fn batch_options_round_trip_through_json() {
     };
     let text = serde_json::to_string(&options).unwrap();
     assert!(text.contains("\"openedFiles\"") && text.contains("\"saveAndClose\""));
+    let bridge = BatchOptions {
+        source: BatchSource::Bridge,
+        ..options.clone()
+    };
+    assert!(serde_json::to_string(&bridge)
+        .unwrap()
+        .contains("\"bridge\""));
     assert_eq!(
         serde_json::from_str::<BatchOptions>(&text).unwrap(),
         options

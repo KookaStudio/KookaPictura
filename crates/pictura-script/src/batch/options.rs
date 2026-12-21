@@ -18,6 +18,7 @@ pub enum BatchSource {
     #[default]
     Folder,
     OpenedFiles,
+    Bridge,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
