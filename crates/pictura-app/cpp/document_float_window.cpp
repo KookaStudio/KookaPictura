@@ -534,12 +534,7 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     auto* readoutGroup = new QActionGroup(readoutMenu_);
     for (const auto& entry : statusReadoutMenuEntries(edition_is_extended())) {
         const QString& key = entry.first;
-        const QString label = key == QStringLiteral("measurementScale")
-                                  ? tr("Measurement Scale")
-                                  : key == QStringLiteral("hdrExposure")
-                                        ? tr("32-bit Exposure")
-                                        : entry.second;
-        QAction* action = readoutMenu_->addAction(label);
+        QAction* action = readoutMenu_->addAction(entry.second);
         action->setCheckable(true);
         action->setData(key);
         action->setChecked(key == readoutKey_);

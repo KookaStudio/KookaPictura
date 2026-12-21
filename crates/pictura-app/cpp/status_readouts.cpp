@@ -22,14 +22,15 @@ QString formatPpi(double ppi)
     if (!std::isfinite(ppi) || ppi <= 0.0) {
         ppi = 72.0;
     }
+    const QLocale locale = uiNumericLocale();
     if (std::abs(ppi - std::round(ppi)) < 1e-6) {
-        return QString::number(qRound64(ppi));
+        return locale.toString(qRound64(ppi));
     }
-    QString text = QString::number(ppi, 'f', 2);
+    QString text = locale.toString(ppi, 'f', 2);
     while (text.endsWith(QLatin1Char('0'))) {
         text.chop(1);
     }
-    if (text.endsWith(QLatin1Char('.'))) {
+    if (text.endsWith(locale.decimalPoint())) {
         text.chop(1);
     }
     return text;
@@ -40,7 +41,7 @@ QString formatTiming(qint64 milliseconds)
     if (milliseconds < 1000) {
         return QStringLiteral("%1 ms").arg(qMax<qint64>(0, milliseconds));
     }
-    return QStringLiteral("%1 s").arg(double(milliseconds) / 1000.0, 0, 'f', 2);
+    return QStringLiteral("%1 s").arg(uiNumericLocale().toString(double(milliseconds) / 1000.0, 'f', 2));
 }
 
 QString smartObjectsText(PictureView* view)
@@ -138,24 +139,26 @@ int EfficiencyMeter::update(qint64 computeMs, qint64 ioMs)
 
 QList<QPair<QString, QString>> statusReadoutMenuEntries(bool includeMeasurementScale)
 {
+    const auto tr = [](const char* text) {
+        return QCoreApplication::translate("PicturaMainWindow", text);
+    };
     QList<QPair<QString, QString>> entries = {
-        {QStringLiteral("sizes"), QStringLiteral("Document Sizes")},
-        {QStringLiteral("profile"), QStringLiteral("Document Profile")},
-        {QStringLiteral("dimensions"), QStringLiteral("Document Dimensions")},
+        {QStringLiteral("sizes"), tr("Document Sizes")},
+        {QStringLiteral("profile"), tr("Document Profile")},
+        {QStringLiteral("dimensions"), tr("Document Dimensions")},
     };
     if (includeMeasurementScale) {
-        entries.append(qMakePair(QStringLiteral("measurementScale"),
-                                 QStringLiteral("Measurement Scale")));
+        entries.append(qMakePair(QStringLiteral("measurementScale"), tr("Measurement Scale")));
     }
     const QPair<QString, QString> rest[] = {
-        {QStringLiteral("scratchSizes"), QStringLiteral("Scratch Sizes")},
-        {QStringLiteral("efficiency"), QStringLiteral("Efficiency")},
-        {QStringLiteral("timing"), QStringLiteral("Timing")},
-        {QStringLiteral("currentTool"), QStringLiteral("Current Tool")},
-        {QStringLiteral("hdrExposure"), QStringLiteral("32-bit Exposure")},
-        {QStringLiteral("saveProgress"), QStringLiteral("Save Progress")},
-        {QStringLiteral("smartObjects"), QStringLiteral("Smart Objects")},
-        {QStringLiteral("layerCount"), QStringLiteral("Layer Count")},
+        {QStringLiteral("scratchSizes"), tr("Scratch Sizes")},
+        {QStringLiteral("efficiency"), tr("Efficiency")},
+        {QStringLiteral("timing"), tr("Timing")},
+        {QStringLiteral("currentTool"), tr("Current Tool")},
+        {QStringLiteral("hdrExposure"), tr("32-bit Exposure")},
+        {QStringLiteral("saveProgress"), tr("Save Progress")},
+        {QStringLiteral("smartObjects"), tr("Smart Objects")},
+        {QStringLiteral("layerCount"), tr("Layer Count")},
     };
     for (const auto& entry : rest) {
         entries.append(entry);
@@ -220,7 +223,9 @@ QString statusReadoutText(const QString& key, const StatusReadoutContext& contex
 
 bool statusReadoutIsLive(const QString& key)
 {
-    return key == QStringLiteral("scratchSizes") || key == QStringLiteral("efficiency");
+    return key == QStringLiteral("scratchSizes") || key == QStringLiteral("efficiency")
+           || key == QStringLiteral("timing") || key == QStringLiteral("currentTool")
+           || key == QStringLiteral("saveProgress") || key == QStringLiteral("hdrExposure");
 }
 
 QString documentSizesText(PictureView* view)

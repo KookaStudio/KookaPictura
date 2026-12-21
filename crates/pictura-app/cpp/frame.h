@@ -515,6 +515,8 @@ private:
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void refreshPanels();
+    StatusReadoutContext statusReadoutContext(const DocEntry* doc,
+                                              const DocWindow* window) const;
     void updateStatus();
     void updateToolHint();
     void updateTabTitle(int index);

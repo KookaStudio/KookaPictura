@@ -27,6 +27,7 @@
 #include "api/engine_bridge.h"
 
 #include "fonts.h"
+#include "gpu_probe.h"
 #include "panels/actions_engine_bridge.h"
 #include "panels/actions_panel.h"
 
@@ -509,6 +510,10 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             panels_->infoPanel()->setRulerMode(id == ToolId::Ruler);
         }
         updateToolHint();
+        updateStatus();
+        if (documents_) {
+            documents_->updateAllTabTitles();
+        }
         syncBrushTipPreview();
     });
     connect(tools_, &ToolController::brushTipChanged, this,
@@ -624,10 +629,7 @@ void PicturaMainWindow::buildStatusBar()
     auto* group = new QActionGroup(optionsMenu);
     for (const auto& entry : statusReadoutMenuEntries(edition_is_extended())) {
         const QString& key = entry.first;
-        const QString label = key == QStringLiteral("measurementScale") ? tr("Measurement Scale")
-                               : key == QStringLiteral("hdrExposure")    ? tr("32-bit Exposure")
-                                                                         : entry.second;
-        QAction* option = optionsMenu->addAction(label);
+        QAction* option = optionsMenu->addAction(entry.second);
         option->setCheckable(true);
         option->setData(key);
         option->setChecked(key == statusReadout_);
@@ -652,8 +654,12 @@ void PicturaMainWindow::buildStatusBar()
         updateStatus();
     });
     if (menu_ && menu_->commands()) {
-        connect(menu_->commands(), &CommandRegistry::operationTimed, this,
-                [this]() { updateStatus(); });
+        connect(menu_->commands(), &CommandRegistry::operationTimed, this, [this]() {
+            updateStatus();
+            if (documents_) {
+                documents_->updateAllTabTitles();
+            }
+        });
     }
     buildHdrStatus(bar);
     statusOptionsButton_->setMenu(optionsMenu);
@@ -740,6 +746,109 @@ void PicturaMainWindow::buildStatusBar()
     connect(bar, &QStatusBar::messageChanged, this,
             [this](const QString&) { updateStatus(); });
     updateToolHint();
+}
+
+StatusReadoutContext PicturaMainWindow::statusReadoutContext(const DocEntry* doc,
+                                                             const DocWindow* window) const
+{
+    StatusReadoutContext context;
+    context.view = doc ? doc->view : activeView();
+    context.currentTool =
+        tools_ ? QCoreApplication::translate("PicturaTools", toolInfo(tools_->activeTool()).label)
+               : QString();
+    context.lastOperationMs =
+        menu_ && menu_->commands() ? menu_->commands()->lastOperationMs() : 0;
+    context.saveProgress = doc ? doc->saveProgress : -1;
+    context.hdrExposure = window && window->canvas
+                              ? window->canvas->hdrExposure()
+                              : (imageView() ? imageView()->hdrExposure() : 0);
+    return context;
+}
+
+void PicturaMainWindow::updateStatus()
+{
+    // One owner for footer visibility: an empty workspace shows none of it, and
+    // a temporary message takes the readouts' row so the banner never overprints
+    // them. Qt hides the normal widgets itself, but a later refresh re-shows
+    // them, so the gate has to live here.
+    const bool hasDoc = documents_ && documents_->count() > 0;
+    const bool messageShown = statusBar() && !statusBar()->currentMessage().isEmpty();
+    const bool showReadouts = hasDoc && !messageShown;
+    const DocEntry* doc = documents_ ? documents_->docAt(activeDocumentIndex()) : nullptr;
+    if (backgroundSaveProgress_) {
+        backgroundSaveProgress_->setVisible(doc && doc->saveProgress >= 0 && !messageShown);
+        if (doc && doc->saveProgress >= 0) {
+            backgroundSaveProgress_->setValue(doc->saveProgress);
+        }
+    }
+    ImageView* canvas = imageView();
+    if (zoomField_) {
+        zoomField_->setVisible(showReadouts);
+        if (canvas) {
+            // Integer percent like the tab title: the readouts agree and the
+            // value always fits the width the box reserves for its range.
+            zoomField_->setValue(qRound(canvas->zoom() * 100.0));
+        }
+    }
+    if (sizeLabel_) {
+        sizeLabel_->setVisible(showReadouts);
+        const DocWindow* activeWindow = documents_ ? documents_->activeWindow() : nullptr;
+        sizeLabel_->setText(
+            statusReadoutText(statusReadout_, statusReadoutContext(doc, activeWindow), efficiency_));
+    }
+    updateHdrStatus(showReadouts);
+    if (backendLabel_) {
+        backendLabel_->setVisible(showReadouts);
+        PictureView* view = activeView();
+        backendLabel_->setText(view ? activeBackendLabel(view->gpu_compute())
+                                     : QStringLiteral("—"));
+    }
+    if (actionLabel_) {
+        QString action;
+        PictureView* view = activeView();
+        if (hasDoc && tools_ && tools_->puppetWarpActive()) {
+            action = QStringLiteral("Puppet Warp in progress");
+        } else if (hasDoc && view && tools_ && tools_->transformSessionActive()) {
+            const QString mode = transform_session_mode(*view);
+            if (mode == QStringLiteral("scale")) {
+                action = QStringLiteral("Scale in progress");
+            } else if (mode == QStringLiteral("rotate")) {
+                action = QStringLiteral("Rotate in progress");
+            } else if (mode == QStringLiteral("skew")) {
+                action = QStringLiteral("Skew in progress");
+            } else if (mode == QStringLiteral("distort")) {
+                action = QStringLiteral("Distort in progress");
+            } else if (mode == QStringLiteral("perspective")) {
+                action = QStringLiteral("Perspective in progress");
+            } else {
+                action = QStringLiteral("Free Transform in progress");
+            }
+        }
+        actionLabel_->setText(action);
+        actionLabel_->setVisible(showReadouts && !action.isEmpty());
+        if (actionSeparator_) {
+            actionSeparator_->setVisible(showReadouts && !action.isEmpty());
+        }
+    }
+    const bool showHints = showReadouts && hintsVisible_;
+    if (hintBar_) {
+        hintBar_->setVisible(showHints);
+    }
+    if (hintSeparator_) {
+        hintSeparator_->setVisible(showHints);
+    }
+    // The two static rules are normal widgets like the readouts, so a message
+    // hides them too; the action and hint rules follow their own owners.
+    if (QStatusBar* bar = statusBar()) {
+        for (QFrame* separator : bar->findChildren<QFrame*>(QStringLiteral("statusSeparator"))) {
+            if (separator != actionSeparator_ && separator != hintSeparator_) {
+                separator->setVisible(showReadouts);
+            }
+        }
+    }
+    if (statusOptionsButton_) {
+        statusOptionsButton_->setVisible(showReadouts);
+    }
 }
 
 void PicturaMainWindow::updateToolHint()

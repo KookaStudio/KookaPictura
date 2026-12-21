@@ -444,6 +444,15 @@ void DocumentFloatChromeTest::floatReadoutFollowsDocument()
     QVERIFY(window_->activeView()->add_layer(-1) >= 0);
     window_->refresh();
     QCOMPARE(label->text(), QStringLiteral("2 Layers"));
+
+    QAction* currentTool = actionWithData(floating->readoutMenu(), QStringLiteral("currentTool"));
+    QVERIFY(currentTool != nullptr);
+    currentTool->trigger();
+    QCoreApplication::processEvents();
+    QCOMPARE(label->text(), QString::fromLatin1(toolInfo(ToolId::Move).label));
+    window_->setActiveTool(ToolId::Brush);
+    QCoreApplication::processEvents();
+    QCOMPARE(label->text(), QString::fromLatin1(toolInfo(ToolId::Brush).label));
 }
 
 void DocumentFloatChromeTest::floatRedocksAsTab()
