@@ -273,6 +273,59 @@ fn dab_region_pass_is_bounded_and_equal() {
 }
 
 #[test]
+fn stroke_band_is_bounded_to_its_content_support() {
+    let mut layer = solid(
+        "Hole",
+        full(120, 120),
+        (255, 0, 0),
+        0,
+        BlendMode::Normal,
+        255,
+    );
+    {
+        let alpha = layer
+            .channels_mut()
+            .iter_mut()
+            .find(|c| c.id == -1)
+            .expect("alpha plane");
+        let data = alpha.data.as_mut_slice();
+        for y in 50..70 {
+            for x in 50..70 {
+                data[y * 120 + x] = 255;
+            }
+        }
+    }
+    assert!(crate::set_layer_style_value(&mut layer, "stroke.on", 1.0));
+    assert!(crate::set_layer_style_value(&mut layer, "stroke.size", 5.0));
+    let d = doc(
+        120,
+        120,
+        vec![
+            solid(
+                "Backdrop",
+                full(120, 120),
+                (255, 255, 255),
+                255,
+                BlendMode::Normal,
+                255,
+            ),
+            layer,
+        ],
+    );
+    let effects = crate::layer_source::decoded_effects(&d.layers[1]);
+    let full = crate::layer_effects::build_layer_passes(&d.layers[1], &d, &effects, None, None);
+    assert!(!full.above.is_empty());
+    for pass in &full.above {
+        assert_eq!(
+            pass.rect,
+            rect(45, 45, 75, 75),
+            "the band is cropped to content + size"
+        );
+    }
+    assert_region_passes_equal(&d, rect(20, 20, 100, 100));
+}
+
+#[test]
 fn banded_sub_region_reuses_one_pass() {
     let d = banded_styled_doc();
     let (x0, y0, rw, rh) = (90u32, 80u32, 120u32, 160u32);

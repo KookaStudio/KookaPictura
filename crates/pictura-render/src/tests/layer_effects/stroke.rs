@@ -767,6 +767,43 @@ fn stroke_disabled_decodes_but_is_inert() {
 // --- Rendering -------------------------------------------------------------
 
 #[test]
+fn stroke_on_an_opaque_canvas_builds_no_pass() {
+    let mut layer = solid(
+        "Opaque",
+        full(120, 120),
+        (255, 0, 0),
+        255,
+        BlendMode::Normal,
+        255,
+    );
+    assert!(crate::set_layer_style_value(&mut layer, "stroke.on", 1.0));
+    assert!(crate::set_layer_style_value(
+        &mut layer,
+        "stroke.size",
+        20.0
+    ));
+    let d = doc(120, 120, vec![layer.clone()]);
+    let effects = crate::layer_source::decoded_effects(&layer);
+    let passes = crate::layer_effects::build_layer_passes(&layer, &d, &effects, None, None);
+    assert!(
+        passes.above.is_empty(),
+        "a clipped stroke on an opaque canvas paints no band"
+    );
+    let plain = solid(
+        "Opaque",
+        full(120, 120),
+        (255, 0, 0),
+        255,
+        BlendMode::Normal,
+        255,
+    );
+    assert_eq!(
+        composite_rgba(&d),
+        composite_rgba(&doc(120, 120, vec![plain]))
+    );
+}
+
+#[test]
 fn outside_band_lies_outside_and_leaves_the_interior_unchanged() {
     let out = compose_stroke(spec_stroke(&StrokeSpec {
         size: 2.0,
@@ -1128,6 +1165,60 @@ fn pattern_stroke_tiles_the_band_and_shows_the_authored_tile() {
         (0..8u32).any(|y| (0..8u32).any(|x| rgb(&grey, x, y) == [128, 128, 128])),
         "an unknown pattern id renders the grey placeholder"
     );
+}
+
+#[test]
+fn cropped_pattern_stroke_matches_its_content_support() {
+    let make = |canvas_sized: bool| {
+        let mut layer = if canvas_sized {
+            let mut layer = solid(
+                "Stroked",
+                full(8, 8),
+                (255, 0, 0),
+                0,
+                BlendMode::Normal,
+                255,
+            );
+            {
+                let alpha = layer
+                    .channels_mut()
+                    .iter_mut()
+                    .find(|c| c.id == -1)
+                    .expect("alpha plane");
+                let data = alpha.data.as_mut_slice();
+                for y in 3..6 {
+                    for x in 3..6 {
+                        data[y * 8 + x] = 255;
+                    }
+                }
+            }
+            layer
+        } else {
+            solid(
+                "Stroked",
+                rect(3, 3, 6, 6),
+                (255, 0, 0),
+                255,
+                BlendMode::Normal,
+                255,
+            )
+        };
+        pictura_codec::edit_layer(layer.as_mut(), |parts| {
+            parts.extra_blocks = vec![pattern_stroke_block("pictura-pattern", false)]
+        });
+        let mut d = pattern_fixture_doc();
+        let backdrop = solid(
+            "Backdrop",
+            full(8, 8),
+            (255, 255, 255),
+            255,
+            BlendMode::Normal,
+            255,
+        );
+        d.layers = pictura_core::LayerStack::from_layers(vec![backdrop, layer]);
+        composite_rgba(&d)
+    };
+    assert_eq!(make(true), make(false));
 }
 
 #[test]

@@ -235,6 +235,52 @@ pub(super) fn decode_stroke_object(frfx: &DescValue) -> Option<Stroke> {
     })
 }
 
+/// Whether the content matte is uniformly opaque over `padded`, which makes
+/// every stroke band formula zero. Only called when no layer mask can vary it.
+fn opaque_matte(
+    layer: &Layer,
+    padded: (i32, i32, i32, i32),
+    fill: Option<&pictura_core::FillContent>,
+) -> bool {
+    if !layer.transparency_shapes {
+        return true;
+    }
+    if fill.is_some() || layer.smart_object().is_some() {
+        return false;
+    }
+    let rect = layer.rect;
+    if padded.0 < rect.left
+        || padded.1 < rect.top
+        || padded.2 > rect.right
+        || padded.3 > rect.bottom
+    {
+        return false;
+    }
+    let Some(alpha) = crate::composite::channel_plane(layer, -1) else {
+        return true;
+    };
+    let lw = rect.width() as usize;
+    let lh = rect.height() as usize;
+    if lw == 0 || lh == 0 {
+        return true;
+    }
+    let xs = (padded.0 - rect.left) as usize..(padded.2 - rect.left) as usize;
+    let mut ys = (padded.1 - rect.top) as usize..(padded.3 - rect.top) as usize;
+    if xs.end > lw || ys.end > lh {
+        return false;
+    }
+    if alpha.geometry() == Some((lw, lh, 1)) {
+        if let Some(value) = alpha.uniform_over(xs.clone(), ys.clone()) {
+            return value == 255;
+        }
+    }
+    let mut span = vec![0u8; xs.len()];
+    ys.all(|ly| {
+        alpha.read_rect_into(xs.clone(), ly..ly + 1, lw, &mut span);
+        span.iter().all(|&v| v == 255)
+    })
+}
+
 pub(super) fn build_stroke(
     layer: &Layer,
     doc: &Document,
@@ -271,13 +317,64 @@ pub(super) fn build_stroke(
     let Some(padded) = build.buffer(padded, size) else {
         return Vec::new();
     };
-    let (px0, py0, px1, py1) = padded;
-    let pw = (px1 - px0) as usize;
-    let ph = (py1 - py0) as usize;
-    let mut matte = content_matte(layer, doc, padded, fill);
-    apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    let masked = layer.mask.is_some() || layer.vector_mask.is_some();
+    if !masked && opaque_matte(layer, padded, fill) {
         return Vec::new();
+    }
+    let (mut px0, mut py0, mut px1, mut py1) = padded;
+    let mut pw = (px1 - px0) as usize;
+    let mut ph = (py1 - py0) as usize;
+    let mut matte = content_matte(layer, doc, padded, fill);
+    if masked {
+        apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
+    }
+    let mut any = false;
+    let mut opaque = true;
+    for &v in &matte {
+        if v > 0.0 {
+            any = true;
+        }
+        if v < 1.0 {
+            opaque = false;
+        }
+    }
+    if !any || opaque {
+        return Vec::new();
+    }
+    // The band is nonzero only within `size` of a non-zero matte sample; crop
+    // the build to that support so a large canvas-sized layer stays bounded.
+    let (mut left, mut right) = (px1, px0);
+    let (mut top, mut bottom) = (py1, py0);
+    for y in py0..py1 {
+        let row = &matte[(y - py0) as usize * pw..][..pw];
+        if let Some(first) = row.iter().position(|&v| v > 0.0) {
+            let last = row.iter().rposition(|&v| v > 0.0).unwrap_or(first);
+            top = top.min(y);
+            bottom = y + 1;
+            left = left.min(px0 + first as i32);
+            right = right.max(px0 + last as i32 + 1);
+        }
+    }
+    let reach = size as i32;
+    let (sx0, sy0) = (
+        left.saturating_sub(reach).max(px0),
+        top.saturating_sub(reach).max(py0),
+    );
+    let (sx1, sy1) = (
+        right.saturating_add(reach).min(px1),
+        bottom.saturating_add(reach).min(py1),
+    );
+    if (sx0, sy0, sx1, sy1) != (px0, py0, px1, py1) {
+        let sw = (sx1 - sx0) as usize;
+        let sh = (sy1 - sy0) as usize;
+        let mut cropped = Vec::with_capacity(sw * sh);
+        for y in sy0..sy1 {
+            let start = (y - py0) as usize * pw + (sx0 - px0) as usize;
+            cropped.extend_from_slice(&matte[start..start + sw]);
+        }
+        matte = cropped;
+        (px0, py0, px1, py1) = (sx0, sy0, sx1, sy1);
+        (pw, ph) = (sw, sh);
     }
     let dilate = |r: i64| {
         if r > 0 {
@@ -365,7 +462,10 @@ pub(super) fn build_stroke(
             };
             let patterns = pictura_codec::decode_patterns(doc);
             Some(crate::fill::pattern_tile_region(
-                &patterns, params, anchor, padded,
+                &patterns,
+                params,
+                anchor,
+                (px0, py0, px1, py1),
             ))
         }
         _ => None,
