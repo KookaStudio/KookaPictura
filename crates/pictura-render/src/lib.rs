@@ -52,7 +52,7 @@ pub use document_composite::{
 };
 pub mod damage;
 mod layer_source;
-pub use layer_effects::layer_paint_bounds;
+pub use layer_effects::{layer_effects_pad, layer_paint_bounds};
 pub use layer_source::purge_source_cache;
 mod mask_refine;
 pub use mask_refine::mask_feather_reach;

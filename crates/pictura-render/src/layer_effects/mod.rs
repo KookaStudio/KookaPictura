@@ -340,6 +340,12 @@ pub(crate) fn effects_reach(layer: &Layer) -> PsdRect {
 
 /// The padding a layer's effects add around its content, without adding it to
 /// a particular base box.
+pub fn layer_effects_pad(layer: &Layer) -> i32 {
+    effects_pad(layer)
+}
+
+/// The padding a layer's effects add around its content, without adding it to
+/// a particular base box.
 pub(crate) fn effects_pad(layer: &Layer) -> i32 {
     let effects = crate::layer_source::decoded_effects(layer);
     let mut reach = 0.0f32;

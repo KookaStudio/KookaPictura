@@ -346,6 +346,28 @@ fn a_styled_layer_previews_from_the_view_at_its_level() {
     );
 }
 
+// [mvp_effects_view]
+#[test]
+fn an_opaque_styled_layer_previews_at_level_zero() {
+    let mut doc = document();
+    let layer = &mut doc.layers[1];
+    for (key, value) in [
+        ("stroke.on", 1.0),
+        ("stroke.size", 20.0),
+        ("stroke.color", f64::from(0x00ff00)),
+    ] {
+        assert!(pictura_render::set_layer_style_value(layer, key, value));
+    }
+    let visible = rect(400, 400, 1200, 1000);
+    let preview = view_preview(&doc, &paths(), 0, visible, false).expect("styled view preview");
+    assert_eq!(preview.view.level, 0);
+    assert_eq!(preview.view.content, rect(0, 0, W as i32, H as i32));
+    assert_eq!(preview.view.region, rect(200, 250, 1400, 1150));
+    assert_eq!(rgb(&preview.layer, 100, 100), OVER);
+    assert_eq!(preview.layer.pixel_color(100, 100).alpha(), 255);
+    assert_eq!(rgb(&preview.base, 50, 50), UNDER, "the layer is hidden");
+}
+
 // [mvp_follow]
 #[test]
 fn a_drag_past_the_margin_rebuilds_the_moving_image() {

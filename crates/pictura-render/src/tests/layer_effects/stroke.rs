@@ -1,5 +1,7 @@
 use super::*;
 
+mod support;
+
 fn frfx(items: Vec<(Vec<u8>, DescValue)>) -> DescValue {
     DescValue::Object {
         name: String::new(),
@@ -1036,107 +1038,6 @@ fn max_size_small_layer_is_bounded() {
     );
 }
 
-// --- Gradient and pattern fill sources -------------------------------------
-
-/// A stroked 3x3 red layer at `(3, 3)` over a white backdrop on the 8x8
-/// pattern-fixture document (which carries the 2x2 `pictura-pattern`).
-fn pattern_stroke_doc(id: &str, link: bool) -> Document {
-    let mut layer = solid(
-        "Stroked",
-        rect(3, 3, 6, 6),
-        (255, 0, 0),
-        255,
-        BlendMode::Normal,
-        255,
-    );
-    pictura_codec::edit_layer(layer.as_mut(), |parts| {
-        parts.extra_blocks = vec![pattern_stroke_block(id, link)]
-    });
-    let mut d = pattern_fixture_doc();
-    let backdrop = solid(
-        "Backdrop",
-        full(8, 8),
-        (255, 255, 255),
-        255,
-        BlendMode::Normal,
-        255,
-    );
-    d.layers = pictura_core::LayerStack::from_layers(vec![backdrop, layer]);
-    d
-}
-
-#[test]
-fn gradient_stroke_paints_the_band_and_leaves_the_interior() {
-    let out = compose_stroke(stroke_layer(Some(gradient_stroke_block(true, true))));
-    let plain = plain_stroke();
-    let (x0, y0, x1, y1) = content();
-    for y in y0..y1 {
-        for x in x0..x1 {
-            assert_eq!(px(&out, x, y), px(&plain, x, y), "interior ({x},{y})");
-        }
-    }
-    // The ring outside the content varies along the gradient direction.
-    let mut colors = std::collections::BTreeSet::new();
-    for y in 2..10u32 {
-        for x in 2..10u32 {
-            if (x0..x1).contains(&x) && (y0..y1).contains(&y) {
-                continue;
-            }
-            let c = rgb(&out, x, y);
-            if c != [255, 255, 255] {
-                colors.insert(c);
-            }
-        }
-    }
-    assert!(
-        colors.len() >= 2,
-        "the gradient band varies, not one flat tint: {colors:?}"
-    );
-    // Beyond the content padded by 2 on a 12x12 canvas is byte-identical.
-    assert_eq!(rgb(&out, 0, 0), [255, 255, 255]);
-    assert_eq!(px(&out, 0, 0), px(&plain, 0, 0));
-}
-
-#[test]
-fn gradient_align_flag_moves_the_origin() {
-    let aligned = compose_stroke(stroke_layer(Some(gradient_stroke_block(true, true))));
-    let unaligned = compose_stroke(stroke_layer(Some(gradient_stroke_block(false, true))));
-    assert_ne!(
-        aligned, unaligned,
-        "the align flag moves the gradient origin"
-    );
-}
-
-#[test]
-fn pattern_stroke_tiles_the_band_and_shows_the_authored_tile() {
-    let out = composite_rgba(&pattern_stroke_doc("pictura-pattern", false));
-    let mut band = std::collections::BTreeSet::new();
-    for y in 0..8u32 {
-        for x in 0..8u32 {
-            band.insert(rgb(&out, x, y));
-        }
-    }
-    // The resolved 2x2 tile contributes colours the red content cannot. White is
-    // the backdrop, so it is not evidence of the tile.
-    assert!(
-        band.contains(&[0, 255, 0]) || band.contains(&[0, 0, 255]),
-        "the authored pattern resolves in the band: {band:?}"
-    );
-    // An unknown id falls back to the shipped grey placeholder, not a no-op.
-    let grey = composite_rgba(&pattern_stroke_doc("missing-pattern", false));
-    assert!(
-        (0..8u32).any(|y| (0..8u32).any(|x| rgb(&grey, x, y) == [128, 128, 128])),
-        "an unknown pattern id renders the grey placeholder"
-    );
-}
-
-#[test]
-fn pattern_link_flag_moves_the_anchor() {
-    let unlinked = composite_rgba(&pattern_stroke_doc("pictura-pattern", false));
-    let linked = composite_rgba(&pattern_stroke_doc("pictura-pattern", true));
-    assert_ne!(unlinked, linked, "the pattern anchor follows the link flag");
-}
-
 #[test]
 fn unreadable_fill_is_a_bounded_no_op() {
     // GrFl without Grad renders nothing rather than panicking.
@@ -1305,7 +1206,7 @@ fn gpu_accepts_a_gradient_or_pattern_stroke() {
     );
     assert_gpu_accepts_and_matches_cpu(&gradient);
 
-    let pattern = pattern_stroke_doc("pictura-pattern", true);
+    let pattern = support::pattern_stroke_doc("pictura-pattern", true);
     assert_gpu_accepts_and_matches_cpu(&pattern);
 }
 
