@@ -14,9 +14,10 @@ use pictura_codec::preset_library::{self, encode_native, Kind, Library, Payload,
 use pictura_codec::PatternPixels;
 use pictura_core::{BitDepth, Channel, ColorMode, Document, Layer, PsdRect};
 
-/// A decoded style preset: its effects and the patterns it carries.
+/// A decoded style preset: its effects, Blending Options and carried patterns.
 pub(super) struct StylePreset {
-    style: ActionDescriptor,
+    style: Option<ActionDescriptor>,
+    blend_options: Option<preset_library::StyleBlendOptions>,
     patterns: Vec<(String, PatternPixels)>,
 }
 
@@ -32,40 +33,78 @@ impl StylePreset {
             return None;
         };
         let patterns = preset_library::style_patterns(&opaque).ok()?;
-        Some(Self { style, patterns })
+        let blend_options = style
+            .blend_options
+            .as_ref()
+            .map(preset_library::StyleBlendOptions::from_descriptor);
+        Some(Self {
+            style: style.effects.filter(has_effects),
+            blend_options,
+            patterns,
+        })
     }
 
     /// Give the layer at `path` this style, embedding the patterns it uses.
     /// `append` adds its effects to the layer's style: each effect it carries
     /// replaces the same effect on the layer, and the layer's others stay.
-    /// False, with `doc` unchanged, when the layer cannot carry a style.
+    /// Replacing also applies the preset's Blending Options when it carries
+    /// them; append keeps the layer's Blending Options.
+    /// False, with `doc` unchanged, when the layer cannot carry a style or
+    /// nothing changed.
     pub(super) fn apply(&self, doc: &mut Document, path: &str, append: bool) -> bool {
         if !can_apply_preset(doc, path) {
             return false;
         }
         let mut style = self.style.clone();
         let before = doc.layer_section_extra.clone();
-        for (name, pattern) in &self.patterns {
-            if !rewrite_pattern_reference(&mut style, &pattern.pattern_id, None) {
-                continue;
+        if let Some(style) = style.as_mut() {
+            for (name, pattern) in &self.patterns {
+                if !rewrite_pattern_reference(style, &pattern.pattern_id, None) {
+                    continue;
+                }
+                let Some(id) = preset_library::embed_document_pattern(doc, name, pattern) else {
+                    doc.layer_section_extra = before;
+                    return false;
+                };
+                rewrite_pattern_reference(style, &pattern.pattern_id, Some(&id));
             }
-            let Some(id) = preset_library::embed_document_pattern(doc, name, pattern) else {
-                doc.layer_section_extra = before;
-                return false;
-            };
-            rewrite_pattern_reference(&mut style, &pattern.pattern_id, Some(&id));
         }
         let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
             return false;
         };
-        if append {
-            if let Some(current) = layer_style_descriptor(layer) {
-                style = merge_effects(current, &style);
+        let layer_before = layer.clone();
+        match (&style, append) {
+            (Some(style), true) => {
+                let merged = layer_style_descriptor(layer)
+                    .map_or_else(|| style.clone(), |current| merge_effects(current, style));
+                write_layer_style(layer, &merged);
+            }
+            (Some(style), false) => write_layer_style(layer, style),
+            (None, false) => clear_effects_blocks(layer),
+            (None, true) => {}
+        }
+        if !append {
+            if let Some(options) = &self.blend_options {
+                pictura_render::apply_style_blend_options(layer, options);
             }
         }
-        write_layer_style(layer, &style);
-        true
+        *layer != layer_before
     }
+}
+
+fn has_effects(style: &ActionDescriptor) -> bool {
+    style
+        .items
+        .iter()
+        .any(|(key, _)| effect_family(key).is_some())
+}
+
+fn clear_effects_blocks(layer: &mut Layer) {
+    pictura_codec::edit_layer(layer, |parts| {
+        parts
+            .extra_blocks
+            .retain(|block| !matches!(&block.key, b"lfx2" | b"lrFX" | b"lmfx"));
+    });
 }
 
 /// The effects descriptor a layer carries (`lmfx` before `lfx2`).
@@ -423,7 +462,10 @@ pub(super) fn style_builtin_preset(index: i32) -> Vec<u8> {
         kind: Kind::Styles,
         entries: vec![Preset {
             name: name.into(),
-            payload: Payload::Style(style),
+            payload: Payload::Style(preset_library::Style {
+                effects: Some(style),
+                blend_options: None,
+            }),
             opaque: Vec::new(),
         }],
     })

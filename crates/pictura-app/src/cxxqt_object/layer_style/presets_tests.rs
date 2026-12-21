@@ -1,6 +1,6 @@
 use super::*;
 use pictura_codec::action_descriptor::{ActionClass, ActionValue};
-use pictura_codec::preset_library::{decode, encode_asl, Format};
+use pictura_codec::preset_library::{decode, encode_asl, Format, Style, StyleBlendOptions};
 
 fn builtin(name: &str) -> StylePreset {
     let index = BUILTIN_STYLES
@@ -129,7 +129,10 @@ fn style_apply_embeds_carried_patterns() {
         kind: Kind::Styles,
         entries: vec![Preset {
             name: "Tiled".into(),
-            payload: Payload::Style(lefx),
+            payload: Payload::Style(Style {
+                effects: Some(lefx),
+                blend_options: None,
+            }),
             opaque,
         }],
     })
@@ -165,6 +168,212 @@ fn style_thumbnail_shows_the_effects() {
     assert_eq!(at(size / 2, size / 2), [0x30, 0x70, 0xD0]);
     assert_eq!(at(1, 1), [255, 255, 255]);
     assert!(style_preset_thumbnail(b"not a preset", size).is_empty());
+}
+
+fn blended_options() -> StyleBlendOptions {
+    StyleBlendOptions {
+        mode: pictura_core::BlendMode::Multiply,
+        opacity: 50,
+        fill_opacity: 25,
+        knockout: pictura_core::Knockout::Deep,
+        blend_clipped: false,
+        blend_interior: true,
+        transparency_shapes: false,
+        layer_mask_hides_effects: true,
+        vector_mask_hides_effects: true,
+        blend_if: pictura_core::BlendIf {
+            composite_source: (0, u16::from_be_bytes([200, 255])),
+            composite_dest: (0, 65535),
+            channel_ranges: Vec::new(),
+        },
+        restricted_channels: vec![1],
+    }
+}
+
+fn blended_preset() -> Vec<u8> {
+    let shadow = object(
+        code(b"DrSh"),
+        vec![
+            (code(b"enab"), ActionValue::Boolean(true)),
+            (
+                ActionKey::String(b"present".to_vec()),
+                ActionValue::Boolean(true),
+            ),
+        ],
+    );
+    let lefx = object(
+        code(b"Lefx"),
+        vec![(code(b"DrSh"), ActionValue::Descriptor(Box::new(shadow)))],
+    );
+    encode_native(&Library {
+        kind: Kind::Styles,
+        entries: vec![Preset {
+            name: "Blended".into(),
+            payload: Payload::Style(Style {
+                effects: Some(lefx),
+                blend_options: Some(blended_options().to_descriptor()),
+            }),
+            opaque: Vec::new(),
+        }],
+    })
+    .unwrap()
+}
+
+#[test]
+fn style_apply_replaces_blending_options() {
+    let mut doc = stroked();
+    let preset = StylePreset::decode(&blended_preset()).unwrap();
+    assert!(preset.apply(&mut doc, "1", false));
+    let layer = pictura_render::resolve_path(&doc, "1").unwrap();
+    assert!(on(&doc, "dropShadow"));
+    assert!(!on(&doc, "stroke"));
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.mode"),
+        Some(3.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.opacity"),
+        Some(50.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.fillOpacity"),
+        Some(25.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.knockout"),
+        Some(2.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.include1"),
+        Some(0.0)
+    );
+    assert!(layer.blend_if.is_some());
+    assert!(!preset.apply(&mut doc, "1", false), "already applied");
+}
+
+#[test]
+fn style_append_keeps_blending_options() {
+    let mut doc = stroked();
+    let layer = pictura_render::resolve_path_mut(&mut doc, "1").unwrap();
+    assert!(pictura_render::set_layer_style_value(
+        layer,
+        "blending.opacity",
+        40.0
+    ));
+    let preset = StylePreset::decode(&blended_preset()).unwrap();
+    assert!(preset.apply(&mut doc, "1", true));
+    let layer = pictura_render::resolve_path(&doc, "1").unwrap();
+    assert!(on(&doc, "dropShadow"));
+    assert!(on(&doc, "stroke"));
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.opacity"),
+        Some(40.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.mode"),
+        Some(0.0)
+    );
+}
+
+#[test]
+fn style_apply_effects_only_keeps_blending() {
+    let mut doc = stroked();
+    let layer = pictura_render::resolve_path_mut(&mut doc, "1").unwrap();
+    assert!(pictura_render::set_layer_style_value(
+        layer,
+        "blending.mode",
+        3.0
+    ));
+    assert!(pictura_render::set_layer_style_value(
+        layer,
+        "blending.opacity",
+        50.0
+    ));
+    assert!(builtin("Soft Shadow").apply(&mut doc, "1", false));
+    let layer = pictura_render::resolve_path(&doc, "1").unwrap();
+    assert!(on(&doc, "dropShadow"));
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.mode"),
+        Some(3.0)
+    );
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.opacity"),
+        Some(50.0)
+    );
+}
+
+#[test]
+fn author_preset_respects_include_flags() {
+    let mut doc = stroked();
+    let layer = pictura_render::resolve_path_mut(&mut doc, "1").unwrap();
+    assert!(pictura_render::set_layer_style_value(
+        layer,
+        "blending.mode",
+        3.0
+    ));
+    let path = QString::from("1");
+    let name = QString::from("Mine");
+    let effects_only = super::super::imp::author_preset_from_doc(&doc, &path, &name, true, false)
+        .expect("effects only");
+    let preset = StylePreset::decode(&effects_only).unwrap();
+    assert!(preset.blend_options.is_none());
+    assert!(preset.style.is_some());
+
+    let blend_only = super::super::imp::author_preset_from_doc(&doc, &path, &name, false, true)
+        .expect("blend only");
+    let preset = StylePreset::decode(&blend_only).unwrap();
+    assert!(preset.style.is_none());
+    assert!(preset.blend_options.is_some());
+
+    let both =
+        super::super::imp::author_preset_from_doc(&doc, &path, &name, true, true).expect("both");
+    let preset = StylePreset::decode(&both).unwrap();
+    assert!(preset.style.is_some());
+    assert!(preset.blend_options.is_some());
+
+    assert!(super::super::imp::author_preset_from_doc(&doc, &path, &name, false, false).is_none());
+}
+
+#[test]
+fn style_blending_only_round_trips() {
+    let mut doc = stroked();
+    let layer = pictura_render::resolve_path_mut(&mut doc, "1").unwrap();
+    assert!(pictura_render::set_layer_style_value(
+        layer,
+        "blending.mode",
+        3.0
+    ));
+    let path = QString::from("1");
+    let name = QString::from("Blend Only");
+    let bytes = super::super::imp::author_preset_from_doc(&doc, &path, &name, false, true)
+        .expect("blend only");
+    let entry = decode(Kind::Styles, Format::Native, &bytes)
+        .unwrap()
+        .library
+        .entries
+        .remove(0);
+    let file = encode_asl(&Library {
+        kind: Kind::Styles,
+        entries: vec![entry],
+    })
+    .unwrap();
+    let decoded = decode(Kind::Styles, Format::Asl, &file).unwrap();
+    assert!(decoded.diagnostics.is_empty(), "{:?}", decoded.diagnostics);
+    let entry = decoded.library.entries[0].clone();
+    let native = encode_native(&Library {
+        kind: Kind::Styles,
+        entries: vec![entry],
+    })
+    .unwrap();
+    let mut target = thumbnail_document(32);
+    let preset = StylePreset::decode(&native).unwrap();
+    assert!(preset.apply(&mut target, "1", false));
+    let layer = pictura_render::resolve_path(&target, "1").unwrap();
+    assert!(!on(&target, "stroke"), "replace clears effects");
+    assert_eq!(
+        pictura_render::layer_style_value(layer, "blending.mode"),
+        Some(3.0)
+    );
 }
 
 #[test]

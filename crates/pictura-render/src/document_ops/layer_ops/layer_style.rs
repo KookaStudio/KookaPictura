@@ -903,7 +903,10 @@ pub fn has_layer_style(layer: &Layer) -> bool {
 #[path = "layer_style_commands.rs"]
 mod commands;
 
-pub use commands::{clear_layer_style, copy_layer_style, paste_layer_style, LayerStyle};
+pub use commands::{
+    apply_style_blend_options, clear_layer_style, copy_layer_style, has_custom_blending_options,
+    paste_layer_style, LayerStyle,
+};
 
 #[path = "layer_style_drag.rs"]
 mod drag;
@@ -1011,6 +1014,10 @@ fn edit_styles(
 #[cfg(test)]
 #[path = "layer_style_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "layer_style_blending_tests.rs"]
+mod blending_tests;
 
 #[cfg(test)]
 #[path = "layer_style_flag_tests.rs"]

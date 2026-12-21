@@ -41,6 +41,9 @@ pub mod ffi {
         /// Whether the layer at `path` carries any effect, on or off.
         fn layer_style_has(view: &PictureView, path: &QString) -> bool;
 
+        /// Whether the layer at `path` has any Blending Options away from defaults.
+        fn layer_style_has_blending(view: &PictureView, path: &QString) -> bool;
+
         /// The ten effect dialog keys, in CS6 list order.
         fn layer_style_effect_names() -> QStringList;
 
@@ -185,7 +188,13 @@ pub mod ffi {
             dirty: bool,
             label: &QString,
         );
-        fn layer_style_make_preset(view: &PictureView, path: &QString, name: &QString) -> Vec<u8>;
+        fn layer_style_make_preset(
+            view: &PictureView,
+            path: &QString,
+            name: &QString,
+            include_effects: bool,
+            include_blend: bool,
+        ) -> Vec<u8>;
 
         /// Record the live edits as one state named `label`.
         fn layer_style_commit(view: Pin<&mut PictureView>, label: &QString);

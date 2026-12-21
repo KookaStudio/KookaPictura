@@ -463,6 +463,7 @@ void LayersPanel::populateLayerStyleMenu(QMenu& menu, const QString& path)
     const bool visible =
         layer_style_value(*view_, path, QStringLiteral("fx.visible")) >= 0.5;
     const bool styled = layer_style_has(*view_, path);
+    const bool hasBlending = layer_style_has_blending(*view_, path);
     const bool copyable = layer_style_can_copy(*view_, path);
 
     QAction* toggle = menu.addAction(visible ? tr("Disable Layer Effects")
@@ -498,7 +499,7 @@ void LayersPanel::populateLayerStyleMenu(QMenu& menu, const QString& path)
         }
     });
     QAction* clear = menu.addAction(tr("Clear Layer Style"));
-    clear->setEnabled(styled);
+    clear->setEnabled((styled || hasBlending) && style_preset_can_apply(*view_, path));
     connect(clear, &QAction::triggered, this, [this, path] {
         if (layer_style_clear(*view_, QStringList{path}) > 0) {
             refresh();

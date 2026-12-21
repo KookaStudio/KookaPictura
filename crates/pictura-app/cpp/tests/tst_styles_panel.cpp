@@ -9,6 +9,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "image_view.h"
+#include "new_style_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
@@ -24,9 +25,12 @@
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QDropEvent>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QToolButton>
 
 #include <memory>
@@ -74,12 +78,16 @@ private slots:
     void listsPresetsWithThumbnails();
     void displayModesChangePresentation();
     void clickReplacesOnSelectedLayers();
+    void applyAppliesBlendingOptions();
     void shiftClickAppends();
     void backgroundTakesNoStyle();
     void dropOnLayersRowApplies();
     void dropOnCanvasAppliesToLayerUnderPointer();
     void dropOnBackgroundRowRefused();
     void createCapturesActiveLayerStyle();
+    void newStyleDialogDefaultsAndValidation();
+    void createBlendingOnlyStyle();
+    void createEffectsOnlyStyle();
     void createNeedsAStyledLayer();
     void clearStyleRemovesEffects();
     void renameAndDeleteChangeSharedList();
@@ -278,6 +286,39 @@ void StylesPanelTest::clickReplacesOnSelectedLayers()
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Apply Style"));
 }
 
+void StylesPanelTest::applyAppliesBlendingOptions()
+{
+    setupLayers();
+    showPanel();
+    QVERIFY(layer_style_clear(*view_, {QStringLiteral("1")}) >= 0);
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 50.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.fillOpacity"), 25.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.knockout"), 2.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.include1"), 0.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.blendInterior"), 1.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("dropShadow.on"), 1.0));
+    QVERIFY(layer_style_set_blend_if(*view_, QStringLiteral("1"), 0, 60000));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    QVERIFY(panel_->createStyle(QStringLiteral("Blended")));
+
+    select_layer_path(*view_, QStringLiteral("2"));
+    const int states = view_->history_count();
+    clickRow(styleRow(QStringLiteral("Blended")), Qt::NoModifier);
+    QVERIFY(on(QStringLiteral("2"), QStringLiteral("dropShadow")));
+    QVERIFY(!on(QStringLiteral("2"), QStringLiteral("stroke")));
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.fillOpacity")), 25.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.knockout")), 2.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.include1")), 0.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.blendInterior")), 1.0);
+    QCOMPARE(layer_style_blend_if_word(*view_, QStringLiteral("2"), 0, false, true), 60000);
+    QCOMPARE(view_->history_count(), states + 1);
+}
+
 void StylesPanelTest::shiftClickAppends()
 {
     setupLayers();
@@ -286,6 +327,17 @@ void StylesPanelTest::shiftClickAppends()
     clickRow(styleRow(QStringLiteral("Soft Shadow")), Qt::ShiftModifier);
     QVERIFY(on(QStringLiteral("1"), QStringLiteral("dropShadow")));
     QVERIFY(on(QStringLiteral("1"), QStringLiteral("stroke")));
+
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 40.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    QVERIFY(panel_->createStyle(QStringLiteral("Append Blend")));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 80.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    clickRow(styleRow(QStringLiteral("Append Blend")), Qt::ShiftModifier);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity")), 80.0);
 }
 
 void StylesPanelTest::backgroundTakesNoStyle()
@@ -315,6 +367,17 @@ void StylesPanelTest::dropOnLayersRowApplies()
     QVERIFY(layers_->dropMimeForTest(mime.get(), QStringLiteral("2"), Qt::ShiftModifier));
     QVERIFY(on(QStringLiteral("2"), QStringLiteral("dropShadow")));
     QVERIFY(on(QStringLiteral("2"), QStringLiteral("stroke")));
+
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 50.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    QVERIFY(panel_->createStyle(QStringLiteral("Drop Blend")));
+    const auto blendMime = styleMime(QStringLiteral("Drop Blend"));
+    QVERIFY(layers_->dropMimeForTest(blendMime.get(), QStringLiteral("2"), Qt::NoModifier));
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
 }
 
 void StylesPanelTest::dropOnCanvasAppliesToLayerUnderPointer()
@@ -364,6 +427,86 @@ void StylesPanelTest::createCapturesActiveLayerStyle()
              9.0);
 }
 
+void StylesPanelTest::newStyleDialogDefaultsAndValidation()
+{
+    setupLayers();
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    NewStyleDialog dialog(QStringLiteral("Style"), true);
+    auto* name = dialog.findChild<QLineEdit*>(QStringLiteral("newStyleName"));
+    auto* effects = dialog.findChild<QCheckBox*>(QStringLiteral("newStyleIncludeEffects"));
+    auto* blending = dialog.findChild<QCheckBox*>(QStringLiteral("newStyleIncludeBlending"));
+    auto* ok = dialog.findChild<QPushButton*>(QStringLiteral("newStyleOk"));
+    QVERIFY(name && effects && blending && ok);
+    QVERIFY(effects->isChecked() && effects->isEnabled());
+    QVERIFY(blending->isChecked() && blending->isEnabled());
+    name->setText(QString());
+    QVERIFY(!ok->isEnabled());
+    name->setText(QStringLiteral("Mine"));
+    QVERIFY(ok->isEnabled());
+    effects->setChecked(false);
+    blending->setChecked(false);
+    QVERIFY(!ok->isEnabled());
+    blending->setChecked(true);
+    QVERIFY(ok->isEnabled());
+}
+
+void StylesPanelTest::createBlendingOnlyStyle()
+{
+    setupLayers();
+    showPanel();
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 50.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.fillOpacity"), 25.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    QVERIFY(panel_->createStyle(QStringLiteral("Blend Only"), false, true));
+    QCOMPARE(styleNames().last(), QStringLiteral("Blend Only"));
+
+    QVERIFY(layer_style_set(*view_, QStringLiteral("2"), QStringLiteral("stroke.on"), 1.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("2"));
+    panel_->applyRow(styles().size() - 1, false);
+    QVERIFY(!layer_style_has(*view_, QStringLiteral("2")));
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.fillOpacity")), 25.0);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("BlendOnly.asl"));
+    QString error;
+    QVERIFY2(savePresetFile(path, PresetType::Styles, styles(), &error), qPrintable(error));
+    QVERIFY(PresetStore::current().replace(PresetType::Styles, {}, &error));
+    const PresetImport report = readPresetFile(path, PresetType::Styles);
+    QVERIFY2(report.ok, qPrintable(report.diagnostics));
+    QVERIFY(PresetStore::current().commitImport(PresetType::Styles, report, true, false, &error));
+    QVERIFY(styleRow(QStringLiteral("Blend Only")) >= 0);
+    QVERIFY(layer_style_clear(*view_, {QStringLiteral("2")}) >= 0);
+    select_layer_path(*view_, QStringLiteral("2"));
+    panel_->applyRow(styleRow(QStringLiteral("Blend Only")), false);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
+}
+
+void StylesPanelTest::createEffectsOnlyStyle()
+{
+    setupLayers();
+    showPanel();
+    QVERIFY(layer_style_set(*view_, QStringLiteral("2"), QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity"), 50.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("1"));
+    panel_->refresh();
+    QVERIFY(panel_->createStyle(QStringLiteral("Effects Only"), true, false));
+    select_layer_path(*view_, QStringLiteral("2"));
+    panel_->applyRow(styles().size() - 1, false);
+    QVERIFY(on(QStringLiteral("2"), QStringLiteral("stroke")));
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
+}
+
 void StylesPanelTest::createNeedsAStyledLayer()
 {
     setupLayers();
@@ -377,6 +520,21 @@ void StylesPanelTest::createNeedsAStyledLayer()
     QVERIFY(!create->isEnabled());
     QVERIFY(!panel_->createStyle(QStringLiteral("Nothing")));
 
+    QVERIFY(layer_style_set(*view_, QStringLiteral("2"), QStringLiteral("blending.mode"), 3.0));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    select_layer_path(*view_, QStringLiteral("2"));
+    panel_->refresh();
+    QVERIFY(panel_->newButtonForTest()->isEnabled());
+    panel_->updatePanelMenu(&menu);
+    QVERIFY(create->isEnabled());
+    NewStyleDialog blendOnly(QStringLiteral("Style"), false);
+    auto* effects = blendOnly.findChild<QCheckBox*>(QStringLiteral("newStyleIncludeEffects"));
+    auto* blending = blendOnly.findChild<QCheckBox*>(QStringLiteral("newStyleIncludeBlending"));
+    QVERIFY(effects && blending);
+    QVERIFY(!effects->isEnabled() && !effects->isChecked());
+    QVERIFY(blending->isChecked());
+    QVERIFY(panel_->createStyle(QStringLiteral("Blend Only"), false, true));
+
     select_layer_path(*view_, QStringLiteral("1"));
     panel_->refresh();
     QVERIFY(panel_->newButtonForTest()->isEnabled());
@@ -387,11 +545,25 @@ void StylesPanelTest::createNeedsAStyledLayer()
 void StylesPanelTest::clearStyleRemovesEffects()
 {
     setupLayers();
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.mode"), 3.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity"), 50.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.fillOpacity"), 25.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.knockout"), 2.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.include1"), 0.0));
+    QVERIFY(layer_style_set(*view_, QStringLiteral("1"), QStringLiteral("blending.blendInterior"), 1.0));
+    QVERIFY(layer_style_set_blend_if(*view_, QStringLiteral("1"), 0, 60000));
+    layer_style_commit(*view_, QStringLiteral("Layer Style"));
     select_layer_path(*view_, QStringLiteral("1"));
     panel_->refresh();
     const int states = view_->history_count();
     panel_->clearButtonForTest()->click();
     QVERIFY(!layer_style_has(*view_, QStringLiteral("1")));
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.mode")), 0.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.opacity")), 100.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.fillOpacity")), 100.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.knockout")), 0.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.include1")), 1.0);
+    QCOMPARE(layer_style_value(*view_, QStringLiteral("1"), QStringLiteral("blending.blendInterior")), 0.0);
     QCOMPARE(view_->history_count(), states + 1);
 }
 

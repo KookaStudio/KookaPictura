@@ -56,6 +56,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/layer_style_dialog.h
     crates/pictura-app/cpp/layer_style_dialog_bar.cpp
     crates/pictura-app/cpp/layer_style_dialog_keys.h
+    crates/pictura-app/cpp/new_style_dialog.cpp
+    crates/pictura-app/cpp/new_style_dialog.h
     crates/pictura-app/cpp/mask_display_options_dialog.cpp
     crates/pictura-app/cpp/new_brush_dialog.cpp
     crates/pictura-app/cpp/new_brush_dialog.h

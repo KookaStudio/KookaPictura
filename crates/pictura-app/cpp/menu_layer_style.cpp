@@ -224,6 +224,19 @@ void MenuRegistrar::wireLayerStyleMenu()
         }
         return false;
     };
+    const auto anyClearable = [this, selected]() {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        for (const QString& path : selected()) {
+            if ((layer_style_has(*view, path) || layer_style_has_blending(*view, path))
+                && style_preset_can_apply(*view, path)) {
+                return true;
+            }
+        }
+        return false;
+    };
     wire(
         QString::fromLatin1(command_ids::LayerStyleClearLayerStyle),
         [this, selected]() {
@@ -232,7 +245,7 @@ void MenuRegistrar::wireLayerStyleMenu()
                 layer_style_clear(*view, selected());
             }
         },
-        anyStyled);
+        anyClearable);
     wire(
         QString::fromLatin1(command_ids::LayerStyleScaleEffects),
         [this, selected]() {

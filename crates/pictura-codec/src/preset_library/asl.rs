@@ -20,9 +20,12 @@ pub fn encode_asl(library: &Library) -> Result<Vec<u8>, Diagnostic> {
     let mut seen = HashSet::new();
     let mut records = Vec::new();
     for (index, entry) in library.entries.iter().enumerate() {
-        let Payload::Style(effects) = &entry.payload else {
+        let Payload::Style(style) = &entry.payload else {
             return Err(error(0, format!("{} is not a layer style", entry.name)));
         };
+        if style.effects.is_none() && style.blend_options.is_none() {
+            return Err(error(0, format!("{} is not a layer style", entry.name)));
+        }
         for record in pattern_records(&entry.opaque)
             .ok_or_else(|| error(0, format!("{} carries malformed patterns", entry.name)))?
         {
@@ -36,7 +39,7 @@ pub fn encode_asl(library: &Library) -> Result<Vec<u8>, Diagnostic> {
         }
         let mut record = Vec::new();
         push_descriptor(&mut record, &identity(&entry.name, index));
-        push_descriptor(&mut record, &style(effects));
+        push_descriptor(&mut record, &style_descriptor(style));
         record.resize(record.len().next_multiple_of(4), 0);
         push_len(&mut records, record.len())?;
         records.extend_from_slice(&record);
@@ -108,7 +111,7 @@ fn identity(name: &str, index: usize) -> ActionDescriptor {
     )
 }
 
-fn style(effects: &ActionDescriptor) -> ActionDescriptor {
+fn style_descriptor(style: &super::Style) -> ActionDescriptor {
     let mode = descriptor(
         code(b"null"),
         vec![
@@ -122,19 +125,23 @@ fn style(effects: &ActionDescriptor) -> ActionDescriptor {
             (code(b"Dpth"), ActionValue::Integer(8)),
         ],
     );
-    descriptor(
-        code(b"Styl"),
-        vec![
-            (
-                ActionKey::String(b"documentMode".to_vec()),
-                ActionValue::Descriptor(Box::new(mode)),
-            ),
-            (
-                code(b"Lefx"),
-                ActionValue::Descriptor(Box::new(effects.clone())),
-            ),
-        ],
-    )
+    let mut items = vec![(
+        ActionKey::String(b"documentMode".to_vec()),
+        ActionValue::Descriptor(Box::new(mode)),
+    )];
+    if let Some(effects) = &style.effects {
+        items.push((
+            code(b"Lefx"),
+            ActionValue::Descriptor(Box::new(effects.clone())),
+        ));
+    }
+    if let Some(blend_options) = &style.blend_options {
+        items.push((
+            ActionKey::String(b"blendOptions".to_vec()),
+            ActionValue::Descriptor(Box::new(blend_options.clone())),
+        ));
+    }
+    descriptor(code(b"Styl"), items)
 }
 
 /// A deterministic UUID-shaped identifier, so saving the same list twice

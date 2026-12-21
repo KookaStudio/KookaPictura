@@ -3,10 +3,11 @@ use pictura_codec::action_descriptor::{
 };
 use pictura_codec::preset_library::{
     decode, encode_asl, encode_grouped_ase, encode_native, encode_pat, encode_swatches,
-    style_patterns, AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Swatch,
-    SwatchRole,
+    style_patterns, AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Style,
+    StyleBlendOptions, Swatch, SwatchRole,
 };
 use pictura_codec::PatternPixels;
+use pictura_core::{BlendIf, BlendMode, Knockout};
 
 fn swatch(name: &str, color: Color) -> Preset {
     Preset {
@@ -351,7 +352,13 @@ fn preset_libraries_decode_supported_payloads() {
     let decoded = decode(Kind::Styles, Format::Asl, &style).unwrap();
     assert_native_fidelity(&decoded.library);
     assert_eq!(decoded.library.entries[0].name, "Shadow");
-    assert_eq!(decoded.library.entries[0].payload, Payload::Style(effect));
+    assert_eq!(
+        decoded.library.entries[0].payload,
+        Payload::Style(Style {
+            effects: Some(effect),
+            blend_options: None,
+        })
+    );
 
     let mut tpl = b"8BTP\0\0\0\x03\0\0\0\x018BIMtptp".to_vec();
     let mut record = vec![0, 0, 0, 1];
@@ -1048,7 +1055,10 @@ fn style_entry(name: &str, distance: f64, opaque: Vec<u8>) -> Preset {
     }
     Preset {
         name: name.into(),
-        payload: Payload::Style(lefx),
+        payload: Payload::Style(Style {
+            effects: Some(lefx),
+            blend_options: None,
+        }),
         opaque,
     }
 }
@@ -1113,6 +1123,143 @@ fn asl_export_writes_shared_patterns_once() {
     assert_eq!(block, shared.len());
     let patterns = style_patterns(&file[12..12 + block]).unwrap();
     assert_eq!(patterns.len(), 1);
+}
+
+fn blend_style() -> (Style, StyleBlendOptions) {
+    let shadow = object(*b"DrSh", vec![(*b"enab", ActionValue::Boolean(true))]);
+    let lefx = object(
+        *b"Lefx",
+        vec![(*b"DrSh", ActionValue::Descriptor(Box::new(shadow)))],
+    );
+    let options = StyleBlendOptions {
+        mode: BlendMode::Multiply,
+        opacity: 50,
+        fill_opacity: 25,
+        knockout: Knockout::Deep,
+        blend_clipped: false,
+        blend_interior: true,
+        transparency_shapes: false,
+        layer_mask_hides_effects: true,
+        vector_mask_hides_effects: true,
+        blend_if: BlendIf {
+            composite_source: (u16::from_be_bytes([10, 20]), u16::from_be_bytes([200, 220])),
+            composite_dest: (0, 65535),
+            channel_ranges: vec![((0, u16::from_be_bytes([5, 15])), (0, 65535))],
+        },
+        restricted_channels: vec![1, 2],
+    };
+    let mut blend = options.to_descriptor();
+    blend.items.push((
+        ActionKey::String(b"unknownKey".to_vec()),
+        ActionValue::Text("kept".into()),
+    ));
+    (
+        Style {
+            effects: Some(lefx),
+            blend_options: Some(blend),
+        },
+        options,
+    )
+}
+
+#[test]
+fn asl_blend_options_round_trip() {
+    let (style, options) = blend_style();
+    let library = Library {
+        kind: Kind::Styles,
+        entries: vec![Preset {
+            name: "Blended".into(),
+            payload: Payload::Style(style.clone()),
+            opaque: Vec::new(),
+        }],
+    };
+    let file = encode_asl(&library).unwrap();
+    let decoded = decode(Kind::Styles, Format::Asl, &file).unwrap();
+    assert!(decoded.diagnostics.is_empty(), "{:?}", decoded.diagnostics);
+    assert_eq!(decoded.library.entries[0].payload, Payload::Style(style));
+    let Payload::Style(got) = &decoded.library.entries[0].payload else {
+        panic!("missing style")
+    };
+    let raw = got.blend_options.as_ref().expect("blendOptions present");
+    assert_eq!(
+        StyleBlendOptions::from_descriptor(raw),
+        options,
+        "every typed field round-trips"
+    );
+    let again = encode_asl(&decoded.library).unwrap();
+    let decoded_again = decode(Kind::Styles, Format::Asl, &again).unwrap();
+    assert_eq!(decoded_again.library, decoded.library);
+}
+
+#[test]
+fn asl_blend_options_only() {
+    let options = StyleBlendOptions {
+        mode: BlendMode::Screen,
+        opacity: 40,
+        ..StyleBlendOptions::default()
+    };
+    let mut file = b"\0\x028BSL\0\x03\0\0\0\0\0\0\0\x01".to_vec();
+    let mut record = Vec::new();
+    descriptor(
+        &mut record,
+        &object(
+            *b"null",
+            vec![(*b"Nm  ", ActionValue::Text("Blend only".into()))],
+        ),
+    );
+    let mut styl = object(*b"Styl", Vec::new());
+    styl.items.push((
+        ActionKey::String(b"blendOptions".to_vec()),
+        ActionValue::Descriptor(Box::new(options.to_descriptor())),
+    ));
+    descriptor(&mut record, &styl);
+    number(&mut file, record.len() as u32);
+    file.extend(record);
+    let decoded = decode(Kind::Styles, Format::Asl, &file).unwrap();
+    assert!(decoded.diagnostics.is_empty(), "{:?}", decoded.diagnostics);
+    let Payload::Style(style) = &decoded.library.entries[0].payload else {
+        panic!("missing style")
+    };
+    assert!(style.effects.is_none());
+    let raw = style.blend_options.as_ref().expect("blendOptions present");
+    assert_eq!(StyleBlendOptions::from_descriptor(raw), options);
+}
+
+#[test]
+fn native_style_blend_round_trip() {
+    let (style, _) = blend_style();
+    let library = Library {
+        kind: Kind::Styles,
+        entries: vec![Preset {
+            name: "Blended".into(),
+            payload: Payload::Style(style.clone()),
+            opaque: Vec::new(),
+        }],
+    };
+    let bytes = encode_native(&library).unwrap();
+    let decoded = decode(Kind::Styles, Format::Native, &bytes).unwrap();
+    assert_eq!(decoded.library, library);
+
+    let legacy = style_entry("Legacy", 4.0, Vec::new());
+    let Payload::Style(legacy_style) = &legacy.payload else {
+        unreachable!()
+    };
+    let effects = legacy_style.effects.as_ref().unwrap();
+    let effects_bytes = write_action_descriptor(effects, false);
+    let mut record = Vec::new();
+    number(&mut record, legacy.name.len() as u32);
+    record.extend_from_slice(legacy.name.as_bytes());
+    number(&mut record, 0);
+    record.push(6);
+    number(&mut record, effects_bytes.len() as u32);
+    record.extend_from_slice(&effects_bytes);
+    let mut bytes = b"KPPRESET\0\x01".to_vec();
+    bytes.push(Kind::Styles as u8);
+    number(&mut bytes, 1);
+    number(&mut bytes, record.len() as u32);
+    bytes.extend_from_slice(&record);
+    let decoded = decode(Kind::Styles, Format::Native, &bytes).unwrap();
+    assert_eq!(decoded.library.entries[0].payload, legacy.payload);
 }
 
 #[test]

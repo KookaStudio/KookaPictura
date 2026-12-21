@@ -1,6 +1,7 @@
 #include "styles_panel.h"
 
 #include "api/layers_bridge.h"
+#include "new_style_dialog.h"
 #include "preset_manager.h"
 
 #include <QtCore/QFileInfo>
@@ -222,7 +223,8 @@ bool StylesPanel::canCreateStyle() const
         return false;
     }
     const QString path = view_->active_layer_path();
-    return !path.isEmpty() && layer_style_has(*view_, path) && layer_style_can_edit(*view_, path);
+    return !path.isEmpty() && style_preset_can_apply(*view_, path)
+           && (layer_style_has(*view_, path) || layer_style_has_blending(*view_, path));
 }
 
 void StylesPanel::updateButtons()
@@ -257,12 +259,13 @@ QString StylesPanel::uniqueName(const QString& base) const
     return name;
 }
 
-bool StylesPanel::createStyle(const QString& name)
+bool StylesPanel::createStyle(const QString& name, bool includeEffects, bool includeBlending)
 {
     if (!presets_ || name.trimmed().isEmpty() || !canCreateStyle()) {
         return false;
     }
-    const auto native = layer_style_make_preset(*view_, view_->active_layer_path(), name.trimmed());
+    const auto native = layer_style_make_preset(*view_, view_->active_layer_path(), name.trimmed(),
+                                                includeEffects, includeBlending);
     if (native.empty()) {
         return false;
     }
@@ -283,11 +286,10 @@ void StylesPanel::createInteractive()
     if (!canCreateStyle()) {
         return;
     }
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("New Style"), tr("Name:"), QLineEdit::Normal,
-                                               uniqueName(tr("Style")), &ok);
-    if (ok) {
-        createStyle(name);
+    const QString path = view_->active_layer_path();
+    NewStyleDialog dialog(uniqueName(tr("Style")), layer_style_has(*view_, path), this);
+    if (dialog.exec() == QDialog::Accepted) {
+        createStyle(dialog.name(), dialog.includeEffects(), dialog.includeBlending());
     }
 }
 
