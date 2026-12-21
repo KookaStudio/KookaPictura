@@ -859,7 +859,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       and Stop or Log error handling; File ▸ Open is now a recordable step and
       Save As steps carry their format options (#618).
       `crates/pictura-script/src/batch/`, `crates/pictura-app/cpp/batch_runner.cpp`.
-- [ ] The Batch Import and Bridge sources (#1406)
+- [x] The Batch Bridge source from the Files panel selection or current folder (#1406)
+- [ ] The Batch Import source (#1406)
 - [ ] The remaining Automate commands: Image Processor, Conditional Mode
       Change, PDF Presentation, Contact Sheet II, Picture Package, Photomerge
       and Web Photo Gallery (#619)

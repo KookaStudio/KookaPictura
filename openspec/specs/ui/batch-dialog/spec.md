@@ -28,7 +28,7 @@ The dialog SHALL embed one `BatchOptionsWidget` with these groups:
 - **Play:** `Set` and `Action` combo boxes listing the loaded sets and the
   chosen set's actions, defaulting to the Actions panel's selected set and
   action.
-- **Source:** a combo box with exactly `Folder` and `Opened Files`, a
+- **Source:** a combo box with exactly `Folder`, `Opened Files`, and `Bridge`, a
   `Choose…` button and folder label, and the `Override Action "Open" Commands`,
   `Include All Subfolders`, `Suppress File Open Options Dialogs`, and
   `Suppress Color Profile Warnings` checkboxes.
@@ -55,7 +55,7 @@ The error log `Save As…` button SHALL be enabled only for
 - **THEN** it contains the Play, Source, Destination, File Naming, and Errors controls with the listed choices
 
 #### Scenario: Controls follow the source and destination [bd_enablement]
-- **WHEN** the source is set to `Opened Files` and the destination to `None`
+- **WHEN** the source is set to `Opened Files` or `Bridge` and the destination to `None`
 - **THEN** the source `Choose…`, `Include All Subfolders`, destination `Choose…`, `Override Action "Save As" Commands`, and File Naming controls are disabled
 
 #### Scenario: The example follows the scheme [bd_naming_example]

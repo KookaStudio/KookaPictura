@@ -3,6 +3,7 @@
 #include "frame.h"
 #include "api/view_bridge.h"
 #include "panels/actions_panel.h"
+#include "panels/files_panel.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
@@ -46,6 +47,19 @@ bool BatchRunner::start()
     if (options_.source == BatchOptions::Source::Folder) {
         for (const QString& path : batchResolveFolder(options_.sourceFolder,
                                                       options_.includeSubfolders)) {
+            inputs_ << Input{path, nullptr, QFileInfo(path).fileName()};
+        }
+    } else if (options_.source == BatchOptions::Source::Bridge) {
+        FilesPanel* files = frame_.findChild<FilesPanel*>(QStringLiteral("filesPanel"));
+        if (!files) {
+            startError_ = tr("The Files panel is not available.");
+            return false;
+        }
+        QStringList paths = files->selectedFilePaths();
+        if (paths.isEmpty() && !files->currentFolder().isEmpty()) {
+            paths = batchResolveFolder(files->currentFolder(), false);
+        }
+        for (const QString& path : paths) {
             inputs_ << Input{path, nullptr, QFileInfo(path).fileName()};
         }
     } else {

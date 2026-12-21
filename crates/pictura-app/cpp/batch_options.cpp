@@ -18,8 +18,15 @@ QString compactJson(const QJsonObject& object)
 
 QString sourceKey(BatchOptions::Source source)
 {
-    return source == BatchOptions::Source::OpenedFiles ? QStringLiteral("openedFiles")
-                                                       : QStringLiteral("folder");
+    switch (source) {
+    case BatchOptions::Source::Folder:
+        return QStringLiteral("folder");
+    case BatchOptions::Source::OpenedFiles:
+        return QStringLiteral("openedFiles");
+    case BatchOptions::Source::Bridge:
+        return QStringLiteral("bridge");
+    }
+    return QStringLiteral("folder");
 }
 
 QString destinationKey(BatchOptions::Destination destination)
@@ -72,9 +79,10 @@ BatchOptions BatchOptions::fromJson(const QJsonObject& json)
     BatchOptions options;
     options.set = json.value(QStringLiteral("set")).toString();
     options.action = json.value(QStringLiteral("action")).toString();
-    options.source = json.value(QStringLiteral("source")).toString() == QLatin1String("openedFiles")
+    const QString source = json.value(QStringLiteral("source")).toString();
+    options.source = source == QLatin1String("openedFiles")
         ? Source::OpenedFiles
-        : Source::Folder;
+        : source == QLatin1String("bridge") ? Source::Bridge : Source::Folder;
     options.sourceFolder = json.value(QStringLiteral("sourceFolder")).toString();
     options.includeSubfolders = json.value(QStringLiteral("includeSubfolders")).toBool();
     options.overrideOpen = json.value(QStringLiteral("overrideOpen")).toBool();
