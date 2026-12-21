@@ -776,6 +776,7 @@ free	layer_can_convert_smart_object_to_layers	layer_can_convert_smart_object_to_
 free	layer_can_new_smart_object_via_copy	layer_can_new_smart_object_via_copy	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
 free	layer_can_reset_smart_object_transform	layer_can_reset_smart_object_transform	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
 free	layer_can_set_smart_object_stack_mode	layer_can_set_smart_object_stack_mode	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
+free	layer_channel_names	layer_channel_names	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	layer_defringe	layer_defringe	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/matting.cxxqt.h
 free	layer_effects_can_drop	layer_effects_can_drop	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_effects_drop	layer_effects_drop	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
@@ -808,6 +809,7 @@ free	layer_mask_set_feather	layer_mask_set_feather	api/layers_bridge.h	pictura_a
 free	layer_mask_set_linked	layer_mask_set_linked	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/layer_masks.cxxqt.h
 free	layer_mask_set_linked_path	layer_mask_set_linked_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/layer_masks.cxxqt.h
 free	layer_name_for_path	layer_name_for_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/auto_select.cxxqt.h
+free	layer_pixel_at	layer_pixel_at	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	layer_pixel_digest	layer_pixel_digest	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	layer_remove_black_matte	layer_remove_black_matte	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/matting.cxxqt.h
 free	layer_remove_white_matte	layer_remove_white_matte	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/matting.cxxqt.h

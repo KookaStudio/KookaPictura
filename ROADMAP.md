@@ -804,6 +804,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Histogram channel menu's CMYK and Lab plates for converted documents
       (#1891)
 - [x] Individual Info readout cells and colour menus for Color Samplers (#536)
+- [x] Info panel document details (dimensions in px/in/cm, colour mode and bits,
+      channels, layer count, file size, modified state, path) and active-layer
+      details (type, channels, cursor pixel sample) (#1945)
 - [ ] Info panel sampler persistence, the sample-size readout, marquee and
       transform readouts, before/after, and the gamut exclamation (#516)
 - [x] Character panel font style, language, tsume, underline, fractional widths,

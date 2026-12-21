@@ -53,6 +53,9 @@ public:
     QString sizeTextForTest() const;
     QString rulerTextForTest() const;
     QString docTextForTest() const;
+    QString documentDetailsForTest() const;
+    QString layerDetailsForTest() const;
+    QString layerPixelForTest() const;
     QString toolTextForTest() const;
     bool sizeBlockHasMenuForTest() const;
     void setColorModeForTest(int index, const QString& mode);
@@ -101,6 +104,7 @@ private:
     void refreshColorBlock(Readout* readout, const QColor& color);
     void refresh(bool full);
     void refreshDocumentRows(int width, int height);
+    void refreshLayerPixel(int x, int y, bool inside);
     void rebuildTopRight();
     void refreshToolLabel();
     QString blockText(const Readout* readout) const;
@@ -118,7 +122,11 @@ private:
     Readout* topRight_ = nullptr;
     Readout* position_ = nullptr;
     Readout* size_ = nullptr;
+    QWidget* contentWidget_ = nullptr;
     QLabel* docLabel_ = nullptr;
+    QLabel* docDetailsLabel_ = nullptr;
+    QLabel* layerInfoLabel_ = nullptr;
+    QLabel* layerPixelLabel_ = nullptr;
     QLabel* scaleLabel_ = nullptr;
     bool showScale_ = false;
     QGridLayout* samplerGrid_ = nullptr;

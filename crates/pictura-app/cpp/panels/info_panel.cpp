@@ -7,8 +7,11 @@
 #include "icons.h"
 
 #include "api/document_bridge.h"
+#include "api/layers_api.h"
+#include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/engine_bridge.h"
+#include "api/transform_api.h"
 
 #include <QtCore/QEvent>
 #include <QtCore/QPair>
@@ -23,6 +26,7 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
@@ -53,6 +57,72 @@ QString capitaliseFirst(QString text)
     return text;
 }
 
+QString fileSizeText(double bytes)
+{
+    if (!(bytes > 0.0)) {
+        return QStringLiteral("—");
+    }
+    constexpr double kMiB = 1024.0 * 1024.0;
+    if (bytes >= kMiB) {
+        return uiNumericLocale().toString(bytes / kMiB, 'f', 1) + QLatin1Char('M');
+    }
+    return uiNumericLocale().toString(bytes / 1024.0, 'f', 1) + QLatin1Char('K');
+}
+
+QString colourModeText(const QString& mode)
+{
+    if (mode == QLatin1String("rgb")) return QStringLiteral("RGB");
+    if (mode == QLatin1String("grayscale")) return QStringLiteral("Grayscale");
+    if (mode == QLatin1String("cmyk")) return QStringLiteral("CMYK");
+    if (mode == QLatin1String("lab")) return QStringLiteral("Lab");
+    if (mode == QLatin1String("bitmap")) return QStringLiteral("Bitmap");
+    if (mode == QLatin1String("indexed")) return QStringLiteral("Indexed");
+    if (mode == QLatin1String("duotone")) return QStringLiteral("Duotone");
+    if (mode == QLatin1String("multichannel")) return QStringLiteral("Multichannel");
+    return mode.isEmpty() ? QStringLiteral("—") : mode;
+}
+
+QStringList colourChannelNames(const QString& mode)
+{
+    if (mode == QLatin1String("grayscale")) return {QStringLiteral("Gray")};
+    if (mode == QLatin1String("cmyk")) {
+        return {QStringLiteral("C"), QStringLiteral("M"), QStringLiteral("Y"), QStringLiteral("K")};
+    }
+    if (mode == QLatin1String("lab")) {
+        return {QStringLiteral("L"), QStringLiteral("a"), QStringLiteral("b")};
+    }
+    if (mode == QLatin1String("bitmap")) return {QStringLiteral("Bitmap")};
+    if (mode == QLatin1String("indexed")) return {QStringLiteral("Indexed")};
+    if (mode == QLatin1String("duotone")) return {QStringLiteral("Duotone")};
+    if (mode == QLatin1String("multichannel")) {
+        return {QStringLiteral("Channel 1"), QStringLiteral("Channel 2"), QStringLiteral("Channel 3")};
+    }
+    return {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")};
+}
+
+QString layerTypeText(const pictura::layers_api::LayerRow& row)
+{
+    if (row.kind == QLatin1String("group")) return QStringLiteral("Group");
+    if (row.kind == QLatin1String("background")) return QStringLiteral("Background");
+    if (row.kind == QLatin1String("type")) return QStringLiteral("Type");
+    if (row.shape) return QStringLiteral("Shape");
+    if (row.hasAdjustment) return QStringLiteral("Adjustment");
+    if (row.smartObject) return QStringLiteral("Smart Object");
+    if (row.kind == QLatin1String("pixel")) return QStringLiteral("Pixel");
+    return row.kind;
+}
+
+// The panel content scrolls inside its dock so the taller detail rows never
+// force the panel column's minimum height.
+class InfoScrollArea : public QScrollArea {
+public:
+    explicit InfoScrollArea(QWidget* parent = nullptr)
+        : QScrollArea(parent)
+    {
+    }
+    QSize minimumSizeHint() const override { return QSize(0, 0); }
+};
+
 } // namespace
 
 InfoPanel::InfoPanel(QWidget* parent)
@@ -60,7 +130,25 @@ InfoPanel::InfoPanel(QWidget* parent)
 {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(4, 4, 4, 4);
-    outer->setSpacing(4);
+    outer->setSpacing(0);
+    auto* scroll = new InfoScrollArea(this);
+    scroll->setObjectName(QStringLiteral("infoScroll"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    outer->addWidget(scroll);
+    contentWidget_ = new QWidget(scroll);
+    auto* content = new QVBoxLayout(contentWidget_);
+    content->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(4);
+    scroll->setWidget(contentWidget_);
+
+    int baseFontPx = QApplication::font().pixelSize();
+    if (baseFontPx <= 0) {
+        baseFontPx = 12;
+    }
+    QFont detailFont = font();
+    detailFont.setPixelSize(baseFontPx - 2);
 
     grid_ = new QGridLayout;
     grid_->setContentsMargins(0, 0, 0, 0);
@@ -68,7 +156,7 @@ InfoPanel::InfoPanel(QWidget* parent)
     grid_->setVerticalSpacing(0);
     grid_->setColumnStretch(0, 1);
     grid_->setColumnStretch(1, 1);
-    outer->addLayout(grid_);
+    content->addLayout(grid_);
 
     topLeft_ = addReadout(grid_, 0, 0,
                           {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")},
@@ -90,18 +178,25 @@ InfoPanel::InfoPanel(QWidget* parent)
     rule->setObjectName(QStringLiteral("infoRule"));
     rule->setAttribute(Qt::WA_StyledBackground, true);
     rule->setFixedHeight(1);
-    outer->addWidget(rule);
+    content->addWidget(rule);
 
     docLabel_ = new QLabel(this);
     docLabel_->setObjectName(QStringLiteral("infoDocSize"));
-    outer->addWidget(docLabel_);
+    content->addWidget(docLabel_);
+
+    docDetailsLabel_ = new QLabel(this);
+    docDetailsLabel_->setObjectName(QStringLiteral("infoDocumentDetails"));
+    docDetailsLabel_->setTextFormat(Qt::PlainText);
+    docDetailsLabel_->setWordWrap(true);
+    docDetailsLabel_->setFont(detailFont);
+    content->addWidget(docDetailsLabel_);
 
     if (edition_is_extended()) {
         scaleLabel_ = new QLabel(this);
         scaleLabel_->setObjectName(QStringLiteral("infoMeasurementScale"));
         scaleLabel_->setTextFormat(Qt::PlainText);
         scaleLabel_->hide();
-        outer->addWidget(scaleLabel_);
+        content->addWidget(scaleLabel_);
     }
 
     samplerGrid_ = new QGridLayout;
@@ -109,7 +204,7 @@ InfoPanel::InfoPanel(QWidget* parent)
     samplerGrid_->setSpacing(0);
     samplerGrid_->setColumnStretch(0, 1);
     samplerGrid_->setColumnStretch(1, 1);
-    outer->addLayout(samplerGrid_);
+    content->addLayout(samplerGrid_);
     for (int i = 0; i < 4; ++i) {
         samplers_[i] = addReadout(samplerGrid_, i / 2, i % 2,
                                   {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")},
@@ -121,23 +216,31 @@ InfoPanel::InfoPanel(QWidget* parent)
         samplers_[i]->widget->hide();
     }
 
+    layerInfoLabel_ = new QLabel(this);
+    layerInfoLabel_->setObjectName(QStringLiteral("infoLayerDetails"));
+    layerInfoLabel_->setTextFormat(Qt::PlainText);
+    layerInfoLabel_->setWordWrap(true);
+    layerInfoLabel_->setFont(detailFont);
+    content->addWidget(layerInfoLabel_);
+
+    layerPixelLabel_ = new QLabel(this);
+    layerPixelLabel_->setObjectName(QStringLiteral("infoLayerPixel"));
+    layerPixelLabel_->setTextFormat(Qt::PlainText);
+    layerPixelLabel_->setWordWrap(true);
+    layerPixelLabel_->setFont(detailFont);
+    content->addWidget(layerPixelLabel_);
+
     toolLabel_ = new QLabel(this);
     toolLabel_->setTextFormat(Qt::PlainText);
     toolLabel_->setObjectName(QStringLiteral("infoTool"));
     toolLabel_->setWordWrap(true);
     toolLabel_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    int baseFontPx = QApplication::font().pixelSize();
-    if (baseFontPx <= 0) {
-        baseFontPx = 12;
-    }
-    QFont toolFont = toolLabel_->font();
-    toolFont.setPixelSize(baseFontPx - 2);
-    toolLabel_->setFont(toolFont);
-    outer->addWidget(toolLabel_);
+    toolLabel_->setFont(detailFont);
+    content->addWidget(toolLabel_);
 
     // The readouts keep their natural height: a trailing stretch absorbs the
     // panel's leftover space instead of the top row flex-growing into it.
-    outer->addStretch(1);
+    content->addStretch(1);
 
     refresh();
 }
@@ -657,6 +760,9 @@ void InfoPanel::refresh(bool full)
         setValues(position_, {});
         setValues(size_, {});
         docLabel_->clear();
+        docDetailsLabel_->clear();
+        layerInfoLabel_->clear();
+        layerPixelLabel_->clear();
         if (scaleLabel_) {
             scaleLabel_->clear();
             scaleLabel_->hide();
@@ -741,9 +847,33 @@ void InfoPanel::refresh(bool full)
         }
     }
 
+    refreshLayerPixel(x, y, inside);
+
     if (full) {
         refreshDocumentRows(width, height);
     }
+}
+
+void InfoPanel::refreshLayerPixel(int x, int y, bool inside)
+{
+    if (!layerPixelLabel_) {
+        return;
+    }
+    const QString path = view_ ? view_->active_layer_path() : QString();
+    if (!inside || path.isEmpty()) {
+        layerPixelLabel_->setText(tr("Layer pixel: —"));
+        return;
+    }
+    const ::rust::Vec<int32_t> rgba = layer_pixel_at(*view_, path, x, y);
+    if (rgba.size() != 4) {
+        layerPixelLabel_->setText(tr("Layer pixel: —"));
+        return;
+    }
+    const auto locale = uiNumericLocale();
+    layerPixelLabel_->setText(
+        tr("Layer pixel: R : %1  G : %2  B : %3  A : %4")
+            .arg(locale.toString(rgba[0]), locale.toString(rgba[1]),
+                 locale.toString(rgba[2]), locale.toString(rgba[3])));
 }
 
 void InfoPanel::refreshDocumentRows(int width, int height)
@@ -758,6 +888,71 @@ void InfoPanel::refreshDocumentRows(int width, int height)
         scaleLabel_->setVisible(showScale_);
     }
     docLabel_->setText(documentSizesText(view_));
+
+    const auto locale = uiNumericLocale();
+    const QString mode = QString(channels_mode(*view_));
+    QStringList channelNames = colourChannelNames(mode);
+    channelNames += channels_alpha_names(*view_);
+    const QVector<layers_api::LayerRow> rows = layers_api::rows(*view_);
+    int layerCount = 0;
+    int groupCount = 0;
+    for (const auto& row : rows) {
+        if (row.kind == QLatin1String("group")) {
+            ++groupCount;
+        } else {
+            ++layerCount;
+        }
+    }
+    const ::rust::Vec<double> bytes = document_size_bytes(*view_);
+    const double diskBytes = bytes.size() == 2 ? bytes[1] : 0.0;
+    const QString path = view_->file_path();
+    const QString groups =
+        groupCount == 0 ? QString()
+                        : (groupCount == 1 ? tr(" (1 group)")
+                                           : tr(" (%1 groups)").arg(locale.toString(groupCount)));
+    const QStringList docLines = {
+        tr("Size: %1 × %2 px · %3 × %4 in · %5 × %6 cm")
+            .arg(locale.toString(width), locale.toString(height),
+                 formatMeasure(double(width), MeasureUnit::Inches, width),
+                 formatMeasure(double(height), MeasureUnit::Inches, height),
+                 formatMeasure(double(width), MeasureUnit::Centimeters, width),
+                 formatMeasure(double(height), MeasureUnit::Centimeters, height)),
+        tr("Color: %1 · %2-bit/channel · Channels (%3): %4")
+            .arg(colourModeText(mode), locale.toString(view_->document_depth_bits()),
+                 locale.toString(int(channelNames.size())),
+                 channelNames.isEmpty() ? QStringLiteral("—")
+                                        : channelNames.join(QStringLiteral(", "))),
+        tr("Layers: %1%2 · File: %3 · Modified: %4")
+            .arg(locale.toString(layerCount), groups, fileSizeText(diskBytes),
+                 view_->is_dirty() ? tr("Yes") : tr("No")),
+        tr("Path: %1").arg(path.isEmpty() ? tr("Untitled") : path),
+    };
+    docDetailsLabel_->setText(docLines.join(QLatin1Char('\n')));
+
+    const QString activePath = view_->active_layer_path();
+    const layers_api::LayerRow* activeRow = nullptr;
+    for (const auto& row : rows) {
+        if (row.path == activePath) {
+            activeRow = &row;
+            break;
+        }
+    }
+    if (activePath.isEmpty() || !activeRow) {
+        layerInfoLabel_->setText(tr("Layer: None"));
+    } else {
+        QString line = tr("Layer: %1 (%2)").arg(activeRow->name, layerTypeText(*activeRow));
+        const transform_api::LayerRect rect = transform_api::layerRect(*view_, activePath);
+        if (rect.valid && activeRow->kind != QLatin1String("group")) {
+            line += tr(" · %1 × %2 px")
+                        .arg(locale.toString(rect.width()), locale.toString(rect.height()));
+        }
+        const QStringList channels = layer_channel_names(*view_, activePath);
+        layerInfoLabel_->setText(
+            line + QLatin1Char('\n')
+            + tr("Layer channels: %1")
+                  .arg(channels.isEmpty() ? QStringLiteral("—")
+                                          : channels.join(QStringLiteral(", "))));
+    }
 
     refreshSamplers();
 }
@@ -807,7 +1002,10 @@ void InfoPanel::layoutSamplers()
 {
     int minimum = 0;
     for (int i = 0; i < samplerCount_; ++i) minimum = qMax(minimum, samplers_[i]->widget->sizeHint().width());
-    const int columns = contentsRect().width() >= 2 * minimum + 8 ? 2 : 1;
+    const int available = contentWidget_ && contentWidget_->width() > 0
+                              ? contentWidget_->width()
+                              : contentsRect().width();
+    const int columns = available >= 2 * minimum + 8 ? 2 : 1;
     if (columns == samplerColumns_) return;
     samplerColumns_ = columns;
     for (int i = 0; i < 4; ++i) {
@@ -906,6 +1104,21 @@ QString InfoPanel::rulerTextForTest() const
 }
 
 QString InfoPanel::docTextForTest() const { return docLabel_->text(); }
+
+QString InfoPanel::documentDetailsForTest() const
+{
+    return docDetailsLabel_ ? docDetailsLabel_->text() : QString();
+}
+
+QString InfoPanel::layerDetailsForTest() const
+{
+    return layerInfoLabel_ ? layerInfoLabel_->text() : QString();
+}
+
+QString InfoPanel::layerPixelForTest() const
+{
+    return layerPixelLabel_ ? layerPixelLabel_->text() : QString();
+}
 
 QString InfoPanel::toolTextForTest() const
 {

@@ -3,10 +3,12 @@
 //!
 //! [`PictureView`]: super::qobject::PictureView
 
+mod details;
 mod digest;
 mod imp;
 
 use super::qobject::PictureView;
+use details::{layer_channel_names, layer_pixel_at};
 use digest::layer_pixel_digest;
 use imp::*;
 
@@ -65,5 +67,13 @@ pub mod ffi {
         /// tile by tile (#1290); empty when there is no document or no such
         /// layer.
         fn layer_pixel_digest(view: &PictureView, path: &QString) -> Vec<i64>;
+
+        /// Channel labels of the layer at `path` in display order; empty when
+        /// there is no document or no such layer.
+        fn layer_channel_names(view: &PictureView, path: &QString) -> QStringList;
+
+        /// The layer's own RGBA sample at document `(x, y)` as `[r, g, b, a]`;
+        /// empty when out of bounds, no such layer, or no pixel planes.
+        fn layer_pixel_at(view: &PictureView, path: &QString, x: i32, y: i32) -> Vec<i32>;
     }
 }

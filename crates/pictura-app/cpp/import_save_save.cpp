@@ -443,6 +443,9 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
     }
     documents_.updateTabTitle(index);
     rememberRecent(path);
+    if (hooks_.requestRefresh) {
+        hooks_.requestRefresh();
+    }
     if (hooks_.updateWindowTitle) {
         hooks_.updateWindowTitle();
     }
