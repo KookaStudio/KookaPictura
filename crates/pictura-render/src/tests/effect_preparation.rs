@@ -459,10 +459,36 @@ fn banded_sub_region_builds_region_passes() {
     let clip = rect(30, 15, 190, 75);
     assert!(crate::composite_region::banded(&d, 160));
     crate::purge_source_cache();
+    let before = crate::layer_source::pass_cache_len();
+    let plan = crate::composite_plan::CompositePlan::build_banded(&d, clip);
+    let passes = plan.roots[1].passes.as_ref().expect("styled layer passes");
+    let mut seen = false;
+    for pass in passes.below.iter().chain(&passes.fold).chain(&passes.above) {
+        seen = true;
+        assert!(
+            pass.rect.left >= clip.left
+                && pass.rect.top >= clip.top
+                && pass.rect.right <= clip.right
+                && pass.rect.bottom <= clip.bottom,
+            "pass {:?} escapes {clip:?}",
+            pass.rect
+        );
+    }
+    assert!(seen, "the banded sub-region builds passes");
+    assert_eq!(
+        crate::layer_source::pass_cache_len(),
+        before,
+        "the banded sub-region plan retains no pass"
+    );
     let guard = Guard::new(&d, vec![]);
     let part = crate::composite::composite_rgba_region(&d, 15, 30, 60, 160);
     let records = guard.probe.snapshot();
     drop(guard);
+    assert_eq!(
+        crate::layer_source::pass_cache_len(),
+        before,
+        "the banded sub-region composite retains no pass"
+    );
     let layer = &d.layers[1];
     assert_eq!(
         count(

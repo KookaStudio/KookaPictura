@@ -691,59 +691,6 @@ fn sub_region_pass_is_not_retained() {
 }
 
 #[test]
-fn banded_sub_region_pass_is_not_retained_and_bounded() {
-    let _guard = locked();
-    let mut layer = solid(
-        "styled",
-        rect(20, 10, 40, 30),
-        (255, 0, 0),
-        255,
-        pictura_core::BlendMode::Normal,
-        255,
-    );
-    crate::set_layer_style_value(&mut layer, "dropShadow.on", 1.0);
-    let d = doc(80, 200, vec![layer]);
-    let clip = rect(30, 15, 190, 75);
-    let before = cache_kind_count(Kind::Passes);
-    let plan = crate::composite_plan::CompositePlan::build_banded(&d, clip);
-    let passes = plan.roots[0].passes.as_ref().expect("styled layer passes");
-    let mut seen = false;
-    for pass in passes.below.iter().chain(&passes.fold).chain(&passes.above) {
-        seen = true;
-        assert!(
-            pass.rect.left >= clip.left
-                && pass.rect.top >= clip.top
-                && pass.rect.right <= clip.right
-                && pass.rect.bottom <= clip.bottom,
-            "pass {:?} escapes {clip:?}",
-            pass.rect
-        );
-    }
-    assert!(seen, "the banded sub-region builds passes");
-    assert_eq!(
-        cache_kind_count(Kind::Passes),
-        before,
-        "the banded sub-region plan retains no pass"
-    );
-    let part = crate::composite::composite_rgba_region(&d, 15, 30, 60, 160);
-    assert_eq!(
-        cache_kind_count(Kind::Passes),
-        before,
-        "the banded sub-region composite retains no pass"
-    );
-    let whole = crate::composite_rgba(&d);
-    for y in 0..160u32 {
-        for x in 0..60u32 {
-            assert_eq!(
-                pixel(&part, x, y),
-                pixel(&whole, 15 + x, 30 + y),
-                "pixel ({x},{y})"
-            );
-        }
-    }
-}
-
-#[test]
 fn editing_text_invalidates_the_composite() {
     let _guard = locked();
     let mut d = doc(60, 60, vec![type_layer(Some(type_style()))]);
