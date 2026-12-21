@@ -4,7 +4,7 @@ use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
-use pictura_core::{Channel, ColorMode, Document};
+use pictura_core::{BitDepth, Channel, ColorMode, Document, Samples};
 
 pub(in crate::cxxqt_object) fn mode_name(mode: ColorMode) -> &'static str {
     match mode {
@@ -61,6 +61,47 @@ pub(super) fn shrink_plane(
     (out, w, h)
 }
 
+fn shift_native_samples(
+    samples: &Samples,
+    width: usize,
+    height: usize,
+    dx: i32,
+    dy: i32,
+) -> Option<Samples> {
+    if samples.len() != width.checked_mul(height)? {
+        return None;
+    }
+    fn shift<T: Copy + Default>(
+        src: &[T],
+        width: usize,
+        height: usize,
+        dx: i32,
+        dy: i32,
+    ) -> Vec<T> {
+        let mut out = vec![T::default(); width * height];
+        for y in 0..height as i32 {
+            let source_y = y - dy;
+            if source_y < 0 || source_y >= height as i32 {
+                continue;
+            }
+            for x in 0..width as i32 {
+                let source_x = x - dx;
+                if source_x < 0 || source_x >= width as i32 {
+                    continue;
+                }
+                out[y as usize * width + x as usize] =
+                    src[source_y as usize * width + source_x as usize];
+            }
+        }
+        out
+    }
+    Some(match samples {
+        Samples::U8(v) => Samples::U8(shift(v.as_slice(), width, height, dx, dy).into()),
+        Samples::U16(v) => Samples::U16(shift(v.as_slice(), width, height, dx, dy).into()),
+        Samples::F32(v) => Samples::F32(shift(v.as_slice(), width, height, dx, dy).into()),
+    })
+}
+
 pub(super) fn channels_alpha_thumbnail(
     view: &PictureView,
     index: i32,
@@ -106,12 +147,21 @@ fn new_alpha(doc: &mut pictura_core::Document) -> Option<usize> {
         return None;
     }
     let id = doc.channels.iter().map(|c| c.id).max().unwrap_or(0) + 1;
+    let len = doc.width as usize * doc.height as usize;
     doc.channels.push(Channel {
         id,
-        data: vec![0u8; doc.width as usize * doc.height as usize].into(),
+        data: vec![0u8; len].into(),
     });
+    let index = doc.channels.len() - 1;
+    let depth = doc.channel_native_depth();
+    if matches!(depth, BitDepth::Sixteen | BitDepth::ThirtyTwo)
+        && !doc.set_extra_channel_samples(index, Samples::zeros(depth, len))
+    {
+        doc.channels.pop();
+        return None;
+    }
     pictura_codec::append_channel_display_info(doc);
-    Some(doc.channels.len() - 1)
+    Some(index)
 }
 
 pub(super) fn channels_new_alpha(mut view: Pin<&mut PictureView>) -> i32 {
@@ -258,41 +308,47 @@ pub(super) fn channels_translate_active(mut view: Pin<&mut PictureView>, dx: i32
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
-        let (width, height) = (doc.width as i32, doc.height as i32);
-        if width <= 0 || height <= 0 {
-            return Edit::None;
-        }
-        let Some(channel) = doc.channels.get_mut(index) else {
-            return Edit::None;
-        };
-        let len = (width as usize).saturating_mul(height as usize);
-        if channel.data.len() != len {
-            return Edit::None;
-        }
-        let mut old = vec![0u8; len];
-        channel.data.read_into(0, &mut old);
-        let mut shifted = vec![0u8; len];
-        for y in 0..height {
-            let source_y = y - dy;
-            if source_y < 0 || source_y >= height {
-                continue;
-            }
-            for x in 0..width {
-                let source_x = x - dx;
-                if source_x < 0 || source_x >= width {
-                    continue;
-                }
-                let value = old[(source_y as usize) * (width as usize) + source_x as usize];
-                shifted[(y as usize) * (width as usize) + x as usize] = value;
-            }
-        }
-        if shifted == old {
-            return Edit::None;
-        }
-        channel.data = pictura_core::Plane::from(shifted);
-        Edit::Meta
+        translate_alpha_channel(doc, index, dx, dy)
     });
     !matches!(outcome, Edit::None)
+}
+
+fn translate_alpha_channel(doc: &mut Document, index: usize, dx: i32, dy: i32) -> Edit {
+    let (width, height) = (doc.width as i32, doc.height as i32);
+    if width <= 0 || height <= 0 {
+        return Edit::None;
+    }
+    let len = (width as usize).saturating_mul(height as usize);
+    let native = doc.extra_channel_samples(index);
+    let Some(channel) = doc.channels.get(index) else {
+        return Edit::None;
+    };
+    if channel.data.len() != len {
+        return Edit::None;
+    }
+    if let Some(samples) = native {
+        let Some(shifted) = shift_native_samples(&samples, width as usize, height as usize, dx, dy)
+        else {
+            return Edit::None;
+        };
+        if shifted == samples || !doc.set_extra_channel_samples(index, shifted) {
+            return Edit::None;
+        }
+        return Edit::Meta;
+    }
+    let mut old = vec![0u8; len];
+    doc.channels[index].data.read_into(0, &mut old);
+    let old_samples = Samples::U8(old.clone().into());
+    let Some(Samples::U8(shifted)) =
+        shift_native_samples(&old_samples, width as usize, height as usize, dx, dy)
+    else {
+        return Edit::None;
+    };
+    if shifted.as_slice() == old.as_slice() {
+        return Edit::None;
+    }
+    doc.channels[index].data = shifted;
+    Edit::Meta
 }
 
 pub(super) fn channels_delete_alpha(mut view: Pin<&mut PictureView>, index: i32) -> bool {
@@ -335,25 +391,8 @@ fn delete_alpha_with_name(doc: &mut Document, index: usize) -> bool {
         return false;
     }
     let mut names = pictura_codec::alpha_names(doc);
-    if doc.source.multichannel_plates() {
-        if let Some(mut store) = doc.source.planes().clone() {
-            let plane = doc.width as usize * doc.height as usize;
-            let mut bytes = store.samples.to_bytes();
-            let sample_width = if store.depth == pictura_core::BitDepth::Sixteen {
-                2
-            } else {
-                1
-            };
-            let start = index * plane * sample_width;
-            let end = start + plane * sample_width;
-            if end <= bytes.len() {
-                bytes.drain(start..end);
-                store.samples = pictura_core::Samples::from_bytes(&bytes, store.depth);
-                doc.source
-                    .replace_planes(Some(store))
-                    .expect("matching plate sample depth");
-            }
-        }
+    if !doc.remove_extra_channel_samples(index) {
+        return false;
     }
     doc.channels.remove(index);
     pictura_codec::remove_channel_display_info(doc, index);
@@ -405,8 +444,15 @@ pub(in crate::cxxqt_object) fn toggle_channel_sense(
     if !pictura_codec::set_channel_selected_areas(doc, index, selected) {
         return Edit::None;
     }
-    for byte in doc.channels[index].data.as_mut_slice() {
-        *byte = 255 - *byte;
+    if let Some(mut samples) = doc.extra_channel_samples(index) {
+        pictura_select::complement_native_samples(&mut samples);
+        if !doc.set_extra_channel_samples(index, samples) {
+            return Edit::None;
+        }
+    } else {
+        for byte in doc.channels[index].data.as_mut_slice() {
+            *byte = 255 - *byte;
+        }
     }
     Edit::Meta
 }
@@ -615,5 +661,94 @@ mod tests {
         assert_eq!(infos.len(), 2);
         assert_eq!(infos[0].opacity, 20);
         assert_eq!(infos[1].opacity, 30);
+    }
+
+    fn high_depth_doc(depth: BitDepth) -> Document {
+        let mut doc = Document::new(2, 1, ColorMode::Rgb, BitDepth::Eight);
+        doc.composite
+            .replace(pictura_core::PixelBuffer {
+                width: 2,
+                height: 1,
+                channels: 3,
+                data: vec![0u8; 6].into(),
+            })
+            .expect("valid composite");
+        let samples = match depth {
+            BitDepth::Sixteen => Samples::U16(vec![0u16; 6].into()),
+            _ => Samples::F32(vec![0.0f32; 6].into()),
+        };
+        doc.source
+            .set_native(
+                Some(depth),
+                Some(pictura_core::SourcePlanes {
+                    depth,
+                    width: 2,
+                    height: 1,
+                    samples,
+                }),
+            )
+            .expect("valid source planes");
+        doc
+    }
+
+    fn add_native_channel(doc: &mut Document, id: i16, samples: Samples) {
+        let len = (doc.width * doc.height) as usize;
+        let index = doc.channels.len();
+        doc.channels.push(Channel {
+            id,
+            data: vec![0u8; len].into(),
+        });
+        assert!(doc.set_extra_channel_samples(index, samples));
+    }
+
+    #[test]
+    fn new_channel_adds_native_zero_plane() {
+        let mut doc = high_depth_doc(BitDepth::Sixteen);
+        let index = new_alpha(&mut doc).expect("new channel");
+        let Some(Samples::U16(samples)) = doc.extra_channel_samples(index) else {
+            panic!("u16 native channel");
+        };
+        assert_eq!(samples.as_slice(), &[0, 0]);
+        assert_eq!(doc.channels[index].data.to_vec(), vec![0, 0]);
+    }
+
+    #[test]
+    fn moving_high_depth_channel_keeps_native_samples() {
+        let mut doc = high_depth_doc(BitDepth::Sixteen);
+        add_native_channel(&mut doc, 1, Samples::U16(vec![0x8001u16, 0x1234].into()));
+        let outcome = translate_alpha_channel(&mut doc, 0, 1, 0);
+        assert!(matches!(outcome, Edit::Meta));
+        let Some(Samples::U16(samples)) = doc.extra_channel_samples(0) else {
+            panic!("u16 native channel");
+        };
+        assert_eq!(samples.as_slice(), &[0, 0x8001]);
+        assert_eq!(doc.channels[0].data.to_vec(), vec![0, 128]);
+    }
+
+    #[test]
+    fn sense_toggle_complements_native_channel() {
+        let mut doc = high_depth_doc(BitDepth::Sixteen);
+        add_native_channel(&mut doc, 1, Samples::U16(vec![0x8001u16, 0x8001].into()));
+        let outcome = toggle_channel_sense(&mut doc, 0, true);
+        assert!(matches!(outcome, Edit::Meta));
+        let Some(Samples::U16(samples)) = doc.extra_channel_samples(0) else {
+            panic!("u16 native channel");
+        };
+        assert_eq!(samples.as_slice(), &[0x7ffe, 0x7ffe]);
+        assert_eq!(doc.channels[0].data.to_vec(), vec![127, 127]);
+    }
+
+    #[test]
+    fn deleting_high_depth_channel_keeps_later_native_plane() {
+        let mut doc = high_depth_doc(BitDepth::Sixteen);
+        add_native_channel(&mut doc, 1, Samples::U16(vec![0x8001u16, 0x8001].into()));
+        add_native_channel(&mut doc, 2, Samples::U16(vec![0x1234u16, 0x5678].into()));
+        assert!(delete_alpha_with_name(&mut doc, 0));
+        assert_eq!(doc.channels.len(), 1);
+        assert_eq!(doc.channels[0].data.to_vec(), vec![0x12, 0x56]);
+        let Some(Samples::U16(samples)) = doc.extra_channel_samples(0) else {
+            panic!("second channel native");
+        };
+        assert_eq!(samples.as_slice(), &[0x1234, 0x5678]);
     }
 }

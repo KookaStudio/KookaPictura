@@ -4,7 +4,7 @@ use super::*;
 use crate::cxxqt_object::document_session::DocumentSession;
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::state::PictureViewRust;
-use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerMask};
+use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerMask, Samples, SourcePlanes};
 
 #[test]
 fn save_selection_notifies() {
@@ -701,4 +701,190 @@ fn save_selection_on_spot_refreshes_plate_preview() {
         doc.composite.buffer(),
         &pictura_codec::multichannel_preview(doc)
     );
+}
+
+fn high_depth_doc(depth: BitDepth) -> Document {
+    let mut doc = Document::new(2, 1, ColorMode::Rgb, BitDepth::Eight);
+    doc.composite
+        .replace(pictura_core::PixelBuffer {
+            width: 2,
+            height: 1,
+            channels: 3,
+            data: vec![0u8; 6].into(),
+        })
+        .expect("valid composite");
+    let samples = match depth {
+        BitDepth::Sixteen => Samples::U16(vec![0u16; 6].into()),
+        _ => Samples::F32(vec![0.0f32; 6].into()),
+    };
+    doc.source
+        .set_native(
+            Some(depth),
+            Some(SourcePlanes {
+                depth,
+                width: 2,
+                height: 1,
+                samples,
+            }),
+        )
+        .expect("valid source planes");
+    doc
+}
+
+fn add_native_channel(doc: &mut Document, id: i16, samples: Samples) {
+    let len = (doc.width * doc.height) as usize;
+    let index = doc.channels.len();
+    doc.channels.push(Channel {
+        id,
+        data: vec![0u8; len].into(),
+    });
+    assert!(doc.set_extra_channel_samples(index, samples));
+}
+
+fn u16_plane(values: [u16; 2]) -> Samples {
+    Samples::U16(values.to_vec().into())
+}
+
+#[test]
+fn save_selection_into_high_depth_channel_replaces_at_native_depth() {
+    let mut doc = high_depth_doc(BitDepth::Sixteen);
+    add_native_channel(&mut doc, 1, u16_plane([0x8001, 0x7fff]));
+    let mut rust = test_rust(doc);
+    let outcome = save_selection_shape(
+        &mut rust,
+        selection(64, 2, 1),
+        SelectionTarget::Channel(0),
+        "",
+        CombineMode::New,
+    );
+    assert!(matches!(outcome, Edit::Meta));
+    let doc = rust.session.doc.as_ref().expect("doc");
+    assert_eq!(
+        doc.extra_channel_samples(0),
+        Some(u16_plane([16448, 16448]))
+    );
+    assert_eq!(doc.channels[0].data.to_vec(), vec![64, 64]);
+}
+
+#[test]
+fn save_selection_into_high_depth_channel_combines_at_native_precision() {
+    let mut doc = high_depth_doc(BitDepth::Sixteen);
+    add_native_channel(&mut doc, 1, u16_plane([0x8001, 0x8001]));
+    let mut rust = test_rust(doc);
+    let outcome = save_selection_shape(
+        &mut rust,
+        selection(64, 2, 1),
+        SelectionTarget::Channel(0),
+        "",
+        CombineMode::Add,
+    );
+    assert!(matches!(outcome, Edit::Meta));
+    let doc = rust.session.doc.as_ref().expect("doc");
+    assert_eq!(
+        doc.extra_channel_samples(0),
+        Some(u16_plane([0x8001, 0x8001])),
+        "Add keeps the fractional low bit"
+    );
+    assert_eq!(doc.channels[0].data.to_vec(), vec![128, 128]);
+}
+
+#[test]
+fn save_selection_into_f32_channel_keeps_fraction() {
+    let mut doc = high_depth_doc(BitDepth::ThirtyTwo);
+    add_native_channel(&mut doc, 1, Samples::F32(vec![0.25f32, 0.25].into()));
+    let mut rust = test_rust(doc);
+    let outcome = save_selection_shape(
+        &mut rust,
+        selection(128, 2, 1),
+        SelectionTarget::Channel(0),
+        "",
+        CombineMode::Add,
+    );
+    assert!(matches!(outcome, Edit::Meta));
+    let doc = rust.session.doc.as_ref().expect("doc");
+    let Samples::F32(samples) = doc.extra_channel_samples(0).expect("native") else {
+        panic!("f32");
+    };
+    let expected = 128.0f32 / 255.0;
+    assert_eq!(samples.as_slice(), &[expected, expected]);
+    assert_eq!(doc.channels[0].data.to_vec(), vec![128, 128]);
+}
+
+#[test]
+fn high_depth_channel_save_undo_restores_native_samples() {
+    let mut doc = high_depth_doc(BitDepth::Sixteen);
+    add_native_channel(&mut doc, 1, u16_plane([0x8001, 0x8001]));
+    let mut rust = test_rust(doc);
+    {
+        let doc = rust.session.doc.as_mut().expect("doc");
+        rust.session
+            .history
+            .capture_live(doc, &None, &Default::default(), "Base");
+    }
+    let before = rust
+        .session
+        .doc
+        .as_ref()
+        .expect("doc")
+        .extra_channel_samples(0)
+        .expect("native");
+    let outcome = save_selection_shape(
+        &mut rust,
+        selection(64, 2, 1),
+        SelectionTarget::Channel(0),
+        "",
+        CombineMode::New,
+    );
+    rust.apply_edit("Save Selection", outcome);
+    assert_eq!(rust.session.history.count(), 2);
+    let restored = rust.session.history.undo().expect("undo");
+    assert_eq!(restored.doc.extra_channel_samples(0), Some(before));
+    assert_eq!(restored.doc.channels[0].data.to_vec(), vec![128, 128]);
+}
+
+#[test]
+fn high_depth_selected_channel_combines_in_native_space() {
+    let mut doc = high_depth_doc(BitDepth::Sixteen);
+    add_native_channel(&mut doc, 1, u16_plane([0, 0]));
+    assert!(pictura_codec::set_channel_selected_areas(&mut doc, 0, true));
+    let mut rust = test_rust(doc);
+    let outcome = save_selection_shape(
+        &mut rust,
+        selection(64, 2, 1),
+        SelectionTarget::Channel(0),
+        "",
+        CombineMode::New,
+    );
+    assert!(matches!(outcome, Edit::Meta));
+    let doc = rust.session.doc.as_ref().expect("doc");
+    let stored = u16::MAX - 16448;
+    assert_eq!(
+        doc.extra_channel_samples(0),
+        Some(u16_plane([stored, stored]))
+    );
+    assert_eq!(doc.channels[0].data.to_vec(), vec![191, 191]);
+    assert_eq!(
+        selection_from_target(doc, "alpha:0")
+            .expect("load")
+            .data
+            .to_vec(),
+        vec![64, 64]
+    );
+}
+
+#[test]
+fn load_selection_narrows_high_depth_channel() {
+    let mut doc = high_depth_doc(BitDepth::Sixteen);
+    add_native_channel(&mut doc, 1, u16_plane([0x8040, 0x7fff]));
+    let loaded = selection_from_target(&doc, "alpha:0").expect("load");
+    assert_eq!(loaded.data.to_vec(), vec![128, 127]);
+}
+
+#[test]
+fn load_selection_complements_high_depth_selected_channel_first() {
+    let mut doc = high_depth_doc(BitDepth::ThirtyTwo);
+    add_native_channel(&mut doc, 1, Samples::F32(vec![0.9f32, 0.9].into()));
+    assert!(pictura_codec::set_channel_selected_areas(&mut doc, 0, true));
+    let loaded = selection_from_target(&doc, "alpha:0").expect("load");
+    assert_eq!(loaded.data.to_vec(), vec![25, 25]);
 }

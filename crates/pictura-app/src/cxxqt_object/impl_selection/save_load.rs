@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::cxxqt_object::state::PictureViewRust;
-use pictura_core::{Document, LayerMask};
+use pictura_core::{BitDepth, Document, LayerMask};
+use pictura_select::{combine_native_samples, complement_native_samples};
 
 #[derive(Clone, Debug)]
 pub(super) enum SelectionTarget {
@@ -61,6 +62,17 @@ pub(super) fn save_selection_shape(
             let id = doc.channels.iter().map(|c| c.id).max().unwrap_or(0) + 1;
             let index = doc.channels.len();
             doc.channels.push(selection.to_channel(id));
+            let depth = doc.channel_native_depth();
+            if matches!(depth, BitDepth::Sixteen | BitDepth::ThirtyTwo) {
+                let Some(samples) = selection.to_channel_samples(depth) else {
+                    doc.channels.pop();
+                    return Edit::None;
+                };
+                if !doc.set_extra_channel_samples(index, samples) {
+                    doc.channels.pop();
+                    return Edit::None;
+                }
+            }
             pictura_codec::append_channel_display_info(doc);
             let mut names = pictura_codec::alpha_names(doc);
             names.resize(doc.channels.len(), String::new());
@@ -78,20 +90,36 @@ pub(super) fn save_selection_shape(
             Edit::Meta
         }
         SelectionTarget::Channel(index) => {
-            let Some(channel) = doc.channels.get(index) else {
+            let Some(id) = doc.channels.get(index).map(|channel| channel.id) else {
                 return Edit::None;
             };
-            let Ok(base) = Selection::from_channel(channel, doc.width, doc.height) else {
-                return Edit::None;
-            };
-            let id = channel.id;
             let selected = pictura_codec::channel_selected_areas(doc, index);
-            let mut base = if selected { base.invert() } else { base };
-            if base.combine(&selection, mode.into()).is_err() {
-                return Edit::None;
+            let op = mode.into();
+            if let Some(mut samples) = doc.extra_channel_samples(index) {
+                if selected {
+                    complement_native_samples(&mut samples);
+                }
+                if combine_native_samples(&mut samples, &selection, op).is_err() {
+                    return Edit::None;
+                }
+                if selected {
+                    complement_native_samples(&mut samples);
+                }
+                if !doc.set_extra_channel_samples(index, samples) {
+                    return Edit::None;
+                }
+            } else {
+                let Ok(base) = Selection::from_channel(&doc.channels[index], doc.width, doc.height)
+                else {
+                    return Edit::None;
+                };
+                let mut base = if selected { base.invert() } else { base };
+                if base.combine(&selection, op).is_err() {
+                    return Edit::None;
+                }
+                let written = if selected { base.invert() } else { base };
+                doc.channels[index] = written.to_channel(id);
             }
-            let written = if selected { base.invert() } else { base };
-            doc.channels[index] = written.to_channel(id);
             if doc.source.multichannel_plates()
                 && pictura_codec::spot_channel_indices(doc).contains(&index)
             {
@@ -144,13 +172,21 @@ pub(super) fn selection_from_target(doc: &Document, target: &str) -> Option<Sele
     match parse_selection_target(target)? {
         SelectionTarget::NewChannel => None,
         SelectionTarget::Channel(index) => {
-            let channel = doc.channels.get(index)?;
-            let selection = Selection::from_channel(channel, doc.width, doc.height).ok()?;
-            Some(if pictura_codec::channel_selected_areas(doc, index) {
-                selection.invert()
+            let selected = pictura_codec::channel_selected_areas(doc, index);
+            if let Some(mut samples) = doc.extra_channel_samples(index) {
+                if selected {
+                    complement_native_samples(&mut samples);
+                }
+                Selection::from_channel_samples(&samples, doc.width, doc.height).ok()
             } else {
-                selection
-            })
+                let channel = doc.channels.get(index)?;
+                let selection = Selection::from_channel(channel, doc.width, doc.height).ok()?;
+                Some(if selected {
+                    selection.invert()
+                } else {
+                    selection
+                })
+            }
         }
         SelectionTarget::Mask(path) => {
             let layer = pictura_render::resolve_path(doc, &path)?;
