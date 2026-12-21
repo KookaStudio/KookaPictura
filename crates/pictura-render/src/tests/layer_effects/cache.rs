@@ -335,7 +335,7 @@ fn banded_sub_region_reuses_one_pass() {
     assert_eq!(
         crate::layer_source::pass_build_count(&d.layers[1], &d),
         1,
-        "the banded composite builds one whole-layer pass"
+        "the banded composite builds one region pass"
     );
     crate::purge_source_cache();
     let whole = composite_rgba(&d);

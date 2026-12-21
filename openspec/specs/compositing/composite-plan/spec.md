@@ -116,15 +116,16 @@ to each other.
 
 ### Requirement: Banded preparation permits concurrent layer-effect builds
 
-Before rendering any band, a banded CPU composite SHALL prepare the whole-layer
-effect passes of its visible layers, including descendants of visible groups,
-making independent layer builds eligible for concurrent execution when multiple
-workers are available. Actual build intervals need not overlap for arbitrary
-workloads or worker schedules. Preparation SHALL preserve the document's layer
-and effect stacking order and SHALL resolve each layer once for that composite.
-Hidden layers and descendants of hidden groups MUST NOT have their effects
-built. A single-worker
-execution SHALL complete with the same output.
+Before rendering any band, a banded CPU composite SHALL prepare the effect
+passes of its visible layers, including descendants of visible groups, over the
+composite's effect region: the whole layer for a full-canvas composite, and the
+requested region for a sub-region composite, making independent layer builds
+eligible for concurrent execution when multiple workers are available. Actual
+build intervals need not overlap for arbitrary workloads or worker schedules.
+Preparation SHALL preserve the document's layer and effect stacking order and
+SHALL resolve each layer once for that composite. Hidden layers and descendants
+of hidden groups MUST NOT have their effects built. A single-worker execution
+SHALL complete with the same output.
 
 #### Scenario: Two independent styled layers build concurrently [pep_overlap]
 
@@ -132,7 +133,7 @@ execution SHALL complete with the same output.
   distinct effect-pass cache keys, executes on a dedicated two-worker pool, and
   synchronizes actual build entry with a bounded rendezvous
 - **THEN** the effect-pass build intervals overlap before the first band renders
-- **AND** each layer's whole-layer passes are built once for that composite
+- **AND** each layer's effect passes are built once for that composite
 
 #### Scenario: Visible group descendants participate [pep_nested]
 
@@ -158,20 +159,24 @@ execution SHALL complete with the same output.
 
 ### Requirement: Parallel preparation preserves effect reuse and exact pixels
 
-A banded composite SHALL retain each layer's resolved whole-layer effect passes
-through the lifetime of that composite and replay them without rebuilding or
-looking them up again per band, even when the shared cache cannot retain them.
-An unchanged subsequent composite SHALL reuse passes still resident in the
-shared cache. Each visible layer SHALL resolve its passes at most once for that
-composite; this does not require one physical build per layer when cache keys
-are shared. Shared-key lookups SHALL preserve the existing non-waiting worker
-behavior, allowing duplicate in-flight builds and returning the first published
-artifact while that cache entry remains resident. An edited layer SHALL rebuild
-its invalidated passes through the existing content identity rules. Full and
-tall sub-region banded output SHALL remain byte-identical to the corresponding
-single-canvas output, including
-layer order, blend modes, masks, and clipping. Non-banded entry points SHALL
-retain their existing layer-resolution scheduling and region-pass behavior.
+A full-canvas banded composite SHALL retain each layer's resolved whole-layer
+effect passes through the lifetime of that composite and replay them without
+rebuilding or looking them up again per band, even when the shared cache cannot
+retain them. An unchanged subsequent full-canvas composite SHALL reuse passes
+still resident in the shared cache. A banded sub-region composite SHALL retain
+its region-bounded effect passes for the lifetime of that composite, reuse a
+ready whole-layer pass when one exists, and otherwise build transient
+region-bounded passes without retaining them in the shared cache. Each visible
+layer SHALL resolve its passes at most once for that composite; this does not
+require one physical build per layer when cache keys are shared. Shared-key
+lookups SHALL preserve the existing non-waiting worker behavior, allowing
+duplicate in-flight builds and returning the first published artifact while that
+cache entry remains resident. An edited layer SHALL rebuild its invalidated
+passes through the existing content identity rules. Full and tall sub-region
+banded output SHALL remain byte-identical to the corresponding single-canvas
+output, including layer order, blend modes, masks, and clipping. Non-banded
+entry points SHALL retain their existing layer-resolution scheduling and
+region-pass behavior.
 
 #### Scenario: Cold and warm banded composites reuse passes [pep_reuse]
 
@@ -212,7 +217,8 @@ retain their existing layer-resolution scheduling and region-pass behavior.
   clipping, and groups is composited in bands over its full extent and an offset
   sub-region taller than two bands
 - **THEN** both outputs equal the matching pixels of the single-canvas composite
-- **AND** parallel and serial preparation produce identical bytes
+- **AND** the sub-region builds region-bounded passes, and parallel and serial
+  preparation produce identical bytes
 
 #### Scenario: Non-banded preparation keeps its scheduling [pep_scope]
 

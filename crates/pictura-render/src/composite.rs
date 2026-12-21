@@ -86,8 +86,8 @@ pub(crate) struct Canvas {
     /// A band inherits the whole requested region, not its own rows.
     pub(crate) clip: PsdRect,
     /// The transient effect-pass build region, or `None` for the cached
-    /// whole-layer pass. A banded composite keeps `None` so one pass serves
-    /// every band.
+    /// whole-layer pass. A banded composite sets the requested sub-region once
+    /// so one pass serves every band.
     pub(crate) effect_region: Option<PsdRect>,
 }
 

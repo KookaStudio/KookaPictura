@@ -429,6 +429,74 @@ fn banded_parallel_effects_equal_serial_and_whole() {
 }
 
 #[test]
+fn banded_sub_region_builds_region_passes() {
+    let _cache = crate::layer_source::cache_test_guard();
+    let mut layer = solid(
+        "styled",
+        rect(20, 10, 40, 30),
+        (50, 90, 180),
+        210,
+        BlendMode::Normal,
+        190,
+    );
+    crate::set_layer_style_value(&mut layer, "dropShadow.on", 1.0);
+    crate::set_layer_style_value(&mut layer, "dropShadow.size", 3.0);
+    let d = doc(
+        80,
+        200,
+        vec![
+            solid(
+                "base",
+                full(80, 200),
+                (210, 200, 190),
+                255,
+                BlendMode::Normal,
+                255,
+            ),
+            layer,
+        ],
+    );
+    let clip = rect(30, 15, 190, 75);
+    assert!(crate::composite_region::banded(&d, 160));
+    crate::purge_source_cache();
+    let guard = Guard::new(&d, vec![]);
+    let part = crate::composite::composite_rgba_region(&d, 15, 30, 60, 160);
+    let records = guard.probe.snapshot();
+    drop(guard);
+    let layer = &d.layers[1];
+    assert_eq!(
+        count(
+            &records,
+            layer,
+            |e| matches!(e, Event::Lookup(Some(r)) if *r == clip)
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            &records,
+            layer,
+            |e| matches!(e, Event::BuildStart(Some(r)) if *r == clip)
+        ),
+        1
+    );
+    assert_eq!(
+        count(&records, layer, |e| matches!(e, Event::BuildStart(None))),
+        0
+    );
+    let whole = crate::composite_rgba(&d);
+    for y in 0..160u32 {
+        for x in 0..60u32 {
+            assert_eq!(
+                super::px(&part, x, y),
+                super::px(&whole, 15 + x, 30 + y),
+                "banded region pixel ({x},{y})"
+            );
+        }
+    }
+}
+
+#[test]
 fn non_banded_plans_keep_sequential_resolution() {
     let _cache = crate::layer_source::cache_test_guard();
     let mut d = fixture();

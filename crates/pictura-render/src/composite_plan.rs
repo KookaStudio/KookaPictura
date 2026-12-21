@@ -78,14 +78,20 @@ impl<'a> CompositePlan<'a> {
     pub(crate) fn build_banded(doc: &'a Document, clip: PsdRect) -> Self {
         let _span = crate::metrics::phase("render_plan", false);
         Self {
-            roots: plan_layers(&doc.layers, doc, clip, None, true),
+            roots: plan_layers(&doc.layers, doc, clip, effect_region_for(doc, clip), true),
         }
     }
 
     #[cfg(test)]
     pub(crate) fn build_banded_for_test(doc: &'a Document, clip: PsdRect, parallel: bool) -> Self {
         Self {
-            roots: plan_layers(&doc.layers, doc, clip, None, parallel),
+            roots: plan_layers(
+                &doc.layers,
+                doc,
+                clip,
+                effect_region_for(doc, clip),
+                parallel,
+            ),
         }
     }
 
@@ -145,6 +151,17 @@ impl<'a> CompositePlan<'a> {
             .map(|layer| plan_node(layer, doc, clip, effect_region, false))
             .collect()
     }
+}
+
+/// A banded composite's transient effect-pass region: `None` for the whole
+/// document (so the cached whole-layer pass is used), otherwise the requested
+/// sub-region.
+pub(crate) fn effect_region_for(doc: &Document, clip: PsdRect) -> Option<PsdRect> {
+    let whole = clip.left == 0
+        && clip.top == 0
+        && clip.right == doc.width.min(i32::MAX as u32) as i32
+        && clip.bottom == doc.height.min(i32::MAX as u32) as i32;
+    (!whole).then_some(clip)
 }
 
 fn plan_layers<'a>(

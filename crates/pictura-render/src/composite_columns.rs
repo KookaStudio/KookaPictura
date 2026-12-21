@@ -82,7 +82,7 @@ pub(crate) fn composite_bare_columns(
         }
         let mut canvas = Canvas::new_region(left, region.top, cw, h);
         canvas.clip = clip;
-        canvas.effect_region = None;
+        canvas.effect_region = crate::composite_plan::effect_region_for(doc, clip);
         composite_layers_range(&mut canvas, doc, plan, start, plan.roots.len());
         for (i, p) in canvas.px.iter().enumerate() {
             let o = (i / cw) * w + at + i % cw;
