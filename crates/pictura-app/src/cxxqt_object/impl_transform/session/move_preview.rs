@@ -610,12 +610,14 @@ impl PictureViewRust {
         let Some(doc) = self.session.doc.as_ref() else {
             return false;
         };
-        let Some(preview) = super::view_preview::view_preview(
+        let mut baked = None;
+        let Some(preview) = super::view_preview::view_preview_cached(
             doc,
             paths,
             self.presented_level,
             self.presented_rect,
             self.gpu_compute,
+            &mut baked,
         ) else {
             return false;
         };
@@ -628,8 +630,9 @@ impl PictureViewRust {
             },
             _ => 255,
         };
-        let above = super::view_preview::above_patch(
+        let above = super::view_preview::above_patch_with_baked(
             doc,
+            baked.as_ref(),
             paths,
             self.presented_level.max(0) as u32,
             self.presented_rect,

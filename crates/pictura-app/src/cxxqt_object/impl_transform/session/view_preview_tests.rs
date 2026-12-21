@@ -244,6 +244,163 @@ fn a_backdrop_a_reduction_would_misdraw_is_composited_exactly() {
     assert_eq!(rgb(&preview.base, 100, 75), UNDER);
 }
 
+/// A 2×2 styled layer below the moving layer whose partial alpha makes the
+/// baked-raster reduction differ from the exact display pyramid.
+fn document_with_alpha_styled_below() -> Document {
+    let mut doc = document();
+    let mut styled = pixel_layer("styled", 2, 2, (200, 100, 50));
+    styled.rect = rect(100, 100, 102, 102);
+    for channel in styled.channels_mut() {
+        channel.data = match channel.id {
+            -1 => vec![255, 0, 0, 0].into(),
+            0 => vec![200, 0, 0, 0].into(),
+            1 => vec![100, 0, 0, 0].into(),
+            2 => vec![50, 0, 0, 0].into(),
+            _ => continue,
+        };
+    }
+    pictura_codec::edit_layer(styled.as_mut(), |parts| {
+        parts.extra_blocks.push(pictura_core::LayerBlock {
+            key: *b"lfx2",
+            data: vec![0u8; 4].into(),
+        })
+    });
+    let mut layers: Vec<Layer> = doc.layers.iter().cloned().collect();
+    layers.insert(1, styled);
+    doc.layers = LayerStack::from_layers(layers);
+    doc
+}
+
+// [mvp_unfaithful_backdrop]
+#[test]
+fn a_small_styled_layer_elsewhere_reduces_from_a_baked_raster() {
+    let doc = document_with_alpha_styled_below();
+    assert!(!FilterProxy::reduces_faithfully(&doc));
+    let moving = vec!["2".to_string()];
+    let visible = rect(0, 0, 800, 600);
+    let preview = view_preview(&doc, &moving, 2, visible, false).expect("view preview");
+    assert_eq!(preview.view.level, 2);
+    let base = preview.pixels.base.as_ref().expect("backdrop pixels");
+    assert_eq!((base.width, base.height), (200, 150));
+
+    // The exact display pyramid differs at the styled layer's partial alpha.
+    let mut hidden = doc.clone();
+    pictura_render::resolve_path_mut(&mut hidden, "2")
+        .expect("moving layer")
+        .visible = false;
+    let frame =
+        pictura_render::composite_region_level(&hidden, rect(0, 0, 200, 150), 2, &|chunk| {
+            into_rgba_frame(pictura_codec::display_to_srgb(&hidden, &chunk).into_owned())
+        });
+    let exact = straight_planar(&frame);
+    assert_ne!(base.data.as_slice(), exact.data.as_slice());
+
+    // The expected approximation renders the styled layer alone over its reach
+    // and reduces the document with that raster in its place.
+    let layer = pictura_render::resolve_path(&hidden, "1")
+        .expect("styled layer")
+        .clone();
+    let reach = rect(100, 100, 102, 102);
+    let mut scratch = hidden.clone();
+    scratch.layers = LayerStack::from_layers(vec![layer]);
+    let (buffer, _) = pictura_render::composite(pictura_render::CompositeRequest::region(
+        &scratch, reach, false,
+    ));
+    let plane = buffer.width as usize * buffer.height as usize;
+    let mut replacement = Layer::default();
+    replacement.rect = reach;
+    replacement.set_channels(
+        [0i16, 1, 2, -1]
+            .into_iter()
+            .enumerate()
+            .map(|(index, id)| Channel {
+                id,
+                data: buffer.data[index * plane..(index + 1) * plane]
+                    .to_vec()
+                    .into(),
+            })
+            .collect(),
+    );
+    let mut baked = hidden.clone();
+    *pictura_render::resolve_path_mut(&mut baked, "1").expect("styled layer") = replacement;
+    let reduced = FilterProxy::new(&baked, None, rect(0, 0, 800, 600), 0.25)
+        .expect("reduced document")
+        .into_document();
+    let rendered = current_buffer(&reduced, false);
+    let want = pictura_codec::display_to_srgb(&reduced, &rendered);
+    assert_eq!(base.data.as_slice(), want.data.as_slice());
+}
+
+// [mvp_unfaithful_backdrop]
+#[test]
+fn the_baked_backdrop_is_reused_for_the_above_patch() {
+    let mut doc = document();
+    let mut styled = pixel_layer("styled", 2, 2, UNDER);
+    styled.rect = rect(100, 100, 102, 102);
+    pictura_codec::edit_layer(styled.as_mut(), |parts| {
+        parts.extra_blocks.push(pictura_core::LayerBlock {
+            key: *b"lfx2",
+            data: vec![0u8; 4].into(),
+        })
+    });
+    let mut layers: Vec<Layer> = doc.layers.iter().cloned().collect();
+    layers.push(styled);
+    doc.layers = LayerStack::from_layers(layers);
+    assert!(!FilterProxy::reduces_faithfully(&doc));
+
+    let moving = vec!["1".to_string()];
+    let visible = rect(0, 0, 800, 600);
+    let mut baked = None;
+    let _preview =
+        view_preview_cached(&doc, &moving, 2, visible, false, &mut baked).expect("view preview");
+    assert!(baked.is_some(), "the styled layer above was baked");
+    let shared = above_patch_with_baked(&doc, baked.as_ref(), &moving, 2, visible, false)
+        .expect("shared above patch");
+    let fresh = above_patch(&doc, &moving, 2, visible, false).expect("fresh above patch");
+    assert_eq!(shared.1, fresh.1);
+    assert_eq!(shared.0, fresh.0);
+}
+
+// [mvp_unfaithful_fallback]
+#[test]
+fn an_unbounded_unfaithful_layer_keeps_the_exact_backdrop() {
+    let mut doc = document();
+    let child = pixel_layer("child", 10, 10, UNDER);
+    let mut group = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        name: "group".into(),
+        is_group: true,
+        children: LayerStack::from_layers(vec![child]),
+        ..Default::default()
+    });
+    pictura_codec::edit_layer(group.as_mut(), |parts| {
+        parts.extra_blocks.push(pictura_core::LayerBlock {
+            key: *b"lfx2",
+            data: vec![0u8; 4].into(),
+        })
+    });
+    let mut layers: Vec<Layer> = doc.layers.iter().cloned().collect();
+    layers.insert(1, group);
+    doc.layers = LayerStack::from_layers(layers);
+    assert!(!FilterProxy::reduces_faithfully(&doc));
+
+    let moving = vec!["2".to_string()];
+    let visible = rect(400, 400, 1200, 1000);
+    let preview = view_preview(&doc, &moving, 2, visible, false).expect("view preview");
+    let base = preview.pixels.base.as_ref().expect("backdrop pixels");
+    let mut hidden = doc.clone();
+    pictura_render::resolve_path_mut(&mut hidden, "2")
+        .expect("moving layer")
+        .visible = false;
+    let frame =
+        pictura_render::composite_region_level(&hidden, rect(100, 100, 300, 250), 2, &|chunk| {
+            into_rgba_frame(pictura_codec::display_to_srgb(&hidden, &chunk).into_owned())
+        });
+    assert_eq!(
+        straight_planar(&frame).data.as_slice(),
+        base.data.as_slice()
+    );
+}
+
 /// A background under a half-opaque canvas-sized layer and an opaque blue
 /// layer over the right half of the canvas.
 fn group_document() -> (Document, Vec<String>) {
