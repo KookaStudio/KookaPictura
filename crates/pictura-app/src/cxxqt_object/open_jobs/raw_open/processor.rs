@@ -106,7 +106,7 @@ fn admit_and_decode<'a>(
         max_document_bytes: 128 * 1024 * 1024,
         max_tiled_bytes: 128 * 1024 * 1024,
     };
-    let stores = RawStores::for_user(StoreKind::from_index(store));
+    let stores = RawStores::for_user(StoreKind::from_index(store), false);
     let pending = decode_pending_from_bytes(path, &bytes, &budget, &stores, progress)?;
     Ok((pending, input, decode))
 }

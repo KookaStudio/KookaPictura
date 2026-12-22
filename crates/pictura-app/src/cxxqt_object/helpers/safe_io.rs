@@ -163,7 +163,6 @@ pub(in crate::cxxqt_object) fn write_atomically_checked(
             Ok(())
         });
     written?;
-    before_rename()?;
     reject_protected_destination(path)?;
     before_rename()?;
     rename(&tmp, path, sync)?;
