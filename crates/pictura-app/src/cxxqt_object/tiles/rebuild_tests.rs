@@ -1,6 +1,7 @@
 //! Reduced tiles filled from solid blocks against the same tiles read from
 //! the display source (#1610).
 
+use super::super::display_region;
 use super::*;
 use pictura_core::{BitDepth, BlendMode, Channel, ColorMode, LayerStack, Plane};
 use std::sync::Arc;
@@ -104,7 +105,17 @@ fn assert_reduced_tiles_match(doc: &Document) {
         let mut probed = TilePyramid::new(W, H, u64::MAX);
         let mut plain = TilePyramid::new(W, H, u64::MAX);
         let level0 = |r: PsdRect| display_region(doc, r, false);
-        let with = build_keys(doc, None, false, None, None, false, &mut probed, &keys);
+        let with = build_keys(
+            doc,
+            None,
+            false,
+            None,
+            None,
+            false,
+            &mut probed,
+            &keys,
+            None,
+        );
         let without = pictura_render::build_keys(&mut plain, &keys, &level0);
         assert_eq!(sorted(with), sorted(without), "level {level}");
     }
@@ -133,4 +144,28 @@ fn a_solid_block_reads_as_the_display_shows_it() {
         Some([40, 90, 140, 255])
     );
     assert_eq!(probe.solid(&doc, rect(256, 0, 512, 256)), None);
+}
+
+#[test]
+fn a_coarsest_key_expands_to_its_children() {
+    let cache = TilePyramid::new(W, H, u64::MAX);
+    let coarsest = cache.level_count() - 1;
+    let (lw, lh) = cache.level_size(coarsest);
+    let keys = cache.keys_in(
+        TileSource::Composite,
+        coarsest,
+        rect(0, 0, lw as i32, lh as i32),
+    );
+    let mut expanded = keys.clone();
+    expand_coarsest_keys(&cache, &mut expanded);
+    assert!(expanded
+        .iter()
+        .any(|key| key.level as usize == coarsest - 1));
+    assert_eq!(
+        expanded
+            .iter()
+            .filter(|key| key.level as usize == coarsest)
+            .count(),
+        keys.len()
+    );
 }

@@ -64,7 +64,7 @@ impl Baseline {
             .unwrap_or(0);
         let mut local = cache.snapshot(below);
         let built = build_keys(
-            &self.doc, None, false, None, None, false, &mut local, &missing,
+            &self.doc, None, false, None, None, false, &mut local, &missing, None,
         );
         for (key, data) in built {
             cache.insert(key, data);

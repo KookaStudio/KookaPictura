@@ -78,6 +78,7 @@ impl PictureViewRust {
     /// whole pre-stroke document when the stroke changed its structure), and
     /// return the document rectangle it had painted.
     pub(super) fn cancel_stroke_session(&mut self, session: StrokeSession) -> Option<PsdRect> {
+        self.arm_stroke_backdrop(None);
         if let Some(ctx) = session.quick_mask {
             return self.cancel_quick_mask_stroke(ctx);
         }
@@ -869,6 +870,8 @@ impl qobject::PictureView {
             StrokeFinish::Mask(finish) => self.as_mut().end_mask_paint(finish),
             StrokeFinish::QuickMask | StrokeFinish::None => false,
         };
+        // The commit refresh above reused the backdrop; later edits must not.
+        self.as_mut().rust_mut().arm_stroke_backdrop(None);
         tool_recording::finish(ok);
         paint_timing::record("end_paint_total", t0.elapsed());
         paint_timing::report();

@@ -182,6 +182,10 @@ impl PictureViewRust {
             ),
             StrokeTarget::Mask(mask) => (mask_paint_pad_for(doc, &mask.path), None),
         };
+        let backdrop_path = match &plan.target {
+            StrokeTarget::Layer { path, .. } => Some(path.clone()),
+            StrokeTarget::Mask(_) => None,
+        };
         let (stroke, mask_stroke) = match plan.target {
             StrokeTarget::Layer { stroke, .. } => (Some(*stroke), None),
             StrokeTarget::Mask(mask) => (None, Some(*mask)),
@@ -202,6 +206,7 @@ impl PictureViewRust {
             present_flush_due: false,
         };
         self.session.live.set_stroke_session(session);
+        self.arm_stroke_backdrop(backdrop_path.as_deref());
         self.clear_pending_present();
         if let Some((width, height)) = self.session.doc.as_ref().map(|doc| (doc.width, doc.height))
         {

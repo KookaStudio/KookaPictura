@@ -1,5 +1,6 @@
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Document, Layer, PsdRect};
+use rayon::prelude::*;
 
 use crate::composite::desc_item;
 
@@ -227,15 +228,24 @@ pub(super) fn build_drop_shadow(
         return Vec::new();
     };
     let mut writer = PassWriter::constant(rect, shadow.blend_mode, color);
-    for y in rect.top..rect.bottom {
-        for x in rect.left..rect.right {
-            let sx = (x as i64 - ox - px0 as i64) as usize;
-            let sy = (y as i64 - oy - py0 as i64) as usize;
-            let alpha = blurred[sy * pw + sx] * opacity * noise_factor(shadow.noise, x, y);
-            if alpha > 0.0 {
-                writer.emit(x, y, color, alpha);
-            }
-        }
+    let width = rect.width().max(0) as usize;
+    if width > 0 {
+        let alpha = writer.alpha_mut();
+        alpha
+            .par_chunks_mut(width)
+            .enumerate()
+            .for_each(|(row_idx, row_alpha)| {
+                let y = rect.top + row_idx as i32;
+                let sy = (y as i64 - oy - py0 as i64) as usize;
+                for (col_idx, out) in row_alpha.iter_mut().enumerate() {
+                    let x = rect.left + col_idx as i32;
+                    let sx = (x as i64 - ox - px0 as i64) as usize;
+                    let a = blurred[sy * pw + sx] * opacity * noise_factor(shadow.noise, x, y);
+                    if a > 0.0 {
+                        *out = a;
+                    }
+                }
+            });
     }
     vec![writer.finish()]
 }
@@ -314,22 +324,29 @@ pub(super) fn build_inner_shadow(
         return Vec::new();
     };
     let mut writer = PassWriter::constant(rect, shadow.blend_mode, color);
-    for y in rect.top..rect.bottom {
-        for x in rect.left..rect.right {
-            let sx = x as i64 - ox - px0 as i64;
-            let sy = y as i64 - oy - py0 as i64;
-            let b = if sx >= 0 && sy >= 0 && sx < pw as i64 && sy < ph as i64 {
-                blurred[sy as usize * pw + sx as usize]
-            } else {
-                // Beyond the built region there is no content, so `1 - M = 1`.
-                1.0
-            };
-            let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
-            let alpha = m * b * opacity * noise_factor(shadow.noise, x, y);
-            if alpha > 0.0 {
-                writer.emit(x, y, color, alpha);
+    let rw = rect.width() as usize;
+    writer
+        .alpha_mut()
+        .par_chunks_mut(rw)
+        .enumerate()
+        .for_each(|(row, output)| {
+            let y = rect.top + row as i32;
+            for (column, out) in output.iter_mut().enumerate() {
+                let x = rect.left + column as i32;
+                let sx = x as i64 - ox - px0 as i64;
+                let sy = y as i64 - oy - py0 as i64;
+                let b = if sx >= 0 && sy >= 0 && sx < pw as i64 && sy < ph as i64 {
+                    blurred[sy as usize * pw + sx as usize]
+                } else {
+                    // Beyond the built region there is no content, so `1 - M = 1`.
+                    1.0
+                };
+                let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
+                let alpha = m * b * opacity * noise_factor(shadow.noise, x, y);
+                if alpha > 0.0 {
+                    *out = alpha;
+                }
             }
-        }
-    }
+        });
     vec![writer.finish()]
 }

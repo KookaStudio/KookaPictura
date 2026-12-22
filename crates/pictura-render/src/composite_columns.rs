@@ -95,6 +95,10 @@ pub(crate) fn composite_bare_columns(
     true
 }
 
+fn styled(layer: &Layer) -> bool {
+    crate::has_layer_style(layer) || layer.children().iter().any(styled)
+}
+
 /// Answers, from tile states alone, the composite of a rectangle every pixel
 /// of which is one value (#1610): a reduced display level fills such a block
 /// without compositing, premultiplying or halving it.
@@ -105,12 +109,15 @@ pub struct CompositeSolid<'a> {
 
 impl<'a> CompositeSolid<'a> {
     /// `None` for a document whose composite this never answers: not 8-bit
-    /// RGB layers, or a knockout.
+    /// RGB layers, a knockout, or a layer style. A style would make building
+    /// the probe's plan build whole-document effect passes merely to answer
+    /// uniform-block questions, which costs far more than the probe saves.
     pub fn new(doc: &'a Document) -> Option<Self> {
         if doc.depth != BitDepth::Eight
             || doc.mode != ColorMode::Rgb
             || doc.layers.is_empty()
             || doc.layers.iter().any(has_knockout)
+            || doc.layers.iter().any(styled)
         {
             return None;
         }

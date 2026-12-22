@@ -246,7 +246,7 @@ fn backdrop_for(
 
 /// The root index a resume may start at, or `None` when the target is nested,
 /// clipped, or the document cannot be resumed.
-fn resume_index(doc: &Document, target: &str) -> Option<usize> {
+pub(crate) fn resume_index(doc: &Document, target: &str) -> Option<usize> {
     if target.contains('/') {
         return None;
     }
@@ -342,7 +342,7 @@ fn sync_targets(reduced: &mut Document, original: &Document, targets: &[&str]) {
     }
 }
 
-fn prefix_digest(doc: &Document, k: usize, level: u32, rect: PsdRect) -> u64 {
+pub(crate) fn prefix_digest(doc: &Document, k: usize, level: u32, rect: PsdRect) -> u64 {
     let mut hasher = DefaultHasher::new();
     doc.width.hash(&mut hasher);
     doc.height.hash(&mut hasher);

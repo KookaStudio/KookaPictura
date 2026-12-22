@@ -16,6 +16,7 @@ use super::stats::{stats, Pointer};
 use crate::cxxqt_object::display_preview::PreviewKind;
 use crate::cxxqt_object::prepared_job::{Landed, PreparedJob};
 use crate::cxxqt_object::qobject::PictureView;
+use crate::cxxqt_object::tiles::LevelSnapshotJob;
 use crate::cxxqt_object::PictureViewRust;
 
 /// Rows one streamed uncached chunk composites.
@@ -421,9 +422,23 @@ pub(in crate::cxxqt_object) fn histogram_start(
     let level = cached_level(doc.width, doc.height, cache_levels());
     let original = preview_original(&rust);
     let preview = original.is_some();
-    let snapshot = (!preview && !uncached && source == Source::EntireImage)
-        .then(|| rust.level_snapshot(level as u32))
+    let need_snapshot = !preview && !uncached && source == Source::EntireImage;
+    let small = rust.tiles_sync();
+    let snapshot = need_snapshot
+        .then(|| {
+            if small {
+                rust.level_snapshot(level as u32)
+            } else {
+                rust.cached_level_snapshot(level as u32)
+            }
+        })
         .flatten();
+    let snapshot_job = (need_snapshot && snapshot.is_none() && !small)
+        .then(|| rust.level_snapshot_job(level as u32))
+        .flatten();
+    if need_snapshot && snapshot.is_none() && snapshot_job.is_none() && !small {
+        return ticket;
+    }
     let request = Request {
         source,
         path: rust.layer_target.single().map(str::to_owned),
@@ -455,6 +470,11 @@ pub(in crate::cxxqt_object) fn histogram_start(
             rust.histogram
                 .job
                 .start(doc, revision, move |doc, cancel, _| {
+                    let snapshot = snapshot_job.and_then(LevelSnapshotJob::build);
+                    let request = Request {
+                        snapshot,
+                        ..request.clone()
+                    };
                     Some(Read {
                         adjusted: compute(doc, &request, cancel)?,
                         original: None,

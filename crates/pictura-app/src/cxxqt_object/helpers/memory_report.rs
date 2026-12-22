@@ -15,6 +15,10 @@ pub(in crate::cxxqt_object) fn memory_usage_percent() -> i32 {
 
 pub(in crate::cxxqt_object) fn set_memory_usage_percent(percent: i32) {
     memory::governor().set_usage_percent(percent.clamp(5, 100) as u8);
+    // The renderer's layer-source cache follows the ceiling (#1944); the
+    // stroke backdrop reads the same budget when a stroke arms it.
+    let budget = memory::governor().render_cache_budget();
+    pictura_render::set_source_cache_budget(usize::try_from(budget).unwrap_or(usize::MAX));
 }
 
 pub(in crate::cxxqt_object) fn history_states() -> i32 {

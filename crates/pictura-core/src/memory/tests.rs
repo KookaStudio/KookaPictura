@@ -433,6 +433,15 @@ fn the_display_budget_is_a_quarter_of_the_ceiling() {
     assert_eq!(large, DISPLAY_CAP, "a large host is capped");
 }
 
+// [lsc_budget_memory]
+#[test]
+fn render_cache_budget_follows_the_ceiling() {
+    assert_eq!(render_cache_budget_of(Some(4 * GIB)), 512 * MIB);
+    assert_eq!(render_cache_budget_of(Some(64 * GIB)), 1024 * MIB, "capped");
+    assert_eq!(render_cache_budget_of(Some(256 * MIB)), 64 * MIB, "floored");
+    assert_eq!(render_cache_budget_of(None), 256 * MIB, "no ceiling");
+}
+
 // [mlr_limit_kind]
 #[test]
 fn the_binding_limit_is_reported() {

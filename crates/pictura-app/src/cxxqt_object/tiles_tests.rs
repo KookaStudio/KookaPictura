@@ -356,6 +356,79 @@ fn small_documents_build_tiles_synchronously() {
     }
 }
 
+// [pr_hist_no_tile_build]
+#[test]
+fn a_cached_level_snapshot_never_builds_missing_tiles() {
+    let view = view_of(layered(W, H));
+    view.tiles.force_async.set(true);
+    let level = view.display_level_count() as u32 - 1;
+    let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+    let area = whole(w, h);
+    assert!(
+        view.cached_level_snapshot(level).is_none(),
+        "missing tiles are not built on the caller's thread"
+    );
+
+    let (source, pyramid) = reference(&view);
+    let planes = planes_of(&source).expect("RGBA");
+    let expected_level = pyramid.crop(planes, level as usize, area);
+    let expected = expected_level.data();
+    let (fw, fh) = view.tiles.cache.borrow().level_size(0);
+    let fine_area = whole(fw, fh);
+    let (_, fine_missing) = view.tile_crop(TileSource::Composite, 0, fine_area);
+    assert_eq!(view.run_tile_job(&fine_missing), fine_missing.len());
+    let job_snapshot = view
+        .level_snapshot_job(level)
+        .expect("missing level has a snapshot job")
+        .build()
+        .expect("the worker folds every missing tile");
+    assert_eq!(job_snapshot.data(), expected);
+
+    let (_, missing) = view.tile_crop(TileSource::Composite, level as i32, area);
+    assert!(!missing.is_empty(), "the test needs missing tiles");
+    assert!(view.run_tile_job(&missing) >= missing.len());
+
+    let snapshot = view
+        .cached_level_snapshot(level)
+        .expect("cached after the worker");
+    assert_eq!(
+        snapshot.data(),
+        expected,
+        "the cached snapshot equals the exact level"
+    );
+}
+
+// [pr_hist_no_tile_build]
+#[test]
+fn level_snapshot_job_refuses_without_a_current_finer_level() {
+    let view = view_of(layered(W, H));
+    view.tiles.force_async.set(true);
+    let level = view.display_level_count() as u32 - 1;
+    assert!(view.cached_level_snapshot(level).is_none());
+    assert!(
+        view.level_snapshot_job(level).is_none(),
+        "a job must not fall back to compositing the document"
+    );
+}
+
+#[test]
+fn a_live_stroke_does_not_force_synchronous_tile_builds() {
+    use pictura_paint::{Stroke, StrokeConfig};
+
+    let doc = layered(W, H);
+    let stroke = Stroke::begin_at(&doc, "0", StrokeConfig::default()).expect("begin stroke");
+    let mut view = view_of(doc);
+    view.tiles.force_async.set(true);
+    view.session
+        .live
+        .set_stroke_session(crate::cxxqt_object::document_session::StrokeSession {
+            stroke: Some(stroke),
+            ..Default::default()
+        });
+    assert!(view.painting());
+    assert!(!view.tiles_sync());
+}
+
 /// A layered document whose top layer carries a raster mask with a gradient,
 /// soloed.
 fn soloed() -> PictureViewRust {

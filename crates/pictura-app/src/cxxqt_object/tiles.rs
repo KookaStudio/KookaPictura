@@ -21,8 +21,12 @@
 //! which drops it: every path that damages, repairs or invalidates composite
 //! tiles runs through [`PictureViewRust::drop_file_preview`] first.
 
+mod backdrop;
+mod level_snapshot;
 pub(super) mod quick_compare;
 mod rebuild;
+
+pub(in crate::cxxqt_object) use level_snapshot::LevelSnapshotJob;
 
 use super::helpers::paint_timing;
 use super::helpers_composite::{
@@ -40,7 +44,7 @@ use pictura_render::{
     patch_buffer_region, CompositeScope, DocumentComposite, FilterProxy, FrameTileSample,
     FrameTileSamples, PyramidLevel, Ticket, TileKey, TilePyramid, TileSource, TILE_SIDE,
 };
-use rebuild::build_keys;
+use rebuild::{build_keys, expand_coarsest_keys};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -135,6 +139,7 @@ struct TileJob {
     /// from (#1321).
     local: TilePyramid,
     keys: Vec<TileKey>,
+    backdrop: Option<backdrop::JobBackdrop>,
 }
 
 impl TileJob {
@@ -142,6 +147,7 @@ impl TileJob {
     /// on every core, and building them side by side would hold one level-0
     /// chunk per tile at once (over a gigabyte at 17000² fit, #1216).
     fn build(&mut self) -> Vec<(TileKey, Arc<[u8]>)> {
+        expand_coarsest_keys(&self.local, &mut self.keys);
         build_keys(
             &self.doc,
             self.mask.as_ref(),
@@ -151,6 +157,7 @@ impl TileJob {
             self.hdr_merged,
             &mut self.local,
             &self.keys,
+            self.backdrop.as_ref(),
         )
     }
 }
@@ -189,13 +196,13 @@ impl PictureViewRust {
     }
 
     /// Whether missing tiles are built at once on the GUI thread.
-    fn tiles_sync(&self) -> bool {
+    pub(in crate::cxxqt_object) fn tiles_sync(&self) -> bool {
         let pixels = self
             .session
             .doc
             .as_ref()
             .map_or(0, |doc| u64::from(doc.width) * u64::from(doc.height));
-        (pixels <= SYNC_PIXELS && !self.tiles.force_async.get()) || self.painting()
+        pixels <= SYNC_PIXELS && !self.tiles.force_async.get()
     }
 
     /// Make the cache the document's size, starting it empty when it was not.
@@ -337,6 +344,7 @@ impl PictureViewRust {
             self.hdr_merged_current && !self.display_preview_active(),
             &mut local,
             keys,
+            None,
         );
         hold.close();
         {
@@ -567,7 +575,10 @@ impl PictureViewRust {
         }
         let gpu = region_on_gpu(gpu_compute, area);
         let t = Instant::now();
-        let refreshed = {
+        let served = (!painting_mask && !gpu).then(|| self.backdrop_refresh(aligned));
+        let refreshed = if let Some(served) = served.flatten() {
+            served
+        } else {
             let doc = self.session.doc.as_mut()?;
             let mut composite = DocumentComposite::new(doc);
             let scope = CompositeScope::Regions(vec![aligned]);
@@ -642,6 +653,34 @@ impl PictureViewRust {
     /// The whole level `level` of the composite, exact, for a reduced-level
     /// stroke preview's stroke-start snapshot. `None` past the last level.
     pub(in crate::cxxqt_object) fn level_snapshot(&self, level: u32) -> Option<PyramidLevel> {
+        let (whole, missing, crop) = self.level_crop(TileSource::Composite, level)?;
+        if !missing.is_empty() {
+            self.build_now(&missing);
+            let (crop, missing) =
+                self.tiles
+                    .cache
+                    .borrow_mut()
+                    .crop(TileSource::Composite, level as usize, whole);
+            return missing.is_empty().then_some(crop);
+        }
+        Some(crop)
+    }
+
+    /// The whole level `level` only when every tile is already cached; missing
+    /// tiles are left for a worker instead of being built on this thread.
+    pub(in crate::cxxqt_object) fn cached_level_snapshot(
+        &self,
+        level: u32,
+    ) -> Option<PyramidLevel> {
+        let (_, missing, crop) = self.level_crop(TileSource::Composite, level)?;
+        missing.is_empty().then_some(crop)
+    }
+
+    fn level_crop(
+        &self,
+        source: TileSource,
+        level: u32,
+    ) -> Option<(PsdRect, Vec<TileKey>, PyramidLevel)> {
         self.fit_tiles();
         let level = level as usize;
         let (w, h) = {
@@ -657,20 +696,8 @@ impl PictureViewRust {
             bottom: h as i32,
             right: w as i32,
         };
-        let (_, missing) = self
-            .tiles
-            .cache
-            .borrow_mut()
-            .crop(TileSource::Composite, level, whole);
-        if !missing.is_empty() {
-            self.build_now(&missing);
-        }
-        let (crop, missing) =
-            self.tiles
-                .cache
-                .borrow_mut()
-                .crop(TileSource::Composite, level, whole);
-        missing.is_empty().then_some(crop)
+        let (crop, missing) = self.tiles.cache.borrow_mut().crop(source, level, whole);
+        Some((whole, missing, crop))
     }
 
     /// Write a display-only preview's rows into the cached tiles of `level`.
@@ -851,6 +878,7 @@ impl qobject::PictureView {
             ticket,
             local,
             keys,
+            backdrop: rust.job_backdrop(),
         };
         rust.tiles.in_flight.set(true);
         let qt_thread = self.qt_thread();
@@ -1110,6 +1138,7 @@ impl PictureViewRust {
                 ticket: cache.ticket(),
                 local: cache.snapshot(below),
                 keys: keys.to_vec(),
+                backdrop: self.job_backdrop(),
             }
         };
         let mut hold = eviction::hot();

@@ -16,6 +16,7 @@
 use pictura_adjust::{GradientFillParams, GradientKind, GradientStop, PatternFillParams};
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Document, Layer, PsdRect};
+use rayon::prelude::*;
 
 use crate::composite::desc_item;
 
@@ -237,14 +238,6 @@ fn coverage(
     Some((region, matte, opacity))
 }
 
-fn rgb(c: [u8; 4]) -> [f32; 3] {
-    [
-        c[0] as f32 / 255.0,
-        c[1] as f32 / 255.0,
-        c[2] as f32 / 255.0,
-    ]
-}
-
 pub(super) fn build_color_overlay(
     layer: &Layer,
     doc: &Document,
@@ -269,14 +262,18 @@ pub(super) fn build_color_overlay(
         right: x1,
     };
     let mut writer = PassWriter::constant(rect, overlay.blend_mode, color);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let m = matte[(y - y0) as usize * w + (x - x0) as usize];
-            if m > 0.0 {
-                writer.emit(x, y, color, m * opacity);
+    writer
+        .alpha_mut()
+        .par_chunks_mut(w)
+        .enumerate()
+        .for_each(|(row, out)| {
+            for (col, value) in out.iter_mut().enumerate() {
+                let m = matte[row * w + col];
+                if m > 0.0 {
+                    *value = m * opacity;
+                }
             }
-        }
-    }
+        });
     vec![writer.finish()]
 }
 
@@ -316,7 +313,6 @@ pub(super) fn build_gradient_overlay(
         return Vec::new();
     }
     let (x0, y0, x1, y1) = region;
-    let w = (x1 - x0) as usize;
     let grad = crate::fill::gradient_rgba_region(
         gw,
         gh,
@@ -330,20 +326,35 @@ pub(super) fn build_gradient_overlay(
         right: x1,
     };
     let mut writer = PassWriter::per_pixel(rect, overlay.blend_mode);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let m = matte[(y - y0) as usize * w + (x - x0) as usize];
-            if m <= 0.0 {
-                continue;
+    let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
+        return Vec::new();
+    };
+    alpha
+        .par_chunks_mut(width)
+        .zip(red.par_chunks_mut(width))
+        .zip(green.par_chunks_mut(width))
+        .zip(blue.par_chunks_mut(width))
+        .enumerate()
+        .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+            for col in 0..width {
+                let m = matte[row * width + col];
+                if m <= 0.0 {
+                    continue;
+                }
+                // The sample is in range for both rects; the guard makes a craft
+                // struct's non-finite `scale` (an all-zero gradient) a bounded no-op.
+                let Some(c) = grad.get(row * width + col) else {
+                    continue;
+                };
+                let a = m * opacity;
+                if a > 0.0 {
+                    alpha_row[col] = a;
+                    red_row[col] = c[0];
+                    green_row[col] = c[1];
+                    blue_row[col] = c[2];
+                }
             }
-            // The sample is in range for both rects; the guard makes a craft
-            // struct's non-finite `scale` (an all-zero gradient) a bounded no-op.
-            let Some(c) = grad.get((y - y0) as usize * w + (x - x0) as usize) else {
-                continue;
-            };
-            writer.emit(x, y, rgb(*c), m * opacity);
-        }
-    }
+        });
     vec![writer.finish()]
 }
 
@@ -370,7 +381,6 @@ pub(super) fn build_pattern_overlay(
     };
     let patterns = pictura_codec::decode_patterns(doc);
     let (x0, y0, x1, y1) = region;
-    let w = (x1 - x0) as usize;
     let tile = crate::fill::pattern_tile_region(
         &patterns,
         &params,
@@ -384,20 +394,32 @@ pub(super) fn build_pattern_overlay(
         right: x1,
     };
     let mut writer = PassWriter::per_pixel(rect, overlay.blend_mode);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let m = matte[(y - y0) as usize * w + (x - x0) as usize];
-            if m <= 0.0 {
-                continue;
+    let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
+        return Vec::new();
+    };
+    alpha
+        .par_chunks_mut(width)
+        .zip(red.par_chunks_mut(width))
+        .zip(green.par_chunks_mut(width))
+        .zip(blue.par_chunks_mut(width))
+        .enumerate()
+        .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+            for col in 0..width {
+                let m = matte[row * width + col];
+                if m <= 0.0 {
+                    continue;
+                }
+                let Some(c) = tile.get(row * width + col) else {
+                    continue;
+                };
+                let a = m * (c[3] as f32 / 255.0) * opacity;
+                if a > 0.0 {
+                    alpha_row[col] = a;
+                    red_row[col] = c[0];
+                    green_row[col] = c[1];
+                    blue_row[col] = c[2];
+                }
             }
-            let Some(c) = tile.get((y - y0) as usize * w + (x - x0) as usize) else {
-                continue;
-            };
-            let alpha = m * (c[3] as f32 / 255.0) * opacity;
-            if alpha > 0.0 {
-                writer.emit(x, y, rgb(*c), alpha);
-            }
-        }
-    }
+        });
     vec![writer.finish()]
 }

@@ -181,6 +181,9 @@ a default 256 MiB byte budget, evicting least-recently-used entries when the
 budget is exceeded, SHALL build an artifact larger than the budget but not store
 it, SHALL expose an entry point that purges the cache, and SHALL report cache
 hits, misses, resident bytes, and effect decodes through the metrics counters.
+The application SHALL set the budget from the Memory Usage preference to one
+eighth of the memory ceiling, clamped to 64 MiB–1 GiB (256 MiB when the host
+reports no ceiling), and lowering the budget SHALL evict down to it at once.
 
 #### Scenario: The budget evicts
 
@@ -197,6 +200,12 @@ hits, misses, resident bytes, and effect decodes through the metrics counters.
 - **WHEN** the metrics report is read after composites
 - **THEN** it includes source-cache hits, misses, resident bytes, and effect
   decodes
+
+#### Scenario: The budget follows Memory Usage [lsc_budget_memory]
+
+- **WHEN** the memory ceiling is 4 GiB, 64 GiB, 256 MiB, or unknown
+- **THEN** the render cache budget is 512 MiB, 1 GiB, 64 MiB, or 256 MiB, and
+  lowering the source-cache budget evicts resident entries down to it
 
 ### Requirement: The cache demonstrates a measurable speedup
 

@@ -102,6 +102,34 @@ fn overlap(d: &Document, targets: [&Layer; 2]) {
 }
 
 #[test]
+fn banded_sub_region_builds_a_bounded_effect_pass() {
+    let _cache = crate::layer_source::cache_test_guard();
+    let d = fixture();
+    let (x, y, w, h) = (3i32, 9i32, 32u32, 190u32);
+    let clip = rect(y, x, y + h as i32, x + w as i32);
+    crate::purge_source_cache();
+    let guard = Guard::new(&d, vec![]);
+    let _ = crate::composite_region::composite_banded_for_test(&d, x as u32, y as u32, w, h, true);
+    let records = guard.probe.snapshot();
+    for layer in d.layers.iter().skip(1) {
+        assert_eq!(
+            count(
+                &records,
+                layer,
+                |e| matches!(e, Event::BuildStart(Some(r)) if *r == clip)
+            ),
+            1,
+            "the sub-region builds one bounded pass"
+        );
+        assert_eq!(
+            count(&records, layer, |e| matches!(e, Event::BuildStart(None))),
+            0,
+            "no whole-layer pass is built for a sub-region"
+        );
+    }
+}
+
+#[test]
 fn banded_effect_builds_overlap() {
     let _cache = crate::layer_source::cache_test_guard();
     let d = fixture();
