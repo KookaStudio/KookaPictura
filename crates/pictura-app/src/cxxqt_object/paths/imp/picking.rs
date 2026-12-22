@@ -87,6 +87,33 @@ pub(in crate::cxxqt_object) fn editable_shape_layer(
         && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
 }
 
+pub(in crate::cxxqt_object::paths) fn path_selected_shape_outlines(
+    view: &PictureView,
+    exclude_focused: bool,
+) -> Vec<f64> {
+    let rust = view.rust();
+    let selected = rust.layer_target.selected();
+    let Some(doc) = rust.session.doc.as_ref().filter(|_| selected.len() > 1) else {
+        return Vec::new();
+    };
+    let focused = exclude_focused.then(|| layer_target(rust)).flatten();
+    let mut outlines = Vec::new();
+    for target in selected {
+        if focused.as_deref() == Some(target.as_str())
+            || !pictura_render::is_visible_in_panel(doc, target)
+        {
+            continue;
+        }
+        let Some(layer) = pictura_render::resolve_path(doc, target) else {
+            continue;
+        };
+        if let Some(paths) = pictura_render::layer_shape_paths(layer, doc.width, doc.height) {
+            outlines.extend(super::super::super::shape_coords::encode(&paths));
+        }
+    }
+    outlines
+}
+
 pub(in crate::cxxqt_object::paths) fn path_pick_shape_layer(
     view: &PictureView,
     x: f64,

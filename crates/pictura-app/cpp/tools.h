@@ -523,6 +523,7 @@ public:
     void refreshPathSelectionContext();
     bool pathSelectionCanEditShape() const;
     int pathSelectedComponentCount() const;
+    bool applySelectedPathOperation(int operation);
     bool arrangeSelectedPathComponents(int operation);
     bool alignSelectedPathEdges();
 

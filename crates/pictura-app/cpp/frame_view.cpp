@@ -262,23 +262,36 @@ void PicturaMainWindow::refreshTargetPathOverlay(const DocWindow& window)
         return;
     }
     const bool editingHere = pathToolActive() && tools_->canvas() == canvas;
+    const bool selectionTool = editingHere && (tools_->activeTool() == ToolId::PathSelection
+        || tools_->activeTool() == ToolId::DirectSelection);
     canvas->setPathOverlayVisible(effectiveExtra(command_ids::ViewShowTargetPath, true));
-    const bool visible = effectiveExtra(command_ids::ViewShowTargetPath, showTargetPath_)
-        && !editingHere;
-    canvas->setTargetPathVisible(visible);
     PictureView* view = window.doc ? window.doc->view : nullptr;
-    if (!visible || !view || !view->has_document()) {
+    const bool available = view && view->has_document() && !selectionTool
+        && effectiveExtra(command_ids::ViewShowTargetPath, showTargetPath_);
+    if (!available) {
+        canvas->setTargetPathVisible(false);
+        return;
+    }
+    const QPainterPath selectedShapes = selectedShapePathCurve(*view, false);
+    canvas->setTargetPathVisible(!editingHere || !selectedShapes.isEmpty());
+    if (!selectedShapes.isEmpty()) {
+        ImageView::PathOverlay overlay;
+        overlay.curve = selectedShapes;
+        canvas->setTargetPathFollowsMove(true);
+        canvas->setTargetPathOverlay(overlay);
+        return;
+    }
+    if (editingHere) {
         return;
     }
     const bool shapeTarget = paths_active(*view) == -2;
     const bool hadLayerTarget = path_layer_target(*view);
     const QString target = view->active_layer_path();
-    canvas->setTargetPathFollowsMove(
-        (shapeTarget || hadLayerTarget) && !target.isEmpty()
-        && shape_is_shape(*view, target));
     if (shapeTarget != hadLayerTarget) {
         path_set_layer_target(*view, shapeTarget);
     }
+    canvas->setTargetPathFollowsMove((shapeTarget || hadLayerTarget) && !target.isEmpty()
+        && shape_is_shape(*view, target));
     canvas->setTargetPathOverlay(workPathOverlay(*view, -2));
     if (shapeTarget != hadLayerTarget) {
         path_set_layer_target(*view, hadLayerTarget);

@@ -3,8 +3,10 @@
 #include "api/layers_bridge.h"
 #include "commands.h"
 #include "api/transform_bridge.h"
+#include "panels/layers_panel.h"
 #include "panels/numeric_field.h"
 #include "panels/paths_panel.h"
+#include "path_overlay.h"
 #include "qt_test_support.h"
 #include "selftest_paint_fixture.h"
 
@@ -15,6 +17,7 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QTreeView>
 #include <QtWidgets/QMessageBox>
 
 #include <cmath>
@@ -39,7 +42,8 @@ QImage seed()
     return image;
 }
 
-QString addShape(Fixture& f, double left, double top, double right, double bottom, bool stroke = false)
+QString addShape(Fixture& f, double left, double top, double right, double bottom,
+                 bool stroke = false, QRgb fill = 0xffcc2233u)
 {
     pictura::ShapeSpec spec{};
     spec.boxed = true;
@@ -50,7 +54,7 @@ QString addShape(Fixture& f, double left, double top, double right, double botto
     spec.y0 = top;
     spec.x1 = right;
     spec.y1 = bottom;
-    return pictura::shape_add_layer(*f.view, spec, 0xffcc2233u);
+    return pictura::shape_add_layer(*f.view, spec, fill);
 }
 
 void click(Fixture& f, QPointF point, Qt::KeyboardModifiers mods = Qt::NoModifier)
@@ -74,6 +78,28 @@ QAction* pathAction(Fixture& f, const char* buttonName, const char* actionName)
     return button->menu()->findChild<QAction*>(QString::fromLatin1(actionName));
 }
 
+void selectLayerRows(Fixture& f, const QStringList& paths)
+{
+    auto* panel = f.frame.findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel);
+    auto* tree = panel->findChild<QTreeView*>();
+    QVERIFY(tree);
+    panel->refresh();
+    for (int i = 0; i < paths.size(); ++i) {
+        const QRect row = panel->rowViewportRectForTest(paths.at(i));
+        const QRect name = panel->rowNameRectForTest(paths.at(i));
+        QVERIFY(!row.isEmpty() && !name.isEmpty());
+        QTest::mouseClick(tree->viewport(), Qt::LeftButton,
+                          i == 0 ? Qt::NoModifier : Qt::ControlModifier,
+                          row.topLeft() + name.center());
+    }
+    const auto selected = f.frame.selectedLayerPaths();
+    QCOMPARE(selected.size(), paths.size());
+    for (const QString& path : paths) {
+        QVERIFY(selected.contains(path));
+    }
+}
+
 QPointF anchor(Fixture& f, int component, int point)
 {
     const auto p = pictura::path_point(*f.view, component, point);
@@ -91,6 +117,14 @@ private slots:
     void shapeControls();
     void focusedLayerCommands();
     void pathOperationsMenu();
+    void selectedShapeOutlines();
+    void componentPathOperations_data();
+    void componentPathOperations();
+    void selectedShapeLayerOperations_data();
+    void selectedShapeLayerOperations();
+    void ineligibleShapeLayerOperations_data();
+    void ineligibleShapeLayerOperations();
+    void explicitPathKeepsShapeLayers();
     void arrangementAndDisplay();
     void layerEligibility();
     void targetChangeCancelsGestureAndTransform();
@@ -335,6 +369,294 @@ void PathSelectionOptionsTest::pathOperationsMenu()
     QVERIFY(pictura::path_replace_target_outline(*f.view, {paths.data(), paths.size()}));
     QMetaObject::invokeMethod(button->menu(), "aboutToShow");
     QVERIFY(actions[6]->isEnabled());
+}
+
+void PathSelectionOptionsTest::selectedShapeOutlines()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("selected_shape_outlines"));
+    QVERIFY(f.ok());
+    const QString left = addShape(f, 10, 10, 30, 30);
+    const QString right = addShape(f, 60, 55, 85, 80);
+    QVERIFY(!left.isEmpty() && !right.isEmpty());
+    window->selectLayerPath(left);
+    pictura::set_layer_target(*f.view, {left, right}, left);
+    QCOMPARE(window->selectedLayerPaths().size(), 2);
+    const int history = f.view->history_index();
+    const auto spansBothShapes = [](const QRectF& bounds) {
+        return maskPointNear(bounds.topLeft(), {10, 10})
+            && maskPointNear(bounds.bottomRight(), {85, 80});
+    };
+
+    for (const auto tool : {pictura::ToolId::Move, pictura::ToolId::Rectangle}) {
+        window->setActiveTool(tool);
+        QVERIFY(spansBothShapes(f.canvas->targetPathCurveForTest().boundingRect()));
+    }
+    for (const auto tool : {pictura::ToolId::PathSelection, pictura::ToolId::DirectSelection}) {
+        window->setActiveTool(tool);
+        QVERIFY(spansBothShapes(f.canvas->pathOverlayCurveBoundsForTest()));
+        QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+        QCOMPARE(window->layerAnchor(), left);
+    }
+    QCOMPARE(f.view->history_index(), history);
+    const auto targetPathAction = QString::fromLatin1(pictura::command_ids::ViewShowTargetPath);
+    QVERIFY(window->registry()->dispatch(targetPathAction));
+    QVERIFY(!f.canvas->pathOverlayVisibleForTest());
+    QVERIFY(window->registry()->dispatch(targetPathAction));
+    QVERIFY(f.canvas->pathOverlayVisibleForTest());
+
+    const int saved = pictura::paths_new(*f.view, QStringLiteral("Explicit geometry"));
+    QVERIFY(saved >= 0);
+    QVERIFY(pictura::paths_set_active(*f.view, saved));
+    rust::Vec<double> outline;
+    rectangle(outline, 40, 35, 55, 45);
+    QVERIFY(pictura::path_replace_target_outline(*f.view, {outline.data(), outline.size()}));
+    QCOMPARE(pictura::paths_active(*f.view), saved);
+    QCOMPARE(window->selectedLayerPaths().size(), 2);
+    QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest(), QRectF(40, 35, 15, 10));
+    window->setActiveTool(pictura::ToolId::Move);
+    QCOMPARE(f.canvas->targetPathCurveForTest().boundingRect(), QRectF(40, 35, 15, 10));
+}
+
+void PathSelectionOptionsTest::componentPathOperations_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::addColumn<bool>("shapeLayer");
+    QTest::addColumn<bool>("disjoint");
+    QTest::addColumn<bool>("allComponents");
+    QTest::addColumn<bool>("backFill");
+    QTest::addColumn<bool>("overlapFill");
+    QTest::addColumn<bool>("frontFill");
+    QTest::newRow("combine") << 1 << true << false << false << true << true << true;
+    QTest::newRow("combine-three") << 1 << true << false << true << true << true << true;
+    QTest::newRow("subtract") << 2 << true << false << false << true << false << false;
+    QTest::newRow("intersect") << 3 << true << false << false << false << true << false;
+    QTest::newRow("exclude-work-path") << 4 << false << false << false << true << false << true;
+    QTest::newRow("empty-intersection") << 3 << true << true << false << false << false << false;
+}
+
+void PathSelectionOptionsTest::componentPathOperations()
+{
+    QFETCH(int, operation);
+    QFETCH(bool, shapeLayer);
+    QFETCH(bool, disjoint);
+    QFETCH(bool, allComponents);
+    QFETCH(bool, backFill);
+    QFETCH(bool, overlapFill);
+    QFETCH(bool, frontFill);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("component_path_operations"));
+    QVERIFY(f.ok());
+    f.canvas->setZoom(2.0, f.canvas->rect().center());
+    const QString background = f.view->active_layer_path();
+    QVERIFY(!addShape(f, 75, 75, 95, 95).isEmpty());
+    rust::Vec<double> outline;
+    rectangle(outline, 10, 10, 40, 40);
+    rectangle(outline, disjoint ? 48 : 25, 10, 65, 40);
+    if (allComponents) {
+        rectangle(outline, 58, 10, 85, 40);
+    }
+    if (shapeLayer) {
+        QVERIFY(!addShape(f, 10, 10, 40, 40).isEmpty());
+        QVERIFY(pictura::shape_replace_active_outline(*f.view, {outline.data(), outline.size()}));
+    } else {
+        window->selectLayerPath(background);
+        QVERIFY(pictura::path_replace_target_outline(*f.view, {outline.data(), outline.size()}));
+    }
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    const int componentCount = allComponents ? 3 : 2;
+    QCOMPARE(pictura::path_subpath_count(*f.view), componentCount);
+    const auto beforePixel = f.view->sample_argb(15, 25);
+    const auto untouched = f.view->sample_argb(85, 85);
+    const int before = f.view->history_index();
+    if (allComponents) {
+        click(f, {15, 25});
+        click(f, {48, 25}, Qt::ShiftModifier);
+        click(f, {76, 25}, Qt::ShiftModifier);
+    } else {
+        click(f, {55, 25});
+    }
+    QCOMPARE(f.tools->pathSelectedComponentCount(), allComponents ? 3 : 1);
+    auto* button = window->findChild<QToolButton*>(QStringLiteral("optionsPathOperations"));
+    QVERIFY(button && button->menu());
+    QMetaObject::invokeMethod(button->menu(), "aboutToShow");
+    auto* action = button->menu()->actions().at(operation);
+    action->trigger();
+    QVERIFY(action->isChecked());
+    QVERIFY(f.committedOnce(before, "Path Operation"));
+
+    if (shapeLayer) {
+        constexpr quint32 white = 0xffffffffu;
+        QVERIFY(beforePixel != white);
+        QCOMPARE(f.view->sample_argb(15, 25) != white, backFill);
+        QCOMPARE(f.view->sample_argb(30, 25) != white, overlapFill);
+        QCOMPARE(f.view->sample_argb(allComponents ? 62 : 55, 25) != white, frontFill);
+    } else {
+        auto result = pictura::workPathOverlay(*f.view, -2).curve;
+        result.setFillRule(Qt::WindingFill);
+        QCOMPARE(result.contains({15, 25}), backFill);
+        QCOMPARE(result.contains({30, 25}), overlapFill);
+        QCOMPARE(result.contains({55, 25}), frontFill);
+    }
+    QCOMPARE(f.view->sample_argb(85, 85), untouched);
+    QVERIFY(f.view->undo());
+    QCOMPARE(pictura::path_subpath_count(*f.view), componentCount);
+    QCOMPARE(f.view->sample_argb(15, 25), beforePixel);
+}
+
+void PathSelectionOptionsTest::selectedShapeLayerOperations_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::addColumn<bool>("disjoint");
+    QTest::addColumn<bool>("backFill");
+    QTest::addColumn<bool>("overlapFill");
+    QTest::addColumn<bool>("frontFill");
+    QTest::newRow("combine") << 1 << false << true << true << true;
+    QTest::newRow("subtract-front") << 2 << false << true << false << false;
+    QTest::newRow("intersect") << 3 << false << false << true << false;
+    QTest::newRow("exclude") << 4 << false << true << false << true;
+    QTest::newRow("empty-intersection") << 3 << true << false << false << false;
+}
+
+void PathSelectionOptionsTest::selectedShapeLayerOperations()
+{
+    QFETCH(int, operation);
+    QFETCH(bool, disjoint);
+    QFETCH(bool, backFill);
+    QFETCH(bool, overlapFill);
+    QFETCH(bool, frontFill);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("selected_shape_layer_operations"));
+    QVERIFY(f.ok());
+    constexpr QRgb backColor = 0xffcc2233u;
+    constexpr QRgb frontColor = 0xff2244ccu;
+    constexpr QRgb otherColor = 0xff118844u;
+    constexpr QRgb white = 0xffffffffu;
+    const QString back = addShape(f, 10, 10, 40, 40, false, backColor);
+    const QString other = addShape(f, 75, 75, 95, 95, false, otherColor);
+    const QString front = addShape(f, disjoint ? 48 : 25, 10, 65, 40, true, frontColor);
+    QVERIFY(!back.isEmpty() && !front.isEmpty() && !other.isEmpty());
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    window->selectLayerPath(front);
+    const auto frontStyle = pictura::shape_active_style(*f.view);
+    // Pick the top layer first so the last clicked row does not choose styling.
+    selectLayerRows(f, {front, back});
+    QCOMPARE(f.tools->pathSelectedComponentCount(), 0);
+    const int count = f.view->layer_count();
+    const int before = f.view->history_index();
+    const QByteArray id = QStringLiteral("optionsPathOperations%1").arg(operation).toLatin1();
+    auto* action = pathAction(f, "optionsPathOperations", id.constData());
+    QVERIFY(action && action->isEnabled());
+    action->trigger();
+
+    QVERIFY(f.committedOnce(before, "Path Operation"));
+    QCOMPARE(f.view->layer_count(), count - 1);
+    const QString result = QString::number(front.toInt() - 1);
+    const auto verifyResult = [&]() {
+        QCOMPARE(window->selectedLayerPaths(), QStringList{result});
+        QVERIFY(pictura::shape_is_shape(*f.view, result));
+        QCOMPARE(pictura::shape_active_style(*f.view), frontStyle);
+        QCOMPARE(f.view->sample_argb(15, 25), backFill ? frontColor : white);
+        QCOMPARE(f.view->sample_argb(32, 25), overlapFill ? frontColor : white);
+        QCOMPARE(f.view->sample_argb(55, 25), frontFill ? frontColor : white);
+        QCOMPARE(f.view->sample_argb(85, 85), otherColor);
+    };
+    verifyResult();
+    QVERIFY(f.view->undo());
+    QCOMPARE(window->selectedLayerPaths().size(), 2);
+    QVERIFY(window->selectedLayerPaths().contains(front));
+    QVERIFY(window->selectedLayerPaths().contains(back));
+    QCOMPARE(f.view->layer_count(), count);
+    QCOMPARE(f.view->sample_argb(15, 25), backColor);
+    QCOMPARE(f.view->sample_argb(55, 25), frontColor);
+    QCOMPARE(f.view->sample_argb(85, 85), otherColor);
+    QVERIFY(f.view->redo());
+    QCOMPARE(f.view->layer_count(), count - 1);
+    verifyResult();
+}
+
+void PathSelectionOptionsTest::ineligibleShapeLayerOperations_data()
+{
+    QTest::addColumn<bool>("locked");
+    QTest::newRow("raster") << false;
+    QTest::newRow("locked-shape") << true;
+}
+
+void PathSelectionOptionsTest::ineligibleShapeLayerOperations()
+{
+    QFETCH(bool, locked);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("ineligible_shape_layer_operations"));
+    QVERIFY(f.ok());
+    QString other = f.view->active_layer_path();
+    if (locked) {
+        other = addShape(f, 10, 10, 40, 40);
+        QVERIFY(!other.isEmpty());
+        QVERIFY(f.view->set_layers_lock({other}, QStringLiteral("position"), true) > 0);
+    }
+    const QString shape = addShape(f, 25, 10, 65, 40);
+    QVERIFY(!shape.isEmpty());
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    selectLayerRows(f, {shape, other});
+    const int before = f.view->history_index();
+    const int count = f.view->layer_count();
+    const QRgb sample = f.view->sample_argb(50, 25);
+    for (int i = 1; i <= 4; ++i) {
+        const QByteArray id = QStringLiteral("optionsPathOperations%1").arg(i).toLatin1();
+        auto* action = pathAction(f, "optionsPathOperations", id.constData());
+        QVERIFY(action && !action->isEnabled());
+    }
+    QCOMPARE(f.view->history_index(), before);
+    QCOMPARE(f.view->layer_count(), count);
+    QCOMPARE(f.view->sample_argb(50, 25), sample);
+}
+
+void PathSelectionOptionsTest::explicitPathKeepsShapeLayers()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("explicit_path_keeps_shape_layers"));
+    QVERIFY(f.ok());
+    const QString back = addShape(f, 70, 65, 90, 85);
+    const QString front = addShape(f, 75, 75, 95, 95);
+    QVERIFY(!back.isEmpty() && !front.isEmpty());
+    selectLayerRows(f, {front, back});
+    rust::Vec<double> outline;
+    rectangle(outline, 10, 10, 40, 40);
+    rectangle(outline, 25, 10, 65, 40);
+    QVERIFY(pictura::path_replace_target_outline(*f.view, {outline.data(), outline.size()}));
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    QCOMPARE(pictura::paths_active(*f.view), -1);
+    f.canvas->setZoom(2.0, f.canvas->rect().center());
+    click(f, {55, 25});
+    QCOMPARE(f.tools->pathSelectedComponentCount(), 1);
+    const int count = f.view->layer_count();
+    const int before = f.view->history_index();
+    auto* action = pathAction(f, "optionsPathOperations", "optionsPathOperations2");
+    QVERIFY(action && action->isEnabled());
+    action->trigger();
+    QVERIFY(f.committedOnce(before, "Path Operation"));
+    QCOMPARE(f.view->layer_count(), count);
+    QCOMPARE(window->selectedLayerPaths().size(), 2);
+    QCOMPARE(pictura::paths_active(*f.view), -1);
+    const auto result = pictura::workPathOverlay(*f.view, -2).curve;
+    QVERIFY(result.contains({15, 25}));
+    QVERIFY(!result.contains({32, 25}));
+    QVERIFY(!result.contains({55, 25}));
 }
 
 void PathSelectionOptionsTest::arrangementAndDisplay()

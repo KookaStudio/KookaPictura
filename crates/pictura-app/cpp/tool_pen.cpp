@@ -97,6 +97,14 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
     return overlay;
 }
 
+QPainterPath selectedShapePathCurve(const PictureView& view, bool excludeFocused)
+{
+    if (paths_active(view) != -2) {
+        return {};
+    }
+    return pathFromOutlineCoords(path_selected_shape_outlines(view, excludeFocused));
+}
+
 namespace {
 
 class PenToolHandler : public ToolHandler {

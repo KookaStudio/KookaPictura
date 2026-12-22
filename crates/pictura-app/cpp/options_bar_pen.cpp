@@ -136,6 +136,9 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
                 QStringLiteral("optionsMergeShapeComponents"),
                 [this]() { return shape_ ? shape_->get().pathOperation : 0; },
                 [this](int operation) {
+                    if (controller_) {
+                        controller_->applySelectedPathOperation(operation);
+                    }
                     if (shape_) {
                         ShapeOptions o = shape_->get();
                         o.pathOperation = operation;
@@ -153,6 +156,20 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
                 [this]() {
                     if (controller_) controller_->mergeShapeComponents();
                 });
+            const auto operationActions = operations.menu->actions();
+            for (int i = 1; i <= 4; ++i) {
+                auto* action = operationActions.at(i);
+                connect(operations.menu, &QMenu::aboutToShow, action, [this, action]() {
+                    PictureView* view = controller_ ? controller_->view() : nullptr;
+                    const bool components = controller_ && controller_->pathSelectedComponentCount() > 0;
+                    const int layers = view && !components
+                        ? path_selected_shape_layer_operation_state(*view) : 0;
+                    action->setEnabled(layers >= 0);
+                    action->setToolTip(layers < 0
+                        ? tr("Select visible, unlocked shape layers with supported masks in one group")
+                        : tr("Apply to selected components or shape layers, or set the operation for drawing"));
+                });
+            }
             operations.sync(shape_ ? shape_->get().pathOperation : 0);
             if (controller_) {
                 connect(controller_, &ToolController::shapeOptionsChanged, page,

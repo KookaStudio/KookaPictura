@@ -17,7 +17,70 @@ const VERTEX_EPSILON: f64 = 1e-7;
 type Vertex = [f64; 2];
 
 mod compare;
+mod operation;
 pub use compare::mask_fills_match;
+pub use operation::{
+    apply_path_area_operation, apply_shape_layer_area_operation, PathAreaOperation,
+};
+
+#[derive(Default)]
+struct ContourBudget {
+    anchors: usize,
+    handles: usize,
+    vertices: usize,
+}
+
+impl ContourBudget {
+    fn vertices(&mut self, subpath: &Subpath, mask: Option<&VectorSubpath>) -> Option<Vec<Vertex>> {
+        self.anchors += subpath.points.len();
+        if self.anchors > MAX_VERTICES {
+            return None;
+        }
+        let closed = mask.map_or(subpath.closed, |path| path.closed);
+        if !closed {
+            return Some(Vec::new());
+        }
+        let mut vertices: Vec<Vertex> = if let Some(mask) = mask {
+            if mask.points.len() > MAX_VERTICES - self.vertices {
+                return None;
+            }
+            mask.points
+                .iter()
+                .map(|&[x, y]| [f64::from(x) / 256.0, f64::from(y) / 256.0])
+                .collect()
+        } else {
+            for point in &subpath.points {
+                self.handles += usize::from(point.in_handle.is_some())
+                    + usize::from(point.out_handle.is_some());
+                if self.handles > MAX_HANDLES {
+                    return None;
+                }
+                for (x, y) in [Some(point.anchor), point.in_handle, point.out_handle]
+                    .into_iter()
+                    .flatten()
+                {
+                    if !(x.abs() <= MAX_COORDINATE && y.abs() <= MAX_COORDINATE) {
+                        return None;
+                    }
+                }
+            }
+            subpath
+                .flatten(CURVE_TOLERANCE)
+                .into_iter()
+                .map(|(x, y)| [x, y])
+                .collect()
+        };
+        self.vertices += vertices.len();
+        if self.vertices > MAX_VERTICES {
+            return None;
+        }
+        vertices.dedup();
+        if vertices.first() == vertices.last() {
+            vertices.pop();
+        }
+        Some(vertices)
+    }
+}
 
 struct Contour {
     source: usize,
@@ -65,51 +128,10 @@ pub fn merge_shape_components(
     if mask_contours.is_some_and(|mask| mask.len() != subpaths.len()) {
         return None;
     }
-    let mut vertices_left = MAX_VERTICES;
-    let mut handles_left = MAX_HANDLES;
-    let mut anchors_left = MAX_VERTICES;
+    let mut budget = ContourBudget::default();
     let mut contours = Vec::new();
     for (source, subpath) in subpaths.iter().enumerate() {
-        anchors_left = anchors_left.checked_sub(subpath.points.len())?;
-        let mut vertices: Vec<Vertex> = if let Some(mask) = mask_contours {
-            let contour = &mask[source];
-            if !contour.closed {
-                continue;
-            }
-            if contour.points.len() > vertices_left {
-                return None;
-            }
-            contour
-                .points
-                .iter()
-                .map(|&[x, y]| [f64::from(x) / 256.0, f64::from(y) / 256.0])
-                .collect()
-        } else {
-            for point in &subpath.points {
-                handles_left = handles_left.checked_sub(
-                    usize::from(point.in_handle.is_some())
-                        + usize::from(point.out_handle.is_some()),
-                )?;
-                for (x, y) in [Some(point.anchor), point.in_handle, point.out_handle]
-                    .into_iter()
-                    .flatten()
-                {
-                    if !(x.abs() <= MAX_COORDINATE && y.abs() <= MAX_COORDINATE) {
-                        return None;
-                    }
-                }
-            }
-            subpath
-                .flatten(CURVE_TOLERANCE)
-                .into_iter()
-                .map(|(x, y)| [x, y])
-                .collect()
-        };
-        vertices_left = vertices_left.checked_sub(vertices.len())?;
-        vertices.dedup();
-        if vertices.first() == vertices.last() {
-            vertices.pop();
-        }
+        let vertices = budget.vertices(subpath, mask_contours.map(|mask| &mask[source]))?;
         if vertices.len() >= 3 {
             contours.push(Contour::new(source, vertices));
         }
@@ -165,19 +187,7 @@ pub fn merge_shape_components(
         let mut replacement = Vec::new();
         for ring in rings {
             remaining_output = remaining_output.checked_sub(ring.len())?;
-            let points = ring
-                .into_iter()
-                .map(|[x, y]| PathPoint {
-                    anchor: (x, y),
-                    in_handle: None,
-                    out_handle: None,
-                    smooth: false,
-                })
-                .collect();
-            replacement.push(Subpath {
-                points,
-                closed: true,
-            });
+            replacement.push(polygon_subpath(ring));
         }
         replacements[contours[first].source] = Some(replacement);
         for i in group.into_iter().skip(1) {
@@ -197,6 +207,21 @@ pub fn merge_shape_components(
             })
             .collect(),
     )
+}
+
+fn polygon_subpath(ring: Vec<Vertex>) -> Subpath {
+    Subpath {
+        points: ring
+            .into_iter()
+            .map(|[x, y]| PathPoint {
+                anchor: (x, y),
+                in_handle: None,
+                out_handle: None,
+                smooth: false,
+            })
+            .collect(),
+        closed: true,
+    }
 }
 
 fn close(a: Vertex, b: Vertex) -> bool {

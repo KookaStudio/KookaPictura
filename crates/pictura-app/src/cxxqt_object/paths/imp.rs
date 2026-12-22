@@ -2,16 +2,20 @@ use super::*;
 
 mod picking;
 mod selection_ops;
+mod shape_layer_operations;
 pub(in crate::cxxqt_object) use picking::editable_shape_layer;
 pub(super) use picking::{
-    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
-    path_selection_target_editable,
+    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer,
+    path_selected_shape_outlines, path_selection_hit, path_selection_target_editable,
 };
 pub(in crate::cxxqt_object) use selection_ops::snap_subpath_edges;
 pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
+pub(super) use shape_layer_operations::{
+    path_apply_selected_shape_layer_operation, path_selected_shape_layer_operation_state,
+};
 
 mod merge_components;
-pub(super) use merge_components::path_merge_shape_components;
+pub(super) use merge_components::{path_apply_component_operation, path_merge_shape_components};
 
 use super::super::PictureViewRust;
 use crate::cxxqt_object::edit::Edit;

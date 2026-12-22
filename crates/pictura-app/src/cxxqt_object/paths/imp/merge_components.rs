@@ -28,17 +28,7 @@ fn apply_component_merge(rust: &mut PictureViewRust) -> Edit {
         else {
             return Edit::None;
         };
-        let before = pictura_render::damage::content_influence(doc, &target);
-        let Some(layer) = pictura_render::resolve_path_mut(doc, &target) else {
-            return Edit::None;
-        };
-        *layer = candidate;
-        rust.layer_path_editing = None;
-        let after = pictura_render::damage::content_influence(doc, &target);
-        return match pictura_render::damage::union(before, after) {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
-        };
+        return replace_path_layer(rust, &target, candidate);
     }
 
     let Some(path) = active_path_mut(doc, rust.active_path) else {
@@ -52,6 +42,112 @@ fn apply_component_merge(rust: &mut PictureViewRust) -> Edit {
     path.subpaths = merged;
     path.finish_editing();
     Edit::Meta
+}
+
+pub(in crate::cxxqt_object::paths) fn path_apply_component_operation(
+    mut view: Pin<&mut PictureView>,
+    selected: &[i32],
+    operation: i32,
+) -> bool {
+    let Some(operation) = super::shape_layer_operations::area_operation(operation) else {
+        return false;
+    };
+    if !path_selection_target_editable(&view) {
+        return false;
+    }
+    let selected: Vec<_> = selected
+        .iter()
+        .filter_map(|&component| usize::try_from(component).ok())
+        .collect();
+    let target = layer_target(view.rust());
+    if target
+        .as_deref()
+        .is_some_and(|target| is_type_target(view.rust(), target))
+    {
+        return false;
+    }
+
+    let edit = view.as_mut().edit("Path Operation", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        if let Some(target) = target {
+            let candidate = pictura_render::resolve_path(doc, &target).and_then(|layer| {
+                let mask = layer.vector_mask.as_ref()?;
+                let rule = mask.subpaths.first()?.fill_rule;
+                let original = pictura_render::vector_mask_paths(layer, doc.width, doc.height)?;
+                let result = pictura_select::apply_path_area_operation(
+                    &original,
+                    &selected,
+                    operation,
+                    rule,
+                    Some(&mask.subpaths),
+                )?;
+                let has_fill = result.iter().any(|path| path.closed);
+                if !has_fill
+                    && (!result.is_empty() || mask.invert || mask.disabled || mask.density != 255)
+                {
+                    // The explicit empty form cannot encode open contours.
+                    return None;
+                }
+                let mut candidate = layer.clone();
+                if has_fill {
+                    pictura_render::set_layer_shape_paths(
+                        &mut candidate,
+                        &result,
+                        doc.width,
+                        doc.height,
+                    );
+                } else {
+                    pictura_render::set_layer_empty_shape_paths(
+                        &mut candidate,
+                        doc.width,
+                        doc.height,
+                    );
+                }
+                pictura_render::set_layer_live_shape(&mut candidate, None);
+                Some(candidate)
+            });
+            return match candidate {
+                Some(candidate) => replace_path_layer(rust, &target, candidate),
+                None => Edit::None,
+            };
+        }
+
+        let Some(path) = active_path_mut(doc, rust.active_path) else {
+            return Edit::None;
+        };
+        let Some(result) = pictura_select::apply_path_area_operation(
+            &path.subpaths,
+            &selected,
+            operation,
+            VectorFillRule::NonZero,
+            None,
+        ) else {
+            return Edit::None;
+        };
+        path.subpaths = result;
+        path.finish_editing();
+        Edit::Meta
+    });
+    !matches!(edit, Edit::None)
+}
+
+fn replace_path_layer(rust: &mut PictureViewRust, target: &str, candidate: Layer) -> Edit {
+    let Some(doc) = rust.session.doc.as_mut() else {
+        return Edit::None;
+    };
+    let before = pictura_render::damage::content_influence(doc, target);
+    let Some(layer) = pictura_render::resolve_path_mut(doc, target) else {
+        return Edit::None;
+    };
+    *layer = candidate;
+    rust.layer_path_editing = None;
+    let after = pictura_render::damage::content_influence(doc, target);
+    match pictura_render::damage::union(before, after) {
+        Some(rect) => Edit::regions(vec![rect], true),
+        None => Edit::Full,
+    }
 }
 
 fn merged_layer(layer: &Layer, width: u32, height: u32) -> Option<Layer> {

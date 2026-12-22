@@ -11,6 +11,7 @@ class PictureView;
 // when it names no subpath.
 // Defined in tool_pen.cpp.
 ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf);
+QPainterPath selectedShapePathCurve(const PictureView& view, bool excludeFocused);
 
 // Draw the Work Path on `canvas` while a non-Path tool is active, or clear it
 // when `view` has no document. Used by the Type tools, which set type on it.

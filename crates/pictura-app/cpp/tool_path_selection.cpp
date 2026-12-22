@@ -657,6 +657,7 @@ private:
         }
         const int pointsOf = spansComponents ? -1 : (selected_ >= 0 ? selected_ : (path_target_is_layer(*v) ? -1 : -2));
         ImageView::PathOverlay overlay = workPathOverlay(*v, pointsOf);
+        overlay.curve.addPath(selectedShapePathCurve(*v, true));
         overlay.lineColor = pen_->get().pathLineColor;
         overlay.lineWidth = pen_->get().pathLineWidth;
         if (multi) {
@@ -756,6 +757,28 @@ int ToolController::pathSelectedComponentCount() const
         return 0;
     }
     return int(pathTransformSelection(false).size());
+}
+
+bool ToolController::applySelectedPathOperation(int operation)
+{
+    PictureView* v = view();
+    if (operation < 1 || operation > 4 || active_ != ToolId::PathSelection || !v
+        || dragging_ || transformSessionActive() || sliceEditingBlocked()) {
+        return false;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    if (!components.isEmpty()) {
+        return pathSelectedComponentCount() > 0 && path_apply_component_operation(*v,
+            {components.constData(), size_t(components.size())}, operation);
+    }
+    if (path_selected_shape_layer_operation_state(*v) == 0) {
+        return false;
+    }
+    if (!path_apply_selected_shape_layer_operation(*v, operation)) {
+        refused(tr("Could not apply the path operation to the selected shape layers."));
+        return false;
+    }
+    return true;
 }
 
 bool ToolController::arrangeSelectedPathComponents(int operation)

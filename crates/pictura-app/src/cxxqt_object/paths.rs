@@ -93,6 +93,24 @@ pub mod ffi {
         /// One row per subpath: point count, closed flag, then packed path_point rows.
         fn path_overlay_points(view: &PictureView) -> Vec<f64>;
 
+        /// Curves of selected visible shape layers, optionally omitting the edited path.
+        fn path_selected_shape_outlines(view: &PictureView, exclude_focused: bool) -> Vec<f64>;
+
+        fn path_apply_component_operation(
+            view: Pin<&mut PictureView>,
+            selected: &[i32],
+            operation: i32,
+        ) -> bool;
+
+        /// 0 outside a whole-layer selection, 1 when eligible, -1 when unavailable.
+        fn path_selected_shape_layer_operation_state(view: &PictureView) -> i32;
+
+        /// Apply one area operation to eligible selected shape layers as one edit.
+        fn path_apply_selected_shape_layer_operation(
+            view: Pin<&mut PictureView>,
+            operation: i32,
+        ) -> bool;
+
         /// The subpath the Pen is extending, or -1 between drawing sessions.
         fn path_editing_subpath(view: &PictureView) -> i32;
 
