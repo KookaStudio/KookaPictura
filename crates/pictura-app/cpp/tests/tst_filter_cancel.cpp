@@ -184,47 +184,60 @@ void FilterCancelTest::early_input_and_close_are_blocked()
     pictura::test::WorkerWatchdog watchdog([holdId] {
         pictura::filter_commit_release_from_any_thread_for_test(holdId);
     });
+    const auto title = QStringLiteral("Input guard cancellation");
+    const auto jobProgress = [&title]() -> QProgressDialog* {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<QProgressDialog*>(widget);
+            if (dialog && dialog->objectName() == QLatin1String("jobProgress")
+                && dialog->windowTitle() == title) {
+                return dialog;
+            }
+        }
+        return nullptr;
+    };
     bool attempted = false;
     bool closeBlocked = false;
     bool progressWasHidden = false;
     bool canceled = false;
-    QTimer::singleShot(30, window.get(), [&] {
-        attempted = true;
-        QProgressDialog* progress = nullptr;
-        for (QWidget* widget : QApplication::topLevelWidgets()) {
-            auto* candidate = qobject_cast<QProgressDialog*>(widget);
-            if (candidate && candidate->objectName() == QLatin1String("jobProgress")) { progress = candidate; break; }
-        }
-        progressWasHidden = progress && !progress->isVisible();
-        QTest::keyClicks(&probe, QStringLiteral("edit"));
-        QCloseEvent close;
-        QCoreApplication::sendEvent(window.get(), &close);
-        closeBlocked = !close.isAccepted();
-    });
     QTimer poll;
     poll.setInterval(10);
     QObject::connect(&poll, &QTimer::timeout, window.get(), [&] {
-        QProgressDialog* progress = nullptr;
-        for (QWidget* widget : QApplication::topLevelWidgets()) {
-            auto* candidate = qobject_cast<QProgressDialog*>(widget);
-            if (candidate && candidate->objectName() == QLatin1String("jobProgress")) { progress = candidate; break; }
+        auto* progress = jobProgress();
+        if (!progress || !progress->isVisible()) {
+            return;
         }
-        if (progress && progress->isVisible()) {
-            if (auto* button = progress->findChild<QPushButton*>()) {
-                QTest::mouseClick(button, Qt::LeftButton);
-                canceled = true;
-                poll.stop();
-            }
+        if (auto* button = progress->findChild<QPushButton*>()) {
+            poll.stop();
+            QTest::mouseClick(button, Qt::LeftButton);
+            canceled = true;
         }
     });
-    poll.start();
-    const bool applied = pictura::runFilterCommit(window.get(), view, QStringLiteral("Gaussian Blur"), [&] {
-        return pictura::filter_commit_start(*view, QStringLiteral("gaussian-blur"), {3.0}, QStringLiteral("Filter"));
+    const bool applied = pictura::runFilterCommit(window.get(), view, title, [&] {
+        if (!pictura::filter_commit_start(*view, QStringLiteral("gaussian-blur"), {3.0},
+                                          QStringLiteral("Filter"))) {
+            return false;
+        }
+        // The commit loop creates its dialog before dispatching this queued
+        // probe. Observe it before the delayed progress poll can show it.
+        QMetaObject::invokeMethod(window.get(), [&] {
+            auto* progress = jobProgress();
+            attempted = pictura::filter_commit_running(*view);
+            progressWasHidden = progress && !progress->isVisible();
+            QTest::keyClicks(&probe, QStringLiteral("edit"));
+            QCloseEvent close;
+            QCoreApplication::sendEvent(window.get(), &close);
+            closeBlocked = !close.isAccepted();
+            poll.start();
+        }, Qt::QueuedConnection);
+        return true;
     });
     poll.stop();
     watchdog.stop();
     QVERIFY2(!watchdog.fired(), "commit did not respond to cancellation");
-    QVERIFY(attempted && progressWasHidden && closeBlocked && canceled);
+    QVERIFY2(attempted, "input probe ran while the commit was active");
+    QVERIFY2(progressWasHidden, "progress was still hidden during the input probe");
+    QVERIFY2(closeBlocked, "the running filter blocked document close");
+    QVERIFY2(canceled, "the visible progress dialog's Cancel button was clicked");
     QVERIFY(probe.text().isEmpty());
     QVERIFY(!applied);
     QVERIFY(pictura::filter_commit_workers_stopped_for_test(*view));
