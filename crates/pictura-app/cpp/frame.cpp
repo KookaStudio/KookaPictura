@@ -374,7 +374,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     proofSimulateBlack_ = state.proofSimulateBlack;
     proofColors_ = state.proofColors;
     // The family drives the theme chrome built below, so resolve it before the menu bar (and its theme toggle icon) is built.
-    themeFamily_ = prefs.themeFamily == 1 ? 1 : 0;
+    themeFamily_ = Theme::familyIndex(Theme::familyFromIndex(prefs.themeFamily));
     // The application font and every chrome metric built below read the scale,
     // so resolve it before the menu bar, panels, tools, and status bar exist.
     uiScalePercent_ = Theme::normalizedUiScalePercent(prefs.uiScalePercent);
@@ -387,8 +387,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     // they are built under it instead of re-polished by a later application.
     // Its style sheet reads the scale and the application font set above.
     brightnessLevel_ = Theme::clampLevel(prefs.brightnessLevel);
-    Theme::apply(themeFamily_ == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark,
-                 brightnessLevel_);
+    Theme::apply(Theme::familyFromIndex(themeFamily_), brightnessLevel_);
     applyTabBarFont(documents_->tabBar());
     const auto [gpuAvailable, gpuCandidatesAvailable] = probeFrameGpuAvailability();
     gpuAvailable_ = gpuAvailable;

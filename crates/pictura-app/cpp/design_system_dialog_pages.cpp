@@ -261,14 +261,17 @@ QWidget* palettePage()
     };
     group(QStringLiteral("Surfaces"),
           {QStringLiteral("surface-recessed"), QStringLiteral("surface"), QStringLiteral("surface-tab-active"),
-           QStringLiteral("surface-field"), QStringLiteral("surface-canvas")});
+           QStringLiteral("surface-field"), QStringLiteral("surface-canvas"),
+           QStringLiteral("surface-panel"), QStringLiteral("surface-color-footer"),
+           QStringLiteral("layer-selected")});
     group(QStringLiteral("Controls"),
           {QStringLiteral("surface-control"), QStringLiteral("border-control"), QStringLiteral("surface-input"),
            QStringLiteral("border-input"), QStringLiteral("border")});
     group(QStringLiteral("Chrome and lines"),
           {QStringLiteral("surface-header"), QStringLiteral("border-subtle"),
            QStringLiteral("border-subtle-alt"), QStringLiteral("border-header"),
-           QStringLiteral("surface-scrollbar")});
+           QStringLiteral("border-column"), QStringLiteral("border-tab"),
+           QStringLiteral("border-disabled"), QStringLiteral("surface-scrollbar")});
     group(QStringLiteral("Selection and accent"),
           {QStringLiteral("selection"), QStringLiteral("content-on-selection"),
            QStringLiteral("accent"), QStringLiteral("content-link"), QStringLiteral("surface-hover")});
@@ -301,7 +304,8 @@ QWidget* metricsPage()
 {
     const int level = Theme::currentLevel();
     QList<QWidget*> items;
-    for (const char* key : {"border-width-panel", "border-width-chrome", "divider-width-group",
+    for (const char* key : {"border-width-panel", "border-width-tab", "border-width-input",
+                            "border-width-chrome", "divider-width-group",
                             "slot-base-width", "slot-base-height", "slot-icon-max-width",
                             "slot-icon-max-height", "shade-step"}) {
         items.append(new QLabel(QLatin1String(key) + QLatin1String(" = ")
@@ -382,8 +386,9 @@ QWidget* menuBarPage()
         }
     }
     return page({heading(QStringLiteral("QMenuBar")),
-                 note(QStringLiteral("On the panel surface; the hovered item takes the selection colour. "
-                                     "Clicking a top-level item drops its QMenu.")),
+                 note(QStringLiteral("On the panel surface with a border-header top rule; the hovered "
+                                     "item takes the selection colour. Clicking a top-level item drops "
+                                     "its QMenu.")),
                  row({bar})});
 }
 
@@ -431,7 +436,13 @@ QWidget* optionsBarPage()
     bar->addWidget(check);
     return page({heading(QStringLiteral("QToolBar#optionsBar")),
                  note(QStringLiteral("A panel strip with a 1 px border underneath and a separator "
-                                     "line above; controls group on the chrome separators.")),
+                                     "line above; controls group on the chrome separators. "
+                                     "Midnight gives it a darker blue surface and a hot-pink edge; "
+                                     "Sand gives it the chrome cream and an orange edge; Business "
+                                     "Class gives it a charcoal surface and a gold edge; Flamingo "
+                                     "gives it a light-gray surface and a lavender edge with "
+                                     "borderless tabs and fields; Corrosion gives it a taupe "
+                                     "surface and a dark-brown edge.")),
                  bar});
 }
 
@@ -535,8 +546,9 @@ QWidget* statusBarPage()
     bar->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "1920 x 1080 px - 72 ppi")));
     bar->addPermanentWidget(new QLabel(QCoreApplication::translate("PicturaUi", "3.2 MB / 5.1 MB")));
     return page({heading(QStringLiteral("QStatusBar")),
-                 note(QStringLiteral("The footer strip on the panel surface; the zoom readout and "
-                                     "document info sit left, the size readout right.")),
+                 note(QStringLiteral("The footer strip on the panel surface with a border-subtle top "
+                                     "rule; the zoom readout and document info sit left, the size "
+                                     "readout right.")),
                  bar});
 }
 
@@ -957,12 +969,13 @@ QVector<DesignSystemStory> designSystemStories()
           QStringLiteral("selection"), QStringLiteral("accent")},
          QString(), palettePage},
         {QStringLiteral("Foundations"), QStringLiteral("Brightness levels"),
-         QStringLiteral("The four brightness levels of the one dark family; text and accent stay "
+         QStringLiteral("The four brightness levels of the active family; text and accent stay "
                         "constant across levels."),
          {QStringLiteral("shade-step")}, QString(), brightnessPage},
         {QStringLiteral("Foundations"), QStringLiteral("Metrics"),
          QStringLiteral("Shared chrome metrics from the stylesheet constants."),
-         {QStringLiteral("border-width-panel"), QStringLiteral("border-width-chrome"),
+         {QStringLiteral("border-width-panel"), QStringLiteral("border-width-tab"),
+          QStringLiteral("border-width-input"), QStringLiteral("border-width-chrome"),
           QStringLiteral("divider-width-group"), QStringLiteral("slot-base-width"),
           QStringLiteral("slot-base-height")},
          QString(), metricsPage},
@@ -978,15 +991,16 @@ QVector<DesignSystemStory> designSystemStories()
 
         // Shell
         {QStringLiteral("Shell"), QStringLiteral("Menu bar"),
-         QStringLiteral("QMenuBar on the panel surface."), {},
-         QStringLiteral("QMenuBar"), menuBarPage},
+         QStringLiteral("QMenuBar on the panel surface with a border-header top rule."),
+         {QStringLiteral("border-header")}, QStringLiteral("QMenuBar"), menuBarPage},
         {QStringLiteral("Shell"), QStringLiteral("Menu"),
          QStringLiteral("QMenu items, separator, disabled, and a checkable item."), {},
          QStringLiteral("QMenu"), menuPage},
         {QStringLiteral("Shell"), QStringLiteral("Options bar"),
          QStringLiteral("QToolBar#optionsBar with tool buttons, numeric fields, a combo, and a check "
                         "box."),
-         {QStringLiteral("surface"), QStringLiteral("border"), QStringLiteral("border-subtle-alt")},
+         {QStringLiteral("surface-options-bar"), QStringLiteral("border-options-bar"),
+          QStringLiteral("border-subtle-alt")},
          QStringLiteral("QToolBar#optionsBar"), optionsBarPage},
         {QStringLiteral("Shell"), QStringLiteral("Tools column"),
          QStringLiteral("The tools column with 36 x 28 tool slots."),
@@ -1009,8 +1023,8 @@ QVector<DesignSystemStory> designSystemStories()
          {QStringLiteral("surface"), QStringLiteral("border")},
          QStringLiteral("QWidget#panelFloat"), floatingPanelPage},
         {QStringLiteral("Shell"), QStringLiteral("Status bar"),
-         QStringLiteral("QStatusBar: the footer strip."), {},
-         QStringLiteral("QStatusBar"), statusBarPage},
+         QStringLiteral("QStatusBar: the footer strip with a border-subtle top rule."),
+         {QStringLiteral("border-subtle")}, QStringLiteral("QStatusBar"), statusBarPage},
         {QStringLiteral("Shell"), QStringLiteral("Splitter"),
          QStringLiteral("QSplitter handle with hover highlight."),
          {QStringLiteral("border"), QStringLiteral("selection")},

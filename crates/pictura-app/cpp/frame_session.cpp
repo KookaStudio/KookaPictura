@@ -276,7 +276,7 @@ void PicturaMainWindow::saveSession()
     state.windowGeometry = saveGeometry();
     state.windowMaximized = isMaximized();
     prefs.brightnessLevel = brightnessLevel_;
-    prefs.themeFamily = themeFamily_ == 1 ? 1 : 0;
+    prefs.themeFamily = themeFamily_;
     prefs.uiScalePercent = uiScalePercent_;
     prefs.gpuCompute = gpuCompute_;
     prefs.memoryUsagePercent = memory_usage_percent();

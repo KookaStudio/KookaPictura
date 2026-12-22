@@ -239,7 +239,11 @@ void CloneSourceOverlayTest::themedDockSurface()
     QVERIFY(scroll);
     auto* host = scroll->widget();
     QVERIFY(host);
-    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light}) {
+    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light,
+                        pictura::Theme::ThemeFamily::Midnight, pictura::Theme::ThemeFamily::Sand,
+                        pictura::Theme::ThemeFamily::BusinessClass,
+                        pictura::Theme::ThemeFamily::Flamingo,
+                        pictura::Theme::ThemeFamily::Corrosion}) {
         for (int level = 0; level < pictura::Theme::kLevelCount; ++level) {
             pictura::Theme::apply(family, level);
             QApplication::processEvents();
@@ -285,7 +289,11 @@ void CloneSourceOverlayTest::accessibleIconControls()
     QTest::keyClick(buttons[0], Qt::Key_Right);
     QVERIFY(buttons[1]->hasFocus());
     QVERIFY(buttons[1]->isChecked());
-    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light}) {
+    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light,
+                        pictura::Theme::ThemeFamily::Midnight, pictura::Theme::ThemeFamily::Sand,
+                        pictura::Theme::ThemeFamily::BusinessClass,
+                        pictura::Theme::ThemeFamily::Flamingo,
+                        pictura::Theme::ThemeFamily::Corrosion}) {
         for (int level = 0; level < pictura::Theme::kLevelCount; ++level) {
             pictura::Theme::apply(family, level);
             QApplication::processEvents();

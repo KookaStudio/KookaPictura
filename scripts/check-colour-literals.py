@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Reject theme-like grey colour literals outside the theme layer.
 
-The design system is token-driven: a widget outside `theme.{h,cpp}` must not
-hard-code a grey surface, text, border, or control colour. This check flags
-opaque equal-channel `QColor(r, g, b)` / `QColor(0xNN, ...)` literals and the
-grey `Qt::gray`/`darkGray`/`lightGray` values in `crates/pictura-app/cpp`,
-excluding `theme.cpp` and a baseline allow-list of documented data-colour sites
+The design system is token-driven: a widget outside `theme.{h,cpp}` and
+`theme_ramps.h` must not hard-code a grey surface, text, border, or control
+colour. This check flags opaque equal-channel `QColor(r, g, b)` /
+`QColor(0xNN, ...)` literals and the grey `Qt::gray`/`darkGray`/`lightGray`
+values in `crates/pictura-app/cpp`, excluding the theme layer and a baseline
+allow-list of documented data-colour sites
 and not-yet-converted debt (`scripts/colour-literal-allowlist.txt`). The
 allow-list only shrinks.
 
@@ -111,7 +112,7 @@ def wanted(rel: str) -> bool:
     if not (rel.startswith(SRC + "/") and rel.endswith(SUFFIXES)):
         return False
     name = rel.rsplit("/", 1)[-1]
-    return name != "theme.cpp" and not is_test_file(rel, name)
+    return name not in {"theme.cpp", "theme_ramps.h"} and not is_test_file(rel, name)
 
 
 def violations(root: Path = ROOT, changed: str | None = None) -> list[tuple[str, str]]:
@@ -150,6 +151,7 @@ def _self_test() -> int:
         (src / "bad.cpp").write_text("QColor(40, 40, 40);\n", encoding="utf-8")
         (src / "allowed.cpp").write_text("QColor(50, 50, 50);\n", encoding="utf-8")
         (src / "theme.cpp").write_text("QColor(40, 40, 40);\n", encoding="utf-8")
+        (src / "theme_ramps.h").write_text("QColor(40, 40, 40);\n", encoding="utf-8")
         (src / "tests" / "tst_x.cpp").write_text("QColor(40, 40, 40);\n", encoding="utf-8")
 
         changed = root / "changed.txt"

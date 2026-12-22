@@ -14,16 +14,23 @@
 #include <QtWidgets/QWidget>
 
 namespace pictura {
+namespace {
+
+bool lightFamilyActive(int family)
+{
+    return Theme::isLightFamily(Theme::familyFromIndex(family));
+}
+
+} // namespace
 
 void PicturaMainWindow::setThemeFamily(int family)
 {
-    const int clamped = family == 1 ? 1 : 0;
+    const int clamped = Theme::familyIndex(Theme::familyFromIndex(family));
     if (clamped == themeFamily_) {
         return;
     }
     themeFamily_ = clamped;
-    Theme::apply(themeFamily_ == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark,
-                 brightnessLevel_);
+    Theme::apply(Theme::familyFromIndex(themeFamily_), brightnessLevel_);
     applyTabBarFont(documents_->tabBar());
     applyWorkspaceCanvasColor();
     updateThemeCornerIcon();
@@ -45,7 +52,7 @@ void PicturaMainWindow::installMenuCornerButtons()
     themeCornerButton_->setIconSize(QSize(16, 16));
     themeCornerButton_->setToolTip(tr("Toggle the light / dark theme"));
     connect(themeCornerButton_, &QToolButton::clicked, this,
-            [this]() { setThemeFamily(themeFamily_ == 1 ? 0 : 1); });
+            [this]() { setThemeFamily(lightFamilyActive(themeFamily_) ? 0 : 1); });
     layout->addWidget(themeCornerButton_);
 
     const auto addLink = [&](const QString& iconId, const QString& tip, const QString& url) {
@@ -83,8 +90,9 @@ void PicturaMainWindow::placeMenuCorner()
 void PicturaMainWindow::updateThemeCornerIcon()
 {
     if (themeCornerButton_) {
-        themeCornerButton_->setIcon(icon(themeFamily_ == 1 ? QStringLiteral("theme.moon")
-                                                           : QStringLiteral("theme.sun")));
+        themeCornerButton_->setIcon(icon(lightFamilyActive(themeFamily_)
+                                             ? QStringLiteral("theme.moon")
+                                             : QStringLiteral("theme.sun")));
     }
 }
 
@@ -96,9 +104,7 @@ void PicturaMainWindow::setBrightnessLevel(int level)
 void PicturaMainWindow::applyBrightness(int level)
 {
     brightnessLevel_ = Theme::clampLevel(level);
-    const Theme::ThemeFamily family = themeFamily_ == 1 ? Theme::ThemeFamily::Light
-                                                        : Theme::ThemeFamily::Dark;
-    Theme::apply(family, brightnessLevel_);
+    Theme::apply(Theme::familyFromIndex(themeFamily_), brightnessLevel_);
     applyTabBarFont(documents_->tabBar());
     applyWorkspaceCanvasColor();
 }

@@ -288,10 +288,14 @@ int main(int argc, char* argv[])
         root.insert(QStringLiteral("defaultLevel"), pictura::Theme::kDefaultLevel);
         root.insert(QStringLiteral("levelCount"), pictura::Theme::kLevelCount);
         root.insert(QStringLiteral("levels"), levelsFor(pictura::Theme::kDefaultFamily));
-        // Both families, keyed by name, so the dump covers the whole contract.
+        // Every family, keyed by name, so the dump covers the whole contract.
         QJsonArray families;
         for (const pictura::Theme::ThemeFamily family :
-             {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light}) {
+             {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light,
+              pictura::Theme::ThemeFamily::Midnight, pictura::Theme::ThemeFamily::Sand,
+              pictura::Theme::ThemeFamily::BusinessClass,
+              pictura::Theme::ThemeFamily::Flamingo,
+              pictura::Theme::ThemeFamily::Corrosion}) {
             QJsonObject entry;
             entry.insert(QStringLiteral("name"), pictura::Theme::familyName(family));
             entry.insert(QStringLiteral("levels"), levelsFor(family));

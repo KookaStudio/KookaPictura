@@ -472,7 +472,10 @@ void IconAssetsTest::fixedAccentIconsRender()
         return false;
     };
     const pictura::TabCloseButton close;
-    for (const auto family : {Theme::ThemeFamily::Dark, Theme::ThemeFamily::Light}) {
+    for (const auto family : {Theme::ThemeFamily::Dark, Theme::ThemeFamily::Light,
+                              Theme::ThemeFamily::Midnight, Theme::ThemeFamily::Sand,
+                              Theme::ThemeFamily::BusinessClass, Theme::ThemeFamily::Flamingo,
+                              Theme::ThemeFamily::Corrosion}) {
         Theme::apply(family, Theme::kDefaultLevel);
         const QColor tint = Theme::tokenColor(QStringLiteral("icon"));
         const QImage path = pictura::icon(QStringLiteral("tool.pathselection"))

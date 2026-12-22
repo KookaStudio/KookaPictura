@@ -286,6 +286,7 @@ fn normalize(key: &str, value: Json) -> Result<Json, String> {
             Json::from(bounded(0..=2, 0))
         }
         "flickPanning" => Json::from(bounded(0..=2, 0)),
+        "themeFamily" => Json::from(bounded(0..=6, 0)),
         "renderIntent" => Json::from(bounded(0..=3, 1)),
         "pickerChoice" | "hudColorPicker" | "rawSettingsStore" => Json::from(bounded(0..=1, 0)),
         "imageInterpolation" => Json::from(
