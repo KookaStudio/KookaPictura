@@ -351,7 +351,45 @@ pub(in crate::cxxqt_object) fn start_place_job(
 
 #[cfg(test)]
 mod tests {
-    use super::write_source_to_path;
+    use super::{place_file, write_source_to_path};
+    use pictura_codec::{Policy, Profile};
+    use pictura_core::{ColorMode, Document};
+
+    // [pcg_cmyk_mapped]
+    #[test]
+    fn place_file_maps_a_raster_through_the_cmyk_profile() {
+        let white = [[255, 255, 255, 255]; 4].concat();
+        let mut doc = Document::from_rgba("Layer 1", 2, 2, &white);
+        let profile = Profile::coated_cmyk();
+        pictura_render::convert_mode_with_profiles(
+            &mut doc,
+            ColorMode::Cmyk,
+            Some(&profile),
+            None,
+            Default::default(),
+        )
+        .expect("converts");
+        let red = [255, 0, 0, 255].repeat(4);
+        let expected = pictura_render::placed_rgba_in_document_mode(&doc, red.clone());
+        assert_ne!(expected, red, "pure red is out of the coated gamut");
+
+        let file = std::env::temp_dir().join(format!(
+            "kooka-pictura-place-cmyk-{}.png",
+            std::process::id()
+        ));
+        let png = pictura_codec::encode_png_rgba(&red, 2, 2).expect("encodes");
+        std::fs::write(&file, png).expect("writes");
+        let path = place_file(&mut doc, &file.to_string_lossy(), false, Policy::Off);
+        std::fs::remove_file(&file).expect("cleanup");
+        assert!(path.is_some(), "places");
+
+        let shown = pictura_render::composite_rgba(&doc);
+        let n = shown.width as usize * shown.height as usize;
+        assert_eq!(
+            [shown.data[0], shown.data[n], shown.data[2 * n]],
+            expected[..3]
+        );
+    }
 
     #[test]
     fn write_source_to_path_reports_success_and_failure() {
