@@ -18,11 +18,14 @@ use pictura_core::{Document, Layer, PixelBuffer, PsdRect, SmartObject};
 
 use crate::layer_effects::{EffectPass, LayerEffects};
 
+mod blocks;
 pub(crate) mod key;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
 mod budget_tests;
+#[cfg(test)]
+pub(crate) use blocks::PASS_BLOCK;
 #[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
@@ -47,6 +50,8 @@ enum Kind {
     Text,
     Effects,
     Passes,
+    /// One document block of a large layer's passes (#1952).
+    PassBlock,
     #[cfg_attr(not(any(feature = "gpu", test)), allow(dead_code))]
     Composited,
 }
@@ -99,9 +104,20 @@ pub(crate) struct LayerPasses {
     /// Interior effects that fold into the layer colour when `infx` is on.
     pub(crate) fold: Vec<EffectPass>,
     pub(crate) above: Vec<EffectPass>,
+    /// For passes served from blocks, the most passes one block holds; `0`
+    /// when the groups were built as one.
+    block_depth: usize,
 }
 
 impl LayerPasses {
+    /// The most passes that can cover one pixel.
+    pub(crate) fn depth(&self) -> usize {
+        if self.block_depth > 0 {
+            return self.block_depth;
+        }
+        self.below.len() + self.fold.len() + self.above.len()
+    }
+
     fn size(&self) -> usize {
         self.below
             .iter()
@@ -725,8 +741,14 @@ pub(crate) fn decoded_effects(layer: &Layer) -> Arc<LayerEffects> {
 
 /// The content key of `layer`'s whole-layer effect passes.
 fn pass_key_hash(layer: &Layer, doc: &Document) -> u64 {
+    pass_key_with(layer, doc, key::content_key(layer, doc))
+}
+
+/// The pass key over a given content key, so a block can key on its
+/// footprint instead of the whole content.
+fn pass_key_with(layer: &Layer, doc: &Document, content: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
-    key::content_key(layer, doc).hash(&mut hasher);
+    content.hash(&mut hasher);
     key::effect_digest(layer).hash(&mut hasher);
     doc.global_light.angle.hash(&mut hasher);
     doc.global_light.altitude.hash(&mut hasher);
@@ -821,6 +843,16 @@ pub(crate) fn effect_passes_with(
                 Arc::new(LayerPasses::default())
             }
         };
+        #[cfg(test)]
+        observe(
+            doc,
+            Some(layer),
+            Event::Ready(Arc::as_ptr(&passes) as usize),
+        );
+        return passes;
+    }
+    if blocks::wants_blocks(layer, doc, effects) {
+        let passes = blocks::block_passes(layer, doc, effects, region, fill);
         #[cfg(test)]
         observe(
             doc,

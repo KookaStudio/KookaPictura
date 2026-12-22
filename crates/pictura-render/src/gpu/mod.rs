@@ -257,10 +257,7 @@ fn region_host_bytes(plans: &[plan::LayerPlan<'_>], rw: u32, rh: u32) -> u64 {
 fn plan_bytes_per_pixel(plan: &plan::LayerPlan<'_>) -> u64 {
     const SOURCE_AND_MASK: u64 = 4 + 1;
     const INNER_CANVAS: u64 = 4;
-    let passes = plan
-        .effects
-        .as_ref()
-        .map_or(0, |p| (p.below.len() + p.fold.len() + p.above.len()) as u64);
+    let passes = plan.effects.as_ref().map_or(0, |p| p.depth() as u64);
     let body = match &plan.body {
         plan::Body::Decline(_) => 0,
         plan::Body::Group {

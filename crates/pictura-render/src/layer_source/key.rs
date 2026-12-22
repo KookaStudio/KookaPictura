@@ -3,11 +3,71 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use pictura_core::{Document, Layer, PsdRect, SmartObject, TypeTool};
+use pictura_core::{Document, Layer, Plane, PsdRect, SmartObject, TypeTool, TILE};
 
 use super::rect_key;
 
 pub(crate) fn content_key(layer: &Layer, doc: &Document) -> u64 {
+    content_key_by(layer, doc, |plane, _| Some(plane.ident())).unwrap_or(0)
+}
+
+/// [`content_key`] with each pixel plane keyed only by the generations of its
+/// tiles that meet `footprint` (document space), so an edit outside the
+/// footprint keeps the key (#1952). `None` when the layer's content is not
+/// plain pixels or a plane is not a tiled single-channel plane of its rect.
+pub(crate) fn footprint_key(layer: &Layer, doc: &Document, footprint: PsdRect) -> Option<u64> {
+    if layer.is_group()
+        || layer.has_adjustment_content()
+        || layer.adjustment().is_some()
+        || layer.smart_object().is_some()
+        || layer
+            .type_tool()
+            .or_else(|| layer.fallback_type_tool())
+            .is_some()
+    {
+        return None;
+    }
+    content_key_by(layer, doc, |plane, origin| {
+        tile_footprint(plane, origin, footprint)
+    })
+}
+
+/// The generations of `plane`'s tiles that meet `footprint`; `plane` covers
+/// `origin` in document space.
+fn tile_footprint(plane: &Plane<u8>, origin: PsdRect, footprint: PsdRect) -> Option<u64> {
+    let (w, h, channels) = plane.geometry()?;
+    if channels != 1 || w != origin.width().max(0) as usize || h != origin.height().max(0) as usize
+    {
+        return None;
+    }
+    let mut hasher = DefaultHasher::new();
+    (w, h).hash(&mut hasher);
+    if let Some(part) = footprint.intersect(origin) {
+        let cols = w.div_ceil(TILE);
+        let local = |v: i32, o: i32| (v - o) as usize;
+        let (x0, x1) = (
+            local(part.left, origin.left) / TILE,
+            (local(part.right, origin.left) - 1) / TILE,
+        );
+        let (y0, y1) = (
+            local(part.top, origin.top) / TILE,
+            (local(part.bottom, origin.top) - 1) / TILE,
+        );
+        for ty in y0..=y1 {
+            for tx in x0..=x1 {
+                let i = ty * cols + tx;
+                (i, plane.tile_generation(i)).hash(&mut hasher);
+            }
+        }
+    }
+    Some(hasher.finish())
+}
+
+fn content_key_by(
+    layer: &Layer,
+    doc: &Document,
+    plane_key: impl Fn(&Plane<u8>, PsdRect) -> Option<u64>,
+) -> Option<u64> {
     let mut hasher = DefaultHasher::new();
     layer.content_identity().hash(&mut hasher);
     rect_key(layer.rect).hash(&mut hasher);
@@ -16,7 +76,7 @@ pub(crate) fn content_key(layer: &Layer, doc: &Document) -> u64 {
     doc.mode.hash(&mut hasher);
     for channel in layer.channels() {
         channel.id.hash(&mut hasher);
-        channel.data.ident().hash(&mut hasher);
+        plane_key(&channel.data, layer.rect)?.hash(&mut hasher);
     }
     if let Some(mask) = layer.mask.as_ref() {
         rect_key(mask.rect).hash(&mut hasher);
@@ -24,10 +84,11 @@ pub(crate) fn content_key(layer: &Layer, doc: &Document) -> u64 {
         mask.disabled.hash(&mut hasher);
         mask.density.hash(&mut hasher);
         mask.feather_bits.hash(&mut hasher);
-        mask.data
-            .as_ref()
-            .map(|data| data.ident())
-            .hash(&mut hasher);
+        match mask.data.as_ref() {
+            Some(data) => Some(plane_key(data, mask.rect)?),
+            None => None,
+        }
+        .hash(&mut hasher);
     }
     if let Some(mask) = layer.vector_mask.as_ref().filter(|mask| mask.has_fill()) {
         mask.ident().hash(&mut hasher);
@@ -52,7 +113,7 @@ pub(crate) fn content_key(layer: &Layer, doc: &Document) -> u64 {
         text_key(type_tool, layer.rect).hash(&mut hasher);
     }
     text_state_hash().hash(&mut hasher);
-    hasher.finish()
+    Some(hasher.finish())
 }
 
 /// Global text rendering state that a composite of an embedded document can

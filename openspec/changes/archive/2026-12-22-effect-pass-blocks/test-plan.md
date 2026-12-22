@@ -1,0 +1,11 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `epb_exact` | Build a 1200×900 document: varied base; a full-canvas tiled striped layer with drop shadow, outer glow, gradient and colour overlay, satin, inner glow, stroke and bevel; a second styled layer with Blend Interior Effects and a raster mask hiding effects; a third styled layer covering part of the canvas. Purge, force blocks with a small source budget, composite regions inside a block, across vertical, horizontal and corner block borders, along the right and bottom edges, and the whole canvas | Each output equals the composite with whole-layer passes (large budget, purged) byte for byte | `pictura-render::block_passes_match_whole_passes` |
+| `epb_reuse` | Force blocks; composite a region; composite it again; composite a region overlapping it by half | Second composite starts no block build; the overlapping one builds only the new blocks | `pictura-render::resident_blocks_are_reused` |
+| `epb_part` | Force blocks; composite a 40×40 region twice; composite a region covering its block; composite the 40×40 region again | Each 40×40 composite builds exactly its own rectangle until the block is resident, then builds nothing | `pictura-render::small_requests_build_their_part` |
+| `epb_small` | Default budget; composite a small styled document | One whole-layer build (`BuildStart(None)`), no block build | `pictura-render::small_layers_keep_the_whole_pass` |
+| `epb_paint_local` | Force blocks on a tiled styled layer 4 blocks wide; composite a region spanning all blocks; write one tile in the first block; composite again | Only blocks whose grown rectangle meets the tile rebuild; output equals the whole-layer composite of the edited document | `pictura-render::an_edit_rebuilds_nearby_blocks_only` |
+| `epb_whole_key` | Same with a flat (untiled) layer | Every block rebuilds; output equals the whole-layer composite | `pictura-render::untiled_content_rebuilds_every_block` |
+| `epb_feel` | Open a 13583×5417 RGB document, give a full-canvas layer eight or more effects, zoom in and out, pan back, paint on the layer in the windowed app | Visited areas redraw without effect rebuilds; strokes stay responsive | manual: interactive feel needs the windowed canvas and a real tile worker |

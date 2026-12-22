@@ -38,13 +38,13 @@ fn effect_row_replay_matches_scalar() {
                         rect,
                         mode,
                         color: EffectColor::Constant([0.13, 0.72, 0.41]),
-                        alpha: alpha.clone(),
+                        alpha: std::sync::Arc::new(alpha.clone()),
                     },
                     EffectPass {
                         rect,
                         mode,
-                        color: EffectColor::PerPixel(rgb),
-                        alpha,
+                        color: EffectColor::PerPixel(std::sync::Arc::new(rgb)),
+                        alpha: std::sync::Arc::new(alpha),
                     },
                 ];
                 let mut expected = canvas.clone();
