@@ -19,13 +19,15 @@ use pictura_core::{Document, Layer, PixelBuffer, PsdRect, SmartObject};
 use crate::layer_effects::{EffectPass, LayerEffects};
 
 mod blocks;
+#[cfg_attr(not(any(feature = "gpu", test)), allow(unused_imports))]
+pub(crate) use blocks::merged_over;
 pub(crate) mod key;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
 mod budget_tests;
 #[cfg(test)]
-pub(crate) use blocks::PASS_BLOCK;
+pub(crate) use blocks::{pass_count, PASS_BLOCK, PASS_PIXEL_BYTES};
 #[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
@@ -41,6 +43,12 @@ static BUDGET: AtomicUsize = AtomicUsize::new(DEFAULT_BUDGET);
 
 fn budget() -> usize {
     BUDGET.load(Ordering::Relaxed)
+}
+
+/// The share of the budget pass blocks may hold (#1952): a large styled layer
+/// meets many blocks, and they must not flush the other kinds' entries.
+fn block_budget() -> usize {
+    budget() / 2
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -104,20 +112,12 @@ pub(crate) struct LayerPasses {
     /// Interior effects that fold into the layer colour when `infx` is on.
     pub(crate) fold: Vec<EffectPass>,
     pub(crate) above: Vec<EffectPass>,
-    /// For passes served from blocks, the most passes one block holds; `0`
-    /// when the groups were built as one.
-    block_depth: usize,
+    /// For passes served from blocks, the blocks whose groups the three above
+    /// concatenate; empty when the groups were built as one.
+    blocks: Vec<Arc<LayerPasses>>,
 }
 
 impl LayerPasses {
-    /// The most passes that can cover one pixel.
-    pub(crate) fn depth(&self) -> usize {
-        if self.block_depth > 0 {
-            return self.block_depth;
-        }
-        self.below.len() + self.fold.len() + self.above.len()
-    }
-
     fn size(&self) -> usize {
         self.below
             .iter()
@@ -252,6 +252,29 @@ impl Cache {
         cell
     }
 
+    /// Evict the least recently used pass blocks while they exceed their
+    /// share or the cache exceeds the budget, so a block makes room among
+    /// blocks before it evicts any other kind's entry.
+    fn evict_blocks(&mut self) {
+        let is_block = |entry: &Entry| entry.key.kind == Kind::PassBlock && entry.bytes > 0;
+        let mut blocks: usize = self
+            .entries
+            .iter()
+            .filter(|e| is_block(e))
+            .map(|e| e.bytes)
+            .sum();
+        let mut j = 0;
+        while (blocks > block_budget() || self.bytes > budget()) && j < self.entries.len() {
+            if is_block(&self.entries[j]) {
+                let entry = self.entries.remove(j);
+                blocks -= entry.bytes;
+                self.bytes = self.bytes.saturating_sub(entry.bytes);
+            } else {
+                j += 1;
+            }
+        }
+    }
+
     fn note_size(&mut self, key: Key, size: usize) {
         let Some(i) = self.entries.iter().position(|entry| entry.key == key) else {
             return;
@@ -265,6 +288,9 @@ impl Cache {
         }
         self.entries[i].bytes = size;
         self.bytes += size;
+        if key.kind == Kind::PassBlock {
+            self.evict_blocks();
+        }
         while (self.bytes > budget() || self.entries.len() > MAX_ENTRIES)
             && !self.entries.is_empty()
         {

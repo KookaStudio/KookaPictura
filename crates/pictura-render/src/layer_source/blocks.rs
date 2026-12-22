@@ -13,18 +13,20 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use pictura_core::{Document, Layer, PsdRect};
+use pictura_core::{Document, Layer, PixelBuffer, PsdRect};
 use rayon::prelude::*;
 
 use super::{key, lookup, pass_key_with, Artifact, Key, Kind, LayerPasses};
-use crate::layer_effects::{build_layer_passes, build_reach, LayerEffects};
+use crate::layer_effects::{
+    build_layer_passes, build_reach, EffectColor, EffectPass, LayerEffects,
+};
 
 /// The block side in document pixels: a 30 px reach adds about a quarter to
 /// a block's build, and a 1:1 viewport meets about fifteen blocks.
 pub(crate) const PASS_BLOCK: i32 = 512;
 /// Alpha (`f32`) plus three per-pixel colour bytes: the most one pass holds
 /// per pixel.
-const PASS_PIXEL_BYTES: usize = 7;
+pub(crate) const PASS_PIXEL_BYTES: usize = 7;
 
 /// Whether `layer`'s whole-layer passes would take more than a quarter of the
 /// source budget, over an extent wider than one block.
@@ -76,13 +78,26 @@ pub(super) fn block_passes(
         );
         Arc::new(build_layer_passes(layer, doc, effects, Some(rect), fill))
     };
+    // One request retains at most the blocks' share of the budget; the rest
+    // are built as transient region passes, so a request larger than the
+    // share does not evict its own earlier blocks.
+    let per_block = pass_count(effects).saturating_mul(PASS_PIXEL_BYTES);
+    let mut retained = 0usize;
+    let retain: Vec<bool> = cells
+        .iter()
+        .map(|&(rect, _, _)| {
+            retained = retained.saturating_add(area(rect).saturating_mul(per_block));
+            retained <= super::block_budget()
+        })
+        .collect();
     let built: Vec<Arc<LayerPasses>> = cells
         .par_iter()
-        .map(|&(rect, part, key)| {
+        .zip(retain)
+        .map(|(&(rect, part, key), retain)| {
             // A request that takes a small part of a missing block (a brush
             // frame's dab) builds only that part, as a transient region pass
             // would: the stroke invalidates the block again on its next dab.
-            if area(part) * 4 < area(rect) {
+            if area(part) * 4 < area(rect) || !retain {
                 return super::ready_pass(key).unwrap_or_else(|| build(part));
             }
             match lookup(key, || Artifact::Passes(build(rect))) {
@@ -108,10 +123,117 @@ fn stitch(blocks: &[Arc<LayerPasses>]) -> LayerPasses {
         out.below.extend(block.below.iter().cloned());
         out.fold.extend(block.fold.iter().cloned());
         out.above.extend(block.above.iter().cloned());
-        out.block_depth = out.block_depth.max(block.depth());
     }
-    out.block_depth = out.block_depth.max(1);
+    out.blocks = blocks.to_vec();
     out
+}
+
+/// Block-served `passes` with each group's `i`-th pass of every block merged
+/// into one pass over `region`, for a replay that costs a region-wide
+/// dispatch per pass (the GPU). Blocks are disjoint, so a pixel still meets
+/// its own block's passes in order, and a block without an `i`-th pass gives
+/// alpha 0, which blends to nothing. Colour is merged as the 8-bit word the
+/// GPU packs. `None` when the passes are not block-served or the blocks
+/// disagree on a slot's blend mode; the caller then replays them unmerged.
+pub(crate) fn merged_over(passes: &LayerPasses, region: PsdRect) -> Option<LayerPasses> {
+    if passes.blocks.len() < 2 {
+        return None;
+    }
+    let group = |pick: fn(&LayerPasses) -> &Vec<EffectPass>| -> Option<Vec<EffectPass>> {
+        let slots = passes.blocks.iter().map(|b| pick(b).len()).max()?;
+        let mut out = Vec::new();
+        for i in 0..slots {
+            let slot: Vec<&EffectPass> = passes
+                .blocks
+                .iter()
+                .filter_map(|b| pick(b).get(i))
+                .collect();
+            out.extend(merge_slot(&slot, region)?);
+        }
+        Some(out)
+    };
+    Some(LayerPasses {
+        below: group(|p| &p.below)?,
+        fold: group(|p| &p.fold)?,
+        above: group(|p| &p.above)?,
+        blocks: Vec::new(),
+    })
+}
+
+/// One slot's passes merged over their union within `region`: `None` when
+/// their modes or plane sizes disagree, `Some(None)` when none meets
+/// `region`.
+fn merge_slot(slot: &[&EffectPass], region: PsdRect) -> Option<Option<EffectPass>> {
+    let mode = slot.first()?.mode;
+    let whole = |p: &EffectPass| {
+        let n = area(p.rect);
+        p.alpha.len() >= n
+            && match &p.color {
+                EffectColor::Constant(_) => true,
+                EffectColor::PerPixel(buffer) => buffer.data.len() >= 3 * n,
+            }
+    };
+    if slot.iter().any(|p| p.mode != mode || !whole(p)) {
+        return None;
+    }
+    let Some(rect) = slot
+        .iter()
+        .filter_map(|p| p.rect.intersect(region))
+        .reduce(PsdRect::union)
+    else {
+        return Some(None);
+    };
+    let bits = |c: &[f32; 3]| c.map(f32::to_bits);
+    let constant = match &slot[0].color {
+        EffectColor::Constant(c) => slot
+            .iter()
+            .all(|p| matches!(&p.color, EffectColor::Constant(d) if bits(d) == bits(c)))
+            .then_some(*c),
+        EffectColor::PerPixel(_) => None,
+    };
+    let (w, n) = (rect.width() as usize, area(rect));
+    let mut alpha = vec![0.0f32; n];
+    let mut color = constant
+        .is_none()
+        .then(|| PixelBuffer::new(w as u32, rect.height() as u32, 3));
+    for pass in slot {
+        let Some(part) = pass.rect.intersect(rect) else {
+            continue;
+        };
+        let (pw, pn, len) = (
+            pass.rect.width() as usize,
+            area(pass.rect),
+            part.width() as usize,
+        );
+        for y in part.top..part.bottom {
+            let s = (y - pass.rect.top) as usize * pw + (part.left - pass.rect.left) as usize;
+            let d = (y - rect.top) as usize * w + (part.left - rect.left) as usize;
+            alpha[d..d + len].copy_from_slice(&pass.alpha[s..s + len]);
+            let Some(buffer) = color.as_mut() else {
+                continue;
+            };
+            for c in 0..3 {
+                let out = &mut buffer.data[c * n + d..c * n + d + len];
+                match &pass.color {
+                    EffectColor::PerPixel(src) => {
+                        out.copy_from_slice(&src.data[c * pn + s..c * pn + s + len]);
+                    }
+                    EffectColor::Constant(k) => {
+                        out.fill((k[c].clamp(0.0, 1.0) * 255.0).round() as u8)
+                    }
+                }
+            }
+        }
+    }
+    Some(Some(EffectPass {
+        rect,
+        mode,
+        color: match color {
+            Some(buffer) => EffectColor::PerPixel(Arc::new(buffer)),
+            None => EffectColor::Constant(constant.unwrap_or_default()),
+        },
+        alpha: Arc::new(alpha),
+    }))
 }
 
 fn block_key(layer: &Layer, doc: &Document, content: u64, rect: PsdRect) -> u64 {
@@ -147,10 +269,11 @@ fn block_rects(want: PsdRect, canvas: PsdRect) -> Vec<PsdRect> {
 
 /// Where the layer's passes can land: its rectangle grown by the reach, or
 /// the whole canvas for generated content (a fill covers the canvas whatever
-/// its rectangle).
+/// its rectangle) and with Transparency Shapes Layer off (the canvas is then
+/// the effects' source).
 fn pass_extent(layer: &Layer, doc: &Document, effects: &LayerEffects) -> PsdRect {
     let canvas = canvas_rect(doc);
-    if layer.has_adjustment_content() || layer.rect.is_empty() {
+    if layer.has_adjustment_content() || layer.rect.is_empty() || !layer.transparency_shapes {
         return canvas;
     }
     layer
@@ -175,7 +298,7 @@ fn area(rect: PsdRect) -> usize {
 
 /// An upper bound on the passes [`build_layer_passes`] emits for `effects`
 /// (a bevel emits a highlight and a shadow pass).
-fn pass_count(effects: &LayerEffects) -> usize {
+pub(crate) fn pass_count(effects: &LayerEffects) -> usize {
     let on = |enabled: bool, present: bool| enabled && present;
     effects
         .drop_shadows()

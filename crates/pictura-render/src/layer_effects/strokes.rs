@@ -415,42 +415,6 @@ pub(super) fn build_stroke(
         Some(dash) => apply_dash(layer, &band, (px0, py0, pw, ph), size as f64 + 1.0, dash),
         None => band,
     };
-    // The gradient buffer is generated over the layer rect (aligned) or the
-    // document (unaligned); both leave every `padded` sample in range, and the
-    // aligned out-of-rect samples are clamped to the nearest edge (design D4).
-    let gradient = match &stroke.fill {
-        StrokeFill::Gradient {
-            params,
-            align_with_layer,
-        } => {
-            let (gw, gh, left, top) = if *align_with_layer {
-                (
-                    layer.rect.width(),
-                    layer.rect.height(),
-                    layer.rect.left,
-                    layer.rect.top,
-                )
-            } else {
-                (
-                    doc.width.min(i32::MAX as u32) as i32,
-                    doc.height.min(i32::MAX as u32) as i32,
-                    0,
-                    0,
-                )
-            };
-            if gw <= 0 || gh <= 0 {
-                return Vec::new();
-            }
-            Some((
-                crate::fill::gradient_rgba(gw, gh, params),
-                gw,
-                gh,
-                left,
-                top,
-            ))
-        }
-        _ => None,
-    };
     // The pattern tile is baked once over `padded`, anchored to the layer rect
     // when linked (matching the pattern overlay) else the document origin; the
     // shipped `Tile` wraps both axes, so the pattern repeats beyond the content.
@@ -480,6 +444,50 @@ pub(super) fn build_stroke(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    // The gradient's geometry is the layer rect (aligned) or the document
+    // (unaligned); only the part `rect` samples is generated, aligned
+    // out-of-rect samples clamped to the nearest edge (design D4), so a block
+    // build does not generate the whole layer's or document's gradient.
+    let gradient = match &stroke.fill {
+        StrokeFill::Gradient {
+            params,
+            align_with_layer,
+        } => {
+            let (gw, gh, left, top) = if *align_with_layer {
+                (
+                    layer.rect.width(),
+                    layer.rect.height(),
+                    layer.rect.left,
+                    layer.rect.top,
+                )
+            } else {
+                (
+                    doc.width.min(i32::MAX as u32) as i32,
+                    doc.height.min(i32::MAX as u32) as i32,
+                    0,
+                    0,
+                )
+            };
+            if gw <= 0 || gh <= 0 {
+                return Vec::new();
+            }
+            let span = |lo: i32, hi: i32, origin: i32, len: i32| {
+                let at = |v: i32| (v - origin).clamp(0, len - 1);
+                (at(lo), at(hi - 1) + 1)
+            };
+            let (gx0, gx1) = span(rect.left, rect.right, left, gw);
+            let (gy0, gy1) = span(rect.top, rect.bottom, top, gh);
+            Some(GradientPart {
+                samples: crate::fill::gradient_rgba_region(gw, gh, (gx0, gy0, gx1, gy1), params),
+                x0: left + gx0,
+                y0: top + gy0,
+                x1: left + gx1 - 1,
+                y1: top + gy1 - 1,
+                width: (gx1 - gx0) as usize,
+            })
+        }
+        _ => None,
+    };
     let mut writer = match &stroke.fill {
         StrokeFill::Solid(color) => PassWriter::constant(rect, stroke.blend_mode, rgb_f32(*color)),
         _ => PassWriter::per_pixel(rect, stroke.blend_mode),
@@ -504,10 +512,9 @@ pub(super) fn build_stroke(
                 });
         }
         StrokeFill::Gradient { .. } => {
-            let Some((grad, gw, gh, left, top)) = gradient.as_ref() else {
+            let Some(grad) = gradient.as_ref() else {
                 return Vec::new();
             };
-            let (gw, gh, left, top) = (*gw, *gh, *left, *top);
             let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
                 return Vec::new();
             };
@@ -519,7 +526,7 @@ pub(super) fn build_stroke(
                 .enumerate()
                 .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
                     let y = rect.top + row as i32;
-                    let gy = (y - top).clamp(0, (gh - 1).max(0)) as usize;
+                    let gy = (y.clamp(grad.y0, grad.y1) - grad.y0) as usize;
                     for col in 0..width {
                         let x = rect.left + col as i32;
                         let i = (y - py0) as usize * pw + (x - px0) as usize;
@@ -527,9 +534,10 @@ pub(super) fn build_stroke(
                         if alpha_value <= 0.0 {
                             continue;
                         }
-                        let gx = (x - left).clamp(0, (gw - 1).max(0)) as usize;
+                        let gx = (x.clamp(grad.x0, grad.x1) - grad.x0) as usize;
                         let c = grad
-                            .get(gy * gw as usize + gx)
+                            .samples
+                            .get(gy * grad.width + gx)
                             .copied()
                             .unwrap_or([0, 0, 0, 255]);
                         alpha_row[col] = alpha_value;
@@ -698,3 +706,18 @@ fn rgb_f32(c: [u8; 3]) -> [f32; 3] {
         c[2] as f32 / 255.0,
     ]
 }
+
+/// The generated part of a stroke's gradient: `samples` cover document
+/// `x0..=x1` by `y0..=y1`, `width` to a row.
+struct GradientPart {
+    samples: Vec<[u8; 4]>,
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    width: usize,
+}
+
+#[cfg(test)]
+#[path = "stroke_gradient_tests.rs"]
+mod stroke_gradient_tests;

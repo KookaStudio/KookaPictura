@@ -8,13 +8,15 @@ use pictura_core::{Document, Layer, Plane, PsdRect, SmartObject, TypeTool, TILE}
 use super::rect_key;
 
 pub(crate) fn content_key(layer: &Layer, doc: &Document) -> u64 {
-    content_key_by(layer, doc, |plane, _| Some(plane.ident())).unwrap_or(0)
+    content_key_by(layer, doc, |plane, _, _| Some(plane.ident())).unwrap_or(0)
 }
 
 /// [`content_key`] with each pixel plane keyed only by the generations of its
 /// tiles that meet `footprint` (document space), so an edit outside the
-/// footprint keeps the key (#1952). `None` when the layer's content is not
-/// plain pixels or a plane is not a tiled single-channel plane of its rect.
+/// footprint keeps the key (#1952). A feathered raster mask's footprint grows
+/// by the feather's reach, since a build samples the feathered plane. `None`
+/// when the layer's content is not plain pixels or a plane is not a tiled
+/// single-channel plane of its rect.
 pub(crate) fn footprint_key(layer: &Layer, doc: &Document, footprint: PsdRect) -> Option<u64> {
     if layer.is_group()
         || layer.has_adjustment_content()
@@ -27,8 +29,8 @@ pub(crate) fn footprint_key(layer: &Layer, doc: &Document, footprint: PsdRect) -
     {
         return None;
     }
-    content_key_by(layer, doc, |plane, origin| {
-        tile_footprint(plane, origin, footprint)
+    content_key_by(layer, doc, |plane, origin, pad| {
+        tile_footprint(plane, origin, footprint.grow(pad))
     })
 }
 
@@ -66,7 +68,7 @@ fn tile_footprint(plane: &Plane<u8>, origin: PsdRect, footprint: PsdRect) -> Opt
 fn content_key_by(
     layer: &Layer,
     doc: &Document,
-    plane_key: impl Fn(&Plane<u8>, PsdRect) -> Option<u64>,
+    plane_key: impl Fn(&Plane<u8>, PsdRect, i32) -> Option<u64>,
 ) -> Option<u64> {
     let mut hasher = DefaultHasher::new();
     layer.content_identity().hash(&mut hasher);
@@ -76,7 +78,7 @@ fn content_key_by(
     doc.mode.hash(&mut hasher);
     for channel in layer.channels() {
         channel.id.hash(&mut hasher);
-        plane_key(&channel.data, layer.rect)?.hash(&mut hasher);
+        plane_key(&channel.data, layer.rect, 0)?.hash(&mut hasher);
     }
     if let Some(mask) = layer.mask.as_ref() {
         rect_key(mask.rect).hash(&mut hasher);
@@ -85,7 +87,11 @@ fn content_key_by(
         mask.density.hash(&mut hasher);
         mask.feather_bits.hash(&mut hasher);
         match mask.data.as_ref() {
-            Some(data) => Some(plane_key(data, mask.rect)?),
+            Some(data) => Some(plane_key(
+                data,
+                mask.rect,
+                crate::mask_refine::mask_feather_reach(mask),
+            )?),
             None => None,
         }
         .hash(&mut hasher);
