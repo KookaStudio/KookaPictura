@@ -77,6 +77,7 @@ private slots:
     void brightnessStepApplies();
     void chromeBuiltUnderRestoredTheme();
     void reapplyAfterExternalStyleSheet();
+    void classicFamiliesKeepTheirChrome();
     void chromeFontsSurvive();
     void midnightRestoresAtStartup();
     void sandRestoresAtStartup();
@@ -192,6 +193,29 @@ void ThemeApplyTest::chromeFontsSurvive()
     QCOMPARE(tabs->tabBar()->font().weight(), QFont::Bold);
 
     QCOMPARE(window->statusBar()->font().pixelSize(), basePx - 2);
+}
+
+// [ds_classic_chrome]
+void ThemeApplyTest::classicFamiliesKeepTheirChrome()
+{
+    using pictura::Theme;
+    for (const Theme::ThemeFamily family : {Theme::ThemeFamily::Dark, Theme::ThemeFamily::Light}) {
+        for (int level = 0; level < Theme::kLevelCount; ++level) {
+            const auto value = [&](const char* key) {
+                return themeTokenValue(family, level, QString::fromLatin1(key));
+            };
+            QCOMPARE(value("surface-color-footer"), value("surface"));
+            QCOMPARE(value("surface-color-footer-field"), value("surface-input"));
+            QCOMPARE(value("border-width-bar-top"), QStringLiteral("0"));
+            const QString sheet = Theme::styleSheet(family, level);
+            for (const char* bar : {"QMenuBar { ", "QStatusBar { "}) {
+                const qsizetype start = sheet.indexOf(QLatin1String(bar));
+                QVERIFY(start >= 0);
+                QVERIFY(sheet.mid(start, sheet.indexOf(QLatin1Char('}'), start) - start)
+                            .contains(QStringLiteral("border-top: 0px")));
+            }
+        }
+    }
 }
 
 void ThemeApplyTest::midnightRestoresAtStartup()

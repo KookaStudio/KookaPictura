@@ -450,6 +450,13 @@ developer design-system browser SHALL offer Midnight as a family, and
 SHALL derive its brightness levels in the same direction as the dark family
 and SHALL use the dark-family select chevron.
 
+#### Scenario: Dark and Light keep their chrome [ds_classic_chrome]
+
+- **WHEN** the Dark or Light stylesheet is resolved at any brightness level
+- **THEN** the menu bar and status bar have no top rule, the Color panel footer
+  uses the panel surface with fields on the input surface, and a selected layer
+  row derives from the list's own palette
+
 #### Scenario: Midnight palette roles are consistent [ds_midnight_palette]
 
 - **WHEN** the Midnight family is resolved at any brightness level

@@ -63,6 +63,9 @@ struct Ramp {
     // keep the shared one-pixel outline.
     int tabBorderWidth = 1;
     int inputBorderWidth = 1;
+    // Set by `rampFor`.
+    QColor surfaceColorFooterField;
+    int barTopRuleWidth = 1;
 };
 
 // The default-brightness (level 1) palette. Other levels are derived from it.
@@ -89,7 +92,7 @@ const Ramp kLevel1Ramp = {
     QColor(0x4d, 0x4d, 0x4d), // surfaceOptionsBar
     QColor(0x2e, 0x2e, 0x2e), // borderOptionsBar
     QColor(0x4d, 0x4d, 0x4d), // surfacePanel
-    QColor(0x3b, 0x3b, 0x3b), // surfaceColorFooter
+    QColor(),                 // surfaceColorFooter (the surface; see rampFor)
     QColor(),                 // layerSelected (derived from surfaceRecessed)
     QColor(),                 // contentLayerSelected (falls back to contentOnSelection)
     QColor(0x40, 0x40, 0x40), // borderSubtle
@@ -187,7 +190,7 @@ const Ramp kLight1Ramp = {
     QColor(0xe4, 0xe4, 0xe4), // surfaceOptionsBar
     QColor(0xb0, 0xb0, 0xb0), // borderOptionsBar
     QColor(0xe4, 0xe4, 0xe4), // surfacePanel
-    QColor(0xff, 0xff, 0xff), // surfaceColorFooter
+    QColor(),                 // surfaceColorFooter (the surface; see rampFor)
     QColor(),                 // layerSelected (derived from surfaceRecessed)
     QColor(),                 // contentLayerSelected (falls back to contentOnSelection)
     QColor(0xc0, 0xc0, 0xc0), // borderSubtle
@@ -464,6 +467,13 @@ inline Ramp rampFor(Theme::ThemeFamily family, int level)
     }
     if (ramp.borderDisabled.isValid()) {
         ramp.borderDisabled = Theme::shade(ramp.borderDisabled, steps);
+    }
+    if (Theme::isClassicFamily(family)) {
+        ramp.surfaceColorFooter = ramp.surface;
+        ramp.surfaceColorFooterField = ramp.surfaceInput;
+        ramp.barTopRuleWidth = 0;
+    } else {
+        ramp.surfaceColorFooterField = ramp.surfaceColorFooter;
     }
     // Hover reads as a lift on the dark ramps and as a shade-down on the light
     // ramps, where a lighter hover would wash out against the surface.

@@ -19,9 +19,11 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const QColor rowSurface = Theme::contrastShade(option.palette.color(QPalette::Window), 1);
     const bool quickMask=parent()->property("quickMaskActivePath").toString()==index.data(PathRole).toString()
         && !index.data(PathRole).toString().isEmpty();
+    const bool classic = Theme::isClassicFamily(Theme::currentFamily());
     const QColor selectionSurface = quickMask?Theme::tokenColor(QStringLiteral("quick-mask-active"))
-        : Theme::tokenColor(QStringLiteral("layer-selected"));
-    const QColor selectedText = quickMask
+        : classic ? Theme::contrastShade(option.palette.color(QPalette::Window), 3)
+                  : Theme::tokenColor(QStringLiteral("layer-selected"));
+    const QColor selectedText = quickMask || classic
         ? option.palette.color(QPalette::HighlightedText)
         : Theme::tokenColor(QStringLiteral("content-layer-selected"));
     const QColor gutterSurface = selected

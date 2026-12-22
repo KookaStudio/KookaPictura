@@ -46,6 +46,10 @@ public:
     // dark chevron. Dark, Midnight, Business Class, and Corrosion follow the
     // dark direction.
     static bool isLightFamily(ThemeFamily family);
+    // Dark and Light keep the chrome they had before the other families: no
+    // bar top rules, a plain Color panel footer, and a palette-derived
+    // selected layer row.
+    static bool isClassicFamily(ThemeFamily family);
 
     // M44: chosen chrome dimensions (unsourced CS6 metrics), shared so the
     // stylesheet and the splitter agree.

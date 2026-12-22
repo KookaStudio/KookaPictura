@@ -125,7 +125,7 @@ QString styleSheetFor(const QVector<ThemeToken>& tokens)
 QMainWindow { background: ${surface}; }
 QMainWindow::separator { background: ${border}; width: 3px; height: 3px; }
 
-QMenuBar { background: ${surface-menu-bar}; color: ${content}; border-top: 1px solid ${border-header}; }
+QMenuBar { background: ${surface-menu-bar}; color: ${content}; border-top: ${border-width-bar-top}px solid ${border-header}; }
 QMenuBar::item { background: transparent; color: ${content}; padding: 4px 5px; }
 QMenuBar::item:selected { background: ${selection}; color: ${content-on-selection}; }
 QMenuBar::item:pressed { background: ${surface-pressed}; color: ${content-control}; }
@@ -160,6 +160,7 @@ QDockWidget { color: ${content}; }
 QDockWidget::title { background: ${surface-recessed}; color: ${content}; padding: 3px 6px; border-bottom: 1px solid ${border}; }
 QDockWidget::close-button, QDockWidget::float-button { background: transparent; border: 0; }
 
+)") + QStringLiteral(R"(
 QTabBar::tab { background: ${surface-recessed}; color: ${content}; border: ${border-width-tab}px solid ${border-tab}; border-bottom: 0; padding: 4px 10px; margin-right: 1px; }
 QTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar::tab:selected { background: ${surface-tab-active}; color: ${content}; }
@@ -218,7 +219,7 @@ QWidget#panelGroup_adjustmentsPanel { background: ${surface-panel}; }
 QWidget#panelGroup_adjustmentsPanel QTabWidget#panelGroupTabs::pane { border: 0; background: ${surface-panel}; }
 QWidget#panelGroup_adjustmentsPanel QTabWidget#panelGroupTabs QStackedWidget { background: ${surface-panel}; }
 QWidget#colorPanelFields { background: ${surface-color-footer}; }
-QWidget#colorPanelFields QLineEdit, QWidget#colorPanelFields QSpinBox { background: ${surface-color-footer}; }
+QWidget#colorPanelFields QLineEdit, QWidget#colorPanelFields QSpinBox { background: ${surface-color-footer-field}; }
 QScrollArea#documentTabScroll { border: 0; background: ${surface-header}; }
 QWidget#documentTabs QStackedWidget { background: ${surface-canvas}; }
 QTabBar#documentTabBar { border: 0; }
@@ -309,7 +310,7 @@ QWidget#infoBlock QToolButton:hover { background: ${surface-hover}; }
 QWidget#infoBlock QToolButton:pressed { background: ${surface-pressed}; }
 
 )") + QStringLiteral(R"(
-QStatusBar { background: ${surface}; color: ${content}; border-top: 1px solid ${border-subtle}; }
+QStatusBar { background: ${surface}; color: ${content}; border-top: ${border-width-bar-top}px solid ${border-subtle}; }
 QStatusBar::item { border: 0; }
 /* The footer runs 2px under the app font, including the zoom field's edit and
    suffix, which the generic input rule would otherwise leave 1px larger. */
@@ -671,6 +672,7 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
         color("border-options-bar", ramp.borderOptionsBar),
         color("surface-panel", ramp.surfacePanel),
         color("surface-color-footer", ramp.surfaceColorFooter),
+        color("surface-color-footer-field", ramp.surfaceColorFooterField),
         color("layer-selected",
               ramp.layerSelected.isValid() ? ramp.layerSelected
                                            : shade(ramp.surfaceRecessed, dir * 3)),
@@ -693,6 +695,7 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
         metric("border-width-panel", scaled(kPanelBorderWidth)),
         metric("border-width-tab", scaled(ramp.tabBorderWidth)),
         metric("border-width-input", scaled(ramp.inputBorderWidth)),
+        metric("border-width-bar-top", scaled(ramp.barTopRuleWidth)),
         metric("border-width-chrome", scaled(kChromeBorderWidth)),
         metric("divider-width-group", scaled(kGroupDividerWidth)),
         metric("slot-base-width", scaled(kSlotBaseW)),
@@ -791,6 +794,11 @@ int Theme::familyIndex(Theme::ThemeFamily family)
         break;
     }
     return 0;
+}
+
+bool Theme::isClassicFamily(Theme::ThemeFamily family)
+{
+    return family == Theme::ThemeFamily::Dark || family == Theme::ThemeFamily::Light;
 }
 
 bool Theme::isLightFamily(Theme::ThemeFamily family)
