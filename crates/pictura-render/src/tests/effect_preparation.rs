@@ -624,7 +624,16 @@ fn non_banded_plans_keep_sequential_resolution() {
 #[test]
 fn cancelled_parallel_effect_preparation_does_not_poison_cache() {
     let _cache = crate::layer_source::cache_test_guard();
-    let doc = fixture();
+    let mut doc = fixture();
+    // Unmasked layers skip mask application. Give the worker coverage to apply.
+    let layer = &mut doc.layers[1];
+    let rect = layer.rect;
+    let count = rect.width() as usize * rect.height() as usize;
+    layer.mask = Some(LayerMask {
+        rect,
+        data: Some(vec![192; count].into()),
+        ..Default::default()
+    });
     crate::purge_source_cache();
     let expected = render(&doc, true);
     for stage in ["effect-matte", "effect-mask", "bevel-distance"] {
@@ -634,15 +643,19 @@ fn cancelled_parallel_effect_preparation_does_not_poison_cache() {
         let worker_token = token.clone();
         let worker_doc = doc.clone();
         let worker = std::thread::spawn(move || {
-            pictura_core::job::scope(&worker_token, || render(&worker_doc, true))
+            pool(2)
+                .install(|| pictura_core::job::scope(&worker_token, || render(&worker_doc, true)))
         });
         let reached = pause.wait();
         token.cancel();
         pause.release();
         worker.join().expect("effect worker panicked");
-        assert!(reached && pause.completed_units() > 0);
-        assert!(!pause.did_work());
-        assert_eq!(render(&doc, true), expected);
+        assert!(
+            reached && pause.completed_units() > 0,
+            "{stage} must pause after doing work"
+        );
+        assert!(!pause.did_work(), "{stage} resumed work after cancellation");
+        assert_eq!(render(&doc, true), expected, "{stage} cached partial work");
     }
 }
 

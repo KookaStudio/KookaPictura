@@ -285,6 +285,8 @@ pub(crate) fn content_matte(
             let from = (ix0 - layer.rect.left) as usize;
             let span = from..(ix1 - layer.rect.left) as usize;
             let start = (ix0 - x0) as usize;
+            #[cfg(test)]
+            let completed = std::sync::atomic::AtomicU64::new(0);
             matte
                 .par_chunks_mut(rw)
                 .enumerate()
@@ -295,11 +297,12 @@ pub(crate) fn content_matte(
                     }
                     #[cfg(test)]
                     if let Some(job) = &job {
-                        if y > iy0
+                        let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                        if done > 0
                             && crate::filter::cancel_test_support::checkpoint(
                                 job,
                                 "effect-matte",
-                                (y - iy0) as u64,
+                                done,
                             )
                         {
                             return;
@@ -321,6 +324,8 @@ pub(crate) fn content_matte(
                         let a = row.and_then(|r| r.get(lx)).copied().unwrap_or(255);
                         out[start + i] = a as f32 / 255.0;
                     }
+                    #[cfg(test)]
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 });
         }
         None => {
