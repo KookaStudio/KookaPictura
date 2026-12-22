@@ -542,6 +542,20 @@ void ColorPickerTest::colorPanelHexFieldEditsActiveSwatch()
     QMetaObject::invokeMethod(hex, "editingFinished");
     QCOMPARE(state.foreground(), QColor(0x11, 0x22, 0x33));
     QCOMPARE(hex->text(), QStringLiteral("112233"));
+
+    hex->setText(QStringLiteral("aabbcc"));
+    hex->setCursorPosition(2);
+    QMetaObject::invokeMethod(hex, "textEdited", Q_ARG(QString, hex->text()));
+    QCOMPARE(state.foreground(), QColor(0xaa, 0xbb, 0xcc));
+    QCOMPARE(hex->text(), QStringLiteral("AABBCC"));
+    QCOMPARE(hex->cursorPosition(), 2);
+
+    hex->setText(QStringLiteral("AA1BCC"));
+    hex->setCursorPosition(3);
+    QMetaObject::invokeMethod(hex, "textEdited", Q_ARG(QString, hex->text()));
+    QCOMPARE(state.foreground(), QColor(0xaa, 0x1b, 0xcc));
+    QCOMPARE(hex->text(), QStringLiteral("AA1BCC"));
+    QCOMPARE(hex->cursorPosition(), 3);
 }
 
 void ColorPickerTest::colorPanelFieldsFollowState()

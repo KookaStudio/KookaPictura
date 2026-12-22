@@ -804,7 +804,7 @@ int runDialog(QDialog& dialog, QWidget* parent)
     qApp->installEventFilter(&blocker);
     dialog.setWindowModality(Qt::NonModal);
     dialog.show();
-    if (native_window::available()) {
+    if (native_window::available() && blocked) {
         native_window::attachAsNormalChild(&dialog, blocked);
     }
     QEventLoop loop;

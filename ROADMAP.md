@@ -507,7 +507,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       paint modes. `crates/pictura-paint/src/`.
 - [x] **The colour picker, the Color panel, and swatches.**
       `crates/pictura-app/cpp/panels/color_panel.cpp`,
-      `crates/pictura-app/cpp/panels/swatches_panel.cpp`.
+      `crates/pictura-app/cpp/panels/swatches_panel.cpp` — editable hex/RGB
+      fields and click/double-click swatch selection (#1943).
 - [x] **Gradients and patterns.** `crates/pictura-paint/src/gradient.rs`,
       `crates/pictura-paint/src/pattern.rs`.
 - [x] The Gradient Editor reachable from the Gradient tool, plus opacity stops

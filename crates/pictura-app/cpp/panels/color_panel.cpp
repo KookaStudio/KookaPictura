@@ -90,6 +90,8 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     auto* pickerRow = new QHBoxLayout();
     pickerRow->setSpacing(6);
     plane_ = new ColorPlane(this);
+    // Keep the docked panel's minimum compact with the extra fields row.
+    plane_->setMinimumHeight(88);
     ramp_ = new ColorRamp(this);
     pickerRow->addWidget(plane_, 1);
     pickerRow->addWidget(ramp_);
@@ -129,6 +131,11 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     addChannel(tr("G"), QStringLiteral("colorPanelGreen"), &green_);
     addChannel(tr("B"), QStringLiteral("colorPanelBlue"), &blue_);
     layout->addLayout(fieldsRow);
+    const int extraHeight = fieldsRow->sizeHint().height() + layout->spacing();
+    const QSize planeHint = plane_->sizeHint();
+    const int pickerHeight = qMax(120, planeHint.height() - extraHeight);
+    plane_->setPreferredSize(QSize(planeHint.width(), pickerHeight));
+    ramp_->setPreferredSize(QSize(ramp_->sizeHint().width(), pickerHeight));
 
     const auto pick = [this](int h, int s, int v) {
         selectColor(QColor::fromHsv(h, s, v));
@@ -271,12 +278,14 @@ bool ColorPanel::applyHex(const QString& text)
     if (!parseHexColor(text, &color)) {
         return false;
     }
+    const int cursor = hex_->cursorPosition();
     selectColor(color);
     const QString canonical = color.name().mid(1).toUpper();
+    const QSignalBlocker block(hex_);
     if (hex_->text() != canonical) {
-        const QSignalBlocker block(hex_);
         hex_->setText(canonical);
     }
+    hex_->setCursorPosition(qBound(0, cursor, hex_->text().size()));
     return true;
 }
 

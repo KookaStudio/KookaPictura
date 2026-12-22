@@ -93,4 +93,4 @@ armed SHALL leave that sampler armed.
 #### Scenario: Hovering the canvas keeps the eyedropper cursor [cpe_hover_cursor]
 
 - **WHEN** the picker is open and the pointer hovers the canvas outside the dialog
-- **THEN** the canvas keeps the eyedropper cursor, including on macOS where the picker is the key window, and leaving the canvas releases the cursor override
+- **THEN** the canvas keeps the eyedropper cursor, including on macOS where the picker is the key window, and leaving the canvas or closing the picker releases the cursor override

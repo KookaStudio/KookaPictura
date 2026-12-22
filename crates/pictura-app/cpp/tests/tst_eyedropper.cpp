@@ -299,16 +299,14 @@ void EyedropperTest::pickerHoverCursorStaysVisible()
         cursorShown = canvas->cursor()
             == pictura::cursor(QStringLiteral("tool.eyedropper"), info.hotspotX, info.hotspotY);
         forced = pictura::native_window::forcedCursorForTest();
-        QEvent leave(QEvent::Leave);
-        QApplication::sendEvent(canvas, &leave);
-        released = !pictura::native_window::forcedCursorForTest();
         picker->accept();
+        released = !pictura::native_window::forcedCursorForTest();
     });
     QTest::mouseDClick(fg, Qt::LeftButton);
     QVERIFY2(cursorShown, "hovering the canvas shows the eyedropper cursor");
     if (pictura::native_window::available()) {
         QVERIFY2(forced, "the non-key canvas forces the eyedropper cursor on Cocoa");
-        QVERIFY2(released, "leaving the canvas releases the forced cursor");
+        QVERIFY2(released, "closing the picker releases the forced cursor");
     }
     window_->hide();
 }

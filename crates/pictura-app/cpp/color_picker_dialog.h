@@ -41,6 +41,7 @@ public:
     /// Update the displayed colour. Does not emit `picked`.
     void setHsv(int hue, int sat, int val);
     void setWebColorsOnly(bool webOnly);
+    void setPreferredSize(const QSize& size);
 
     QSize sizeHint() const override;
 
@@ -62,6 +63,7 @@ private:
     int m_sat = 255;
     int m_val = 255;
     bool m_webOnly = false;
+    QSize m_preferredSize;
 
     QImage m_cache;
     ColorAxis m_cacheAxis = ColorAxis::Hue;
@@ -81,6 +83,7 @@ public:
     void setAxis(ColorAxis axis);
     void setHsv(int hue, int sat, int val);
     void setWebColorsOnly(bool webOnly);
+    void setPreferredSize(const QSize& size);
 
     QSize sizeHint() const override;
 
@@ -103,6 +106,7 @@ private:
     int m_sat = 255;
     int m_val = 255;
     bool m_webOnly = false;
+    QSize m_preferredSize;
 
     QImage m_cache;
     ColorAxis m_cacheAxis = ColorAxis::Hue;

@@ -47,6 +47,9 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
     if (!canvas_) {
         return;
     }
+    if (!canvasSampler_) {
+        native_window::resetCursor();
+    }
     // A held Space owns the cursor: the transient hand override must win over
     // every tool, hover, and sampler update until it is released.
     if (canvas_->spacePanForTest()) {

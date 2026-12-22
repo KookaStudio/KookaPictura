@@ -232,6 +232,7 @@ bool promptForSwatchName(QWidget* parent, const QColor& color, const QString& su
 
 ColorPlane::ColorPlane(QWidget* parent)
     : QWidget(parent)
+    , m_preferredSize(kPlaneSize, kPlaneSize)
 {
     // The field's pointer is the ring the field paints at the current colour,
     // not the platform crosshair ("target") cursor.
@@ -245,7 +246,16 @@ ColorPlane::ColorPlane(QWidget* parent)
 
 QSize ColorPlane::sizeHint() const
 {
-    return QSize(kPlaneSize, kPlaneSize);
+    return m_preferredSize;
+}
+
+void ColorPlane::setPreferredSize(const QSize& size)
+{
+    if (m_preferredSize == size) {
+        return;
+    }
+    m_preferredSize = size;
+    updateGeometry();
 }
 
 void ColorPlane::setAxis(ColorAxis axis)
@@ -363,6 +373,7 @@ void ColorPlane::resizeEvent(QResizeEvent*)
 
 ColorRamp::ColorRamp(QWidget* parent)
     : QWidget(parent)
+    , m_preferredSize(kRampWidth + kRampGutter * 2, kPlaneSize)
 {
     setCursor(pictura::cursor(Qt::SizeVerCursor));
     setMinimumWidth(kRampWidth + kRampGutter * 2);
@@ -371,7 +382,16 @@ ColorRamp::ColorRamp(QWidget* parent)
 
 QSize ColorRamp::sizeHint() const
 {
-    return QSize(kRampWidth + kRampGutter * 2, kPlaneSize);
+    return m_preferredSize;
+}
+
+void ColorRamp::setPreferredSize(const QSize& size)
+{
+    if (m_preferredSize == size) {
+        return;
+    }
+    m_preferredSize = size;
+    updateGeometry();
 }
 
 QRect ColorRamp::stripRect() const
