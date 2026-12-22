@@ -183,8 +183,9 @@ public:
     int brightnessLevel() const { return brightnessLevel_; }
     void setBrightnessLevel(int level);
 
-    // Theme family: 0 dark / 1 light. Switching applies the palette live and
-    // persists the choice; the menu-bar theme button toggles it.
+    // Theme family: 0 dark / 1 light / 2 midnight / 3 sand / 4 business class /
+    // 5 flamingo / 6 corrosion. Switching applies the palette live and persists
+    // the choice; the menu-bar theme button toggles light/dark.
     int themeFamily() const { return themeFamily_; }
     void setThemeFamily(int family);
 

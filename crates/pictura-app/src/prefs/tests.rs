@@ -179,6 +179,59 @@ fn gpu_preference_round_trips_through_toml() {
 }
 
 #[test]
+fn theme_family_preference_accepts_midnight() {
+    let fixture = Fixture::new();
+    fixture
+        .store
+        .update(fields(&json!({"themeFamily": 2})), false)
+        .unwrap();
+    assert_eq!(fixture.load().values["themeFamily"], 2);
+    fixture
+        .store
+        .update(fields(&json!({"themeFamily": 3})), false)
+        .unwrap();
+    assert_eq!(fixture.load().values["themeFamily"], 3);
+    fixture.write("schema_version = 1\n[interface]\nthemeFamily = 9\n");
+    assert_eq!(fixture.load().values["themeFamily"], 0);
+}
+
+#[test]
+fn theme_family_preference_accepts_business_class() {
+    let fixture = Fixture::new();
+    fixture
+        .store
+        .update(fields(&json!({"themeFamily": 4})), false)
+        .unwrap();
+    assert_eq!(fixture.load().values["themeFamily"], 4);
+    fixture.write("schema_version = 1\n[interface]\nthemeFamily = 9\n");
+    assert_eq!(fixture.load().values["themeFamily"], 0);
+}
+
+#[test]
+fn theme_family_preference_accepts_flamingo() {
+    let fixture = Fixture::new();
+    fixture
+        .store
+        .update(fields(&json!({"themeFamily": 5})), false)
+        .unwrap();
+    assert_eq!(fixture.load().values["themeFamily"], 5);
+    fixture.write("schema_version = 1\n[interface]\nthemeFamily = 9\n");
+    assert_eq!(fixture.load().values["themeFamily"], 0);
+}
+
+#[test]
+fn theme_family_preference_accepts_corrosion() {
+    let fixture = Fixture::new();
+    fixture
+        .store
+        .update(fields(&json!({"themeFamily": 6})), false)
+        .unwrap();
+    assert_eq!(fixture.load().values["themeFamily"], 6);
+    fixture.write("schema_version = 1\n[interface]\nthemeFamily = 9\n");
+    assert_eq!(fixture.load().values["themeFamily"], 0);
+}
+
+#[test]
 fn plugin_preferences_round_trip() {
     let fixture = Fixture::new();
     fixture

@@ -16,8 +16,8 @@ struct ThemeToken {
 };
 
 // Single source of truth for the application theme. Applies the Fusion style
-// and a dark QPalette for one of four brightness levels (0 darkest .. 3
-// lightest). No widget may hard-code a frame colour.
+// and a QPalette for one of the theme families and four brightness levels
+// (0 darkest .. 3 lightest). No widget may hard-code a frame colour.
 class Theme {
 public:
     static constexpr int kLevelCount = 4;
@@ -31,13 +31,25 @@ public:
     static constexpr int kUiScaleStepPercent = 10;
     static constexpr int kDefaultUiScalePercent = 100;
 
-    // The palette family: a dark and a light ramp with identical role keys.
-    enum class ThemeFamily { Dark, Light };
-    static constexpr int kFamilyCount = 2;
+    // The palette families: dark, light, midnight, sand, business-class,
+    // flamingo, and corrosion ramps with identical role keys. The integer
+    // index is the persisted preference value.
+    enum class ThemeFamily { Dark, Light, Midnight, Sand, BusinessClass, Flamingo, Corrosion };
+    static constexpr int kFamilyCount = 7;
     static constexpr ThemeFamily kDefaultFamily = ThemeFamily::Dark;
 
     static QString familyName(ThemeFamily family);
     static ThemeFamily familyFromName(const QString& name);
+    static ThemeFamily familyFromIndex(int index);
+    static int familyIndex(ThemeFamily family);
+    // Light-surface families (Light, Sand, Flamingo) shade darker and use the
+    // dark chevron. Dark, Midnight, Business Class, and Corrosion follow the
+    // dark direction.
+    static bool isLightFamily(ThemeFamily family);
+    // Dark and Light keep the chrome they had before the other families: no
+    // bar top rules, a plain Color panel footer, and a palette-derived
+    // selected layer row.
+    static bool isClassicFamily(ThemeFamily family);
 
     // M44: chosen chrome dimensions (unsourced CS6 metrics), shared so the
     // stylesheet and the splitter agree.
@@ -57,9 +69,9 @@ public:
     static QColor shade(QColor color, int steps);
 
     // Step `steps` shades toward the active family's contrasting direction:
-    // lighter on the dark family and darker on the light family. Custom-painted
-    // rows use it so their surfaces and selection stay distinct and their text
-    // stays legible in either family.
+    // lighter on the dark families and darker on the light families.
+    // Custom-painted rows use it so their surfaces and selection stay distinct
+    // and their text stays legible in every family.
     static QColor contrastShade(QColor color, int steps);
 
     // Clamp a level into [0, kLevelCount).

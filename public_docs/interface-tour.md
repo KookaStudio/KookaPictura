@@ -18,7 +18,7 @@ Here is the main window. Each numbered area is described below.
 10. **Layers, Channels and Paths.** The Layers panel holds the layer stack, with a filter, blend mode, opacity, lock and fill controls. Buttons along the bottom link layers, add effects, add a mask, add an adjustment layer, group layers, add a new layer and delete one.
 11. **Workspace switcher.** Choose a layout such as Essentials, Painting, Photography or Typography.
 12. **Status bar.** Shows the zoom level, the image size and resolution, and the keyboard hints for the active tool. `Shift+Space` opens Search from here.
-13. **Top-right icons.** A theme button and links to the project's Discord and GitHub pages.
+13. **Top-right icons.** A theme button that switches between Dark and Light, and links to the project's Discord and GitHub pages. See [Themes and appearance](themes.md) for all seven themes.
 
 ## The menus
 

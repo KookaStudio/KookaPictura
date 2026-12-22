@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtGui/QImage>
 #include <QtGui/QPalette>
@@ -44,6 +45,11 @@ private slots:
     void brightnessPreviewsAndRestores();
     void reopenRefreshesRestoreSnapshot();
     void foundationsFollowTheFamily();
+    void midnightFamilyIsSelectable();
+    void sandFamilyIsSelectable();
+    void businessClassFamilyIsSelectable();
+    void flamingoFamilyIsSelectable();
+    void corrosionFamilyIsSelectable();
     void pagesRender();
 };
 
@@ -189,6 +195,181 @@ void DesignSystemDialogTest::foundationsFollowTheFamily()
         QVERIFY2(found, "the palette chips paint the light family's tokens");
     }
     Theme::apply(original);
+}
+
+void DesignSystemDialogTest::midnightFamilyIsSelectable()
+{
+    const int originalLevel = Theme::currentLevel();
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::Dark, originalLevel);
+    DesignSystemDialog dialog;
+    auto* family = dialog.findChild<QComboBox*>(QStringLiteral("designSystemFamily"));
+    QVERIFY(family != nullptr);
+    QCOMPARE(family->itemText(2), QStringLiteral("Midnight"));
+    QCOMPARE(family->itemData(2).toInt(), 2);
+
+    family->setCurrentIndex(family->findData(2));
+    QCoreApplication::processEvents();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Midnight);
+    QVERIFY(dialog.selectStoryForTest(QStringLiteral("Palette")));
+    const QColor midnightWorkspace = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(midnightWorkspace, QColor(0x0f, 0x20, 0x33));
+    const auto chips = dialog.findChildren<QFrame*>(QStringLiteral("dsChip"));
+    QVERIFY(!chips.isEmpty());
+    bool found = false;
+    for (QFrame* chip : chips) {
+        if (chip->palette().color(QPalette::Window) == midnightWorkspace) {
+            found = true;
+            break;
+        }
+    }
+    QVERIFY2(found, "the palette chips paint the midnight tokens");
+
+    dialog.close();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Dark);
+}
+
+void DesignSystemDialogTest::sandFamilyIsSelectable()
+{
+    const int originalLevel = Theme::currentLevel();
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::Dark, originalLevel);
+    DesignSystemDialog dialog;
+    auto* family = dialog.findChild<QComboBox*>(QStringLiteral("designSystemFamily"));
+    QVERIFY(family != nullptr);
+    QCOMPARE(family->itemText(3), QStringLiteral("Sand"));
+    QCOMPARE(family->itemData(3).toInt(), 3);
+
+    family->setCurrentIndex(family->findData(3));
+    QCoreApplication::processEvents();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Sand);
+    QVERIFY(dialog.selectStoryForTest(QStringLiteral("Palette")));
+    const QColor sandWorkspace = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(sandWorkspace, QColor(0xde, 0xcf, 0xbb));
+    const auto chips = dialog.findChildren<QFrame*>(QStringLiteral("dsChip"));
+    QVERIFY(!chips.isEmpty());
+    bool found = false;
+    for (QFrame* chip : chips) {
+        if (chip->palette().color(QPalette::Window) == sandWorkspace) {
+            found = true;
+            break;
+        }
+    }
+    QVERIFY2(found, "the palette chips paint the sand tokens");
+
+    dialog.close();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Dark);
+}
+
+void DesignSystemDialogTest::businessClassFamilyIsSelectable()
+{
+    const int originalLevel = Theme::currentLevel();
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::Dark, originalLevel);
+    DesignSystemDialog dialog;
+    auto* family = dialog.findChild<QComboBox*>(QStringLiteral("designSystemFamily"));
+    QVERIFY(family != nullptr);
+    QCOMPARE(family->itemText(4), QStringLiteral("Business Class"));
+    QCOMPARE(family->itemData(4).toInt(), 4);
+
+    family->setCurrentIndex(family->findData(4));
+    QCoreApplication::processEvents();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::BusinessClass);
+    QVERIFY(dialog.selectStoryForTest(QStringLiteral("Palette")));
+    const QColor businessWorkspace = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(businessWorkspace, QColor(0x1f, 0x21, 0x25));
+    const auto chips = dialog.findChildren<QFrame*>(QStringLiteral("dsChip"));
+    QVERIFY(!chips.isEmpty());
+    bool found = false;
+    for (QFrame* chip : chips) {
+        if (chip->palette().color(QPalette::Window) == businessWorkspace) {
+            found = true;
+            break;
+        }
+    }
+    QVERIFY2(found, "the palette chips paint the business class tokens");
+
+    dialog.close();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Dark);
+}
+
+void DesignSystemDialogTest::flamingoFamilyIsSelectable()
+{
+    const int originalLevel = Theme::currentLevel();
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::Dark, originalLevel);
+    DesignSystemDialog dialog;
+    auto* family = dialog.findChild<QComboBox*>(QStringLiteral("designSystemFamily"));
+    QVERIFY(family != nullptr);
+    QCOMPARE(family->itemText(5), QStringLiteral("Flamingo"));
+    QCOMPARE(family->itemData(5).toInt(), 5);
+
+    family->setCurrentIndex(family->findData(5));
+    QCoreApplication::processEvents();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Flamingo);
+    QVERIFY(dialog.selectStoryForTest(QStringLiteral("Palette")));
+    const QColor flamingoWorkspace = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(flamingoWorkspace, QColor(0xd9, 0xd9, 0xd9));
+    const auto chips = dialog.findChildren<QFrame*>(QStringLiteral("dsChip"));
+    QVERIFY(!chips.isEmpty());
+    bool found = false;
+    for (QFrame* chip : chips) {
+        if (chip->palette().color(QPalette::Window) == flamingoWorkspace) {
+            found = true;
+            break;
+        }
+    }
+    QVERIFY2(found, "the palette chips paint the flamingo tokens");
+
+    dialog.close();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Dark);
+}
+
+void DesignSystemDialogTest::corrosionFamilyIsSelectable()
+{
+    const int originalLevel = Theme::currentLevel();
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::Dark, originalLevel);
+    DesignSystemDialog dialog;
+    auto* family = dialog.findChild<QComboBox*>(QStringLiteral("designSystemFamily"));
+    QVERIFY(family != nullptr);
+    QCOMPARE(family->itemText(6), QStringLiteral("Corrosion"));
+    QCOMPARE(family->itemData(6).toInt(), 6);
+
+    family->setCurrentIndex(family->findData(6));
+    QCoreApplication::processEvents();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Corrosion);
+    QVERIFY(dialog.selectStoryForTest(QStringLiteral("Palette")));
+    const QColor corrosionWorkspace = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(corrosionWorkspace, QColor(0x42, 0x38, 0x34));
+    const auto chips = dialog.findChildren<QFrame*>(QStringLiteral("dsChip"));
+    QVERIFY(!chips.isEmpty());
+    bool found = false;
+    for (QFrame* chip : chips) {
+        if (chip->palette().color(QPalette::Window) == corrosionWorkspace) {
+            found = true;
+            break;
+        }
+    }
+    QVERIFY2(found, "the palette chips paint the corrosion tokens");
+
+    dialog.close();
+    QCOMPARE(Theme::currentFamily(), Theme::ThemeFamily::Dark);
 }
 
 void DesignSystemDialogTest::pagesRender()

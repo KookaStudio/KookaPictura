@@ -92,7 +92,9 @@ QString ruleBody(const QString& qss, const QString& selector)
 bool isPaintOnlyToken(const QString& key)
 {
     return key == QLatin1String("graph-fill") || key == QLatin1String("graph-axis")
-           || key == QLatin1String("icon") || key == QLatin1String("quick-mask-active");
+           || key == QLatin1String("icon") || key == QLatin1String("quick-mask-active")
+           || key == QLatin1String("layer-selected")
+           || key == QLatin1String("content-layer-selected");
 }
 
 bool imageHasColor(const QImage& image, const QColor& color)
@@ -131,6 +133,10 @@ private slots:
     void swatchPaintsDataColour();
     void paintedWidgetsUseTokens();
     void lightFamilyTokensAreConsistent();
+    void midnightFamilyTokensAreConsistent();
+    void sandFamilyTokensAreConsistent();
+    void businessClassFamilyTokensAreConsistent();
+    void flamingoFamilyTokensAreConsistent();
     void contrastShadeFollowsFamily();
     void numericFieldArrowIsInset();
     void inputsShareOneHeight();
@@ -182,6 +188,8 @@ void DesignSystemTest::tokensCoverColoursAndMetrics()
     // Metrics join the same contract, once.
     QCOMPARE(tokenValue(1, QStringLiteral("border-width-panel")),
              QString::number(Theme::kPanelBorderWidth));
+    QCOMPARE(tokenValue(1, QStringLiteral("border-width-tab")), QStringLiteral("1"));
+    QCOMPARE(tokenValue(1, QStringLiteral("border-width-input")), QStringLiteral("1"));
     QCOMPARE(tokenValue(1, QStringLiteral("border-width-chrome")),
              QString::number(Theme::kChromeBorderWidth));
     QCOMPARE(tokenValue(1, QStringLiteral("divider-width-group")),
@@ -560,6 +568,661 @@ void DesignSystemTest::lightFamilyTokensAreConsistent()
     QVERIFY2(Theme::styleSheet(Theme::ThemeFamily::Light, 1)
                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
              "the light family uses the dark-coloured chevron asset");
+}
+
+void DesignSystemTest::midnightFamilyTokensAreConsistent()
+{
+    const auto tokenOf = [](const QVector<ThemeToken>& tokens, const QString& key) {
+        for (const ThemeToken& token : tokens) {
+            if (token.key == key) {
+                return QColor(token.value);
+            }
+        }
+        return QColor();
+    };
+    using Family = Theme::ThemeFamily;
+    QCOMPARE(Theme::familyName(Family::Midnight), QStringLiteral("midnight"));
+    QCOMPARE(Theme::familyFromName(QStringLiteral("midnight")), Family::Midnight);
+    QCOMPARE(Theme::familyFromName(QStringLiteral("Midnight")), Family::Midnight);
+    QCOMPARE(Theme::familyFromIndex(2), Family::Midnight);
+    QCOMPARE(Theme::familyIndex(Family::Midnight), 2);
+    QCOMPARE(Theme::familyFromIndex(99), Family::Dark);
+    QCOMPARE(Theme::kFamilyCount, 7);
+
+    const QVector<ThemeToken> dark = Theme::tokens(Family::Dark, Theme::kDefaultLevel);
+    const QVector<ThemeToken> midnight = Theme::tokens(Family::Midnight, Theme::kDefaultLevel);
+    QCOMPARE(midnight.size(), dark.size());
+    for (int i = 0; i < dark.size(); ++i) {
+        QCOMPARE(midnight.at(i).key, dark.at(i).key);
+        QCOMPARE(midnight.at(i).color, dark.at(i).color);
+    }
+    QCOMPARE(tokenOf(midnight, QStringLiteral("surface-canvas")), QColor(0x0f, 0x20, 0x33));
+    QCOMPARE(tokenOf(midnight, QStringLiteral("surface")), QColor(0x17, 0x3a, 0x61));
+    QCOMPARE(tokenOf(midnight, QStringLiteral("surface-header")), QColor(0x14, 0x2f, 0x4c));
+    QCOMPARE(tokenOf(midnight, QStringLiteral("surface-field")), QColor(0x17, 0x33, 0x55));
+    QCOMPARE(tokenOf(midnight, QStringLiteral("selection")), QColor(0x24, 0x58, 0x92));
+    const QColor midnightBar = tokenOf(midnight, QStringLiteral("surface-options-bar"));
+    const QColor midnightEdge = tokenOf(midnight, QStringLiteral("border-options-bar"));
+    QCOMPARE(midnightBar, QColor(0x14, 0x2f, 0x4c));
+    QCOMPARE(midnightEdge, QColor(0xff, 0x3d, 0x9a));
+    QVERIFY2(midnightBar.lightness()
+                 < tokenOf(midnight, QStringLiteral("surface")).lightness(),
+             "the midnight options bar is darker than the panel surface");
+    QVERIFY2(midnightEdge.red() > midnightEdge.green()
+                 && midnightEdge.blue() > midnightEdge.green(),
+             "the midnight options bar edge is hot pink");
+    const QString midnightBarRule = declaration(
+        Theme::styleSheet(Family::Midnight, Theme::kDefaultLevel),
+        QStringLiteral("QToolBar#optionsBar { "));
+    QVERIFY(midnightBarRule.contains(QStringLiteral("background: #142f4c")));
+    QVERIFY(midnightBarRule.contains(QStringLiteral("border-bottom: 1px solid #ff3d9a")));
+
+    for (int level = 0; level < Theme::kLevelCount; ++level) {
+        const QVector<ThemeToken> tokens = Theme::tokens(Family::Midnight, level);
+        QVERIFY2(!tokens.isEmpty(), "the midnight family exposes its tokens");
+        const QColor surface = tokenOf(tokens, QStringLiteral("surface"));
+        const QColor canvas = tokenOf(tokens, QStringLiteral("surface-canvas"));
+        const QColor content = tokenOf(tokens, QStringLiteral("content-body"));
+        const QColor barSurface = tokenOf(tokens, QStringLiteral("surface-options-bar"));
+        const QColor barEdge = tokenOf(tokens, QStringLiteral("border-options-bar"));
+        QVERIFY2(barSurface.isValid() && barEdge.isValid(),
+                 "the midnight options bar tokens resolve at every level");
+        QVERIFY2(barSurface.lightness() < surface.lightness(),
+                 "the midnight options bar stays darker than the panel surface");
+        QVERIFY2(barSurface != barEdge, "the midnight options bar edge stays distinct");
+        QVERIFY2(barEdge.red() > barEdge.green() && barEdge.blue() > barEdge.green(),
+                 "the midnight options bar edge stays hot pink at every level");
+        QVERIFY2(surface.blue() > surface.red() && surface.blue() > surface.green(),
+                 "midnight surfaces are blue-tinted");
+        QVERIFY2(canvas.blue() > canvas.red() && canvas.lightness() < surface.lightness(),
+                 "midnight canvas is a deep navy below the panel");
+        QVERIFY2(content.lightness() > surface.lightness(),
+                 "midnight text and icons are lighter than the surface");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-field-alternate"))
+                     != tokenOf(tokens, QStringLiteral("surface-field")),
+                 "the midnight alternate row stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("content-disabled-menu"))
+                     != tokenOf(tokens, QStringLiteral("content-disabled")),
+                 "the midnight disabled menu text stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("border-subtle-alt"))
+                     != tokenOf(tokens, QStringLiteral("border-subtle")),
+                 "the midnight subtle border shade stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("border-header"))
+                     != tokenOf(tokens, QStringLiteral("surface-header")),
+                 "the midnight header border stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("scrollbar-thumb-hover"))
+                     != tokenOf(tokens, QStringLiteral("scrollbar-thumb")),
+                 "the midnight scrollbar hover stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-hover")) != surface,
+                 "the midnight hover surface stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-pressed")) != surface,
+                 "the midnight pressed surface stays distinct");
+
+        const QString qss = Theme::styleSheet(Family::Midnight, level);
+        QVERIFY2(!qss.contains(QStringLiteral("${")), "no placeholder survives substitution");
+        const QString barRule =
+            declaration(qss, QStringLiteral("QToolBar#optionsBar { "));
+        QVERIFY2(barRule.contains(QStringLiteral("background: ") + barSurface.name()),
+                 "the midnight options bar rule uses the level surface token");
+        QVERIFY2(barRule.contains(QStringLiteral("border-bottom: 1px solid ") + barEdge.name()),
+                 "the midnight options bar rule uses the level edge token");
+        for (const ThemeToken& token : tokens) {
+            if (!token.color || isPaintOnlyToken(token.key)) {
+                continue;
+            }
+            QVERIFY2(qss.contains(token.value),
+                     qPrintable(QStringLiteral("%1 (%2) is not used").arg(token.key, token.value)));
+        }
+    }
+
+    QVERIFY(Theme::styleSheet(Family::Midnight, 1) != Theme::styleSheet(Family::Dark, 1));
+    QVERIFY(Theme::styleSheet(Family::Midnight, 0) != Theme::styleSheet(Family::Midnight, 3));
+    QVERIFY2(Theme::styleSheet(Family::Midnight, 1)
+                 .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
+             "midnight uses the dark-family light chevron");
+    QVERIFY2(!Theme::styleSheet(Family::Midnight, 1)
+                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+             "midnight does not use the light-family dark chevron");
+
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface")),
+             QColor(0x4d, 0x4d, 0x4d));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("surface")),
+             QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface-options-bar")),
+             QColor(0x4d, 0x4d, 0x4d));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-options-bar")),
+             QColor(0x2e, 0x2e, 0x2e));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("surface-options-bar")),
+             QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("border-options-bar")),
+             QColor(0xb0, 0xb0, 0xb0));
+    const QString darkBarRule = declaration(
+        Theme::styleSheet(Family::Dark, Theme::kDefaultLevel),
+        QStringLiteral("QToolBar#optionsBar { "));
+    QVERIFY(darkBarRule.contains(QStringLiteral("background: #4d4d4d")));
+    QVERIFY(darkBarRule.contains(QStringLiteral("border-bottom: 1px solid #2e2e2e")));
+}
+
+void DesignSystemTest::sandFamilyTokensAreConsistent()
+{
+    const auto tokenOf = [](const QVector<ThemeToken>& tokens, const QString& key) {
+        for (const ThemeToken& token : tokens) {
+            if (token.key == key) {
+                return QColor(token.value);
+            }
+        }
+        return QColor();
+    };
+    using Family = Theme::ThemeFamily;
+    QCOMPARE(Theme::familyName(Family::Sand), QStringLiteral("sand"));
+    QCOMPARE(Theme::familyFromName(QStringLiteral("sand")), Family::Sand);
+    QCOMPARE(Theme::familyFromName(QStringLiteral("Sand")), Family::Sand);
+    QCOMPARE(Theme::familyFromIndex(3), Family::Sand);
+    QCOMPARE(Theme::familyIndex(Family::Sand), 3);
+    QVERIFY(Theme::isLightFamily(Family::Sand));
+    QVERIFY(!Theme::isLightFamily(Family::Midnight));
+    QCOMPARE(Theme::familyFromIndex(99), Family::Dark);
+    QCOMPARE(Theme::kFamilyCount, 7);
+
+    const QVector<ThemeToken> dark = Theme::tokens(Family::Dark, Theme::kDefaultLevel);
+    const QVector<ThemeToken> sand = Theme::tokens(Family::Sand, Theme::kDefaultLevel);
+    QCOMPARE(sand.size(), dark.size());
+    for (int i = 0; i < dark.size(); ++i) {
+        QCOMPARE(sand.at(i).key, dark.at(i).key);
+        QCOMPARE(sand.at(i).color, dark.at(i).color);
+    }
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface")), QColor(0xf1, 0xe3, 0xd3));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-menu-bar")), QColor(0xce, 0x9b, 0x78));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-header")), QColor(0xe2, 0xcf, 0xb7));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-canvas")), QColor(0xde, 0xcf, 0xbb));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-field")), QColor(0xd6, 0xc2, 0xa7));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-panel")), QColor(0xde, 0xcd, 0xb5));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-color-footer")), QColor(0xd4, 0xbb, 0x9f));
+    QCOMPARE(tokenOf(sand, QStringLiteral("layer-selected")), QColor(0xe1, 0xc7, 0xae));
+    QCOMPARE(tokenOf(sand, QStringLiteral("content-layer-selected")), QColor(0x3a, 0x2e, 0x22));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-options-bar")), QColor(0xf1, 0xe3, 0xd3));
+    QCOMPARE(tokenOf(sand, QStringLiteral("surface-options-bar")),
+             tokenOf(sand, QStringLiteral("surface")));
+    QCOMPARE(tokenOf(sand, QStringLiteral("border-options-bar")), QColor(0xff, 0xa3, 0x48));
+    QCOMPARE(tokenOf(sand, QStringLiteral("selection")), QColor(0xb9, 0x6a, 0x2b));
+
+    const QString sandSheet = Theme::styleSheet(Family::Sand, Theme::kDefaultLevel);
+    const QString menuRule = declaration(sandSheet, QStringLiteral("QMenuBar { "));
+    QVERIFY(menuRule.contains(QStringLiteral("background: #ce9b78")));
+    const QString barRule = declaration(sandSheet, QStringLiteral("QToolBar#optionsBar { "));
+    QVERIFY(barRule.contains(QStringLiteral("background: #f1e3d3")));
+    QVERIFY(barRule.contains(QStringLiteral("border-bottom: 1px solid #ffa348")));
+    QVERIFY(declaration(sandSheet, QStringLiteral("QWidget#panelGroup_adjustmentsPanel { "))
+                .contains(QStringLiteral("background: #decdb5")));
+    QVERIFY(declaration(sandSheet, QStringLiteral("QWidget#colorPanelFields { "))
+                .contains(QStringLiteral("background: #d4bb9f")));
+    QVERIFY(declaration(sandSheet, QStringLiteral("QWidget#colorPanelFields QLineEdit, "))
+                .contains(QStringLiteral("background: #d4bb9f")));
+
+    for (int level = 0; level < Theme::kLevelCount; ++level) {
+        const QVector<ThemeToken> tokens = Theme::tokens(Family::Sand, level);
+        QVERIFY2(!tokens.isEmpty(), "the sand family exposes its tokens");
+        const QColor surface = tokenOf(tokens, QStringLiteral("surface"));
+        const QColor canvas = tokenOf(tokens, QStringLiteral("surface-canvas"));
+        const QColor content = tokenOf(tokens, QStringLiteral("content-body"));
+        const QColor barSurface = tokenOf(tokens, QStringLiteral("surface-options-bar"));
+        const QColor barEdge = tokenOf(tokens, QStringLiteral("border-options-bar"));
+        QVERIFY2(surface.red() >= surface.green() && surface.green() >= surface.blue(),
+                 "sand surfaces stay neutral-to-warm beige");
+        QVERIFY2(content.lightness() < surface.lightness(),
+                 "sand text and icons are darker than the surface");
+        QVERIFY2(canvas.lightness() < surface.lightness(),
+                 "the sand workspace is a deeper beige than the panel");
+        QVERIFY2(barSurface.isValid() && barEdge.isValid(),
+                 "the sand options bar tokens resolve at every level");
+        QVERIFY2(barEdge.red() > barEdge.green() && barEdge.green() > barEdge.blue(),
+                 "the sand options bar edge stays orange at every level");
+        QVERIFY2(barEdge != barSurface, "the sand options bar edge stays distinct");
+        QVERIFY2(barSurface == surface, "the sand options bar matches the chrome surface");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-panel")).lightness() < surface.lightness(),
+                 "the sand middle panel is darker than the chrome surface");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-color-footer"))
+                     != tokenOf(tokens, QStringLiteral("surface-panel")),
+                 "the sand color-panel footer stays distinct from the middle panel");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("layer-selected"))
+                     != tokenOf(tokens, QStringLiteral("surface-field")),
+                 "the sand selected layer row stays distinct from the layers panel");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-field-alternate"))
+                     != tokenOf(tokens, QStringLiteral("surface-field")),
+                 "the sand alternate row stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("content-disabled-menu"))
+                     != tokenOf(tokens, QStringLiteral("content-disabled")),
+                 "the sand disabled menu text stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("border-subtle-alt"))
+                     != tokenOf(tokens, QStringLiteral("border-subtle")),
+                 "the sand subtle border shade stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("border-header"))
+                     != tokenOf(tokens, QStringLiteral("surface-header")),
+                 "the sand header border stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("scrollbar-thumb-hover"))
+                     != tokenOf(tokens, QStringLiteral("scrollbar-thumb")),
+                 "the sand scrollbar hover stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-hover")) != surface,
+                 "the sand hover surface stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-pressed")) != surface,
+                 "the sand pressed surface stays distinct");
+
+        const QString qss = Theme::styleSheet(Family::Sand, level);
+        QVERIFY2(!qss.contains(QStringLiteral("${")), "no placeholder survives substitution");
+        const QString levelBar = declaration(qss, QStringLiteral("QToolBar#optionsBar { "));
+        QVERIFY2(levelBar.contains(QStringLiteral("background: ") + barSurface.name()),
+                 "the sand options bar rule uses the level surface token");
+        QVERIFY2(levelBar.contains(QStringLiteral("border-bottom: 1px solid ") + barEdge.name()),
+                 "the sand options bar rule uses the level orange edge token");
+    }
+
+    QVERIFY(Theme::styleSheet(Family::Sand, 0) != Theme::styleSheet(Family::Sand, 3));
+    QVERIFY(Theme::styleSheet(Family::Sand, 1) != Theme::styleSheet(Family::Light, 1));
+    QVERIFY2(sandSheet.contains(
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+             "sand uses the light-family dark chevron");
+    QVERIFY2(!sandSheet.contains(
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
+             "sand does not use the dark-family light chevron");
+
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface")),
+             QColor(0x4d, 0x4d, 0x4d));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface-menu-bar")),
+             QColor(0x4d, 0x4d, 0x4d));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("surface")),
+             QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("surface-menu-bar")),
+             QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Midnight, 1), QStringLiteral("surface-menu-bar")),
+             QColor(0x17, 0x3a, 0x61));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Midnight, 1), QStringLiteral("border-options-bar")),
+             QColor(0xff, 0x3d, 0x9a));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("border-options-bar")),
+             QColor(0xb0, 0xb0, 0xb0));
+}
+
+void DesignSystemTest::businessClassFamilyTokensAreConsistent()
+{
+    const auto tokenOf = [](const QVector<ThemeToken>& tokens, const QString& key) {
+        for (const ThemeToken& token : tokens) {
+            if (token.key == key) {
+                return QColor(token.value);
+            }
+        }
+        return QColor();
+    };
+    const auto isYellowGold = [](const QColor& color) {
+        return color.red() > color.blue() && color.green() > color.blue()
+               && qAbs(color.red() - color.green()) <= 32 && color.red() >= 90
+               && color.green() >= 80;
+    };
+    const auto isNeutral = [](const QColor& color) {
+        return qAbs(color.red() - color.green()) <= 8
+               && qAbs(color.green() - color.blue()) <= 8;
+    };
+    using Family = Theme::ThemeFamily;
+    QCOMPARE(Theme::familyName(Family::BusinessClass), QStringLiteral("business-class"));
+    QCOMPARE(Theme::familyFromName(QStringLiteral("business-class")), Family::BusinessClass);
+    QCOMPARE(Theme::familyFromName(QStringLiteral("Business-Class")), Family::BusinessClass);
+    QCOMPARE(Theme::familyFromIndex(4), Family::BusinessClass);
+    QCOMPARE(Theme::familyIndex(Family::BusinessClass), 4);
+    QVERIFY(!Theme::isLightFamily(Family::BusinessClass));
+    QCOMPARE(Theme::familyFromIndex(99), Family::Dark);
+    QCOMPARE(Theme::kFamilyCount, 7);
+
+    const QVector<ThemeToken> dark = Theme::tokens(Family::Dark, Theme::kDefaultLevel);
+    const QVector<ThemeToken> business =
+        Theme::tokens(Family::BusinessClass, Theme::kDefaultLevel);
+    QCOMPARE(business.size(), dark.size());
+    for (int i = 0; i < dark.size(); ++i) {
+        QCOMPARE(business.at(i).key, dark.at(i).key);
+        QCOMPARE(business.at(i).color, dark.at(i).color);
+    }
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-canvas")), QColor(0x1f, 0x21, 0x25));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface")), QColor(0x2e, 0x30, 0x34));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-menu-bar")), QColor(0x2d, 0x2f, 0x33));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-header")), QColor(0x25, 0x27, 0x28));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-recessed")), QColor(0x25, 0x27, 0x2b));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-field")), QColor(0x28, 0x2a, 0x2e));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-panel")), QColor(0x2e, 0x30, 0x34));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-color-footer")), QColor(0x29, 0x2b, 0x2f));
+    QCOMPARE(tokenOf(business, QStringLiteral("selection")), QColor(0x4e, 0x4f, 0x53));
+    QCOMPARE(tokenOf(business, QStringLiteral("layer-selected")), QColor(0x4e, 0x4f, 0x53));
+    QCOMPARE(tokenOf(business, QStringLiteral("content-layer-selected")),
+             QColor(0xf5, 0xf5, 0xf5));
+    QCOMPARE(tokenOf(business, QStringLiteral("surface-options-bar")), QColor(0x2e, 0x30, 0x34));
+    QCOMPARE(tokenOf(business, QStringLiteral("border")), QColor(0xbd, 0xac, 0x50));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-header")), QColor(0xbd, 0xac, 0x50));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-subtle")), QColor(0x7a, 0x72, 0x42));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-column")), QColor(0x3f, 0x42, 0x47));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-tab")), QColor(0x3f, 0x42, 0x47));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-disabled")), QColor(0x4a, 0x4d, 0x52));
+    QCOMPARE(tokenOf(business, QStringLiteral("border-options-bar")), QColor(0xbd, 0xac, 0x50));
+    QCOMPARE(tokenOf(business, QStringLiteral("icon")), QColor(0xf0, 0xf0, 0xf0));
+    QCOMPARE(tokenOf(business, QStringLiteral("accent")), QColor(0xc9, 0xb4, 0x58));
+    for (const char* key : {"border", "border-header", "border-subtle", "border-options-bar"}) {
+        QVERIFY2(isYellowGold(tokenOf(business, QLatin1String(key))), key);
+    }
+    for (const char* key : {"border-column", "border-tab", "border-disabled"}) {
+        QVERIFY2(isNeutral(tokenOf(business, QLatin1String(key))), key);
+        QVERIFY2(!isYellowGold(tokenOf(business, QLatin1String(key))), key);
+    }
+    const QColor businessSurface = tokenOf(business, QStringLiteral("surface"));
+    QVERIFY2(isNeutral(businessSurface), "the business-class chrome is neutral charcoal");
+
+    const QString sheet = Theme::styleSheet(Family::BusinessClass, Theme::kDefaultLevel);
+    const QString menuRule = declaration(sheet, QStringLiteral("QMenuBar { "));
+    QVERIFY(menuRule.contains(QStringLiteral("background: #2d2f33")));
+    QVERIFY(menuRule.contains(QStringLiteral("border-top: 1px solid #bdac50")));
+    const QString statusRule = declaration(sheet, QStringLiteral("QStatusBar { "));
+    QVERIFY(statusRule.contains(QStringLiteral("background: #2e3034")));
+    QVERIFY(statusRule.contains(QStringLiteral("border-top: 1px solid #7a7242")));
+    const QString barRule = declaration(sheet, QStringLiteral("QToolBar#optionsBar { "));
+    QVERIFY(barRule.contains(QStringLiteral("background: #2e3034")));
+    QVERIFY(barRule.contains(QStringLiteral("border-bottom: 1px solid #bdac50")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#panelColumnContainer { "))
+                .contains(QStringLiteral("border-left: 1px solid #3f4247")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#toolsColumn { "))
+                .contains(QStringLiteral("border-right: 1px solid #3f4247")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#workspaceFrameLine { "))
+                .contains(QStringLiteral("background: #bdac50")));
+    QVERIFY(declaration(sheet, QStringLiteral("QTabBar#panelTabBar::tab { "))
+                .contains(QStringLiteral("border: 1px solid #3f4247")));
+    QVERIFY(declaration(sheet, QStringLiteral("QLineEdit:disabled, "))
+                .contains(QStringLiteral("border-color: #4a4d52")));
+
+    for (int level = 0; level < Theme::kLevelCount; ++level) {
+        const QVector<ThemeToken> tokens = Theme::tokens(Family::BusinessClass, level);
+        QVERIFY2(!tokens.isEmpty(), "the business-class family exposes its tokens");
+        const QColor surface = tokenOf(tokens, QStringLiteral("surface"));
+        const QColor canvas = tokenOf(tokens, QStringLiteral("surface-canvas"));
+        const QColor content = tokenOf(tokens, QStringLiteral("content-body"));
+        const QColor barSurface = tokenOf(tokens, QStringLiteral("surface-options-bar"));
+        const QColor barEdge = tokenOf(tokens, QStringLiteral("border-options-bar"));
+        const QColor border = tokenOf(tokens, QStringLiteral("border"));
+        const QColor headerBorder = tokenOf(tokens, QStringLiteral("border-header"));
+        const QColor subtleBorder = tokenOf(tokens, QStringLiteral("border-subtle"));
+        const QColor columnBorder = tokenOf(tokens, QStringLiteral("border-column"));
+        const QColor tabBorder = tokenOf(tokens, QStringLiteral("border-tab"));
+        const QColor disabledBorder = tokenOf(tokens, QStringLiteral("border-disabled"));
+        QVERIFY2(isNeutral(surface), "business-class surfaces stay neutral charcoal");
+        QVERIFY2(content.lightness() > surface.lightness(),
+                 "business-class text and icons are lighter than the surface");
+        QVERIFY2(canvas.lightness() < surface.lightness(),
+                 "the business-class workspace is darker than the panel");
+        QVERIFY2(isYellowGold(border), "the primary border stays yellow/gold");
+        QVERIFY2(isYellowGold(headerBorder), "the header border stays yellow/gold");
+        QVERIFY2(isYellowGold(subtleBorder), "the subtle border stays yellow/gold");
+        QVERIFY2(isYellowGold(barEdge), "the options-bar edge stays yellow/gold");
+        QVERIFY2(isNeutral(columnBorder) && !isYellowGold(columnBorder),
+                 "the column border stays neutral at every level");
+        QVERIFY2(isNeutral(tabBorder) && !isYellowGold(tabBorder),
+                 "the panel-tab border stays neutral at every level");
+        QVERIFY2(isNeutral(disabledBorder) && !isYellowGold(disabledBorder),
+                 "the disabled-control border stays neutral at every level");
+        QVERIFY2(border != surface && headerBorder != surface && subtleBorder != surface
+                     && columnBorder != surface && tabBorder != surface
+                     && disabledBorder != surface && barEdge != surface,
+                 "every business-class border stays distinct from the panel surface");
+        QVERIFY2(barSurface != barEdge, "the business-class options-bar edge stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-field-alternate"))
+                     != tokenOf(tokens, QStringLiteral("surface-field")),
+                 "the business-class alternate row stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("content-disabled-menu"))
+                     != tokenOf(tokens, QStringLiteral("content-disabled")),
+                 "the business-class disabled menu text stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("border-subtle-alt")) != subtleBorder,
+                 "the business-class subtle border shade stays distinct");
+        QVERIFY2(headerBorder != tokenOf(tokens, QStringLiteral("surface-header")),
+                 "the business-class header border stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("scrollbar-thumb-hover"))
+                     != tokenOf(tokens, QStringLiteral("scrollbar-thumb")),
+                 "the business-class scrollbar hover stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-hover")) != surface,
+                 "the business-class hover surface stays distinct");
+        QVERIFY2(tokenOf(tokens, QStringLiteral("surface-pressed")) != surface,
+                 "the business-class pressed surface stays distinct");
+
+        const QString qss = Theme::styleSheet(Family::BusinessClass, level);
+        QVERIFY2(!qss.contains(QStringLiteral("${")), "no placeholder survives substitution");
+        const QString levelMenu = declaration(qss, QStringLiteral("QMenuBar { "));
+        QVERIFY2(levelMenu.contains(QStringLiteral("border-top: 1px solid ") + headerBorder.name()),
+                 "the business-class menu rule uses the level header border");
+        const QString levelStatus = declaration(qss, QStringLiteral("QStatusBar { "));
+        QVERIFY2(levelStatus.contains(QStringLiteral("border-top: 1px solid ") + subtleBorder.name()),
+                 "the business-class status rule uses the level subtle border");
+        const QString levelBar = declaration(qss, QStringLiteral("QToolBar#optionsBar { "));
+        QVERIFY2(levelBar.contains(QStringLiteral("background: ") + barSurface.name()),
+                 "the business-class options bar rule uses the level surface token");
+        QVERIFY2(levelBar.contains(QStringLiteral("border-bottom: 1px solid ") + barEdge.name()),
+                 "the business-class options bar rule uses the level edge token");
+        QVERIFY2(declaration(qss, QStringLiteral("QWidget#panelColumnContainer { "))
+                     .contains(QStringLiteral("border-left: 1px solid ") + columnBorder.name()),
+                 "the business-class panel column uses the level neutral column border");
+        QVERIFY2(declaration(qss, QStringLiteral("QWidget#toolsColumn { "))
+                     .contains(QStringLiteral("border-right: 1px solid ") + columnBorder.name()),
+                 "the business-class tools column uses the level neutral column border");
+        QVERIFY2(declaration(qss, QStringLiteral("QWidget#workspaceFrameLine { "))
+                     .contains(QStringLiteral("background: ") + border.name()),
+                 "the business-class workspace frame uses the level border");
+        QVERIFY2(declaration(qss, QStringLiteral("QTabBar#panelTabBar::tab { "))
+                     .contains(QStringLiteral("border: 1px solid ") + tabBorder.name()),
+                 "the business-class panel tabs use the level neutral tab border");
+        QVERIFY2(declaration(qss, QStringLiteral("QLineEdit:disabled, "))
+                     .contains(QStringLiteral("border-color: ") + disabledBorder.name()),
+                 "the business-class disabled inputs use the level neutral border");
+        for (const ThemeToken& token : tokens) {
+            if (!token.color || isPaintOnlyToken(token.key)) {
+                continue;
+            }
+            QVERIFY2(qss.contains(token.value),
+                     qPrintable(QStringLiteral("%1 (%2) is not used").arg(token.key, token.value)));
+        }
+    }
+
+    QVERIFY(Theme::styleSheet(Family::BusinessClass, 0)
+            != Theme::styleSheet(Family::BusinessClass, 3));
+    QVERIFY(Theme::styleSheet(Family::BusinessClass, 1) != Theme::styleSheet(Family::Dark, 1));
+    QVERIFY2(sheet.contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
+             "business class uses the dark-family light chevron");
+    QVERIFY2(!sheet.contains(
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+             "business class does not use the light-family dark chevron");
+
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface")),
+             QColor(0x4d, 0x4d, 0x4d));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border")),
+             QColor(0x2e, 0x2e, 0x2e));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-subtle")),
+             QColor(0x40, 0x40, 0x40));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-header")),
+             QColor(0x30, 0x30, 0x30));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-column")),
+             QColor(0x40, 0x40, 0x40));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-tab")),
+             QColor(0x2e, 0x2e, 0x2e));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("border-disabled")),
+             QColor(0x2e, 0x2e, 0x2e));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("surface")),
+             QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Light, 1), QStringLiteral("border-options-bar")),
+             QColor(0xb0, 0xb0, 0xb0));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Midnight, 1), QStringLiteral("surface-menu-bar")),
+             QColor(0x17, 0x3a, 0x61));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Midnight, 1), QStringLiteral("border-options-bar")),
+             QColor(0xff, 0x3d, 0x9a));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Sand, 1), QStringLiteral("surface-menu-bar")),
+             QColor(0xce, 0x9b, 0x78));
+    QCOMPARE(tokenOf(Theme::tokens(Family::Sand, 1), QStringLiteral("border-options-bar")),
+             QColor(0xff, 0xa3, 0x48));
+}
+
+void DesignSystemTest::flamingoFamilyTokensAreConsistent()
+{
+    const auto tokenOf = [](const QVector<ThemeToken>& tokens, const QString& key) {
+        for (const ThemeToken& token : tokens) {
+            if (token.key == key) {
+                return QColor(token.value);
+            }
+        }
+        return QColor();
+    };
+    const auto metricOf = [](const QVector<ThemeToken>& tokens, const QString& key) {
+        for (const ThemeToken& token : tokens) {
+            if (token.key == key) {
+                return token.value;
+            }
+        }
+        return QString();
+    };
+    const auto isLavender = [](const QColor& color) {
+        return color.blue() > color.green() && color.red() > color.green()
+               && qAbs(color.blue() - color.red()) <= 48;
+    };
+    using Family = Theme::ThemeFamily;
+    QCOMPARE(Theme::familyName(Family::Flamingo), QStringLiteral("flamingo"));
+    QCOMPARE(Theme::familyFromName(QStringLiteral("flamingo")), Family::Flamingo);
+    QCOMPARE(Theme::familyFromName(QStringLiteral("Flamingo")), Family::Flamingo);
+    QCOMPARE(Theme::familyFromIndex(5), Family::Flamingo);
+    QCOMPARE(Theme::familyIndex(Family::Flamingo), 5);
+    QVERIFY(Theme::isLightFamily(Family::Flamingo));
+    QCOMPARE(Theme::kFamilyCount, 7);
+
+    const QVector<ThemeToken> dark = Theme::tokens(Family::Dark, Theme::kDefaultLevel);
+    const QVector<ThemeToken> flamingo = Theme::tokens(Family::Flamingo, Theme::kDefaultLevel);
+    QCOMPARE(flamingo.size(), dark.size());
+    for (int i = 0; i < dark.size(); ++i) {
+        QCOMPARE(flamingo.at(i).key, dark.at(i).key);
+        QCOMPARE(flamingo.at(i).color, dark.at(i).color);
+    }
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface")), QColor(0xe4, 0xe4, 0xe4));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface-canvas")), QColor(0xd9, 0xd9, 0xd9));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface-header")), QColor(0xdc, 0xd9, 0xe1));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface-panel")), QColor(0xdc, 0xd9, 0xe1));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface-menu-bar")), QColor(0xd9, 0xd2, 0xe1));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("surface-color-footer")), QColor(0xd8, 0xce, 0xdf));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("layer-selected")), QColor(0xd8, 0xce, 0xdf));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("content-layer-selected")),
+             QColor(0x2b, 0x2b, 0x2b));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("selection")), QColor(0x8e, 0x5f, 0xae));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("accent")), QColor(0xd9, 0x6a, 0xa0));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("content-link")), QColor(0x7d, 0x4f, 0x9c));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("border")), QColor(0xc3, 0xb2, 0xd6));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("border-header")), QColor(0xc3, 0xb2, 0xd6));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("border-subtle")), QColor(0xd4, 0xc7, 0xdf));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("border-column")), QColor(0xcb, 0xc0, 0xd8));
+    QCOMPARE(tokenOf(flamingo, QStringLiteral("border-options-bar")), QColor(0xc3, 0xb2, 0xd6));
+    QCOMPARE(metricOf(flamingo, QStringLiteral("border-width-tab")), QStringLiteral("0"));
+    QCOMPARE(metricOf(flamingo, QStringLiteral("border-width-input")), QStringLiteral("0"));
+    QCOMPARE(metricOf(dark, QStringLiteral("border-width-tab")), QStringLiteral("1"));
+    QCOMPARE(metricOf(dark, QStringLiteral("border-width-input")), QStringLiteral("1"));
+
+    const QColor surface = tokenOf(flamingo, QStringLiteral("surface"));
+    const QColor content = tokenOf(flamingo, QStringLiteral("content-body"));
+    const QColor selection = tokenOf(flamingo, QStringLiteral("selection"));
+    const QColor accent = tokenOf(flamingo, QStringLiteral("accent"));
+    QVERIFY2(surface.lightness() > content.lightness(), "flamingo text is darker than its surface");
+    QVERIFY2(selection.blue() > selection.red() && selection.red() > selection.green(),
+             "flamingo selection is purple");
+    QVERIFY2(accent.red() > accent.blue() && accent.blue() > accent.green(),
+             "flamingo accent is pink");
+
+    const QString sheet = Theme::styleSheet(Family::Flamingo, Theme::kDefaultLevel);
+    QVERIFY(declaration(sheet, QStringLiteral("QTabBar::tab { "))
+                .contains(QStringLiteral("border: 0px solid #cbc0d8")));
+    QVERIFY(declaration(sheet, QStringLiteral("QTabBar#panelTabBar::tab { "))
+                .contains(QStringLiteral("border: 0px solid #cbc0d8")));
+    QVERIFY(declaration(sheet, QStringLiteral("QTabBar#acrTabBar::tab { "))
+                .contains(QStringLiteral("border: 0px solid transparent")));
+    const QString inputs = declaration(
+        sheet, QStringLiteral("QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit { "));
+    QVERIFY(inputs.contains(QStringLiteral("border: 0px solid #bcaacf")));
+    QVERIFY(declaration(sheet, QStringLiteral("QToolButton#workspaceSwitcher { "))
+                .contains(QStringLiteral("border: 0px solid #bcaacf")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#layersFilterBar QComboBox, "))
+                .contains(QStringLiteral("border: 0px solid #bcaacf")));
+    QVERIFY(declaration(sheet, QStringLiteral("QLineEdit QToolButton { "))
+                .contains(QStringLiteral("border-left: 0px solid #c3b2d6")));
+    QVERIFY(declaration(sheet, QStringLiteral("QMenuBar { "))
+                .contains(QStringLiteral("border-top: 1px solid #c3b2d6")));
+    QVERIFY(declaration(sheet, QStringLiteral("QStatusBar { "))
+                .contains(QStringLiteral("border-top: 1px solid #d4c7df")));
+    QVERIFY(declaration(sheet, QStringLiteral("QToolBar#optionsBar { "))
+                .contains(QStringLiteral("border-bottom: 1px solid #c3b2d6")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#workspaceFrameLine { "))
+                .contains(QStringLiteral("background: #c3b2d6")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#panelColumnContainer { "))
+                .contains(QStringLiteral("border-left: 1px solid #cbc0d8")));
+    QVERIFY(declaration(sheet, QStringLiteral("QWidget#toolsColumn { "))
+                .contains(QStringLiteral("border-right: 1px solid #cbc0d8")));
+    QVERIFY(declaration(sheet, QStringLiteral("QTabWidget#panelGroupTabs { "))
+                .contains(QStringLiteral("border: 1px solid #c3b2d6")));
+
+    for (int level = 0; level < Theme::kLevelCount; ++level) {
+        const QVector<ThemeToken> tokens = Theme::tokens(Family::Flamingo, level);
+        QVERIFY2(!tokens.isEmpty(), "the flamingo family exposes its tokens");
+        const QColor levelSurface = tokenOf(tokens, QStringLiteral("surface"));
+        const QColor canvas = tokenOf(tokens, QStringLiteral("surface-canvas"));
+        const QColor body = tokenOf(tokens, QStringLiteral("content-body"));
+        QVERIFY2(levelSurface.lightness() > body.lightness(),
+                 "flamingo surfaces stay lighter than text");
+        QVERIFY2(canvas.lightness() <= levelSurface.lightness(),
+                 "the flamingo workspace stays light gray below the chrome");
+        QVERIFY2(metricOf(tokens, QStringLiteral("border-width-tab")) == QStringLiteral("0"),
+                 "flamingo tabs stay borderless at every level");
+        QVERIFY2(metricOf(tokens, QStringLiteral("border-width-input")) == QStringLiteral("0"),
+                 "flamingo fields stay borderless at every level");
+        for (const char* key : {"border", "border-header", "border-subtle", "border-column",
+                                "border-options-bar"}) {
+            const QColor border = tokenOf(tokens, QLatin1String(key));
+            QVERIFY2(isLavender(border), key);
+            QVERIFY2(border != levelSurface, key);
+        }
+        QVERIFY(tokenOf(tokens, QStringLiteral("surface-field-alternate"))
+                != tokenOf(tokens, QStringLiteral("surface-field")));
+        QVERIFY(tokenOf(tokens, QStringLiteral("content-disabled-menu"))
+                != tokenOf(tokens, QStringLiteral("content-disabled")));
+        QVERIFY(tokenOf(tokens, QStringLiteral("border-subtle-alt"))
+                != tokenOf(tokens, QStringLiteral("border-subtle")));
+        QVERIFY(tokenOf(tokens, QStringLiteral("scrollbar-thumb-hover"))
+                != tokenOf(tokens, QStringLiteral("scrollbar-thumb")));
+
+        const QString qss = Theme::styleSheet(Family::Flamingo, level);
+        QVERIFY2(!qss.contains(QStringLiteral("${")), "no placeholder survives substitution");
+        QVERIFY(declaration(qss, QStringLiteral("QTabBar#panelTabBar::tab { "))
+                    .contains(QStringLiteral("border: 0px solid ")));
+        QVERIFY(declaration(qss, QStringLiteral(
+            "QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit { "))
+                    .contains(QStringLiteral("border: 0px solid ")));
+        QVERIFY(declaration(qss, QStringLiteral("QMenuBar { "))
+                    .contains(QStringLiteral("border-top: 1px solid ")
+                              + tokenOf(tokens, QStringLiteral("border-header")).name()));
+        QVERIFY(declaration(qss, QStringLiteral("QStatusBar { "))
+                    .contains(QStringLiteral("border-top: 1px solid ")
+                              + tokenOf(tokens, QStringLiteral("border-subtle")).name()));
+        QVERIFY(declaration(qss, QStringLiteral("QToolBar#optionsBar { "))
+                    .contains(QStringLiteral("border-bottom: 1px solid ")
+                              + tokenOf(tokens, QStringLiteral("border-options-bar")).name()));
+        QVERIFY(declaration(qss, QStringLiteral("QWidget#panelColumnContainer { "))
+                    .contains(QStringLiteral("border-left: 1px solid ")
+                              + tokenOf(tokens, QStringLiteral("border-column")).name()));
+        for (const ThemeToken& token : tokens) {
+            if (!token.color || isPaintOnlyToken(token.key)) {
+                continue;
+            }
+            QVERIFY2(qss.contains(token.value),
+                     qPrintable(QStringLiteral("%1 (%2) is not used").arg(token.key, token.value)));
+        }
+    }
+
+    QVERIFY(Theme::styleSheet(Family::Flamingo, 0) != Theme::styleSheet(Family::Flamingo, 3));
+    QVERIFY(Theme::styleSheet(Family::Flamingo, 1) != Theme::styleSheet(Family::Light, 1));
+    QVERIFY2(sheet.contains(
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+             "flamingo uses the light-family dark chevron");
+    QVERIFY2(!sheet.contains(
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
+             "flamingo does not use the dark-family light chevron");
 }
 
 void DesignSystemTest::contrastShadeFollowsFamily()

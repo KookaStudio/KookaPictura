@@ -97,10 +97,13 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     pickerRow->addWidget(ramp_);
     layout->addLayout(pickerRow, 1);
 
-    auto* fieldsRow = new QHBoxLayout();
+    auto* fieldsFooter = new QWidget(this);
+    fieldsFooter->setObjectName(QStringLiteral("colorPanelFields"));
+    auto* fieldsRow = new QHBoxLayout(fieldsFooter);
+    fieldsRow->setContentsMargins(0, 0, 0, 0);
     fieldsRow->setSpacing(4);
-    auto* hashLabel = new QLabel(QStringLiteral("#"), this);
-    hex_ = new QLineEdit(this);
+    auto* hashLabel = new QLabel(QStringLiteral("#"), fieldsFooter);
+    hex_ = new QLineEdit(fieldsFooter);
     hex_->setObjectName(QStringLiteral("colorPanelHex"));
     hex_->setMaxLength(8);
     hex_->setValidator(new QRegularExpressionValidator(
@@ -114,8 +117,8 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     fieldsRow->addWidget(hex_, 3);
 
     const auto addChannel = [&](const QString& label, const QString& name, QSpinBox** out) {
-        auto* channelLabel = new QLabel(label, this);
-        auto* box = new QSpinBox(this);
+        auto* channelLabel = new QLabel(label, fieldsFooter);
+        auto* box = new QSpinBox(fieldsFooter);
         box->setObjectName(name);
         box->setRange(0, 255);
         box->setButtonSymbols(QAbstractSpinBox::NoButtons);
@@ -130,7 +133,7 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     addChannel(tr("R"), QStringLiteral("colorPanelRed"), &red_);
     addChannel(tr("G"), QStringLiteral("colorPanelGreen"), &green_);
     addChannel(tr("B"), QStringLiteral("colorPanelBlue"), &blue_);
-    layout->addLayout(fieldsRow);
+    layout->addWidget(fieldsFooter);
     compactHeight_ = fieldsRow->sizeHint().height() + layout->spacing();
 
     const auto pick = [this](int h, int s, int v) {

@@ -19,8 +19,13 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const QColor rowSurface = Theme::contrastShade(option.palette.color(QPalette::Window), 1);
     const bool quickMask=parent()->property("quickMaskActivePath").toString()==index.data(PathRole).toString()
         && !index.data(PathRole).toString().isEmpty();
+    const bool classic = Theme::isClassicFamily(Theme::currentFamily());
     const QColor selectionSurface = quickMask?Theme::tokenColor(QStringLiteral("quick-mask-active"))
-        : Theme::contrastShade(option.palette.color(QPalette::Window), 3);
+        : classic ? Theme::contrastShade(option.palette.color(QPalette::Window), 3)
+                  : Theme::tokenColor(QStringLiteral("layer-selected"));
+    const QColor selectedText = quickMask || classic
+        ? option.palette.color(QPalette::HighlightedText)
+        : Theme::tokenColor(QStringLiteral("content-layer-selected"));
     const QColor gutterSurface = selected
         ? selectionSurface
         : Theme::contrastShade(option.palette.color(QPalette::Window), 2);
@@ -81,7 +86,7 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         QString nameText;
         const QRect nr = nameRect(rect, index, option.font, &nameText);
         painter->setFont(nameFont(option.font, index));
-        painter->setPen(selected ? palette.color(QPalette::HighlightedText)
+        painter->setPen(selected ? selectedText
                                  : palette.color(QPalette::Text));
         painter->drawText(nr, Qt::AlignVCenter | Qt::AlignLeft, nameText);
         painter->restore();
@@ -317,7 +322,7 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     }
     if (index.data(HasBlendIfRole).toBool()) {
         const QRect badge = blendIfRect(rect, index);
-        const QColor color = selected ? palette.color(QPalette::HighlightedText)
+        const QColor color = selected ? selectedText
                                       : palette.color(QPalette::Text);
         painter->drawPixmap(badge, pictura::icon(QStringLiteral("layers.blend-if"), color)
                                        .pixmap(badge.size()));
@@ -328,7 +333,7 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     QString nameText;
     const QRect name = nameRect(rect, index, option.font, &nameText);
     painter->setFont(nameFont(option.font, index));
-    painter->setPen(selected ? palette.color(QPalette::HighlightedText)
+    painter->setPen(selected ? selectedText
                              : palette.color(QPalette::Text));
     painter->drawText(name, Qt::AlignVCenter | Qt::AlignLeft, nameText);
 

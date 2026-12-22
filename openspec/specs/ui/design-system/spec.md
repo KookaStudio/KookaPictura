@@ -432,3 +432,393 @@ between that glyph and the popup's left edge at 100 percent scale.
 #### Scenario: Icon inset [ds_menu_icon_padding]
 - **WHEN** a menu item carries an icon or check mark
 - **THEN** the glyph's left edge sits at least 8 CSS pixels from the popup's left edge at 100 percent scale
+
+### Requirement: Midnight theme family
+
+The theme SHALL provide a Midnight family in addition to the dark and light
+families. Midnight SHALL use the same token keys and four brightness levels as
+the other families, with deep-blue dark surfaces, light text and icons, and
+derived shades that stay distinct from their base tokens. Its default-level
+palette SHALL use the reference palette: workspace `#0f2033`, panel surface
+`#173a61`, header/recessed `#142f4c`, list field `#173355`, and selection
+`#245892`. The dark and light default-level values SHALL remain unchanged.
+Edit > Preferences > General > Theme SHALL list Dark, Light, and Midnight;
+choosing Midnight SHALL apply it immediately, persist it across restarts, and
+invalidate the icon caches so icons and custom-painted widgets follow. The
+developer design-system browser SHALL offer Midnight as a family, and
+`--dump-theme` SHALL include the Midnight family with every level. Midnight
+SHALL derive its brightness levels in the same direction as the dark family
+and SHALL use the dark-family select chevron.
+
+#### Scenario: Dark and Light keep their chrome [ds_classic_chrome]
+
+- **WHEN** the Dark or Light stylesheet is resolved at any brightness level
+- **THEN** the menu bar and status bar have no top rule, the Color panel footer
+  uses the panel surface with fields on the input surface, and a selected layer
+  row derives from the list's own palette
+
+#### Scenario: Midnight palette roles are consistent [ds_midnight_palette]
+
+- **WHEN** the Midnight family is resolved at any brightness level
+- **THEN** it exposes every role key the dark and light families expose, its
+  surfaces are blue-tinted and darker than its light text and icons, its
+  default-level workspace, panel, header, field, and selection match the
+  reference palette, its derived shades differ from their base tokens, and the
+  dark and light default-level values are unchanged
+
+#### Scenario: Theme selector applies and persists Midnight [ds_midnight_selector]
+
+- **WHEN** Edit > Preferences > General is opened and Midnight is chosen in the
+  Theme selector, then the application restarts
+- **THEN** the selector lists Dark, Light, and Midnight, choosing Midnight
+  applies its stylesheet immediately, `themeFamily` persists as `2`, and the
+  restarted window restores Midnight with icons and custom-painted widgets
+  using its colours
+
+#### Scenario: Midnight supports the brightness levels [ds_midnight_levels]
+
+- **WHEN** the brightness level changes while Midnight is active
+- **THEN** Midnight remains the active family, its four levels are distinct,
+  and its stylesheet still selects the dark-family chevron asset
+
+#### Scenario: Theme dump includes Midnight [ds_midnight_dump]
+
+- **WHEN** the application is run with `--headless --dump-theme`
+- **THEN** the JSON `families` array contains `dark`, `light`, and `midnight`,
+  each with all brightness levels and the same token keys
+
+#### Scenario: Design-system browser previews Midnight [ds_midnight_browser]
+
+- **WHEN** the design-system browser is opened and Midnight is selected in its
+  Family control
+- **THEN** the application switches to Midnight and the Foundations pages paint
+  the Midnight token colours, and closing the browser restores the previous
+  family
+
+### Requirement: Midnight options bar accent
+
+The Midnight theme SHALL paint the top tool-options banner (`QToolBar#optionsBar`)
+with a dark-blue surface darker than the Midnight panel surface and a hot-pink
+bottom edge, using the `surface-options-bar` and `border-options-bar` tokens.
+The options bar SHALL take those two colours from the stylesheet tokens rather
+than literals, and its brightness levels SHALL shift both tokens with the rest
+of the palette while keeping the hot-pink edge distinct. Dark and Light SHALL
+keep their existing options-bar surface and border colours unchanged.
+
+#### Scenario: Midnight options bar surface and edge [ds_midnight_options_bar]
+
+- **WHEN** the Midnight family is applied at its default brightness level
+- **THEN** `surface-options-bar` is a dark blue darker than the Midnight
+  `surface` token, `border-options-bar` is hot pink, the
+  `QToolBar#optionsBar` rule uses both tokens with a 1 px bottom border, and the
+  Dark and Light options-bar tokens match their existing surface and border
+  values
+
+#### Scenario: Options bar follows Midnight brightness levels [ds_midnight_options_bar_levels]
+
+- **WHEN** the brightness level changes while Midnight is active
+- **THEN** `surface-options-bar` and `border-options-bar` shift with the level,
+  remain distinct from each other and from the panel surface, and the regenerated
+  stylesheet substitutes the new values in the `QToolBar#optionsBar` rule
+
+### Requirement: Sand theme family
+
+The theme SHALL provide a Sand family in addition to the dark, light, and
+midnight families. Sand SHALL use the same token keys and four brightness levels
+as the other families, with warm light sand surfaces and dark-brown text and
+icons. Its default-level palette SHALL use the reference palette: chrome/panel
+surface `#f1e3d3`, menu bar `#ce9b78`, header/recessed `#e2cfb7`, workspace
+`#decfbb`, layers/list field `#d6c2a7`, middle panel `#decdb5` through
+`surface-panel`, color-panel footer `#d4bb9f` through `surface-color-footer`,
+options bar `#f1e3d3`, selected layer row `#e1c7ae` through `layer-selected`
+with dark `#3a2e22` selected-row text, and selection `#b96a2b`. The Sand options
+bar SHALL match the chrome surface and have an orange bottom edge (`#ffa348`)
+through the `border-options-bar` token, while the other families' options-bar
+values remain unchanged. Sand SHALL derive its brightness levels in the light
+direction and SHALL use the light-family dark select chevron. Edit >
+Preferences > General > Theme SHALL list Dark, Light, Midnight, and Sand;
+choosing Sand SHALL apply it immediately, persist `themeFamily = 3`, restore
+across restarts, show the moon theme-toggle icon, and invalidate icon caches so
+icons and custom-painted widgets follow. The developer design-system browser
+SHALL offer Sand as a family, and `--dump-theme` SHALL include the Sand family
+with every level.
+
+#### Scenario: Sand palette roles are consistent [ds_sand_palette]
+
+- **WHEN** the Sand family is resolved at any brightness level
+- **THEN** it exposes every role key the other families expose, its surfaces are
+  warm and lighter than its dark text and icons, its default-level chrome,
+  menu bar, header, workspace, list field, middle panel, color-panel footer,
+  selected layer row, options bar, and selection match the reference palette,
+  its derived shades differ from their base tokens, and the other families'
+  default-level values are unchanged
+
+#### Scenario: Sand options bar has the orange edge [ds_sand_options_bar]
+
+- **WHEN** Sand is applied at any brightness level
+- **THEN** the `QToolBar#optionsBar` rule uses `surface-options-bar` for the
+  background and `border-options-bar` for the 1 px bottom edge, and the Sand
+  edge token is orange at every level while remaining distinct from the surface
+
+#### Scenario: Theme selector applies and persists Sand [ds_sand_selector]
+
+- **WHEN** Edit > Preferences > General is opened and Sand is chosen in the
+  Theme selector, then the application restarts
+- **THEN** the selector lists Dark, Light, Midnight, and Sand, choosing Sand
+  applies its stylesheet immediately, `themeFamily` persists as `3`, and the
+  restarted window restores Sand with the moon theme icon and its icon colours
+
+#### Scenario: Sand supports the brightness levels [ds_sand_levels]
+
+- **WHEN** the brightness level changes while Sand is active
+- **THEN** Sand remains the active family, its four levels are distinct, and
+  its stylesheet selects the light-family dark chevron asset
+
+#### Scenario: Theme dump includes Sand [ds_sand_dump]
+
+- **WHEN** the application is run with `--headless --dump-theme`
+- **THEN** the JSON `families` array contains `dark`, `light`, `midnight`, and
+  `sand`, each with all brightness levels and the same token keys
+
+#### Scenario: Design-system browser previews Sand [ds_sand_browser]
+
+- **WHEN** the design-system browser is opened and Sand is selected in its
+  Family control
+- **THEN** the application switches to Sand and the Foundations pages paint the
+  Sand token colours, and closing the browser restores the previous family
+
+### Requirement: Business Class theme family
+
+The theme SHALL provide a Business Class family in addition to the dark, light,
+midnight, and sand families. Business Class SHALL use the same token keys and
+four brightness levels as the other families, with dark charcoal surfaces,
+light text and icons, and yellow/gold borders separating the main UI sections.
+Its default-level palette SHALL use the reference palette: workspace `#1f2125`,
+chrome/panel surface `#2e3034`, menu bar `#2d2f33`, header/recessed
+`#252728`, layers/list field `#282a2e`, middle panel `#2e3034`, color-panel
+footer `#292b2f`, selection `#4e4f53`, selected layer row `#4e4f53` with light
+selected-row text `#f5f5f5`, options bar `#2e3034`, primary border `#bdac50`,
+header border `#bdac50`, subtle border `#7a7242`, options-bar bottom edge
+`#bdac50`, neutral column border `#3f4247`, neutral panel-tab border
+`#3f4247`, and neutral disabled-control border `#4a4d52`. The menu bar and
+status bar SHALL carry top rules using the `border-header` and `border-subtle`
+tokens, the options bar and workspace frame line SHALL use the yellow border
+tokens, and the panel column, tools column, panel tabs, and disabled controls
+SHALL use the neutral `border-column`, `border-tab`, and `border-disabled`
+tokens rather than yellow. Business Class SHALL derive its brightness levels
+in the dark direction, keep its yellow border tokens yellow and its neutral
+border tokens neutral at every level, and use the dark-family light select
+chevron. Edit > Preferences > General > Theme SHALL list Dark, Light, Midnight,
+Sand, and Business Class; choosing Business Class SHALL apply it immediately,
+persist `themeFamily = 4`, restore across restarts, show the sun theme-toggle
+icon, and invalidate icon caches so icons and custom-painted widgets follow.
+The developer design-system browser SHALL offer Business Class as a family,
+and `--dump-theme` SHALL include the Business Class family with every level.
+The dark, light, midnight, and sand default-level values SHALL remain
+unchanged.
+
+#### Scenario: Business Class palette roles are consistent [ds_business_class_palette]
+
+- **WHEN** the Business Class family is resolved at any brightness level
+- **THEN** it exposes every role key the other families expose, its surfaces
+  are neutral dark charcoal, its text and icons are lighter than its surfaces,
+  its default-level workspace, chrome, menu bar, header, field, middle panel,
+  color-panel footer, selection, selected layer row, and options bar match the
+  reference palette, its `border`, `border-header`, `border-subtle`, and
+  `border-options-bar` tokens are yellow/gold, its `border-column`,
+  `border-tab`, and `border-disabled` tokens are neutral rather than yellow,
+  its derived shades differ from their base tokens, and the other families'
+  default-level values and new-token fallbacks are unchanged
+
+#### Scenario: Business Class borders separate UI sections [ds_business_class_borders]
+
+- **WHEN** the Business Class stylesheet is resolved at any brightness level
+- **THEN** `QMenuBar` has a top rule using `border-header`, `QStatusBar` has a
+  top rule using `border-subtle`, `QToolBar#optionsBar` uses
+  `surface-options-bar` and a 1 px `border-options-bar` bottom edge, the
+  workspace frame line uses the yellow `border` token, the panel column and
+  tools column use the neutral `border-column` token, panel tabs use the
+  neutral `border-tab` token, and disabled input rules use the neutral
+  `border-disabled` token, with the yellow tokens staying yellow/gold and the
+  neutral tokens staying neutral and distinct from their surfaces at that
+  level
+
+#### Scenario: Theme selector applies and persists Business Class [ds_business_class_selector]
+
+- **WHEN** Edit > Preferences > General is opened and Business Class is chosen
+  in the Theme selector, then the application restarts
+- **THEN** the selector lists Dark, Light, Midnight, Sand, and Business Class,
+  choosing Business Class applies its stylesheet immediately, `themeFamily`
+  persists as `4`, and the restarted window restores Business Class with the
+  sun theme icon and its icon colours
+
+#### Scenario: Business Class supports the brightness levels [ds_business_class_levels]
+
+- **WHEN** the brightness level changes while Business Class is active
+- **THEN** Business Class remains the active family, its four levels are
+  distinct, its yellow border tokens stay yellow/gold, its neutral border
+  tokens stay neutral, and its stylesheet selects the dark-family light
+  chevron asset
+
+#### Scenario: Theme dump includes Business Class [ds_business_class_dump]
+
+- **WHEN** the application is run with `--headless --dump-theme`
+- **THEN** the JSON `families` array contains `dark`, `light`, `midnight`,
+  `sand`, and `business-class`, each with all brightness levels and the same
+  token keys
+
+#### Scenario: Design-system browser previews Business Class [ds_business_class_browser]
+
+- **WHEN** the design-system browser is opened and Business Class is selected
+  in its Family control
+- **THEN** the application switches to Business Class and the Foundations
+  pages paint the Business Class token colours, and closing the browser
+  restores the previous family
+
+### Requirement: Flamingo theme family
+
+The theme SHALL provide a Flamingo family in addition to the dark, light,
+midnight, sand, and business-class families. Flamingo SHALL use the same token
+keys and four brightness levels as the other families, with light-gray surfaces
+and dark charcoal text and icons. Its default-level palette SHALL use the
+reference palette: chrome/panel surface `#e4e4e4`, workspace `#d9d9d9`,
+header/recessed `#d9d2e1`, panel surface `#dcd9e1`, menu bar `#d9d2e1`,
+color-panel footer `#d8cedf`, selected layer row `#d8cedf` with dark `#2b2b2b`
+selected-row text, purple selection `#8e5fae`, pink accent `#d96aa0`, link
+`#7d4f9c`, and lavender section borders (`border` `#c3b2d6`, `border-header`
+`#c3b2d6`, `border-subtle` `#d4c7df`, `border-column` `#cbc0d8`,
+`border-options-bar` `#c3b2d6`). Flamingo SHALL derive its brightness levels in
+the light direction and SHALL use the light-family dark select chevron.
+Edit > Preferences > General > Theme SHALL list Dark, Light, Midnight, Sand,
+Business Class, and Flamingo; choosing Flamingo SHALL apply it immediately,
+persist `themeFamily = 5`, restore across restarts, show the moon theme-toggle
+icon, and invalidate icon caches so icons and custom-painted widgets follow.
+The developer design-system browser SHALL offer Flamingo as a family, and
+`--dump-theme` SHALL include the Flamingo family with every level. The other
+families' default-level values and border widths SHALL remain unchanged.
+
+#### Scenario: Flamingo palette roles are consistent [ds_flamingo_palette]
+
+- **WHEN** the Flamingo family is resolved at any brightness level
+- **THEN** it exposes every role key the other families expose, its surfaces
+  are light gray with dark text and icons, its default-level chrome, workspace,
+  header, panel, menu bar, color-panel footer, selected layer row, selection,
+  accent, link, and lavender border tokens match the reference palette, its
+  derived shades differ from their base tokens, and the other families'
+  default-level values and border widths are unchanged
+
+#### Scenario: Flamingo keeps tabs and fields borderless and sections lavender [ds_flamingo_borders]
+
+- **WHEN** the Flamingo stylesheet is resolved at any brightness level
+- **THEN** `QTabBar::tab`, `QTabBar#acrTabBar::tab`, and
+  `QTabBar#panelTabBar::tab` have zero-width borders, the shared input rule,
+  workspace switcher, layers filter fields, and numeric-field arrow separator
+  have zero-width borders, and the menu bar top rule, status bar top rule,
+  options bar bottom edge, workspace frame line, panel column and tools column
+  borders, and panel-group frame use the lavender border tokens, with the
+  lavender tokens distinct from their surfaces at that level
+
+#### Scenario: Theme selector applies and persists Flamingo [ds_flamingo_selector]
+
+- **WHEN** Edit > Preferences > General is opened and Flamingo is chosen in the
+  Theme selector, then the application restarts
+- **THEN** the selector lists Dark, Light, Midnight, Sand, Business Class, and
+  Flamingo, choosing Flamingo applies its stylesheet immediately, `themeFamily`
+  persists as `5`, and the restarted window restores Flamingo with the moon
+  theme icon and its icon colours
+
+#### Scenario: Flamingo supports the brightness levels [ds_flamingo_levels]
+
+- **WHEN** the brightness level changes while Flamingo is active
+- **THEN** Flamingo remains the active family, its four levels are distinct,
+  its tabs and fields stay borderless, its section borders stay lavender, and
+  its stylesheet selects the light-family dark chevron asset
+
+#### Scenario: Theme dump includes Flamingo [ds_flamingo_dump]
+
+- **WHEN** the application is run with `--headless --dump-theme`
+- **THEN** the JSON `families` array contains `dark`, `light`, `midnight`,
+  `sand`, `business-class`, and `flamingo`, each with all brightness levels and
+  the same token keys
+
+#### Scenario: Design-system browser previews Flamingo [ds_flamingo_browser]
+
+- **WHEN** the design-system browser is opened and Flamingo is selected in its
+  Family control
+- **THEN** the application switches to Flamingo and the Foundations pages paint
+  the Flamingo token colours, and closing the browser restores the previous
+  family
+
+### Requirement: Corrosion theme family
+
+The theme SHALL provide a Corrosion family in addition to the dark, light,
+midnight, sand, business-class, and flamingo families. Corrosion SHALL use the
+same token keys and four brightness levels as the other families, with dark
+earthy brown surfaces, light warm text and icons, and muted rust/copper
+accents. Its default-level palette SHALL use the reference palette: workspace
+`#423834`, chrome/panel surface `#7d7060`, menu bar `#453934`, header
+`#65584e`, recessed `#62564b`, layers/list field `#746759`, middle panel
+`#7b7260`, color-panel footer `#6e6255`, selected layer row `#95887b` with
+light selected-row text `#f7f2ea`, selection `#8a5a3c`, accent `#c47b4a`,
+content link `#d6a878`, options bar `#7d705e` with dark-brown bottom edge
+`#625649`, primary border `#5a4e44`, header border `#5b4f45`, subtle border
+`#6a5d51`, column border `#65584e`, and tab border `#5c5046`. Corrosion SHALL
+derive its brightness levels in the dark direction, keep its palette earthy
+and toned down at every level, and use the dark-family light select chevron.
+Edit > Preferences > General > Theme SHALL list Dark, Light, Midnight, Sand,
+Business Class, Flamingo, and Corrosion; choosing Corrosion SHALL apply it
+immediately, persist `themeFamily = 6`, restore across restarts, show the sun
+theme-toggle icon, and invalidate icon caches so icons and custom-painted
+widgets follow. The developer design-system browser SHALL offer Corrosion as a
+family, and `--dump-theme` SHALL include the Corrosion family with every level.
+The other families' default-level values and border widths SHALL remain
+unchanged.
+
+#### Scenario: Corrosion palette roles are consistent [ds_corrosion_palette]
+
+- **WHEN** the Corrosion family is resolved at any brightness level
+- **THEN** it exposes every role key the other families expose, its surfaces
+  are warm earthy brown and darker than its light text and icons, its
+  default-level workspace, chrome, menu bar, header, recessed strip, field,
+  middle panel, color-panel footer, selected layer row, selection, accent,
+  link, and borders match the reference palette, its derived shades differ
+  from their base tokens, and the other families' default-level values and
+  border widths are unchanged
+
+#### Scenario: Corrosion options bar has the earthy edge [ds_corrosion_options_bar]
+
+- **WHEN** Corrosion is applied at any brightness level
+- **THEN** the `QToolBar#optionsBar` rule uses `surface-options-bar` for the
+  background and `border-options-bar` for the 1 px bottom edge, and the edge
+  token is dark brown and distinct from the taupe surface at every level
+
+#### Scenario: Theme selector applies and persists Corrosion [ds_corrosion_selector]
+
+- **WHEN** Edit > Preferences > General is opened and Corrosion is chosen in
+  the Theme selector, then the application restarts
+- **THEN** the selector lists Dark, Light, Midnight, Sand, Business Class,
+  Flamingo, and Corrosion, choosing Corrosion applies its stylesheet
+  immediately, `themeFamily` persists as `6`, and the restarted window restores
+  Corrosion with the sun theme icon and its icon colours
+
+#### Scenario: Corrosion supports the brightness levels [ds_corrosion_levels]
+
+- **WHEN** the brightness level changes while Corrosion is active
+- **THEN** Corrosion remains the active family, its four levels are distinct,
+  its earthy palette and borders stay toned down, and its stylesheet selects
+  the dark-family light chevron asset
+
+#### Scenario: Theme dump includes Corrosion [ds_corrosion_dump]
+
+- **WHEN** the application is run with `--headless --dump-theme`
+- **THEN** the JSON `families` array contains `dark`, `light`, `midnight`,
+  `sand`, `business-class`, `flamingo`, and `corrosion`, each with all
+  brightness levels and the same token keys
+
+#### Scenario: Design-system browser previews Corrosion [ds_corrosion_browser]
+
+- **WHEN** the design-system browser is opened and Corrosion is selected in
+  its Family control
+- **THEN** the application switches to Corrosion and the Foundations pages
+  paint the Corrosion token colours, and closing the browser restores the
+  previous family

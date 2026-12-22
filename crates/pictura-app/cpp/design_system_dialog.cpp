@@ -25,7 +25,7 @@ constexpr int kStoryIndexRole = Qt::UserRole + 1;
 
 Theme::ThemeFamily familyOf(int family)
 {
-    return family == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark;
+    return Theme::familyFromIndex(family);
 }
 
 QString tokenValueFor(int family, int level, const QString& key)
@@ -57,7 +57,7 @@ DesignSystemDialog::DesignSystemDialog(QWidget* parent)
     resize(1040, 720);
 
     restoreLevel_ = Theme::currentLevel();
-    restoreFamily_ = Theme::currentFamily() == Theme::ThemeFamily::Light ? 1 : 0;
+    restoreFamily_ = Theme::familyIndex(Theme::currentFamily());
     stories_ = designSystemStories();
     buildChrome();
     populateStories();
@@ -129,8 +129,14 @@ void DesignSystemDialog::buildChrome()
     auto* rightLayout = new QVBoxLayout(right);
     rightLayout->addWidget(boldLabel(tr("Family"), this));
     family_ = new QComboBox(this);
+    family_->setObjectName(QStringLiteral("designSystemFamily"));
     family_->addItem(tr("Dark"), 0);
     family_->addItem(tr("Light"), 1);
+    family_->addItem(tr("Midnight"), 2);
+    family_->addItem(tr("Sand"), 3);
+    family_->addItem(tr("Business Class"), 4);
+    family_->addItem(tr("Flamingo"), 5);
+    family_->addItem(tr("Corrosion"), 6);
     family_->setCurrentIndex(restoreFamily_);
     rightLayout->addWidget(family_);
     rightLayout->addWidget(boldLabel(tr("Brightness"), this));
@@ -298,7 +304,7 @@ void DesignSystemDialog::showEvent(QShowEvent* event)
 {
     QDialog::showEvent(event);
     restoreLevel_ = Theme::currentLevel();
-    restoreFamily_ = Theme::currentFamily() == Theme::ThemeFamily::Light ? 1 : 0;
+    restoreFamily_ = Theme::familyIndex(Theme::currentFamily());
     {
         const QSignalBlocker blockBrightness(brightness_);
         const QSignalBlocker blockFamily(family_);

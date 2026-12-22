@@ -1,6 +1,7 @@
 #include "theme.h"
 
 #include "fonts.h"
+#include "theme_ramps.h"
 
 #include "visual_assets.h"
 
@@ -89,152 +90,11 @@ int g_uiScalePercent = Theme::kDefaultUiScalePercent;
 // theme's style is still in place; a replaced style also clears the pointer.
 QPointer<QStyle> g_appliedStyle;
 
-struct Ramp {
-    // Text and accent colours are constant across brightness levels.
-    QColor content;
-    QColor contentBody;
-    QColor contentControl;
-    // The tint for bundled SVG glyphs, independent of the shared text colour.
-    QColor icon;
-    QColor selection;
-    QColor contentOnSelection;
-    QColor surfaceTooltip;
-    QColor contentTooltip;
-    QColor contentLink;
-    QColor contentDisabled;
-    // The drop/insertion accent (CS6's #2a7fff), constant across levels.
-    QColor accent;
-    // Inline warning and info text (a `notice` widget): dark text on yellow,
-    // constant across levels so it stands out on every theme.
-    QColor surfaceNotice;
-    QColor contentNotice;
-    // Surfaces. Level 1 holds the explicit CS6 dark swatches; the other levels
-    // derive from them by shifting every surface with `shade(level - 1)`.
-    QColor surfaceRecessed;
-    QColor surface;
-    QColor surfaceTabActive;
-    QColor surfaceCanvas;
-    QColor surfaceHeader;
-    QColor borderSubtle;
-    QColor surfaceField;
-    QColor border;
-    QColor surfaceInput;
-    QColor borderInput;
-    QColor surfaceControl;
-    QColor borderControl;
-    QColor surfaceControlPressed;
-    QColor surfaceControlActive;
-    QColor borderControlHover;
-    QColor surfaceHover;
-    QColor surfaceControlHover;
-    // Custom-painted graph surfaces (curve editor, spectrum, histogram,
-    // navigator) so their greys track the ramp instead of being literals.
-    QColor graphFill;
-    QColor graphAxis;
-};
-
-// The default-brightness (level 1) palette. Other levels are derived from it.
-const Ramp kLevel1Ramp = {
-    QColor(224, 224, 224),    // content
-    QColor(224, 224, 224),    // contentBody
-    QColor(224, 224, 224),    // contentControl
-    QColor(255, 255, 255),    // icon
-    QColor(61, 111, 153),     // selection
-    QColor(255, 255, 255),    // contentOnSelection
-    QColor(58, 58, 58),       // surfaceTooltip
-    QColor(232, 232, 232),    // contentTooltip
-    QColor(111, 168, 220),    // contentLink
-    QColor(104, 104, 104),    // contentDisabled
-    QColor(0x2a, 0x7f, 0xff), // accent
-    QColor(0xf2, 0xd0, 0x4b), // surfaceNotice
-    QColor(0x1e, 0x1e, 0x1e), // contentNotice
-    QColor(0x36, 0x36, 0x36), // surfaceRecessed
-    QColor(0x4d, 0x4d, 0x4d), // surface
-    QColor(0x4d, 0x4d, 0x4d), // surfaceTabActive
-    QColor(0x1f, 0x1f, 0x1f), // surfaceCanvas
-    QColor(0x36, 0x36, 0x36), // surfaceHeader
-    QColor(0x40, 0x40, 0x40), // borderSubtle
-    QColor(0x40, 0x40, 0x40), // surfaceField
-    QColor(0x2e, 0x2e, 0x2e), // border
-    QColor(0x3b, 0x3b, 0x3b), // surfaceInput
-    QColor(0x59, 0x59, 0x59), // borderInput
-    QColor(0x3b, 0x3b, 0x3b), // surfaceControl
-    QColor(0x59, 0x59, 0x59), // borderControl
-    QColor(0x30, 0x30, 0x30), // surfaceControlPressed
-    QColor(0x2e, 0x2e, 0x2e), // surfaceControlActive
-    QColor(0x59, 0x59, 0x59), // borderControlHover
-    QColor(),                 // surfaceHover (filled in rampFor)
-    QColor(),                 // surfaceControlHover (filled in rampFor)
-    QColor(0x55, 0x55, 0x55), // graphFill
-    QColor(0x80, 0x80, 0x80), // graphAxis
-};
-
-// The light family's default-brightness (level 1) palette: the dark ramp's role
-// keys with light surfaces and dark text/icons. Derived levels and shades use
-// the per-family direction in `rampFor`/`tokens`.
-const Ramp kLight1Ramp = {
-    QColor(43, 43, 43),       // content
-    QColor(43, 43, 43),       // contentBody
-    QColor(43, 43, 43),       // contentControl
-    QColor(0x2b, 0x2b, 0x2b), // icon
-    QColor(61, 111, 153),     // selection
-    QColor(255, 255, 255),    // contentOnSelection
-    QColor(0xf0, 0xf0, 0xf0), // surfaceTooltip
-    QColor(43, 43, 43),       // contentTooltip
-    QColor(0x1a, 0x5f, 0xa8), // contentLink
-    QColor(0x9a, 0x9a, 0x9a), // contentDisabled
-    QColor(0x2a, 0x7f, 0xff), // accent
-    QColor(0xf2, 0xd0, 0x4b), // surfaceNotice
-    QColor(0x1e, 0x1e, 0x1e), // contentNotice
-    QColor(0xd9, 0xd9, 0xd9), // surfaceRecessed
-    QColor(0xe4, 0xe4, 0xe4), // surface
-    QColor(0xf0, 0xf0, 0xf0), // surfaceTabActive
-    QColor(0xf0, 0xf0, 0xf0), // surfaceCanvas
-    QColor(0xd0, 0xd0, 0xd0), // surfaceHeader
-    QColor(0xc0, 0xc0, 0xc0), // borderSubtle
-    QColor(0xff, 0xff, 0xff), // surfaceField
-    QColor(0xb0, 0xb0, 0xb0), // border
-    QColor(0xff, 0xff, 0xff), // surfaceInput
-    QColor(0xa0, 0xa0, 0xa0), // borderInput
-    QColor(0xed, 0xed, 0xed), // surfaceControl
-    QColor(0xa0, 0xa0, 0xa0), // borderControl
-    QColor(0xd0, 0xd0, 0xd0), // surfaceControlPressed
-    QColor(0xd0, 0xd0, 0xd0), // surfaceControlActive
-    QColor(0xa0, 0xa0, 0xa0), // borderControlHover
-    QColor(),                 // surfaceHover (filled in rampFor)
-    QColor(),                 // surfaceControlHover (filled in rampFor)
-    QColor(0xf5, 0xf5, 0xf5), // graphFill
-    QColor(0x80, 0x80, 0x80), // graphAxis
-};
-
-Ramp rampFor(Theme::ThemeFamily family, int level)
-{
-    Ramp ramp = family == Theme::ThemeFamily::Light ? kLight1Ramp : kLevel1Ramp;
-    const int steps = level - Theme::kDefaultLevel;
-    QColor* surfaces[] = {
-        &ramp.surfaceRecessed,       &ramp.surface,              &ramp.surfaceTabActive,
-        &ramp.surfaceCanvas,         &ramp.surfaceHeader,        &ramp.borderSubtle,
-        &ramp.surfaceField,          &ramp.border,               &ramp.surfaceInput,
-        &ramp.borderInput,           &ramp.surfaceControl,       &ramp.borderControl,
-        &ramp.surfaceControlPressed, &ramp.surfaceControlActive, &ramp.borderControlHover,
-        &ramp.graphFill,             &ramp.graphAxis,
-    };
-    for (QColor* surface : surfaces) {
-        *surface = Theme::shade(*surface, steps);
-    }
-    // Hover reads as a lift on the dark ramp and as a shade-down on the light
-    // ramp, where a lighter hover would wash out against the surface.
-    const int hoverDirection = family == Theme::ThemeFamily::Light ? -1 : 1;
-    ramp.surfaceHover = Theme::shade(ramp.surface, hoverDirection);
-    ramp.surfaceControlHover = ramp.surfaceHover;
-    return ramp;
-}
-
 QPalette paletteFor(Theme::ThemeFamily family, const Ramp& ramp)
 {
     // Alternate rows shade toward the family's direction, matching the token
     // layer; a light `#ffffff` table would otherwise stay white.
-    const int dir = family == Theme::ThemeFamily::Light ? -1 : 1;
+    const int dir = Theme::isLightFamily(family) ? -1 : 1;
     QPalette pal;
     pal.setColor(QPalette::Window, ramp.surfaceRecessed);
     pal.setColor(QPalette::WindowText, ramp.content);
@@ -265,7 +125,7 @@ QString styleSheetFor(const QVector<ThemeToken>& tokens)
 QMainWindow { background: ${surface}; }
 QMainWindow::separator { background: ${border}; width: 3px; height: 3px; }
 
-QMenuBar { background: ${surface}; color: ${content}; }
+QMenuBar { background: ${surface-menu-bar}; color: ${content}; border-top: ${border-width-bar-top}px solid ${border-header}; }
 QMenuBar::item { background: transparent; color: ${content}; padding: 4px 5px; }
 QMenuBar::item:selected { background: ${selection}; color: ${content-on-selection}; }
 QMenuBar::item:pressed { background: ${surface-pressed}; color: ${content-control}; }
@@ -280,7 +140,7 @@ QMenu::separator { background: ${border-subtle}; height: 1px; margin: 4px 6px; }
 
 QToolBar { background: ${surface}; color: ${content}; border: 0; spacing: 2px; padding: 2px; }
 QToolBar::separator { background: ${border}; width: ${border-width-chrome}px; margin: 3px 2px; }
-QToolBar#optionsBar { border-bottom: ${border-width-panel}px solid ${border}; border-top: 1px solid ${border-subtle}; padding-right: 8px; }
+QToolBar#optionsBar { background: ${surface-options-bar}; border-bottom: ${border-width-panel}px solid ${border-options-bar}; border-top: 1px solid ${border-subtle}; padding-right: 8px; }
 QFrame#optionsToolSeparator { background: ${border-subtle-alt}; border: 0; }
 
 QToolButton { background: transparent; color: ${content-control}; border: 1px solid transparent; border-radius: 3px; padding: 3px; }
@@ -300,14 +160,15 @@ QDockWidget { color: ${content}; }
 QDockWidget::title { background: ${surface-recessed}; color: ${content}; padding: 3px 6px; border-bottom: 1px solid ${border}; }
 QDockWidget::close-button, QDockWidget::float-button { background: transparent; border: 0; }
 
-QTabBar::tab { background: ${surface-recessed}; color: ${content}; border: 1px solid ${border}; border-bottom: 0; padding: 4px 10px; margin-right: 1px; }
+)") + QStringLiteral(R"(
+QTabBar::tab { background: ${surface-recessed}; color: ${content}; border: ${border-width-tab}px solid ${border-tab}; border-bottom: 0; padding: 4px 10px; margin-right: 1px; }
 QTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar::tab:selected { background: ${surface-tab-active}; color: ${content}; }
 QTabBar::tab:disabled { color: ${content-disabled}; }
 /* The Pictura Raw tab strip is an even icon row: no base line or tab borders,
    and only the selected tab is filled. */
 QTabBar#acrTabBar { background: transparent; }
-QTabBar#acrTabBar::tab { background: transparent; border: 1px solid transparent; border-bottom: 0; padding: 4px 6px; margin: 0; }
+QTabBar#acrTabBar::tab { background: transparent; border: ${border-width-tab}px solid transparent; border-bottom: 0; padding: 4px 6px; margin: 0; }
 QTabBar#acrTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar#acrTabBar::tab:selected { background: ${surface-tab-active}; border-color: ${border}; }
 
@@ -318,7 +179,7 @@ QTabBar#acrTabBar::tab:selected { background: ${surface-tab-active}; border-colo
    than the tabs. The document tab bar keeps the unscoped `QTabBar::tab` rules
    above. */
 QTabBar#panelTabBar { background: ${surface-header}; }
-QTabBar#panelTabBar::tab { background: ${surface-header}; color: ${content}; border: ${border-width-panel}px solid ${border}; border-bottom: 0; padding: 4px 8px; margin-right: 1px; font-size: ${font-size-tab}px; font-weight: 700; }
+QTabBar#panelTabBar::tab { background: ${surface-header}; color: ${content}; border: ${border-width-tab}px solid ${border-tab}; border-bottom: 0; padding: 4px 8px; margin-right: 1px; font-size: ${font-size-tab}px; font-weight: 700; }
 QTabBar#panelTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar#panelTabBar::tab:selected { background: ${surface}; color: ${content}; }
 
@@ -344,16 +205,21 @@ QWidget#panelWidgetCorner QToolButton:pressed { background: ${surface-pressed}; 
    defaults to QPalette::Base (`${surface-field}`), which reads darker than the
    panel. Paint the scroll area, its viewport, and the grid host with the panel
    surface so the panel matches the other tabs (Styles is the reference). */
-QScrollArea#adjustmentsScroll { background: ${surface}; border: 0; }
-QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface}; }
+QScrollArea#adjustmentsScroll { background: ${surface-panel}; border: 0; }
+QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface-panel}; }
 QScrollArea#cloneSourceScroll { background: ${surface}; border: 0; }
 QWidget#cloneSourceViewport, QWidget#cloneSourceContent { background: ${surface}; }
-QListWidget#stylesList { background: ${surface}; border: 0; }
+QListWidget#stylesList { background: ${surface-panel}; border: 0; }
 
 QTabWidget::pane { border: ${border-width-panel}px solid ${border}; background: ${surface-canvas}; }
 QTabWidget#panelGroupTabs { border: ${border-width-panel}px solid ${border}; }
 QTabWidget#panelGroupTabs::pane { border: 0; background: ${surface}; }
 QTabWidget#panelGroupTabs QStackedWidget { background: ${surface}; }
+QWidget#panelGroup_adjustmentsPanel { background: ${surface-panel}; }
+QWidget#panelGroup_adjustmentsPanel QTabWidget#panelGroupTabs::pane { border: 0; background: ${surface-panel}; }
+QWidget#panelGroup_adjustmentsPanel QTabWidget#panelGroupTabs QStackedWidget { background: ${surface-panel}; }
+QWidget#colorPanelFields { background: ${surface-color-footer}; }
+QWidget#colorPanelFields QLineEdit, QWidget#colorPanelFields QSpinBox { background: ${surface-color-footer-field}; }
 QScrollArea#documentTabScroll { border: 0; background: ${surface-header}; }
 QWidget#documentTabs QStackedWidget { background: ${surface-canvas}; }
 QTabBar#documentTabBar { border: 0; }
@@ -393,8 +259,8 @@ QTabWidget#documentFloatTabs QTabBar::tab:!selected { font-weight: 400; color: $
 QTabWidget#documentFloatTabs QTabBar::tab:hover { background: ${surface-hover}; }
 /* Columns keep their side rules only; the top and bottom edges are open, and
    the header carries no rule of its own. */
-QWidget#panelColumnContainer { border: 0; border-left: ${border-width-panel}px solid ${border-subtle}; border-right: ${border-width-panel}px solid ${border-subtle}; border-bottom: ${border-width-panel}px solid ${border-subtle}; background: ${surface}; }
-QWidget#toolsColumn { border: 0; border-left: ${border-width-panel}px solid ${border-subtle}; border-right: ${border-width-panel}px solid ${border-subtle}; border-bottom: ${border-width-panel}px solid ${border-subtle}; background: ${surface}; }
+QWidget#panelColumnContainer { border: 0; border-left: ${border-width-panel}px solid ${border-column}; border-right: ${border-width-panel}px solid ${border-column}; border-bottom: ${border-width-panel}px solid ${border-column}; background: ${surface}; }
+QWidget#toolsColumn { border: 0; border-left: ${border-width-panel}px solid ${border-column}; border-right: ${border-width-panel}px solid ${border-column}; border-bottom: ${border-width-panel}px solid ${border-column}; background: ${surface}; }
 /* The central band's 1 px inner frame line; the outer 2 px is the window
    `${surface}`. The outermost column's frame-side border is suppressed so the
    band edge reads as exactly 2 px panel + 1 px border. */
@@ -456,7 +322,7 @@ QLabel#propertiesTransformWidthLabel, QLabel#propertiesTransformHeightLabel,
 QLabel#propertiesTransformXLabel, QLabel#propertiesTransformYLabel { min-width: 1.1em; }
 
 )") + QStringLiteral(R"(
-QStatusBar { background: ${surface}; color: ${content}; }
+QStatusBar { background: ${surface}; color: ${content}; border-top: ${border-width-bar-top}px solid ${border-subtle}; }
 QStatusBar::item { border: 0; }
 /* The footer runs 2px under the app font, including the zoom field's edit and
    suffix, which the generic input rule would otherwise leave 1px larger. */
@@ -480,13 +346,13 @@ QWidget#canvasRulerCorner { background: ${surface}; }
 QToolTip { background: ${surface-tooltip}; color: ${content-tooltip}; border: 1px solid ${border}; padding: 2px; }
 
 QListView, QTreeView, QTableView { background: ${surface-field}; color: ${content-body}; border: 1px solid ${border-subtle}; alternate-background-color: ${surface-field-alternate}; selection-background-color: ${selection}; selection-color: ${content-on-selection}; }
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit { background: ${surface-input}; color: ${content-body}; border: 1px solid ${border-input}; border-radius: 2px; padding: 1px 2px; font-size: ${font-size-input}px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit { background: ${surface-input}; color: ${content-body}; border: ${border-width-input}px solid ${border-input}; border-radius: 2px; padding: 1px 2px; font-size: ${font-size-input}px; }
 /* Spin boxes stand this tall (their buttons set the floor); lift the other
    inputs to match, so a select and a text field are the same height. */
 QLineEdit, QComboBox, QPlainTextEdit, QTextEdit { min-height: 20px; }
 QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover, QPlainTextEdit:hover, QTextEdit:hover { border-color: ${border-input}; }
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: ${selection}; }
-QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled, QPlainTextEdit:disabled, QTextEdit:disabled { color: ${content-disabled}; border-color: ${border}; }
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 1px solid ${selection}; }
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled, QPlainTextEdit:disabled, QTextEdit:disabled { color: ${content-disabled}; border-color: ${border-disabled}; }
 /* An editable combo's line edit is the field itself: no second frame. */
 QComboBox QLineEdit { background: transparent; border: 0; border-radius: 0; padding: 0 2px; font-size: ${font-size-input}px; }
 /* A flat drop-down cell reserves the value's right space; the chevron is a
@@ -496,16 +362,16 @@ QComboBox::down-arrow { image: url(${select-chevron}); width: 10px; height: 10px
 QComboBox::down-arrow:disabled { image: url(${select-chevron-disabled}); }
 QComboBox QAbstractItemView { background: ${surface}; color: ${content-body}; border: 1px solid ${border}; selection-background-color: ${selection}; selection-color: ${content-on-selection}; }
 /* The workspace switcher reads as a select on the same input surface. */
-QToolButton#workspaceSwitcher { background: ${surface-input}; color: ${content-body}; border: 1px solid ${border-input}; border-radius: 2px; padding: 1px 18px 1px 4px; font-size: ${font-size-input}px; }
+QToolButton#workspaceSwitcher { background: ${surface-input}; color: ${content-body}; border: ${border-width-input}px solid ${border-input}; border-radius: 2px; padding: 1px 18px 1px 4px; font-size: ${font-size-input}px; }
 QToolButton#workspaceSwitcher:hover { border-color: ${border-input}; }
-QToolButton#workspaceSwitcher:focus, QToolButton#workspaceSwitcher:open { border-color: ${selection}; }
-QToolButton#workspaceSwitcher:disabled { color: ${content-disabled}; border-color: ${border}; }
+QToolButton#workspaceSwitcher:focus, QToolButton#workspaceSwitcher:open { border: 1px solid ${selection}; }
+QToolButton#workspaceSwitcher:disabled { color: ${content-disabled}; border-color: ${border-disabled}; }
 QToolButton#workspaceSwitcher::menu-button { background: transparent; border: 0; width: 18px; }
 QToolButton#workspaceSwitcher::menu-indicator { subcontrol-origin: padding; subcontrol-position: center right; image: url(${select-chevron}); width: 10px; height: 10px; }
 
 /* The numeric-field arrow sits inside the box, separated by a hairline; the
    button darkens on hover and while its slider popup is open. */
-QLineEdit QToolButton { background: transparent; color: ${content-control}; border: 0; border-left: 1px solid ${border}; border-radius: 0; padding: 0 2px; }
+QLineEdit QToolButton { background: transparent; color: ${content-control}; border: 0; border-left: ${border-width-input}px solid ${border}; border-radius: 0; padding: 0 2px; }
 QLineEdit QToolButton:hover { background: ${surface-hover}; }
 QLineEdit QToolButton:pressed, QLineEdit QToolButton:checked { background: ${surface-pressed}; }
 QLineEdit QToolButton:disabled { color: ${content-disabled}; }
@@ -515,7 +381,7 @@ QWidget#percentField QSlider::groove:horizontal { height: 4px; background: ${bor
 QWidget#percentField QSlider::handle:horizontal { width: 10px; margin: -4px 0; background: ${content-control}; border-radius: 3px; }
 
 QWidget#layersFilterBar { background: ${surface}; border-bottom: 1px solid ${border-subtle}; }
-QWidget#layersFilterBar QComboBox, QWidget#layersFilterBar QLineEdit { background: ${surface-input}; color: ${content-body}; border: 1px solid ${border-input}; border-radius: 2px; padding: 1px 2px; }
+QWidget#layersFilterBar QComboBox, QWidget#layersFilterBar QLineEdit { background: ${surface-input}; color: ${content-body}; border: ${border-width-input}px solid ${border-input}; border-radius: 2px; padding: 1px 2px; }
 QWidget#layersFilterBar QComboBox:disabled, QWidget#layersFilterBar QLineEdit:disabled { color: ${content-disabled}; }
 QWidget#layersFilterBar QToolButton { background: transparent; color: ${content-control}; border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; }
 QWidget#layersFilterBar QToolButton:hover { background: ${surface-control-hover}; border-color: ${border-control-hover}; }
@@ -527,7 +393,7 @@ QPushButton:hover { background: ${surface-control}; border-color: ${border-contr
 QPushButton:pressed { background: ${surface-control-pressed}; }
 QPushButton:checked { background: ${surface-control-pressed}; border-color: ${border-input}; }
 QPushButton:focus { border-color: ${selection}; }
-QPushButton:disabled { color: ${content-disabled}; border-color: ${border}; }
+QPushButton:disabled { color: ${content-disabled}; border-color: ${border-disabled}; }
 
 /* Design-system primitives: one global definition per standard control, every
    value from a token. Object names scope the controls that need their own
@@ -538,7 +404,7 @@ QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid ${border-inp
 QCheckBox::indicator:hover { border-color: ${selection}; }
 QCheckBox::indicator:checked { background: ${selection}; border-color: ${selection}; image: url(${checkbox-check}); }
 QCheckBox::indicator:checked:hover { background: ${content-link}; border-color: ${content-link}; }
-QCheckBox::indicator:disabled { border-color: ${border}; }
+QCheckBox::indicator:disabled { border-color: ${border-disabled}; }
 QCheckBox::indicator:checked:disabled { background: ${content-disabled}; border-color: ${content-disabled}; }
 
 QSlider::groove:horizontal { height: 4px; background: ${border}; border-radius: 2px; }
@@ -559,12 +425,12 @@ QRadioButton::indicator { width: 13px; height: 13px; border: 1px solid ${border-
 QRadioButton::indicator:hover { border-color: ${selection}; }
 QRadioButton::indicator:checked { background: ${selection}; border-color: ${selection}; }
 QRadioButton::indicator:checked:hover { background: ${content-link}; border-color: ${content-link}; }
-QRadioButton::indicator:disabled { border-color: ${border}; }
+QRadioButton::indicator:disabled { border-color: ${border-disabled}; }
 QRadioButton::indicator:checked:disabled { background: ${content-disabled}; border-color: ${content-disabled}; }
 
 QProgressBar { background: ${surface-input}; border: 1px solid ${border-input}; border-radius: 3px; text-align: center; color: ${content-body}; }
 QProgressBar::chunk { background: ${selection}; border-radius: 2px; }
-QProgressBar:disabled { color: ${content-disabled}; border-color: ${border}; }
+QProgressBar:disabled { color: ${content-disabled}; border-color: ${border-disabled}; }
 QFrame#loadingCard { background: ${surface}; border: 1px solid ${border}; border-radius: 8px; }
 QFrame#loadingCard QLabel#loadingCardName { color: ${content}; }
 QFrame#loadingCard QLabel#loadingCardPhase, QFrame#loadingCard QLabel#loadingCardPercent { color: ${content-body}; }
@@ -659,7 +525,7 @@ QColor Theme::shade(QColor color, int steps)
 
 QColor Theme::contrastShade(QColor color, int steps)
 {
-    return shade(color, currentFamily() == ThemeFamily::Light ? -steps : steps);
+    return shade(color, isLightFamily(currentFamily()) ? -steps : steps);
 }
 
 int Theme::clampLevel(int level)
@@ -752,7 +618,7 @@ QString Theme::styleSheet(Theme::ThemeFamily family, int level)
     // The select chevron is a baked asset (QSS cannot tint an SVG); pick the
     // family's foreground-coloured file.
     qss.replace(QStringLiteral("${select-chevron}"),
-                visual_assets::quotedStylesheetPath(family == Theme::ThemeFamily::Light
+                visual_assets::quotedStylesheetPath(isLightFamily(family)
                     ? QStringLiteral("ui.select-chevron-light")
                     : QStringLiteral("ui.select-chevron")));
     qss.replace(QStringLiteral("${select-chevron-disabled}"),
@@ -772,7 +638,7 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
     const Ramp ramp = rampFor(family, clampLevel(level));
     // Derived shades go toward the family's lighter/darker direction so light
     // surfaces (surface-field #ffffff, surface-header #d0d0d0) do not wash toward white.
-    const int dir = family == Theme::ThemeFamily::Light ? -1 : 1;
+    const int dir = isLightFamily(family) ? -1 : 1;
     const auto color = [](const char* key, const QColor& value) {
         return ThemeToken{QString::fromLatin1(key), value.name(QColor::HexRgb), true};
     };
@@ -800,6 +666,9 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
         color("border", ramp.border),
         color("border-subtle", ramp.borderSubtle),
         color("border-subtle-alt", shade(ramp.borderSubtle, dir)),
+        color("border-column", ramp.borderColumn.isValid() ? ramp.borderColumn : ramp.borderSubtle),
+        color("border-tab", ramp.borderTab.isValid() ? ramp.borderTab : ramp.border),
+        color("border-disabled", ramp.borderDisabled.isValid() ? ramp.borderDisabled : ramp.border),
         color("surface-field", ramp.surfaceField),
         color("surface-field-alternate", shade(ramp.surfaceField, dir)),
         color("surface-input", ramp.surfaceInput),
@@ -810,18 +679,35 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
         color("surface-tab-active", ramp.surfaceTabActive),
         color("surface-canvas", ramp.surfaceCanvas),
         color("surface-header", ramp.surfaceHeader),
+        color("surface-menu-bar", ramp.surfaceMenuBar),
+        color("surface-options-bar", ramp.surfaceOptionsBar),
+        color("border-options-bar", ramp.borderOptionsBar),
+        color("surface-panel", ramp.surfacePanel),
+        color("surface-color-footer", ramp.surfaceColorFooter),
+        color("surface-color-footer-field", ramp.surfaceColorFooterField),
+        color("layer-selected",
+              ramp.layerSelected.isValid() ? ramp.layerSelected
+                                           : shade(ramp.surfaceRecessed, dir * 3)),
+        color("content-layer-selected", ramp.contentLayerSelected.isValid()
+                                            ? ramp.contentLayerSelected
+                                            : ramp.contentOnSelection),
         color("surface-hover", ramp.surfaceHover),
         color("surface-pressed", ramp.surfaceControlActive),
         color("surface-control-hover", ramp.surfaceControlHover),
         color("border-control-hover", ramp.borderControlHover),
         color("surface-control-active", ramp.surfaceControlActive),
-        color("border-header", shade(ramp.surfaceHeader, -1)),
+        color("border-header", ramp.borderHeader.isValid()
+                                   ? ramp.borderHeader
+                                   : shade(ramp.surfaceHeader, -1)),
         color("surface-scrollbar", ramp.surfaceHeader),
         color("scrollbar-thumb", ramp.borderControl),
         color("scrollbar-thumb-hover", shade(ramp.borderControl, dir)),
         color("graph-fill", ramp.graphFill),
         color("graph-axis", ramp.graphAxis),
         metric("border-width-panel", scaled(kPanelBorderWidth)),
+        metric("border-width-tab", scaled(ramp.tabBorderWidth)),
+        metric("border-width-input", scaled(ramp.inputBorderWidth)),
+        metric("border-width-bar-top", scaled(ramp.barTopRuleWidth)),
         metric("border-width-chrome", scaled(kChromeBorderWidth)),
         metric("divider-width-group", scaled(kGroupDividerWidth)),
         metric("slot-base-width", scaled(kSlotBaseW)),
@@ -839,15 +725,98 @@ QVector<ThemeToken> Theme::tokens(int level)
 
 QString Theme::familyName(Theme::ThemeFamily family)
 {
-    return family == Theme::ThemeFamily::Light ? QStringLiteral("light")
-                                               : QStringLiteral("dark");
+    switch (family) {
+    case Theme::ThemeFamily::Light:
+        return QStringLiteral("light");
+    case Theme::ThemeFamily::Midnight:
+        return QStringLiteral("midnight");
+    case Theme::ThemeFamily::Sand:
+        return QStringLiteral("sand");
+    case Theme::ThemeFamily::BusinessClass:
+        return QStringLiteral("business-class");
+    case Theme::ThemeFamily::Flamingo:
+        return QStringLiteral("flamingo");
+    case Theme::ThemeFamily::Corrosion:
+        return QStringLiteral("corrosion");
+    case Theme::ThemeFamily::Dark:
+        break;
+    }
+    return QStringLiteral("dark");
 }
 
 Theme::ThemeFamily Theme::familyFromName(const QString& name)
 {
-    return name.compare(QStringLiteral("light"), Qt::CaseInsensitive) == 0
-        ? Theme::ThemeFamily::Light
-        : Theme::ThemeFamily::Dark;
+    if (name.compare(QStringLiteral("light"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::Light;
+    }
+    if (name.compare(QStringLiteral("midnight"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::Midnight;
+    }
+    if (name.compare(QStringLiteral("sand"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::Sand;
+    }
+    if (name.compare(QStringLiteral("business-class"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::BusinessClass;
+    }
+    if (name.compare(QStringLiteral("flamingo"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::Flamingo;
+    }
+    if (name.compare(QStringLiteral("corrosion"), Qt::CaseInsensitive) == 0) {
+        return Theme::ThemeFamily::Corrosion;
+    }
+    return Theme::ThemeFamily::Dark;
+}
+
+Theme::ThemeFamily Theme::familyFromIndex(int index)
+{
+    switch (index) {
+    case 1:
+        return Theme::ThemeFamily::Light;
+    case 2:
+        return Theme::ThemeFamily::Midnight;
+    case 3:
+        return Theme::ThemeFamily::Sand;
+    case 4:
+        return Theme::ThemeFamily::BusinessClass;
+    case 5:
+        return Theme::ThemeFamily::Flamingo;
+    case 6:
+        return Theme::ThemeFamily::Corrosion;
+    default:
+        return Theme::ThemeFamily::Dark;
+    }
+}
+
+int Theme::familyIndex(Theme::ThemeFamily family)
+{
+    switch (family) {
+    case Theme::ThemeFamily::Light:
+        return 1;
+    case Theme::ThemeFamily::Midnight:
+        return 2;
+    case Theme::ThemeFamily::Sand:
+        return 3;
+    case Theme::ThemeFamily::BusinessClass:
+        return 4;
+    case Theme::ThemeFamily::Flamingo:
+        return 5;
+    case Theme::ThemeFamily::Corrosion:
+        return 6;
+    case Theme::ThemeFamily::Dark:
+        break;
+    }
+    return 0;
+}
+
+bool Theme::isClassicFamily(Theme::ThemeFamily family)
+{
+    return family == Theme::ThemeFamily::Dark || family == Theme::ThemeFamily::Light;
+}
+
+bool Theme::isLightFamily(Theme::ThemeFamily family)
+{
+    return family == Theme::ThemeFamily::Light || family == Theme::ThemeFamily::Sand
+           || family == Theme::ThemeFamily::Flamingo;
 }
 
 quint64 Theme::paletteGeneration()

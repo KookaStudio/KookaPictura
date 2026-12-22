@@ -296,6 +296,7 @@ set(PICTURA_QT_TEST_DRIVER_type
 )
 set(PICTURA_QT_TEST_DRIVER_ui
     tst_design_system
+    tst_corrosion_theme
     tst_design_system_dialog
     tst_ui_scale
     tst_ui_localization

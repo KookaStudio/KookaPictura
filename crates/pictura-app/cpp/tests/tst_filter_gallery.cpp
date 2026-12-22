@@ -3,6 +3,7 @@
 #include "icons.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QWheelEvent>
@@ -24,6 +25,7 @@
 #include "filter_gallery_dialog.h"
 #include "frame.h"
 #include "panels/color_panel.h"
+#include "theme.h"
 #include "api/filters_bridge.h"
 
 #include "qt_test_support.h"
@@ -112,6 +114,7 @@ private slots:
     void stylizeFiltersFollowCs6();
     void menuEntryIsEnabled();
     void stackPreviewsInThePaneOnly();
+    void previewCanvasUsesDarkGrayBackground();
     void largePicturePreviewsReduced();
     void previewScalesPixelParams();
     void thumbnailScalesPixelParams();
@@ -227,6 +230,32 @@ void FilterGalleryTest::stackPreviewsInThePaneOnly()
     dialog.reject();
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_count(), states);
+}
+
+void FilterGalleryTest::previewCanvasUsesDarkGrayBackground()
+{
+    using pictura::Theme;
+    const Theme::ThemeFamily originalFamily = Theme::currentFamily();
+    const int originalLevel = Theme::currentLevel();
+    const auto restore = qScopeGuard([&] {
+        Theme::apply(originalFamily, originalLevel);
+    });
+    Theme::apply(Theme::ThemeFamily::BusinessClass, Theme::kDefaultLevel);
+
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(view != nullptr);
+    pictura::FilterGalleryDialog dialog(view);
+    dialog.resize(900, 600);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto* area = dialog.findChild<QScrollArea*>(QStringLiteral("galleryPreview"));
+    QVERIFY(area != nullptr);
+    const QColor expected = Theme::tokenColor(QStringLiteral("surface-canvas"));
+    QCOMPARE(expected, QColor(0x1f, 0x21, 0x25));
+    QCOMPARE(area->viewport()->palette().color(area->viewport()->backgroundRole()), expected);
+    const QImage shot = area->viewport()->grab().toImage();
+    QCOMPARE(shot.pixelColor(0, 0), expected);
+    dialog.reject();
 }
 
 // A picture far larger than the pane is previewed on a reduced copy, about

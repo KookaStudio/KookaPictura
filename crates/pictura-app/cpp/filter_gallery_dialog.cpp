@@ -3,6 +3,7 @@
 #include "filter_commit.h"
 #include "filter_param_controls.h"
 #include "icons.h"
+#include "theme.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QSignalBlocker>
@@ -331,7 +332,12 @@ QWidget* FilterGalleryDialog::buildPreview()
     previewArea_ = new QScrollArea(pane);
     previewArea_->setObjectName(QStringLiteral("galleryPreview"));
     previewArea_->setAlignment(Qt::AlignCenter);
-    previewArea_->setBackgroundRole(QPalette::Dark);
+    previewArea_->setBackgroundRole(QPalette::Window);
+    QPalette previewPalette = previewArea_->palette();
+    previewPalette.setColor(QPalette::Window,
+                            Theme::tokenColor(QStringLiteral("surface-canvas")));
+    previewArea_->setPalette(previewPalette);
+    previewArea_->viewport()->setPalette(previewPalette);
     previewCanvas_ = new GalleryPreviewCanvas;
     // Drags pan the viewport, so the canvas lets presses through to it.
     previewCanvas_->setAttribute(Qt::WA_TransparentForMouseEvents);

@@ -121,6 +121,11 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     themeFamily_->setObjectName(QStringLiteral("preferencesThemeFamily"));
     themeFamily_->addItem(tr("Dark"), 0);
     themeFamily_->addItem(tr("Light"), 1);
+    themeFamily_->addItem(tr("Midnight"), 2);
+    themeFamily_->addItem(tr("Sand"), 3);
+    themeFamily_->addItem(tr("Business Class"), 4);
+    themeFamily_->addItem(tr("Flamingo"), 5);
+    themeFamily_->addItem(tr("Corrosion"), 6);
     generalForm->addRow(tr("Theme"), themeFamily_);
     makeCheckbox(QStringLiteral("zoomResizesWindows"), tr("Zoom Resizes Windows"),
                  generalPage);
@@ -654,7 +659,8 @@ int PreferencesDialog::pickerChoice() const
 void PreferencesDialog::setThemeFamily(int family)
 {
     if (themeFamily_) {
-        const int index = themeFamily_->findData(family == 1 ? 1 : 0);
+        const int index = themeFamily_->findData(
+            Theme::familyIndex(Theme::familyFromIndex(family)));
         if (index >= 0) {
             themeFamily_->setCurrentIndex(index);
         }
