@@ -25,7 +25,7 @@ macro_rules! map_samples {
 /// ponytail: CS6 converts through the Gray working space (Dot Gain 20%); the
 /// weights are not published (IMG-004 marks them inferred), so this is the
 /// photorust Rec. 601 sum with rounding instead of truncation.
-pub(super) fn luma_u8(r: u8, g: u8, b: u8) -> u8 {
+pub(crate) fn luma_u8(r: u8, g: u8, b: u8) -> u8 {
     ((299 * r as u32 + 587 * g as u32 + 114 * b as u32 + 500) / 1000) as u8
 }
 

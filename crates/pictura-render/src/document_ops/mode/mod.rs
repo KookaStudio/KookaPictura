@@ -19,6 +19,8 @@ mod multichannel;
 mod planes;
 mod stream;
 
+pub(crate) use planes::luma_u8;
+
 pub use flat::{
     convert_to_bitmap, indexed_exact_available, BitmapMethod, HalftoneScreen, HalftoneShape,
 };

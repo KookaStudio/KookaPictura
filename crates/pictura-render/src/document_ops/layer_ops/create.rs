@@ -1,5 +1,7 @@
 use pictura_adjust::{GradientKind, GradientStop};
-use pictura_core::{BlendMode, Channel, ColorLabel, Document, Layer, LockFlags, Plane, PsdRect};
+use pictura_core::{
+    BlendMode, Channel, ColorLabel, ColorMode, Document, Layer, LockFlags, Plane, PsdRect,
+};
 
 use super::paths::{container_of, format_segments, parse_path, resolve_path, resolve_path_mut};
 
@@ -416,8 +418,9 @@ pub fn add_solid_fill(doc: &mut Document, selection_path: &str, rgba: [u8; 4]) -
 ///
 /// Mirrors [`add_solid_fill`]'s construction: the layer is named `name`, sized
 /// `(0, 0, width, height)` (not the document), visible, Normal, opaque, with
-/// planar channels `0`, `1`, `2`, `-1`. It changes no existing layer and no
-/// document state, and returns an empty string for a zero dimension.
+/// the planes [`raster_layer_from_rgba`] gives `doc.mode`. It changes no
+/// existing layer and no document state, and returns an empty string for a
+/// zero dimension.
 pub fn add_raster_layer_from_rgba(
     doc: &mut Document,
     name: &str,
@@ -425,7 +428,7 @@ pub fn add_raster_layer_from_rgba(
     height: u32,
     rgba: &[u8],
 ) -> String {
-    let Some(layer) = raster_layer_from_rgba(name, width, height, rgba) else {
+    let Some(layer) = raster_layer_from_rgba(doc.mode, name, width, height, rgba) else {
         return String::new();
     };
     let index = doc.layers.len();
@@ -437,7 +440,16 @@ pub fn add_raster_layer_from_rgba(
 
 /// The native-size raster pixel layer [`add_raster_layer_from_rgba`] appends,
 /// built without inserting it; `None` for a zero dimension.
+///
+/// The colour planes follow `mode`, the document's working mode: a Grayscale
+/// document gets one gray plane `0` holding the Rec. 601 luma of each pixel
+/// (the rule `Image > Mode > Grayscale` falls back to without a working Gray
+/// profile; CS6 converts through that profile, so this approximates it), and
+/// every other working mode gets the RGB planes `0`, `1`, `2`. CMYK and Lab
+/// documents keep RGB working planes on their layers and encode them at save.
+/// Alpha is plane `-1` in both.
 pub(super) fn raster_layer_from_rgba(
+    mode: ColorMode,
     name: &str,
     width: u32,
     height: u32,
@@ -446,37 +458,28 @@ pub(super) fn raster_layer_from_rgba(
     if width == 0 || height == 0 {
         return None;
     }
-    // ponytail: channels are always 0,1,2,-1, so placing a color image into a
-    // Grayscale document renders red-as-gray; map to the document mode if needed.
     let plane = width as usize * height as usize;
-    let mut channels = vec![
-        Channel {
-            id: 0,
-            data: vec![0; plane].into(),
-        },
-        Channel {
-            id: 1,
-            data: vec![0; plane].into(),
-        },
-        Channel {
-            id: 2,
-            data: vec![0; plane].into(),
-        },
-        Channel {
-            id: -1,
-            data: vec![0; plane].into(),
-        },
-    ];
-    for i in 0..plane {
-        let at = i * 4;
-        if at + 4 > rgba.len() {
-            break;
+    let gray = mode == ColorMode::Grayscale;
+    let ids: &[i16] = if gray { &[0, -1] } else { &[0, 1, 2, -1] };
+    let mut planes: Vec<Vec<u8>> = ids.iter().map(|_| vec![0; plane]).collect();
+    for (i, px) in rgba.as_chunks::<4>().0.iter().take(plane).enumerate() {
+        if gray {
+            planes[0][i] = crate::document_ops::mode::luma_u8(px[0], px[1], px[2]);
+        } else {
+            planes[0][i] = px[0];
+            planes[1][i] = px[1];
+            planes[2][i] = px[2];
         }
-        channels[0].data[i] = rgba[at];
-        channels[1].data[i] = rgba[at + 1];
-        channels[2].data[i] = rgba[at + 2];
-        channels[3].data[i] = rgba[at + 3];
+        planes[ids.len() - 1][i] = px[3];
     }
+    let channels = ids
+        .iter()
+        .zip(planes)
+        .map(|(&id, data)| Channel {
+            id,
+            data: data.into(),
+        })
+        .collect();
     Some(pictura_codec::layer_from_parts(pictura_core::LayerParts {
         name: name.to_string(),
         rect: PsdRect {
