@@ -152,6 +152,33 @@ fn document_anchored_effects_rebuild_after_a_move() {
     }
 }
 
+// [mlp_vector_mask]
+#[test]
+fn a_vector_masked_layer_rebuilds_after_a_move() {
+    let _cache = cache_test_guard();
+    let p = |x: i32, y: i32| [x * 256, y * 256];
+    let variants: [&[&str]; 2] = [&["dropShadow.on", "stroke.on"], &["colorOverlay.on"]];
+    for keys in variants {
+        let mut d = moving_document(keys);
+        d.layers[1].vector_mask = Some(pictura_core::VectorMask {
+            subpaths: vec![pictura_core::VectorSubpath {
+                closed: true,
+                points: vec![p(0, 0), p(280, 0), p(280, 480), p(0, 480)],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        assert!(!invariant(&d.layers[1]), "{keys:?}: the mask stays put");
+        let _budget = TestBudget::new(WHOLE);
+        crate::purge_source_cache();
+        let _ = crate::composite_rgba(&d);
+        translate(&mut d, 37, -11);
+        let (builds, exact) = composite_after_move(&d);
+        assert!(builds > 0, "{keys:?}: the move rebuilds its passes");
+        assert!(exact, "{keys:?}: the move differs from a fresh build");
+    }
+}
+
 /// Whether a block over `r`, read and written within `r` grown by `reach`,
 /// meets no edge of a `w × h` canvas.
 fn interior(r: PsdRect, reach: i32, w: u32, h: u32) -> bool {

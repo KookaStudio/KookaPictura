@@ -1,7 +1,8 @@
 # compositing/moved-layer-effect-passes Specification
 
 ## Purpose
-TBD - created by archiving change moved-layer-effect-passes. Update Purpose after archive.
+Lets a moved styled pixel layer replay its cached effect passes, shifted by the
+move, instead of rebuilding every effect, without changing any composite pixel.
 
 ## Requirements
 
@@ -19,7 +20,7 @@ composite with freshly built passes.
 
 A layer SHALL NOT be eligible when it is not plain pixels (a group, type,
 smart object, fill or adjustment layer), when Transparency Shapes Layer is
-off, or when an enabled effect reads document position: a Gradient Overlay or
+off, when it has a filling vector mask, or when an enabled effect reads document position: a Gradient Overlay or
 gradient Stroke not aligned with the layer, a Bevel texture not linked with
 the layer, a pattern Overlay or pattern Stroke, or a drop shadow, inner
 shadow, outer glow or inner glow with non-zero Noise.
@@ -45,6 +46,13 @@ shadow, outer glow or inner glow with non-zero Noise.
 - **WHEN** a styled layer whose only document-anchored input is, in turn, an
   unaligned gradient overlay, an unlinked bevel texture, or drop shadow noise,
   is moved inside the canvas
+- **THEN** the move builds its passes, and the composite is byte-identical to
+  the composite with an empty cache
+
+#### Scenario: A vector-masked layer rebuilds [mlp_vector_mask]
+
+- **WHEN** a styled pixel layer with a filling vector mask is moved inside the
+  canvas, leaving the mask's path in place
 - **THEN** the move builds its passes, and the composite is byte-identical to
   the composite with an empty cache
 

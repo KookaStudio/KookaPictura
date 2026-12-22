@@ -17,6 +17,8 @@ depend on the layer only relative to its origin:
 - plain pixel content (the set `key::footprint_key` already accepts: no group,
   adjustment, smart object or type) and no fill content;
 - Transparency Shapes Layer on (off makes the canvas the effects' source);
+- no filling vector mask: a move leaves its path in place, so the masked
+  source changes shape while its identity does not;
 - every enabled Gradient Overlay and gradient Stroke aligned with the layer;
   a Bevel texture, when present, linked; Noise zero on every enabled drop
   shadow, inner shadow, outer glow and inner glow (`noise_factor` dithers by
@@ -24,10 +26,8 @@ depend on the layer only relative to its origin:
 
 Pattern-reading passes are already built on every call and never cached.
 
-A vector mask's path and an unlinked raster mask do not move with the layer's
-origin in its key (the path is translated and gets a new identity; an
-unlinked mask stays put), so such layers key differently after a move and
-rebuild; that is correct, only not reused.
+An unlinked raster mask stays put, so its offset from the layer, which the
+key hashes, changes on a move and the passes rebuild.
 
 ## Position-free keys
 

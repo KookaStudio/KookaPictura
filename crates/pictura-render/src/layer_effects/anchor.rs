@@ -9,11 +9,16 @@ use super::StrokeFill;
 /// so passes built at one origin are the passes at another shifted by the
 /// offset (away from the canvas edge, which clips every effect's source).
 /// False for content other than plain pixels, with Transparency Shapes Layer
-/// off (the canvas is then the source), and when an enabled effect reads
+/// off (the canvas is then the source), with a filling vector mask (its path
+/// stays put when the pixels move), and when an enabled effect reads
 /// document coordinates: an unaligned gradient, an unlinked bevel texture, a
 /// pattern, or Noise, which dithers by document `x, y`.
 pub(crate) fn translation_invariant(layer: &Layer, effects: &LayerEffects) -> bool {
     if !layer.transparency_shapes
+        || layer
+            .vector_mask
+            .as_ref()
+            .is_some_and(|mask| mask.has_fill())
         || !crate::layer_source::key::plain_pixels(layer)
         || super::reads_pattern(layer, effects)
     {
