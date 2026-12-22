@@ -1,6 +1,7 @@
 use super::create::empty_group;
 
 mod grow;
+mod placed_mode;
 use super::*;
 use pictura_core::{
     BitDepth, BlendMode, Channel, ColorLabel, ColorMode, Document, Layer, LayerMask, LockFlags,

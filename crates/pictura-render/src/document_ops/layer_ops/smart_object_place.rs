@@ -72,7 +72,7 @@ pub fn raster_smart_object_payload(
     if depth != BitDepth::Eight {
         return None;
     }
-    let layer = super::create::raster_layer_from_rgba(name, width, height, rgba)?;
+    let layer = super::create::raster_layer_from_rgba(mode, name, width, height, rgba)?;
     embedded_source_payload(mode, depth, &layer, layer.clone())
 }
 
