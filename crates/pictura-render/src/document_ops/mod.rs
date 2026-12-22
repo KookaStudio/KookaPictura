@@ -109,7 +109,8 @@ pub use mode::{
     convert_mode_with_profiles, convert_to_bitmap, convert_to_indexed,
     convert_to_indexed_with_forced, document_bit_depth, document_color_mode, indexed_color_table,
     indexed_color_table_minimum, indexed_exact_available, indexed_exact_fits,
-    replace_indexed_color_table, save_view, BitmapMethod, HalftoneScreen, HalftoneShape,
+    placed_rgba_in_document_mode, replace_indexed_color_table, save_view, BitmapMethod,
+    HalftoneScreen, HalftoneShape,
 };
 pub use orient::{flip_document, oriented_plane_bytes, rotate_document};
 pub use pictura_raw::{

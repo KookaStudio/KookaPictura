@@ -212,6 +212,37 @@ pub fn convert_mode_with_profiles(
     Ok(())
 }
 
+/// Packed RGBA8888 `rgba` as File > Place embeds it in `doc` (#1958): in a CMYK
+/// source document each colour is encoded and decoded through the document's
+/// CMYK profile (or the naive GCR rule without one), as [`convert_mode`] shows
+/// existing layers, so the placement shows the colour its plates save as.
+/// Alpha and every other mode are unchanged.
+pub fn placed_rgba_in_document_mode(doc: &Document, mut rgba: Vec<u8>) -> Vec<u8> {
+    if doc.source.mode() != Some(ColorMode::Cmyk) {
+        return rgba;
+    }
+    let pixels = rgba.as_chunks::<4>().0;
+    let n = pixels.len();
+    let mut rgb = vec![0u8; 3 * n];
+    for (i, px) in pixels.iter().enumerate() {
+        rgb[i] = px[0];
+        rgb[n + i] = px[1];
+        rgb[2 * n + i] = px[2];
+    }
+    let profile = pictura_codec::document_cmyk_profile(doc);
+    let options = ConversionOptions {
+        dither: false,
+        ..Default::default()
+    };
+    let (_, shown) = planes::encode_source_mode(ColorMode::Cmyk, &rgb, profile.as_ref(), options);
+    for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        px[0] = shown[i];
+        px[1] = shown[n + i];
+        px[2] = shown[2 * n + i];
+    }
+    rgba
+}
+
 /// Convert `doc` between 8, 16, and 32 bits per channel.
 ///
 /// Up-conversion builds (or widens) the retained stores a save re-emits: 8->16
