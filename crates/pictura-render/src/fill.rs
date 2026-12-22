@@ -19,6 +19,7 @@ pub use pictura_codec::layer_content::{
 use pictura_codec::PatternPixels;
 use pictura_core::FillContent;
 use pictura_core::{Document, Layer, PixelBuffer};
+use rayon::prelude::*;
 
 use crate::composite::{blend_into_ctx, Canvas};
 use crate::composite_blend::{BlendCtx, BlendOverride};
@@ -94,29 +95,33 @@ pub fn gradient_rgba_region(
     } else {
         0.0
     };
-    for j in sy0..sy1 {
-        let y = y0 + j as f64 * y_step;
-        for i in sx0..sx1 {
-            let x = x0 + i as f64 * x_step;
-            let mut z = match params.kind {
-                GradientKind::Linear => 0.5 * (cos_t * x - sin_t * y + 1.0),
-                GradientKind::Radial => (x * x + y * y).sqrt(),
-                GradientKind::Angle => {
-                    let a = (180.0 * y.atan2(x) / std::f64::consts::PI) + angle;
-                    a.rem_euclid(360.0) / 360.0
+    out.par_chunks_mut(sw)
+        .enumerate()
+        .for_each(|(row, output)| {
+            let j = sy0 + row as i32;
+            let y = y0 + j as f64 * y_step;
+            for (column, out) in output.iter_mut().enumerate() {
+                let i = sx0 + column as i32;
+                let x = x0 + i as f64 * x_step;
+                let mut z = match params.kind {
+                    GradientKind::Linear => 0.5 * (cos_t * x - sin_t * y + 1.0),
+                    GradientKind::Radial => (x * x + y * y).sqrt(),
+                    GradientKind::Angle => {
+                        let a = (180.0 * y.atan2(x) / std::f64::consts::PI) + angle;
+                        a.rem_euclid(360.0) / 360.0
+                    }
+                    GradientKind::Reflected => (cos_t * x - sin_t * y).abs(),
+                    GradientKind::Diamond => {
+                        (cos_t * x - sin_t * y).abs() + (sin_t * x + cos_t * y).abs()
+                    }
+                };
+                z = z.clamp(0.0, 1.0);
+                if params.reverse {
+                    z = 1.0 - z;
                 }
-                GradientKind::Reflected => (cos_t * x - sin_t * y).abs(),
-                GradientKind::Diamond => {
-                    (cos_t * x - sin_t * y).abs() + (sin_t * x + cos_t * y).abs()
-                }
-            };
-            z = z.clamp(0.0, 1.0);
-            if params.reverse {
-                z = 1.0 - z;
+                *out = sample_stops(&params.stops, z);
             }
-            out[(j - sy0) as usize * sw + (i - sx0) as usize] = sample_stops(&params.stops, z);
-        }
-    }
+        });
     out
 }
 
@@ -407,12 +412,21 @@ pub(crate) fn pattern_tile_region(
     let pattern = patterns.iter().find(|p| p.pattern_id == params.pattern_id);
     let tile = tile_for(pattern, params);
     let (x0, y0, x1, y1) = region;
-    let mut out = Vec::with_capacity(((x1 - x0).max(0) * (y1 - y0).max(0)) as usize);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            out.push(tile.sample(x, y, anchor.0, anchor.1));
-        }
+    let sw = (x1 - x0).max(0) as usize;
+    let sh = (y1 - y0).max(0) as usize;
+    let mut out = vec![[0u8, 0, 0, 0]; sw * sh];
+    if sw == 0 || sh == 0 {
+        return out;
     }
+    out.par_chunks_mut(sw)
+        .enumerate()
+        .for_each(|(row, output)| {
+            let y = y0 + row as i32;
+            for (column, out) in output.iter_mut().enumerate() {
+                let x = x0 + column as i32;
+                *out = tile.sample(x, y, anchor.0, anchor.1);
+            }
+        });
     out
 }
 

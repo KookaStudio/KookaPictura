@@ -1,8 +1,39 @@
-use super::{display_region, into_rgba_frame, mask_region_plane};
+use super::{into_rgba_frame, mask_region_plane};
 use pictura_core::{Document, LayerMask, PixelBuffer, PsdRect};
 use pictura_render::{CompositeSolid, DocumentComposite, TileKey, TilePyramid, TileSource};
 use std::collections::HashSet;
 use std::sync::Arc;
+
+/// A coarsest-level key with no finer cached tiles would composite its whole
+/// level-0 footprint from the document. Expand it into the four tiles one level
+/// below first: they cover the same footprint, so the cost is unchanged, and
+/// the coarser key then folds from them. A following request for that finer
+/// level (the canvas at fit zoom) reuses them instead of compositing again.
+pub(super) fn expand_coarsest_keys(local: &TilePyramid, keys: &mut Vec<TileKey>) {
+    let Some(coarsest) = local.level_count().checked_sub(1) else {
+        return;
+    };
+    if coarsest == 0 {
+        return;
+    }
+    let child_level = coarsest - 1;
+    let (cw, ch) = local.level_size(child_level);
+    let mut extra = Vec::new();
+    for &key in keys.iter() {
+        if key.level as usize != coarsest {
+            continue;
+        }
+        let rect = local.tile_rect(key);
+        let child_rect = PsdRect {
+            top: rect.top * 2,
+            left: rect.left * 2,
+            bottom: (rect.bottom * 2).min(ch as i32),
+            right: (rect.right * 2).min(cw as i32),
+        };
+        extra.extend(local.keys_in(key.source, child_level, child_rect));
+    }
+    keys.extend(extra);
+}
 
 /// Build `keys` into `local`, finer levels first, folding coarser tiles from
 /// the finer ones at hand; returns every tile built, the levels folded
@@ -16,6 +47,7 @@ pub(super) fn build_keys(
     hdr_merged: bool,
     local: &mut TilePyramid,
     keys: &[TileKey],
+    backdrop: Option<&super::backdrop::JobBackdrop>,
 ) -> Vec<(TileKey, Arc<[u8]>)> {
     let mut built = Vec::new();
     let sources: HashSet<_> = keys.iter().map(|key| key.source).collect();
@@ -54,7 +86,8 @@ pub(super) fn build_keys(
                 pictura_render::build_keys(local, &keys, &level0)
             }
             _ => {
-                let level0 = |r: PsdRect| display_region(doc, r, painting);
+                let level0 =
+                    |r: PsdRect| super::backdrop::job_display_region(backdrop, doc, r, painting);
                 let probe = DisplaySolid::new(doc, painting);
                 let solid = |r: PsdRect| probe.as_ref().and_then(|p| p.solid(doc, r));
                 let solid = probe

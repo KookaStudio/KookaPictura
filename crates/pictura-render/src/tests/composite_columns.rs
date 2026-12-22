@@ -268,6 +268,13 @@ fn a_solid_block_is_the_base_colour_under_transparent_layers() {
 }
 
 #[test]
+fn a_styled_document_declines_the_solid_probe() {
+    let mut doc = solid_strokes();
+    crate::set_layer_style_value(&mut doc.layers[1], "dropShadow.on", 1.0);
+    assert!(CompositeSolid::new(&doc).is_none());
+}
+
+#[test]
 fn a_level_with_solid_blocks_equals_the_reduced_composite() {
     use crate::region_level::{region_level, region_level_solid};
     use std::sync::atomic::{AtomicUsize, Ordering};

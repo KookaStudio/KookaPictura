@@ -14,6 +14,7 @@
 
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Document, Layer, PsdRect};
+use rayon::prelude::*;
 
 use crate::composite::desc_item;
 
@@ -160,19 +161,26 @@ pub(super) fn build_satin(
         return Vec::new();
     };
     let mut writer = PassWriter::constant(rect, satin.blend_mode, color);
-    for y in rect.top..rect.bottom {
-        for x in rect.left..rect.right {
-            let band = (sample(x as i64 - ox, y as i64 - oy)
-                - sample(x as i64 + ox, y as i64 + oy))
-            .abs()
-            .clamp(0.0, 1.0);
-            let field = if satin.invert { 1.0 - band } else { band };
-            let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
-            let alpha = m * field * opacity;
-            if alpha > 0.0 {
-                writer.emit(x, y, color, alpha);
+    let rw = rect.width() as usize;
+    writer
+        .alpha_mut()
+        .par_chunks_mut(rw)
+        .enumerate()
+        .for_each(|(row, output)| {
+            let y = rect.top + row as i32;
+            for (column, out) in output.iter_mut().enumerate() {
+                let x = rect.left + column as i32;
+                let band = (sample(x as i64 - ox, y as i64 - oy)
+                    - sample(x as i64 + ox, y as i64 + oy))
+                .abs()
+                .clamp(0.0, 1.0);
+                let field = if satin.invert { 1.0 - band } else { band };
+                let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
+                let alpha = m * field * opacity;
+                if alpha > 0.0 {
+                    *out = alpha;
+                }
             }
-        }
-    }
+        });
     vec![writer.finish()]
 }

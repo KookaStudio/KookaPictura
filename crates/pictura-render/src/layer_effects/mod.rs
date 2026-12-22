@@ -105,6 +105,7 @@ pub(crate) mod legacy;
 mod light;
 mod materialize;
 mod overlays;
+mod parallel;
 mod planes;
 mod resolved;
 pub(crate) use planes::content_matte;
@@ -728,6 +729,67 @@ fn build_mask_clip(region: Option<PsdRect>, effects: &LayerEffects, doc: &Docume
 
 /// Build every enabled pass group in draw order. Called once per layer per
 /// composite by the source cache.
+#[derive(Clone, Copy)]
+enum EffectTask<'a> {
+    DropShadow(&'a DropShadow),
+    OuterGlow(&'a OuterGlow),
+    PatternOverlay(&'a PatternOverlay),
+    GradientOverlay(&'a GradientOverlay),
+    ColorOverlay(&'a ColorOverlay),
+    Satin(&'a Satin),
+    InnerGlow(&'a InnerGlow),
+    InnerShadow(&'a InnerShadow),
+    Stroke(&'a Stroke),
+    Bevel(&'a BevelEmboss),
+}
+
+impl EffectTask<'_> {
+    fn group(self) -> u8 {
+        match self {
+            Self::DropShadow(_) | Self::OuterGlow(_) => 0,
+            Self::PatternOverlay(_)
+            | Self::GradientOverlay(_)
+            | Self::ColorOverlay(_)
+            | Self::Satin(_)
+            | Self::InnerGlow(_) => 1,
+            Self::InnerShadow(_) | Self::Stroke(_) | Self::Bevel(_) => 2,
+        }
+    }
+}
+
+fn build_task(
+    task: EffectTask<'_>,
+    layer: &Layer,
+    doc: &Document,
+    build: BuildRegion,
+    fill: Option<&pictura_core::FillContent>,
+) -> Vec<EffectPass> {
+    match task {
+        EffectTask::DropShadow(shadow) => {
+            shadows::build_drop_shadow(layer, doc, shadow, build, fill)
+        }
+        EffectTask::OuterGlow(glow) => glows::build_outer_glow(layer, doc, glow, build, fill),
+        EffectTask::PatternOverlay(overlay) => {
+            overlays::build_pattern_overlay(layer, doc, overlay, build, fill)
+        }
+        EffectTask::GradientOverlay(overlay) => {
+            overlays::build_gradient_overlay(layer, doc, overlay, build, fill)
+        }
+        EffectTask::ColorOverlay(overlay) => {
+            overlays::build_color_overlay(layer, doc, overlay, build, fill)
+        }
+        EffectTask::Satin(satin) => satin::build_satin(layer, doc, satin, build, None),
+        EffectTask::InnerGlow(glow) => glows::build_inner_glow(layer, doc, glow, build, fill),
+        EffectTask::InnerShadow(shadow) => {
+            shadows::build_inner_shadow(layer, doc, shadow, build, fill)
+        }
+        EffectTask::Stroke(stroke) => strokes::build_stroke(layer, doc, stroke, build, fill),
+        EffectTask::Bevel(bevel) => bevel::build_bevel_emboss(layer, doc, bevel, build, None),
+    }
+}
+
+/// Build every enabled pass group in draw order. Called once per layer per
+/// composite by the source cache.
 pub(crate) fn build_layer_passes(
     layer: &Layer,
     doc: &Document,
@@ -743,86 +805,88 @@ pub(crate) fn build_layer_passes(
         region,
         mask_clip: build_mask_clip(region, effects, doc),
     };
-    let mut out = crate::layer_source::LayerPasses::default();
+    let on = |enabled: bool, present: bool| enabled && present;
+    let edge = |enabled: bool, present: bool| layer.transparency_shapes && on(enabled, present);
+    let mut tasks: Vec<EffectTask<'_>> = Vec::new();
     for shadow in effects
         .drop_shadows()
         .filter(|effect| layer.transparency_shapes && effect.enabled && effect.present)
     {
-        out.below
-            .extend(shadows::build_drop_shadow(layer, doc, shadow, build, fill));
+        tasks.push(EffectTask::DropShadow(shadow));
     }
     if let Some(glow) = effects
         .outer_glow
         .as_ref()
         .filter(|effect| layer.transparency_shapes && effect.enabled && effect.present)
     {
-        out.below
-            .extend(glows::build_outer_glow(layer, doc, glow, build, fill));
+        tasks.push(EffectTask::OuterGlow(glow));
     }
-    let on = |enabled: bool, present: bool| enabled && present;
-    let edge = |enabled: bool, present: bool| layer.transparency_shapes && on(enabled, present);
     if let Some(overlay) = effects
         .pattern_overlay
         .as_ref()
         .filter(|effect| on(effect.enabled, effect.present))
     {
-        out.fold.extend(overlays::build_pattern_overlay(
-            layer, doc, overlay, build, fill,
-        ));
+        tasks.push(EffectTask::PatternOverlay(overlay));
     }
     for overlay in effects
         .gradient_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
-        out.fold.extend(overlays::build_gradient_overlay(
-            layer, doc, overlay, build, fill,
-        ));
+        tasks.push(EffectTask::GradientOverlay(overlay));
     }
     for overlay in effects
         .color_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
-        out.fold.extend(overlays::build_color_overlay(
-            layer, doc, overlay, build, fill,
-        ));
+        tasks.push(EffectTask::ColorOverlay(overlay));
     }
     if let Some(satin) = effects
         .satin
         .as_ref()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
-        out.fold
-            .extend(satin::build_satin(layer, doc, satin, build, None));
+        tasks.push(EffectTask::Satin(satin));
     }
     if let Some(glow) = effects
         .inner_glow
         .as_ref()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
-        out.fold
-            .extend(glows::build_inner_glow(layer, doc, glow, build, fill));
+        tasks.push(EffectTask::InnerGlow(glow));
     }
     for shadow in effects
         .inner_shadows()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
-        out.above
-            .extend(shadows::build_inner_shadow(layer, doc, shadow, build, fill));
+        tasks.push(EffectTask::InnerShadow(shadow));
     }
     for stroke in effects
         .strokes()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
-        out.above
-            .extend(strokes::build_stroke(layer, doc, stroke, build, fill));
+        tasks.push(EffectTask::Stroke(stroke));
     }
     if let Some(bevel) = effects
         .bevel
         .as_ref()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
-        out.above
-            .extend(bevel::build_bevel_emboss(layer, doc, bevel, build, None));
+        tasks.push(EffectTask::Bevel(bevel));
+    }
+    let extent = layer
+        .rect
+        .grow(effect_change_reach(effects))
+        .intersect(build.mask_clip);
+    let area = extent.map_or(0, |r| r.width() as u64 * r.height() as u64);
+    let mut out = crate::layer_source::LayerPasses::default();
+    for (task, passes) in parallel::build_tasks(tasks, area, |task| {
+        build_task(task, layer, doc, build, fill)
+    }) {
+        match task.group() {
+            0 => out.below.extend(passes),
+            1 => out.fold.extend(passes),
+            _ => out.above.extend(passes),
+        }
     }
     planes::apply_output_masks(&mut out, layer, build.mask_clip);
     out
@@ -1075,6 +1139,15 @@ pub(super) fn apply_mask(
         .then(|| crate::mask_refine::resolve_raster(layer.mask.as_ref(), clip));
     let vector = (!layer.vector_mask_hides_effects)
         .then(|| crate::mask_refine::resolve_vector(layer.vector_mask.as_ref(), clip));
+    let no_raster = raster
+        .as_ref()
+        .is_none_or(|gate| matches!(gate, crate::mask_refine::RasterGate::None));
+    let no_vector = vector
+        .as_ref()
+        .is_none_or(|gate| matches!(gate, crate::mask_refine::VectorGate::None));
+    if no_raster && no_vector {
+        return;
+    }
     let run = |row: usize, row_matte: &mut [f32]| {
         let y = y0 + row as i32;
         for (i, v) in row_matte.iter_mut().enumerate() {

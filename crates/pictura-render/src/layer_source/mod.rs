@@ -22,6 +22,8 @@ pub(crate) mod key;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
 mod stack_tests;
@@ -553,6 +555,18 @@ pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuff
 
 pub(crate) fn source_budget() -> usize {
     budget()
+}
+
+/// Set the cache's byte budget (the app derives it from Memory Usage) and
+/// evict least-recently-used entries down to it at once.
+pub fn set_source_cache_budget(bytes: usize) {
+    BUDGET.store(bytes, Ordering::Relaxed);
+    let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
+    while cache.bytes > bytes && !cache.entries.is_empty() {
+        let entry = cache.entries.remove(0);
+        cache.bytes = cache.bytes.saturating_sub(entry.bytes);
+    }
+    crate::metrics::set_source_bytes(cache.bytes);
 }
 
 /// Which cached raster a GPU route needs.

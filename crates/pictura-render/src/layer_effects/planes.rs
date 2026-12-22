@@ -6,6 +6,7 @@
 //! opacity is applied at replay time.
 
 use pictura_core::{BlendMode, Document, Layer, PixelBuffer, PsdRect};
+use rayon::prelude::*;
 
 #[cfg(test)]
 use crate::composite::blend_parts;
@@ -33,6 +34,8 @@ impl EffectPass {
         color + self.alpha.len() * std::mem::size_of::<f32>()
     }
 }
+
+pub(super) type PerPixelRowsMut<'a> = (&'a mut [f32], [&'a mut [u8]; 3], usize);
 
 pub(super) struct PassWriter {
     rect: PsdRect,
@@ -80,6 +83,22 @@ impl PassWriter {
         &mut self.alpha
     }
 
+    /// The alpha row slice and the three colour planes of a per-pixel writer,
+    /// so independent rows can be filled in parallel.
+    pub(super) fn per_pixel_rows_mut(&mut self) -> Option<PerPixelRowsMut<'_>> {
+        let Self {
+            alpha, color, rect, ..
+        } = self;
+        let EffectColor::PerPixel(buffer) = color else {
+            return None;
+        };
+        let plane = buffer.pixel_count();
+        let data = buffer.data.as_mut_slice();
+        let (r, rest) = data.split_at_mut(plane);
+        let (g, b) = rest.split_at_mut(plane);
+        Some((alpha, [r, g, b], rect.width().max(0) as usize))
+    }
+
     pub(super) fn finish(self) -> EffectPass {
         EffectPass {
             rect: self.rect,
@@ -119,14 +138,8 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
     let width = pass.rect.width().max(0) as usize;
     let plane = width * pass.rect.height().max(0) as usize;
     let ox = canvas.ox;
-    let oy = canvas.oy;
-    let w = canvas.w;
     let scale = canvas.effect_scale;
-    let Canvas { px, cover, .. } = canvas;
-    for y in top..bottom {
-        let start = (y - oy) as usize * w;
-        let row = &mut px[start..start + w];
-        let mut coverage = cover.as_deref_mut().map(|bits| &mut bits[start..start + w]);
+    crate::composite_rows::for_each_row(canvas, top, bottom, |y, row, mut coverage| {
         let offset = (y - pass.rect.top) as usize * width + (left - pass.rect.left) as usize;
         let alphas = &pass.alpha[offset..offset + (right - left) as usize];
         match &pass.color {
@@ -171,7 +184,7 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
                 }
             }
         }
-    }
+    });
 }
 
 fn area(rect: PsdRect) -> usize {
@@ -199,6 +212,9 @@ pub(crate) fn content_matte(
     let rw = (x1 - x0) as usize;
     let rh = (y1 - y0) as usize;
     let mut matte = vec![0.0f32; rw * rh];
+    if rw == 0 || rh == 0 {
+        return matte;
+    }
     if !layer.transparency_shapes {
         return vec![1.0; rw * rh];
     }
@@ -223,7 +239,6 @@ pub(crate) fn content_matte(
     if ix1 <= ix0 || iy1 <= iy0 {
         return matte;
     }
-    let at = |x: i32, y: i32| (y - y0) as usize * rw + (x - x0) as usize;
     match channel_plane(layer, -1) {
         Some(alpha) => {
             let lw = layer.rect.width();
@@ -232,27 +247,41 @@ pub(crate) fn content_matte(
             }
             let from = (ix0 - layer.rect.left) as usize;
             let span = from..(ix1 - layer.rect.left) as usize;
-            for y in iy0..iy1 {
-                let ly = (y - layer.rect.top) as usize;
-                let row = alpha.row_span(ly, span.clone(), lw as usize);
-                let row = row.as_deref();
-                for x in ix0..ix1 {
-                    let lx = (x - layer.rect.left) as usize - from;
-                    // A missing alpha sample is opaque, matching the content path.
-                    let a = row.and_then(|r| r.get(lx)).copied().unwrap_or(255);
-                    matte[at(x, y)] = a as f32 / 255.0;
-                }
-            }
+            let start = (ix0 - x0) as usize;
+            matte
+                .par_chunks_mut(rw)
+                .enumerate()
+                .for_each(|(row_idx, out)| {
+                    let y = y0 + row_idx as i32;
+                    if y < iy0 || y >= iy1 {
+                        return;
+                    }
+                    let ly = (y - layer.rect.top) as usize;
+                    let row = alpha.row_span(ly, span.clone(), lw as usize);
+                    let row = row.as_deref();
+                    for (i, x) in (ix0..ix1).enumerate() {
+                        let lx = (x - layer.rect.left) as usize - from;
+                        // A missing alpha sample is opaque, matching the content path.
+                        let a = row.and_then(|r| r.get(lx)).copied().unwrap_or(255);
+                        out[start + i] = a as f32 / 255.0;
+                    }
+                });
         }
         None => {
             if !smart_source_matte(layer, region, &mut matte) {
                 // No `-1` channel and no readable source: the content path treats
                 // the layer as opaque, and so does the matte.
-                for y in iy0..iy1 {
-                    for x in ix0..ix1 {
-                        matte[at(x, y)] = 1.0;
-                    }
-                }
+                let start = (ix0 - x0) as usize;
+                let end = (ix1 - x0) as usize;
+                matte
+                    .par_chunks_mut(rw)
+                    .enumerate()
+                    .for_each(|(row_idx, out)| {
+                        let y = y0 + row_idx as i32;
+                        if y >= iy0 && y < iy1 {
+                            out[start..end].fill(1.0);
+                        }
+                    });
             }
         }
     }

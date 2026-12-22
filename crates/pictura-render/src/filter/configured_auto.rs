@@ -20,7 +20,7 @@ pub fn apply_configured_auto_native(
     }
     let mut store = layer.source_channels.clone().ok_or_else(missing)?;
     let depth = store.depth;
-    let color_ids = if crate::channel(layer, 1).is_some() {
+    let color_ids = if crate::has_channel(layer, 1) {
         &[0, 1, 2][..]
     } else {
         &[0][..]
@@ -40,7 +40,11 @@ pub fn apply_configured_auto_native(
     let n = width * height;
     // Validate every working plane before publishing any native result.
     for &id in color_ids {
-        if crate::channel(layer, id).is_none_or(|plane| plane.len() != n) {
+        if !layer
+            .channels()
+            .iter()
+            .any(|channel| channel.id == id && channel.data.len() == n)
+        {
             return Err(missing());
         }
     }

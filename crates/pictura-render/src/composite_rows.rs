@@ -228,6 +228,19 @@ pub(crate) fn blend_parts_row_fill(
         cover[i] = true;
     }
 
+    if fill >= 1.0 && mode == BlendMode::Normal {
+        if as_ == 1.0 {
+            row[i] = Px {
+                r: cs[0],
+                g: cs[1],
+                b: cs[2],
+                a: 1.0,
+            };
+        } else {
+            row[i] = blend_normal_px(cb, as_, cs);
+        }
+        return;
+    }
     let ab = cb.a;
     if fill < 1.0 {
         let b = blend_fill(mode, [cb.r, cb.g, cb.b], cs, fill);

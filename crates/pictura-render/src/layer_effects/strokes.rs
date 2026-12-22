@@ -1,6 +1,7 @@
 use pictura_adjust::{GradientFillParams, PatternFillParams};
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Document, Layer, PsdRect};
+use rayon::prelude::*;
 
 use crate::composite::desc_item;
 
@@ -483,36 +484,90 @@ pub(super) fn build_stroke(
         StrokeFill::Solid(color) => PassWriter::constant(rect, stroke.blend_mode, rgb_f32(*color)),
         _ => PassWriter::per_pixel(rect, stroke.blend_mode),
     };
-    for y in rect.top..rect.bottom {
-        for x in rect.left..rect.right {
-            let i = (y - py0) as usize * pw + (x - px0) as usize;
-            let (rgb, src_a) = match &stroke.fill {
-                StrokeFill::Solid(c) => (rgb_f32(*c), 1.0),
-                StrokeFill::Gradient { .. } => {
-                    let Some((grad, gw, gh, left, top)) = gradient.as_ref() else {
-                        continue;
-                    };
-                    let (gw, gh, left, top) = (*gw, *gh, *left, *top);
-                    let gx = (x - left).clamp(0, (gw - 1).max(0)) as usize;
-                    let gy = (y - top).clamp(0, (gh - 1).max(0)) as usize;
-                    let c = grad
-                        .get(gy * gw as usize + gx)
-                        .copied()
-                        .unwrap_or([0, 0, 0, 255]);
-                    (rgb4_f32(c), 1.0)
-                }
-                StrokeFill::Pattern { .. } => {
-                    let Some(tile) = pattern.as_ref() else {
-                        continue;
-                    };
-                    let c = tile.get(i).copied().unwrap_or([0, 0, 0, 0]);
-                    (rgb4_f32(c), c[3] as f32 / 255.0)
-                }
+    let rw = rect.width() as usize;
+    match &stroke.fill {
+        StrokeFill::Solid(_) => {
+            writer
+                .alpha_mut()
+                .par_chunks_mut(rw)
+                .enumerate()
+                .for_each(|(row, output)| {
+                    let y = rect.top + row as i32;
+                    for (column, out) in output.iter_mut().enumerate() {
+                        let x = rect.left + column as i32;
+                        let i = (y - py0) as usize * pw + (x - px0) as usize;
+                        let alpha = band[i] * opacity;
+                        if alpha > 0.0 {
+                            *out = alpha;
+                        }
+                    }
+                });
+        }
+        StrokeFill::Gradient { .. } => {
+            let Some((grad, gw, gh, left, top)) = gradient.as_ref() else {
+                return Vec::new();
             };
-            let alpha = band[i] * src_a * opacity;
-            if alpha > 0.0 {
-                writer.emit(x, y, rgb, alpha);
-            }
+            let (gw, gh, left, top) = (*gw, *gh, *left, *top);
+            let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
+                return Vec::new();
+            };
+            alpha
+                .par_chunks_mut(width)
+                .zip(red.par_chunks_mut(width))
+                .zip(green.par_chunks_mut(width))
+                .zip(blue.par_chunks_mut(width))
+                .enumerate()
+                .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+                    let y = rect.top + row as i32;
+                    let gy = (y - top).clamp(0, (gh - 1).max(0)) as usize;
+                    for col in 0..width {
+                        let x = rect.left + col as i32;
+                        let i = (y - py0) as usize * pw + (x - px0) as usize;
+                        let alpha_value = band[i] * opacity;
+                        if alpha_value <= 0.0 {
+                            continue;
+                        }
+                        let gx = (x - left).clamp(0, (gw - 1).max(0)) as usize;
+                        let c = grad
+                            .get(gy * gw as usize + gx)
+                            .copied()
+                            .unwrap_or([0, 0, 0, 255]);
+                        alpha_row[col] = alpha_value;
+                        red_row[col] = c[0];
+                        green_row[col] = c[1];
+                        blue_row[col] = c[2];
+                    }
+                });
+        }
+        StrokeFill::Pattern { .. } => {
+            let Some(tile) = pattern.as_ref() else {
+                return Vec::new();
+            };
+            let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
+                return Vec::new();
+            };
+            alpha
+                .par_chunks_mut(width)
+                .zip(red.par_chunks_mut(width))
+                .zip(green.par_chunks_mut(width))
+                .zip(blue.par_chunks_mut(width))
+                .enumerate()
+                .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+                    let y = rect.top + row as i32;
+                    for col in 0..width {
+                        let x = rect.left + col as i32;
+                        let i = (y - py0) as usize * pw + (x - px0) as usize;
+                        let c = tile.get(i).copied().unwrap_or([0, 0, 0, 0]);
+                        let alpha_value = band[i] * (c[3] as f32 / 255.0) * opacity;
+                        if alpha_value <= 0.0 {
+                            continue;
+                        }
+                        alpha_row[col] = alpha_value;
+                        red_row[col] = c[0];
+                        green_row[col] = c[1];
+                        blue_row[col] = c[2];
+                    }
+                });
         }
     }
     vec![writer.finish()]
@@ -642,8 +697,4 @@ fn rgb_f32(c: [u8; 3]) -> [f32; 3] {
         c[1] as f32 / 255.0,
         c[2] as f32 / 255.0,
     ]
-}
-
-fn rgb4_f32(c: [u8; 4]) -> [f32; 3] {
-    rgb_f32([c[0], c[1], c[2]])
 }

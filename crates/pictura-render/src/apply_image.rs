@@ -20,7 +20,7 @@ use rayon::prelude::*;
 use crate::blend::blend;
 use crate::composite_native::composite_native;
 use crate::filter::coverage;
-use crate::{channel, composite_rgba, resolve_path};
+use crate::{channel, composite_rgba, has_channel, resolve_path};
 
 /// The blend slot. Add and Subtract exist only here, never as layer modes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -286,7 +286,7 @@ pub struct ApplyImageTarget {
 pub fn apply_image_native(doc: &Document, path: &str) -> Result<bool, FilterError> {
     let layer = resolve_path(doc, path)
         .ok_or_else(|| FilterError::InvalidParams("the active layer no longer exists".into()))?;
-    let ids: &[i16] = if channel(layer, 1).is_some() {
+    let ids: &[i16] = if has_channel(layer, 1) {
         &[0, 1, 2]
     } else {
         &[0]
@@ -642,5 +642,43 @@ pub fn apply_image_region(
         _ => Err(FilterError::InvalidParams(
             "the layer has no native store".into(),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pictura_core::{assert_no_materialization, Channel, ColorMode, LayerParts, LayerStack};
+
+    fn diverged_channel(id: i16, size: usize, seed: u8) -> Channel {
+        let mut data: Plane<u8> = vec![seed; size * size].into();
+        assert!(data.tile(size, size));
+        let held = data.clone();
+        data.write_rect_from(0..1, 0..1, size, &[seed.wrapping_add(1)]);
+        drop(held);
+        Channel { id, data }
+    }
+
+    #[test]
+    fn native_target_check_does_not_materialize_a_tiled_layer() {
+        let size = 300usize;
+        let rect = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: size as i32,
+            right: size as i32,
+        };
+        let layer = pictura_codec::layer_from_parts(LayerParts {
+            name: "tiled".into(),
+            rect,
+            channels: [0i16, 1, 2, -1]
+                .map(|id| diverged_channel(id, size, id as u8))
+                .to_vec(),
+            ..Default::default()
+        });
+        let mut doc = Document::new(size as u32, size as u32, ColorMode::Rgb, BitDepth::Eight);
+        doc.layers = LayerStack::from_layers(vec![layer]);
+        let native = assert_no_materialization(|| apply_image_native(&doc, "0"));
+        assert!(!native.expect("the active layer resolves"));
     }
 }

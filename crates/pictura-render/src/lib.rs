@@ -53,11 +53,13 @@ pub use document_composite::{
 pub mod damage;
 mod layer_source;
 pub use layer_effects::{layer_effects_pad, layer_paint_bounds};
-pub use layer_source::purge_source_cache;
+pub use layer_source::{purge_source_cache, set_source_cache_budget};
 mod mask_refine;
 pub use mask_refine::mask_feather_reach;
 mod render_session;
 pub use render_session::{RenderSession, DEFAULT_PREVIEW_BUDGET};
+mod stroke_backdrop;
+pub use stroke_backdrop::{StrokeBackdrop, BACKDROP_BLOCK, DEFAULT_BACKDROP_BUDGET};
 mod region_level;
 mod scheduler;
 mod smart_source;
@@ -81,7 +83,7 @@ mod pyramid_level;
 mod view_pyramid;
 #[cfg(any(feature = "gpu", test))]
 pub(crate) use composite::mask_alpha;
-pub(crate) use composite::{channel, channel_plane, render_smart_source};
+pub(crate) use composite::{channel, channel_plane, has_channel, render_smart_source};
 pub use composite::{
     composite_rgba, decode_adjustment, encode_brightness_contrast,
     encode_brightness_contrast_legacy, encode_brightness_contrast_params, encode_hue_saturation,

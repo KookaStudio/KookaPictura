@@ -28,6 +28,21 @@ pub const DISPLAY_CAP: u64 = 192 * MIB;
 /// The display tile cache may hold one part in this many of the ceiling.
 pub const DISPLAY_SHARE: u64 = 4;
 
+/// The renderer's layer-source cache and stroke backdrop may each hold one
+/// part in this many of the ceiling (#1944), between the floor and the cap.
+pub const RENDER_CACHE_SHARE: u64 = 8;
+pub const RENDER_CACHE_FLOOR: u64 = 64 * MIB;
+pub const RENDER_CACHE_CAP: u64 = 1024 * MIB;
+/// The render cache budget when the host reports no ceiling.
+pub const RENDER_CACHE_DEFAULT: u64 = 256 * MIB;
+
+/// The render cache budget for a memory ceiling (see [`RENDER_CACHE_SHARE`]).
+pub fn render_cache_budget_of(ceiling: Option<u64>) -> u64 {
+    ceiling.map_or(RENDER_CACHE_DEFAULT, |ceiling| {
+        (ceiling / RENDER_CACHE_SHARE).clamp(RENDER_CACHE_FLOOR, RENDER_CACHE_CAP)
+    })
+}
+
 /// Why memory was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryError {
@@ -300,6 +315,11 @@ impl Governor {
         self.ceiling().map_or(DISPLAY_CAP, |ceiling| {
             (ceiling / DISPLAY_SHARE).min(DISPLAY_CAP)
         })
+    }
+
+    /// The bytes each renderer cache may hold: [`render_cache_budget_of`].
+    pub fn render_cache_budget(&self) -> u64 {
+        render_cache_budget_of(self.ceiling())
     }
 
     pub fn room(&self) -> Option<u64> {

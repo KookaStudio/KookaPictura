@@ -4,7 +4,7 @@ use pictura_core::{
 };
 use pictura_filters::FilterError;
 
-use crate::{channel, filter::coverage_row};
+use crate::{filter::coverage_row, has_channel};
 
 pub(crate) fn apply_native_region(
     layer: &mut Layer,
@@ -26,7 +26,7 @@ pub(crate) fn apply_native_region(
     let invalid =
         || FilterError::InvalidParams("incomplete 16-bit Shadows/Highlights layer".into());
     let clear_locked = layer_transparency_locked(layer);
-    let grayscale = channel(layer, 1).is_none() && channel(layer, 2).is_none();
+    let grayscale = !has_channel(layer, 1) && !has_channel(layer, 2);
     let ids: &[i16] = if grayscale { &[0] } else { &[0, 1, 2] };
     let (channels, source) = layer.channels_and_source_mut();
     let store = source.as_mut().ok_or_else(invalid)?;
