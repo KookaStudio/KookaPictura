@@ -640,9 +640,7 @@ private:
     int pickerChoice_ = 0;
     bool textGammaEnabled_ = true;
     double textGamma_ = 1.45;
-    bool typeShowAsianOptions_ = false;
-    bool typeMiddleEastern_ = false;
-    bool typeMissingGlyphProtection_ = true;
+    TypePreferenceState typePrefs_;
     int fontPreviewSize_ = 2;
     QString typeDefaultsJson_;
     bool gpuAvailable_ = true;

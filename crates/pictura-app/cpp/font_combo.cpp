@@ -22,6 +22,73 @@ namespace {
 // Type > Font Preview Size: 0 None, 1 Small, 2 Medium, 3 Large, 4 Extra
 // Large, 5 Huge. None skips the sample; the rest add pixels over the UI font.
 int g_fontPreviewSize = 2;
+bool g_showFontNamesInEnglish = false;
+
+QString englishNameFromTable(const QByteArray& table)
+{
+    if (table.size() < 6) {
+        return {};
+    }
+    const auto u16 = [&table](int at) {
+        return (quint8(table.at(at)) << 8) | quint8(table.at(at + 1));
+    };
+    const int count = u16(2);
+    const int stringOffset = u16(4);
+    QString best;
+    int bestScore = -1;
+    for (int i = 0; i < count; ++i) {
+        const int record = 6 + i * 12;
+        if (record + 12 > table.size()) {
+            break;
+        }
+        const int platform = u16(record);
+        const int language = u16(record + 4);
+        const int nameId = u16(record + 6);
+        if (nameId != 1 && nameId != 16) {
+            continue;
+        }
+        const int length = u16(record + 8);
+        const int offset = u16(record + 10);
+        if (length <= 0 || stringOffset + offset + length > table.size()) {
+            continue;
+        }
+        int score = -1;
+        if (platform == 3 && (language & 0x3ff) == 0x09) {
+            score = 4;
+        } else if (platform == 0) {
+            score = 3;
+        } else if (platform == 1 && language == 0) {
+            score = 2;
+        } else if (platform == 3 && language == 0) {
+            score = 1;
+        }
+        if (score < 0 || (nameId == 16 && score < 4)) {
+            continue;
+        }
+        if (nameId == 16) {
+            score += 1;
+        }
+        if (score <= bestScore) {
+            continue;
+        }
+        QString text;
+        if (platform == 3 || platform == 0) {
+            text.reserve(length / 2);
+            for (int j = 0; j + 1 < length; j += 2) {
+                const ushort unit = ushort((quint8(table.at(stringOffset + offset + j)) << 8)
+                                           | quint8(table.at(stringOffset + offset + j + 1)));
+                text.append(QChar(unit));
+            }
+        } else {
+            text = QString::fromLatin1(table.constData() + stringOffset + offset, length);
+        }
+        if (!text.isEmpty()) {
+            best = text;
+            bestScore = score;
+        }
+    }
+    return best;
+}
 
 int previewExtra()
 {
@@ -66,6 +133,7 @@ public:
                const QModelIndex& index) const override
     {
         const QString family = index.data(Qt::DisplayRole).toString();
+        const QString shown = showFontNamesInEnglish() ? englishFamilyName(family) : family;
         const QFont& ui = option.font;
         painter->save();
         if (option.state & QStyle::State_Selected) {
@@ -79,8 +147,8 @@ public:
         scalable_.paint(painter, rect, Qt::AlignLeft | Qt::AlignVCenter);
         rect.setLeft(rect.left() + iconSize.width() + 4);
         painter->setFont(ui);
-        const int nameWidth = QFontMetrics(ui).horizontalAdvance(family);
-        painter->drawText(rect, Qt::AlignVCenter | Qt::TextSingleLine, family);
+        const int nameWidth = QFontMetrics(ui).horizontalAdvance(shown);
+        painter->drawText(rect, Qt::AlignVCenter | Qt::TextSingleLine, shown);
 
         const QString sample = fontPreviewSize() == 0 ? QString() : sampleFor(family);
         if (!sample.isEmpty()) {
@@ -103,10 +171,11 @@ public:
     {
         const QFontMetrics metrics(option.font);
         const QString family = index.data(Qt::DisplayRole).toString();
+        const QString shown = showFontNamesInEnglish() ? englishFamilyName(family) : family;
         const int base = qMax(1, QFontInfo(option.font).pixelSize());
         const int samplePx = base + previewExtra();
         const int width = 2 + scalable_.actualSize(QSize(16, 16)).width() + 4
-            + metrics.horizontalAdvance(family) + kGap
+            + metrics.horizontalAdvance(shown) + kGap
             + (fontPreviewSize() == 0
                    ? 0
                    : metrics.horizontalAdvance(QStringLiteral("Sample")) * samplePx / base)
@@ -247,6 +316,39 @@ int fontPreviewSize()
 void setFontPreviewSize(int size)
 {
     g_fontPreviewSize = qBound(0, size, 5);
+}
+
+void setShowFontNamesInEnglish(bool on)
+{
+    g_showFontNamesInEnglish = on;
+}
+
+bool showFontNamesInEnglish()
+{
+    return g_showFontNamesInEnglish;
+}
+
+QString englishFamilyName(const QString& family)
+{
+    static QHash<QString, QString> cache;
+    const auto cached = cache.constFind(family);
+    if (cached != cache.constEnd()) {
+        return *cached;
+    }
+    QString english = family;
+    if (QFontDatabase::hasFamily(family)) {
+        const QRawFont raw = QRawFont::fromFont(QFont(family));
+        if (raw.isValid()) {
+            const QString fromTable = englishNameFromTable(raw.fontTable("name"));
+            if (!fromTable.isEmpty()) {
+                english = fromTable;
+            } else if (!raw.familyName().isEmpty()) {
+                english = raw.familyName();
+            }
+        }
+    }
+    cache.insert(family, english);
+    return english;
 }
 
 } // namespace pictura

@@ -19,6 +19,7 @@
 #include "plugin_host.h"
 #include "settings_backup.h"
 #include "status_readouts.h"
+#include "type_key_filter.h"
 #include "update_preferences_page.h"
 
 #include <QtCore/QCoreApplication>
@@ -185,9 +186,12 @@ void PicturaMainWindow::showPreferences(const QString& page)
         }
         preferencesDialog_->setGpuComputeEnabled(gpuCandidatesAvailable_);
         preferencesDialog_->setTypePlaceholderText(!tools_ || tools_->typePlaceholderText());
-        preferencesDialog_->setTypeShowAsianOptions(typeShowAsianOptions_);
-        preferencesDialog_->setTypeMiddleEastern(typeMiddleEastern_);
-        preferencesDialog_->setTypeMissingGlyphProtection(typeMissingGlyphProtection_);
+        preferencesDialog_->setTypeShowAsianOptions(typePrefs_.showAsianOptions);
+        preferencesDialog_->setTypeMiddleEastern(typePrefs_.middleEastern);
+        preferencesDialog_->setTypeMissingGlyphProtection(typePrefs_.missingGlyphProtection);
+        preferencesDialog_->setTypeUseSmartQuotes(typePrefs_.useSmartQuotes);
+        preferencesDialog_->setTypeShowFontNamesInEnglish(typePrefs_.showFontNamesInEnglish);
+        preferencesDialog_->setTypeUseEscKeyToCommit(typePrefs_.useEscKeyToCommit);
         if (auto* agent = findChild<AgentControl*>(QString(), Qt::FindDirectChildrenOnly)) {
             preferencesDialog_->addPage(PreferencesDialog::kAgentControl,
                                         new AgentControlPage(agent));
@@ -369,13 +373,31 @@ void PicturaMainWindow::showPreferences(const QString& page)
                 [this](bool on) { setTypeMiddleEastern(on); });
         connect(preferencesDialog_, &PreferencesDialog::typeMissingGlyphProtectionChanged, this,
                 [this](bool on) {
-                    typeMissingGlyphProtection_ = on;
+                    typePrefs_.missingGlyphProtection = on;
                     pictura::type_api::setMissingGlyphProtection(on);
                     for (const DocEntry* entry : documents_->docs()) {
                         if (entry && entry->view) {
                             pictura::type_api::refreshMissingGlyphProtection(*entry->view);
                         }
                     }
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::typeUseSmartQuotesChanged, this,
+                [this](bool on) {
+                    typePrefs_.useSmartQuotes = on;
+                    pictura::setUseSmartQuotes(on);
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::typeShowFontNamesInEnglishChanged, this,
+                [this](bool on) {
+                    typePrefs_.showFontNamesInEnglish = on;
+                    pictura::setShowFontNamesInEnglish(on);
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::typeUseEscKeyToCommitChanged, this,
+                [this](bool on) {
+                    typePrefs_.useEscKeyToCommit = on;
+                    pictura::setEscKeyCommitsText(on);
                     saveSession();
                 });
     }
@@ -388,9 +410,9 @@ void PicturaMainWindow::showPreferences(const QString& page)
 
 void PicturaMainWindow::wireTypeRuntime(MenuRegistrar::Runtime& runtime)
 {
-    runtime.typeShowAsianOptions = [this]() { return typeShowAsianOptions_; };
+    runtime.typeShowAsianOptions = [this]() { return typePrefs_.showAsianOptions; };
     runtime.setTypeShowAsianOptions = [this](bool on) { setTypeShowAsianOptions(on); };
-    runtime.typeMiddleEastern = [this]() { return typeMiddleEastern_; };
+    runtime.typeMiddleEastern = [this]() { return typePrefs_.middleEastern; };
     runtime.setTypeMiddleEastern = [this](bool on) { setTypeMiddleEastern(on); };
     runtime.fontPreviewSize = [this]() { return fontPreviewSize_; };
     runtime.setFontPreviewSize = [this](int size) { setFontPreviewSize(size); };
@@ -402,18 +424,24 @@ void PicturaMainWindow::wireTypeRuntime(MenuRegistrar::Runtime& runtime)
 void PicturaMainWindow::loadTypePreferences(const Preferences& prefs)
 {
     applyTextGamma(prefs.textGammaEnabled, prefs.textGamma);
-    typeShowAsianOptions_ = prefs.typeShowAsianOptions;
-    typeMiddleEastern_ = prefs.typeMiddleEastern;
+    typePrefs_.showAsianOptions = prefs.typeShowAsianOptions;
+    typePrefs_.middleEastern = prefs.typeMiddleEastern;
     fontPreviewSize_ = prefs.fontPreviewSize;
     pictura::setFontPreviewSize(fontPreviewSize_);
     typeDefaultsJson_ = prefs.typeDefaults;
-    typeMissingGlyphProtection_ = prefs.typeMissingGlyphProtection;
-    type_api::setMissingGlyphProtection(typeMissingGlyphProtection_);
+    typePrefs_.missingGlyphProtection = prefs.typeMissingGlyphProtection;
+    type_api::setMissingGlyphProtection(typePrefs_.missingGlyphProtection);
+    typePrefs_.useSmartQuotes = prefs.typeUseSmartQuotes;
+    pictura::setUseSmartQuotes(typePrefs_.useSmartQuotes);
+    typePrefs_.showFontNamesInEnglish = prefs.typeShowFontNamesInEnglish;
+    pictura::setShowFontNamesInEnglish(typePrefs_.showFontNamesInEnglish);
+    typePrefs_.useEscKeyToCommit = prefs.typeUseEscKeyToCommit;
+    pictura::setEscKeyCommitsText(typePrefs_.useEscKeyToCommit);
 }
 
 void PicturaMainWindow::setTypeShowAsianOptions(bool on)
 {
-    typeShowAsianOptions_ = on;
+    typePrefs_.showAsianOptions = on;
     if (preferencesDialog_) {
         preferencesDialog_->setTypeShowAsianOptions(on);
     }
@@ -425,7 +453,7 @@ void PicturaMainWindow::setTypeShowAsianOptions(bool on)
 
 void PicturaMainWindow::setTypeMiddleEastern(bool on)
 {
-    typeMiddleEastern_ = on;
+    typePrefs_.middleEastern = on;
     if (preferencesDialog_) {
         preferencesDialog_->setTypeMiddleEastern(on);
     }

@@ -2,7 +2,9 @@
 
 // The keys a Type session takes from the window while it is open.
 
+#include <QtCore/QChar>
 #include <QtCore/QObject>
+#include <QtCore/QString>
 
 #include <functional>
 #include <utility>
@@ -11,6 +13,20 @@ class QKeyEvent;
 class QWidget;
 
 namespace pictura {
+
+class TypeTextEdit;
+
+// Type preferences that affect key handling: Use Smart Quotes and Use ESC key
+// to commit text. Process-wide, applied by the frame.
+void setUseSmartQuotes(bool on);
+bool useSmartQuotes();
+void setEscKeyCommitsText(bool on);
+bool escKeyCommitsText();
+// Replace straight quotes in `text` with typographic opening/closing quotes,
+// using `before` (the character before the insertion point; null at the start).
+QString applySmartQuotes(const QString& text, QChar before);
+// Insert typed or pasted text into a session, applying Smart Quotes when on.
+void insertTypeText(TypeTextEdit& edit, const QString& text);
 
 // Ctrl+Enter (or keypad Enter) commits the session.
 bool commitKey(const QKeyEvent& key);

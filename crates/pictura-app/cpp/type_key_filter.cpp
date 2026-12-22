@@ -3,12 +3,75 @@
 #include "type_key_filter.h"
 
 #include "text_input.h"
+#include "type_text_edit.h"
 
 #include <QtCore/QEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QWidget>
 
 namespace pictura {
+
+namespace {
+
+bool g_useSmartQuotes = true;
+bool g_escCommitsText = false;
+
+bool opensQuote(QChar before)
+{
+    return before.isNull() || before.isSpace() || before == QLatin1Char('\r')
+        || before == QLatin1Char('\n') || QStringLiteral("([{—–-").contains(before);
+}
+
+} // namespace
+
+void setUseSmartQuotes(bool on)
+{
+    g_useSmartQuotes = on;
+}
+
+bool useSmartQuotes()
+{
+    return g_useSmartQuotes;
+}
+
+void setEscKeyCommitsText(bool on)
+{
+    g_escCommitsText = on;
+}
+
+bool escKeyCommitsText()
+{
+    return g_escCommitsText;
+}
+
+QString applySmartQuotes(const QString& text, QChar before)
+{
+    QString result;
+    result.reserve(text.size());
+    QChar previous = before;
+    for (const QChar c : text) {
+        if (c == QLatin1Char('"')) {
+            result.append(opensQuote(previous) ? QChar(0x201C) : QChar(0x201D));
+        } else if (c == QLatin1Char('\'')) {
+            result.append(opensQuote(previous) ? QChar(0x2018) : QChar(0x2019));
+        } else {
+            result.append(c);
+        }
+        previous = c;
+    }
+    return result;
+}
+
+void insertTypeText(TypeTextEdit& edit, const QString& text)
+{
+    if (!useSmartQuotes()) {
+        edit.insert(text);
+        return;
+    }
+    const int at = edit.selectionStart();
+    const QChar before = at > 0 ? edit.text().at(at - 1) : QChar();
+    edit.insert(applySmartQuotes(text, before));
+}
 
 bool commitKey(const QKeyEvent& key)
 {

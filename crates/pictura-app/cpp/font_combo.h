@@ -20,4 +20,11 @@ void useFastFontPreviews(QFontComboBox* combo);
 int fontPreviewSize();
 void setFontPreviewSize(int size);
 
+// Type > Show Font Names In English. When on, font lists paint the English
+// family name from the face's `name` table while keeping the original family
+// for font resolution.
+void setShowFontNamesInEnglish(bool on);
+bool showFontNamesInEnglish();
+QString englishFamilyName(const QString& family);
+
 } // namespace pictura
