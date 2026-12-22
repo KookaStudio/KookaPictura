@@ -647,6 +647,9 @@ void PanelHost::wireStaticPanels()
         if (propertiesPanel_) {
             propertiesPanel_->refresh();
         }
+        if (infoPanel_) {
+            infoPanel_->refresh();
+        }
         if (commands_) {
             if (refreshingDock_) {
                 registryRefreshPending_ = true;

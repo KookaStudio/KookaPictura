@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QDataStream>
 #include <QtCore/QPointF>
 #include <QtCore/QScopeGuard>
@@ -25,6 +26,7 @@
 #include "api/layers_bridge.h"
 #include "api/engine_bridge.h"
 #include "panels/info_panel.h"
+#include "panels/layers_panel.h"
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 
@@ -95,6 +97,16 @@ private slots:
     void rulerModeSwapsTopRightBlock();
     void offCanvasBlanksColorReadouts();
     void docLineIsPresent();
+    void documentDetailsShowDimensionsModeAndState();
+    void documentDetailsZoomFollowsCanvas();
+    void documentDetailsPhysicalUnitsUsePpi();
+    void documentDetailsTrackFileState();
+    void documentDetailsListExtraChannels();
+    void layerDetailsShowTypeChannelsAndPixel();
+    void layerDetailsShowShapeType();
+    void layerDetailsFollowLayersPanelSelection();
+    void detailNumbersUseNumericLocale();
+    void detailsBlankWithoutDocument();
     void cursorMoveDoesNotRestatTheDocument();
     void cursorMovesReuseTheSelectionBounds();
     void toolRowDescribesActiveTool();
@@ -154,6 +166,7 @@ void InfoPanelTest::openDocument(const QString& name)
     panel_->setMeasurementUnitForTest(1, QStringLiteral("Pixels"));
     panel_->setBitDepthForTest(0, 8);
     panel_->setBitDepthForTest(1, 8);
+    panel_->setZoom(1.0);
 }
 
 void InfoPanelTest::defaultColorModeIsActualColor()
@@ -356,6 +369,205 @@ void InfoPanelTest::docLineIsPresent()
     QVERIFY2(panel_->docTextForTest().contains(QStringLiteral("2.0K")), "memory footprint");
 }
 
+void InfoPanelTest::documentDetailsShowDimensionsModeAndState()
+{
+    openDocument(QStringLiteral("Details"));
+    const QStringList expected = {
+        QStringLiteral("Size: 16 × 16 px · 0.22 × 0.22 in · 0.56 × 0.56 cm"),
+        QStringLiteral("Color: RGB · 8-bit/channel · Channels (3): R, G, B"),
+        QStringLiteral("Layers: 1 · File: — · Modified: No"),
+        QStringLiteral("Zoom: 100%"),
+        QStringLiteral("Path: Untitled"),
+    };
+    QCOMPARE(panel_->documentDetailsForTest(), expected.join(QLatin1Char('\n')));
+}
+
+void InfoPanelTest::documentDetailsZoomFollowsCanvas()
+{
+    openDocument(QStringLiteral("ZoomDetails"));
+    panel_->setView(view_);
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 100%")),
+             qPrintable(panel_->documentDetailsForTest()));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas != nullptr);
+    canvas->setZoom(2.0, QPointF(8, 8));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 200%")),
+             qPrintable(panel_->documentDetailsForTest()));
+    canvas->setZoom(0.5, QPointF(8, 8));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 50%")),
+             qPrintable(panel_->documentDetailsForTest()));
+}
+
+void InfoPanelTest::documentDetailsPhysicalUnitsUsePpi()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("PpiDetails"), 600, 600, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    QVERIFY(pictura::image_size_apply(*view_, QString(), 600, 600, 300.0, false));
+    panel_->setView(view_);
+    panel_->refresh();
+    QVERIFY2(panel_->documentDetailsForTest().contains(
+                 QStringLiteral("Size: 600 × 600 px · 2.00 × 2.00 in · 5.08 × 5.08 cm")),
+             qPrintable(panel_->documentDetailsForTest()));
+}
+
+void InfoPanelTest::documentDetailsTrackFileState()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("state.png"));
+    QImage image(16, 16, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QVERIFY(image.save(path));
+    const auto sizeText = [](const QString& file) {
+        const qint64 bytes = QFileInfo(file).size();
+        constexpr double kMiB = 1024.0 * 1024.0;
+        return bytes >= qint64(kMiB)
+                   ? QString::number(bytes / kMiB, 'f', 1) + QLatin1Char('M')
+                   : QString::number(bytes / 1024.0, 'f', 1) + QLatin1Char('K');
+    };
+    QVERIFY(window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    panel_->setView(view_);
+    panel_->refresh();
+    QString details = panel_->documentDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("Path: ") + path), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("File: ") + sizeText(path)), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("Modified: No")), qPrintable(details));
+
+    view_->set_active_layer(QStringLiteral("0"));
+    QVERIFY(view_->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                               QStringLiteral("normal"), false, false));
+    QVERIFY(view_->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view_->end_paint());
+    QCoreApplication::processEvents();
+    panel_->refresh();
+    details = panel_->documentDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("Modified: Yes")), qPrintable(details));
+
+    const QString psdPath = dir.filePath(QStringLiteral("state.psd"));
+    QVERIFY(window_->saveActiveAs(psdPath));
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->documentDetailsForTest().contains(QStringLiteral("Modified: No")),
+                             1000);
+    details = panel_->documentDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("Path: ") + psdPath), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("File: ") + sizeText(psdPath)), qPrintable(details));
+}
+
+void InfoPanelTest::documentDetailsListExtraChannels()
+{
+    openDocument(QStringLiteral("ExtraChannels"));
+    QVERIFY(pictura::channels_new_alpha_with_options(*view_, QStringLiteral("Alpha 1"), false,
+                                                     255, 0, 0, 50) >= 0);
+    panel_->refresh();
+    QVERIFY2(panel_->documentDetailsForTest().contains(
+                 QStringLiteral("Channels (4): R, G, B, Alpha 1")),
+             qPrintable(panel_->documentDetailsForTest()));
+}
+
+void InfoPanelTest::layerDetailsShowTypeChannelsAndPixel()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("pixels.png"));
+    QImage image(16, 16, QImage::Format_ARGB32);
+    image.fill(qRgba(10, 20, 30, 128));
+    QVERIFY(image.save(path));
+    QVERIFY(window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    panel_->setView(view_);
+    panel_->setCursorPosition(QPointF(2, 2));
+    panel_->refresh();
+    const QString details = panel_->layerDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("Layer: pixels (Pixel)")), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("16 × 16 px")), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("Layer channels: R, G, B, A")), qPrintable(details));
+    QCOMPARE(panel_->layerPixelForTest(),
+             QStringLiteral("Layer pixel: R : 10  G : 20  B : 30  A : 128"));
+    panel_->setCursorPosition(QPointF(100, 100));
+    QCOMPARE(panel_->layerPixelForTest(), QStringLiteral("Layer pixel: —"));
+}
+
+void InfoPanelTest::layerDetailsShowShapeType()
+{
+    openDocument(QStringLiteral("ShapeInfo"));
+    pictura::ShapeSpec square{};
+    square.kind = 0;
+    square.boxed = true;
+    square.x0 = 2;
+    square.y0 = 2;
+    square.x1 = 8;
+    square.y1 = 8;
+    const QString shape = pictura::shape_add_layer(*view_, square, 0xffff0000u);
+    QVERIFY2(!shape.isEmpty(), "shape layer created");
+    view_->set_active_layer(shape);
+    panel_->refresh();
+    const QString details = panel_->layerDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("(Shape)")), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("Layer channels: Vector Mask")), qPrintable(details));
+}
+
+void InfoPanelTest::layerDetailsFollowLayersPanelSelection()
+{
+    openDocument(QStringLiteral("LayerSelection"));
+    const QString fill = view_->add_solid_fill(0xff00ff00u);
+    QVERIFY2(!fill.isEmpty(), "fill layer created");
+    QCoreApplication::processEvents();
+    auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(layers != nullptr);
+    QVERIFY(layers->selectRowForTest(fill));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("(Adjustment)")),
+             qPrintable(panel_->layerDetailsForTest()));
+    QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("Color Fill 1")),
+             qPrintable(panel_->layerDetailsForTest()));
+    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("Layer 0 (Pixel)")),
+             qPrintable(panel_->layerDetailsForTest()));
+}
+
+void InfoPanelTest::detailNumbersUseNumericLocale()
+{
+    const pictura::test::ScopedDefaultLocale numbers{QLocale(QLocale::German)};
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("locale.png"));
+    QImage image(16, 16, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QVERIFY(image.save(path));
+    QVERIFY(window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    panel_->setView(view_);
+    panel_->refresh();
+    const QString details = panel_->documentDetailsForTest();
+    QVERIFY2(details.contains(QStringLiteral("0,22 × 0,22 in")), qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("0,56 × 0,56 cm")), qPrintable(details));
+    QVERIFY2(details.contains(QRegularExpression(QStringLiteral(R"(File: \d,\d[KM])"))),
+             qPrintable(details));
+}
+
+void InfoPanelTest::detailsBlankWithoutDocument()
+{
+    openDocument(QStringLiteral("BlankDetails"));
+    QVERIFY(!panel_->documentDetailsForTest().isEmpty());
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    panel_->setView(window_->activeView());
+    QVERIFY(panel_->documentDetailsForTest().isEmpty());
+    QVERIFY(panel_->layerDetailsForTest().isEmpty());
+    QVERIFY(panel_->layerPixelForTest().isEmpty());
+}
+
 // #754: a pointer move must not restat the document file. Removing the file
 // after opening makes a per-move stat observable: the disk size would fall to
 // zero and the line would change.
@@ -374,11 +586,15 @@ void InfoPanelTest::cursorMoveDoesNotRestatTheDocument()
     panel_->setView(view_);
     panel_->setCursorPosition(QPointF(2, 2));
     const QString before = panel_->docTextForTest();
+    const QString detailsBefore = panel_->documentDetailsForTest();
+    const QString layerBefore = panel_->layerDetailsForTest();
     QVERIFY2(before.startsWith(QStringLiteral("Doc: ")), "doc line present");
 
     QVERIFY(QFile::remove(path));
     panel_->setCursorPosition(QPointF(4, 4));
     QCOMPARE(panel_->docTextForTest(), before);
+    QCOMPARE(panel_->documentDetailsForTest(), detailsBefore);
+    QCOMPARE(panel_->layerDetailsForTest(), layerBefore);
 }
 
 void InfoPanelTest::cursorMovesReuseTheSelectionBounds()

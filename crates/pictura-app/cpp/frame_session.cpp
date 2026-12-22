@@ -2,6 +2,7 @@
 #include "frame_includes.h"
 #include "menu_set_controller.h"
 #include "shortcut_set_controller.h"
+#include "panels/info_panel.h"
 #include "panels/layers_panel.h"
 #include "panels/panel_column.h"
 
@@ -439,8 +440,12 @@ void PicturaMainWindow::restoreSessionWindowGeometry(const SessionState& state)
 
 void PicturaMainWindow::onCanvasZoomChanged()
 {
+    auto* canvas = qobject_cast<ImageView*>(sender());
+    if (canvas && imageView() == canvas && panels_ && panels_->infoPanel()) {
+        panels_->infoPanel()->setZoom(canvas->zoom());
+    }
     updateStatus();
-    if (const DocWindow* window = windowOfCanvas(qobject_cast<ImageView*>(sender()))) {
+    if (const DocWindow* window = windowOfCanvas(canvas)) {
         updateTabTitle(indexOfDoc(window->doc));
         updateWindowTitle();
     }
