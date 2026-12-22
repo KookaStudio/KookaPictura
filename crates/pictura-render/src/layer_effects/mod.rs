@@ -105,6 +105,7 @@ pub(crate) mod legacy;
 mod light;
 mod materialize;
 mod overlays;
+mod parallel;
 mod planes;
 mod resolved;
 pub(crate) use planes::content_matte;
@@ -872,27 +873,19 @@ pub(crate) fn build_layer_passes(
     {
         tasks.push(EffectTask::Bevel(bevel));
     }
+    let extent = layer
+        .rect
+        .grow(effect_change_reach(effects))
+        .intersect(build.mask_clip);
+    let area = extent.map_or(0, |r| r.width() as u64 * r.height() as u64);
     let mut out = crate::layer_source::LayerPasses::default();
-    if tasks.len() <= 1 {
-        for task in tasks {
-            let passes = build_task(task, layer, doc, build, fill);
-            match task.group() {
-                0 => out.below.extend(passes),
-                1 => out.fold.extend(passes),
-                _ => out.above.extend(passes),
-            }
-        }
-    } else {
-        let results: Vec<(EffectTask<'_>, Vec<EffectPass>)> = tasks
-            .into_par_iter()
-            .map(|task| (task, build_task(task, layer, doc, build, fill)))
-            .collect();
-        for (task, passes) in results {
-            match task.group() {
-                0 => out.below.extend(passes),
-                1 => out.fold.extend(passes),
-                _ => out.above.extend(passes),
-            }
+    for (task, passes) in parallel::build_tasks(tasks, area, |task| {
+        build_task(task, layer, doc, build, fill)
+    }) {
+        match task.group() {
+            0 => out.below.extend(passes),
+            1 => out.fold.extend(passes),
+            _ => out.above.extend(passes),
         }
     }
     planes::apply_output_masks(&mut out, layer, build.mask_clip);

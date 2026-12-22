@@ -72,6 +72,10 @@ impl StrokeBackdrop {
         self.evict_to(budget, &[]);
     }
 
+    pub fn budget(&self) -> usize {
+        self.budget
+    }
+
     /// Drop every block.
     pub fn clear(&mut self) {
         self.blocks.clear();

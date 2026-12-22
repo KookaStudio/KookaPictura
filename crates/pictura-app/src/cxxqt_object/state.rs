@@ -215,6 +215,9 @@ pub struct PictureViewRust {
     /// The painted root layer the backdrop serves, while a stroke is live and
     /// through its commit.
     pub(super) backdrop_resume: Option<usize>,
+    /// The backdrop budget Memory Usage asked for when the stroke armed,
+    /// applied whenever the backdrop is next locked.
+    pub(super) backdrop_budget: usize,
     /// The live display-only preview, if one is in progress.
     pub(super) display_preview: Option<super::display_preview::DisplayPreview>,
     /// The view-pyramid level and document rectangle the canvas last presented.
@@ -393,6 +396,7 @@ impl Default for PictureViewRust {
             render_session: pictura_render::RenderSession::default(),
             stroke_backdrop: Default::default(),
             backdrop_resume: None,
+            backdrop_budget: pictura_render::DEFAULT_BACKDROP_BUDGET,
             display_preview: None,
             presented_level: 0,
             presented_rect: PsdRect {

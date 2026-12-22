@@ -23,8 +23,10 @@ refresh costs on the GUI thread:
 - Other existence-only channel checks (Auto Color/Tone native path and the
   native Shadows/Highlights grayscale check) use the same metadata test.
 - The Histogram panel reads a cached level snapshot only when its tiles are
-  already cached; otherwise it passes no snapshot and the existing histogram
-  worker computes the reduced level off the GUI thread.
+  already cached. When they are not and no fully cached finer level exists,
+  it starts no snapshot job and keeps the previous histogram
+  (`pr_hist_no_source_build`); it never builds the reduced level from the
+  layer sources.
 
 ## Measured result
 

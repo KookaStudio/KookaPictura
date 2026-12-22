@@ -184,10 +184,55 @@ fn only_a_root_layer_path_arms() {
     let mut view = PictureViewRust::default();
     view.arm_stroke_backdrop(Some("3"));
     assert_eq!(view.backdrop_resume, Some(3));
-    assert!(view.job_backdrop().is_some_and(|(_, k)| k == 3));
+    assert!(view.job_backdrop().is_some_and(|(_, k, _)| k == 3));
     view.arm_stroke_backdrop(Some("1/0"));
     assert_eq!(view.backdrop_resume, None);
     view.arm_stroke_backdrop(Some("2"));
     view.arm_stroke_backdrop(None);
     assert!(view.job_backdrop().is_none());
+}
+
+#[test]
+fn a_backdrop_refresh_drops_a_composite_the_document_does_not_keep() {
+    let mut view = painting_view();
+    let doc = view.session.doc.as_mut().expect("document");
+    assert!(!doc.composite_is_authoritative());
+    doc.composite
+        .replace(PixelBuffer::new(W, H, 4))
+        .expect("valid composite");
+    assert!(doc.has_stored_composite());
+    let dirty = rect(470, 480, 560, 540);
+    paint_top(&mut view, dirty);
+    assert_eq!(view.refresh_display_rect(dirty), Some(dirty));
+    assert!(
+        block_builds(&view) > 0,
+        "the refresh came from the backdrop"
+    );
+    let doc = view.session.doc.as_ref().expect("document");
+    assert!(
+        !doc.has_stored_composite(),
+        "the backdrop path drops it as the plain refresh does"
+    );
+}
+
+#[test]
+fn the_armed_budget_reaches_the_backdrop_on_its_next_lock() {
+    let mut view = painting_view();
+    // A worker job holding the lock while the stroke arms leaves the
+    // backdrop at an older budget.
+    view.stroke_backdrop.lock().expect("backdrop").set_budget(1);
+    let wanted = view.backdrop_budget;
+    assert_ne!(wanted, 1);
+    let dirty = rect(470, 480, 560, 540);
+    paint_top(&mut view, dirty);
+    assert_eq!(view.refresh_display_rect(dirty), Some(dirty));
+    assert_eq!(
+        view.stroke_backdrop.lock().expect("backdrop").budget(),
+        wanted,
+        "the refresh applies the budget armed for the stroke"
+    );
+    assert!(
+        block_builds(&view) > 0,
+        "the refresh came from the backdrop"
+    );
 }
