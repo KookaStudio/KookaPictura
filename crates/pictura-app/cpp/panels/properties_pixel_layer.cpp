@@ -111,13 +111,18 @@ NumericFieldConfig pixelConfig(const QString& name, double minimum, double maxim
     return config;
 }
 
-// The box round the layer's visible pixels, which is what Free Transform
-// scales; the stored buffer keeps transparent padding after a rotation, so
-// reading it would overstate W/H and scale typed sizes by the wrong ratio.
-transform_api::LayerRect visibleRect(const PictureView& view, const QString& path)
+// The box a Free Transform session on the layer starts from (what the Move
+// tool's controls box hugs): idle readouts match the session's own box for
+// every layer kind, and never the padding a rotation leaves in the buffer.
+QRectF idleBox(const PictureView& view, const QString& path)
 {
-    const transform_api::LayerRect content = transform_api::contentRect(view, path);
-    return content.valid ? content : transform_api::layerRect(view, path);
+    const ::rust::Vec<int32_t> box = controls_box_extents(view, path);
+    if (box.size() == 4) {
+        return QRectF(QPointF(box[0], box[1]), QPointF(box[2], box[3]));
+    }
+    const transform_api::LayerRect rect = transform_api::layerRect(view, path);
+    return rect.valid ? QRectF(QPointF(rect.left, rect.top), QPointF(rect.right, rect.bottom))
+                      : QRectF();
 }
 
 // The dial measures counter-clockwise with 90° up and shows where the layer's
@@ -339,8 +344,16 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
             originalSize_.height() > 0 ? value / originalSize_.height() * 100.0 : 100.0;
         tools_->setTransformHeight(pct, lock_->isChecked());
     });
-    wireField(x_, [this](double value) { tools_->setTransformPosition(value, y_->value()); });
-    wireField(y_, [this](double value) { tools_->setTransformPosition(x_->value(), value); });
+    // X/Y show the box's left/top, not the reference point, so a typed value
+    // moves the session by its difference from what the field showed.
+    wireField(x_, [this](double value) {
+        tools_->setTransformPosition(transform_pivot_x(*view_) + value - sessionBox().left(),
+                                     transform_pivot_y(*view_));
+    });
+    wireField(y_, [this](double value) {
+        tools_->setTransformPosition(transform_pivot_x(*view_),
+                                     transform_pivot_y(*view_) + value - sessionBox().top());
+    });
     wireField(angle_, [this](double value) { rotateAboutCentre(value - baseAngle_); });
     connect(dial_, &AngleDial::angleChanged, this, [this](double dial) {
         if (syncing_) {
@@ -381,6 +394,10 @@ void PropertiesPixelLayer::setTarget(PictureView* view, const QString& path)
             tools_->cancelFreeTransform();
         }
         sessionOwned_ = false;
+        if (view) {
+            connect(view, &QObject::destroyed, this, &PropertiesPixelLayer::forgetView,
+                    Qt::UniqueConnection);
+        }
         view_ = view;
         path_ = path;
     }
@@ -409,18 +426,37 @@ bool PropertiesPixelLayer::ensureSession()
     if (!view_->layer_can_free_transform(path_)) {
         return false;
     }
-    const transform_api::LayerRect rect = visibleRect(*view_, path_);
-    if (!rect.valid || rect.width() <= 0 || rect.height() <= 0) {
-        return false;
-    }
+    const double base = rememberedAngle();
     if (!tools_->beginFreeTransform(path_)) {
         return false;
     }
+    const QRectF box = sessionBox();
+    if (box.width() <= 0 || box.height() <= 0) {
+        tools_->cancelFreeTransform();
+        return false;
+    }
     sessionOwned_ = true;
-    originalSize_ = QSize(rect.width(), rect.height());
-    baseAngle_ = rememberedAngle();
+    originalSize_ = box.size();
+    baseAngle_ = base;
     tools_->setTransformPivotPreset(0);
     return true;
+}
+
+// A closed document's readings go with it, so a new view at the same address
+// never inherits them.
+void PropertiesPixelLayer::forgetView(QObject* view)
+{
+    angles_.erase(std::remove_if(angles_.begin(), angles_.end(),
+                                 [view](const AngleMemo& memo) {
+                                     return static_cast<const QObject*>(memo.view)
+                                         == view;
+                                 }),
+                  angles_.end());
+}
+
+QRectF PropertiesPixelLayer::sessionBox() const
+{
+    return view_ ? transform_api::quad(*view_).corners.boundingRect() : QRectF();
 }
 
 // The session's reference point stays on the top-left corner so X/Y read the
@@ -448,45 +484,50 @@ void PropertiesPixelLayer::commitSession()
                                 QCoreApplication::translate("PicturaUi", "Transform"));
     sessionOwned_ = false;
     const double angle = wrapAngle(baseAngle_ + transform_angle_degrees(*view_));
+    const int before = view_->history_index();
     tools_->commitFreeTransform();
-    rememberAngle(angle);
+    // A cancelled progress window or a refused memory gate leaves no step.
+    if (view_->history_index() > before) {
+        rememberAngle(angle);
+    }
     syncFields();
     emit changed();
 }
 
 // A committed rotation is baked into the pixels, so the panel remembers the
-// angle it left each layer at, keyed by the visible box's size: undo brings
-// back an earlier size and with it the earlier angle, a move keeps it, and an
-// edit made elsewhere (a size the panel never produced) reads as 0.
+// angle it left a layer at against the history step that commit made: the
+// step's index and label, and the box it left. A reading holds while that step
+// is in the past of the current state and the box is unchanged, so undo past
+// it, a branch that replaced it, or an edit elsewhere that moved the box reads
+// as 0 instead of a stale angle. Without a layer identity a reorder can still
+// carry a reading to the layer that takes the path, if its box matches too.
 double PropertiesPixelLayer::rememberedAngle() const
 {
-    const transform_api::LayerRect rect = visibleRect(*view_, path_);
-    if (!rect.valid) {
-        return 0.0;
-    }
-    const QSize size(rect.width(), rect.height());
-    for (auto it = angles_.rbegin(); it != angles_.rend(); ++it) {
-        if (it->view == view_ && it->path == path_ && it->size == size) {
-            return it->angle;
+    const int now = view_->history_index();
+    const QRectF box = idleBox(*view_, path_);
+    const AngleMemo* best = nullptr;
+    for (const AngleMemo& memo : angles_) {
+        if (memo.view == view_ && memo.path == path_ && memo.step <= now
+            && memo.box == box && view_->history_label(memo.step) == memo.label
+            && (!best || memo.step > best->step)) {
+            best = &memo;
         }
     }
-    return 0.0;
+    return best ? best->angle : 0.0;
 }
 
 void PropertiesPixelLayer::rememberAngle(double angle)
 {
-    const transform_api::LayerRect rect = visibleRect(*view_, path_);
-    if (!rect.valid) {
-        return;
-    }
-    const QSize size(rect.width(), rect.height());
+    const int step = view_->history_index();
+    const PictureView* view = view_;
+    // Steps at or past this one belong to a branch the new step replaced.
     angles_.erase(std::remove_if(angles_.begin(), angles_.end(),
-                                 [&](const AngleMemo& memo) {
-                                     return memo.view == view_ && memo.path == path_
-                                         && memo.size == size;
+                                 [view, step](const AngleMemo& memo) {
+                                     return memo.view == view && memo.step >= step;
                                  }),
                   angles_.end());
-    angles_.push_back({view_, path_, size, angle});
+    angles_.push_back({view_, path_, step, view_->history_label(step),
+                       idleBox(*view_, path_), angle});
     if (angles_.size() > kAngleMemoLimit) {
         angles_.erase(angles_.begin());
     }
@@ -499,6 +540,7 @@ void PropertiesPixelLayer::applyOp(const QString& op, const QString& label)
         return;
     }
     sessionOwned_ = false;
+    const int before = view_->history_index();
     if (!tools_->applyTransformOp(op, true, label)) {
         if (tools_->transformSessionActive()) {
             tools_->cancelFreeTransform();
@@ -507,7 +549,9 @@ void PropertiesPixelLayer::applyOp(const QString& op, const QString& label)
         return;
     }
     // A mirror turns a rotation the other way round.
-    rememberAngle(wrapAngle(-baseAngle_));
+    if (view_->history_index() > before) {
+        rememberAngle(wrapAngle(-baseAngle_));
+    }
     syncFields();
     emit changed();
 }
@@ -541,18 +585,19 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
     if (session) {
         width = originalSize_.width() * transform_width_pct(*view_) / 100.0;
         height = originalSize_.height() * transform_height_pct(*view_) / 100.0;
-        x = transform_pivot_x(*view_);
-        y = transform_pivot_y(*view_);
+        const QRectF box = sessionBox();
+        x = box.left();
+        y = box.top();
         angle = wrapAngle(baseAngle_ + transform_angle_degrees(*view_));
     } else {
-        const transform_api::LayerRect rect = visibleRect(*view_, path_);
-        if (!rect.valid) {
+        const QRectF box = idleBox(*view_, path_);
+        if (box.isEmpty()) {
             return;
         }
-        width = rect.width();
-        height = rect.height();
-        x = rect.left;
-        y = rect.top;
+        width = box.width();
+        height = box.height();
+        x = box.left();
+        y = box.top();
         angle = rememberedAngle();
     }
 

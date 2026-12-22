@@ -5,6 +5,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QToolButton>
 
 #include "frame.h"
 #include "image_view.h"
@@ -31,6 +32,8 @@ private slots:
     void dialTurnsTheLayerAndCommitsOnce();
     void sizeAfterRotationsReadsVisiblePixels();
     void angleShowsTheLayersRotation();
+    void undoneHalfTurnReadsZero();
+    void typedXMovesAMaskedLayerByTheShownBox();
 
 private:
     // A 100x60 white document with a 20x10 layer copied from (60, 20), selected
@@ -216,6 +219,60 @@ void PropertiesTransformTest::angleShowsTheLayersRotation()
     panel_->refresh();
     QCOMPARE(pixel->angleFieldForTest()->value(), 0.0);
     QCOMPARE(pixel->angleDialForTest()->angle(), 90.0);
+}
+
+// A half turn keeps the box's size, so undoing it must still read 0: the
+// reading belongs to the history step that made it (#1945 review).
+void PropertiesTransformTest::undoneHalfTurnReadsZero()
+{
+    const QString layer = setupOffCentreLayer(QStringLiteral("HalfTurn"));
+    QVERIFY(!layer.isEmpty());
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    auto* edit = pixel->findChild<QLineEdit*>(QStringLiteral("propertiesTransformAngleEdit"));
+    QVERIFY(edit);
+    edit->setFocus();
+    edit->selectAll();
+    QTest::keyClicks(edit, QStringLiteral("180"));
+    QTest::keyClick(edit, Qt::Key_Return);
+    QCoreApplication::processEvents();
+    QCOMPARE(pixel->angleFieldForTest()->value(), 180.0);
+    QVERIFY(view_->undo());
+    panel_->refresh();
+    QCOMPARE(pixel->angleFieldForTest()->value(), 0.0);
+    QVERIFY(view_->redo());
+    panel_->refresh();
+    QCOMPARE(pixel->angleFieldForTest()->value(), 180.0);
+}
+
+// X shows the box the session moves; a typed X moves a masked layer, whose
+// session keeps the full buffer, by its difference from that box (#1945 review).
+void PropertiesTransformTest::typedXMovesAMaskedLayerByTheShownBox()
+{
+    const QString layer = setupOffCentreLayer(QStringLiteral("MaskedX"));
+    QVERIFY(!layer.isEmpty());
+    QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
+    panel_->refresh();
+    QCoreApplication::processEvents();
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel && pixel->xFieldForTest()->isEnabled());
+    const double shownX = pixel->xFieldForTest()->value();
+    const auto before = pictura::transform_api::contentRect(*view_, layer);
+    QVERIFY(before.valid);
+
+    auto* edit = pixel->findChild<QLineEdit*>(QStringLiteral("propertiesTransformXEdit"));
+    QVERIFY(edit);
+    edit->setFocus();
+    edit->selectAll();
+    QTest::keyClicks(edit, QString::number(int(shownX) + 7));
+    QTest::keyClick(edit, Qt::Key_Return);
+    QCoreApplication::processEvents();
+
+    const auto after = pictura::transform_api::contentRect(*view_, layer);
+    QVERIFY(after.valid);
+    QCOMPARE(after.left, before.left + 7);
+    QCOMPARE(after.top, before.top);
+    QCOMPARE(pixel->xFieldForTest()->value(), shownX + 7);
 }
 
 PICTURA_QT_TEST_MAIN(PropertiesTransformTest)

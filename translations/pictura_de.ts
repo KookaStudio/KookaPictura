@@ -5551,6 +5551,18 @@ GPU-Treiber: %5</translation>
         <translation>Ausrichten an:</translation>
     </message>
     <message>
+        <source>Align</source>
+        <translation>Ausrichten</translation>
+    </message>
+    <message>
+        <source>Distribute</source>
+        <translation>Verteilen</translation>
+    </message>
+    <message>
+        <source>Align To</source>
+        <translation>Ausrichten an</translation>
+    </message>
+    <message>
         <source>Canvas</source>
         <translation>Leinwand</translation>
     </message>

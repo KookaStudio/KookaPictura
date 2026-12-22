@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QRectF>
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtWidgets/QWidget>
@@ -52,11 +53,15 @@ signals:
     void alignRequested(int edge);
     void distributeRequested(int edge);
 
+private slots:
+    void forgetView(QObject* view);
+
 private:
     bool ensureSession();
     void commitSession();
     void rotateAboutCentre(double degrees);
     double rememberedAngle() const;
+    QRectF sessionBox() const;
     void rememberAngle(double angle);
     void applyOp(const QString& op, const QString& label);
     void syncFields(NumericField* except = nullptr);
@@ -68,13 +73,15 @@ private:
     QString path_;
     bool sessionOwned_ = false;
     bool syncing_ = false;
-    QSize originalSize_;
+    QSizeF originalSize_;
     // The layer's angle when the current session began.
     double baseAngle_ = 0.0;
     struct AngleMemo {
         const PictureView* view;
         QString path;
-        QSize size;
+        int step;
+        QString label;
+        QRectF box;
         double angle;
     };
     std::vector<AngleMemo> angles_;
