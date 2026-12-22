@@ -5,6 +5,8 @@
 //! the same arithmetic is byte-identical. Alpha is stored unscaled; the layer's
 //! opacity is applied at replay time.
 
+use std::sync::Arc;
+
 use pictura_core::{BlendMode, Document, Layer, PixelBuffer, PsdRect};
 use rayon::prelude::*;
 
@@ -12,17 +14,21 @@ use rayon::prelude::*;
 use crate::composite::blend_parts;
 use crate::composite::{channel_plane, Canvas};
 
+/// The planes are shared, so a pass served from cached blocks (#1952) is a
+/// handle, not a copy.
+#[derive(Clone)]
 pub(crate) enum EffectColor {
     Constant([f32; 3]),
     /// Three planes (R, G, B) over the pass rect.
-    PerPixel(PixelBuffer),
+    PerPixel(Arc<PixelBuffer>),
 }
 
+#[derive(Clone)]
 pub(crate) struct EffectPass {
     pub(crate) rect: PsdRect,
     pub(crate) mode: BlendMode,
     pub(crate) color: EffectColor,
-    pub(crate) alpha: Vec<f32>,
+    pub(crate) alpha: Arc<Vec<f32>>,
 }
 
 impl EffectPass {
@@ -40,7 +46,8 @@ pub(super) type PerPixelRowsMut<'a> = (&'a mut [f32], [&'a mut [u8]; 3], usize);
 pub(super) struct PassWriter {
     rect: PsdRect,
     mode: BlendMode,
-    color: EffectColor,
+    constant: [f32; 3],
+    per_pixel: Option<PixelBuffer>,
     alpha: Vec<f32>,
 }
 
@@ -49,7 +56,8 @@ impl PassWriter {
         Self {
             rect,
             mode,
-            color: EffectColor::Constant(color),
+            constant: color,
+            per_pixel: None,
             alpha: vec![0.0; area(rect)],
         }
     }
@@ -60,7 +68,8 @@ impl PassWriter {
         Self {
             rect,
             mode,
-            color: EffectColor::PerPixel(PixelBuffer::new(width, height, 3)),
+            constant: [0.0; 3],
+            per_pixel: Some(PixelBuffer::new(width, height, 3)),
             alpha: vec![0.0; area(rect)],
         }
     }
@@ -71,7 +80,7 @@ impl PassWriter {
             return;
         }
         self.alpha[i] = alpha;
-        if let EffectColor::PerPixel(buffer) = &mut self.color {
+        if let Some(buffer) = &mut self.per_pixel {
             let plane = buffer.pixel_count();
             buffer.data[i] = to_u8(color[0]);
             buffer.data[plane + i] = to_u8(color[1]);
@@ -87,11 +96,12 @@ impl PassWriter {
     /// so independent rows can be filled in parallel.
     pub(super) fn per_pixel_rows_mut(&mut self) -> Option<PerPixelRowsMut<'_>> {
         let Self {
-            alpha, color, rect, ..
+            alpha,
+            per_pixel,
+            rect,
+            ..
         } = self;
-        let EffectColor::PerPixel(buffer) = color else {
-            return None;
-        };
+        let buffer = per_pixel.as_mut()?;
         let plane = buffer.pixel_count();
         let data = buffer.data.as_mut_slice();
         let (r, rest) = data.split_at_mut(plane);
@@ -103,8 +113,11 @@ impl PassWriter {
         EffectPass {
             rect: self.rect,
             mode: self.mode,
-            color: self.color,
-            alpha: self.alpha,
+            color: match self.per_pixel {
+                Some(buffer) => EffectColor::PerPixel(Arc::new(buffer)),
+                None => EffectColor::Constant(self.constant),
+            },
+            alpha: Arc::new(self.alpha),
         }
     }
 }
@@ -395,16 +408,18 @@ pub(super) fn apply_output_masks(
         if w == 0 {
             continue;
         }
-        for y in pass.rect.top..pass.rect.bottom {
-            let row = (y - pass.rect.top) as usize * w;
-            for x in pass.rect.left..pass.rect.right {
-                let i = row + (x - pass.rect.left) as usize;
-                if i >= pass.alpha.len() {
+        let rect = pass.rect;
+        let alpha = Arc::make_mut(&mut pass.alpha);
+        for y in rect.top..rect.bottom {
+            let row = (y - rect.top) as usize * w;
+            for x in rect.left..rect.right {
+                let i = row + (x - rect.left) as usize;
+                if i >= alpha.len() {
                     continue;
                 }
                 let r = raster.as_ref().map_or(255, |gate| gate.u8_at(x, y));
                 let v = vector.as_ref().map_or(255, |gate| gate.u8_at(x, y));
-                pass.alpha[i] *= ((r as u16 * v as u16 + 127) / 255) as f32 / 255.0;
+                alpha[i] *= ((r as u16 * v as u16 + 127) / 255) as f32 / 255.0;
             }
         }
     }

@@ -18,11 +18,16 @@ use pictura_core::{Document, Layer, PixelBuffer, PsdRect, SmartObject};
 
 use crate::layer_effects::{EffectPass, LayerEffects};
 
+mod blocks;
+#[cfg(any(feature = "gpu", test))]
+pub(crate) use blocks::merged_over;
 pub(crate) mod key;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
 mod budget_tests;
+#[cfg(test)]
+pub(crate) use blocks::{pass_count, PASS_BLOCK, PASS_PIXEL_BYTES};
 #[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
@@ -40,6 +45,12 @@ fn budget() -> usize {
     BUDGET.load(Ordering::Relaxed)
 }
 
+/// The share of the budget pass blocks may hold (#1952): a large styled layer
+/// meets many blocks, and they must not flush the other kinds' entries.
+fn block_budget() -> usize {
+    budget() / 2
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Embedded,
@@ -47,6 +58,8 @@ enum Kind {
     Text,
     Effects,
     Passes,
+    /// One document block of a large layer's passes (#1952).
+    PassBlock,
     #[cfg_attr(not(any(feature = "gpu", test)), allow(dead_code))]
     Composited,
 }
@@ -99,6 +112,10 @@ pub(crate) struct LayerPasses {
     /// Interior effects that fold into the layer colour when `infx` is on.
     pub(crate) fold: Vec<EffectPass>,
     pub(crate) above: Vec<EffectPass>,
+    /// For passes served from blocks, the blocks whose groups the three above
+    /// concatenate; empty when the groups were built as one.
+    #[cfg_attr(not(any(feature = "gpu", test)), allow(dead_code))]
+    blocks: Vec<Arc<LayerPasses>>,
 }
 
 impl LayerPasses {
@@ -236,6 +253,29 @@ impl Cache {
         cell
     }
 
+    /// Evict the least recently used pass blocks while they exceed their
+    /// share or the cache exceeds the budget, so a block makes room among
+    /// blocks before it evicts any other kind's entry.
+    fn evict_blocks(&mut self) {
+        let is_block = |entry: &Entry| entry.key.kind == Kind::PassBlock && entry.bytes > 0;
+        let mut blocks: usize = self
+            .entries
+            .iter()
+            .filter(|e| is_block(e))
+            .map(|e| e.bytes)
+            .sum();
+        let mut j = 0;
+        while (blocks > block_budget() || self.bytes > budget()) && j < self.entries.len() {
+            if is_block(&self.entries[j]) {
+                let entry = self.entries.remove(j);
+                blocks -= entry.bytes;
+                self.bytes = self.bytes.saturating_sub(entry.bytes);
+            } else {
+                j += 1;
+            }
+        }
+    }
+
     fn note_size(&mut self, key: Key, size: usize) {
         let Some(i) = self.entries.iter().position(|entry| entry.key == key) else {
             return;
@@ -249,6 +289,9 @@ impl Cache {
         }
         self.entries[i].bytes = size;
         self.bytes += size;
+        if key.kind == Kind::PassBlock {
+            self.evict_blocks();
+        }
         while (self.bytes > budget() || self.entries.len() > MAX_ENTRIES)
             && !self.entries.is_empty()
         {
@@ -725,8 +768,14 @@ pub(crate) fn decoded_effects(layer: &Layer) -> Arc<LayerEffects> {
 
 /// The content key of `layer`'s whole-layer effect passes.
 fn pass_key_hash(layer: &Layer, doc: &Document) -> u64 {
+    pass_key_with(layer, doc, key::content_key(layer, doc))
+}
+
+/// The pass key over a given content key, so a block can key on its
+/// footprint instead of the whole content.
+fn pass_key_with(layer: &Layer, doc: &Document, content: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
-    key::content_key(layer, doc).hash(&mut hasher);
+    content.hash(&mut hasher);
     key::effect_digest(layer).hash(&mut hasher);
     doc.global_light.angle.hash(&mut hasher);
     doc.global_light.altitude.hash(&mut hasher);
@@ -821,6 +870,16 @@ pub(crate) fn effect_passes_with(
                 Arc::new(LayerPasses::default())
             }
         };
+        #[cfg(test)]
+        observe(
+            doc,
+            Some(layer),
+            Event::Ready(Arc::as_ptr(&passes) as usize),
+        );
+        return passes;
+    }
+    if blocks::wants_blocks(layer, doc, effects) {
+        let passes = blocks::block_passes(layer, doc, effects, region, fill);
         #[cfg(test)]
         observe(
             doc,

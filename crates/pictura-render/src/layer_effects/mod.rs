@@ -720,6 +720,13 @@ pub fn paint_reach(layer: &Layer) -> i32 {
     effect_change_reach(&crate::layer_source::decoded_effects(layer))
 }
 
+/// How far [`build_layer_passes`] grows a region to read the content its
+/// passes depend on: a pixel outside the region grown by this cannot change
+/// the region's passes.
+pub(crate) fn build_reach(effects: &LayerEffects, doc: &Document) -> i32 {
+    effect_change_reach(&light::effective(effects, doc))
+}
+
 fn build_mask_clip(region: Option<PsdRect>, effects: &LayerEffects, doc: &Document) -> PsdRect {
     match region {
         None => canvas_rect(doc),

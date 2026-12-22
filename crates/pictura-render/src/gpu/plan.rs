@@ -218,7 +218,14 @@ fn plan_layer<'a>(layer: &'a Layer, doc: &Document, region: Option<PsdRect>) -> 
     }
     let effects = if !crate::layer_effects::is_destructive_adjustment(layer) {
         let decoded = layer_source::decoded_effects(layer);
-        Some(layer_source::effect_passes(layer, doc, &decoded, region))
+        let passes = layer_source::effect_passes(layer, doc, &decoded, region);
+        // Every pass is a region-wide dispatch, so a region replays a
+        // block-served layer as one pass per slot (#1952).
+        Some(
+            region
+                .and_then(|r| layer_source::merged_over(&passes, r))
+                .map_or(passes, Arc::new),
+        )
     } else {
         None
     };
