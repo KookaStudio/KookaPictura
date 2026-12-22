@@ -30,6 +30,13 @@ pub struct HdrBracket(Result<Prepared, String>);
 
 pub struct HdrResult(Result<HdrMerge, String>);
 
+// The Qt preview worker reads these through shared ownership and may drop them.
+const _: fn() = || {
+    fn assert_shareable<T: Send + Sync>() {}
+    assert_shareable::<HdrBracket>();
+    assert_shareable::<HdrResult>();
+};
+
 fn prepare(paths: &[String]) -> Result<Prepared, String> {
     if !(3..=MAX_SOURCES).contains(&paths.len()) {
         return Err(format!("Select 3 to {MAX_SOURCES} exposure files."));
@@ -464,18 +471,30 @@ pub fn hdr_result_curve(result: &HdrResult) -> Vec<f64> {
         .unwrap_or_default()
 }
 
+/// Largest integer sampling stride whose long edge still reaches `max_edge`.
+fn preview_stride(width: u32, height: u32, max_edge: i32) -> u32 {
+    let long = width.max(height).max(1);
+    let target = u32::try_from(max_edge.max(1)).unwrap_or(u32::MAX).min(long);
+    if target <= 1 {
+        long
+    } else {
+        ((long - 1) / (target - 1)).max(1)
+    }
+}
+
 pub fn hdr_result_preview(
     bracket: &HdrBracket,
     result: &HdrResult,
     controls: &[f64],
     tone_lut: &[f64],
     ev: f64,
+    max_edge: i32,
     histogram: &mut [i32],
 ) -> QImage {
     let (Ok(input), Ok(merged)) = (&bracket.0, &result.0) else {
         return QImage::default();
     };
-    let stride = input.width.max(input.height).div_ceil(1440);
+    let stride = preview_stride(input.width, input.height, max_edge);
     let width = input.width.div_ceil(stride);
     let height = input.height.div_ceil(stride);
     if histogram.len() != 256 {
@@ -570,6 +589,23 @@ pub fn hdr_result_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_stride_keeps_a_sharp_enough_level() {
+        assert_eq!(preview_stride(6000, 4000, 1500), 4);
+        assert_eq!(preview_stride(6000, 4000, 1440), 4);
+        assert_eq!(preview_stride(6000, 4000, 6000), 1);
+        assert_eq!(preview_stride(6000, 4000, 12000), 1);
+        assert_eq!(preview_stride(1500, 32, 800), 1);
+        assert_eq!(preview_stride(100, 50, 1), 100);
+        assert_eq!(preview_stride(100, 50, 0), 100);
+        for edge in [1, 2, 3, 7, 64, 100, 101, 5000] {
+            let stride = preview_stride(6000, 4000, edge);
+            let rendered = 6000u32.div_ceil(stride);
+            assert!(rendered >= edge.min(6000) as u32);
+            assert!(rendered <= 6000);
+        }
+    }
 
     #[test]
     fn estimated_exposures_preserve_metadata() {

@@ -17973,4 +17973,11 @@ Adobe, Photoshop ja Camera Raw ovat Adobe Inc.:n tavaramerkkejä; Kooka Pictura 
         <translation>Pikselin korvaaminen</translation>
     </message>
 </context>
+<context>
+    <name>MergeToHdrDialog</name>
+    <message>
+        <source>%1 (%2 EV100)</source>
+        <translation>%1 (%2 EV100)</translation>
+    </message>
+</context>
 </TS>

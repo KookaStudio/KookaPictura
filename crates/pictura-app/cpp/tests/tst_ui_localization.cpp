@@ -5,6 +5,7 @@
 #include <thread>
 #include <tuple>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>

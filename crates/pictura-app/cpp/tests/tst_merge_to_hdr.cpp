@@ -7,19 +7,27 @@
 #include "frame.h"
 #include "hdr_conversion_dialog.h"
 #include "load_layers_dialog.h"
+#include "localization.h"
 #include "panels/curve_widget.h"
 #include "qt_test_support.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QSemaphore>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QThreadPool>
 #include <QtCore/QTimer>
+#include <QtGui/QColor>
+#include <QtGui/QGlyphRun>
 #include <QtGui/QImage>
 #include <QtGui/QPixmap>
+#include <QtGui/QTextLayout>
+#include <QtGui/QWheelEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -29,12 +37,14 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QDoubleSpinBox>
 
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -58,6 +68,58 @@ QDialog* visibleDialog()
     return nullptr;
 }
 
+bool writeUniformBracket(QTemporaryDir& dir, QStringList& paths, const QSize& size)
+{
+    paths.clear();
+    for (int value : {0, 149, 255}) {
+        QImage image(size, QImage::Format_RGB32);
+        image.fill(QColor(value, value, value));
+        const QString path = dir.filePath(QStringLiteral("bracket-%1x%2-%3.png")
+                                              .arg(size.width())
+                                              .arg(size.height())
+                                              .arg(value));
+        if (!image.save(path)) {
+            return false;
+        }
+        paths.append(path);
+    }
+    return true;
+}
+
+class PausedPreviewPool {
+public:
+    PausedPreviewPool()
+    {
+        pool_->setMaxThreadCount(1);
+        pool_->start([gate = gate_] { gate->acquire(); });
+    }
+
+    ~PausedPreviewPool()
+    {
+        resume();
+        pool_->setMaxThreadCount(previousThreads_);
+    }
+
+    void resume()
+    {
+        if (gate_) {
+            std::exchange(gate_, {})->release();
+        }
+    }
+
+private:
+    QThreadPool* const pool_ = QThreadPool::globalInstance();
+    const int previousThreads_ = pool_->maxThreadCount();
+    std::shared_ptr<QSemaphore> gate_ = std::make_shared<QSemaphore>();
+};
+
+void sendPreviewWheel(QWidget* target, const QPointF& pos, int delta)
+{
+    QWheelEvent event(pos, target->mapToGlobal(pos.toPoint()), QPoint(), QPoint(0, delta),
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(target, &event);
+}
+
 } // namespace
 
 class MergeToHdrTest : public QObject {
@@ -68,6 +130,14 @@ private slots:
     void rejectsTwoSources();
     void rejectsDeepSources();
     void estimatesMissingExposure();
+    void rtlExposureLabels();
+    void wheelZoomStepsAndSyncsCombo();
+    void wheelZoomAnchorsAtCursor_data();
+    void wheelZoomAnchorsAtCursor();
+    void coalescesPendingPreview();
+    void closesWithPendingPreview();
+    void zoomLevelsFitAndResize();
+    void sharpPreviewAtDisplayResolution();
     void addsCleanSavedDocuments();
     void rejectsInvalidCurve();
     void alignmentFailureIsAtomic();
@@ -288,6 +358,353 @@ void MergeToHdrTest::estimatesMissingExposure()
     QCOMPARE(frame_->documentCount(), 0);
 }
 
+void MergeToHdrTest::rtlExposureLabels()
+{
+    const auto oldDirection = qApp->layoutDirection();
+    const QLocale oldLocale;
+    const auto restore = qScopeGuard([&] {
+        qApp->setLayoutDirection(oldDirection);
+        QLocale::setDefault(oldLocale);
+    });
+    QLocale::setDefault(QLocale(QLocale::German));
+    QTemporaryDir translationHome;
+    QVERIFY(translationHome.isValid());
+    const auto oldData = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", translationHome.path().toUtf8());
+    const auto restoreData = qScopeGuard([&] {
+        if (oldData.isNull()) qunsetenv("XDG_DATA_HOME");
+        else qputenv("XDG_DATA_HOME", oldData);
+    });
+    QFile translation(translationHome.filePath(QStringLiteral("rtl.ts")));
+    QVERIFY(translation.open(QIODevice::WriteOnly));
+    translation.write(R"(<?xml version="1.0"?><TS version="2.1" language="ar"><context><name>MergeToHdrDialog</name><message><source>%1 (%2 EV100)</source><translation>تعريض %1 (%2 EV100)</translation></message></context></TS>)");
+    translation.close();
+    const QString id = pictura::importUiTranslation(translation.fileName(), nullptr);
+    QVERIFY(!id.isEmpty());
+    auto translator = pictura::installStartupUiTranslation(id, false, {QStringLiteral("en")});
+    QVERIFY(translator);
+    const QString renamed = fixtures_.filePath(QStringLiteral("abc-%2-שלום.png"));
+    QVERIFY(QFile::copy(paths_.first(), renamed));
+    paths_[0] = renamed;
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage == Stage::Preview) {
+            auto* base = control<QComboBox>(dialog, "hdrMergeBase");
+            QVERIFY(base);
+            const QString label = base->itemText(0);
+            QVERIFY(label.startsWith(QStringLiteral("تعريض")));
+            QVERIFY(label.contains(QChar(0x2068) + QStringLiteral("abc-%2-שלום.png") + QChar(0x2069)));
+            QVERIFY(label.contains(QLatin1Char(',')));
+            QString negativeLabel;
+            for (int i = 0; i < base->count(); ++i) {
+                if (base->itemText(i).contains(QChar(0x2066) + QStringLiteral("-"))) {
+                    negativeLabel = base->itemText(i);
+                    break;
+                }
+            }
+            QVERIFY(!negativeLabel.isEmpty());
+            const int sign = negativeLabel.indexOf(QChar(0x2066)) + 1;
+            QTextLayout textLayout(negativeLabel, base->font());
+            QTextOption option;
+            option.setTextDirection(Qt::RightToLeft);
+            textLayout.setTextOption(option);
+            textLayout.beginLayout();
+            QTextLine line = textLayout.createLine();
+            line.setLineWidth(1000);
+            textLayout.endLayout();
+            const auto minus = line.glyphRuns(sign, 1);
+            const auto digit = line.glyphRuns(sign + 1, 1);
+            QVERIFY(!minus.isEmpty() && !minus.constFirst().positions().isEmpty());
+            QVERIFY(!digit.isEmpty() && !digit.constFirst().positions().isEmpty());
+            QVERIFY(minus.constFirst().positions().constFirst().x()
+                    < digit.constFirst().positions().constFirst().x());
+            QCOMPARE(base->itemData(0, Qt::ToolTipRole).toString(), renamed);
+            seen = true;
+            dialog.reject();
+        }
+    }));
+    QVERIFY(seen);
+}
+
+void MergeToHdrTest::wheelZoomStepsAndSyncsCombo()
+{
+    bool checked = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        checked = true;
+        auto* scroll = control<QScrollArea>(dialog, "hdrMergePreviewScroll");
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        QVERIFY(scroll && image && zoom);
+        QCOMPARE(zoom->currentData().toInt(), 0);
+        const int fitWidth = image->width();
+        QCOMPARE(fitWidth, 8);
+        QWidget* viewport = scroll->viewport();
+        const QPointF centre(viewport->rect().center());
+        sendPreviewWheel(viewport, centre, 120);
+        const int first = zoom->currentData().toInt();
+        QVERIFY2(first > 0, "the first wheel step did not leave Fit");
+        QVERIFY2(image->width() > fitWidth, "the first wheel step shrank the preview");
+        QCOMPARE(image->width(), qRound(8.0 * first / 100.0));
+
+        const int half = zoom->findData(50);
+        QVERIFY(half >= 0);
+        zoom->setCurrentIndex(half);
+        QCOMPARE(image->width(), 4);
+        sendPreviewWheel(viewport, centre, 120);
+        QCOMPARE(zoom->currentData().toInt(), 100);
+        QCOMPARE(image->width(), 8);
+        sendPreviewWheel(viewport, centre, 120);
+        QCOMPARE(zoom->currentData().toInt(), 200);
+        QCOMPARE(image->width(), 16);
+        sendPreviewWheel(viewport, centre, -120);
+        QCOMPARE(zoom->currentData().toInt(), 100);
+        QCOMPARE(image->width(), 8);
+
+        const int fit = zoom->findData(0);
+        QVERIFY(fit >= 0);
+        zoom->setCurrentIndex(fit);
+        QCOMPARE(zoom->currentData().toInt(), 0);
+        QCOMPARE(image->width(), 8);
+        dialog.reject();
+    }));
+    QVERIFY(checked);
+}
+
+void MergeToHdrTest::wheelZoomAnchorsAtCursor_data()
+{
+    QTest::addColumn<bool>("rtl");
+    QTest::newRow("ltr") << false;
+    QTest::newRow("rtl") << true;
+}
+
+void MergeToHdrTest::wheelZoomAnchorsAtCursor()
+{
+    QFETCH(bool, rtl);
+    const auto previousDirection = qApp->layoutDirection();
+    const auto restore = qScopeGuard([previousDirection] {
+        qApp->setLayoutDirection(previousDirection);
+    });
+    qApp->setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+    QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(400, 400)));
+    bool checked = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        checked = true;
+        auto* scroll = control<QScrollArea>(dialog, "hdrMergePreviewScroll");
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        QVERIFY(scroll && image && zoom);
+        dialog.showNormal();
+        dialog.resize(520, 420);
+        QCoreApplication::processEvents();
+        const int hundred = zoom->findData(100);
+        QVERIFY(hundred >= 0);
+        zoom->setCurrentIndex(hundred);
+        QCoreApplication::processEvents();
+        QWidget* viewport = scroll->viewport();
+        QScrollBar* h = scroll->horizontalScrollBar();
+        QScrollBar* v = scroll->verticalScrollBar();
+        QVERIFY(h && v);
+        QVERIFY2(h->maximum() > 0 && v->maximum() > 0,
+                 "the 100% preview did not overflow the pane");
+        h->setValue(h->maximum() / 2);
+        v->setValue(v->maximum() / 2);
+        QCoreApplication::processEvents();
+        const QPointF anchor(viewport->width() / 4.0, viewport->height() / 3.0);
+        const auto documentPoint = [&] {
+            const QPoint origin = image->mapTo(viewport, QPoint(0, 0));
+            const double scaleX = double(image->width()) / 400.0;
+            const double scaleY = double(image->height()) / 400.0;
+            return QPointF((anchor.x() - origin.x()) / scaleX,
+                           (anchor.y() - origin.y()) / scaleY);
+        };
+        const QPointF before = documentPoint();
+        sendPreviewWheel(viewport, anchor, 120);
+        QCoreApplication::processEvents();
+        QCOMPARE(zoom->currentData().toInt(), 200);
+        const QPointF after = documentPoint();
+        QVERIFY2(qAbs(before.x() - after.x()) <= 2.0 && qAbs(before.y() - after.y()) <= 2.0,
+                 qPrintable(QStringLiteral("anchor drifted (%1,%2) -> (%3,%4)")
+                                .arg(before.x())
+                                .arg(before.y())
+                                .arg(after.x())
+                                .arg(after.y())));
+        dialog.reject();
+    }));
+    QVERIFY(checked);
+}
+
+void MergeToHdrTest::coalescesPendingPreview()
+{
+    QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(1500, 100)));
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        seen = true;
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        auto* brightness = control<QDoubleSpinBox>(dialog, "hdrMergeBrightness");
+        QVERIFY(image && zoom && brightness);
+        zoom->setCurrentIndex(zoom->findData(100));
+        QTRY_COMPARE(image->pixmap().width(), 1500);
+        const QImage previous = image->pixmap().toImage();
+
+        PausedPreviewPool pause;
+        brightness->setValue(-2.0);
+        zoom->setCurrentIndex(zoom->findData(50));
+        brightness->setValue(1.0);
+        QCOMPARE(image->width(), 750);
+        QCOMPARE(image->pixmap().toImage(), previous);
+        pause.resume();
+
+        const int expected = qMin(255, previous.pixelColor(1, 1).red() * 2);
+        QTRY_VERIFY(qAbs(image->pixmap().toImage().pixelColor(1, 1).red() - expected) <= 1);
+        QVERIFY(image->pixmap().width() >= image->width());
+        if (dialog.devicePixelRatioF() <= 1.0) {
+            QCOMPARE(image->pixmap().width(), 750);
+        }
+        dialog.reject();
+    }));
+    QVERIFY(seen);
+}
+
+void MergeToHdrTest::closesWithPendingPreview()
+{
+    PausedPreviewPool pause;
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage == Stage::Preview) {
+            seen = true;
+            auto* image = control<QLabel>(dialog, "hdrMergeImage");
+            QVERIFY(image);
+            QVERIFY(image->pixmap().isNull());
+            dialog.reject();
+        }
+    }));
+    QVERIFY(seen);
+    QCOMPARE(frame_->documentCount(), 0);
+    pause.resume();
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QCOMPARE(frame_->documentCount(), 0);
+}
+
+void MergeToHdrTest::zoomLevelsFitAndResize()
+{
+    QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(1500, 100)));
+    bool checked = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        checked = true;
+        auto* scroll = control<QScrollArea>(dialog, "hdrMergePreviewScroll");
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        QVERIFY(scroll && image && zoom);
+        const int hundred = zoom->findData(100);
+        const int half = zoom->findData(50);
+        const int twice = zoom->findData(200);
+        const int fit = zoom->findData(0);
+        QVERIFY(hundred >= 0 && half >= 0 && twice >= 0 && fit >= 0);
+        zoom->setCurrentIndex(hundred);
+        QCOMPARE(image->width(), 1500);
+        QCOMPARE(image->height(), 100);
+        QCOMPARE(zoom->currentText(), QStringLiteral("100%"));
+        zoom->setCurrentIndex(half);
+        QCOMPARE(image->width(), 750);
+        QCOMPARE(image->height(), 50);
+        zoom->setCurrentIndex(twice);
+        QCOMPARE(image->width(), 3000);
+        QCOMPARE(image->height(), 200);
+
+        zoom->setCurrentIndex(fit);
+        const QSize documentSize(1500, 100);
+        const auto expectedFit = [&] {
+            const QSize viewport = scroll->viewport()->size();
+            return viewport.width() >= documentSize.width() && viewport.height() >= documentSize.height()
+                ? documentSize : documentSize.scaled(viewport, Qt::KeepAspectRatio);
+        };
+        // The fit is recomputed after the viewport's queued resize.
+        QTRY_COMPARE(image->size(), expectedFit());
+        const QSize fitSize = image->size();
+        QVERIFY(fitSize.width() <= scroll->viewport()->width());
+        QVERIFY(fitSize.height() <= scroll->viewport()->height());
+        QCOMPARE(zoom->currentText(), QStringLiteral("Fit"));
+
+        zoom->setCurrentIndex(hundred);
+        QCOMPARE(image->width(), 1500);
+        dialog.showNormal();
+        dialog.resize(520, 420);
+        QCoreApplication::processEvents();
+        QCOMPARE(zoom->currentData().toInt(), 100);
+        QCOMPARE(image->width(), 1500);
+        QCOMPARE(image->height(), 100);
+
+        zoom->setCurrentIndex(fit);
+        QTRY_COMPARE(image->size(), expectedFit());
+        const int smallFit = image->width();
+        QVERIFY(smallFit <= scroll->viewport()->width());
+        dialog.resize(760, 560);
+        QTRY_COMPARE(image->size(), expectedFit());
+        QCOMPARE(zoom->currentData().toInt(), 0);
+        QVERIFY(image->width() >= smallFit);
+        QVERIFY(image->width() <= scroll->viewport()->width());
+        dialog.reject();
+    }));
+    QVERIFY(checked);
+}
+
+void MergeToHdrTest::sharpPreviewAtDisplayResolution()
+{
+    QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(1500, 100)));
+    bool checked = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        checked = true;
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        QVERIFY(image && zoom);
+        const int hundred = zoom->findData(100);
+        QVERIFY(hundred >= 0);
+        zoom->setCurrentIndex(hundred);
+        QCOMPARE(image->width(), 1500);
+        QCOMPARE(image->height(), 100);
+        QTRY_COMPARE(image->pixmap().width(), 1500);
+        const QImage full = image->pixmap().toImage();
+        QCOMPARE(full.width(), 1500);
+        QCOMPARE(full.height(), 100);
+        QVERIFY2(full.width() > 1440, "the preview was capped below the displayed resolution");
+
+        const int half = zoom->findData(50);
+        QVERIFY(half >= 0);
+        zoom->setCurrentIndex(half);
+        QTRY_VERIFY(image->pixmap().width() >= image->width());
+        const QImage halfLevel = image->pixmap().toImage();
+        QVERIFY2(halfLevel.width() >= image->width() && halfLevel.height() >= image->height(),
+                 "the preview upscaled a fixed proxy at 50%");
+        const int fit = zoom->findData(0);
+        QVERIFY(fit >= 0);
+        zoom->setCurrentIndex(fit);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(image->pixmap().width() >= image->width());
+        const QImage fitLevel = image->pixmap().toImage();
+        QVERIFY2(fitLevel.width() >= image->width() && fitLevel.height() >= image->height(),
+                 "the fitted preview upscaled a fixed proxy");
+        dialog.reject();
+    }));
+    QVERIFY(checked);
+}
+
 void MergeToHdrTest::addsCleanSavedDocuments()
 {
     QVERIFY(frame_->openDocumentAtPath(paths_.at(0), false));
@@ -392,10 +809,12 @@ void MergeToHdrTest::previewBrightness()
             auto* brightness = control<QDoubleSpinBox>(dialog, "hdrMergeBrightness");
             auto* image = control<QLabel>(dialog, "hdrMergeImage");
             QVERIFY(brightness && image);
+            QTRY_VERIFY(!image->pixmap().isNull());
             const QImage before = image->pixmap().toImage();
             previewMatches = before.pixelColor(1, 1).red() == qRed(baseline);
             brightness->setValue(1.0);
-            previewChanged = before != image->pixmap().toImage();
+            QTRY_VERIFY(before != image->pixmap().toImage());
+            previewChanged = true;
         }
     }));
     QVERIFY(previewChanged);
@@ -451,10 +870,12 @@ void MergeToHdrTest::adjustsFloatTone()
         auto* exposure = control<QDoubleSpinBox>(dialog, "hdrExposure");
         auto* method = control<QComboBox>(dialog, "hdrMergeToneMethod");
         QVERIFY(image && exposure && method);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage before = image->pixmap().toImage();
         method->setCurrentIndex(1);
         exposure->setValue(-1.0);
-        changed = before != image->pixmap().toImage();
+        QTRY_VERIFY(before != image->pixmap().toImage());
+        changed = true;
     }));
     QVERIFY(changed);
     QCOMPARE(frame_->activeView()->document_depth_bits(), 32);
@@ -493,10 +914,10 @@ void MergeToHdrTest::togglesSourcesAtTwo()
         QCOMPARE(base->currentIndex(), 0);
         QVERIFY(frame_->activeView()->layer_visible(1));
         ghost->setChecked(false);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage full = image->pixmap().toImage();
         second->click();
-        QVERIFY(!image->pixmap().isNull());
-        QVERIFY(full != image->pixmap().toImage());
+        QTRY_VERIFY(full != image->pixmap().toImage());
         QTest::keyClick(&dialog, Qt::Key_Escape);
     }));
     QVERIFY(previewSeen);
@@ -542,7 +963,9 @@ void MergeToHdrTest::editsToneCurve()
         QCOMPARE(curve->points().first(), QPointF(0, 0));
         QCOMPARE(curve->points().last(), QPointF(1, 1));
         QVERIFY(!input->isEnabled() && !output->isEnabled() && !corner->isEnabled());
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage identity = image->pixmap().toImage();
+        PausedPreviewPool pause;
         QTest::mousePress(curve, Qt::LeftButton, Qt::NoModifier, QPoint(65, 45));
         QCOMPARE(curve->points().size(), 3);
         const QPointF inserted = curve->points().at(1);
@@ -555,18 +978,20 @@ void MergeToHdrTest::editsToneCurve()
         QVERIFY(QMetaObject::invokeMethod(output, "editingFinished"));
         QVERIFY(qAbs(curve->points().at(1).x() - 0.4) < 0.005);
         QVERIFY(qAbs(curve->points().at(1).y() - 0.15) < 0.005);
+        pause.resume();
+        QTRY_VERIFY(identity != image->pixmap().toImage());
         const QImage smooth = image->pixmap().toImage();
         QVERIFY(corner->isEnabled());
         corner->click();
         QVERIFY(corner->isChecked());
         // Corner marks the selected point only, and makes the curve angular there.
         QVERIFY(curve->isCorner(1) && !curve->isCorner(0) && !curve->isCorner(2));
-        QVERIFY(image->pixmap().toImage() != smooth);
+        QTRY_VERIFY(image->pixmap().toImage() != smooth);
         QVERIFY(identity != image->pixmap().toImage());
         reset->click();
         QVERIFY(!corner->isChecked());
         QCOMPARE(curve->points().size(), 2);
-        QCOMPARE(image->pixmap().toImage(), identity);
+        QTRY_COMPARE(image->pixmap().toImage(), identity);
         QTest::mouseClick(curve, Qt::LeftButton, Qt::NoModifier, QPoint(65, 45));
         output->setValue(10);
         QVERIFY(QMetaObject::invokeMethod(output, "editingFinished"));
@@ -600,12 +1025,13 @@ void MergeToHdrTest::loadsLegacyTonePreset()
         QVERIFY(actualSize >= 0);
         // Full-screen layout can resize the Fit preview while the file picker is open.
         zoom->setCurrentIndex(actualSize);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage baseline = image->pixmap().toImage();
         QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
         QCOMPARE(curve->points().size(), 2);
-        QVERIFY(image->pixmap().toImage() != baseline);
+        QTRY_VERIFY(image->pixmap().toImage() != baseline);
         reset->click();
-        QCOMPARE(image->pixmap().toImage(), baseline);
+        QTRY_COMPARE(image->pixmap().toImage(), baseline);
         dialog.reject();
     }));
     QVERIFY(previewSeen);

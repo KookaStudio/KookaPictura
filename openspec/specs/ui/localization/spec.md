@@ -9,8 +9,8 @@ own translations independently of the system's numeric locale.
 
 ### Requirement: Bundled interface catalogs
 
-Release and development builds SHALL include a separate catalog for German and
-Finnish. Each catalog SHALL cover app-owned presentation text in the Qt shell,
+Release and development builds SHALL include a separate catalog for German,
+Finnish, Arabic, and Hebrew. Each catalog SHALL cover app-owned presentation text in the Qt shell,
 including menus, toolbox and flyouts, the Options bar for every tool, dockable
 panel tabs and contents, dialogs, and status and error messages. Platform-owned
 controls, document content, user names, and external names follow their existing
@@ -18,28 +18,29 @@ sources. Labels SHALL remain independent of command IDs, panel IDs, control
 values, and persisted formats. English source text SHALL be used for every
 message absent from the active catalog.
 
-#### Scenario: Both bundled languages translate the agreed surfaces [loc_bundled]
+#### Scenario: Each bundled language translates the agreed surfaces [loc_bundled]
 
-- **WHEN** the app starts with System selected and the system requests German
-  or Finnish, including a regional variant such as `de-AT` or `fi-FI`
+- **WHEN** the app starts with System selected and the system requests German,
+  Finnish, Arabic, or Hebrew, including a regional variant such as `de-AT`,
+  `fi-FI`, `ar-EG`, or `he-IL`
 - **THEN** the corresponding bundled catalog translates menu labels and
   commands, tool names and tooltips, and the agreed common dialogs
 
 #### Scenario: Panel tabs and their contents use the selected language [loc_panel_contents]
 
-- **WHEN** the shell opens under German or Finnish and shows a dockable panel
+- **WHEN** the shell opens under a bundled language and shows a dockable panel
 - **THEN** its tab and contents use the active language, and panel identity in
   session layout and Window-menu dispatch stays stable
 
 #### Scenario: Tool options use the selected language [loc_tool_options]
 
-- **WHEN** the Options bar displays a tool under German or Finnish
+- **WHEN** the Options bar displays a tool under a bundled language
 - **THEN** labels, choices, and tooltips use the active language while the
   controls continue to submit the same tool settings
 
 #### Scenario: Additional dialogs use the selected language [loc_additional_dialogs]
 
-- **WHEN** a standalone dialog for an editing command opens under German or Finnish
+- **WHEN** a standalone dialog for an editing command opens under a bundled language
 - **THEN** its app-owned controls use the active language while choices retain
   their original semantic values
 
@@ -58,8 +59,8 @@ message absent from the active catalog.
 
 #### Scenario: Dynamically populated menus retain their identity [loc_dynamic_menus]
 
-- **WHEN** the interface is German or Finnish and recent files and workspaces
-  are available
+- **WHEN** the interface uses a bundled language and recent files and
+  workspaces are available
 - **THEN** Open Recent and Workspace populate their entries and dispatch the
   chosen entry using the original menu and command identities
 
@@ -127,7 +128,7 @@ and escape translated text before inserting it.
 ### Requirement: Language selection applies immediately
 
 Preferences → Interface → Language SHALL offer System, English, Deutsch,
-Suomi, and successfully imported translations. System SHALL select the first
+Suomi, العربية, עברית, and successfully imported translations. System SHALL select the first
 supported language in the OS's ordered UI language preferences, counting
 source English as supported. An explicit selection SHALL override the system
 UI language. The app SHALL prepare and validate the selected catalog before
@@ -150,6 +151,12 @@ The UI language SHALL be independent of the system numeric locale.
   Preferences
 - **THEN** the running interface retranslates to Finnish immediately, the
   selection is saved, and the next launch also uses Finnish
+
+#### Scenario: Bundled Arabic and Hebrew can be selected [loc_bundled_rtl]
+
+- **WHEN** the user selects العربية or עברית in Preferences
+- **THEN** the running interface uses the selected catalog and right-to-left layout immediately,
+  and the next launch keeps that choice
 
 #### Scenario: Explicit English and switching back to System [loc_restore_system]
 

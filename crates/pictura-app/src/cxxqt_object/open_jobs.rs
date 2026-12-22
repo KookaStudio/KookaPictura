@@ -94,6 +94,7 @@ pub mod ffi {
             controls: &[f64],
             tone_lut: &[f64],
             ev: f64,
+            max_edge: i32,
             histogram: &mut [i32],
         ) -> QImage;
         fn hdr_result_install(

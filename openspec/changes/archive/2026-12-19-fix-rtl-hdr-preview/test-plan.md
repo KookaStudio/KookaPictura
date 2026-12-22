@@ -1,0 +1,6 @@
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| rtl_panel_tab_drop | Construct a group with three RTL tabs and resolve pointer positions around their insertion boundaries. | The target indexes and indicator coordinates agree in mirrored order. | tst_rtl_interface_layout::mirroredPanelTabDrop |
+| hdr_preview_latest | Hold a preview render in the Qt pool and change zoom and brightness while the first request waits. Release the pool. | Geometry updates immediately, the prior preview remains while pending, and the published raster has the latest zoom resolution and brightness. | tst_merge_to_hdr::coalescesPendingPreview |
+| hdr_preview_close | Open and cancel a preview while its initial render is waiting in the thread pool. Release the pool after the dialog closes. | The dialog closes without waiting and the temporary document stays removed after the queued job finishes. | tst_merge_to_hdr::closesWithPendingPreview |
+| hdr_preview_rtl_zoom | Repeat the cursor-anchored zoom test with a mirrored application and a preview wider than its viewport. | Scrolling and zooming preserve the same image point under the cursor. | tst_merge_to_hdr::wheelZoomAnchorsAtCursor |

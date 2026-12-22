@@ -123,3 +123,46 @@ The HDR preview SHALL use a full-screen dialog with the image on the left, contr
 - **AND** saving a preset SHALL write the per-point `toneCorners` flags and
   also the whole-curve `toneCorner` flag, true when any point is a corner, so
   an older build still opens it
+
+### Requirement: Zoom and sharpen the HDR merge preview
+
+The full-screen HDR preview SHALL render its toned image from a pyramid level that covers the displayed pixels at the current zoom and device pixel ratio, SHALL NOT upscale a fixed-size proxy, and SHALL keep the preview sharp at 100% and above until document resolution. The mouse wheel SHALL step the preview zoom in and out around the pointer, keep the zoom control synchronized with the active zoom, preserve Fit as a pane-fitting mode, and keep a fixed zoom when the preview is resized.
+
+#### Scenario: Zoom with the wheel and keep the control in sync [hdr_preview_zoom]
+
+- **WHEN** the user scrolls the wheel over the HDR preview or selects a preset zoom
+- **THEN** the first scroll in SHALL increase the displayed zoom from Fit
+- **AND** the zoom control SHALL show the active preset and zooming out SHALL step back down
+- **AND** wheel zoom SHALL keep the document point under the pointer at the same viewport position
+- **AND** Fit SHALL fit the image inside the preview pane
+
+#### Scenario: Resize without resetting the preview [hdr_preview_resize]
+
+- **WHEN** the HDR preview dialog is resized while a fixed zoom is active or while Fit is active
+- **THEN** a fixed zoom SHALL keep the image size and selected zoom
+- **AND** Fit SHALL recompute the fitted image size for the new pane
+
+#### Scenario: Render the preview at display resolution [hdr_preview_pyramid]
+
+- **WHEN** the HDR preview is shown at 100% or another zoom level on a document wider than 1440 pixels
+- **THEN** the rendered preview level SHALL cover the displayed pixel dimensions at that zoom
+- **AND** the preview SHALL NOT scale a fixed 1440-pixel proxy up to the display size
+
+### Requirement: Render HDR previews without blocking interaction
+
+The HDR preview SHALL keep zoom geometry and edit controls responsive while rendering a requested preview. It SHALL retain the previous displayed image until the latest requested preview is ready. Superseded requests SHALL NOT replace the displayed preview or its histogram. A preview job SHALL NOT require the dialog to remain open.
+
+#### Scenario: Render the latest preview after rapid edits [hdr_preview_latest]
+
+- **WHEN** the current preview render is pending and the user changes tone controls or zoom again
+- **THEN** the dialog SHALL respond immediately and display the latest requested settings and zoom after rendering
+
+#### Scenario: Close an HDR preview with a pending render [hdr_preview_close]
+
+- **WHEN** the preview dialog is cancelled before a pending preview finishes
+- **THEN** closing SHALL release the dialog immediately and the late result SHALL leave the document state untouched
+
+#### Scenario: Keep the HDR zoom anchor in an RTL interface [hdr_preview_rtl_zoom]
+
+- **WHEN** the pointer is over a scrollable HDR preview in a right-to-left interface and the user zooms
+- **THEN** the same document point SHALL stay under the pointer where the scroll range permits
