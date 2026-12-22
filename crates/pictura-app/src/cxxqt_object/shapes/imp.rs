@@ -15,65 +15,10 @@ use cxx_qt_lib::{QImage, QString};
 use ffi::ShapeSpec;
 use pictura_codec::LiveShape;
 use pictura_core::path::{MirrorAxis, Subpath, VectorPath};
-use pictura_core::shape::{self, Arrowheads, ShapeKind, ShapeOptions};
+use pictura_core::shape::{self, ShapeKind};
 use pictura_core::{Layer, PsdRect};
 use pictura_paint::bucket::{self, BucketPaint};
 use pictura_paint::{Alpha, PaintMode};
-
-/// The tool's kind and the outline `spec` draws.
-pub(super) fn outline(spec: &ShapeSpec) -> Option<(ShapeKind, Subpath)> {
-    let kind = ShapeKind::from_i32(spec.kind)?;
-    let options = ShapeOptions {
-        kind,
-        radii: [spec.r_tl, spec.r_tr, spec.r_br, spec.r_bl],
-        sides: spec.sides.max(0) as u32,
-        star: spec.star.then_some(spec.indent),
-        smooth_corners: spec.smooth_corners,
-        smooth_indents: spec.smooth_indents,
-        weight: spec.weight,
-        arrows: Arrowheads {
-            start: spec.arrow_start,
-            end: spec.arrow_end,
-            width: spec.arrow_width,
-            length: spec.arrow_length,
-            concavity: spec.arrow_concavity,
-        },
-        custom: spec.custom.max(0) as usize,
-        proportion: (spec.proportion > 0.0).then_some(spec.proportion),
-    };
-    let snap =
-        spec.snap_to_pixels && matches!(kind, ShapeKind::Rectangle | ShapeKind::RoundedRectangle);
-    let subpath = if spec.boxed {
-        let (mut x0, mut y0, mut x1, mut y1) = (spec.x0, spec.y0, spec.x1, spec.y1);
-        if snap {
-            x0 = x0.round();
-            y0 = y0.round();
-            x1 = x1.round();
-            y1 = y1.round();
-        }
-        let (x, y) = (x0.min(x1), y0.min(y1));
-        let rect = (x, y, (x1 - x0).abs(), (y1 - y0).abs());
-        shape::outline_in_box(options, rect)?
-    } else {
-        let (x0, y0, x1, y1) = if snap {
-            (
-                spec.x0.round(),
-                spec.y0.round(),
-                spec.x1.round(),
-                spec.y1.round(),
-            )
-        } else {
-            (spec.x0, spec.y0, spec.x1, spec.y1)
-        };
-        shape::outline(options, (x0, y0), (x1, y1), spec.shift, spec.alt)?
-    };
-    let subpath = if spec.align_edges {
-        shape::align_edges(&subpath)
-    } else {
-        subpath
-    };
-    Some((kind, subpath))
-}
 
 pub(super) fn stroke_of(color: u32, width: f64, align: i32) -> pictura_render::ShapeStroke {
     let c = rgba_from_argb(color);
