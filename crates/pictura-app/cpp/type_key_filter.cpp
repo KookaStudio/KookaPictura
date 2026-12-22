@@ -3,6 +3,7 @@
 #include "type_key_filter.h"
 
 #include "text_input.h"
+#include "type_text_edit.h"
 
 #include <QtCore/QEvent>
 #include <QtGui/QKeyEvent>
@@ -59,6 +60,17 @@ QString applySmartQuotes(const QString& text, QChar before)
         previous = c;
     }
     return result;
+}
+
+void insertTypeText(TypeTextEdit& edit, const QString& text)
+{
+    if (!useSmartQuotes()) {
+        edit.insert(text);
+        return;
+    }
+    const int at = edit.selectionStart();
+    const QChar before = at > 0 ? edit.text().at(at - 1) : QChar();
+    edit.insert(applySmartQuotes(text, before));
 }
 
 bool commitKey(const QKeyEvent& key)

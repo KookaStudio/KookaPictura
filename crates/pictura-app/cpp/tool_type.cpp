@@ -780,11 +780,7 @@ private:
         const bool ctrl = key.modifiers() & Qt::ControlModifier;
         switch (key.key()) {
         case Qt::Key_Escape:
-            if (escKeyCommitsText()) {
-                commitText();
-            } else {
-                cancelText();
-            }
+            if (escKeyCommitsText()) commitText(); else cancelText();
             return;
         case Qt::Key_Return:
         case Qt::Key_Enter:
@@ -834,21 +830,10 @@ private:
             }
             [[fallthrough]];
         default:
-            insertTypedText(key.text());
+            insertTypeText(edit_, key.text());
             break;
         }
         refreshOverlay();
-    }
-
-    void insertTypedText(const QString& text)
-    {
-        QString converted = text;
-        if (useSmartQuotes()) {
-            const int at = edit_.selectionStart();
-            const QChar before = at > 0 ? edit_.text().at(at - 1) : QChar();
-            converted = applySmartQuotes(text, before);
-        }
-        edit_.insert(converted);
     }
 
     void clipboardKey(int key)
@@ -857,7 +842,7 @@ private:
         if (key == Qt::Key_A) {
             edit_.selectAll();
         } else if (key == Qt::Key_V) {
-            insertTypedText(clipboard->text());
+            insertTypeText(edit_, clipboard->text());
         } else if (edit_.hasSelection()) {
             QString copied = edit_.selectedText();
             copied.replace(QLatin1Char('\r'), QLatin1Char('\n'));
