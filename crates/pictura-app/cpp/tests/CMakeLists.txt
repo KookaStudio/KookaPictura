@@ -222,6 +222,7 @@ set(PICTURA_QT_TEST_DRIVER_transform
     tst_puppet_warp
     tst_transform_commands
     tst_transform_selection
+    tst_move_effect_damage
 )
 set(PICTURA_QT_TEST_DRIVER_layers
     tst_layers_mask_commands

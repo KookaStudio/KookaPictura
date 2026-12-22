@@ -235,11 +235,6 @@ impl qobject::PictureView {
         let Some(paths) = self.as_ref().move_group_paths() else {
             return false;
         };
-        let effects = self.rust().session.doc.as_ref().is_some_and(|doc| {
-            paths
-                .iter()
-                .any(|path| pictura_render::resolve_path(doc, path).is_some_and(layer_has_effects))
-        });
         let dirty = {
             let mut rust = self.as_mut().rust_mut();
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -254,12 +249,10 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
-        let edit = if effects {
-            Edit::Full
-        } else {
-            Edit::regions(vec![dirty], false)
-        };
-        self.as_mut().commit_move_edit("Move Layer", |_| edit);
+        // The damage covers each moved layer's effects before and after (#1778),
+        // so a styled layer refreshes only that, as a Move commit does (#1956).
+        self.as_mut()
+            .commit_move_edit("Move Layer", |_| Edit::regions(vec![dirty], false));
         true
     }
 
@@ -279,11 +272,6 @@ impl qobject::PictureView {
         let Some(paths) = self.as_ref().move_group_paths() else {
             return false;
         };
-        let effects = self.rust().session.doc.as_ref().is_some_and(|doc| {
-            paths
-                .iter()
-                .any(|path| pictura_render::resolve_path(doc, path).is_some_and(layer_has_effects))
-        });
         let dirty = {
             let mut rust = self.as_mut().rust_mut();
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -294,11 +282,7 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
-        if effects {
-            self.as_mut().recomposite();
-        } else {
-            self.as_mut().refresh_region(dirty);
-        }
+        self.as_mut().refresh_region(dirty);
         true
     }
 }

@@ -95,8 +95,10 @@ use rayon::prelude::*;
 use crate::composite::Canvas;
 use crate::composite_rows::serial;
 
+mod anchor;
 mod bevel;
 pub(crate) mod block;
+pub(crate) use anchor::translation_invariant;
 #[cfg(test)]
 pub(crate) use bevel::blur_reference;
 pub mod contour;

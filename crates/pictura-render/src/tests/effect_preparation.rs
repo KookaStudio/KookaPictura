@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 mod blocks;
+mod moved;
 pub(crate) mod probe;
 mod profile;
 use probe::{count, layer_id, Event, Guard};

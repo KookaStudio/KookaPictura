@@ -1061,6 +1061,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       exact SIMD Gaussian fields and cache-local u8 convolution (#1178, #1179)
 - [x] Reuse warm whole-layer effect passes for short sub-region composites
       (#1180)
+- [x] A moved or nudged styled layer replays its effect passes translated
+      instead of rebuilding them, and a nudge refreshes only its damage (#1956)
 - [x] Visibility toggles patch the Layers row in place instead of rebuilding
       the panel snapshot and thumbnails (#1197)
 - [x] Frame-budget instrumentation (#941)

@@ -22,6 +22,7 @@ mod blocks;
 #[cfg(any(feature = "gpu", test))]
 pub(crate) use blocks::merged_over;
 pub(crate) mod key;
+mod moved;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
@@ -116,6 +117,9 @@ pub(crate) struct LayerPasses {
     /// concatenate; empty when the groups were built as one.
     #[cfg_attr(not(any(feature = "gpu", test)), allow(dead_code))]
     blocks: Vec<Arc<LayerPasses>>,
+    /// The layer origin the passes were built at, so a lookup for the layer
+    /// at another origin can shift them (#1956).
+    origin: [i32; 2],
 }
 
 impl LayerPasses {
@@ -850,12 +854,13 @@ pub(crate) fn effect_passes_with(
     use crate::tests::effect_preparation::probe::{observe, Event};
     #[cfg(test)]
     observe(doc, Some(layer), Event::Lookup(region));
-    let key = Key::new(Kind::Passes, pass_key_hash(layer, doc));
+    let key = Key::new(Kind::Passes, moved::whole_pass_key(layer, doc, effects));
     let build = || {
         #[cfg(test)]
         observe(doc, Some(layer), Event::BuildStart(region));
-        let passes = Arc::new(crate::layer_effects::build_layer_passes(
-            layer, doc, effects, region, fill,
+        let passes = Arc::new(moved::tagged(
+            crate::layer_effects::build_layer_passes(layer, doc, effects, region, fill),
+            layer,
         ));
         #[cfg(test)]
         observe(doc, Some(layer), Event::BuildEnd);
@@ -894,7 +899,7 @@ pub(crate) fn effect_passes_with(
     // waiting for a whole-layer build would make a small region pay for it.
     let passes = if region.is_some() {
         match ready_pass(key) {
-            Some(passes) => passes,
+            Some(passes) => moved::placed(passes, key::origin(layer)),
             None => match build() {
                 Artifact::Passes(passes) => passes,
                 Artifact::Missing | Artifact::Buffer(_) | Artifact::Effects(_) => {
@@ -904,7 +909,7 @@ pub(crate) fn effect_passes_with(
         }
     } else {
         match lookup(key, build) {
-            Artifact::Passes(passes) => passes,
+            Artifact::Passes(passes) => moved::placed(passes, key::origin(layer)),
             Artifact::Missing | Artifact::Buffer(_) | Artifact::Effects(_) => {
                 Arc::new(LayerPasses::default())
             }
