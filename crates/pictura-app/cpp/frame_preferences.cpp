@@ -19,6 +19,7 @@
 #include "plugin_host.h"
 #include "settings_backup.h"
 #include "status_readouts.h"
+#include "type_key_filter.h"
 #include "update_preferences_page.h"
 
 #include <QtCore/QCoreApplication>
@@ -188,6 +189,9 @@ void PicturaMainWindow::showPreferences(const QString& page)
         preferencesDialog_->setTypeShowAsianOptions(typeShowAsianOptions_);
         preferencesDialog_->setTypeMiddleEastern(typeMiddleEastern_);
         preferencesDialog_->setTypeMissingGlyphProtection(typeMissingGlyphProtection_);
+        preferencesDialog_->setTypeUseSmartQuotes(typeUseSmartQuotes_);
+        preferencesDialog_->setTypeShowFontNamesInEnglish(typeShowFontNamesInEnglish_);
+        preferencesDialog_->setTypeUseEscKeyToCommit(typeUseEscKeyToCommit_);
         if (auto* agent = findChild<AgentControl*>(QString(), Qt::FindDirectChildrenOnly)) {
             preferencesDialog_->addPage(PreferencesDialog::kAgentControl,
                                         new AgentControlPage(agent));
@@ -378,6 +382,24 @@ void PicturaMainWindow::showPreferences(const QString& page)
                     }
                     saveSession();
                 });
+        connect(preferencesDialog_, &PreferencesDialog::typeUseSmartQuotesChanged, this,
+                [this](bool on) {
+                    typeUseSmartQuotes_ = on;
+                    pictura::setUseSmartQuotes(on);
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::typeShowFontNamesInEnglishChanged, this,
+                [this](bool on) {
+                    typeShowFontNamesInEnglish_ = on;
+                    pictura::setShowFontNamesInEnglish(on);
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::typeUseEscKeyToCommitChanged, this,
+                [this](bool on) {
+                    typeUseEscKeyToCommit_ = on;
+                    pictura::setEscKeyCommitsText(on);
+                    saveSession();
+                });
     }
     if (auto* page = preferencesDialog_->pluginsPage()) {
         page->setAdditionalFolder(loadPreferences().additionalPluginsFolder);
@@ -409,6 +431,12 @@ void PicturaMainWindow::loadTypePreferences(const Preferences& prefs)
     typeDefaultsJson_ = prefs.typeDefaults;
     typeMissingGlyphProtection_ = prefs.typeMissingGlyphProtection;
     type_api::setMissingGlyphProtection(typeMissingGlyphProtection_);
+    typeUseSmartQuotes_ = prefs.typeUseSmartQuotes;
+    pictura::setUseSmartQuotes(typeUseSmartQuotes_);
+    typeShowFontNamesInEnglish_ = prefs.typeShowFontNamesInEnglish;
+    pictura::setShowFontNamesInEnglish(typeShowFontNamesInEnglish_);
+    typeUseEscKeyToCommit_ = prefs.typeUseEscKeyToCommit;
+    pictura::setEscKeyCommitsText(typeUseEscKeyToCommit_);
 }
 
 void PicturaMainWindow::setTypeShowAsianOptions(bool on)

@@ -10,8 +10,10 @@
 #include <QtGui/QImage>
 #include <QtTest/QtTest>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QColorDialog>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 
 #include <memory>
@@ -21,6 +23,7 @@
 #include "api/layers_bridge.h"
 #include "api/proofing_bridge.h"
 #include "api/selection_bridge.h"
+#include "color_picker_dialog.h"
 #include "command_ids.h"
 #include "commands.h"
 #include "frame.h"
@@ -72,6 +75,8 @@ private slots:
     void gamutWarningSkipsMaskViews();
     void gamutWarningSurvivesRestart();
     void gamutPreferencesAcceptAndCancel();
+    void gamutPreferencesUsePicturaPicker();
+    void gamutOpacitySliderFollowsNumericField();
     void gamutWarningSkipsSpecialPreviews();
 
 private:
@@ -468,6 +473,88 @@ void ProofSetupTest::gamutPreferencesAcceptAndCancel()
     QCOMPARE(amount->value(), 75);
     QCOMPARE(pictura::loadPreferences().gamutWarningRgb, 0xff0000);
     QCOMPARE(pictura::loadPreferences().gamutWarningOpacity, 75);
+}
+
+void ProofSetupTest::gamutPreferencesUsePicturaPicker()
+{
+    pictura::ColorPickerDialog::setPickerPreference(0);
+    action(pictura::command_ids::EditPreferencesTransparencyGamut)->trigger();
+    auto* prefs = window_->findChild<pictura::PreferencesDialog*>();
+    QVERIFY(prefs);
+    auto* swatch = prefs->findChild<pictura::ColorSwatchWidget*>(
+        QStringLiteral("preferencesGamutWarningColor"));
+    QVERIFY(swatch);
+
+    bool opened = false;
+    bool wrongPicker = false;
+    int ticks = 0;
+    QTimer timer;
+    timer.setInterval(10);
+    connect(&timer, &QTimer::timeout, [&]() {
+        if (auto* other = qobject_cast<QColorDialog*>(QApplication::activeModalWidget())) {
+            wrongPicker = true;
+            timer.stop();
+            other->reject();
+            return;
+        }
+        pictura::ColorPickerDialog* dialog = nullptr;
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            if (auto* candidate = qobject_cast<pictura::ColorPickerDialog*>(widget);
+                candidate && candidate->isVisible()) {
+                dialog = candidate;
+                break;
+            }
+        }
+        if (!dialog) {
+            if (++ticks > 300) {
+                timer.stop();
+                if (QWidget* modal = QApplication::activeModalWidget()) {
+                    modal->close();
+                }
+            }
+            return;
+        }
+        auto* picker = dialog->findChild<pictura::ColorPicker*>();
+        if (!picker) {
+            timer.stop();
+            dialog->reject();
+            return;
+        }
+        picker->setColor(QColor(Qt::blue));
+        opened = true;
+        timer.stop();
+        dialog->accept();
+    });
+    timer.start();
+    swatch->click();
+    timer.stop();
+    QVERIFY2(!wrongPicker, "the generic Qt colour dialog must not open");
+    QVERIFY2(opened, "the Pictura Color Picker must open");
+    QCOMPARE(swatch->color(), QColor(Qt::blue));
+    prefs->hide();
+}
+
+void ProofSetupTest::gamutOpacitySliderFollowsNumericField()
+{
+    action(pictura::command_ids::EditPreferencesTransparencyGamut)->trigger();
+    auto* prefs = window_->findChild<pictura::PreferencesDialog*>();
+    QVERIFY(prefs);
+    auto* amount = prefs->findChild<QSpinBox*>(QStringLiteral("preferencesGamutWarningOpacity"));
+    auto* slider = prefs->findChild<QSlider*>(
+        QStringLiteral("preferencesGamutWarningOpacitySlider"));
+    auto* buttons = prefs->findChild<QDialogButtonBox*>(QStringLiteral("gamutAppearanceButtons"));
+    QVERIFY(amount && slider && buttons);
+    QCOMPARE(slider->minimum(), 0);
+    QCOMPARE(slider->maximum(), 100);
+    QCOMPARE(slider->value(), amount->value());
+
+    amount->setValue(40);
+    QCOMPARE(slider->value(), 40);
+    slider->setValue(25);
+    QCOMPARE(amount->value(), 25);
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(pictura::loadPreferences().gamutWarningOpacity, 25);
+    prefs->hide();
 }
 
 void ProofSetupTest::gamutWarningSkipsSpecialPreviews()

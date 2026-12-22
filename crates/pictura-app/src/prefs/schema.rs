@@ -98,6 +98,9 @@ fields! {
     "type" / "typeShowAsianOptions": bool = false;
     "type" / "typeMiddleEastern": bool = false;
     "type" / "typeMissingGlyphProtection": bool = true;
+    "type" / "typeUseSmartQuotes": bool = true;
+    "type" / "typeShowFontNamesInEnglish": bool = false;
+    "type" / "typeUseEscKeyToCommit": bool = false;
     "type" / "fontPreviewSize": i32 = 2;
     "type" / "typeDefaults": String = String::new();
     "warnings" / "confirmLiveShapeToPath": bool = true;

@@ -25,7 +25,6 @@ class QStackedWidget;
 namespace pictura {
 
 class ColorSwatchWidget;
-class NumericField;
 class PluginsPreferencesPage;
 
 // The M41 CS6 Preferences dialog: a left pane list plus a QStackedWidget.
@@ -113,6 +112,10 @@ public:
     void setTypeShowAsianOptions(bool on);
     void setTypeMiddleEastern(bool on);
     void setTypeMissingGlyphProtection(bool on);
+    // Type: Use Smart Quotes, Show Font Names In English, Use ESC key to commit.
+    void setTypeUseSmartQuotes(bool on);
+    void setTypeShowFontNamesInEnglish(bool on);
+    void setTypeUseEscKeyToCommit(bool on);
 
     PluginsPreferencesPage* pluginsPage() const { return pluginsPage_; }
 
@@ -162,6 +165,9 @@ signals:
     void typeShowAsianOptionsChanged(bool on);
     void typeMiddleEasternChanged(bool on);
     void typeMissingGlyphProtectionChanged(bool on);
+    void typeUseSmartQuotesChanged(bool on);
+    void typeShowFontNamesInEnglishChanged(bool on);
+    void typeUseEscKeyToCommitChanged(bool on);
 
 protected:
     void changeEvent(QEvent* event) override;
@@ -183,6 +189,7 @@ private:
     QWidget* buildPerformancePage();
     void showScratchVolumes();
     void moveScratchVolume(int delta);
+    QWidget* buildTypePage();
     QWidget* buildUnitsPage();
     void syncColumnSizeFields();
     QWidget* buildGuidesPage();
@@ -193,7 +200,7 @@ private:
     QStackedWidget* stack_ = nullptr;
     QStringList realPages_;
     QHash<QString, QCheckBox*> checkboxes_;
-    NumericField* brightness_ = nullptr;
+    QSpinBox* brightness_ = nullptr;
     QComboBox* themeFamily_ = nullptr;
     QComboBox* uiScale_ = nullptr;
     QComboBox* language_ = nullptr;
@@ -231,8 +238,13 @@ private:
     QWidget* buildGamutWarningPage();
     ColorSwatchWidget* gamutColor_ = nullptr;
     QSpinBox* gamutOpacity_ = nullptr;
+    QSlider* gamutOpacitySlider_ = nullptr;
     int savedGamutRgb_ = 0x808080;
     int savedGamutOpacity_ = 100;
+    QRadioButton* eastAsianEngine_ = nullptr;
+    QRadioButton* middleEasternEngine_ = nullptr;
+    bool showAsianTextOptions_ = false;
+    bool middleEastern_ = false;
     QColor gridColorValue_{0xc0, 0xc0, 0xc0};
     double columnWidthInches_ = 2.5;
     double columnGutterInches_ = 1.0 / 6.0;

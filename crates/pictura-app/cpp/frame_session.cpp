@@ -309,6 +309,9 @@ void PicturaMainWindow::saveSession()
     prefs.fontPreviewSize = fontPreviewSize_;
     prefs.typeDefaults = typeDefaultsJson_;
     prefs.typeMissingGlyphProtection = typeMissingGlyphProtection_;
+    prefs.typeUseSmartQuotes = typeUseSmartQuotes_;
+    prefs.typeShowFontNamesInEnglish = typeShowFontNamesInEnglish_;
+    prefs.typeUseEscKeyToCommit = typeUseEscKeyToCommit_;
     prefs.historyLogEnabled = historyLog_.enabled;
     prefs.historyLogDestination = historyLog_.destination;
     prefs.historyLogVerbosity = historyLog_.verbosity;

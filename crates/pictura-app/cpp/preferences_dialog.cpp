@@ -9,8 +9,8 @@
 #include <QtWidgets/QMessageBox>
 
 #include "canvas_ruler.h"
+#include "color_picker_dialog.h"
 #include "panels/color_swatch_widget.h"
-#include "panels/numeric_field.h"
 #include "preferences.h"
 #include "theme.h"
 
@@ -28,6 +28,8 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
+#include <QtWidgets/QSizePolicy>
+#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QVBoxLayout>
@@ -75,6 +77,13 @@ ColorSwatchWidget* swatch(const QColor& color, QWidget* parent)
     return widget;
 }
 
+void setRadioChecked(QRadioButton* button, bool on)
+{
+    if (button) {
+        button->setChecked(on);
+    }
+}
+
 } // namespace
 
 PreferencesDialog::PreferencesDialog(QWidget* parent)
@@ -101,13 +110,11 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     auto* generalPage = new QWidget(this);
     generalPage->setObjectName(QStringLiteral("preferencesGeneralPage"));
     auto* generalForm = new QFormLayout(generalPage);
-    NumericFieldConfig brightnessConfig;
-    brightnessConfig.minimum = 0;
-    brightnessConfig.maximum = Theme::kLevelCount - 1;
-    brightnessConfig.decimals = 0;
-    brightnessConfig.objectName = QStringLiteral("preferencesBrightness");
-    brightness_ = new NumericField(QString(), brightnessConfig, generalPage);
+    brightness_ = new QSpinBox(generalPage);
+    brightness_->setObjectName(QStringLiteral("preferencesBrightness"));
+    brightness_->setRange(0, Theme::kLevelCount - 1);
     brightness_->setValue(Theme::kDefaultLevel);
+    brightness_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     generalForm->addRow(tr("Brightness"), brightness_);
 
     themeFamily_ = new QComboBox(generalPage);
@@ -343,22 +350,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     stack_->addWidget(buildUnitsPage());
     stack_->addWidget(buildGuidesPage());
 
-    // Type: the CS6 type options and glyph protection, plus the Photoshop CC
-    // placeholder fill.
-    auto* typePage = new QWidget(this);
-    typePage->setObjectName(QStringLiteral("preferencesTypePage"));
-    auto* typeLayout = new QVBoxLayout(typePage);
-    makeCheckbox(QStringLiteral("showAsianTextOptions"),
-                 tr("Show Asian Text Options"), typePage);
-    makeCheckbox(QStringLiteral("middleEastern"), tr("Middle Eastern"), typePage);
-    makeCheckbox(QStringLiteral("missingGlyphProtection"),
-                 tr("Enable Missing Glyph Protection"), typePage)
-        ->setChecked(true);
-    makeCheckbox(QStringLiteral("fillPlaceholderText"),
-                 tr("Fill New Type Layers With Placeholder Text"), typePage)
-        ->setChecked(true);
-    typeLayout->addStretch(1);
-    stack_->addWidget(typePage);
+    stack_->addWidget(buildTypePage());
 
     pluginsPage_ = new PluginsPreferencesPage(this);
     pluginsPage_->setObjectName(QStringLiteral("preferencesPluginsPage"));
@@ -385,8 +377,8 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
             stack_->setCurrentIndex(index);
         }
     });
-    connect(brightness_, &NumericField::valueChanged, this,
-            [this](double level) { emit brightnessLevelChanged(qRound(level)); });
+    connect(brightness_, &QSpinBox::valueChanged, this,
+            &PreferencesDialog::brightnessLevelChanged);
     connect(themeFamily_, &QComboBox::currentIndexChanged, this,
             [this](int index) { emit themeFamilyChanged(themeFamily_->itemData(index).toInt()); });
     connect(uiScale_, &QComboBox::currentIndexChanged, this,
@@ -407,8 +399,8 @@ QWidget* PreferencesDialog::buildGamutWarningPage()
     gamutColor_->setObjectName(QStringLiteral("preferencesGamutWarningColor"));
     gamutColor_->setAccessibleName(tr("Gamut warning colour"));
     connect(gamutColor_, &QPushButton::clicked, this, [this] {
-        const QColor color = QColorDialog::getColor(gamutColor_->color(), this,
-                                                     tr("Gamut Warning Colour"));
+        const QColor color = ColorPickerDialog::getColor(gamutColor_->color(), this,
+                                                          tr("Gamut Warning Colour"));
         if (color.isValid()) {
             gamutColor_->setColor(color);
         }
@@ -418,8 +410,24 @@ QWidget* PreferencesDialog::buildGamutWarningPage()
     gamutOpacity_->setRange(0, 100);
     gamutOpacity_->setValue(savedGamutOpacity_);
     gamutOpacity_->setSuffix(QStringLiteral("%"));
+    auto* opacityRow = new QWidget(page);
+    auto* opacityLayout = new QHBoxLayout(opacityRow);
+    opacityLayout->setContentsMargins(0, 0, 0, 0);
+    opacityLayout->addWidget(gamutOpacity_);
+    gamutOpacitySlider_ = new QSlider(Qt::Horizontal, opacityRow);
+    gamutOpacitySlider_->setObjectName(QStringLiteral("preferencesGamutWarningOpacitySlider"));
+    gamutOpacitySlider_->setRange(0, 100);
+    gamutOpacitySlider_->setValue(savedGamutOpacity_);
+    opacityLayout->addWidget(gamutOpacitySlider_, 1);
+    connect(gamutOpacity_, &QSpinBox::valueChanged, this, [this](int value) {
+        if (gamutOpacitySlider_ && gamutOpacitySlider_->value() != value) {
+            const QSignalBlocker block(gamutOpacitySlider_);
+            gamutOpacitySlider_->setValue(value);
+        }
+    });
+    connect(gamutOpacitySlider_, &QSlider::valueChanged, gamutOpacity_, &QSpinBox::setValue);
     form->addRow(tr("Gamut warning colour"), gamutColor_);
-    form->addRow(tr("Warning opacity"), gamutOpacity_);
+    form->addRow(tr("Warning opacity"), opacityRow);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Cancel, page);
     buttons->setObjectName(QStringLiteral("gamutAppearanceButtons"));
     form->addRow(buttons);
@@ -439,6 +447,10 @@ void PreferencesDialog::setGamutWarningAppearance(int rgb, int opacity)
     savedGamutOpacity_ = opacity;
     gamutColor_->setColor(QColor::fromRgb(rgb));
     gamutOpacity_->setValue(opacity);
+    if (gamutOpacitySlider_) {
+        const QSignalBlocker block(gamutOpacitySlider_);
+        gamutOpacitySlider_->setValue(opacity);
+    }
 }
 
 void PreferencesDialog::setLanguageChoices(const QString& savedChoice)
@@ -540,6 +552,12 @@ QCheckBox* PreferencesDialog::makeCheckbox(const QString& key, const QString& la
             emit typeMiddleEasternChanged(on);
         } else if (key == QStringLiteral("missingGlyphProtection")) {
             emit typeMissingGlyphProtectionChanged(on);
+        } else if (key == QStringLiteral("useSmartQuotes")) {
+            emit typeUseSmartQuotesChanged(on);
+        } else if (key == QStringLiteral("showFontNamesInEnglish")) {
+            emit typeShowFontNamesInEnglishChanged(on);
+        } else if (key == QStringLiteral("useEscKeyToCommit")) {
+            emit typeUseEscKeyToCommitChanged(on);
         } else if (key == QStringLiteral("saveInBackground")) {
             emit saveInBackgroundChanged(on);
         } else if (key == QStringLiteral("autoSaveRecovery")) {
@@ -613,6 +631,7 @@ void PreferencesDialog::setAutoShowHidden(bool on)
 
 void PreferencesDialog::setBrightnessLevel(int level)
 {
+    const QSignalBlocker block(brightness_);
     brightness_->setValue(level);
 }
 
@@ -668,6 +687,13 @@ void PreferencesDialog::setTypePlaceholderText(bool on)
 
 void PreferencesDialog::setTypeShowAsianOptions(bool on)
 {
+    showAsianTextOptions_ = on;
+    if (eastAsianEngine_) {
+        const QSignalBlocker blockEast(eastAsianEngine_);
+        const QSignalBlocker blockMiddle(middleEasternEngine_);
+        setRadioChecked(eastAsianEngine_, on);
+        return;
+    }
     if (QCheckBox* box = checkbox(QStringLiteral("showAsianTextOptions"))) {
         const QSignalBlocker block(box);
         box->setChecked(on);
@@ -676,6 +702,13 @@ void PreferencesDialog::setTypeShowAsianOptions(bool on)
 
 void PreferencesDialog::setTypeMiddleEastern(bool on)
 {
+    middleEastern_ = on;
+    if (middleEasternEngine_) {
+        const QSignalBlocker blockMiddle(middleEasternEngine_);
+        const QSignalBlocker blockEast(eastAsianEngine_);
+        setRadioChecked(middleEasternEngine_, on);
+        return;
+    }
     if (QCheckBox* box = checkbox(QStringLiteral("middleEastern"))) {
         const QSignalBlocker block(box);
         box->setChecked(on);
@@ -782,6 +815,16 @@ QString PreferencesDialog::currentPageForTest() const
 
 bool PreferencesDialog::setCheckboxForTest(const QString& key, bool on)
 {
+    if (key == QStringLiteral("showAsianTextOptions") && eastAsianEngine_) {
+        showAsianTextOptions_ = on;
+        setRadioChecked(eastAsianEngine_, on);
+        return true;
+    }
+    if (key == QStringLiteral("middleEastern") && middleEasternEngine_) {
+        middleEastern_ = on;
+        setRadioChecked(middleEasternEngine_, on);
+        return true;
+    }
     QCheckBox* box = checkbox(key);
     if (!box) {
         return false;
@@ -792,6 +835,12 @@ bool PreferencesDialog::setCheckboxForTest(const QString& key, bool on)
 
 bool PreferencesDialog::checkboxForTest(const QString& key) const
 {
+    if (key == QStringLiteral("showAsianTextOptions") && eastAsianEngine_) {
+        return showAsianTextOptions_;
+    }
+    if (key == QStringLiteral("middleEastern") && middleEasternEngine_) {
+        return middleEastern_;
+    }
     QCheckBox* box = checkbox(key);
     return box && box->isChecked();
 }

@@ -886,8 +886,11 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] **App cursor artwork** (#1736) — mapped tool and standard cursor states
 - [x] **External icon and cursor libraries** (#1737) — bundled SVG catalogs, stable JSON bindings, and a persistent render cache
       use the reusable 32×32 SVG library with per-binding hotspot offsets.
-- [x] **Preferences** — General, Interface, Performance, Units and Guides.
-      `crates/pictura-app/cpp/preferences_dialog.cpp`.
+- [x] **Preferences** — General, Interface, File Handling, Performance,
+      Transparency & Gamut, Units, Guides and Type, with slider/numeric rows,
+      the standard Pictura colour picker and the Type pane's two-column layout
+      (#1939). `crates/pictura-app/cpp/preferences_dialog.cpp`,
+      `crates/pictura-app/cpp/preferences_type_page.cpp`.
 - [x] **Settings backup and restore** — Preferences ▸ General exports every user
       store to one `pictura.json` and stages an import that applies before the
       next launch (#1155). `crates/pictura-app/cpp/settings_backup.cpp`.
@@ -962,8 +965,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       smart-object option (#1277)
 - [x] File ▸ Browse… (the Bridge replacement) and File ▸ Scripts ▸ Statistics…;
       the remaining File-menu leaves are tracked by #617/#619/#620/#630 (#504)
-- [x] The Plug-ins preferences page (#623); the Cursors, Transparency and
-      Gamut, Type and 3D panes remain (#505)
+- [x] The Plug-ins preferences page (#623); the Cursors and 3D panes remain
+      (#505)
 - [ ] The sparse existing panes: General, Interface, File Handling, Performance,
       Units and Guides (#506)
 - [x] **Memory governor** — one process-wide ceiling (Memory Usage % of RAM,

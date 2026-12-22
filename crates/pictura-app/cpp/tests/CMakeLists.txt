@@ -389,6 +389,7 @@ set(PICTURA_QT_TEST_DRIVER_control
 set(PICTURA_QT_TEST_DRIVER_preferences
     tst_preferences_agent
     tst_performance_preferences
+    tst_preferences_ui
     tst_preferences_store
     tst_preferences_reset
     tst_update_preferences

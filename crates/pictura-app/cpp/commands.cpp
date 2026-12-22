@@ -498,6 +498,10 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
             if (!menu) {
                 const QString title = commandDisplayText(path.at(i));
                 menu = parent ? parent->addMenu(title) : menuBar->addMenu(title);
+                // Keep the explicit menu hierarchy: Qt's macOS text heuristic
+                // would otherwise move a submenu titled Preferences into the
+                // application menu, removing Edit > Preferences.
+                menu->menuAction()->setMenuRole(QAction::NoRole);
                 menus_.insert(key, menu);
                 menuPaths_.insert(key, path.mid(0, i + 1));
                 connect(menu, &QMenu::aboutToShow, this, &CommandRegistry::refresh);
