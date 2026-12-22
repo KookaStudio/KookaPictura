@@ -10,17 +10,17 @@ use crate::layer_source::{cache_test_guard, TestBudget, PASS_BLOCK, PASS_PIXEL_B
 use crate::tests::{doc, full, px, rect, solid};
 
 /// Large enough that every layer here keeps one whole-layer pass.
-const WHOLE: usize = usize::MAX / 8;
+pub(super) const WHOLE: usize = usize::MAX / 8;
 /// Small enough that the 1200×900 full-canvas layer takes blocks, large
 /// enough that its blocks stay resident.
-const BLOCKS: usize = 200 * 1024 * 1024;
+pub(super) const BLOCKS: usize = 200 * 1024 * 1024;
 /// Small enough that every styled layer here takes blocks (none stays
 /// resident).
 const ALL_BLOCKS: usize = 8 * 1024 * 1024;
 
 /// A layer over `r` whose channels vary with position, with transparent
 /// stripes so the effects have edges; `tiled` stores its planes in tiles.
-fn varied(name: &str, r: PsdRect, seed: u32, tiled: bool) -> Layer {
+pub(super) fn varied(name: &str, r: PsdRect, seed: u32, tiled: bool) -> Layer {
     let mut layer = solid(name, r, (0, 0, 0), 255, BlendMode::Normal, 255);
     let (w, h) = (r.width() as u32, r.height() as u32);
     for (c, channel) in layer.channels_mut().iter_mut().enumerate() {
@@ -50,7 +50,7 @@ fn varied(name: &str, r: PsdRect, seed: u32, tiled: bool) -> Layer {
     layer
 }
 
-fn style(layer: &mut Layer, keys: &[&str]) {
+pub(super) fn style(layer: &mut Layer, keys: &[&str]) {
     for key in keys {
         assert!(crate::set_layer_style_value(layer, key, 1.0), "{key}");
     }
@@ -115,13 +115,13 @@ fn styled_document() -> Document {
     )
 }
 
-fn whole_reference(d: &Document) -> PixelBuffer {
+pub(super) fn whole_reference(d: &Document) -> PixelBuffer {
     let _budget = TestBudget::new(WHOLE);
     crate::purge_source_cache();
     crate::composite_rgba(d)
 }
 
-fn region(d: &Document, r: PsdRect) -> PixelBuffer {
+pub(super) fn region(d: &Document, r: PsdRect) -> PixelBuffer {
     crate::composite::composite_rgba_region(
         d,
         r.left as u32,
@@ -144,7 +144,7 @@ fn assert_crop(part: &PixelBuffer, whole: &PixelBuffer, r: PsdRect) {
 }
 
 /// The block rectangles whose builds started for `layer`.
-fn built(records: &[Record], layer: &Layer) -> HashSet<[i32; 4]> {
+pub(super) fn built(records: &[Record], layer: &Layer) -> HashSet<[i32; 4]> {
     records
         .iter()
         .filter(|r| r.layer == layer_id(layer))

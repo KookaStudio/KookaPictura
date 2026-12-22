@@ -16,8 +16,8 @@ use std::sync::Arc;
 use pictura_core::{Document, Layer, PsdRect};
 use rayon::prelude::*;
 
-use super::{key, lookup, pass_key_with, Artifact, Key, Kind, LayerPasses};
-use crate::layer_effects::{build_layer_passes, build_reach, LayerEffects};
+use super::{key, lookup, moved, pass_key_with, Artifact, Key, Kind, LayerPasses};
+use crate::layer_effects::{build_layer_passes, build_reach, translation_invariant, LayerEffects};
 #[cfg(any(feature = "gpu", test))]
 use {
     crate::layer_effects::{EffectColor, EffectPass},
@@ -62,14 +62,32 @@ pub(super) fn block_passes(
         return Arc::new(LayerPasses::default());
     };
     let reach = build_reach(effects, doc);
+    // A layer whose effects read no document position keeps its blocks on a
+    // grid anchored at its origin, so after a move its interior blocks are
+    // the same layer-relative blocks, shifted (#1956).
+    let movable = translation_invariant(layer, effects);
+    let origin = key::origin(layer);
+    let anchor = if movable { origin } else { [0, 0] };
     let whole = key::content_key(layer, doc);
-    let cells: Vec<(PsdRect, PsdRect, Key)> = block_rects(want, canvas)
+    let relative_whole = movable.then(|| key::relative_content_key(layer, doc));
+    let cells: Vec<(PsdRect, PsdRect, Key)> = block_rects(want, canvas, anchor)
         .into_iter()
         .filter_map(|rect| {
             let part = rect.intersect(want)?;
-            let content = key::footprint_key(layer, doc, rect.grow(reach)).unwrap_or(whole);
-            let key = Key::new(Kind::PassBlock, block_key(layer, doc, content, rect));
-            Some((rect, part, key))
+            let footprint = rect.grow(reach);
+            let key = match relative_whole {
+                Some(relative) if moved::inside_canvas(rect, effects, doc) => {
+                    let content =
+                        key::relative_footprint_key(layer, doc, footprint).unwrap_or(relative);
+                    let local = moved::shift(rect, -origin[0], -origin[1]);
+                    moved_block_key(layer, doc, content, local)
+                }
+                _ => {
+                    let content = key::footprint_key(layer, doc, footprint).unwrap_or(whole);
+                    block_key(layer, doc, content, rect)
+                }
+            };
+            Some((rect, part, Key::new(Kind::PassBlock, key)))
         })
         .collect();
     let build = |rect: PsdRect| {
@@ -79,7 +97,10 @@ pub(super) fn block_passes(
             Some(layer),
             crate::tests::effect_preparation::probe::Event::BuildStart(Some(rect)),
         );
-        Arc::new(build_layer_passes(layer, doc, effects, Some(rect), fill))
+        Arc::new(moved::tagged(
+            build_layer_passes(layer, doc, effects, Some(rect), fill),
+            layer,
+        ))
     };
     // One request retains at most the blocks' share of the budget; the rest
     // are built as transient region passes, so a request larger than the
@@ -101,10 +122,12 @@ pub(super) fn block_passes(
             // frame's dab) builds only that part, as a transient region pass
             // would: the stroke invalidates the block again on its next dab.
             if area(part) * 4 < area(rect) || !retain {
-                return super::ready_pass(key).unwrap_or_else(|| build(part));
+                return super::ready_pass(key)
+                    .map(|passes| moved::placed(passes, origin))
+                    .unwrap_or_else(|| build(part));
             }
             match lookup(key, || Artifact::Passes(build(rect))) {
-                Artifact::Passes(passes) => passes,
+                Artifact::Passes(passes) => moved::placed(passes, origin),
                 Artifact::Missing | Artifact::Buffer(_) | Artifact::Effects(_) => {
                     Arc::new(LayerPasses::default())
                 }
@@ -128,6 +151,7 @@ fn stitch(blocks: &[Arc<LayerPasses>]) -> LayerPasses {
         out.above.extend(block.above.iter().cloned());
     }
     out.blocks = blocks.to_vec();
+    out.origin = blocks.first().map_or([0, 0], |block| block.origin);
     out
 }
 
@@ -161,6 +185,7 @@ pub(crate) fn merged_over(passes: &LayerPasses, region: PsdRect) -> Option<Layer
         fold: group(|p| &p.fold)?,
         above: group(|p| &p.above)?,
         blocks: Vec::new(),
+        origin: passes.origin,
     })
 }
 
@@ -248,24 +273,33 @@ fn block_key(layer: &Layer, doc: &Document, content: u64, rect: PsdRect) -> u64 
     hasher.finish()
 }
 
-/// The grid blocks meeting `want`, clipped to `canvas`, row by row.
-fn block_rects(want: PsdRect, canvas: PsdRect) -> Vec<PsdRect> {
-    let (bx0, by0) = (
-        want.left.div_euclid(PASS_BLOCK),
-        want.top.div_euclid(PASS_BLOCK),
-    );
-    let (bx1, by1) = (
-        (want.right - 1).div_euclid(PASS_BLOCK),
-        (want.bottom - 1).div_euclid(PASS_BLOCK),
-    );
+/// [`block_key`] over a position-free content key and the block's rectangle
+/// relative to the layer origin (#1956).
+fn moved_block_key(layer: &Layer, doc: &Document, content: u64, local: PsdRect) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    b"moved".hash(&mut hasher);
+    block_key(layer, doc, content, local).hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The blocks of the grid anchored at `anchor` meeting `want`, clipped to
+/// `canvas`, row by row.
+fn block_rects(want: PsdRect, canvas: PsdRect, anchor: [i32; 2]) -> Vec<PsdRect> {
+    let [ax, ay] = anchor.map(i64::from);
+    let cell = i64::from(PASS_BLOCK);
+    let index = |v: i32, a: i64| (i64::from(v) - a).div_euclid(cell);
+    let (bx0, by0) = (index(want.left, ax), index(want.top, ay));
+    let (bx1, by1) = (index(want.right - 1, ax), index(want.bottom - 1, ay));
+    let edge =
+        |i: i64, a: i64| (a + i * cell).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
     (by0..=by1)
         .flat_map(|by| (bx0..=bx1).map(move |bx| (bx, by)))
         .filter_map(|(bx, by)| {
             PsdRect {
-                top: by * PASS_BLOCK,
-                left: bx * PASS_BLOCK,
-                bottom: (by + 1) * PASS_BLOCK,
-                right: (bx + 1) * PASS_BLOCK,
+                top: edge(by, ay),
+                left: edge(bx, ax),
+                bottom: edge(by + 1, ay),
+                right: edge(bx + 1, ax),
             }
             .intersect(canvas)
         })

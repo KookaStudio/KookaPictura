@@ -202,15 +202,24 @@ pub(crate) fn offset_layer(layer: &mut Layer, dx: i32, dy: i32) {
     if let Some(mask) = &mut layer.mask {
         mask.rect = offset_rect(mask.rect, dx, dy);
     }
-    pictura_codec::edit_layer(layer, |parts| {
-        if let Some(tool) = parts.type_tool.as_mut() {
-            if let Some(path) = tool.path.as_mut() {
-                path.subpath.translate(f64::from(dx), f64::from(dy));
+    // Rebuilding the layer gives it a fresh content identity, so only type,
+    // whose position the edit changes, goes through it: a moved pixel layer
+    // keeps its identity and its position-free effect passes (#1956).
+    if layer
+        .type_tool()
+        .or_else(|| layer.fallback_type_tool())
+        .is_some()
+    {
+        pictura_codec::edit_layer(layer, |parts| {
+            if let Some(tool) = parts.type_tool.as_mut() {
+                if let Some(path) = tool.path.as_mut() {
+                    path.subpath.translate(f64::from(dx), f64::from(dy));
+                }
+                tool.transform[4] += f64::from(dx);
+                tool.transform[5] += f64::from(dy);
             }
-            tool.transform[4] += f64::from(dx);
-            tool.transform[5] += f64::from(dy);
-        }
-    });
+        });
+    }
     pictura_core::layer_comp::bump_layer_anchor(layer, dx, dy);
 }
 
