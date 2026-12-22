@@ -657,7 +657,7 @@ private:
         }
         const int pointsOf = spansComponents ? -1 : (selected_ >= 0 ? selected_ : (path_target_is_layer(*v) ? -1 : -2));
         ImageView::PathOverlay overlay = workPathOverlay(*v, pointsOf);
-        overlay.curve.addPath(selectedShapePathCurve(*v, true));
+        overlay.passiveCurve = selectedShapePathCurve(*v, true);
         overlay.lineColor = pen_->get().pathLineColor;
         overlay.lineWidth = pen_->get().pathLineWidth;
         if (multi) {

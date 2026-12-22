@@ -29,8 +29,9 @@ void showWorkPathOverlay(ImageView& canvas, PictureView* view)
 
 void ImageView::clearPathOverlay()
 {
-    if (pathOverlay_.curve.isEmpty() && pathOverlay_.anchors.isEmpty()
-        && pathOverlay_.preview.isEmpty() && pathOverlay_.mirrorAxis.isNull()) {
+    if (pathOverlay_.curve.isEmpty() && pathOverlay_.passiveCurve.isEmpty()
+        && pathOverlay_.anchors.isEmpty() && pathOverlay_.preview.isEmpty()
+        && pathOverlay_.mirrorAxis.isNull()) {
         return;
     }
     pathOverlay_ = PathOverlay();
@@ -51,10 +52,17 @@ QList<QPointF> ImageView::pathOverlaySelectedAnchorPositionsForTest() const
     return selected;
 }
 
-void ImageView::setPathOverlayVisible(bool on)
+QRectF ImageView::visiblePassivePathBoundsForTest() const
 {
-    if (pathOverlayVisible_ != on) {
-        pathOverlayVisible_ = on;
+    return pathOverlayVisible_ && passivePathOverlayVisible_
+        ? pathOverlay_.passiveCurve.boundingRect() : QRectF();
+}
+
+void ImageView::setPathOverlayVisible(bool editing, bool passive)
+{
+    if (pathOverlayVisible_ != editing || passivePathOverlayVisible_ != passive) {
+        pathOverlayVisible_ = editing;
+        passivePathOverlayVisible_ = passive;
         update();
     }
 }
@@ -63,8 +71,9 @@ void ImageView::setPathOverlayVisible(bool on)
 void ImageView::paintPathOverlay(QPainter& painter)
 {
     const PathOverlay& o = pathOverlay_;
+    const bool showPassive = passivePathOverlayVisible_ && !o.passiveCurve.isEmpty();
     if (!pathOverlayVisible_
-        || (o.curve.isEmpty() && o.anchors.isEmpty() && o.preview.isEmpty()
+        || (o.curve.isEmpty() && !showPassive && o.anchors.isEmpty() && o.preview.isEmpty()
             && o.mirrorAxis.isNull())) {
         return;
     }
@@ -93,7 +102,10 @@ void ImageView::paintPathOverlay(QPainter& painter)
     }
 
     // White under blue reads over light and dark pixels alike.
-    const QPainterPath curve = toWidget.map(o.curve);
+    QPainterPath curve = toWidget.map(o.curve);
+    if (showPassive) {
+        curve.addPath(toWidget.map(o.passiveCurve));
+    }
     painter.setPen(QPen(Qt::white, o.lineWidth + 1.5));
     painter.drawPath(curve);
     painter.setPen(QPen(blue, o.lineWidth));

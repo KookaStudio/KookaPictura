@@ -264,10 +264,11 @@ void PicturaMainWindow::refreshTargetPathOverlay(const DocWindow& window)
     const bool editingHere = pathToolActive() && tools_->canvas() == canvas;
     const bool selectionTool = editingHere && (tools_->activeTool() == ToolId::PathSelection
         || tools_->activeTool() == ToolId::DirectSelection);
-    canvas->setPathOverlayVisible(effectiveExtra(command_ids::ViewShowTargetPath, true));
+    const bool showTargetPath = effectiveExtra(command_ids::ViewShowTargetPath, showTargetPath_);
+    canvas->setPathOverlayVisible(effectiveExtra(command_ids::ViewShowTargetPath, true),
+                                  showTargetPath);
     PictureView* view = window.doc ? window.doc->view : nullptr;
-    const bool available = view && view->has_document() && !selectionTool
-        && effectiveExtra(command_ids::ViewShowTargetPath, showTargetPath_);
+    const bool available = view && view->has_document() && !selectionTool && showTargetPath;
     if (!available) {
         canvas->setTargetPathVisible(false);
         return;

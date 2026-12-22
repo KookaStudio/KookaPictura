@@ -382,10 +382,11 @@ void PathSelectionOptionsTest::selectedShapeOutlines()
     const QString left = addShape(f, 10, 10, 30, 30);
     const QString right = addShape(f, 60, 55, 85, 80);
     QVERIFY(!left.isEmpty() && !right.isEmpty());
-    window->selectLayerPath(left);
-    pictura::set_layer_target(*f.view, {left, right}, left);
-    QCOMPARE(window->selectedLayerPaths().size(), 2);
+    window->setActiveTool(pictura::ToolId::Move);
     const int history = f.view->history_index();
+    selectLayerRows(f, {right, left});
+    QCOMPARE(window->layerAnchor(), left);
+    QCOMPARE(pictura::paths_active(*f.view), -2);
     const auto spansBothShapes = [](const QRectF& bounds) {
         return maskPointNear(bounds.topLeft(), {10, 10})
             && maskPointNear(bounds.bottomRight(), {85, 80});
@@ -393,20 +394,46 @@ void PathSelectionOptionsTest::selectedShapeOutlines()
 
     for (const auto tool : {pictura::ToolId::Move, pictura::ToolId::Rectangle}) {
         window->setActiveTool(tool);
+        QVERIFY(f.canvas->targetPathVisibleForTest());
         QVERIFY(spansBothShapes(f.canvas->targetPathCurveForTest().boundingRect()));
     }
+    const auto targetPath = QString::fromLatin1(pictura::command_ids::ViewShowTargetPath);
+    window->setActiveTool(pictura::ToolId::Move);
+    QVERIFY(window->registry()->dispatch(targetPath));
+    QVERIFY(!f.canvas->targetPathVisibleForTest());
+    QVERIFY(window->registry()->dispatch(targetPath));
+    QVERIFY(f.canvas->targetPathVisibleForTest());
+    QVERIFY(spansBothShapes(f.canvas->targetPathCurveForTest().boundingRect()));
+
     for (const auto tool : {pictura::ToolId::PathSelection, pictura::ToolId::DirectSelection}) {
         window->setActiveTool(tool);
-        QVERIFY(spansBothShapes(f.canvas->pathOverlayCurveBoundsForTest()));
+        const QRectF focused = f.canvas->pathOverlayCurveBoundsForTest();
+        const QRectF passive = f.canvas->visiblePassivePathBoundsForTest();
+        QVERIFY(maskPointNear(focused.topLeft(), {10, 10}));
+        QVERIFY(maskPointNear(focused.bottomRight(), {30, 30}));
+        QVERIFY(maskPointNear(passive.topLeft(), {60, 55}));
+        QVERIFY(maskPointNear(passive.bottomRight(), {85, 80}));
         QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
         QCOMPARE(window->layerAnchor(), left);
     }
-    QCOMPARE(f.view->history_index(), history);
-    const auto targetPathAction = QString::fromLatin1(pictura::command_ids::ViewShowTargetPath);
-    QVERIFY(window->registry()->dispatch(targetPathAction));
-    QVERIFY(!f.canvas->pathOverlayVisibleForTest());
-    QVERIFY(window->registry()->dispatch(targetPathAction));
+    const QRectF focused = f.canvas->pathOverlayCurveBoundsForTest();
+    const QRectF passive = f.canvas->visiblePassivePathBoundsForTest();
+    QVERIFY(window->registry()->dispatch(targetPath));
+    QVERIFY(f.canvas->visiblePassivePathBoundsForTest().isEmpty());
     QVERIFY(f.canvas->pathOverlayVisibleForTest());
+    QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest(), focused);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+    QVERIFY(window->registry()->dispatch(targetPath));
+    QCOMPARE(f.canvas->visiblePassivePathBoundsForTest(), passive);
+
+    const auto extras = QString::fromLatin1(pictura::command_ids::ViewExtras);
+    QVERIFY(window->registry()->dispatch(extras));
+    QVERIFY(!f.canvas->pathOverlayVisibleForTest());
+    QVERIFY(f.canvas->visiblePassivePathBoundsForTest().isEmpty());
+    QVERIFY(window->registry()->dispatch(extras));
+    QVERIFY(f.canvas->pathOverlayVisibleForTest());
+    QCOMPARE(f.canvas->visiblePassivePathBoundsForTest(), passive);
+    QCOMPARE(f.view->history_index(), history);
 
     const int saved = pictura::paths_new(*f.view, QStringLiteral("Explicit geometry"));
     QVERIFY(saved >= 0);
@@ -417,7 +444,9 @@ void PathSelectionOptionsTest::selectedShapeOutlines()
     QCOMPARE(pictura::paths_active(*f.view), saved);
     QCOMPARE(window->selectedLayerPaths().size(), 2);
     QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest(), QRectF(40, 35, 15, 10));
+    QVERIFY(f.canvas->visiblePassivePathBoundsForTest().isEmpty());
     window->setActiveTool(pictura::ToolId::Move);
+    QVERIFY(f.canvas->targetPathVisibleForTest());
     QCOMPARE(f.canvas->targetPathCurveForTest().boundingRect(), QRectF(40, 35, 15, 10));
 }
 

@@ -546,14 +546,11 @@ public:
     // The first gap label in the rulers' unit, or empty when there is none.
     QString smartGuideGapForTest() const;
 
-    // The Work Path overlay (image space) while a Pen-group or path selection
-    // tool is active: the curve, its anchors (`activeAnchor`, the one the Pen
-    // just placed or Direct Selection picked, solid; every one solid with
-    // `anchorsSolid`, Path Selection's selected component), handle lines, a
-    // dashed preview (the Rubber Band or the Freeform trail), and the selected
-    // component's bounding box when not null.
+    // The editing overlay in image space, with passive outlines of other
+    // selected shapes, anchor and handle markers, and the gesture preview.
     struct PathOverlay {
         QPainterPath curve;
+        QPainterPath passiveCurve;
         QList<QPointF> anchors;
         int activeAnchor = -1;
         bool anchorsSolid = false;
@@ -568,7 +565,7 @@ public:
     };
     void setPathOverlay(const PathOverlay& overlay);
     void clearPathOverlay();
-    void setPathOverlayVisible(bool on);
+    void setPathOverlayVisible(bool editing, bool passive);
     bool pathOverlayVisibleForTest() const { return pathOverlayVisible_; }
     // The persistent View > Show > Target Path curve, drawn with any tool; the
     // tool overlay above keeps its anchors and handles.
@@ -622,6 +619,7 @@ public:
     int pathOverlayActiveAnchorForTest() const { return pathOverlay_.activeAnchor; }
     QRectF pathOverlayBoundsForTest() const { return pathOverlay_.bounds; }
     QRectF pathOverlayCurveBoundsForTest() const { return pathOverlay_.curve.boundingRect(); }
+    QRectF visiblePassivePathBoundsForTest() const;
 
     // The Type tools' live text (image space) while typing: `image` (the
     // engine's own render, so the preview is the commit) at `topLeft`, and the
@@ -899,6 +897,7 @@ private:
     QRect refinePreviewArea_;
     PathOverlay pathOverlay_;
     bool pathOverlayVisible_ = true;
+    bool passivePathOverlayVisible_ = true;
     PathOverlay targetPathOverlay_;
     bool targetPathVisible_ = true;
     bool targetPathFollowsMove_ = false;
