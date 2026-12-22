@@ -13,12 +13,15 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use pictura_core::{Document, Layer, PixelBuffer, PsdRect};
+use pictura_core::{Document, Layer, PsdRect};
 use rayon::prelude::*;
 
 use super::{key, lookup, pass_key_with, Artifact, Key, Kind, LayerPasses};
-use crate::layer_effects::{
-    build_layer_passes, build_reach, EffectColor, EffectPass, LayerEffects,
+use crate::layer_effects::{build_layer_passes, build_reach, LayerEffects};
+#[cfg(any(feature = "gpu", test))]
+use {
+    crate::layer_effects::{EffectColor, EffectPass},
+    pictura_core::PixelBuffer,
 };
 
 /// The block side in document pixels: a 30 px reach adds about a quarter to
@@ -135,6 +138,7 @@ fn stitch(blocks: &[Arc<LayerPasses>]) -> LayerPasses {
 /// alpha 0, which blends to nothing. Colour is merged as the 8-bit word the
 /// GPU packs. `None` when the passes are not block-served or the blocks
 /// disagree on a slot's blend mode; the caller then replays them unmerged.
+#[cfg(any(feature = "gpu", test))]
 pub(crate) fn merged_over(passes: &LayerPasses, region: PsdRect) -> Option<LayerPasses> {
     if passes.blocks.len() < 2 {
         return None;
@@ -163,6 +167,7 @@ pub(crate) fn merged_over(passes: &LayerPasses, region: PsdRect) -> Option<Layer
 /// One slot's passes merged over their union within `region`: `None` when
 /// their modes or plane sizes disagree, `Some(None)` when none meets
 /// `region`.
+#[cfg(any(feature = "gpu", test))]
 fn merge_slot(slot: &[&EffectPass], region: PsdRect) -> Option<Option<EffectPass>> {
     let mode = slot.first()?.mode;
     let whole = |p: &EffectPass| {

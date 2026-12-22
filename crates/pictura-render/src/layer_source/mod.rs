@@ -19,7 +19,7 @@ use pictura_core::{Document, Layer, PixelBuffer, PsdRect, SmartObject};
 use crate::layer_effects::{EffectPass, LayerEffects};
 
 mod blocks;
-#[cfg_attr(not(any(feature = "gpu", test)), allow(unused_imports))]
+#[cfg(any(feature = "gpu", test))]
 pub(crate) use blocks::merged_over;
 pub(crate) mod key;
 mod stack;
@@ -114,6 +114,7 @@ pub(crate) struct LayerPasses {
     pub(crate) above: Vec<EffectPass>,
     /// For passes served from blocks, the blocks whose groups the three above
     /// concatenate; empty when the groups were built as one.
+    #[cfg_attr(not(any(feature = "gpu", test)), allow(dead_code))]
     blocks: Vec<Arc<LayerPasses>>,
 }
 
