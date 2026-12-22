@@ -301,6 +301,7 @@ fn place_file(doc: &mut Document, file: &str, native: bool, policy: Policy) -> O
         let bytes = safe_io::read_capped(file, safe_io::import_file_limit())?;
         let (rgba, width, height) = decode_import(&bytes)?;
         let rgba = convert_placed_rgba(&bytes, rgba, width, height, policy);
+        let rgba = pictura_render::placed_rgba_in_document_mode(doc, rgba);
         let payload = pictura_render::raster_smart_object_payload(
             doc.mode, doc.depth, &name, width, height, &rgba,
         )?;

@@ -146,3 +146,96 @@ fn placed_colour_in_cmyk_encodes_on_save() {
 fn placed_colour_in_lab_encodes_on_save() {
     assert_encoded_mode_places_colour(ColorMode::Lab);
 }
+
+/// The conversion options the Place mapping uses: no dither.
+fn no_dither() -> pictura_codec::ConversionOptions {
+    pictura_codec::ConversionOptions {
+        dither: false,
+        ..Default::default()
+    }
+}
+
+/// File > Place into a document converted to CMYK with the coated profile (#1958).
+fn cmyk_place(rgba: &[u8]) -> Document {
+    let profile = pictura_codec::Profile::coated_cmyk();
+    let mut doc = Document::from_rgba("Layer 1", 2, 2, &[[255, 255, 255, 255]; 4].concat());
+    crate::convert_mode_with_profiles(
+        &mut doc,
+        ColorMode::Cmyk,
+        Some(&profile),
+        None,
+        Default::default(),
+    )
+    .expect("converts");
+    let mapped = crate::placed_rgba_in_document_mode(&doc, rgba.to_vec());
+    let payload =
+        raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, &mapped).expect("payload");
+    let path = crate::place_embedded_raster(&mut doc, "red", 2, 2, payload).expect("places");
+    crate::fit_smart_object_to_canvas(&mut doc, &path);
+    doc
+}
+
+/// Pure red's colour through the coated profile, as the mode conversion maps it.
+fn coated_red() -> [u8; 3] {
+    let mut doc = Document::from_rgba("red", 1, 1, &RED);
+    crate::convert_mode_with_profiles(
+        &mut doc,
+        ColorMode::Cmyk,
+        Some(&pictura_codec::Profile::coated_cmyk()),
+        None,
+        no_dither(),
+    )
+    .expect("converts");
+    shown_rgb(&doc)
+}
+
+#[test]
+fn placed_red_in_cmyk_shows_the_profile_colour() {
+    let doc = cmyk_place(&RED.repeat(4));
+    let expected = coated_red();
+    assert_ne!(expected, [255, 0, 0], "pure red is out of the coated gamut");
+    assert_eq!(shown_rgb(&doc), expected);
+    let shown = composite_rgba(&doc);
+    let n = shown.width as usize * shown.height as usize;
+    assert_eq!(&shown.data[3 * n..4 * n], &[255; 4], "alpha unchanged");
+}
+
+#[test]
+fn placed_cmyk_colour_survives_reopen() {
+    let mut doc = cmyk_place(&RED.repeat(4));
+    let before = shown_rgb(&doc);
+    doc.composite
+        .replace(composite_rgba(&doc))
+        .expect("valid composite");
+    let bytes = pictura_codec::write_psd(&save_view(&doc)).expect("writes");
+    let options = pictura_codec::OpenOptions {
+        conversion: no_dither(),
+        ..Default::default()
+    };
+    let reopened = pictura_codec::read_psd_with_options(&bytes, &options).expect("reads");
+    assert_eq!(reopened.source.mode(), Some(ColorMode::Cmyk));
+    assert_eq!(shown_rgb(&reopened), before, "a fresh composite matches");
+    let n = (reopened.width * reopened.height) as usize;
+    let stored = [
+        reopened.composite.data[0],
+        reopened.composite.data[n],
+        reopened.composite.data[2 * n],
+    ];
+    // ponytail: the save re-encodes the mapped composite, one more profile
+    // round trip that drifts near the gamut edge; exact parity is #1962.
+    for (s, b) in stored.iter().zip(before) {
+        assert!(s.abs_diff(b) <= 8, "stored {stored:?} vs shown {before:?}");
+    }
+}
+
+#[test]
+fn placed_rgba_outside_cmyk_is_unchanged() {
+    for mode in [ColorMode::Rgb, ColorMode::Lab] {
+        let doc = doc_in(mode);
+        assert_eq!(
+            crate::placed_rgba_in_document_mode(&doc, RED.repeat(4)),
+            RED.repeat(4),
+            "{mode:?}"
+        );
+    }
+}
