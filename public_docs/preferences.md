@@ -11,8 +11,10 @@ asks you to restart Pictura.
 
 ## General
 
-- **Brightness** and **Theme** set the interface's lightness and its Dark or
-  Light family.
+- **Brightness** sets one of four lightness levels for the interface.
+- **Theme** chooses the colour family: Dark, Light, Midnight, Sand, Business
+  Class, Flamingo or Corrosion. Both apply straight away and are saved. See
+  [Themes and appearance](themes.md).
 - **Zoom Resizes Windows** makes a floating document window grow and shrink with
   the zoom.
 - **Color Picker** chooses the built-in Adobe-style picker or the system picker.

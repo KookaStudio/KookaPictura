@@ -14,6 +14,8 @@ the original photo underneath. It is licensed under the GPL v3 or later.
 - Correct colour and tone with adjustments such as Levels, Curves and Hue/Saturation.
 - Apply over a hundred filters, from blurs and sharpening to Liquify and Oil Paint.
 - Select, retouch, clone, heal, paint, draw shapes and add text.
+- Choose from seven interface themes, from Dark and Light to Midnight, Sand,
+  Business Class, Flamingo and Corrosion. See [Themes and appearance](themes.md).
 
 ## What it is not
 
