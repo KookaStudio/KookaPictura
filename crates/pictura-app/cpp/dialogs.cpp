@@ -5,6 +5,7 @@
 
 #include "api/document_api.h"
 #include "image_view.h"
+#include "native_window_macos.h"
 #include "tools.h"
 
 #include "api/engine_bridge.h"
@@ -21,6 +22,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStorageInfo>
+#include <QtCore/QTimer>
 #include <QtCore/QXmlStreamReader>
 #include <QtGui/QImage>
 #include <QtGui/QKeyEvent>
@@ -662,8 +664,22 @@ protected:
             && navigationKeys() && navigationKeys()(static_cast<QKeyEvent*>(event))) {
             return true;
         }
-        if (widget->window() != blocked_ || isCanvasNavigation(widget, event)
-            || isCanvasSample(widget, event) || isCanvasBrush(widget, event)) {
+        if (widget->window() != blocked_) {
+            return QObject::eventFilter(watched, event);
+        }
+        if (isCanvasNavigation(widget, event) || isCanvasSample(widget, event)
+            || isCanvasBrush(widget, event)) {
+            if (event->type() == QEvent::MouseButtonPress && dialog_) {
+                dialog_->raise();
+                dialog_->activateWindow();
+                QPointer<QWidget> dialog(dialog_);
+                QTimer::singleShot(0, dialog_, [dialog]() {
+                    if (dialog) {
+                        dialog->raise();
+                        dialog->activateWindow();
+                    }
+                });
+            }
             return QObject::eventFilter(watched, event);
         }
         // Swallow only input addressed to the blocked top-level window; the
@@ -788,6 +804,9 @@ int runDialog(QDialog& dialog, QWidget* parent)
     qApp->installEventFilter(&blocker);
     dialog.setWindowModality(Qt::NonModal);
     dialog.show();
+    if (native_window::available() && blocked) {
+        native_window::attachAsNormalChild(&dialog, blocked);
+    }
     QEventLoop loop;
     QObject::connect(&dialog, &QDialog::finished, &loop, &QEventLoop::quit);
     loop.exec();

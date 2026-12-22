@@ -56,11 +56,13 @@ picker's colour SHALL follow the pointer as it moves, and releasing SHALL end
 that gesture. A press outside the document, or a colour that reads as invalid,
 SHALL leave the colour unchanged. Sampling SHALL NOT run the active tool or
 record a history state. Closing the picker SHALL disarm the sampler, so a later
-click reaches the active tool. This SHALL hold for every entry point that opens
-the picker without its own sampler, including the toolbox and Color panel
-foreground and background swatches; an entry point that supplies its own
-sampler keeps it, and a picker opened while another dialog's sampler is armed
-SHALL leave that sampler armed.
+click reaches the active tool. On macOS the canvas SHALL keep showing the
+eyedropper hover cursor while the picker is the key window and release the
+override when the pointer leaves the canvas. This SHALL hold for every entry
+point that opens the picker without its own sampler, including the toolbox and
+Color panel foreground and background swatches; an entry point that supplies its
+own sampler keeps it, and a picker opened while another dialog's sampler is
+armed SHALL leave that sampler armed.
 
 #### Scenario: A swatch picker arms the eyedropper [cpe_arm]
 
@@ -87,3 +89,8 @@ SHALL leave that sampler armed.
 - **WHEN** the picker is closed
 - **THEN** the canvas sampler is disarmed and a later click reaches the active
   tool again
+
+#### Scenario: Hovering the canvas keeps the eyedropper cursor [cpe_hover_cursor]
+
+- **WHEN** the picker is open and the pointer hovers the canvas outside the dialog
+- **THEN** the canvas keeps the eyedropper cursor, including on macOS where the picker is the key window, and leaving the canvas or closing the picker releases the cursor override

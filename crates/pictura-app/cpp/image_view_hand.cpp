@@ -2,6 +2,7 @@
 #include "image_view_compare.h"
 
 #include "canvas_range.h"
+#include "native_window_macos.h"
 #include "preferences.h"
 
 #include <QtCore/QTimer>
@@ -311,6 +312,7 @@ void ImageView::hideEvent(QHideEvent* event)
 void ImageView::leaveEvent(QEvent* event)
 {
     clearBrushOutline();
+    native_window::resetCursor();
     emit mouseLeft();
     QWidget::leaveEvent(event);
 }

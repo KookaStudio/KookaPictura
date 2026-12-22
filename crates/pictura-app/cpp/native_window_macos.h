@@ -12,8 +12,18 @@ namespace pictura::native_window {
 // (#1778). Does nothing on any other platform or plugin.
 void attachAsNormalChild(QWidget* child, QWidget* parent);
 
+// Set `widget`'s cursor as AppKit's current cursor while its window is not
+// key: Cocoa only applies hover cursor rects in the key window, so a canvas
+// under a key dialog would otherwise lose its cursor. No-op elsewhere or when
+// the widget's window is key.
+void applyCursor(QWidget* widget);
+
+// Restore the arrow cursor if `applyCursor` forced a non-key cursor.
+void resetCursor();
+
 // Probes for tests; meaningful only under the Cocoa plugin.
 bool available();
+bool forcedCursorForTest();
 long level(QWidget* window);
 bool hidesOnDeactivate(QWidget* window);
 bool parentIs(QWidget* child, QWidget* parent);

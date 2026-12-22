@@ -1,6 +1,9 @@
 #include "native_window_macos.h"
 
+#include <QtGui/QCursor>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QImage>
+#include <QtGui/QPixmap>
 #include <QtWidgets/QWidget>
 
 #ifdef Q_OS_MACOS
@@ -25,6 +28,8 @@ R send(id receiver, const char* selector, Args... args)
 
 constexpr long kNormalWindowLevel = 0; // NSNormalWindowLevel
 constexpr long kWindowAbove = 1;       // NSWindowAbove
+
+bool gForcedCursor = false;
 
 // The NSWindow behind `widget`'s top-level, or null before it is created.
 id nsWindow(QWidget* widget)
@@ -60,6 +65,68 @@ void attachAsNormalChild(QWidget* child, QWidget* parent)
     if (send<id>(window, "parentWindow") != parentWindow) {
         send<void>(parentWindow, "addChildWindow:ordered:", window, kWindowAbove);
     }
+}
+
+void applyCursor(QWidget* widget)
+{
+    if (!available() || widget == nullptr) {
+        return;
+    }
+    id window = nsWindow(widget);
+    if (window == nullptr) {
+        return;
+    }
+    if (send<BOOL>(window, "isKeyWindow")) {
+        gForcedCursor = false;
+        return;
+    }
+    const QCursor cursor = widget->cursor();
+    const QPixmap pixmap = cursor.pixmap();
+    if (pixmap.isNull()) {
+        return;
+    }
+    const QImage image = pixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    CGImageRef cgImage = image.toCGImage();
+    if (cgImage == nullptr) {
+        return;
+    }
+    const CGSize size = CGSizeMake(pixmap.width(), pixmap.height());
+    Class nsImageClass = objc_getClass("NSImage");
+    id nsImage = send<id>(reinterpret_cast<id>(nsImageClass), "alloc");
+    nsImage = send<id>(nsImage, "initWithCGImage:size:", cgImage, size);
+    CFRelease(cgImage);
+    if (nsImage == nullptr) {
+        return;
+    }
+    const QPoint hotspot = cursor.hotSpot();
+    Class nsCursorClass = objc_getClass("NSCursor");
+    id nsCursor = send<id>(reinterpret_cast<id>(nsCursorClass), "alloc");
+    nsCursor = send<id>(nsCursor, "initWithImage:hotSpot:", nsImage,
+                        CGPointMake(hotspot.x(), hotspot.y()));
+    send<void>(nsImage, "release");
+    if (nsCursor != nullptr) {
+        send<void>(nsCursor, "set");
+        send<void>(nsCursor, "release");
+        gForcedCursor = true;
+    }
+}
+
+void resetCursor()
+{
+    if (!available() || !gForcedCursor) {
+        return;
+    }
+    gForcedCursor = false;
+    Class nsCursorClass = objc_getClass("NSCursor");
+    id arrow = send<id>(reinterpret_cast<id>(nsCursorClass), "arrowCursor");
+    if (arrow != nullptr) {
+        send<void>(arrow, "set");
+    }
+}
+
+bool forcedCursorForTest()
+{
+    return gForcedCursor;
 }
 
 long level(QWidget* window)
@@ -108,6 +175,15 @@ bool available()
 }
 
 void attachAsNormalChild(QWidget*, QWidget*) {}
+
+void applyCursor(QWidget*) {}
+
+void resetCursor() {}
+
+bool forcedCursorForTest()
+{
+    return false;
+}
 
 long level(QWidget*)
 {

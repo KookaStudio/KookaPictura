@@ -9,6 +9,7 @@
 #include "icons.h"
 #include "frame.h"
 #include "image_view.h"
+#include "native_window_macos.h"
 #include "panels/color_panel.h"
 #include "tools.h"
 
@@ -53,6 +54,8 @@ private slots:
     void cleanup();
     void eyedropperDragSamplesContinuously();
     void pickerSwatchEyedropperSamplesTheCanvas();
+    void pickerStaysActiveWhileSamplingCanvas();
+    void pickerHoverCursorStaysVisible();
     void sampleAllLayersReadsTheComposite();
     void altSamplesBackground();
     void plainSamplesForeground();
@@ -195,7 +198,7 @@ void EyedropperTest::pickerSwatchEyedropperSamplesTheCanvas()
         picker->accept();
         disarmed = !tools->canvasSamplerActive();
     });
-    fg->click();
+    QTest::mouseDClick(fg, Qt::LeftButton);
 
     QVERIFY2(armed, "the swatch picker armed the canvas sampler");
     QVERIFY2(cursorShown, "the canvas shows the eyedropper cursor");
@@ -203,6 +206,108 @@ void EyedropperTest::pickerSwatchEyedropperSamplesTheCanvas()
     QCOMPARE(dragged, blue);
     QVERIFY2(disarmed, "closing the picker disarmed the sampler");
     QCOMPARE(view_->history_count(), history);
+    window_->hide();
+}
+
+// A sampling click reaches the frame's canvas, so the frame can take activation
+// and push the picker behind it; the picker must stay above and active.
+void EyedropperTest::pickerStaysActiveWhileSamplingCanvas()
+{
+    QVERIFY(openBandedImage());
+    window_->resize(900, 700);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto* fg = window_->findChild<QPushButton*>(QStringLiteral("colorPanelForeground"));
+    QVERIFY(fg);
+
+    pictura::ColorPickerDialog* picker = nullptr;
+    bool frameActivated = false;
+    bool sampled = false;
+    bool pickerActive = false;
+    bool nativeChild = false;
+    int step = 0;
+    QTimer driver;
+    driver.setInterval(20);
+    connect(&driver, &QTimer::timeout, this, [&]() {
+        if (!picker) {
+            for (QWidget* top : QApplication::topLevelWidgets()) {
+                if (auto* found = qobject_cast<pictura::ColorPickerDialog*>(top);
+                    found && found->isVisible()) {
+                    picker = found;
+                    nativeChild = pictura::native_window::parentIs(picker, window_.get())
+                        && pictura::native_window::level(picker) == 0L;
+                }
+            }
+            return;
+        }
+        switch (step++) {
+        case 0:
+            window_->raise();
+            window_->activateWindow();
+            break;
+        case 3:
+            frameActivated = QApplication::activeWindow() == window_.get();
+            sendMouse(QEvent::MouseButtonPress, QPointF(3, 10), Qt::LeftButton);
+            sendMouse(QEvent::MouseButtonRelease, QPointF(3, 10), Qt::NoButton);
+            sampled = picker->selectedColor() == QColor(255, 0, 0);
+            break;
+        case 6:
+            pickerActive = QApplication::activeWindow() == picker;
+            driver.stop();
+            picker->accept();
+            break;
+        default:
+            break;
+        }
+    });
+    driver.start();
+    QTest::mouseDClick(fg, Qt::LeftButton);
+    driver.stop();
+    QVERIFY2(frameActivated, "the frame took activation before the canvas click");
+    QVERIFY2(sampled, "the canvas click sampled the picker colour");
+    QVERIFY2(pickerActive, "the picker stays active above the frame after sampling");
+    if (pictura::native_window::available()) {
+        QVERIFY2(nativeChild, "the picker is a native child window above the frame");
+    }
+    window_->hide();
+}
+
+// On Cocoa the picker is the key window, so the canvas's hover cursor needs the
+// native override while the pointer is over the canvas, and must release when
+// the pointer leaves it.
+void EyedropperTest::pickerHoverCursorStaysVisible()
+{
+    QVERIFY(openBandedImage());
+    window_->resize(900, 700);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto* fg = window_->findChild<QPushButton*>(QStringLiteral("colorPanelForeground"));
+    QVERIFY(fg);
+
+    bool cursorShown = false;
+    bool forced = false;
+    bool released = false;
+    QTimer::singleShot(0, window_.get(), [&]() {
+        auto* picker = window_->findChild<pictura::ColorPickerDialog*>();
+        if (!picker) {
+            return;
+        }
+        auto* canvas = window_->imageView();
+        sendMouse(QEvent::MouseMove, QPointF(3, 10), Qt::NoButton);
+        QCoreApplication::processEvents();
+        const auto& info = pictura::toolInfo(pictura::ToolId::Eyedropper);
+        cursorShown = canvas->cursor()
+            == pictura::cursor(QStringLiteral("tool.eyedropper"), info.hotspotX, info.hotspotY);
+        forced = pictura::native_window::forcedCursorForTest();
+        picker->accept();
+        released = !pictura::native_window::forcedCursorForTest();
+    });
+    QTest::mouseDClick(fg, Qt::LeftButton);
+    QVERIFY2(cursorShown, "hovering the canvas shows the eyedropper cursor");
+    if (pictura::native_window::available()) {
+        QVERIFY2(forced, "the non-key canvas forces the eyedropper cursor on Cocoa");
+        QVERIFY2(released, "closing the picker releases the forced cursor");
+    }
     window_->hide();
 }
 
