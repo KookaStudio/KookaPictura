@@ -62,6 +62,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/history_panel.h
     crates/pictura-app/cpp/panels/info_panel.cpp
     crates/pictura-app/cpp/panels/info_panel.h
+    crates/pictura-app/cpp/panels/info_panel_helpers.h
     crates/pictura-app/cpp/panels/jump_slider.h
     crates/pictura-app/cpp/panels/layers_filter_bar.cpp
     crates/pictura-app/cpp/panels/layers_filter_bar.h

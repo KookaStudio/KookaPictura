@@ -441,7 +441,8 @@ is recorded); the colour mode and bits per channel; the document channel list
 including colour channels and extra alpha channels; the layer count; the
 on-disk file size or `—` when the document has no file on disk; whether the
 document has unsaved edits since opening or the last save (`Modified: Yes` or
-`Modified: No`); and the file path or `Untitled`.
+`Modified: No`); the active canvas zoom percentage; and the file path or
+`Untitled`.
 
 The panel SHALL also show active-layer details: the active
 layer's name and type (Pixel, Shape, Type, Group, Adjustment, Background, or
@@ -460,7 +461,12 @@ panel SHALL not crash.
 #### Scenario: Open document shows its details [info_doc_details]
 
 - **WHEN** a 16×16 RGB 8-bit document at 72 ppi is open and the cursor is inside it
-- **THEN** the document details show `Size: 16 × 16 px · 0.22 × 0.22 in · 0.56 × 0.56 cm`, `Color: RGB · 8-bit/channel · Channels (3): R, G, B`, `Layers: 1 · File: — · Modified: No`, and `Path: Untitled`
+- **THEN** the document details show `Size: 16 × 16 px · 0.22 × 0.22 in · 0.56 × 0.56 cm`, `Color: RGB · 8-bit/channel · Channels (3): R, G, B`, `Layers: 1 · File: — · Modified: No`, `Zoom: 100%`, and `Path: Untitled`
+
+#### Scenario: Zoom follows the active canvas [info_doc_zoom]
+
+- **WHEN** the active canvas zoom changes
+- **THEN** the document details show the new zoom percentage without a full document refresh
 
 #### Scenario: Physical dimensions follow document resolution [info_doc_physical]
 

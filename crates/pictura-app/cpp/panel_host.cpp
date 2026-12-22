@@ -5,6 +5,7 @@
 #include "api/filters_bridge.h"
 #include "commands.h"
 #include "document_registry.h"
+#include "image_view.h"
 #include "panels/adjustments_panel.h"
 #include "panels/actions_engine_bridge.h"
 #include "panels/actions_panel.h"
@@ -946,6 +947,7 @@ void PanelHost::retargetDock()
     if (infoPanel_) {
         pictura::ScopedTimer t("cxx_infoPanel_refresh");
         infoPanel_->setView(view);
+        infoPanel_->setZoom(canvas ? canvas->zoom() : 1.0);
     }
     if (propertiesPanel_) {
         pictura::ScopedTimer t("cxx_propertiesPanel_refresh");

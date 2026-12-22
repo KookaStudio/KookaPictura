@@ -26,6 +26,7 @@ public:
 
     void setView(PictureView* view);
     void setCursorPosition(const QPointF& imagePos);
+    void setZoom(double zoom);
     void setRulerCoordinates(const QPointF& origin, int unit);
     // The Ruler tool's mode: the panel shows A/L and points W/H at the ruler.
     void setRulerMode(bool on);
@@ -104,6 +105,7 @@ private:
     void refreshColorBlock(Readout* readout, const QColor& color);
     void refresh(bool full);
     void refreshDocumentRows(int width, int height);
+    void updateDocumentDetails();
     void refreshLayerPixel(int x, int y, bool inside);
     void rebuildTopRight();
     void refreshToolLabel();
@@ -125,6 +127,8 @@ private:
     QWidget* contentWidget_ = nullptr;
     QLabel* docLabel_ = nullptr;
     QLabel* docDetailsLabel_ = nullptr;
+    QStringList docDetailLines_;
+    double zoom_ = 1.0;
     QLabel* layerInfoLabel_ = nullptr;
     QLabel* layerPixelLabel_ = nullptr;
     QLabel* scaleLabel_ = nullptr;

@@ -42,15 +42,38 @@ pub(super) fn layer_channel_labels(doc: &Document, path: &str) -> Vec<String> {
             labels.push(label);
         }
     };
+    let mode = doc.source.mode().unwrap_or(doc.mode);
     for id in ids {
         let label = match id {
-            0 if doc.mode == ColorMode::Grayscale => "Gray".to_string(),
-            0 => "R".to_string(),
-            1 => "G".to_string(),
-            2 => "B".to_string(),
             -1 => "A".to_string(),
             -2 => "Mask".to_string(),
             -3 => "Real Mask".to_string(),
+            0 => match mode {
+                ColorMode::Grayscale => "Gray",
+                ColorMode::Cmyk => "C",
+                ColorMode::Lab => "L",
+                ColorMode::Bitmap => "Bitmap",
+                ColorMode::Indexed => "Indexed",
+                ColorMode::Duotone => "Duotone",
+                ColorMode::Multichannel => "Channel 1",
+                _ => "R",
+            }
+            .to_string(),
+            1 => match mode {
+                ColorMode::Cmyk => "M",
+                ColorMode::Lab => "a",
+                ColorMode::Multichannel => "Channel 2",
+                _ => "G",
+            }
+            .to_string(),
+            2 => match mode {
+                ColorMode::Cmyk => "Y",
+                ColorMode::Lab => "b",
+                ColorMode::Multichannel => "Channel 3",
+                _ => "B",
+            }
+            .to_string(),
+            3 if mode == ColorMode::Cmyk => "K".to_string(),
             other => format!("Channel {other}"),
         };
         push(label);
@@ -137,6 +160,30 @@ mod tests {
         doc
     }
 
+    fn doc_with_mode(mode: ColorMode, ids: &[i16]) -> Document {
+        let mut doc = Document::new(4, 4, mode, BitDepth::Eight);
+        let rect = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 4,
+            right: 4,
+        };
+        let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            name: "Px".into(),
+            rect,
+            channels: ids
+                .iter()
+                .map(|&id| Channel {
+                    id,
+                    data: vec![1; 16].into(),
+                })
+                .collect(),
+            ..Default::default()
+        });
+        doc.layers = pictura_core::LayerStack::from_layers(vec![layer]);
+        doc
+    }
+
     #[test]
     fn layer_channel_labels_cover_colour_alpha_and_masks() {
         let doc = doc_with_layer();
@@ -144,6 +191,13 @@ mod tests {
             layer_channel_labels(&doc, "0"),
             vec!["R", "G", "B", "A", "Mask"]
         );
+        let cmyk = doc_with_mode(ColorMode::Cmyk, &[0, 1, 2, 3, -1]);
+        assert_eq!(
+            layer_channel_labels(&cmyk, "0"),
+            vec!["C", "M", "Y", "K", "A"]
+        );
+        let lab = doc_with_mode(ColorMode::Lab, &[0, 1, 2, -1]);
+        assert_eq!(layer_channel_labels(&lab, "0"), vec!["L", "a", "b", "A"]);
         assert!(layer_channel_labels(&doc, "missing").is_empty());
     }
 

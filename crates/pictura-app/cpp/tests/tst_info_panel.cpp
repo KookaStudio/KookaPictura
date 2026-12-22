@@ -98,6 +98,7 @@ private slots:
     void offCanvasBlanksColorReadouts();
     void docLineIsPresent();
     void documentDetailsShowDimensionsModeAndState();
+    void documentDetailsZoomFollowsCanvas();
     void documentDetailsPhysicalUnitsUsePpi();
     void documentDetailsTrackFileState();
     void documentDetailsListExtraChannels();
@@ -165,6 +166,7 @@ void InfoPanelTest::openDocument(const QString& name)
     panel_->setMeasurementUnitForTest(1, QStringLiteral("Pixels"));
     panel_->setBitDepthForTest(0, 8);
     panel_->setBitDepthForTest(1, 8);
+    panel_->setZoom(1.0);
 }
 
 void InfoPanelTest::defaultColorModeIsActualColor()
@@ -374,9 +376,28 @@ void InfoPanelTest::documentDetailsShowDimensionsModeAndState()
         QStringLiteral("Size: 16 × 16 px · 0.22 × 0.22 in · 0.56 × 0.56 cm"),
         QStringLiteral("Color: RGB · 8-bit/channel · Channels (3): R, G, B"),
         QStringLiteral("Layers: 1 · File: — · Modified: No"),
+        QStringLiteral("Zoom: 100%"),
         QStringLiteral("Path: Untitled"),
     };
     QCOMPARE(panel_->documentDetailsForTest(), expected.join(QLatin1Char('\n')));
+}
+
+void InfoPanelTest::documentDetailsZoomFollowsCanvas()
+{
+    openDocument(QStringLiteral("ZoomDetails"));
+    panel_->setView(view_);
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 100%")),
+             qPrintable(panel_->documentDetailsForTest()));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas != nullptr);
+    canvas->setZoom(2.0, QPointF(8, 8));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 200%")),
+             qPrintable(panel_->documentDetailsForTest()));
+    canvas->setZoom(0.5, QPointF(8, 8));
+    QCoreApplication::processEvents();
+    QVERIFY2(panel_->documentDetailsForTest().contains(QStringLiteral("Zoom: 50%")),
+             qPrintable(panel_->documentDetailsForTest()));
 }
 
 void InfoPanelTest::documentDetailsPhysicalUnitsUsePpi()

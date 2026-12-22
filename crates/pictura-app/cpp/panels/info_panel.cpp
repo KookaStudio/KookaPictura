@@ -1,4 +1,5 @@
 #include "info_panel.h"
+#include "info_panel_helpers.h"
 #include "localization.h"
 #include "status_readouts.h"
 
@@ -57,71 +58,7 @@ QString capitaliseFirst(QString text)
     return text;
 }
 
-QString fileSizeText(double bytes)
-{
-    if (!(bytes > 0.0)) {
-        return QStringLiteral("—");
-    }
-    constexpr double kMiB = 1024.0 * 1024.0;
-    if (bytes >= kMiB) {
-        return uiNumericLocale().toString(bytes / kMiB, 'f', 1) + QLatin1Char('M');
-    }
-    return uiNumericLocale().toString(bytes / 1024.0, 'f', 1) + QLatin1Char('K');
-}
-
-QString colourModeText(const QString& mode)
-{
-    if (mode == QLatin1String("rgb")) return QStringLiteral("RGB");
-    if (mode == QLatin1String("grayscale")) return QStringLiteral("Grayscale");
-    if (mode == QLatin1String("cmyk")) return QStringLiteral("CMYK");
-    if (mode == QLatin1String("lab")) return QStringLiteral("Lab");
-    if (mode == QLatin1String("bitmap")) return QStringLiteral("Bitmap");
-    if (mode == QLatin1String("indexed")) return QStringLiteral("Indexed");
-    if (mode == QLatin1String("duotone")) return QStringLiteral("Duotone");
-    if (mode == QLatin1String("multichannel")) return QStringLiteral("Multichannel");
-    return mode.isEmpty() ? QStringLiteral("—") : mode;
-}
-
-QStringList colourChannelNames(const QString& mode)
-{
-    if (mode == QLatin1String("grayscale")) return {QStringLiteral("Gray")};
-    if (mode == QLatin1String("cmyk")) {
-        return {QStringLiteral("C"), QStringLiteral("M"), QStringLiteral("Y"), QStringLiteral("K")};
-    }
-    if (mode == QLatin1String("lab")) {
-        return {QStringLiteral("L"), QStringLiteral("a"), QStringLiteral("b")};
-    }
-    if (mode == QLatin1String("bitmap")) return {QStringLiteral("Bitmap")};
-    if (mode == QLatin1String("indexed")) return {QStringLiteral("Indexed")};
-    if (mode == QLatin1String("duotone")) return {QStringLiteral("Duotone")};
-    if (mode == QLatin1String("multichannel")) {
-        return {QStringLiteral("Channel 1"), QStringLiteral("Channel 2"), QStringLiteral("Channel 3")};
-    }
-    return {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")};
-}
-
-QString layerTypeText(const pictura::layers_api::LayerRow& row)
-{
-    if (row.kind == QLatin1String("group")) return QStringLiteral("Group");
-    if (row.kind == QLatin1String("background")) return QStringLiteral("Background");
-    if (row.kind == QLatin1String("type")) return QStringLiteral("Type");
-    if (row.shape) return QStringLiteral("Shape");
-    if (row.hasAdjustment) return QStringLiteral("Adjustment");
-    if (row.smartObject) return QStringLiteral("Smart Object");
-    if (row.kind == QLatin1String("pixel")) return QStringLiteral("Pixel");
-    return row.kind;
-}
-
-// The panel content scrolls inside its dock so the taller detail rows never
-// force the panel column's minimum height.
-class InfoScrollArea : public QScrollArea {
-public:
-    explicit InfoScrollArea(QWidget* parent = nullptr)
-        : QScrollArea(parent)
-    {
-    }
-    QSize minimumSizeHint() const override { return QSize(0, 0); }
-};
+using namespace info_panel_detail;
 
 } // namespace
 
@@ -686,6 +623,18 @@ void InfoPanel::setCursorPosition(const QPointF& imagePos)
     refresh(false);
 }
 
+void InfoPanel::setZoom(double zoom)
+{
+    if (!(zoom > 0.0) || !std::isfinite(zoom)) {
+        zoom = 1.0;
+    }
+    if (qFuzzyCompare(zoom_, zoom)) {
+        return;
+    }
+    zoom_ = zoom;
+    updateDocumentDetails();
+}
+
 void InfoPanel::setRulerMode(bool on)
 {
     if (rulerMode_ == on) {
@@ -760,6 +709,7 @@ void InfoPanel::refresh(bool full)
         setValues(position_, {});
         setValues(size_, {});
         docLabel_->clear();
+        docDetailLines_.clear();
         docDetailsLabel_->clear();
         layerInfoLabel_->clear();
         layerPixelLabel_->clear();
@@ -910,7 +860,7 @@ void InfoPanel::refreshDocumentRows(int width, int height)
         groupCount == 0 ? QString()
                         : (groupCount == 1 ? tr(" (1 group)")
                                            : tr(" (%1 groups)").arg(locale.toString(groupCount)));
-    const QStringList docLines = {
+    docDetailLines_ = {
         tr("Size: %1 × %2 px · %3 × %4 in · %5 × %6 cm")
             .arg(locale.toString(width), locale.toString(height),
                  formatMeasure(double(width), MeasureUnit::Inches, width),
@@ -927,7 +877,7 @@ void InfoPanel::refreshDocumentRows(int width, int height)
                  view_->is_dirty() ? tr("Yes") : tr("No")),
         tr("Path: %1").arg(path.isEmpty() ? tr("Untitled") : path),
     };
-    docDetailsLabel_->setText(docLines.join(QLatin1Char('\n')));
+    updateDocumentDetails();
 
     const QString activePath = view_->active_layer_path();
     const layers_api::LayerRow* activeRow = nullptr;
@@ -955,6 +905,21 @@ void InfoPanel::refreshDocumentRows(int width, int height)
     }
 
     refreshSamplers();
+}
+
+void InfoPanel::updateDocumentDetails()
+{
+    if (!docDetailsLabel_) {
+        return;
+    }
+    if (!view_ || !view_->has_document() || docDetailLines_.isEmpty()) {
+        docDetailsLabel_->clear();
+        return;
+    }
+    QStringList lines = docDetailLines_;
+    lines.insert(qMin(3, int(lines.size())),
+                 tr("Zoom: %1%").arg(uiNumericLocale().toString(qRound(zoom_ * 100.0))));
+    docDetailsLabel_->setText(lines.join(QLatin1Char('\n')));
 }
 
 void InfoPanel::refreshSamplers()
