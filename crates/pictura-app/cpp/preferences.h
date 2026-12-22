@@ -21,6 +21,15 @@ struct HistoryLogSettings {
     QString path;
 };
 
+struct TypePreferenceState {
+    bool showAsianOptions = false;
+    bool middleEastern = false;
+    bool missingGlyphProtection = true;
+    bool useSmartQuotes = true;
+    bool showFontNamesInEnglish = false;
+    bool useEscKeyToCommit = false;
+};
+
 enum class FlickPanningMode { Automatic, On, Off };
 
 struct Preferences {
