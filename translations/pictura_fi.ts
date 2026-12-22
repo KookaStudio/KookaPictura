@@ -5551,6 +5551,18 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tasaa kohteeseen:</translation>
     </message>
     <message>
+        <source>Align</source>
+        <translation>Tasaa</translation>
+    </message>
+    <message>
+        <source>Distribute</source>
+        <translation>Jaa tasavälein</translation>
+    </message>
+    <message>
+        <source>Align To</source>
+        <translation>Tasaa kohteeseen</translation>
+    </message>
+    <message>
         <source>Canvas</source>
         <translation>Kangas</translation>
     </message>

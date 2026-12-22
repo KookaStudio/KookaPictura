@@ -22,11 +22,14 @@ public:
 
 signals:
     void angleChanged(double degrees);
+    // The drag that set the angle ended; a caller commits its edit here.
+    void released();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     void aim(const QPointF& pos);

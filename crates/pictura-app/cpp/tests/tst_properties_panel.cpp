@@ -1069,6 +1069,9 @@ void PropertiesPanelTest::pixelTransformAngle()
     QVERIFY(rect.valid);
     QCOMPARE(rect.width(), 10);
     QCOMPARE(rect.height(), 20);
+    // Turned about its centre (10, 5), not swung round the top-left corner.
+    QCOMPARE(rect.left + rect.right, 20);
+    QCOMPARE(rect.top + rect.bottom, 10);
     QCOMPARE(view_->history_count(), history + 1);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Transform"));
 }

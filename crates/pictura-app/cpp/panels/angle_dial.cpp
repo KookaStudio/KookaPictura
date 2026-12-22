@@ -65,6 +65,11 @@ void AngleDial::mouseMoveEvent(QMouseEvent* event)
     aim(event->position());
 }
 
+void AngleDial::mouseReleaseEvent(QMouseEvent*)
+{
+    emit released();
+}
+
 void AngleDial::aim(const QPointF& pos)
 {
     const QPointF centre = QRectF(rect()).center();

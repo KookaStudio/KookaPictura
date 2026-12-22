@@ -397,48 +397,71 @@ void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
 {
     canvas_ = new QWidget(this);
     canvas_->setObjectName(QStringLiteral("propertiesCanvas"));
-    auto* grid = new QGridLayout(canvas_);
-    grid->setContentsMargins(0, 8, 0, 0);
-    auto* title = new QLabel(QCoreApplication::translate("PicturaUi", "Canvas"), canvas_);
+    auto* section = new QVBoxLayout(canvas_);
+    section->setContentsMargins(0, 0, 0, 0);
+    section->setSpacing(0);
+    auto* band = new QWidget(canvas_);
+    band->setObjectName(QStringLiteral("propertiesSectionBand"));
+    band->setAttribute(Qt::WA_StyledBackground, true);
+    auto* bandRow = new QHBoxLayout(band);
+    bandRow->setContentsMargins(8, 4, 8, 4);
+    auto* title = new QLabel(QCoreApplication::translate("PicturaUi", "Canvas"), band);
+    title->setObjectName(QStringLiteral("propertiesSectionTitle"));
     QFont bold = title->font();
     bold.setBold(true);
     title->setFont(bold);
-    grid->addWidget(title, 0, 0, 1, 3);
+    bandRow->addWidget(title);
+    bandRow->addStretch(1);
+    section->addWidget(band);
 
-    link_ = new QToolButton(canvas_);
+    auto* body = new QWidget(canvas_);
+    body->setObjectName(QStringLiteral("propertiesSectionBody"));
+    section->addWidget(body);
+    auto* grid = new QGridLayout(body);
+    grid->setContentsMargins(4, 4, 8, 6);
+    grid->setHorizontalSpacing(6);
+    grid->setVerticalSpacing(3);
+
+    link_ = new QToolButton(body);
     link_->setObjectName(QStringLiteral("propertiesCanvasLink"));
     link_->setIcon(icon(QStringLiteral("layers.link")));
     link_->setToolTip(QCoreApplication::translate("PicturaUi", "Link width and height"));
     link_->setCheckable(true);
     link_->setAutoRaise(true);
-    width_ = canvasSpin(canvas_, QStringLiteral("propertiesCanvasWidth"));
-    height_ = canvasSpin(canvas_, QStringLiteral("propertiesCanvasHeight"));
-    grid->addWidget(link_, 1, 0, 2, 1, Qt::AlignVCenter);
-    grid->addWidget(new QLabel(QStringLiteral("W"), canvas_), 1, 1);
-    grid->addWidget(width_, 1, 2);
-    grid->addWidget(new QLabel(QStringLiteral("H"), canvas_), 2, 1);
-    grid->addWidget(height_, 2, 2);
+    width_ = canvasSpin(body, QStringLiteral("propertiesCanvasWidth"));
+    height_ = canvasSpin(body, QStringLiteral("propertiesCanvasHeight"));
 
-    resolution_ = new QLabel(canvas_);
-    resolution_->setObjectName(QStringLiteral("propertiesCanvasResolution"));
-    grid->addWidget(resolution_, 3, 0, 1, 3, Qt::AlignHCenter);
-
-    mode_ = new QComboBox(canvas_);
+    mode_ = new QComboBox(body);
     mode_->setObjectName(QStringLiteral("propertiesCanvasMode"));
     for (const ModeEntry& entry : kModes) {
         mode_->addItem(QCoreApplication::translate("PicturaUi", entry.name), QLatin1String(entry.key));
     }
-    depth_ = new QComboBox(canvas_);
+    depth_ = new QComboBox(body);
     depth_->setObjectName(QStringLiteral("propertiesCanvasDepth"));
     for (int bits : {1, 8, 16, 32}) {
         depth_->addItem(bits == 1 ? QCoreApplication::translate("PicturaUi", "1 Bit/Channel")
                                   : QCoreApplication::translate("PicturaUi", "%1 Bits/Channel").arg(bits),
                         bits);
     }
-    grid->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Mode"), canvas_), 4, 0, 1, 2);
-    grid->addWidget(mode_, 4, 2);
-    grid->addWidget(depth_, 5, 2);
-    grid->setColumnStretch(2, 1);
+
+    // Size on the left, Mode and depth beside it on the same two rows; both
+    // keep their natural width and the slack goes to a trailing column.
+    grid->addWidget(link_, 0, 0, 2, 1, Qt::AlignVCenter);
+    grid->addWidget(new QLabel(QStringLiteral("W"), body), 0, 1);
+    grid->addWidget(width_, 0, 2);
+    grid->addWidget(new QLabel(QStringLiteral("H"), body), 1, 1);
+    grid->addWidget(height_, 1, 2);
+    auto* modeLabel = new QLabel(QCoreApplication::translate("PicturaUi", "Mode"), body);
+    grid->addWidget(modeLabel, 0, 3, Qt::AlignRight | Qt::AlignVCenter);
+    grid->addWidget(mode_, 0, 4);
+    grid->addWidget(depth_, 1, 4);
+    grid->setColumnMinimumWidth(3, modeLabel->sizeHint().width() + 10);
+    grid->setColumnStretch(5, 1);
+
+    resolution_ = new QLabel(body);
+    resolution_->setObjectName(QStringLiteral("propertiesCanvasResolution"));
+    resolution_->setProperty("propertiesCaption", true);
+    grid->addWidget(resolution_, 2, 1, 1, 4);
     layout->addWidget(canvas_);
 
     // A linked edit keeps the document's aspect; the other field follows as
