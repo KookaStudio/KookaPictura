@@ -1,5 +1,6 @@
 #include "properties_pixel_layer.h"
 
+#include "angle_dial.h"
 #include "icons.h"
 #include "numeric_field.h"
 #include "tool_options.h"
@@ -12,12 +13,14 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QComboBox>
-#include <QtWidgets/QFrame>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
 
 namespace pictura {
 
@@ -72,6 +75,26 @@ QToolButton* sectionHeader(QWidget* parent, const QString& title, const QString&
     return header;
 }
 
+// The full-width shaded band a section's toggle sits in.
+QWidget* sectionBand(QWidget* parent, QToolButton* header)
+{
+    auto* band = new QWidget(parent);
+    band->setObjectName(QStringLiteral("propertiesSectionBand"));
+    band->setAttribute(Qt::WA_StyledBackground, true);
+    auto* row = new QHBoxLayout(band);
+    row->setContentsMargins(2, 1, 2, 1);
+    row->addWidget(header);
+    row->addStretch(1);
+    return band;
+}
+
+QLabel* caption(QWidget* parent, const QString& text)
+{
+    auto* label = new QLabel(text, parent);
+    label->setProperty("propertiesCaption", true);
+    return label;
+}
+
 NumericFieldConfig pixelConfig(const QString& name, double minimum, double maximum,
                                int decimals, const QString& suffix)
 {
@@ -87,6 +110,31 @@ NumericFieldConfig pixelConfig(const QString& name, double minimum, double maxim
     config.objectName = name;
     return config;
 }
+
+// The box round the layer's visible pixels, which is what Free Transform
+// scales; the stored buffer keeps transparent padding after a rotation, so
+// reading it would overstate W/H and scale typed sizes by the wrong ratio.
+transform_api::LayerRect visibleRect(const PictureView& view, const QString& path)
+{
+    const transform_api::LayerRect content = transform_api::contentRect(view, path);
+    return content.valid ? content : transform_api::layerRect(view, path);
+}
+
+// The dial measures counter-clockwise with 90° up and shows where the layer's
+// top points; the transform angle is clockwise. Same mapping as Rotate View.
+double dialFromAngle(double angle) { return 90.0 - angle; }
+
+// Into (-180, 180].
+double wrapAngle(double degrees)
+{
+    const double angle = std::fmod(std::fmod(degrees + 180.0, 360.0) + 360.0, 360.0) - 180.0;
+    return angle == -180.0 ? 180.0 : angle;
+}
+
+double angleFromDial(double dial) { return wrapAngle(90.0 - dial); }
+
+// Enough for a long undo stack across a few layers; the oldest drops first.
+constexpr std::size_t kAngleMemoLimit = 256;
 
 QToolButton* alignButton(QWidget* parent, const QString& name, const QString& iconId,
                          const QString& tip)
@@ -108,12 +156,13 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(6);
+    layout->setSpacing(0);
 
     transformContent_ = new QWidget(this);
+    transformContent_->setObjectName(QStringLiteral("propertiesSectionBody"));
     auto* transformLayout = new QGridLayout(transformContent_);
-    transformLayout->setContentsMargins(0, 0, 0, 0);
-    transformLayout->setHorizontalSpacing(4);
+    transformLayout->setContentsMargins(4, 4, 8, 6);
+    transformLayout->setHorizontalSpacing(8);
     transformLayout->setVerticalSpacing(3);
 
     lock_ = new QToolButton(transformContent_);
@@ -144,7 +193,8 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                           pixelConfig(QStringLiteral("propertiesTransformY"), -1000000.0,
                                       1000000.0, 0, QStringLiteral(" px")),
                           transformContent_);
-    angle_ = new NumericField(QStringLiteral("Angle"),
+    // No label: the dial above it names the field.
+    angle_ = new NumericField(QString(),
                               pixelConfig(QStringLiteral("propertiesTransformAngle"), -360.0,
                                           360.0, 1, QStringLiteral("\u00B0")),
                               transformContent_);
@@ -156,93 +206,100 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                            QStringLiteral("image.flipVertical"),
                            QCoreApplication::translate("PicturaUi", "Flip Vertical"));
 
-    transformLayout->addWidget(lock_, 0, 0, 2, 1);
-    // Left-aligned in their stretched columns: a field's label takes any
-    // spare width, which would push the value box away from its label.
-    transformLayout->addWidget(width_, 0, 1, Qt::AlignLeft);
-    transformLayout->addWidget(x_, 0, 2, Qt::AlignLeft);
+    dial_ = new AngleDial(transformContent_);
+    dial_->setObjectName(QStringLiteral("propertiesTransformDial"));
+    dial_->setToolTip(QCoreApplication::translate("PicturaUi", "Angle"));
+    angle_->setToolTip(QCoreApplication::translate("PicturaUi", "Angle"));
+
+    // One compact block: W/H, then X/Y, then the angle dial with its field
+    // centred under it; the flips sit under H. Fields keep their natural width
+    // (left-aligned) and the spare width goes to a trailing column, so each
+    // value box hugs its label.
+    transformLayout->addWidget(lock_, 0, 0, 2, 1, Qt::AlignVCenter);
+    // The dial shares the W/X row, which grows to its height; W and X sit on
+    // that row's floor so the W-H gap stays even, and the angle box shares the
+    // H/Y row, so H, Y, and the angle box are one baseline.
+    transformLayout->addWidget(width_, 0, 1, Qt::AlignLeft | Qt::AlignBottom);
     transformLayout->addWidget(height_, 1, 1, Qt::AlignLeft);
+    transformLayout->addWidget(x_, 0, 2, Qt::AlignLeft | Qt::AlignBottom);
     transformLayout->addWidget(y_, 1, 2, Qt::AlignLeft);
-    transformLayout->addWidget(angle_, 2, 1, Qt::AlignLeft);
+    transformLayout->addWidget(dial_, 0, 3, Qt::AlignHCenter | Qt::AlignBottom);
+    transformLayout->addWidget(angle_, 1, 3, Qt::AlignHCenter);
     auto* mirrorRow = new QHBoxLayout();
-    mirrorRow->setContentsMargins(0, 0, 0, 0);
+    mirrorRow->setContentsMargins(0, 2, 0, 0);
+    mirrorRow->setSpacing(2);
     mirrorRow->addWidget(mirrorH_);
     mirrorRow->addWidget(mirrorV_);
-    transformLayout->addLayout(mirrorRow, 2, 2);
-    transformLayout->setColumnStretch(1, 1);
-    transformLayout->setColumnStretch(2, 1);
+    mirrorRow->addStretch(1);
+    transformLayout->addLayout(mirrorRow, 2, 1, 1, 2);
+    transformLayout->setColumnStretch(4, 1);
 
     transformHeader_ = sectionHeader(this, QCoreApplication::translate("PicturaUi", "Transform"),
                                      QStringLiteral("propertiesTransformHeader"),
                                      transformContent_);
-    layout->addWidget(transformHeader_);
+    layout->addWidget(sectionBand(this, transformHeader_));
     layout->addWidget(transformContent_);
 
     alignContent_ = new QWidget(this);
-    auto* alignLayout = new QHBoxLayout(alignContent_);
-    alignLayout->setContentsMargins(0, 0, 0, 0);
-    auto* alignLeft = new QVBoxLayout();
-    alignLeft->setContentsMargins(0, 0, 0, 0);
-    alignLeft->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Align:"),
-                                    alignContent_));
-    auto* alignRow = new QHBoxLayout();
-    alignRow->setContentsMargins(0, 0, 0, 0);
-    alignRow->setSpacing(2);
-    for (int edge = 0; edge < 6; ++edge) {
-        auto* button = alignButton(
-            alignContent_, QStringLiteral("propertiesAlign%1").arg(edge),
-            QString::fromLatin1(kAlignIcons[edge]),
-            QCoreApplication::translate("PicturaUi", kAlignLabels[edge]));
-        connect(button, &QToolButton::clicked, this, [this, edge]() { emit alignRequested(edge); });
-        alignButtons_.push_back(button);
-        alignRow->addWidget(button);
-    }
-    alignRow->addStretch(1);
-    alignLeft->addLayout(alignRow);
-    auto* separator = new QFrame(alignContent_);
-    separator->setFrameShape(QFrame::HLine);
-    separator->setFrameShadow(QFrame::Sunken);
-    alignLeft->addWidget(separator);
-    alignLeft->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Distribute:"),
-                                    alignContent_));
-    auto* distributeRow = new QHBoxLayout();
-    distributeRow->setContentsMargins(0, 0, 0, 0);
-    distributeRow->setSpacing(2);
-    for (int edge = 0; edge < 6; ++edge) {
-        auto* button = alignButton(
-            alignContent_, QStringLiteral("propertiesDistribute%1").arg(edge),
-            QString::fromLatin1(kDistributeIcons[edge]),
-            QCoreApplication::translate("PicturaUi", kDistributeLabels[edge]));
-        connect(button, &QToolButton::clicked, this,
-                [this, edge]() { emit distributeRequested(edge); });
-        distributeButtons_.push_back(button);
-        distributeRow->addWidget(button);
-    }
-    distributeRow->addStretch(1);
-    alignLeft->addLayout(distributeRow);
-    alignLayout->addLayout(alignLeft, 1);
-
-    auto* vertical = new QFrame(alignContent_);
-    vertical->setFrameShape(QFrame::VLine);
-    vertical->setFrameShadow(QFrame::Sunken);
-    alignLayout->addWidget(vertical);
-
-    auto* alignRight = new QVBoxLayout();
-    alignRight->setContentsMargins(0, 0, 0, 0);
-    alignRight->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Align To:"),
-                                     alignContent_));
+    alignContent_->setObjectName(QStringLiteral("propertiesSectionBody"));
+    auto* alignLayout = new QGridLayout(alignContent_);
+    alignLayout->setContentsMargins(8, 4, 8, 6);
+    alignLayout->setHorizontalSpacing(14);
+    alignLayout->setVerticalSpacing(3);
+    const auto buttonRow = [this](const char* const* icons, const char* const* labels,
+                                  const QString& prefix, std::vector<QToolButton*>& into,
+                                  void (PropertiesPixelLayer::*signal)(int)) {
+        auto* row = new QHBoxLayout();
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(1);
+        for (int edge = 0; edge < 6; ++edge) {
+            auto* button = alignButton(alignContent_, prefix.arg(edge),
+                                       QString::fromLatin1(icons[edge]),
+                                       QCoreApplication::translate("PicturaUi", labels[edge]));
+            connect(button, &QToolButton::clicked, this,
+                    [this, edge, signal]() { emit(this->*signal)(edge); });
+            into.push_back(button);
+            row->addWidget(button);
+            // A hairline gap splits the vertical trio from the horizontal one.
+            if (edge == 2) {
+                row->addSpacing(6);
+            }
+        }
+        return row;
+    };
+    alignLayout->addWidget(caption(alignContent_,
+                                   QCoreApplication::translate("PicturaUi", "Align")),
+                           0, 0);
+    alignLayout->addLayout(buttonRow(kAlignIcons, kAlignLabels,
+                                     QStringLiteral("propertiesAlign%1"), alignButtons_,
+                                     &PropertiesPixelLayer::alignRequested),
+                           1, 0);
+    alignLayout->addWidget(caption(alignContent_,
+                                   QCoreApplication::translate("PicturaUi", "Distribute")),
+                           0, 1);
+    alignLayout->addLayout(buttonRow(kDistributeIcons, kDistributeLabels,
+                                     QStringLiteral("propertiesDistribute%1"),
+                                     distributeButtons_,
+                                     &PropertiesPixelLayer::distributeRequested),
+                           1, 1);
     alignTo_ = new QComboBox(alignContent_);
     alignTo_->setObjectName(QStringLiteral("propertiesAlignTo"));
     alignTo_->addItem(QCoreApplication::translate("PicturaUi", "Selection"), 0);
     alignTo_->addItem(QCoreApplication::translate("PicturaUi", "Canvas"), 1);
-    alignRight->addWidget(alignTo_);
-    alignRight->addStretch(1);
-    alignLayout->addLayout(alignRight);
+    auto* alignToRow = new QHBoxLayout();
+    alignToRow->setContentsMargins(0, 4, 0, 0);
+    alignToRow->setSpacing(6);
+    alignToRow->addWidget(caption(alignContent_,
+                                  QCoreApplication::translate("PicturaUi", "Align To")));
+    alignToRow->addWidget(alignTo_);
+    alignToRow->addStretch(1);
+    alignLayout->addLayout(alignToRow, 2, 0, 1, 2);
+    alignLayout->setColumnStretch(2, 1);
 
     alignHeader_ = sectionHeader(this,
                                  QCoreApplication::translate("PicturaUi", "Align and distribute"),
                                  QStringLiteral("propertiesAlignHeader"), alignContent_);
-    layout->addWidget(alignHeader_);
+    layout->addWidget(sectionBand(this, alignHeader_));
     layout->addWidget(alignContent_);
     layout->addStretch(1);
 
@@ -284,7 +341,19 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
     });
     wireField(x_, [this](double value) { tools_->setTransformPosition(value, y_->value()); });
     wireField(y_, [this](double value) { tools_->setTransformPosition(x_->value(), value); });
-    wireField(angle_, [this](double value) { tools_->setTransformAngle(value); });
+    wireField(angle_, [this](double value) { rotateAboutCentre(value - baseAngle_); });
+    connect(dial_, &AngleDial::angleChanged, this, [this](double dial) {
+        if (syncing_) {
+            return;
+        }
+        if (!ensureSession()) {
+            syncFields();
+            return;
+        }
+        rotateAboutCentre(angleFromDial(dial) - baseAngle_);
+        syncFields();
+    });
+    connect(dial_, &AngleDial::released, this, [this]() { commitSession(); });
 
     connect(mirrorH_, &QToolButton::clicked, this, [this]() {
         applyOp(QStringLiteral("flipHorizontal"),
@@ -340,7 +409,7 @@ bool PropertiesPixelLayer::ensureSession()
     if (!view_->layer_can_free_transform(path_)) {
         return false;
     }
-    const transform_api::LayerRect rect = transform_api::layerRect(*view_, path_);
+    const transform_api::LayerRect rect = visibleRect(*view_, path_);
     if (!rect.valid || rect.width() <= 0 || rect.height() <= 0) {
         return false;
     }
@@ -349,8 +418,19 @@ bool PropertiesPixelLayer::ensureSession()
     }
     sessionOwned_ = true;
     originalSize_ = QSize(rect.width(), rect.height());
+    baseAngle_ = rememberedAngle();
     tools_->setTransformPivotPreset(0);
     return true;
+}
+
+// The session's reference point stays on the top-left corner so X/Y read the
+// layer's origin; a rotation turns about the centre, as Photoshop's panel does,
+// instead of swinging the layer round its corner (often off the canvas).
+void PropertiesPixelLayer::rotateAboutCentre(double degrees)
+{
+    tools_->setTransformPivotPreset(4);
+    tools_->setTransformAngle(degrees);
+    tools_->setTransformPivotPreset(0);
 }
 
 void PropertiesPixelLayer::commitSession()
@@ -367,8 +447,49 @@ void PropertiesPixelLayer::commitSession()
     transform_set_history_label(*view_,
                                 QCoreApplication::translate("PicturaUi", "Transform"));
     sessionOwned_ = false;
+    const double angle = wrapAngle(baseAngle_ + transform_angle_degrees(*view_));
     tools_->commitFreeTransform();
+    rememberAngle(angle);
+    syncFields();
     emit changed();
+}
+
+// A committed rotation is baked into the pixels, so the panel remembers the
+// angle it left each layer at, keyed by the visible box's size: undo brings
+// back an earlier size and with it the earlier angle, a move keeps it, and an
+// edit made elsewhere (a size the panel never produced) reads as 0.
+double PropertiesPixelLayer::rememberedAngle() const
+{
+    const transform_api::LayerRect rect = visibleRect(*view_, path_);
+    if (!rect.valid) {
+        return 0.0;
+    }
+    const QSize size(rect.width(), rect.height());
+    for (auto it = angles_.rbegin(); it != angles_.rend(); ++it) {
+        if (it->view == view_ && it->path == path_ && it->size == size) {
+            return it->angle;
+        }
+    }
+    return 0.0;
+}
+
+void PropertiesPixelLayer::rememberAngle(double angle)
+{
+    const transform_api::LayerRect rect = visibleRect(*view_, path_);
+    if (!rect.valid) {
+        return;
+    }
+    const QSize size(rect.width(), rect.height());
+    angles_.erase(std::remove_if(angles_.begin(), angles_.end(),
+                                 [&](const AngleMemo& memo) {
+                                     return memo.view == view_ && memo.path == path_
+                                         && memo.size == size;
+                                 }),
+                  angles_.end());
+    angles_.push_back({view_, path_, size, angle});
+    if (angles_.size() > kAngleMemoLimit) {
+        angles_.erase(angles_.begin());
+    }
 }
 
 void PropertiesPixelLayer::applyOp(const QString& op, const QString& label)
@@ -385,6 +506,9 @@ void PropertiesPixelLayer::applyOp(const QString& op, const QString& label)
         syncFields();
         return;
     }
+    // A mirror turns a rotation the other way round.
+    rememberAngle(wrapAngle(-baseAngle_));
+    syncFields();
     emit changed();
 }
 
@@ -393,7 +517,7 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
     if (!view_ || path_.isEmpty()) {
         for (QWidget* field : {static_cast<QWidget*>(width_), static_cast<QWidget*>(height_),
                                static_cast<QWidget*>(x_), static_cast<QWidget*>(y_),
-                               static_cast<QWidget*>(angle_)}) {
+                               static_cast<QWidget*>(angle_), static_cast<QWidget*>(dial_)}) {
             field->setEnabled(false);
         }
         if (lock_) {
@@ -419,9 +543,9 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
         height = originalSize_.height() * transform_height_pct(*view_) / 100.0;
         x = transform_pivot_x(*view_);
         y = transform_pivot_y(*view_);
-        angle = transform_angle_degrees(*view_);
+        angle = wrapAngle(baseAngle_ + transform_angle_degrees(*view_));
     } else {
-        const transform_api::LayerRect rect = transform_api::layerRect(*view_, path_);
+        const transform_api::LayerRect rect = visibleRect(*view_, path_);
         if (!rect.valid) {
             return;
         }
@@ -429,6 +553,7 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
         height = rect.height();
         x = rect.left;
         y = rect.top;
+        angle = rememberedAngle();
     }
 
     syncing_ = true;
@@ -447,6 +572,7 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
     if (angle_ != except) {
         angle_->setValue(angle);
     }
+    dial_->setAngle(dialFromAngle(angle));
     syncing_ = false;
 
     const bool otherSession =
@@ -454,7 +580,7 @@ void PropertiesPixelLayer::syncFields(NumericField* except)
     const bool can = !otherSession && (session || view_->layer_can_free_transform(path_));
     for (QWidget* field : {static_cast<QWidget*>(width_), static_cast<QWidget*>(height_),
                            static_cast<QWidget*>(x_), static_cast<QWidget*>(y_),
-                           static_cast<QWidget*>(angle_)}) {
+                           static_cast<QWidget*>(angle_), static_cast<QWidget*>(dial_)}) {
         field->setEnabled(can);
     }
     lock_->setEnabled(can);

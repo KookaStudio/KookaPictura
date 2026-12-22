@@ -442,6 +442,18 @@ QWidget#infoRule { background: ${border-subtle}; }
 QWidget#infoBlock QToolButton { background: transparent; border: 0; padding: 2px; }
 QWidget#infoBlock QToolButton:hover { background: ${surface-hover}; }
 QWidget#infoBlock QToolButton:pressed { background: ${surface-pressed}; }
+/* Properties sections: a full-width header band with a hairline under it, a
+   body padded off the pane, and muted captions over the control groups. */
+QWidget#propertiesSectionBand { background: ${surface-header}; border: 0; border-top: 1px solid ${border-subtle}; border-bottom: 1px solid ${border-subtle}; }
+QWidget#propertiesSectionBand QToolButton { background: transparent; border: 0; border-radius: 0; padding: 3px 4px; color: ${content}; }
+QWidget#propertiesSectionBand QToolButton:hover { color: ${content-body}; }
+QWidget#propertiesSectionBand QToolButton:checked { background: transparent; border: 0; }
+QLabel#propertiesSectionTitle { background: transparent; color: ${content}; }
+QLabel[propertiesCaption="true"] { color: ${content-disabled}; }
+/* W is wider than H (and X than Y): one em-based label width lines the value
+   boxes up in their column at every UI scale. */
+QLabel#propertiesTransformWidthLabel, QLabel#propertiesTransformHeightLabel,
+QLabel#propertiesTransformXLabel, QLabel#propertiesTransformYLabel { min-width: 1.1em; }
 
 )") + QStringLiteral(R"(
 QStatusBar { background: ${surface}; color: ${content}; }

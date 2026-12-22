@@ -11,6 +11,7 @@ class QToolButton;
 
 namespace pictura {
 
+class AngleDial;
 class NumericField;
 class PictureView;
 class ToolController;
@@ -34,6 +35,7 @@ public:
     NumericField* xFieldForTest() const { return x_; }
     NumericField* yFieldForTest() const { return y_; }
     NumericField* angleFieldForTest() const { return angle_; }
+    AngleDial* angleDialForTest() const { return dial_; }
     QToolButton* lockForTest() const { return lock_; }
     QToolButton* mirrorHForTest() const { return mirrorH_; }
     QToolButton* mirrorVForTest() const { return mirrorV_; }
@@ -53,6 +55,9 @@ signals:
 private:
     bool ensureSession();
     void commitSession();
+    void rotateAboutCentre(double degrees);
+    double rememberedAngle() const;
+    void rememberAngle(double angle);
     void applyOp(const QString& op, const QString& label);
     void syncFields(NumericField* except = nullptr);
     void syncAlignEnablement();
@@ -64,12 +69,22 @@ private:
     bool sessionOwned_ = false;
     bool syncing_ = false;
     QSize originalSize_;
+    // The layer's angle when the current session began.
+    double baseAngle_ = 0.0;
+    struct AngleMemo {
+        const PictureView* view;
+        QString path;
+        QSize size;
+        double angle;
+    };
+    std::vector<AngleMemo> angles_;
 
     NumericField* width_ = nullptr;
     NumericField* height_ = nullptr;
     NumericField* x_ = nullptr;
     NumericField* y_ = nullptr;
     NumericField* angle_ = nullptr;
+    AngleDial* dial_ = nullptr;
     QToolButton* lock_ = nullptr;
     QToolButton* mirrorH_ = nullptr;
     QToolButton* mirrorV_ = nullptr;
