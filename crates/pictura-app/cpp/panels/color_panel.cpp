@@ -131,11 +131,7 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     addChannel(tr("G"), QStringLiteral("colorPanelGreen"), &green_);
     addChannel(tr("B"), QStringLiteral("colorPanelBlue"), &blue_);
     layout->addLayout(fieldsRow);
-    const int extraHeight = fieldsRow->sizeHint().height() + layout->spacing();
-    const QSize planeHint = plane_->sizeHint();
-    const int pickerHeight = qMax(120, planeHint.height() - extraHeight);
-    plane_->setPreferredSize(QSize(planeHint.width(), pickerHeight));
-    ramp_->setPreferredSize(QSize(ramp_->sizeHint().width(), pickerHeight));
+    compactHeight_ = fieldsRow->sizeHint().height() + layout->spacing();
 
     const auto pick = [this](int h, int s, int v) {
         selectColor(QColor::fromHsv(h, s, v));
@@ -169,6 +165,13 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     }
 
     syncControls();
+}
+
+QSize ColorPanel::sizeHint() const
+{
+    QSize size = QWidget::sizeHint();
+    size.setHeight(qMax(0, size.height() - compactHeight_));
+    return size;
 }
 
 bool ColorPanel::eventFilter(QObject* watched, QEvent* event)

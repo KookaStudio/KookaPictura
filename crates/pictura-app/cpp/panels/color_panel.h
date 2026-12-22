@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QObject>
+#include <QtCore/QSize>
 #include <QtGui/QColor>
 #include <QtWidgets/QWidget>
 
@@ -67,6 +68,7 @@ class ColorPanel : public QWidget {
 
 public:
     explicit ColorPanel(ColorState* state, QWidget* parent = nullptr);
+    QSize sizeHint() const override;
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -91,6 +93,7 @@ private:
     QSpinBox* red_ = nullptr;
     QSpinBox* green_ = nullptr;
     QSpinBox* blue_ = nullptr;
+    int compactHeight_ = 0;
 };
 
 } // namespace pictura
