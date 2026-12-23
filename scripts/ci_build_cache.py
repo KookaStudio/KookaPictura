@@ -190,6 +190,12 @@ def check_configure_policy(build):
     return expected
 
 
+def app_build_script_dirs(cargo_build):
+    # Corrosion names a target triple, so Cargo nests build-script runs under
+    # <triple>/<profile>/build/ rather than directly in the target directory.
+    return sorted(cargo_build.glob("**/build/pictura[-_]app-*"))
+
+
 def include_roots(build):
     build = Path(build).resolve()
     roots = set()
@@ -236,7 +242,7 @@ def include_roots(build):
             roots.add(path.resolve())
     cargo_build = build / "cargo" / "build"
     if cargo_build.is_dir():
-        for output in cargo_build.glob("pictura_app-*/out"):
+        for output in (path / "out" for path in app_build_script_dirs(cargo_build)):
             if output.is_dir():
                 for path in output.rglob("include"):
                     if path.is_dir():
@@ -301,9 +307,13 @@ def make_manifest(root, build, fingerprint, cache_key, source_commit, ctest_json
             raise StaleTree(f"required executable is not executable: {name}")
 
     cargo_build = build / "cargo" / "build"
-    cargo_outputs = sorted(cargo_build.glob("pictura[-_]app-*/output"))
     if not cargo_build.is_dir():
         raise StaleTree("Corrosion Cargo build directory is missing")
+    cargo_outputs = [
+        path / "output"
+        for path in app_build_script_dirs(cargo_build)
+        if (path / "output").is_file()
+    ]
     if not cargo_outputs:
         raise StaleTree("Corrosion pictura-app build-script output is missing")
     for path in cargo_outputs:
@@ -524,6 +534,10 @@ def build_summary_command(args):
     return 0
 
 
+# Corrosion's layout: the app's build-script run under <triple>/<profile>/build/.
+FIXTURE_APP_BUILD = Path("cargo/build/x86_64-unknown-linux-gnu/dev-app/build/pictura_app-fixture")
+
+
 def make_fixture(base):
     root = base / "repo"
     build = base / "build"
@@ -545,11 +559,11 @@ def make_fixture(base):
     )
     for name in ("build.ninja", ".ninja_log", ".ninja_deps"):
         (build / name).write_text("fixture\n", encoding="utf-8")
-    include = build / "cargo" / "build" / "pictura-app-fixture" / "out" / "crates" / "pictura_app" / "include"
+    include = build / FIXTURE_APP_BUILD / "out" / "crates" / "pictura_app" / "include"
     include.mkdir(parents=True)
     (include / "generated.h").write_text("generated\n", encoding="utf-8")
     (include.parent / "initializers.o").write_bytes(b"object\n")
-    (build / "cargo" / "build" / "pictura-app-fixture" / "output").write_text(
+    (build / FIXTURE_APP_BUILD / "output").write_text(
         "cargo:rustc-link-lib=fixture\n", encoding="utf-8"
     )
     autogen = build / "crates" / "pictura-app" / "cpp" / "fixture_autogen"
@@ -603,7 +617,7 @@ def fixture_manifest(base):
 def self_test_missing_generated_rejected():
     with tempfile.TemporaryDirectory() as temporary:
         root, build, _ = fixture_manifest(Path(temporary))
-        (build / "cargo" / "build" / "pictura-app-fixture" / "out" / "crates" / "pictura_app" / "include" / "generated.h").unlink()
+        (build / FIXTURE_APP_BUILD / "out" / "crates" / "pictura_app" / "include" / "generated.h").unlink()
         try:
             restore_tree(root, build, "fixture")
         except StaleTree as error:
@@ -615,7 +629,7 @@ def self_test_missing_generated_rejected():
 def self_test_changed_generated_rejected():
     with tempfile.TemporaryDirectory() as temporary:
         root, build, _ = fixture_manifest(Path(temporary))
-        (build / "cargo" / "build" / "pictura-app-fixture" / "out" / "crates" / "pictura_app" / "include" / "generated.h").write_text("changed\n", encoding="utf-8")
+        (build / FIXTURE_APP_BUILD / "out" / "crates" / "pictura_app" / "include" / "generated.h").write_text("changed\n", encoding="utf-8")
         try:
             restore_tree(root, build, "fixture")
         except StaleTree as error:
