@@ -353,6 +353,25 @@ code {
   background: var(--terracotta);
 }
 
+.hero-formats {
+  max-width: 46rem;
+  margin: 1.25rem auto 0;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.hero-formats div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem 0.6rem; }
+.hero-formats dt {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--terracotta);
+  line-height: 1.75;
+}
+.hero-formats dd { margin: 0; }
+
 /* the application window frame */
 
 .app-window {
