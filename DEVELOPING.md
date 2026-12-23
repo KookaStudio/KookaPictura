@@ -1019,7 +1019,11 @@ marker is present.
 ### macOS packages
 
 `.github/workflows/macos.yml` builds the Apple Silicon DMG on a `macos-15`
-runner: `KookaPictura-X.Y.Z-macOS.dmg`. The bundle targets macOS 13 or later
+runner: `KookaPictura-X.Y.Z-macOS.dmg`. A second matrix leg builds the same
+bundle natively on `macos-26-intel` as `KookaPictura-X.Y.Z-macOS-x86_64.dmg`.
+It runs on every trigger and keeps the DMG as the `macos-x86_64` workflow
+artifact, but does not publish it (#705), and its failure does not block the
+Apple Silicon upload. The bundle targets macOS 13 or later
 (Qt 6.11's floor) and is **unsigned** — there is no Apple Developer account, so
 it is not notarized either. Gatekeeper blocks the first launch; macOS 15 removed
 the old right-click → Open shortcut. The user has to open the app once, then go
@@ -1036,7 +1040,8 @@ paths), then ad-hoc signs the bundle. The workflow packs the DMG with the pinned
 `create-dmg`; `--skip-jenkins` skips the Finder AppleScript, which needs an
 interactive session. It then mounts the DMG, runs `--headless --self-test` from
 the bundle on the volume with `DYLD_*` and Qt plugin variables unset, and checks
-`qt.conf` and bundle-relative `otool -L` output. Little CMS is linked
+`qt.conf`, bundle-relative `otool -L` output, and the executable's
+architecture slice (`lipo -archs`) and `minos` 13.0. Little CMS is linked
 statically on macOS
 (`lcms2-sys`'s vendored copy, as on Windows), so the DMG needs no Homebrew
 dylibs.
@@ -1047,7 +1052,7 @@ dylibs.
   workflow file against the tag's tree.
 - **Dry run** — the release-please Release PR runs the same build and keeps the
   DMG as a workflow artifact instead of uploading it; feature PRs never run it.
-- **The macOS build cannot run on Linux.** clang/arm64, `macdeployqt`, and
+- **The macOS build cannot run on Linux.** Apple clang, `macdeployqt`, and
   `create-dmg` are macOS-only, so this job always runs on a macOS runner.
 
 ### Snap packages

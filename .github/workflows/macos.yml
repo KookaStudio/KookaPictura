@@ -1,11 +1,13 @@
 name: macos
 
 # Builds the Apple Silicon DMG for a release tag and attaches it to that
-# release. Same shape as appimage.yml: release-please.yml calls it after it cuts
-# a release (a release created with GITHUB_TOKEN cannot trigger a `release:`
-# workflow). Run it by hand to rebuild or re-upload the asset for an existing
-# tag. The release-please Release PR runs the same build as a dry run and keeps
-# the DMG as a workflow artifact. Feature PRs never run it.
+# release. A native Intel leg builds and checks the x86_64 DMG on every run but
+# keeps it as a workflow artifact only; publishing it is #705. Same shape as
+# appimage.yml: release-please.yml calls it after it cuts a release (a release
+# created with GITHUB_TOKEN cannot trigger a `release:` workflow). Run it by
+# hand to rebuild or re-upload the asset for an existing tag. The release-please
+# Release PR runs the same build as a dry run and keeps the DMG as a workflow
+# artifact. Feature PRs never run it.
 #
 # The bundle and DMG are unsigned: there is no Apple Developer account yet, so
 # the workflow takes no signing secrets and passes no signing options. The
@@ -45,8 +47,21 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-15
+    name: macos (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            artifact: macos
+            dmg-suffix: ""
+          - arch: x86_64
+            runner: macos-26-intel
+            artifact: macos-x86_64
+            dmg-suffix: -x86_64
     if: >-
       github.event_name != 'pull_request' ||
       (github.head_ref == 'release-please--branches--master' &&
@@ -54,6 +69,8 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       VERSION: ${{ inputs.tag || format('0.0.0~pr{0}', github.event.number) }}
+      ARCH: ${{ matrix.arch }}
+      DMG_SUFFIX: ${{ matrix.dmg-suffix }}
       # sccache, the same setup ci.yml uses.
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
@@ -89,19 +106,32 @@ jobs:
             --volicon assets/icons/app.icns \
             --app-drop-link 400 150 \
             --skip-jenkins \
-            "KookaPictura-${VERSION#v}-macOS.dmg" \
+            "KookaPictura-${VERSION#v}-macOS${DMG_SUFFIX}.dmg" \
             dist/
 
       # Test the artifact users get, from the mounted image, with no runner
-      # DYLD/Qt paths in the environment.
+      # DYLD/Qt paths in the environment. The slice and minos checks repeat the
+      # build-tree ones on the executable inside the image.
       - name: Smoke-check the mounted DMG
         run: |
           set -euo pipefail
-          dmg=$(ls KookaPictura-*-macOS.dmg)
+          dmg="KookaPictura-${VERSION#v}-macOS${DMG_SUFFIX}.dmg"
           mountpoint=/Volumes/kooka-pictura-test
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mountpoint"
           trap 'hdiutil detach "$mountpoint" || true' EXIT
           app="$mountpoint/Kooka Pictura.app"
+          exe="$app/Contents/MacOS/pictura"
+          archs=$(lipo -archs "$exe")
+          if ! printf '%s\n' $archs | grep -qx "$ARCH"; then
+            echo "::error::the DMG executable has slices '$archs', expected $ARCH"
+            exit 1
+          fi
+          minos=$(otool -l "$exe" |
+            awk '/minos/{print $2; exit} /LC_VERSION_MIN_MACOSX/{want=1; next} want && /version/{print $2; exit}')
+          if [ "$minos" != "13.0" ]; then
+            echo "::error::the DMG executable minos is $minos, expected 13.0"
+            exit 1
+          fi
           codesign --verify --deep --strict "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Contents/Info.plist")" = 'Kooka Pictura'
           grep -qx 'macos-dmg' "$app/Contents/Resources/package-method"
@@ -110,26 +140,29 @@ jobs:
           python3 scripts/check-icon-provenance.py --staged-root "$app/Contents/Resources/artwork"
           env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH \
             -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
-            "$app/Contents/MacOS/pictura" --headless --self-test 2>&1 |
+            "$exe" --headless --self-test 2>&1 |
             tee dmg-selftest.log
           grep -q 'SUMMARY passed=[0-9]* failed=0' dmg-selftest.log
-          if otool -L "$app/Contents/MacOS/pictura" | grep -F "$QT_ROOT_DIR"; then
+          if otool -L "$exe" | grep -F "$QT_ROOT_DIR"; then
             echo "::error::the DMG binary references the runner's Qt"
             exit 1
           fi
 
-      - name: Keep the dry-run DMG
+      - name: Keep the DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: macos
-          path: KookaPictura-*-macOS.dmg
+          name: ${{ matrix.artifact }}
+          path: KookaPictura-*-macOS${{ matrix.dmg-suffix }}.dmg
           retention-days: 7
           if-no-files-found: error
 
   upload:
     runs-on: ubuntu-24.04
     needs: macos
-    if: github.event_name != 'pull_request'
+    # Not success(): the Intel leg is not published, so its failure must not hold
+    # back the arm64 asset. A failed arm64 leg leaves no `macos` artifact, and
+    # the download fails.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     permissions:
       contents: write
     env:
