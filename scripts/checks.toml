@@ -286,6 +286,20 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "publish-manifests"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = '''
+python3 scripts/publish-manifests.py --self-check &&
+  python3 scripts/publish-manifests.py
+'''
+script = "scripts/publish-manifests.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "parity"
 scope = "guards"
 cost = "cheap"

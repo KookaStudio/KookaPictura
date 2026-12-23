@@ -6,8 +6,7 @@ name: package-manifests
 # release-please.yml calls this after the appimage and windows uploads; run it
 # by hand to regenerate the bundle for an existing tag. It checks out the
 # calling ref, not the tag, so an older tag still gets the current generator.
-# Publishing the manifests to winget-pkgs, a scoop bucket, or the AUR is a
-# maintainer step. There is no pull-request dry run: the generator's self-check
+# publish-manifests.yml publishes the bundle. There is no pull-request dry run: the generator's self-check
 # runs in the guards gate, and a pull request has no release assets.
 on:
   workflow_call:

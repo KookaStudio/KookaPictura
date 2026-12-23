@@ -282,6 +282,7 @@ private slots:
     void packageCommands();
     void arm64PackageCommands();
     void debRpmUsesPackageManager();
+    void aurUsesPackageManager();
     void sessionCheckDefault();
     void environmentSettings();
     void checkOnLaunchSendsOneRequest();
@@ -456,6 +457,8 @@ void AppUpdaterTest::detectsPackageMarkers()
     QVERIFY(pictura::detectPackageMethod(input) == PackageMethod::Flatpak);
     input.packageMarker = QStringLiteral("snap");
     QVERIFY(pictura::detectPackageMethod(input) == PackageMethod::Snap);
+    input.packageMarker = QStringLiteral("aur");
+    QVERIFY(pictura::detectPackageMethod(input) == PackageMethod::Aur);
 
     input.os = QStringLiteral("windows");
     input.packageMarker = QStringLiteral("windows-setup");
@@ -650,6 +653,19 @@ void AppUpdaterTest::debRpmUsesPackageManager()
     QCOMPARE(pictura::packageManagerInstallCommand(PackageMethod::Rpm,
                                                    QStringLiteral("/tmp/a.rpm")),
              QStringLiteral("pkexec dnf install -y '/tmp/a.rpm'"));
+}
+
+void AppUpdaterTest::aurUsesPackageManager()
+{
+    QVERIFY(!pictura::packageMethodSelfUpdates(PackageMethod::Aur));
+    QVERIFY(pictura::packageMethodUsesPackageManager(PackageMethod::Aur));
+    QCOMPARE(pictura::packageMethodName(PackageMethod::Aur), QStringLiteral("AUR package"));
+    for (const QString& architecture : {QStringLiteral("x86_64"), QStringLiteral("arm64")}) {
+        QVERIFY(pictura::packageAssetSuffix(PackageMethod::Aur, architecture).isEmpty());
+        QCOMPARE(pictura::packageUpdateCommand(PackageMethod::Aur, QStringLiteral("0.4.0"),
+                                               architecture),
+                 QStringLiteral("yay -S kooka-pictura-bin"));
+    }
 }
 
 void AppUpdaterTest::sessionCheckDefault()

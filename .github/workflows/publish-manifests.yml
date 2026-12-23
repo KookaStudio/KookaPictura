@@ -1,0 +1,71 @@
+name: publish-manifests
+
+# Publishes a release's winget, scoop, and AUR manifests from the bundle that
+# package-manifests.yml attached to it: a pull request to microsoft/winget-pkgs,
+# a commit to KookaStudio/scoop-bucket, and a push to the AUR. release-please.yml
+# calls this after the bundle upload; run it by hand to publish an existing tag.
+# A channel whose secret is not configured is skipped with a notice. Publishing
+# the same version again changes nothing. See DEVELOPING.md for the setup.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      WINGET_TOKEN:
+        required: false
+      SCOOP_BUCKET_TOKEN:
+        required: false
+      AUR_SSH_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, e.g. v0.1.0 (a leading v is added if omitted)
+        type: string
+        required: true
+
+concurrency:
+  group: publish-manifests-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish ${{ matrix.channel }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { channel: winget, secret: WINGET_TOKEN }
+          - { channel: scoop, secret: SCOOP_BUCKET_TOKEN }
+          - { channel: aur, secret: AUR_SSH_KEY }
+    env:
+      RELEASE_TAG: ${{ startsWith(inputs.tag, 'v') && inputs.tag || format('v{0}', inputs.tag) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the manifest bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          bundle="KookaPictura-${RELEASE_TAG#v}-package-manifests.tar.gz"
+          gh release download "$RELEASE_TAG" --pattern "$bundle"
+          mkdir manifests
+          tar -xzf "$bundle" -C manifests
+
+      - name: Publish
+        env:
+          CHANNEL: ${{ matrix.channel }}
+          PUBLISH_SECRET: ${{ secrets[matrix.secret] }}
+        run: |
+          python3 scripts/publish-manifests.py publish "$CHANNEL" \
+            --version "$RELEASE_TAG" --manifests manifests

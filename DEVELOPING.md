@@ -937,7 +937,8 @@ the release/tag event, not `master`.
    installer/portable archive, and macOS DMG to the release.
 4. Once `appimage` and `windows` have uploaded, release-please calls
    `package-manifests.yml`, which attaches
-   `KookaPictura-X.Y.Z-package-manifests.tar.gz` (see below).
+   `KookaPictura-X.Y.Z-package-manifests.tar.gz`, and then
+   `publish-manifests.yml`, which publishes them (see below).
 
 ### Package-manager manifests
 
@@ -952,16 +953,29 @@ SHA-256 of the setup `.exe`, the portable `.zip`, and both AppImages:
   `checkver`/`autoupdate` so a bucket can bump it on its own.
 - **AUR**: `aur/kooka-pictura-bin/PKGBUILD` and `.SRCINFO`. The package extracts
   the AppImage into the same `/opt/kooka-pictura` layout as the `.deb`/`.rpm`
-  and drops the AppImage package-method marker.
+  and sets the package-method marker to `aur`.
 
 `package-manifests.yml` downloads those four assets from the release, runs the
 generator, and uploads the bundle. Regenerate for an existing tag with
 `gh workflow run package-manifests.yml -f tag=vX.Y.Z`; it uses the dispatched
-branch's generator, not the tag's. Publishing is manual for now (#1974): copy
-the winget folder into a `winget-pkgs` fork and open a PR, commit the scoop
-manifest to a bucket, and push the AUR folder to
-`aur.archlinux.org/kooka-pictura-bin.git`. There is no Homebrew cask until the
-DMG is signed and notarized (#704, #1973).
+branch's generator, not the tag's. There is no Homebrew cask until the DMG is
+signed and notarized (#704, #1973).
+
+`publish-manifests.yml` then runs `scripts/publish-manifests.py` once per
+channel. A channel whose repository secret is missing is skipped with a notice,
+so each one starts publishing when its setup is done:
+
+| Channel | Publishes to | Secret | One-time setup |
+|---|---|---|---|
+| winget | a pull request to `microsoft/winget-pkgs` | `WINGET_TOKEN` | Fork `winget-pkgs` to `KookaStudio/winget-pkgs`. Create a classic token with the `public_repo` scope from an account that can write to the fork (a fine-grained token cannot open the upstream pull request). That account signs Microsoft's CLA on the first pull request. |
+| scoop | `bucket/kooka-pictura.json` in `KookaStudio/scoop-bucket` | `SCOOP_BUCKET_TOKEN` | Create the repository, public. Create a fine-grained token with `contents` write on it alone. |
+| AUR | `aur.archlinux.org/kooka-pictura-bin.git` | `AUR_SSH_KEY` | Create an AUR account and add the public half of a dedicated, passphrase-less SSH key. The secret is the private key. The first push creates the package. |
+
+Publish an existing tag with
+`gh workflow run publish-manifests.yml -f tag=vX.Y.Z`; its release must carry the bundle. Publishing a version again
+changes nothing, and the scoop and AUR channels refuse to replace a newer
+version. winget pull requests are reviewed by Microsoft, so that channel lags
+the release.
 
 ### Linux packages
 

@@ -79,3 +79,14 @@ jobs:
     uses: ./.github/workflows/package-manifests.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
+
+  publish-manifests:
+    needs: [release-please, package-manifests]
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/publish-manifests.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
