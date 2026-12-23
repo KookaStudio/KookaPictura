@@ -9,4 +9,4 @@
 
 - [x] Document the Intel dry-run build in `DEVELOPING.md`.
 - [x] Write `test-plan.md`.
-- [ ] Confirm that both legs pass in a dispatched or Release PR run of the workflow.
+- [x] Confirm that both legs pass in a dispatched or Release PR run of the workflow.
