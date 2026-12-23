@@ -62,9 +62,11 @@ jobs:
             runner: macos-26-intel
             artifact: macos-x86_64
             dmg-suffix: -x86_64
+    # Temporary (#1894): dry-run this branch's PR; revert before merge.
     if: >-
       github.event_name != 'pull_request' ||
-      (github.head_ref == 'release-please--branches--master' &&
+      ((github.head_ref == 'release-please--branches--master' ||
+        github.head_ref == 'ci/1894-intel-macos-runner') &&
        github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TAG: ${{ inputs.tag }}
