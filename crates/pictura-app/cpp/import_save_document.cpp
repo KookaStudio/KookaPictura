@@ -10,6 +10,9 @@
 #include "document_registry.h"
 #include "session.h"
 
+#include <QtCore/QDir>
+#include <QtCore/QFileInfo>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
@@ -20,7 +23,26 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
+
 namespace pictura {
+namespace {
+
+QString embeddedEditorFileName(QString name)
+{
+    name.replace(QRegularExpression(QStringLiteral(R"([<>:"/\\|?*\p{Cc}])")),
+                 QStringLiteral("_"));
+    name = name.trimmed().left(60);
+    if (!name.isEmpty() && name.at(name.size() - 1).isHighSurrogate()) {
+        name.chop(1);
+    }
+    if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..")) {
+        name = QStringLiteral("Smart Object");
+    }
+    return name + QStringLiteral(".psb");
+}
+
+} // namespace
 
 bool ImportSaveCoordinator::revertActive()
 {
@@ -88,18 +110,36 @@ bool ImportSaveCoordinator::closeDocument(int index, bool interactive)
         cancelOpen(index);
         return true;
     }
-    PictureView* view = documents_.viewAt(index);
-    if (hooks_.commitTextEdit) {
-        hooks_.commitTextEdit(view);
+    const QPointer<PictureView> view(documents_.viewAt(index));
+    if (!view) {
+        return false;
     }
-    resolvePendingSave(view);
+    if (hooks_.commitTextEdit) {
+        hooks_.commitTextEdit(view.data());
+        if (!view) {
+            return true;
+        }
+    }
+    resolvePendingSave(view.data());
+    index = documents_.indexOfView(view.data());
+    if (index < 0) {
+        return true;
+    }
     if (interactive && (documents_.isDocumentDirty(index) || saveResolutionNeedsPrompt(view))) {
         switch (askUnsaved(dialogParent_, documents_.documentName(index))) {
         case UnsavedChoice::Cancel:
             return false;
         case UnsavedChoice::Save:
+            index = documents_.indexOfView(view.data());
+            if (index < 0) {
+                return true;
+            }
             documents_.setActiveIndex(index);
-            if (!saveActive() || documents_.isDocumentDirty(index)) {
+            if (!saveActive()) {
+                return false;
+            }
+            index = documents_.indexOfView(view.data());
+            if (index >= 0 && documents_.isDocumentDirty(index)) {
                 return false;
             }
             break;
@@ -107,8 +147,11 @@ bool ImportSaveCoordinator::closeDocument(int index, bool interactive)
             break;
         }
     }
-    lastSaveKinds_.remove(documents_.viewAt(index));
-    documents_.removeDocument(index);
+    index = documents_.indexOfView(view.data());
+    if (index >= 0) {
+        lastSaveKinds_.remove(view.data());
+        documents_.removeDocument(index);
+    }
     return true;
 }
 
@@ -124,30 +167,150 @@ bool ImportSaveCoordinator::editSmartObjectContents(const QString& layerPath)
         || !origin->layer_can_edit_smart_object_contents(layerPath)) {
         return false;
     }
+    const QString linked = linked_source_editor_path(*origin, layerPath);
+    if (!linked.isEmpty()) {
+        return editLinkedContents(*origin, layerPath, linked);
+    }
     const QString suffix = vector_smart_object_suffix(*origin, layerPath);
     if (!suffix.isEmpty()) {
         return editVectorContents(*origin, layerPath, suffix);
     }
-    auto* temp = new QTemporaryDir();
-    if (!temp->isValid()) {
-        delete temp;
+    const quint64 identity = embedded_source_identity(*origin, layerPath);
+    if (!identity) {
         return false;
     }
-    const QString filename = QStringLiteral("contents.psd");
-    const QString file = temp->filePath(filename);
-    if (!origin->export_smart_object_contents(layerPath, file)) {
-        delete temp;
+    const auto temp = std::make_shared<QTemporaryDir>(
+        QDir::temp().filePath(QStringLiteral("pictura-smart-object-XXXXXX")));
+    if (!temp->isValid()) {
+        return false;
+    }
+    const QString name = embeddedEditorFileName(layer_name_for_path(*origin, layerPath));
+    const QString file = temp->filePath(name);
+    if (!write_embedded_editor_psb(*origin, layerPath, file)) {
         return false;
     }
     auto* editor = new PictureView(dialogParent_);
-    if (!document_api::open(*editor, file)) {
+    if (!document_api::open(*editor, file) || !compatibility_reason(*editor).isEmpty()) {
         delete editor;
-        delete temp;
         return false;
     }
-    documents_.addDocument(editor, QString());
-    editSessions_.append(SmartObjectEditSession{editor, origin, layerPath, filename, temp});
+    editSessions_.append({editor, origin, layerPath, file, origin->document_generation(), identity, temp});
+    // The Rust view owns the private backing path. Keeping it out of the
+    // registry's user paths keeps it out of Recent and normal Save As history.
+    documents_.addDocument(editor, QString(), true, name);
     return true;
+}
+
+bool ImportSaveCoordinator::editLinkedContents(PictureView& origin, const QString& layerPath,
+                                               const QString& path)
+{
+    const QPointer<PictureView> parent(&origin);
+    const QString id = relink_source_id(origin, layerPath);
+    const QString location = relink_source_location(origin, id);
+    const quint64 generation = origin.document_generation();
+    const QString local = QDir::cleanPath(path);
+    if (id.isEmpty() || location.isEmpty()
+        || QDir::cleanPath(documents_.activeFilePath()) == local) {
+        return false;
+    }
+
+    for (const auto& session : linkedEditSessions_) {
+        if (session.origin == parent && session.generation == generation
+            && session.sourceId == id && session.location == location && session.editor) {
+            const int index = documents_.indexOfView(session.editor);
+            if (index >= 0 && documents_.documentPath(index) == local) {
+                documents_.setActiveIndex(index);
+                return true;
+            }
+        }
+    }
+
+    QMessageBox consent(QMessageBox::Question, tr("Edit Linked Contents"),
+        tr("Open this linked source for editing? Saving in place writes to this file and updates the linked object."),
+        QMessageBox::NoButton, dialogParent_);
+    consent.setObjectName(QStringLiteral("linkedEditContentsConsent"));
+    consent.setTextFormat(Qt::PlainText);
+    consent.setInformativeText(local);
+    auto* open = consent.addButton(tr("Open Linked Source"), QMessageBox::AcceptRole);
+    auto* cancel = consent.addButton(QMessageBox::Cancel);
+    consent.setDefaultButton(cancel);
+    consent.exec();
+    if (consent.clickedButton() != open || !parent || documents_.activeView() != parent.data()
+        || parent->document_generation() != generation
+        || relink_source_id(*parent, layerPath) != id
+        || relink_source_location(*parent, id) != location) {
+        return false;
+    }
+
+    const QFileInfo file(local);
+    const QString parentFile = documents_.activeFilePath();
+    if (!file.isFile() || file.isSymLink()
+        || (!parentFile.isEmpty() && file.canonicalFilePath() == QFileInfo(parentFile).canonicalFilePath())
+        || inspect_linked_source(*parent, id, location, generation) >= 2) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(tr("The linked source could not be opened for editing."), 6000);
+        }
+        return false;
+    }
+    PictureView* editor = nullptr;
+    for (int i = 0; i < documents_.count(); ++i) {
+        if (documents_.documentPath(i) == local) {
+            editor = documents_.viewAt(i);
+            break;
+        }
+    }
+    if (!editor) {
+        editor = new PictureView(dialogParent_);
+        const bool opened = isNativeDocumentPath(local)
+            ? document_api::open(*editor, local) : document_api::openImage(*editor, local);
+        if (!opened || !compatibility_reason(*editor).isEmpty()) {
+            delete editor;
+            if (hooks_.showStatus) {
+                hooks_.showStatus(tr("The linked source could not be opened for editing."), 6000);
+            }
+            return false;
+        }
+    }
+    linkedEditSessions_.append({editor, parent, local, id, location, generation});
+    const int existing = documents_.indexOfView(editor);
+    if (existing >= 0) {
+        documents_.setActiveIndex(existing);
+    } else {
+        documents_.addDocument(editor, local, true);
+    }
+    return true;
+}
+
+bool ImportSaveCoordinator::isLinkedSourceSave(PictureView* view, const QString& path) const
+{
+    const QString local = QDir::cleanPath(path);
+    return std::any_of(linkedEditSessions_.cbegin(), linkedEditSessions_.cend(),
+        [&](const LinkedSmartObjectEditSession& session) {
+            return session.editor == view && session.path == local;
+        });
+}
+
+void ImportSaveCoordinator::refreshLinkedParentsAfterSave(PictureView* view, const QString& path)
+{
+    const QString local = QDir::cleanPath(path);
+    const auto sessions = linkedEditSessions_;
+    bool failed = false;
+    for (const auto& session : sessions) {
+        if (session.editor != view || session.path != local || !session.origin
+            || session.origin->document_generation() != session.generation
+            || relink_source_location(*session.origin, session.sourceId) != session.location) {
+            continue;
+        }
+        const bool updated = runSourceCommand(dialogParent_, *session.origin,
+            tr("Update Linked Source"), [&](PictureView& origin) {
+                return refresh_linked_source(origin, session.sourceId, session.location,
+                                             session.generation);
+            });
+        failed = failed || !updated;
+    }
+    if (failed && hooks_.showStatus) {
+        hooks_.showStatus(tr("The source was saved, but a linked preview could not be updated."), 8000);
+    }
 }
 
 bool ImportSaveCoordinator::editVectorContents(PictureView& origin, const QString& layerPath,

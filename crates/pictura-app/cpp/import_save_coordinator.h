@@ -256,15 +256,30 @@ private:
         QString password;
     };
 
-    // One open Edit Contents editor: the untitled tab, the document that owns
+    // One open Edit Contents editor: the private PSB tab, the document that owns
     // the edited layer, and the per-session temporary file holding the source.
     struct SmartObjectEditSession {
-        PictureView* editor = nullptr;
-        PictureView* origin = nullptr;
+        QPointer<PictureView> editor;
+        QPointer<PictureView> origin;
         QString layerPath;
-        QString filename;
-        QTemporaryDir* temp = nullptr;
+        QString file;
+        quint64 generation = 0;
+        quint64 sourceIdentity = 0;
+        std::shared_ptr<QTemporaryDir> temp;
     };
+    bool saveEmbeddedContents(SmartObjectEditSession session);
+
+    struct LinkedSmartObjectEditSession {
+        QPointer<PictureView> editor;
+        QPointer<PictureView> origin;
+        QString path;
+        QString sourceId;
+        QString location;
+        quint64 generation = 0;
+    };
+    bool editLinkedContents(PictureView& origin, const QString& layerPath, const QString& path);
+    bool isLinkedSourceSave(PictureView* view, const QString& path) const;
+    void refreshLinkedParentsAfterSave(PictureView* view, const QString& path);
 
     struct VectorEditSession {
         QPointer<PictureView> origin;
@@ -320,6 +335,7 @@ private:
     Hooks hooks_;
 
     QList<SmartObjectEditSession> editSessions_;
+    QList<LinkedSmartObjectEditSession> linkedEditSessions_;
     QList<VectorEditSession> vectorEditSessions_;
     std::function<bool(const QString&)> vectorEditorLauncher_;
     // PDF probes that have no tab yet, keyed by their temporary view.

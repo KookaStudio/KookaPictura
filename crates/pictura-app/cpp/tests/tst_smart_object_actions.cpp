@@ -1,16 +1,21 @@
 #include <QtTest/QtTest>
 #include "api/layers_api.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QPoint>
 #include <QtCore/QStringList>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QToolButton>
 
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "commands.h"
+#include "dialogs.h"
 #include "frame.h"
 #include "import_save_coordinator.h"
 #include "panels/layers_panel.h"
@@ -43,6 +48,9 @@ private slots:
     void rowMenuOffersSmartRows();
     void rowMenuOffersSmartObjectContents();
     void editContentsDispatchesBySourceKind();
+    void embeddedThumbnailContents();
+    void embeddedThumbnailCloseChoices();
+    void embeddedThumbnailCancelledUpdate();
     void commandsRequireASmartObject();
     void backgroundRowConvertsToSmartObject();
     void resetTransformRecordsOneState();
@@ -276,6 +284,216 @@ void SmartObjectActionsTest::editContentsDispatchesBySourceKind()
     auto* editor = window_->findChild<QDialog*>(QStringLiteral("vectorEditContents"));
     QVERIFY(editor);
     editor->reject();
+}
+
+void SmartObjectActionsTest::embeddedThumbnailContents()
+{
+    using namespace pictura;
+    QVERIFY(window_->newDocument(QStringLiteral("Embedded thumbnail"), 16, 16,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* origin = window_->activeView();
+    auto* panel = window_->findChild<LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(origin && panel);
+    const QString path = origin->add_solid_fill(0xff2244aau);
+    QVERIFY(origin->rasterize_fill_content(path));
+    QVERIFY(origin->convert_to_smart_object(path));
+    QVERIFY(origin->set_layer_name_path(path, QStringLiteral("Clipped / Source?")));
+    window_->selectLayerPath(path);
+    if (!layer_mask_present_path(*origin, path)) {
+        QVERIFY(layer_mask_add_path(*origin, path, QStringLiteral("reveal-all")));
+    }
+    QVERIFY(layer_mask_present_path(*origin, path));
+    panel->refresh();
+    QCOMPARE(origin->sample_argb(0, 0), 0xff2244aau);
+    const auto checkThumbnail = [&](QRgb expected) {
+        for (const bool positioned : {false, true}) {
+            const auto snapshot = layers_api::snapshot(*origin, 16, positioned);
+            QImage thumbnail;
+            for (const auto& row : snapshot.rows) {
+                if (row.path == path) {
+                    thumbnail = row.thumbnail;
+                    break;
+                }
+            }
+            QVERIFY(!thumbnail.isNull());
+            QCOMPARE(thumbnail.pixel(8, 8), expected);
+        }
+    };
+    checkThumbnail(0xff2244aau);
+    const int history = origin->history_count();
+    const int tabs = window_->documentCount();
+
+    bool styleOpened = false;
+    panel->setDialogDriverForTest([&styleOpened](QDialog&) {
+        styleOpened = true;
+        return false;
+    });
+    const bool maskClicked = panel->doubleClickMaskForTest(path);
+    const int tabsAfterMask = window_->documentCount();
+    const bool thumbnailClicked = panel->doubleClickThumbnailForTest(path);
+    panel->setDialogDriverForTest(nullptr);
+    QVERIFY(maskClicked);
+    QCOMPARE(tabsAfterMask, tabs);
+    QVERIFY(thumbnailClicked);
+    QVERIFY(!styleOpened);
+    QCOMPARE(window_->documentCount(), tabs + 1);
+    QVERIFY(window_->activeFilePath().isEmpty());
+    auto* editor = window_->activeView();
+    QVERIFY(editor && editor != origin);
+    const QString file = editor->file_path();
+    const QString name = QStringLiteral("Clipped _ Source_.psb");
+    QCOMPARE(window_->documentName(window_->activeDocumentIndex()), name);
+    QCOMPARE(QFileInfo(file).fileName(), name);
+    QVERIFY(test::fixtureBytes(file).startsWith(QByteArray("8BPS\0\x02", 6)));
+    QVERIFY(!editor->is_dirty());
+    QCOMPARE(origin->history_count(), history);
+
+    const QString fill = editor->add_solid_fill(0xff22cc44u);
+    QVERIFY(editor->rasterize_fill_content(fill));
+    QCOMPARE(editor->layer_count(), 2);
+    QVERIFY(window_->saveActive(false));
+    QCOMPARE(origin->sample_argb(0, 0), 0xff22cc44u);
+    checkThumbnail(0xff22cc44u);
+    QCOMPARE(origin->history_count(), history + 1);
+    QVERIFY(!editor->is_dirty());
+    QVERIFY(test::fixtureBytes(file).startsWith(QByteArray("8BPS\0\x02", 6)));
+    QTemporaryDir replacementDir;
+    QVERIFY(replacementDir.isValid());
+    const QString replacement = replacementDir.filePath(QStringLiteral("replacement.psb"));
+    QVERIFY(QFile::copy(file, replacement));
+    QVERIFY(window_->closeDocument(window_->activeDocumentIndex(), false));
+    QVERIFY(!QFileInfo::exists(file));
+    QCOMPARE(window_->activeView(), origin);
+    window_->selectLayerPath(path);
+    auto* registry = window_->registry();
+    for (const int opacity : {200, 125, 255}) {
+        QCOMPARE(origin->set_layers_opacity({path}, opacity), 1);
+        registry->refresh();
+        for (const char* command : {command_ids::LayerSmartObjectEditContents,
+                                    command_ids::LayerSmartObjectResetTransform,
+                                    command_ids::LayerSmartObjectConvertToLayers,
+                                    command_ids::LayerSmartObjectsStackModeMean}) {
+            const auto* action = registry->action(id(command));
+            QVERIFY(action && action->isEnabled());
+        }
+    }
+    QCOMPARE(origin->sample_argb(0, 0), 0xff22cc44u);
+    QVERIFY(origin->replace_smart_object_contents(path, replacement));
+    QCOMPARE(origin->history_label(origin->history_index()), QStringLiteral("Replace Contents"));
+}
+
+void SmartObjectActionsTest::embeddedThumbnailCloseChoices()
+{
+    using namespace pictura;
+    QVERIFY(window_->newDocument(QStringLiteral("Embedded close"), 16, 16,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* origin = window_->activeView();
+    QVERIFY(origin);
+    const int original = window_->activeDocumentIndex();
+    const QString path = origin->add_solid_fill(0xff2244aau);
+    QVERIFY(origin->rasterize_fill_content(path));
+    QVERIFY(origin->convert_to_smart_object(path));
+    const int history = origin->history_count();
+    for (const auto choice : {UnsavedChoice::Save, UnsavedChoice::Discard}) {
+        QVERIFY(window_->editSmartObjectContents(path));
+        auto* editor = window_->activeView();
+        QVERIFY(editor && editor != origin);
+        const QString file = editor->file_path();
+        const quint32 colour = choice == UnsavedChoice::Save ? 0xff22cc44u : 0xffcc4444u;
+        const QString fill = editor->add_solid_fill(colour);
+        QVERIFY(editor->rasterize_fill_content(fill));
+        setRequestUnsavedChoice(&choice);
+        const bool closed = window_->closeDocument(window_->activeDocumentIndex(), true);
+        setRequestUnsavedChoice(nullptr);
+        QVERIFY(closed);
+        QCOMPARE(window_->activeView(), origin);
+        QVERIFY(!QFileInfo::exists(file));
+        QCOMPARE(origin->sample_argb(0, 0), 0xff22cc44u);
+        QCOMPARE(origin->history_count(), history + 1);
+    }
+
+    QVERIFY(window_->editSmartObjectContents(path));
+    auto* orphan = window_->activeView();
+    QVERIFY(orphan && orphan != origin);
+    const QString file = orphan->file_path();
+    const QString fill = orphan->add_solid_fill(0xffcc4444u);
+    QVERIFY(orphan->rasterize_fill_content(fill));
+    QVERIFY(window_->closeDocument(original, false));
+    QCOMPARE(window_->activeView(), orphan);
+    QVERIFY(orphan->is_dirty());
+    QVERIFY(orphan->file_path().isEmpty());
+    QVERIFY(window_->documentName(window_->activeDocumentIndex()).startsWith(QStringLiteral("Untitled")));
+    QVERIFY(!QFileInfo::exists(file));
+    bool saveAsOffered = false;
+    setSaveFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
+                                      const QStringList&, QString*) {
+        saveAsOffered = true;
+        return QString();
+    });
+    const bool saved = window_->saveActive();
+    setSaveFileNameProviderForTest({});
+    QVERIFY(!saved);
+    QVERIFY(saveAsOffered);
+    QVERIFY(!QFileInfo::exists(file));
+
+    auto other = test::makeMainWindow();
+    QVERIFY(other);
+    QVERIFY(other->newDocument(QStringLiteral("Embedded shutdown"), 4, 4,
+                               QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* otherOrigin = other->activeView();
+    QVERIFY(otherOrigin);
+    const QString otherPath = otherOrigin->add_solid_fill(0xff2244aau);
+    QVERIFY(otherOrigin->rasterize_fill_content(otherPath));
+    QVERIFY(otherOrigin->convert_to_smart_object(otherPath));
+    QVERIFY(other->editSmartObjectContents(otherPath));
+    const QString shutdownFile = other->activeView()->file_path();
+    QVERIFY(QFileInfo::exists(shutdownFile));
+    other.reset();
+    QVERIFY(!QFileInfo::exists(shutdownFile));
+}
+
+void SmartObjectActionsTest::embeddedThumbnailCancelledUpdate()
+{
+    using namespace pictura;
+    QVERIFY(window_->newDocument(QStringLiteral("Embedded cancel"), 16, 16,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* origin = window_->activeView();
+    QVERIFY(origin);
+    const QString path = origin->add_solid_fill(0xff2244aau);
+    QVERIFY(origin->rasterize_fill_content(path));
+    QVERIFY(origin->convert_to_smart_object(path));
+    const int history = origin->history_count();
+    QVERIFY(window_->editSmartObjectContents(path));
+    auto* editor = window_->activeView();
+    QVERIFY(editor && editor != origin);
+    const QString fill = editor->add_solid_fill(0xff22cc44u);
+    QVERIFY(editor->rasterize_fill_content(fill));
+
+    document_job_set_delay(*origin, 3000);
+    bool cancelled = false;
+    QTimer cancel;
+    QObject::connect(&cancel, &QTimer::timeout, &cancel, [&] {
+        if (document_job_pending(*origin)) {
+            document_job_cancel(*origin);
+            cancel.stop();
+            cancelled = true;
+        }
+    });
+    cancel.start(10);
+    const bool saved = window_->saveActive(false);
+    cancel.stop();
+    document_job_set_delay(*origin, 0);
+    QVERIFY(cancelled);
+    QVERIFY(!saved);
+    QCOMPARE(window_->activeView(), editor);
+    QVERIFY(editor->is_dirty());
+    QCOMPARE(origin->sample_argb(0, 0), 0xff2244aau);
+    QCOMPARE(origin->history_count(), history);
+
+    QVERIFY(window_->saveActive(false));
+    QCOMPARE(origin->sample_argb(0, 0), 0xff22cc44u);
+    QCOMPARE(origin->history_count(), history + 1);
+    QVERIFY(!editor->is_dirty());
 }
 
 void SmartObjectActionsTest::commandsRequireASmartObject()

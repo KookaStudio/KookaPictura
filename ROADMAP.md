@@ -194,7 +194,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Vector-mask path authoring: Current Path from the selected path, the Paths
   panel vector-mask row, and the outlined mask thumbnail (#261)
 - [ ] Blend-If editor: RGB and grayscale layer controls ship; pass-through groups and other color modes remain (#1791)
-- [x] Relink, refresh, and convert eligible embedded smart objects to linked sources (#113)
+- [x] Relink, refresh, edit original linked sources from Smart Object thumbnails, and convert eligible embedded smart objects to linked sources (#113)
 - [ ] Embed linked sources, relink to Libraries, and verify the Photoshop specimen matrix (#113)
 - [x] The Layers panel thumbnail-size option (#586).
   `crates/pictura-app/cpp/panels/layers_panel.cpp`

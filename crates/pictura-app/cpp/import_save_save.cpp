@@ -165,38 +165,10 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         }
         return false;
     }
-    for (const SmartObjectEditSession& session : editSessions_) {
-        if (session.editor != view) {
-            continue;
+    for (const auto& entry : editSessions_) {
+        if (entry.editor == view) {
+            return saveEmbeddedContents(entry);
         }
-        const QString file = session.temp->filePath(session.filename);
-        const QString destination = destinationKey(file);
-        if (!canStartNativeSave(view, destination)) {
-            return false;
-        }
-        synchronousDestinations_.insert(destination);
-        const auto release = qScopeGuard([&] { synchronousDestinations_.remove(destination); });
-        const QString name = QFileInfo(file).fileName();
-        const bool saved = saveRunsOnWorker(file)
-            ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
-                         [view, file] { return document_api::saveStart(*view, file); },
-                         [view] { return document_api::saveRunning(*view); },
-                         [view] { return document_api::saveFinish(*view); })
-            : document_api::save(*view, file);
-        if (!saved
-            || !session.origin->commit_smart_object_edit(session.layerPath, file)) {
-            return false;
-        }
-        if (hooks_.requestRefresh) {
-            hooks_.requestRefresh();
-        }
-        documents_.updateTabTitle(index);
-        if (hooks_.updateWindowTitle) {
-            hooks_.updateWindowTitle();
-        }
-        // The editor tab has no file path of its own; the step would replay an
-        // empty save target, so a smart-object commit records nothing here.
-        return true;
     }
     QString path = documents_.documentPath(index);
     if (view && print_metadata_pending(*view) && !isNativeDocumentPath(path)) {
@@ -242,8 +214,14 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         }
     }
     const bool rememberedDcs = kind == SaveFormatKind::Dcs;
-    if (path.isEmpty()
-        || savePathNeedsFormatDialog(path, view, isNativeDocumentPath(path), rememberedDcs)) {
+    const bool linkedSource = isLinkedSourceSave(view, path);
+    const bool needsFormatDialog =
+        savePathNeedsFormatDialog(path, view, isNativeDocumentPath(path), rememberedDcs);
+    if (linkedSource && needsFormatDialog
+        && (!interactive || !confirmFeatureWarning(path, *view, tr("Save Linked Source")))) {
+        return false;
+    }
+    if (path.isEmpty() || (needsFormatDialog && !linkedSource)) {
         const bool saved = saveAsWithDialog(backgroundAllowed);
         if (saved && !backgroundSaves_.contains(view)) {
             record();
@@ -278,6 +256,107 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
     }
     return saved;
 }
+
+bool ImportSaveCoordinator::saveEmbeddedContents(SmartObjectEditSession session)
+{
+    const auto editor = session.editor;
+    const auto origin = session.origin;
+    const auto originCurrent = [&] {
+        return origin && documents_.indexOfView(origin.data()) >= 0
+            && origin->document_generation() == session.generation
+            && embedded_source_identity(*origin, session.layerPath) == session.sourceIdentity;
+    };
+    const auto reportParentFailure = [&] {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(tr("The Smart Object could not be updated. The editor remains open."), 8000);
+        }
+        return false;
+    };
+    if (!editor || !document_api::isDirty(*editor)) {
+        return bool(editor);
+    }
+    if (!originCurrent()) {
+        return reportParentFailure();
+    }
+    const QString destination = destinationKey(session.file);
+    if (!canStartNativeSave(editor.data(), destination)) {
+        return false;
+    }
+    synchronousDestinations_.insert(destination);
+    const auto release = qScopeGuard([&] { synchronousDestinations_.remove(destination); });
+
+    NativeSaveResult result{};
+    SmartObjectEditorRevision revision{};
+    const QString name = QFileInfo(session.file).fileName();
+    // Keep the editor dirty until the document worker has applied the PSB to
+    // its parent. A cancelled or stale parent update can then be retried.
+    const bool saved = runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
+        [&] {
+            if (!editor) {
+                return false;
+            }
+            if (!document_api::saveCopyStart(*editor, session.file)) {
+                result = save_last_result(*editor);
+                return false;
+            }
+            revision = smart_object_editor_revision(*editor);
+            return true;
+        },
+        [&] { return editor && document_api::saveRunning(*editor); },
+        [&] {
+            if (!editor) {
+                return false;
+            }
+            result = save_finish_result(*editor);
+            return result.publication == 1 && !result.replaced;
+        });
+    if (!saved) {
+        return applySaveResult(editor.data(), session.file, result.publication == 2 ? 2 : 0,
+                               false, result.code, true, result.admission);
+    }
+    if (!editor || documents_.indexOfView(editor.data()) < 0 || !originCurrent()) {
+        return reportParentFailure();
+    }
+    const auto onClose = connect(&documents_, &DocumentRegistry::aboutToRemoveDocument, this,
+        [&](int index) {
+            PictureView* closing = documents_.viewAt(index);
+            if (origin && (closing == editor.data() || closing == origin.data())) {
+                document_job_cancel(*origin);
+            }
+        });
+    const auto disconnectClose = qScopeGuard([&] { disconnect(onClose); });
+    const bool applied = runSourceCommand(dialogParent_, *origin, tr("Update Smart Object"),
+        [&](PictureView& target) {
+            return start_embedded_source_update(target, session.layerPath, session.file,
+                                                session.sourceIdentity);
+        });
+    if (!applied) {
+        return reportParentFailure();
+    }
+    if (origin) {
+        for (auto& entry : editSessions_) {
+            if (entry.editor == editor && entry.origin == origin && entry.temp == session.temp) {
+                entry.sourceIdentity = embedded_source_identity(*origin, session.layerPath);
+                break;
+            }
+        }
+    }
+    const int index = documents_.indexOfView(editor.data());
+    if (index >= 0 && acknowledge_smart_object_editor_save(*editor, revision)) {
+        if (!recovery_discard_async(*editor) && hooks_.showStatus) {
+            hooks_.showStatus(tr("Could not remove superseded crash recovery data."), 8000);
+        }
+        documents_.updateTabTitle(index);
+    }
+    if (hooks_.requestRefresh) {
+        hooks_.requestRefresh();
+    }
+    if (hooks_.updateWindowTitle) {
+        hooks_.updateWindowTitle();
+    }
+    return true;
+}
+
 bool ImportSaveCoordinator::canStartNativeSave(PictureView* view, const QString& destination)
 {
     const bool conflict = backgroundSaves_.contains(view)
@@ -455,6 +534,7 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
     if (!warning.isEmpty() && hooks_.showStatus) {
         hooks_.showStatus(warning, 0);
     }
+    refreshLinkedParentsAfterSave(view, path);
     return true;
 }
 
@@ -466,6 +546,17 @@ bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAll
     PictureView* view = documents_.activeView();
     if (!view || path.isEmpty() || !pictura::compatibility_reason(*view).isEmpty()) {
         return false;
+    }
+    if (isLinkedSourceSave(view, path)) {
+        const QFileInfo file(path);
+        if (!file.isFile() || file.isSymLink()) {
+            if (hooks_.showStatus) {
+                hooks_.showStatus(tr("The original linked source is no longer available to save."), 6000);
+            }
+            return false;
+        }
+        // Keep the source save and the parent refresh in the same foreground Save.
+        backgroundAllowed = false;
     }
     const bool native = formatId == -1 ? saveRunsOnWorker(path)
                                        : saveFormatHasFlag(formatId, kSaveFormatNative);

@@ -104,6 +104,29 @@ fn recorded_source(doc: &Document, id: &str, expected: &str) -> Option<PathBuf> 
     local_path(expected)
 }
 
+/// Resolve a supported source from its record alone. No filesystem access.
+pub fn linked_source_editor_path(view: &PictureView, layer: &QString) -> QString {
+    let path = (|| {
+        let rust = view.rust();
+        let doc = rust.session.doc.as_ref()?;
+        let id = super::relink::relink_source_id(view, layer).to_string();
+        let location = external_link_location(&doc.layer_section_extra, &id, doc.is_psb)?;
+        let path = local_path(&location)?;
+        if path
+            .components()
+            .any(|part| part == std::path::Component::ParentDir)
+        {
+            return None;
+        }
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if !super::relink::editable_source_extension(doc, &id, &extension) {
+            return None;
+        }
+        Some(QString::from(path.to_str()?))
+    })();
+    path.unwrap_or_default()
+}
+
 pub fn inspect_linked_source(
     view: &PictureView,
     id: &QString,

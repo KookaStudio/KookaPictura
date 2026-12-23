@@ -180,9 +180,13 @@ pub(super) fn text_state_hash() -> u64 {
 }
 
 pub(super) fn embedded_key(so: &SmartObject, doc: &Document) -> u64 {
+    embedded_key_for_host(so, host_key(doc))
+}
+
+pub(super) fn embedded_key_for_host(so: &SmartObject, host: Option<u64>) -> u64 {
     let mut hasher = DefaultHasher::new();
     so.payload_digest().hash(&mut hasher);
-    host_key(doc).hash(&mut hasher);
+    host.hash(&mut hasher);
     so.nesting.hash(&mut hasher);
     so.stack_mode.hash(&mut hasher);
     text_state_hash().hash(&mut hasher);

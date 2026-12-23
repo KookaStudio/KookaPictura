@@ -77,6 +77,19 @@ pub(super) fn supports_source(doc: &Document, id: &str) -> bool {
     supported_source(doc, id).is_some()
 }
 
+pub(super) fn editable_source_extension(doc: &Document, id: &str, extension: &str) -> bool {
+    let Some((family, _)) = supported_source(doc, id) else {
+        return false;
+    };
+    match family {
+        Family::Photoshop => matches!(extension, "psd" | "psb"),
+        Family::Png => extension == "png",
+        Family::Jpeg => matches!(extension, "jpg" | "jpeg" | "jpe"),
+        Family::Tiff => matches!(extension, "tif" | "tiff"),
+        Family::Pdf | Family::Illustrator => false,
+    }
+}
+
 pub fn relink_source_id(view: &PictureView, path: &QString) -> QString {
     if view.rust().session.read_only() {
         return QString::default();

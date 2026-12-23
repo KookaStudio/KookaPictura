@@ -44,9 +44,6 @@ ImportSaveCoordinator::~ImportSaveCoordinator()
         save_finish_outcome(*view);
     }
     shutdownRecovery();
-    for (const SmartObjectEditSession& session : editSessions_) {
-        delete session.temp;
-    }
     editSessions_.clear();
     for (const auto& session : std::exchange(vectorEditSessions_, {})) {
         delete session.dialog.data();
@@ -102,12 +99,21 @@ void ImportSaveCoordinator::onAboutToRemoveDocument(int index)
         return;
     }
     for (int i = editSessions_.size() - 1; i >= 0; --i) {
-        const SmartObjectEditSession& session = editSessions_.at(i);
-        if (session.editor == entry->view || session.origin == entry->view) {
-            delete session.temp;
+        const SmartObjectEditSession session = editSessions_.at(i);
+        if (session.editor == entry->view) {
             editSessions_.removeAt(i);
+        } else if (session.origin == entry->view) {
+            editSessions_.removeAt(i);
+            const int editor = documents_.indexOfView(session.editor.data());
+            if (editor >= 0) {
+                detach_smart_object_editor(*session.editor);
+                documents_.setDocumentName(editor, QString());
+            }
         }
     }
+    linkedEditSessions_.removeIf([entry](const LinkedSmartObjectEditSession& session) {
+        return session.editor == entry->view || session.origin == entry->view;
+    });
     for (int i = vectorEditSessions_.size() - 1; i >= 0; --i) {
         const auto session = vectorEditSessions_.at(i);
         if (session.origin == entry->view) {

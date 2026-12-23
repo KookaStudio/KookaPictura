@@ -27,7 +27,8 @@ pub(crate) fn render_smart_source(
     rect: PsdRect,
     region: PsdRect,
 ) -> Option<PixelBuffer> {
-    let src = crate::layer_source::embedded_source(so, doc)?;
+    let src = crate::layer_source::ready_edited_placement(so, doc, rect)
+        .or_else(|| crate::layer_source::embedded_source(so, doc))?;
     scale_smart_source(&src, rect, region)
 }
 

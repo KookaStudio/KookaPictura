@@ -23,6 +23,10 @@ pub(in crate::cxxqt_object) use super::document_job::{
     document_job_status, document_op_result,
 };
 pub(in crate::cxxqt_object) use crate::cxxqt_object::impl_layers_smart_object::start_place_job;
+use crate::cxxqt_object::impl_layers_smart_object::{
+    acknowledge_smart_object_editor_save, detach_smart_object_editor, embedded_source_identity,
+    smart_object_editor_revision, start_embedded_source_update, write_embedded_editor_psb,
+};
 pub(in crate::cxxqt_object) use crate::cxxqt_object::impl_pictura_raw::start_pictura_raw_job;
 
 #[cxx_qt::bridge]
@@ -42,6 +46,16 @@ pub mod ffi {
         applied: bool,
     }
 
+    #[namespace = "pictura"]
+    #[derive(PartialEq, Eq)]
+    struct SmartObjectEditorRevision {
+        generation: u64,
+        content: u64,
+        metadata: u64,
+        print: u64,
+        history: u64,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
@@ -53,6 +67,20 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        fn write_embedded_editor_psb(view: &PictureView, path: &QString, file: &QString) -> bool;
+        fn embedded_source_identity(view: &PictureView, path: &QString) -> u64;
+        fn start_embedded_source_update(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            file: &QString,
+            expected: u64,
+        ) -> bool;
+        fn smart_object_editor_revision(view: &PictureView) -> SmartObjectEditorRevision;
+        fn acknowledge_smart_object_editor_save(
+            view: Pin<&mut PictureView>,
+            expected: &SmartObjectEditorRevision,
+        ) -> bool;
+        fn detach_smart_object_editor(view: Pin<&mut PictureView>);
         /// Start a native save on a worker with a resolved catalog id; -1 resolves
         /// from the path. False for a non-native format, no document, or a save
         /// already running.

@@ -318,6 +318,21 @@ pub(super) fn layer_thumbnail_image(layer: &Layer, size: u32) -> Option<QImage> 
         return None;
     }
     let (width, height) = (width as u32, height as u32);
+    let (tw, th) = if width >= height {
+        (
+            size,
+            ((height as u64 * size as u64) / width as u64).max(1) as u32,
+        )
+    } else {
+        (
+            ((width as u64 * size as u64) / height as u64).max(1) as u32,
+            size,
+        )
+    };
+
+    if layer.smart_object().is_some() && !layer.channels().iter().any(|c| c.id == 0) {
+        return thumbnail_pixels(layer, tw, th, (0, 0, i64::from(tw), i64::from(th)));
+    }
     let plane = (width * height) as usize;
     let channel = |id: i16| {
         layer
@@ -345,18 +360,6 @@ pub(super) fn layer_thumbnail_image(layer: &Layer, size: u32) -> Option<QImage> 
         Some(a) if a.len() == plane => Some(a),
         Some(_) => return None,
         None => None,
-    };
-
-    let (tw, th) = if width >= height {
-        (
-            size,
-            ((height as u64 * size as u64) / width as u64).max(1) as u32,
-        )
-    } else {
-        (
-            ((width as u64 * size as u64) / height as u64).max(1) as u32,
-            size,
-        )
     };
 
     let mut rgba = vec![0u8; (tw * th * 4) as usize];
@@ -572,7 +575,32 @@ pub(super) fn layer_thumbnail_positioned(
     let dest_top = (layer.rect.top as f64 * scale_y).round() as i64;
     let dest_w = ((width as f64 * scale_x).round() as i64).max(1);
     let dest_h = ((height as f64 * scale_y).round() as i64).max(1);
-    let (src_w, src_h) = (width as u32, height as u32);
+    thumbnail_pixels(layer, tw, th, (dest_left, dest_top, dest_w, dest_h))
+}
+
+fn thumbnail_pixels(
+    layer: &Layer,
+    tw: u32,
+    th: u32,
+    destination: (i64, i64, i64, i64),
+) -> Option<QImage> {
+    let (dest_left, dest_top, dest_w, dest_h) = destination;
+    let source = if layer.smart_object().is_some() && !layer.channels().iter().any(|c| c.id == 0) {
+        Some(pictura_render::smart_object_thumbnail_source(
+            layer,
+            dest_w.min(i64::from(tw)) as i32,
+            dest_h.min(i64::from(th)) as i32,
+        )?)
+    } else {
+        None
+    };
+    let (src_w, src_h) = source.as_ref().map_or_else(
+        || (layer.rect.width() as u32, layer.rect.height() as u32),
+        |buffer| (buffer.width, buffer.height),
+    );
+    if src_w == 0 || src_h == 0 {
+        return None;
+    }
 
     let mut rgba = vec![0u8; (tw as u64 * th as u64 * 4) as usize];
     for py in 0..th as i64 {
@@ -588,7 +616,12 @@ pub(super) fn layer_thumbnail_positioned(
                 .min(src_w as u64 - 1) as u32;
             let sy = (((py - dest_top) as u64 * src_h as u64) / dest_h as u64).min(src_h as u64 - 1)
                 as u32;
-            let Some([r, g, b, a]) = layer_pixel(layer, sx, sy) else {
+            let [r, g, b, a] = if let Some(buffer) = &source {
+                let [a, r, g, b] = sample_planar_argb(buffer, sx as i32, sy as i32).to_be_bytes();
+                [r, g, b, a]
+            } else if let Some(pixel) = layer_pixel(layer, sx, sy) {
+                pixel
+            } else {
                 continue;
             };
             let o = ((py as u32 * tw + px as u32) * 4) as usize;

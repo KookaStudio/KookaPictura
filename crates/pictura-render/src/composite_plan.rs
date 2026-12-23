@@ -218,9 +218,17 @@ fn plan_node<'a>(
         ContentRoute::UndecodedAdjustment => Body::UndecodedAdjustment,
         ContentRoute::SmartFiltered => {
             let filtered = crate::layer_source::filtered_source(layer, doc);
-            let source = layer
-                .smart_object()
-                .and_then(|so| crate::layer_source::embedded_source(so, doc));
+            // Reloading an evicted base can evict the chain we just prepared.
+            // Only a mask or a failed chain needs the unfiltered pixels.
+            let source = if filtered.is_none()
+                || layer
+                    .smart_object()
+                    .is_some_and(crate::smart_filter::filter_mask_limits_coverage)
+            {
+                crate::layer_source::unfiltered_smart_source(layer, doc)
+            } else {
+                None
+            };
             let type_raster = crate::layer_source::text_raster(layer);
             Body::SmartFiltered {
                 filtered,
@@ -230,9 +238,7 @@ fn plan_node<'a>(
             }
         }
         ContentRoute::SmartSource => Body::SmartSource {
-            source: layer
-                .smart_object()
-                .and_then(|so| crate::layer_source::embedded_source(so, doc)),
+            source: crate::layer_source::unfiltered_smart_source(layer, doc),
             type_raster: crate::layer_source::text_raster(layer),
             has_proxy: crate::channel_plane(layer, 0).is_some(),
         },

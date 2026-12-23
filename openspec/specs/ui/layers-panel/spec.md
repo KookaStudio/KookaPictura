@@ -3705,7 +3705,7 @@ order and states above.
   and Relink to Library Graphic… are disabled
 - **AND** on an external fixture Reveal in File Manager, Update Modified
   Content, Update All Modified Content, Inspect Linked Source…, and Relink to
-  File… are enabled while Edit Contents and Convert to Linked… are disabled;
+  File… are enabled. Edit Contents is enabled for an eligible local linked source, and Convert to Linked… is disabled;
   Reveal in File Manager opens the recorded source's containing folder
 
 #### Scenario: The Layers panel flyout lists the full ordered menu [lpr_smart_panel_menu]
@@ -3714,3 +3714,21 @@ order and states above.
 - **THEN** the static rows appear in the stated order with Close and Close Tab
   Group appended, and the smart-object rows enabled on a plain layer or
   smart-object layer follow their registry command eligibility and label state
+
+### Requirement: Double-click edits Smart Object contents
+
+Double-clicking the content thumbnail of an eligible Smart Object SHALL dispatch Edit Contents for that row. Embedded PSD/PSB SHALL open a named private PSB editor tab under `compositing/smart-object-layer-actions`. Supported direct links SHALL use the linked source editor. Layer names, masks, and effects SHALL retain their own double-click actions.
+
+#### Scenario: Open embedded contents from the thumbnail [smart_contents_thumbnail]
+
+- **WHEN** a user double-clicks an embedded Smart Object's content thumbnail
+- **THEN** a temporary editor tab SHALL open and saving its edits SHALL update the origin
+
+### Requirement: Embedded Smart Object thumbnail pixels
+
+The Layers panel SHALL sample the unfiltered embedded source for a Smart Object without raster channels, preserving placement in Entire Document mode.
+
+#### Scenario: Source pixels follow the saved revision [smart_contents_pixels]
+
+- **WHEN** a solid layer becomes an embedded Smart Object and its PSB is edited and saved
+- **THEN** both thumbnail modes show the original source before save and the new source after save

@@ -270,7 +270,8 @@ DocWindow* DocumentRegistry::windowOfCanvas(const ImageView* canvas) const
     return nullptr;
 }
 
-int DocumentRegistry::addDocument(PictureView* view, const QString& path, bool asTab)
+int DocumentRegistry::addDocument(PictureView* view, const QString& path, bool asTab,
+                                  const QString& displayName)
 {
     if (!view) {
         return -1;
@@ -278,6 +279,7 @@ int DocumentRegistry::addDocument(PictureView* view, const QString& path, bool a
     hooks_.applyViewSettings(view);
     auto* entry = new DocEntry;
     entry->view = view;
+    entry->displayName = displayName;
     if (path.isEmpty()) {
         entry->untitledNumber = ++untitledCounter_;
     } else {

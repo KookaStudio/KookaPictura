@@ -13,9 +13,11 @@
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMessageBox>
 
+#include "api/document_api.h"
 #include "api/engine_bridge.h"
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
+#include "api/paint_bridge.h"
 #include "api/transform_api.h"
 #include "api/transform_bridge.h"
 #include "commands.h"
@@ -142,6 +144,8 @@ private slots:
     void conversionUsesEmbeddedSourceSuffix();
     void revealLinkedSourceFolder();
     void layerMenuLinkedStates();
+    void editLinkedSourceTab_data();
+    void editLinkedSourceTab();
 
 private:
     test::ScopedStateHome stateHome_;
@@ -838,6 +842,133 @@ void SmartObjectRelinkTest::revealLinkedSourceFolder()
     QCOMPARE(opened, QUrl::fromLocalFile(QFileInfo(source).absolutePath()));
 }
 
+void SmartObjectRelinkTest::editLinkedSourceTab_data()
+{
+    QTest::addColumn<bool>("closeEditor");
+    QTest::addColumn<bool>("saveEdits");
+    QTest::addColumn<bool>("native");
+    QTest::newRow("save") << false << true << false;
+    QTest::newRow("close-save") << true << true << false;
+    QTest::newRow("close-discard") << true << false << false;
+    QTest::newRow("native-save") << false << true << true;
+}
+
+void SmartObjectRelinkTest::editLinkedSourceTab()
+{
+    QFETCH(bool, closeEditor);
+    QFETCH(bool, saveEdits);
+    QFETCH(bool, native);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(native ? QStringLiteral("source.psd") : QStringLiteral("source.png"));
+    const QString host = dir.filePath(QStringLiteral("host.psd"));
+    if (!native) {
+        QVERIFY(saveSolid(source, Qt::blue));
+    }
+    auto window = test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    QVERIFY(openFixture(*window, host, native ? QString() : source, native));
+    auto* origin = window->activeView();
+    auto* layers = panel(*window);
+    if (native) {
+        QVERIFY(origin);
+        QVERIFY(convert(*origin, source));
+        PictureView seed;
+        QVERIFY(seed.new_document(4, 4, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+        QVERIFY(edit_fill(seed, QColor(Qt::blue).rgba(), -1, QStringLiteral("normal"), 100, false));
+        QVERIFY(document_api::save(seed, source));
+    }
+    QVERIFY(origin && layers);
+    window->selectLayerPath(sharedPath);
+    const int history = origin->history_count();
+    const auto reads = linked_source_access_count_for_test();
+    QVERIFY(layers->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Edit Contents")));
+    QCOMPARE(linked_source_access_count_for_test(), reads);
+
+    QString displayedPath;
+    const auto openThumbnail = [&](bool authorize) {
+        QTimer::singleShot(0, window.get(), [&displayedPath, authorize] {
+            auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            if (dialog->objectName() != QStringLiteral("linkedEditContentsConsent")) {
+                dialog->reject();
+                return;
+            }
+            displayedPath = dialog->informativeText();
+            for (auto* button : dialog->buttons()) {
+                const auto role = dialog->buttonRole(button);
+                if (role == (authorize ? QMessageBox::AcceptRole : QMessageBox::RejectRole)) {
+                    button->click();
+                    return;
+                }
+            }
+            dialog->reject();
+        });
+        return layers->doubleClickThumbnailForTest(sharedPath);
+    };
+
+    QVERIFY(openThumbnail(false));
+    QCOMPARE(displayedPath, source);
+    QCOMPARE(window->documentCount(), 1);
+    QCOMPARE(linked_source_access_count_for_test(), reads);
+
+    QVERIFY(openThumbnail(true));
+    QCOMPARE(displayedPath, source);
+    QCOMPARE(window->documentCount(), 2);
+    QCOMPARE(window->activeFilePath(), source);
+    auto* editor = window->activeView();
+    QVERIFY(editor && editor != origin);
+    QCOMPARE(QColor::fromRgba(editor->sample_argb(1, 1)), QColor(Qt::blue));
+    QCOMPARE(QColor::fromRgba(origin->sample_argb(1, 1)), QColor(Qt::red));
+    QCOMPARE(origin->history_count(), history);
+
+    window->setActiveDocumentIndex(0);
+    QVERIFY(layers->doubleClickThumbnailForTest(sharedPath));
+    QCOMPARE(window->documentCount(), 2);
+    QCOMPARE(window->activeView(), editor);
+
+    QVERIFY(edit_fill(*editor, QColor(Qt::green).rgba(), -1, QStringLiteral("normal"), 100, false));
+    if (closeEditor) {
+        const auto choice = saveEdits ? UnsavedChoice::Save : UnsavedChoice::Discard;
+        setRequestUnsavedChoice(&choice);
+        const bool closed = window->closeDocument(window->activeDocumentIndex(), true);
+        setRequestUnsavedChoice(nullptr);
+        QVERIFY(closed);
+        QCOMPARE(window->documentCount(), 1);
+    } else {
+        QVERIFY(window->saveActive(false));
+        QCOMPARE(window->documentCount(), 2);
+    }
+
+    const QColor fileColor(saveEdits ? Qt::green : Qt::blue);
+    if (native) {
+        PictureView reopened;
+        QVERIFY(document_api::open(reopened, source));
+        QCOMPARE(QColor::fromRgba(reopened.sample_argb(1, 1)), fileColor);
+    } else {
+        const QImage saved(source);
+        QVERIFY(!saved.isNull());
+        QCOMPARE(saved.pixelColor(1, 1), fileColor);
+    }
+    const QColor parentColor(saveEdits ? Qt::green : Qt::red);
+    QCOMPARE(QColor::fromRgba(origin->sample_argb(1, 1)), parentColor);
+    QCOMPARE(QColor::fromRgba(origin->sample_argb(5, 1)), parentColor);
+    QCOMPARE(QColor::fromRgba(origin->sample_argb(9, 1)), QColor(Qt::red));
+    QCOMPARE(pathFor(*origin, sharedPath), fileUrl(source));
+    QCOMPARE(pathFor(*origin, secondPath), fileUrl(source));
+    QCOMPARE(origin->history_count(), history + (saveEdits ? 1 : 0));
+    if (saveEdits) {
+        QCOMPARE(origin->history_label(history), QStringLiteral("Update Linked Source"));
+        QVERIFY(origin->undo());
+        QCOMPARE(QColor::fromRgba(origin->sample_argb(1, 1)), QColor(Qt::red));
+        if (!native) {
+            QCOMPARE(QImage(source).pixelColor(1, 1), QColor(Qt::green));
+        }
+    }
+}
+
 void SmartObjectRelinkTest::layerMenuLinkedStates()
 {
     QTemporaryDir dir;
@@ -859,8 +990,7 @@ void SmartObjectRelinkTest::layerMenuLinkedStates()
         QVERIFY(enabled(pictura::command_ids::LayerSmartObjectUpdateAllModified));
         QVERIFY(enabled(pictura::command_ids::LayerSmartObjectInspectLink));
         QVERIFY(enabled(pictura::command_ids::LayerSmartObjectRelinkToFile));
-        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectEditContents),
-                 "an external link has no embedded source to edit");
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectEditContents));
         QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectConvertToLinked),
                  "an external link is already linked");
         QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectConvertToLayers),

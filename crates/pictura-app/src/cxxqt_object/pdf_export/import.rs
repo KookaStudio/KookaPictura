@@ -104,6 +104,7 @@ pub mod ffi {
         ) -> bool;
         fn relink_source_id(view: &PictureView, path: &QString) -> QString;
         fn relink_source_location(view: &PictureView, id: &QString) -> QString;
+        fn linked_source_editor_path(view: &PictureView, layer: &QString) -> QString;
         fn start_relink_source(
             view: Pin<&mut PictureView>,
             id: &QString,

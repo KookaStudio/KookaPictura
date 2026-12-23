@@ -954,6 +954,11 @@ impl SmartObject {
         self.payload.as_deref()
     }
 
+    /// Cache identity of the payload bytes without reading the allocation.
+    pub fn payload_identity(&self) -> Option<u64> {
+        self.payload.as_ref().map(Plane::ident)
+    }
+
     /// Whether `self` and `other` share one embedded payload allocation.
     /// `None` payloads share trivially.
     pub fn payload_shares(&self, other: &Self) -> bool {
@@ -974,7 +979,10 @@ impl SmartObject {
     /// Replace the embedded payload and stamp its cache identity.
     pub fn set_payload(&mut self, bytes: Vec<u8>) {
         self.payload_digest = content_digest(&bytes);
-        self.payload = Some(bytes.into());
+        let payload = Plane::from(bytes);
+        // Initialise before cloning so shared instances keep one cache key.
+        payload.ident();
+        self.payload = Some(payload);
     }
 
     /// [`SmartObject::set_payload`] as a builder, for literals.

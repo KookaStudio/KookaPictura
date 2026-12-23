@@ -729,14 +729,17 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                     return true;
                 }
                 const QString path = pathForProxyIndex(index);
-                // An adjustment or fill content thumbnail opens its editor;
-                // the mask/vector thumbnails above keep their own actions.
                 const QRect contentThumb = delegate_->thumbRect(rowRect, index);
-                if (!contentThumb.isEmpty() && contentThumb.contains(pos)
-                    && index.data(HasAdjustmentRole).toBool()
-                    && !index.data(LayerRowShapeRole).toBool()) {
-                    emit editContentRequested(path);
-                    return true;
+                if (contentThumb.contains(pos)) {
+                    if (index.data(SmartObjectRole).toBool()) {
+                        emit smartObjectContentsRequested(QStringLiteral("edit"), path);
+                        return true;
+                    }
+                    if (index.data(HasAdjustmentRole).toBool()
+                        && !index.data(LayerRowShapeRole).toBool()) {
+                        emit editContentRequested(path);
+                        return true;
+                    }
                 }
                 if (index.data(KindRole).toString() == QLatin1String("background")) {
                     // A control keeps its own action; any other content-band
