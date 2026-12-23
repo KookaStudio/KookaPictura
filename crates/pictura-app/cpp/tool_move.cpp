@@ -327,6 +327,8 @@ private:
     {
         const bool moving = ctx.dragging();
         ctx.setDragging(false);
+        // QDrag::exec takes the mouse, so the release that would clear it may never come.
+        ctx.setGestureReadout({});
         pressed_ = false;
         pendingDuplicate_ = false;
         releaseCarriedSelection(ctx, false);

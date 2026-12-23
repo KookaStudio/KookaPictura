@@ -5,7 +5,12 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QScopeGuard>
+#include <QtCore/QTimer>
+#include <QtGui/QAction>
+#include <QtGui/QDrag>
+#include <QtWidgets/QCheckBox>
 
+#include "commands.h"
 #include "panels/info_panel.h"
 #include "panels/numeric_field.h"
 #include "selftest_paint_fixture.h"
@@ -73,6 +78,8 @@ private slots:
     void transformSkewShowsInTheReadout();
     void releaseRestoresTheIdleReadouts();
     void toolChangeClearsTheReadouts();
+    // Last: it tiles two documents, which no earlier case expects.
+    void moveHandOffClearsTheReadouts();
 
 private:
     // The Info panel bound to `f`'s document, in pixels with the default
@@ -446,6 +453,59 @@ void InfoGestureTest::toolChangeClearsTheReadouts()
     QVERIFY(!info->measureShownForTest());
     QCOMPARE(info->sizeKeysForTest(), (QStringList{QStringLiteral("W"), QStringLiteral("H")}));
     f.canvas->mouseReleased(QPointF(40, 50));
+}
+
+// [igr_idle] A Move drag carried onto another document's canvas becomes a
+// QDrag that owns the mouse; a cancelled hand-off clears the readout without
+// the canvas ever seeing the release.
+void InfoGestureTest::moveHandOffClearsTheReadouts()
+{
+    const auto closeAll = qScopeGuard([this] {
+        while (window_->activeDocumentIndex() >= 0) {
+            window_->closeDocument(window_->activeDocumentIndex(), false);
+        }
+        QCoreApplication::processEvents();
+    });
+    showFrame();
+    QVERIFY(window_->newDocument(QStringLiteral("InfoHandOffA"), 120, 120, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    pictura::PictureView* a = window_->activeView();
+    QVERIFY(window_->newDocument(QStringLiteral("InfoHandOffB"), 120, 120, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    QAction* tileAction = window_->registry()->action(QStringLiteral("window.arrange.tile"));
+    QVERIFY(tileAction && tileAction->isEnabled());
+    tileAction->trigger();
+    QCoreApplication::processEvents();
+    window_->activateView(a);
+    QCoreApplication::processEvents();
+    pictura::ImageView* canvasA = window_->canvasAt(0);
+    pictura::ImageView* canvasB = window_->canvasAt(1);
+    QVERIFY(a && canvasA && canvasB);
+    QTRY_VERIFY(canvasA->isVisible() && canvasB->isVisible());
+    canvasA->setSmartGuidesEnabled(false);
+    QVERIFY(!filledLayer(*window_, *a, QRect(20, 20, 40, 30)).isEmpty());
+
+    auto* info = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(info);
+    info->setView(a);
+    window_->setActiveTool(pictura::ToolId::Move);
+    auto* controls = window_->findChild<QCheckBox*>(QStringLiteral("optionsMoveTransform"));
+    QVERIFY(controls);
+    controls->setChecked(false);
+    const auto restoreControls = qScopeGuard([controls] { controls->setChecked(true); });
+
+    canvasA->mousePressed(QPointF(30, 30), Qt::LeftButton, int(Qt::NoModifier));
+    canvasA->mouseMoved(QPointF(40, 35));
+    QVERIFY(info->measureShownForTest());
+
+    // Over B's canvas: the hand-off blocks in QDrag::exec until the cancel.
+    const QPointF overB =
+        canvasA->widgetToImage(canvasA->mapFromGlobal(canvasB->mapToGlobal(canvasB->rect().center())));
+    QTimer::singleShot(0, [] { QDrag::cancel(); });
+    canvasA->mouseMoved(overB);
+
+    QVERIFY(!info->measureShownForTest());
+    QCOMPARE(info->sizeKeysForTest(), (QStringList{QStringLiteral("W"), QStringLiteral("H")}));
 }
 
 PICTURA_QT_TEST_MAIN(InfoGestureTest)

@@ -19,7 +19,7 @@ blocks during the drag (`tst_info_gesture`).
 | `igr_locale` | Finnish numeric locale; Line press (10, 10), move to (40, 50). | D reads `50,0`. | `tst_info_gesture::lineReadoutUsesTheNumericLocale` |
 | `igr_transform` | Free Transform a layer; drag the right-middle handle to double the width. | W/H `200.0%` × `100.0%`; A, H, V `0.0°`; equals the options-bar W/H. | `tst_info_gesture::transformDragShowsScaleAngleAndSkew` |
 | `igr_transform_skew` | Free Transform; set a 10° horizontal skew; drag a handle. | Top-right H `10.0°`. | `tst_info_gesture::transformSkewShowsInTheReadout` |
-| `igr_idle` | Top-right Lab; select 40 × 30; Line drag and release; hover. | Top-right Lab; W/H 40 × 30; X/Y follows the pointer. | `tst_info_gesture::releaseRestoresTheIdleReadouts` |
+| `igr_idle` | Top-right Lab; select 40 × 30; Line drag and release; hover. | Top-right Lab; W/H 40 × 30; X/Y follows the pointer. | `tst_info_gesture::releaseRestoresTheIdleReadouts`, `tst_info_gesture::moveHandOffClearsTheReadouts` |
 | `igr_tool_change` | Start a Line drag, switch to the Brush tool. | Top-right is a colour readout; bottom-right is W/H. | `tst_info_gesture::toolChangeClearsTheReadouts` |
 | `info_ruler_measurement` | Ruler mode; set a ruler (2, 3) → (2, 13). | A `-90.0°`, L `10.0`; W/H 0 × 10. | `tst_info_panel::rulerModeSwapsTopRightBlock` |
 | `info_ruler_empty` | Ruler mode with no line. | A/L and W/H blank. | `tst_info_panel::rulerModeSwapsTopRightBlock` |
