@@ -87,7 +87,13 @@ fn alpha_of(buf: &PixelBuffer) -> Vec<u8> {
 fn source_preserves_merged_alpha() {
     let alpha = [255, 0, 255, 0];
     let so = embedded(payload_with_alpha([[10, 20, 30]; 4], alpha));
-    let out = render_smart_source(&so, full(2, 2), full(2, 2)).expect("source renders");
+    let out = render_smart_source(
+        &so,
+        &pictura_core::Document::default(),
+        full(2, 2),
+        full(2, 2),
+    )
+    .expect("source renders");
     assert_eq!(alpha_of(&out), alpha);
     let plane = 4;
     assert_eq!(&out.data[..plane], &[10, 10, 10, 10]);
@@ -99,7 +105,13 @@ fn source_preserves_merged_alpha() {
 fn source_preserves_grayscale_merged_alpha() {
     let alpha = [0, 255, 0, 255];
     let so = embedded(gray_payload_with_alpha([128; 4], alpha));
-    let out = render_smart_source(&so, full(2, 2), full(2, 2)).expect("source renders");
+    let out = render_smart_source(
+        &so,
+        &pictura_core::Document::default(),
+        full(2, 2),
+        full(2, 2),
+    )
+    .expect("source renders");
     assert_eq!(alpha_of(&out), alpha);
     let plane = 4;
     for c in 0..3 {
@@ -110,7 +122,13 @@ fn source_preserves_grayscale_merged_alpha() {
 #[test]
 fn source_without_extra_plane_is_opaque() {
     let so = embedded(payload_of([7, 8, 9]));
-    let out = render_smart_source(&so, full(2, 2), full(2, 2)).expect("source renders");
+    let out = render_smart_source(
+        &so,
+        &pictura_core::Document::default(),
+        full(2, 2),
+        full(2, 2),
+    )
+    .expect("source renders");
     assert_eq!(alpha_of(&out), vec![255; 4]);
 }
 
@@ -119,6 +137,12 @@ fn source_uses_first_extra_plane_as_alpha() {
     let first = [0, 255, 0, 255];
     let second = [255, 0, 255, 0];
     let so = embedded(payload_with_two_extras(first, second));
-    let out = render_smart_source(&so, full(2, 2), full(2, 2)).expect("source renders");
+    let out = render_smart_source(
+        &so,
+        &pictura_core::Document::default(),
+        full(2, 2),
+        full(2, 2),
+    )
+    .expect("source renders");
     assert_eq!(alpha_of(&out), first);
 }

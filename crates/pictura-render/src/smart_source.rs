@@ -8,7 +8,9 @@ use crate::composite::{blend_into_ctx, Canvas};
 use crate::composite_blend::{BlendCtx, BlendOverride};
 
 /// Render an embedded smart object's source over `region` (document
-/// coordinates, within `rect`), scaling with the renderer's integer ratio.
+/// coordinates, within `rect`), scaling with the renderer's integer ratio. The
+/// source shows as the host `doc` shows it: mapped through a CMYK document's
+/// profile (#1964).
 ///
 /// The returned straight-alpha RGBA buffer has `region`'s dimensions, so a
 /// caller that only needs the canvas-clipped part allocates only that much.
@@ -21,10 +23,11 @@ use crate::composite_blend::{BlendCtx, BlendOverride};
 /// layer.
 pub(crate) fn render_smart_source(
     so: &SmartObject,
+    doc: &Document,
     rect: PsdRect,
     region: PsdRect,
 ) -> Option<PixelBuffer> {
-    let src = crate::layer_source::embedded_source(so)?;
+    let src = crate::layer_source::embedded_source(so, doc)?;
     scale_smart_source(&src, rect, region)
 }
 

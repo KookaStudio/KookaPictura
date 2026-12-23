@@ -407,14 +407,25 @@ pub(crate) const MAX_EMBED_NESTING: u8 = 8;
 /// The decoded embedded source of `so` at its own resolution, or `None` when
 /// it is not an embedded object, has an empty payload, does not decode, or is
 /// nested deeper than [`MAX_EMBED_NESTING`].
-pub(crate) fn embedded_source(so: &SmartObject) -> Option<Arc<PixelBuffer>> {
+pub(crate) fn embedded_source(so: &SmartObject, doc: &Document) -> Option<Arc<PixelBuffer>> {
     if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
         return None;
     }
     so.payload().filter(|p| !p.is_empty())?;
-    cached_buffer(Kind::Embedded, key::embedded_key(so), || {
-        stack::stack_or_merged(so)
+    cached_buffer(Kind::Embedded, key::embedded_key(so, doc), || {
+        let src = stack::stack_or_merged(so)?;
+        Some(crate::document_ops::source_in_document_mode(doc, src))
     })
+}
+
+/// The embedded source as decoded, before any host-document mapping: what
+/// Place records CMYK encodings from. Not cached.
+pub(crate) fn decoded_embedded_source(so: &SmartObject) -> Option<PixelBuffer> {
+    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
+        return None;
+    }
+    so.payload().filter(|p| !p.is_empty())?;
+    stack::stack_or_merged(so)
 }
 
 /// Decode the payload and stamp every nested smart object with its depth.
@@ -497,7 +508,7 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     let so = layer.smart_object()?;
     let (rect, source_rect, hash) = filtered_source_key(layer, doc)?;
     let buffer = cached_buffer(Kind::Filtered, hash, || {
-        let base = crate::smart_source::render_smart_source(so, layer.rect, source_rect)?;
+        let base = crate::smart_source::render_smart_source(so, doc, layer.rect, source_rect)?;
         let filtered = crate::smart_filter::apply_smart_filter_chain_in_mode(
             &base,
             &so.smart_filters,
@@ -563,6 +574,7 @@ fn filtered_source_key(layer: &Layer, doc: &Document) -> Option<(PsdRect, PsdRec
     let source_rect = if needs_full_source { layer.rect } else { rect };
     let mut hasher = DefaultHasher::new();
     so.payload_digest().hash(&mut hasher);
+    key::host_key(doc).hash(&mut hasher);
     rect_key(layer.rect).hash(&mut hasher);
     doc.width.hash(&mut hasher);
     doc.height.hash(&mut hasher);
@@ -596,8 +608,11 @@ pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<
     })
 }
 
-pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuffer>> {
-    ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so)))
+pub(crate) fn embedded_source_if_ready(
+    so: &SmartObject,
+    doc: &Document,
+) -> Option<Arc<PixelBuffer>> {
+    ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so, doc)))
 }
 
 pub(crate) fn source_budget() -> usize {
@@ -652,14 +667,14 @@ pub(crate) fn composited_source(
             let so = layer.smart_object()?;
             let rect = layer.rect.clip_to(doc.width, doc.height)?;
             let mut hasher = DefaultHasher::new();
-            key::embedded_key(so).hash(&mut hasher);
+            key::embedded_key(so, doc).hash(&mut hasher);
             rect_key(layer.rect).hash(&mut hasher);
             rect_key(rect).hash(&mut hasher);
             doc.width.hash(&mut hasher);
             doc.height.hash(&mut hasher);
             let hash = hasher.finish();
             let buffer = cached_buffer(Kind::Composited, hash, || {
-                crate::smart_source::render_smart_source(so, layer.rect, rect)
+                crate::smart_source::render_smart_source(so, doc, layer.rect, rect)
             })?;
             Some(CachedBuffer {
                 rect,
@@ -684,7 +699,8 @@ pub(crate) fn composited_source(
                 if rect != filtered.rect {
                     let mut pixels = crop_buffer(&filtered.buffer, filtered.rect, rect)?;
                     if masked {
-                        let base = crate::smart_source::render_smart_source(so, layer.rect, rect)?;
+                        let base =
+                            crate::smart_source::render_smart_source(so, doc, layer.rect, rect)?;
                         pixels = crate::smart_filter::mix_filter_mask(
                             &base,
                             pixels,
@@ -714,7 +730,8 @@ pub(crate) fn composited_source(
             so.filter_mask_extend_with_white.hash(&mut hasher);
             let hash = hasher.finish();
             let buffer = cached_buffer(Kind::Composited, hash, || {
-                let base = crate::smart_source::render_smart_source(so, layer.rect, filtered.rect)?;
+                let base =
+                    crate::smart_source::render_smart_source(so, doc, layer.rect, filtered.rect)?;
                 Some(crate::smart_filter::mix_filter_mask(
                     &base,
                     (*filtered.buffer).clone(),

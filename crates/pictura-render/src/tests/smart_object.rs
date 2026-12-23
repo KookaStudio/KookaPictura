@@ -8,6 +8,10 @@ fn section_has_uuid(bytes: &[u8], uuid: &str) -> bool {
     !uuid.is_empty() && bytes.windows(uuid.len()).any(|w| w == uuid.as_bytes())
 }
 
+fn render_smart_source(so: &SmartObject, rect: PsdRect, region: PsdRect) -> Option<PixelBuffer> {
+    crate::render_smart_source(so, &Document::default(), rect, region)
+}
+
 fn solid_doc(w: u32, h: u32, rgb: [u8; 3]) -> Document {
     let n = (w * h) as usize;
     let mut d = Document::new(w, h, ColorMode::Rgb, BitDepth::Eight);

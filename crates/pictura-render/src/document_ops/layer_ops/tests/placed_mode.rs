@@ -3,7 +3,7 @@
 use super::*;
 use crate::{composite_rgba, convert_mode, save_view};
 
-const RED: [u8; 4] = [255, 0, 0, 255];
+pub(super) const RED: [u8; 4] = [255, 0, 0, 255];
 
 fn doc_in(mode: ColorMode) -> Document {
     let mut doc = Document::from_rgba("Layer 1", 2, 2, &[[90, 90, 90, 255]; 4].concat());
@@ -29,7 +29,7 @@ fn ids(layer: &Layer) -> Vec<i16> {
 }
 
 /// The first pixel's RGB in the planar composite.
-fn shown_rgb(doc: &Document) -> [u8; 3] {
+pub(super) fn shown_rgb(doc: &Document) -> [u8; 3] {
     let shown = composite_rgba(doc);
     let n = shown.width as usize * shown.height as usize;
     [shown.data[0], shown.data[n], shown.data[2 * n]]
@@ -148,7 +148,7 @@ fn placed_colour_in_lab_encodes_on_save() {
 }
 
 /// The conversion options the Place mapping uses: no dither.
-fn no_dither() -> pictura_codec::ConversionOptions {
+pub(super) fn no_dither() -> pictura_codec::ConversionOptions {
     pictura_codec::ConversionOptions {
         dither: false,
         ..Default::default()
@@ -156,7 +156,7 @@ fn no_dither() -> pictura_codec::ConversionOptions {
 }
 
 /// File > Place into a document converted to CMYK with the coated profile (#1958).
-fn cmyk_place(rgba: &[u8]) -> Document {
+pub(super) fn cmyk_place(rgba: &[u8]) -> Document {
     let profile = pictura_codec::Profile::coated_cmyk();
     let mut doc = Document::from_rgba("Layer 1", 2, 2, &[[255, 255, 255, 255]; 4].concat());
     crate::convert_mode_with_profiles(
@@ -167,16 +167,16 @@ fn cmyk_place(rgba: &[u8]) -> Document {
         Default::default(),
     )
     .expect("converts");
-    let mapped = crate::placed_rgba_in_document_mode(&mut doc, rgba.to_vec());
+    crate::record_placed_cmyk(&mut doc, rgba);
     let payload =
-        raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, &mapped).expect("payload");
+        raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, rgba).expect("payload");
     let path = crate::place_embedded_raster(&mut doc, "red", 2, 2, payload).expect("places");
     crate::fit_smart_object_to_canvas(&mut doc, &path);
     doc
 }
 
 /// Pure red's colour through the coated profile, as the mode conversion maps it.
-fn coated_red() -> [u8; 3] {
+pub(super) fn coated_red() -> [u8; 3] {
     let mut doc = Document::from_rgba("red", 1, 1, &RED);
     crate::convert_mode_with_profiles(
         &mut doc,
@@ -189,6 +189,7 @@ fn coated_red() -> [u8; 3] {
     shown_rgb(&doc)
 }
 
+// [pcg_cmyk_mapped]
 #[test]
 fn placed_red_in_cmyk_shows_the_profile_colour() {
     let doc = cmyk_place(&RED.repeat(4));
@@ -198,10 +199,21 @@ fn placed_red_in_cmyk_shows_the_profile_colour() {
     let shown = composite_rgba(&doc);
     let n = shown.width as usize * shown.height as usize;
     assert_eq!(&shown.data[3 * n..4 * n], &[255; 4], "alpha unchanged");
+    let payload = crate::smart_object_source_bytes(&doc, "1").expect("payload");
+    let embedded = pictura_codec::read_psd(&payload).expect("reads");
+    assert_eq!(
+        [
+            embedded.composite.data[0],
+            embedded.composite.data[4],
+            embedded.composite.data[8]
+        ],
+        [255, 0, 0],
+        "the embedded pixels keep the placed colour (#1964)"
+    );
 }
 
 /// Save `doc` as PSD the way the app does and read it back without dither.
-fn save_and_reopen(doc: &Document) -> Document {
+pub(super) fn save_and_reopen(doc: &Document) -> Document {
     let mut doc = doc.clone();
     doc.composite
         .replace(composite_rgba(&doc))
@@ -217,7 +229,7 @@ fn save_and_reopen(doc: &Document) -> Document {
 }
 
 /// The first pixel of the composite the file stored.
-fn stored_rgb(doc: &Document) -> [u8; 3] {
+pub(super) fn stored_rgb(doc: &Document) -> [u8; 3] {
     let n = (doc.width * doc.height) as usize;
     [
         doc.composite.data[0],
@@ -254,15 +266,20 @@ fn placed_cmyk_colour_survives_a_second_save() {
     assert_eq!(shown_rgb(&twice), before);
 }
 
+// [pcg_other_modes]
 #[test]
-fn placed_rgba_outside_cmyk_is_unchanged() {
+fn placed_red_outside_cmyk_is_unchanged() {
     for mode in [ColorMode::Rgb, ColorMode::Lab] {
         let mut doc = doc_in(mode);
-        assert_eq!(
-            crate::placed_rgba_in_document_mode(&mut doc, RED.repeat(4)),
-            RED.repeat(4),
-            "{mode:?}"
+        crate::record_placed_cmyk(&mut doc, &RED.repeat(4));
+        assert!(
+            doc.source.cmyk_encodings().is_empty(),
+            "{mode:?} records nothing"
         );
+        let payload = raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, &RED.repeat(4))
+            .expect("payload");
+        crate::place_embedded_raster(&mut doc, "red", 2, 2, payload).expect("places");
+        assert_eq!(shown_rgb(&doc), [255, 0, 0], "{mode:?}");
     }
 }
 

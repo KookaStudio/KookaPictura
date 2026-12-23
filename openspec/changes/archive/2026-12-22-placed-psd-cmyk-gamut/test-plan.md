@@ -1,0 +1,15 @@
+# Test Plan
+
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| `pcg_cmyk_mapped` | Convert a white document to CMYK with the coated profile; place an opaque pure-red raster as an embedded smart object. | The composite equals red's profile decode, not `(255, 0, 0)`; alpha 255; the embedded payload still holds `(255, 0, 0)`. | `pictura-render::placed_red_in_cmyk_shows_the_profile_colour`, `pictura_app::place_file_maps_a_raster_through_the_cmyk_profile` |
+| `pcg_psd_mapped` | Convert a white document to CMYK with the coated profile; place a 2×2 pure-red RGB PSD through the native branch. | The composite equals the raster placement's colour; the payload equals the file's bytes. | `pictura-render::placed_psd_in_cmyk_shows_the_profile_colour`, `pictura_app::place_file_maps_a_psd_through_the_cmyk_profile` |
+| `pcg_other_modes` | Place an opaque pure-red raster into an RGB and a Lab document. | The composite shows `(255, 0, 0)`. | `pictura-render::placed_red_outside_cmyk_is_unchanged` |
+| `pcg_cmyk_reopen` | Place opaque pure red into the CMYK document, save as PSD, reopen. | A fresh composite and the stored composite both equal the pre-save colour. | `pictura-render::placed_cmyk_colour_survives_reopen` |
+| `pcg_psd_reopen` | Place the pure-red PSD into the CMYK document, save as PSD, reopen. | A fresh composite and the stored composite both equal the pre-save colour. | `pictura-render::placed_cmyk_psd_survives_reopen` |
+| `pcg_cmyk_resave` | Save the reopened document as PSD and reopen it again. | The stored composite still equals the colour shown before the first save. | `pictura-render::placed_cmyk_colour_survives_a_second_save` |
+| `pcg_cmyk_untouched` | Read the CMYK fixture, change one working composite pixel, emit the composite plates. | Every other pixel is its retained CMYK; the changed one is re-encoded. | `pictura-codec::untouched_composite_pixels_keep_their_plates` |
+| `pcg_cmyk_stale` | Record an encoding that does not decode to its colour, then emit the composite plates. | The colour is re-encoded; a valid recorded encoding is written as recorded. | `pictura-codec::only_encodings_that_decode_to_their_colour_are_emitted` |
+| `pcg_convert_maps_source` | Place a pure-red PSD into a white RGB document, then convert it to CMYK with the coated profile. | The composite shows the coated profile's pure red. | `pictura-render::cmyk_conversion_maps_an_existing_smart_source` |
+| `pcg_profile_change` | Render the CMYK document with a placed red PSD, then remove its CMYK profile and render again. | The second composite shows red through the naive GCR rule, not the cached coated colour. | `pictura-render::a_cmyk_profile_change_rerenders_the_source` |
+| GUI walkthrough | New 200×150 RGB, Image > Mode > CMYK Color, Place a pure-red PSD, commit; sample the colour; save, close, reopen; sample again. | Both samples read the same gamut-mapped red as a placed PNG (about 228, 30, 22). | manual: needs the real window under Xvfb and a screen grab |

@@ -220,7 +220,7 @@ fn plan_node<'a>(
             let filtered = crate::layer_source::filtered_source(layer, doc);
             let source = layer
                 .smart_object()
-                .and_then(crate::layer_source::embedded_source);
+                .and_then(|so| crate::layer_source::embedded_source(so, doc));
             let type_raster = crate::layer_source::text_raster(layer);
             Body::SmartFiltered {
                 filtered,
@@ -232,7 +232,7 @@ fn plan_node<'a>(
         ContentRoute::SmartSource => Body::SmartSource {
             source: layer
                 .smart_object()
-                .and_then(crate::layer_source::embedded_source),
+                .and_then(|so| crate::layer_source::embedded_source(so, doc)),
             type_raster: crate::layer_source::text_raster(layer),
             has_proxy: crate::channel_plane(layer, 0).is_some(),
         },

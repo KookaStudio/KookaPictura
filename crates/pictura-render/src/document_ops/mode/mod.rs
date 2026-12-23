@@ -32,7 +32,7 @@ pub use indexed::{
 use std::borrow::Cow;
 
 use pictura_codec::{ConversionOptions, Profile};
-use pictura_core::{BitDepth, ColorMode, Document};
+use pictura_core::{BitDepth, ColorMode, Document, PixelBuffer};
 use pictura_ops::OpsError;
 
 /// The mode the document is in for the user: the recorded source mode when one
@@ -212,15 +212,26 @@ pub fn convert_mode_with_profiles(
     Ok(())
 }
 
-/// Packed RGBA8888 `rgba` as File > Place embeds it in `doc` (#1958): in a CMYK
-/// source document each colour is encoded and decoded through the document's
-/// CMYK profile (or the naive GCR rule without one), as [`convert_mode`] shows
-/// existing layers, so the placement shows the colour its plates save as.
-/// Alpha and every other mode are unchanged. The CMYK numbers of each mapped
-/// colour are recorded in `doc.source` so a save writes them back (#1962).
-pub fn placed_rgba_in_document_mode(doc: &mut Document, mut rgba: Vec<u8>) -> Vec<u8> {
+/// Planar working `rgb` (three planes of `rgb.len() / 3`) as a CMYK source
+/// document shows it: the CMYK numbers each colour encodes to through `doc`'s
+/// CMYK profile (or the naive GCR rule without one), and the RGB those decode
+/// to, the rule [`convert_mode`] applies to existing layers.
+fn cmyk_round_trip(doc: &Document, rgb: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let profile = pictura_codec::document_cmyk_profile(doc);
+    let options = ConversionOptions {
+        dither: false,
+        ..Default::default()
+    };
+    planes::encode_source_mode(ColorMode::Cmyk, rgb, profile.as_ref(), options)
+}
+
+/// Record, for File > Place or Replace Contents in a CMYK source document, the
+/// CMYK numbers each colour of the packed RGBA8888 `rgba` maps to (#1962), so a
+/// save writes back the plates the render shows (#1964). The pixels are not
+/// changed: the renderer maps every embedded source. No-op in any other mode.
+pub fn record_placed_cmyk(doc: &mut Document, rgba: &[u8]) {
     if doc.source.mode() != Some(ColorMode::Cmyk) {
-        return rgba;
+        return;
     }
     let pixels = rgba.as_chunks::<4>().0;
     let n = pixels.len();
@@ -230,13 +241,13 @@ pub fn placed_rgba_in_document_mode(doc: &mut Document, mut rgba: Vec<u8>) -> Ve
         rgb[n + i] = px[1];
         rgb[2 * n + i] = px[2];
     }
-    let profile = pictura_codec::document_cmyk_profile(doc);
-    let options = ConversionOptions {
-        dither: false,
-        ..Default::default()
-    };
-    let (encoded, shown) =
-        planes::encode_source_mode(ColorMode::Cmyk, &rgb, profile.as_ref(), options);
+    record_round_trip(doc, &rgb);
+}
+
+/// [`record_placed_cmyk`] for planar working `rgb`.
+fn record_round_trip(doc: &mut Document, rgb: &[u8]) {
+    let n = rgb.len() / 3;
+    let (encoded, shown) = cmyk_round_trip(doc, rgb);
     doc.source.record_cmyk_encodings((0..n).map(|i| {
         (
             [shown[i], shown[n + i], shown[2 * n + i]],
@@ -248,12 +259,58 @@ pub fn placed_rgba_in_document_mode(doc: &mut Document, mut rgba: Vec<u8>) -> Ve
             ],
         )
     }));
-    for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        px[0] = shown[i];
-        px[1] = shown[n + i];
-        px[2] = shown[2 * n + i];
+}
+
+/// Record [`record_placed_cmyk`]'s encodings for a decoded embedded source:
+/// planar 8-bit, gray (1-2 channels) or RGB (3+ channels).
+pub(crate) fn record_source_cmyk(doc: &mut Document, src: &PixelBuffer) {
+    if doc.source.mode() != Some(ColorMode::Cmyk) {
+        return;
     }
-    rgba
+    if let Some(rgb) = source_rgb(src) {
+        record_round_trip(doc, &rgb);
+    }
+}
+
+/// The three working RGB planes of a planar 8-bit source, a gray source
+/// replicated; `None` when the buffer is short or has no channel.
+fn source_rgb(src: &PixelBuffer) -> Option<Vec<u8>> {
+    let n = src.pixel_count();
+    let ch = src.channels as usize;
+    if ch == 0 || src.data.len() < n * ch {
+        return None;
+    }
+    let mut rgb = vec![0u8; 3 * n];
+    for c in 0..3 {
+        let from = if ch < 3 { 0 } else { c };
+        src.data.read_into(from * n, &mut rgb[c * n..(c + 1) * n]);
+    }
+    Some(rgb)
+}
+
+/// A decoded embedded smart-object source as `doc` shows it (#1964): in a CMYK
+/// source document each colour is encoded and decoded through the document's
+/// CMYK profile, as existing layers are, and the result is planar RGBA with the
+/// source's alpha (opaque without one). Any other mode returns `src` unchanged.
+pub(crate) fn source_in_document_mode(doc: &Document, src: PixelBuffer) -> PixelBuffer {
+    if doc.source.mode() != Some(ColorMode::Cmyk) {
+        return src;
+    }
+    let Some(rgb) = source_rgb(&src) else {
+        return src;
+    };
+    let n = src.pixel_count();
+    let ch = src.channels as usize;
+    let (_, shown) = cmyk_round_trip(doc, &rgb);
+    let mut out = PixelBuffer::new(src.width, src.height, 4);
+    out.data[..3 * n].copy_from_slice(&shown);
+    let alpha = &mut out.data[3 * n..4 * n];
+    match ch {
+        2 => src.data.read_into(n, alpha),
+        1 | 3 => alpha.fill(255),
+        _ => src.data.read_into(3 * n, alpha),
+    }
+    out
 }
 
 /// Convert `doc` between 8, 16, and 32 bits per channel.

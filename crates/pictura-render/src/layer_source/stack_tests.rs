@@ -63,19 +63,35 @@ fn stack_mode_change_invalidates_the_cached_source() {
         Some(pictura_core::StackMode::Median),
         rect(0, 0, 4, 4),
     );
-    let first = embedded_source(layer.smart_object().expect("object")).expect("first");
-    let second = embedded_source(layer.smart_object().expect("object")).expect("second");
+    let first = embedded_source(
+        layer.smart_object().expect("object"),
+        &pictura_core::Document::default(),
+    )
+    .expect("first");
+    let second = embedded_source(
+        layer.smart_object().expect("object"),
+        &pictura_core::Document::default(),
+    )
+    .expect("second");
     assert!(Arc::ptr_eq(&first, &second));
 
     pictura_codec::edit_layer(layer.as_mut(), |parts| {
         parts.smart_object.as_mut().expect("object").stack_mode =
             Some(pictura_core::StackMode::Maximum)
     });
-    let third = embedded_source(layer.smart_object().expect("object")).expect("third");
+    let third = embedded_source(
+        layer.smart_object().expect("object"),
+        &pictura_core::Document::default(),
+    )
+    .expect("third");
     assert!(!Arc::ptr_eq(&first, &third));
 
     purge_source_cache();
-    let fresh = embedded_source(layer.smart_object().expect("object")).expect("fresh");
+    let fresh = embedded_source(
+        layer.smart_object().expect("object"),
+        &pictura_core::Document::default(),
+    )
+    .expect("fresh");
     assert_eq!(third.data.as_slice(), fresh.data.as_slice());
 }
 
@@ -202,7 +218,13 @@ fn stack_reduction_matches_the_whole_source() {
         frame_rect,
     );
     let so = layer.smart_object().expect("object");
-    let stacked = crate::render_smart_source(so, frame_rect, frame_rect).expect("stacked");
+    let stacked = crate::render_smart_source(
+        so,
+        &pictura_core::Document::default(),
+        frame_rect,
+        frame_rect,
+    )
+    .expect("stacked");
 
     let decoded = pictura_codec::read_psd(&payload).expect("decoded");
     let frames: Vec<PixelBuffer> = decoded

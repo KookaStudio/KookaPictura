@@ -337,7 +337,7 @@ fn params_ok(t: &LayerTransform) -> bool {
 /// Whether `layer` carries a materializable channel-less embedded smart object.
 fn materialized_channels(doc: &Document, layer: &Layer) -> Option<Vec<Channel>> {
     let so = layer.smart_object()?;
-    let buf = crate::render_smart_source(so, layer.rect, layer.rect)?;
+    let buf = crate::render_smart_source(so, doc, layer.rect, layer.rect)?;
     if buf.width != layer.rect.width() as u32 || buf.height != layer.rect.height() as u32 {
         return None;
     }
