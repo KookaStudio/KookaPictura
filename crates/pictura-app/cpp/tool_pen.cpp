@@ -8,6 +8,7 @@
 
 #include "image_view.h"
 #include "paint_options.h"
+#include "path_boolean.h"
 #include "path_mirror.h"
 #include "path_overlay.h"
 #include "rust_bytes.h"
@@ -96,14 +97,24 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
     return overlay;
 }
 
+QPainterPath selectedShapePathCurve(const PictureView& view, bool excludeFocused)
+{
+    if (paths_active(view) != -2) {
+        return {};
+    }
+    return pathFromOutlineCoords(path_selected_shape_outlines(view, excludeFocused));
+}
+
 namespace {
 
 class PenToolHandler : public ToolHandler {
 public:
-    PenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen, std::shared_ptr<PaintOptions> paint)
+    PenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen, std::shared_ptr<PaintOptions> paint,
+                   std::shared_ptr<ShapeGroup> shape)
         : id_(id)
         , pen_(std::move(pen))
         , paint_(std::move(paint))
+        , shape_(std::move(shape))
     {
         addOptions(pen_.get());
     }
@@ -171,6 +182,9 @@ public:
     {
         if (magneticActive_ && magneticView_ != ctx.view()) cancelMagnetic(ctx);
         refreshOverlay(ctx);
+        if (isPenDrawingTool()) {
+            emit static_cast<ToolController&>(ctx).pathTransformContextChanged();
+        }
     }
     void onOptionsChanged(ToolServices& ctx) override
     {
@@ -358,9 +372,19 @@ public:
             const bool close = trail.size() > 2
                 && QLineF(trail.first(), imagePos).length() * zoom(ctx) <= 8.0;
             const ::rust::Slice<const double> points(flat.data(), flat.size());
-            if (isPenDrawingTool() && pen_->get().mode == 1) {
+            const int mode = pen_->get().mode;
+            const int row = paths_active(*v);
+            if (mode == 1) {
                 path_add_freeform_and_save(*v, points, pen_->get().curveFit, close,
                                            paths_next_name(*v));
+            } else if (mode == 0 && (row == -2 || row == -1)) {
+                path_gesture_begin(*v);
+                if (path_stage_freeform(*v, points, pen_->get().curveFit, close)
+                    && publishShape(ctx, *v)) {
+                    path_gesture_end(*v);
+                } else {
+                    path_gesture_abort(*v);
+                }
             } else if (path_add_freeform(*v, points, pen_->get().curveFit, close)) {
                 landDrawnPath(ctx, *v);
             }
@@ -552,11 +576,7 @@ private:
             paths_next_name(*v));
         bool landed = added;
         if (added && workTarget && mode == 0) {
-            const PenOptions options = pen_->get();
-            const QString created = shape_add_work_path_layer(
-                *v, ctx.foreground().rgba(), "Freeform Pen", byteSlice(options.stylePreset));
-            landed = !created.isEmpty();
-            if (landed) ctx.notifyLayerCreated(created);
+            landed = publishShape(ctx, *v);
         } else if (added && workTarget && mode == 2) {
             landed = paths_stroke_magnetic(*v, ctx.foreground().rgba(), paint_ ? paint_->size() : 5,
                 paint_ ? paint_->hardness() : 100, paint_ ? paint_->opacity() : 100,
@@ -708,13 +728,7 @@ private:
         }
         const int mode = pen_->get().mode;
         if (mode == 0) {
-            const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
-            const PenOptions options = pen_->get();
-            const QString created = shape_add_work_path_layer(
-                v, ctx.foreground().rgba(), label, byteSlice(options.stylePreset));
-            if (!created.isEmpty()) {
-                ctx.notifyLayerCreated(created);
-            }
+            publishShape(ctx, v);
         } else if (mode == 2) {
             const int size = paint_ ? paint_->size() : 5;
             const int hardness = paint_ ? paint_->hardness() : 100;
@@ -723,6 +737,63 @@ private:
             const int spacing = paint_ ? paint_->spacing() : 25;
             paths_stroke(v, ctx.foreground().rgba(), size, hardness, opacity, flow, spacing);
         }
+    }
+
+    bool publishShape(ToolServices& ctx, PictureView& view)
+    {
+        ShapeOptions appearance = shape_->get();
+        if (path_editable_shape_layer(view)) {
+            appearance = readShapeLayerOptions(view, appearance);
+        }
+        ShapeSpec spec{};
+        setShapeSpecAppearance(spec, appearance);
+        const int operation = appearance.pathOperation;
+        if (operation != 0) {
+            if (shape_is_shape(view, view.active_layer_path())) {
+                const auto existing = shape_active_outline(view);
+                const auto drawnCoords = path_target_outline(view);
+                if (drawnCoords.empty()) {
+                    return false;
+                }
+                const QPainterPath before = pathFromOutlineCoords(existing);
+                const QPainterPath drawn = pathFromOutlineCoords(drawnCoords);
+                QPainterPath result;
+                switch (operation) {
+                case 1:
+                    result = before.united(drawn);
+                    break;
+                case 2:
+                    result = before.subtracted(drawn);
+                    break;
+                case 3:
+                    result = before.intersected(drawn);
+                    break;
+                case 4:
+                    result = before.subtracted(drawn).united(drawn.subtracted(before));
+                    break;
+                default:
+                    result = before;
+                    break;
+                }
+                const auto coords = result.isEmpty()
+                    ? ::rust::Vec<double>() : encodeOutlinePath(result);
+                return shape_replace_active_outline_and_clear_work_path(
+                    view, {coords.data(), coords.size()});
+            }
+            if (operation != 1) {
+                return false;
+            }
+        }
+        const QColor fill = appearance.fillColor.isValid() ? appearance.fillColor : ctx.foreground();
+        const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
+        const auto style = pen_->get().stylePreset;
+        const QString created =
+            shape_add_work_path_layer(view, spec, fill.rgba(), label, byteSlice(style));
+        if (created.isEmpty()) {
+            return false;
+        }
+        ctx.notifyLayerCreated(created);
+        return true;
     }
 
     void reset()
@@ -822,14 +893,16 @@ private:
     QList<QPointF> trail_;
     std::shared_ptr<PenGroup> pen_;
     std::shared_ptr<PaintOptions> paint_;
+    std::shared_ptr<ShapeGroup> shape_;
 };
 
 } // namespace
 
 std::unique_ptr<ToolHandler> makePenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen,
-                                                std::shared_ptr<PaintOptions> paint)
+                                                std::shared_ptr<PaintOptions> paint,
+                                                std::shared_ptr<ShapeGroup> shape)
 {
-    return std::make_unique<PenToolHandler>(id, std::move(pen), std::move(paint));
+    return std::make_unique<PenToolHandler>(id, std::move(pen), std::move(paint), std::move(shape));
 }
 
 } // namespace pictura

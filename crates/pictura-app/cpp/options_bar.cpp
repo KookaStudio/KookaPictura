@@ -306,6 +306,7 @@ QWidget* OptionsBar::buildPageBody(ToolId id)
     case ToolId::Pen:
     case ToolId::FreeformPen:
     case ToolId::PathSelection:
+    case ToolId::DirectSelection:
         return buildPenPage(id);
     case ToolId::RotateView:
         return buildRotateViewPage(id);
@@ -1167,5 +1168,4 @@ QWidget* OptionsBar::currentPageForTest() const
 }
 
 } // namespace pictura
-
 #include "moc_options_bar.cpp"

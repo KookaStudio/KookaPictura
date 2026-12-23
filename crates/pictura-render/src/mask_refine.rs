@@ -72,7 +72,7 @@ pub(crate) fn raster(mask: &LayerMask, clip: PsdRect, x: i32, y: i32) -> u8 {
 }
 
 /// The refined vector-mask coverage at a document pixel inside `clip`: `255`
-/// for an absent, disabled, or fill-less mask.
+/// for an absent, disabled, or unmarked empty mask.
 pub(crate) fn vector(mask: Option<&VectorMask>, clip: PsdRect, x: i32, y: i32) -> u8 {
     let Some(mask) = mask.filter(|m| m.has_fill()) else {
         return 255;

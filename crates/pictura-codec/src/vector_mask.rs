@@ -135,6 +135,14 @@ pub fn encode_vector_mask(subpaths: &[Subpath], width: u32, height: u32) -> Vec<
     encode_vector_mask_with_rule(subpaths, width, height, VectorFillRule::EvenOdd)
 }
 
+/// Author an empty mask with the PSD initial-fill record set to unfilled.
+pub fn encode_empty_vector_mask() -> Vec<u8> {
+    let mut out = encode_vector_mask(&[], 0, 0);
+    out.extend_from_slice(&8u16.to_be_bytes());
+    out.extend_from_slice(&[0; 24]);
+    out
+}
+
 /// Author a version-3 mask while retaining Bézier knots and the chosen fill rule.
 pub fn encode_vector_mask_with_rule(
     subpaths: &[Subpath],
@@ -245,6 +253,7 @@ fn decode(data: &[u8], width: u32, height: u32) -> Option<VectorMask> {
         disabled: flags & 0x04 != 0,
         ..Default::default()
     };
+    let mut starts_unfilled = false;
     while r.remaining() >= RECORD {
         let selector = r.u16().ok()?;
         match selector {
@@ -270,12 +279,13 @@ fn decode(data: &[u8], width: u32, height: u32) -> Option<VectorMask> {
             1 | 2 | 4 | 5 => return None,
             6 | 7 => r.skip(24).ok()?,
             8 => {
-                r.u16().ok()?;
+                starts_unfilled = r.u16().ok()? == 0;
                 r.skip(22).ok()?;
             }
             _ => return None,
         }
     }
+    mask.explicit_empty = starts_unfilled && mask.subpaths.is_empty();
     Some(mask)
 }
 

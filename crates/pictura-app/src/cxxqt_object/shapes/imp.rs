@@ -1,5 +1,9 @@
 use super::*;
 
+mod helpers;
+pub(super) use helpers::shape_replace_active_outline_and_clear_work_path;
+use helpers::{apply_shape_appearance, prepare_shape_patterns};
+
 use super::super::helpers::{paint_timing, rgba_from_argb};
 use super::super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
 use super::super::paint_tools::fills::{apply, refresh_edit};
@@ -412,22 +416,7 @@ pub(super) fn shape_add_layer(
         match rust.session.doc.as_mut() {
             Some(doc) => {
                 let before = doc.layer_section_extra.clone();
-                let fill_pattern = (fill_kind(spec) == 3)
-                    .then(|| text(&spec.fill_pattern))
-                    .flatten();
-                let stroke_pattern = (spec.stroke && spec.stroke_kind == 3)
-                    .then(|| text(&spec.stroke_pattern))
-                    .flatten();
-                if (fill_kind(spec) == 3 && fill_pattern.is_none())
-                    || (spec.stroke && spec.stroke_kind == 3 && stroke_pattern.is_none())
-                    || fill_pattern
-                        .as_deref()
-                        .is_some_and(|p| !ensure_shape_pattern(doc, p))
-                    || stroke_pattern
-                        .as_deref()
-                        .is_some_and(|p| !ensure_shape_pattern(doc, p))
-                {
-                    doc.layer_section_extra = before;
+                if !prepare_shape_patterns(doc, spec, false) {
                     return QString::default();
                 }
                 let created = pictura_render::add_shape_layer(
@@ -453,13 +442,7 @@ pub(super) fn shape_add_layer(
             if subpaths.len() > 1 {
                 pictura_render::set_layer_shape_paths(layer, &subpaths, width, height);
             }
-            let fill = fill_from_spec(spec, foreground);
-            pictura_render::set_shape_fill_content(layer, fill.as_ref());
-            let mut stroke_width = 0;
-            if let Some(stroke) = stroke_from_spec(spec) {
-                stroke_width = stroke.width as i32;
-                pictura_render::set_shape_stroke(layer, Some(&stroke));
-            }
+            let stroke_width = apply_shape_appearance(layer, spec, foreground);
             reach = pictura_render::shape_bounds(layer, width, height)
                 .map(|bounds| shape_reach(bounds, stroke_width));
         }
@@ -490,12 +473,16 @@ pub(super) fn shape_add_layer(
 
 pub(super) fn shape_add_work_path_layer(
     mut view: Pin<&mut PictureView>,
+    spec: &ShapeSpec,
     foreground: u32,
     label: &str,
     style: &[u8],
 ) -> QString {
-    let subpaths = {
+    let mut subpaths = {
         let rust = view.rust();
+        if rust.session.read_only() {
+            return QString::default();
+        }
         let Some(doc) = rust.session.doc.as_ref() else {
             return QString::default();
         };
@@ -503,6 +490,11 @@ pub(super) fn shape_add_work_path_layer(
     };
     if subpaths.iter().all(|subpath| subpath.points.len() < 2) {
         return QString::default();
+    }
+    if spec.align_edges {
+        for subpath in &mut subpaths {
+            super::super::paths::snap_subpath_edges(subpath);
+        }
     }
     paint_timing::start("Pen shape");
     let t = std::time::Instant::now();
@@ -517,14 +509,23 @@ pub(super) fn shape_add_work_path_layer(
         let Some(doc) = rust.session.doc.as_mut() else {
             return QString::default();
         };
-        pictura_render::add_shape_layer(
+        let before = doc.layer_section_extra.clone();
+        if !prepare_shape_patterns(doc, spec, true) {
+            paint_timing::report();
+            return QString::default();
+        }
+        let created = pictura_render::add_shape_layer(
             doc,
             &above,
             [c.r, c.g, c.b, 255],
             "Shape",
             &subpaths[0],
             None,
-        )
+        );
+        if created.is_empty() {
+            doc.layer_section_extra = before;
+        }
+        created
     };
     if created.is_empty() {
         paint_timing::report();
@@ -537,8 +538,9 @@ pub(super) fn shape_add_work_path_layer(
             if subpaths.len() > 1 {
                 pictura_render::set_layer_shape_paths(layer, &subpaths, width, height);
             }
+            let stroke_width = apply_shape_appearance(layer, spec, foreground);
             reach = pictura_render::shape_bounds(layer, width, height)
-                .map(|bounds| shape_reach(bounds, 0));
+                .map(|bounds| shape_reach(bounds, stroke_width));
         }
         if !style.is_empty() && apply_style_preset_to_layer(doc, &created, style, false) {
             reach = None;
@@ -980,19 +982,7 @@ pub(super) fn shape_active_outline(view: &PictureView) -> Vec<f64> {
 }
 
 pub(super) fn shape_replace_active_outline(view: Pin<&mut PictureView>, coords: &[f64]) -> bool {
-    let Some(paths) = super::super::shape_coords::decode(coords) else {
-        return false;
-    };
-    edit_active(view, "Path Operation", |layer, width, height| {
-        if pictura_render::layer_shape_paths(layer, width, height).as_deref()
-            == Some(paths.as_slice())
-        {
-            return false;
-        }
-        pictura_render::set_layer_shape_paths(layer, &paths, width, height);
-        pictura_render::set_layer_live_shape(layer, None);
-        true
-    })
+    helpers::replace_shape_boolean_outline(view, coords, false)
 }
 
 pub(super) fn shape_set_active_fill(view: Pin<&mut PictureView>, on: bool, argb: u32) -> bool {
@@ -1174,5 +1164,4 @@ pub(super) fn shape_rasterize(mut view: Pin<&mut PictureView>, path: &QString) -
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

@@ -405,6 +405,7 @@ pub(super) fn replace_vector(
         return false;
     };
     layer.vector_mask = Some(VectorMask {
+        explicit_empty: old.explicit_empty && subpaths.is_empty(),
         subpaths,
         invert: old.invert,
         disabled: old.disabled,

@@ -38,6 +38,8 @@ pub struct VectorMask {
     pub subpaths: Vec<VectorSubpath>,
     pub invert: bool,
     pub disabled: bool,
+    /// An empty mask authored with the PSD initial-fill record set to unfilled.
+    pub explicit_empty: bool,
     /// PSD vector-mask density, 0-255; 255 is the path as drawn.
     pub density: u8,
     /// [`f64::to_bits`] of the feather radius in pixels, as on
@@ -53,6 +55,7 @@ impl Default for VectorMask {
             subpaths: Vec::new(),
             invert: false,
             disabled: false,
+            explicit_empty: false,
             density: 255,
             feather_bits: 0,
             rows: CoverageRows::default(),
@@ -477,14 +480,15 @@ impl VectorMask {
         scan(crossings.into_iter(), cx, rows.non_zero)
     }
 
-    /// Whether the mask has a live closed subpath to sample. An absent,
-    /// disabled, empty, or all-open mask is constant coverage (`255`).
+    /// Whether to sample the mask. An explicit unfilled mask with no subpaths
+    /// samples zero. Disabled and unmarked empty masks remain permissive.
     pub fn has_fill(&self) -> bool {
         !self.disabled
-            && self
-                .subpaths
-                .iter()
-                .any(|s| s.closed && s.points.len() >= 3)
+            && (self.explicit_empty
+                || self
+                    .subpaths
+                    .iter()
+                    .any(|s| s.closed && s.points.len() >= 3))
     }
 }
 

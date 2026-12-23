@@ -120,9 +120,10 @@ pub mod ffi {
         /// Path mode: add the outline to the Work Path as a new closed component. False (no state) without a document or for an empty outline.
         fn shape_add_path(view: Pin<&mut PictureView>, spec: &ShapeSpec) -> bool;
 
-        /// Pen Shape mode: a new shape layer above the active layer from the Work Path's components, filled with `foreground` (`0xAARRGGBB`), styled with the native preset bytes `style` when not empty, and a fresh Work Path; records `label` (e.g. "Pen Tool"). Returns its path; empty (no state) without a Work Path.
+        /// Pen Shape mode: a new shape layer above the active layer from the Work Path's components, with the given appearance and optional native style preset, and a fresh Work Path. Records `label` and returns the new path, or empty when publication is refused.
         fn shape_add_work_path_layer(
             view: Pin<&mut PictureView>,
+            spec: &ShapeSpec,
             foreground: u32,
             label: &str,
             style: &[u8],
@@ -174,8 +175,14 @@ pub mod ffi {
         /// The active shape layer's outline in the flat anchor/handle form; empty without a shape layer.
         fn shape_active_outline(view: &PictureView) -> Vec<f64>;
 
-        /// Replace the active shape layer's outline from the flat form; one "Path Operation" state. False (no state) when there is no shape layer or nothing changed.
+        /// Replace the active shape's outline; empty input writes an explicit-empty mask on an eligible shape. One "Path Operation" state on change.
         fn shape_replace_active_outline(view: Pin<&mut PictureView>, coords: &[f64]) -> bool;
+
+        /// Replace the active shape layer's outline from the flat form and clear the Work Path in the same "Path Operation" state. False (no state) when there is no shape layer or nothing changed.
+        fn shape_replace_active_outline_and_clear_work_path(
+            view: Pin<&mut PictureView>,
+            coords: &[f64],
+        ) -> bool;
 
         /// Fill the active shape layer with `argb`, or leave it unfilled (`on` false); one "Change Shape Fill" state. False (no state) when there is no active shape layer or nothing changed.
         fn shape_set_active_fill(view: Pin<&mut PictureView>, on: bool, argb: u32) -> bool;

@@ -24,6 +24,12 @@ mod blur;
 mod clip;
 pub use clip::clip_selection_shape_to_canvas;
 
+mod merge_shape_components;
+pub use merge_shape_components::{
+    apply_path_area_operation, apply_shape_layer_area_operation, mask_fills_match,
+    merge_shape_components, PathAreaOperation,
+};
+
 mod magnetic;
 pub use magnetic::{EdgeMap, EdgePeak, OwnedTileFetch};
 

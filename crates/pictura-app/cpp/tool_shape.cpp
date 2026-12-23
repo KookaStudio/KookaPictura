@@ -22,6 +22,7 @@
 #include "tool_handler.h"
 
 #include "image_view.h"
+#include "path_boolean.h"
 #include "path_mirror.h"
 #include "path_overlay.h"
 #include "rust_bytes.h"
@@ -37,6 +38,7 @@
 #include <QtCore/QVector>
 #include <QtGui/QPainterPath>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -64,96 +66,13 @@ int shapeKind(ToolId id)
     }
 }
 
-QPainterPath pathFromCoords(const ::rust::Vec<double>& coords)
+::rust::Vec<std::uint8_t> bytesOf(const QString& text)
 {
-    QPainterPath path;
-    const int length = int(coords.size());
-    for (int a = 0; a < length;) {
-        const bool marker = std::isnan(coords[a]);
-        const bool closed = !marker || coords[a + 1] != 0.0;
-        if (marker) {
-            a += 6;
-        }
-        int end = a;
-        while (end < length && !std::isnan(coords[end])) {
-            end += 6;
-        }
-        if (end - a >= 12) {
-            path.moveTo(coords[a], coords[a + 1]);
-            for (int i = a; i + 6 < end || (closed && i < end); i += 6) {
-                const int j = i + 6 < end ? i + 6 : a;
-                path.cubicTo(QPointF(coords[i + 4], coords[i + 5]),
-                             QPointF(coords[j + 2], coords[j + 3]),
-                             QPointF(coords[j], coords[j + 1]));
-            }
-            if (closed) {
-                path.closeSubpath();
-            }
-        }
-        a = end;
-    }
-    return path;
-}
-
-::rust::Vec<double> encodePath(const QPainterPath& path)
-{
-    ::rust::Vec<double> out;
-    int index = 0;
-    while (index < path.elementCount()) {
-        if (path.elementAt(index).type != QPainterPath::MoveToElement) {
-            ++index;
-            continue;
-        }
-        struct Point {
-            QPointF anchor;
-            QPointF in;
-            QPointF out;
-            bool hasIn = false;
-            bool hasOut = false;
-        };
-        QVector<Point> points;
-        const auto start = path.elementAt(index);
-        points.push_back(Point{QPointF(start.x, start.y), {}, {}, false, false});
-        ++index;
-        while (index < path.elementCount()
-               && path.elementAt(index).type != QPainterPath::MoveToElement) {
-            const auto element = path.elementAt(index);
-            if (element.type == QPainterPath::CurveToElement) {
-                if (index + 2 >= path.elementCount()) {
-                    break;
-                }
-                const auto control2 = path.elementAt(index + 1);
-                const auto end = path.elementAt(index + 2);
-                points.last().out = QPointF(element.x, element.y);
-                points.last().hasOut = true;
-                points.push_back(Point{QPointF(end.x, end.y),
-                                       QPointF(control2.x, control2.y), {}, true, false});
-                index += 3;
-                continue;
-            }
-            if (element.type == QPainterPath::LineToElement) {
-                points.push_back(Point{QPointF(element.x, element.y), {}, {}, false, false});
-            }
-            ++index;
-        }
-        const bool closed = points.size() > 2 && points.first().anchor == points.last().anchor;
-        if (closed) {
-            points.pop_back();
-        }
-        out.push_back(std::numeric_limits<double>::quiet_NaN());
-        out.push_back(closed ? 1.0 : 0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        for (const Point& point : points) {
-            out.push_back(point.anchor.x());
-            out.push_back(point.anchor.y());
-            out.push_back(point.hasIn ? point.in.x() : point.anchor.x());
-            out.push_back(point.hasIn ? point.in.y() : point.anchor.y());
-            out.push_back(point.hasOut ? point.out.x() : point.anchor.x());
-            out.push_back(point.hasOut ? point.out.y() : point.anchor.y());
-        }
+    ::rust::Vec<std::uint8_t> out;
+    const QByteArray bytes = text.toUtf8();
+    out.reserve(std::size_t(bytes.size()));
+    for (const char value : bytes) {
+        out.push_back(std::uint8_t(value));
     }
     return out;
 }
@@ -170,6 +89,7 @@ public:
 
     void onActivate(ToolServices& ctx) override
     {
+        ctx_ = &ctx;
         syncFromLayer(ctx);
         refreshOverlay(ctx, {});
     }
@@ -181,6 +101,30 @@ public:
         if (ImageView* canvas = ctx.canvas()) {
             canvas->clearPathOverlay();
         }
+        ctx_ = nullptr;
+    }
+
+    bool onMergeShapeComponents() override
+    {
+        PictureView* v = ctx_ ? ctx_->view() : nullptr;
+        if (!v || !v->has_document() || ctx_->dragging() || shape_->get().mode == 2
+            || path_editing_subpath(*v) >= 0) {
+            return false;
+        }
+        const bool pathMode = shape_->get().mode == 1;
+        path_set_layer_target(*v, !pathMode);
+        if (!path_selection_target_editable(*v)) {
+            return false;
+        }
+        const auto outline = path_target_outline(*v);
+        if (std::count_if(outline.begin(), outline.end(),
+                          [](double value) { return std::isnan(value); }) < 2
+            || !path_merge_shape_components(*v)) {
+            return false;
+        }
+        syncFromLayer(*ctx_);
+        refreshOverlay(*ctx_, {});
+        return true;
     }
 
     void onDocumentRefreshed(ToolServices& ctx) override
@@ -299,19 +243,7 @@ private:
         spec.indent = o.indent;
         spec.smooth_corners = o.smoothCorners;
         spec.smooth_indents = o.smoothIndents;
-        spec.align_edges = o.alignEdges;
-        spec.no_fill = !o.fillEnabled;
-        spec.fill_kind = o.fillEnabled ? o.fillKind : 0;
-        spec.fill_gradient = byteVec(o.fillGradient.toUtf8());
-        spec.fill_pattern = byteVec(o.fillPattern.toUtf8());
-        spec.stroke = o.strokeEnabled;
-        spec.stroke_kind = o.strokeKind;
-        spec.stroke_color = o.strokeColor.rgba();
-        spec.stroke_gradient = byteVec(o.strokeGradient.toUtf8());
-        spec.stroke_pattern = byteVec(o.strokePattern.toUtf8());
-        spec.stroke_width = o.strokeWidth;
-        spec.stroke_align = o.strokeAlign;
-        spec.stroke_line = o.strokeLine;
+        setShapeSpecAppearance(spec, o);
         spec.path_operation = o.pathOperation;
         spec.snap_to_pixels = o.snapToPixels;
         spec.proportion = o.geometry == 3 && o.proportionHeight > 0.0
@@ -357,7 +289,7 @@ private:
         if (!drawn.intersects(reflected)) {
             return spec;
         }
-        spec.outline = encodePath(drawn.united(reflected));
+        spec.outline = encodeOutlinePath(drawn.united(reflected));
         return spec;
     }
 
@@ -456,16 +388,16 @@ private:
     }
 
     // Combine the new outline with the target through Qt's path booleans.
-    // False means "no target and Combine", so the caller creates a new layer.
+    // With no editable shape target, Combine may fall back to creating a layer.
     bool applyPathOperation(PictureView& v, const ShapeSpec& spec, int op)
     {
         const bool pathMode = shape_->get().mode == 1;
         const ::rust::Vec<double> existing =
             pathMode ? path_target_outline(v) : shape_active_outline(v);
-        if (existing.empty() && !pathMode && op == 1) {
+        if (existing.empty() && !pathMode && op == 1 && !path_editable_shape_layer(v)) {
             return false;
         }
-        const QPainterPath before = existing.empty() ? QPainterPath() : pathFromCoords(existing);
+        const QPainterPath before = existing.empty() ? QPainterPath() : pathFromOutlineCoords(existing);
         const QPainterPath drawn = outlinePath(spec);
         QPainterPath result;
         switch (op) {
@@ -484,8 +416,9 @@ private:
         default:
             return false;
         }
-        const ::rust::Vec<double> coords = encodePath(result);
-        if (coords.empty()) {
+        const bool empty = result.isEmpty();
+        const ::rust::Vec<double> coords = empty ? ::rust::Vec<double>() : encodeOutlinePath(result);
+        if (!empty && coords.empty()) {
             return true;
         }
         const ::rust::Slice<const double> flat(coords.data(), coords.size());
@@ -655,6 +588,7 @@ private:
 
     const ToolId id_;
     const int kind_;
+    ToolServices* ctx_ = nullptr;
     QPointF press_;
     // The unsnapped press, so a wobbling click is not read as a snapped drag.
     QPointF clickPress_;
@@ -666,6 +600,23 @@ private:
 };
 
 } // namespace
+
+void setShapeSpecAppearance(ShapeSpec& spec, const ShapeOptions& o)
+{
+    spec.align_edges = o.alignEdges;
+    spec.no_fill = !o.fillEnabled;
+    spec.fill_kind = o.fillEnabled ? o.fillKind : 0;
+    spec.fill_gradient = bytesOf(o.fillGradient);
+    spec.fill_pattern = bytesOf(o.fillPattern);
+    spec.stroke = o.strokeEnabled;
+    spec.stroke_kind = o.strokeKind;
+    spec.stroke_color = o.strokeColor.rgba();
+    spec.stroke_gradient = bytesOf(o.strokeGradient);
+    spec.stroke_pattern = bytesOf(o.strokePattern);
+    spec.stroke_width = o.strokeWidth;
+    spec.stroke_align = o.strokeAlign;
+    spec.stroke_line = o.strokeLine;
+}
 
 std::unique_ptr<ToolHandler> makeShapeToolHandler(ToolId id, std::shared_ptr<ShapeGroup> shape)
 {

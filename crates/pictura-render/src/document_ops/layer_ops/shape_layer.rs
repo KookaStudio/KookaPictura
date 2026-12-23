@@ -75,7 +75,21 @@ pub fn set_layer_shape_paths(layer: &mut Layer, subpaths: &[Subpath], width: u32
     } else {
         VectorFillRule::EvenOdd
     };
-    let mut data = pictura_codec::encode_vector_mask_with_rule(subpaths, width, height, rule);
+    let data = pictura_codec::encode_vector_mask_with_rule(subpaths, width, height, rule);
+    set_shape_outline_mask(layer, data, width, height);
+}
+
+/// Replace the outline with a mask that explicitly fills no pixels.
+pub fn set_layer_empty_shape_paths(layer: &mut Layer, width: u32, height: u32) {
+    set_shape_outline_mask(
+        layer,
+        pictura_codec::encode_empty_vector_mask(),
+        width,
+        height,
+    );
+}
+
+fn set_shape_outline_mask(layer: &mut Layer, mut data: Vec<u8>, width: u32, height: u32) {
     let flags = super::vector_masks::effective_key(layer)
         .and_then(|key| layer.extra_block(key))
         .map_or(0, |block| super::vector_masks::flags_of(&block.data));

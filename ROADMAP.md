@@ -241,6 +241,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Blur, sharpen and smudge
 - [x] Dodge, burn and sponge
 - [x] Pen, freeform pen, and the add/delete/convert anchor point tools
+- [x] Pen and Freeform Pen shape appearance, linked shape dimensions, edge snapping, and component command handoff (#532)
 - [x] Horizontal and vertical type, and type masks
 - [x] Path selection and direct selection
 - [x] Rectangle, rounded rectangle, ellipse, polygon, line and custom shape
@@ -264,7 +265,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       as a Kooka extension; no Photoshop version mirrors a path while drawing.
       `crates/pictura-core/src/path/mirror.rs`,
       `crates/pictura-app/cpp/path_mirror.cpp`.
-- [ ] Merge Shape Components — path boolean operations (#532)
+- [x] Merge Shape Components normalizes overlapping contours in the active path (#532)
+- [x] Shape tool path operations commit empty results on eligible shapes and paths (#532)
+- [x] Path Selection canvas picking, selected shape layer outlines, Boolean commands on focused paths or selected shape layers, shape controls, component alignment, and path display options (#532)
+- [ ] Editable per-component overlap modes and Adobe-specific constraint behavior (#542)
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
       Windows, Resize Windows To Fit, and the Zoom Resizes Windows preference
       (#500)
