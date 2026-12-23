@@ -256,3 +256,15 @@ fn composite_fixed_slice_edits_keep_unique_allocation_and_fork_shared_data() {
     assert_eq!(state.data.as_slice(), &[7, 8, 3]);
     assert!(!state.data.shares(&snapshot.data));
 }
+
+#[test]
+fn recorded_cmyk_encodings_merge_and_share_across_clones() {
+    let mut source = SourceState::default();
+    source.record_cmyk_encodings([([1, 2, 3], [4, 5, 6, 7])]);
+    let snapshot = source.clone();
+    source.record_cmyk_encodings([([1, 2, 3], [9, 9, 9, 9]), ([0, 0, 0], [1, 1, 1, 1])]);
+    assert_eq!(source.cmyk_encodings().get([1, 2, 3]), Some([9, 9, 9, 9]));
+    assert_eq!(source.cmyk_encodings().len(), 2);
+    assert_eq!(snapshot.cmyk_encodings().get([1, 2, 3]), Some([4, 5, 6, 7]));
+    assert_eq!(snapshot.cmyk_encodings().len(), 1);
+}

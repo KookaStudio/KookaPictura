@@ -486,7 +486,12 @@ mod tests {
             .map(|id| crate::color_mode::layer_retained_8(&layer, 8, id).expect("retained"))
             .collect();
         crate::write_cmyk::reset_forward_conversions();
-        let planes = crate::write_cmyk::cmyk_layer_color_planes(&layer, 8, profile.as_ref());
+        let planes = crate::write_cmyk::cmyk_layer_color_planes(
+            &layer,
+            8,
+            profile.as_ref(),
+            &Default::default(),
+        );
         assert_eq!(planes, retained);
         assert_eq!(crate::write_cmyk::forward_conversions(), 0);
     }
@@ -515,7 +520,12 @@ mod tests {
         layer.channels_mut()[0].data.as_mut_slice().fill(7);
         let profile = crate::icc::cmyk_profile_from_resources(&doc);
         crate::write_cmyk::reset_forward_conversions();
-        let planes = crate::write_cmyk::cmyk_layer_color_planes(&layer, 8, profile.as_ref());
+        let planes = crate::write_cmyk::cmyk_layer_color_planes(
+            &layer,
+            8,
+            profile.as_ref(),
+            &Default::default(),
+        );
         assert_ne!(planes, retained, "the edited layer is converted");
         assert_eq!(crate::write_cmyk::forward_conversions(), 0);
     }

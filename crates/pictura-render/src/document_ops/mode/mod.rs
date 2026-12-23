@@ -216,8 +216,9 @@ pub fn convert_mode_with_profiles(
 /// source document each colour is encoded and decoded through the document's
 /// CMYK profile (or the naive GCR rule without one), as [`convert_mode`] shows
 /// existing layers, so the placement shows the colour its plates save as.
-/// Alpha and every other mode are unchanged.
-pub fn placed_rgba_in_document_mode(doc: &Document, mut rgba: Vec<u8>) -> Vec<u8> {
+/// Alpha and every other mode are unchanged. The CMYK numbers of each mapped
+/// colour are recorded in `doc.source` so a save writes them back (#1962).
+pub fn placed_rgba_in_document_mode(doc: &mut Document, mut rgba: Vec<u8>) -> Vec<u8> {
     if doc.source.mode() != Some(ColorMode::Cmyk) {
         return rgba;
     }
@@ -234,7 +235,19 @@ pub fn placed_rgba_in_document_mode(doc: &Document, mut rgba: Vec<u8>) -> Vec<u8
         dither: false,
         ..Default::default()
     };
-    let (_, shown) = planes::encode_source_mode(ColorMode::Cmyk, &rgb, profile.as_ref(), options);
+    let (encoded, shown) =
+        planes::encode_source_mode(ColorMode::Cmyk, &rgb, profile.as_ref(), options);
+    doc.source.record_cmyk_encodings((0..n).map(|i| {
+        (
+            [shown[i], shown[n + i], shown[2 * n + i]],
+            [
+                encoded[i],
+                encoded[n + i],
+                encoded[2 * n + i],
+                encoded[3 * n + i],
+            ],
+        )
+    }));
     for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         px[0] = shown[i];
         px[1] = shown[n + i];

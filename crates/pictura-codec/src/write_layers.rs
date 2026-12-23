@@ -214,6 +214,11 @@ fn layer_plans<'a>(
     let depth = output_depth(doc)?;
     let compression = doc.layer_compression.to_code();
     let cmyk_profile = crate::icc::cmyk_profile_from_resources(doc);
+    let cmyk_known = if cmyk_mode {
+        crate::write_cmyk::exact_encodings(doc, cmyk_profile.as_ref())
+    } else {
+        Default::default()
+    };
     let mut plans = Vec::with_capacity(records.len());
     for record in records {
         let mut channels = Vec::new();
@@ -233,7 +238,12 @@ fn layer_plans<'a>(
             // A CMYK layer's working channels are three RGB planes; the output
             // synthesizes `(0,C),(1,M),(2,Y),(3,K)` and keeps the rest.
             let cmyk_planes = if cmyk_mode {
-                crate::write_cmyk::cmyk_layer_color_planes(layer, depth, cmyk_profile.as_ref())
+                crate::write_cmyk::cmyk_layer_color_planes(
+                    layer,
+                    depth,
+                    cmyk_profile.as_ref(),
+                    &cmyk_known,
+                )
             } else {
                 Vec::new()
             };
