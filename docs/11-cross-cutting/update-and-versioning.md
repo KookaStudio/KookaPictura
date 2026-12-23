@@ -180,12 +180,14 @@ Each package type owns a different update path:
 - **Flatpak/Snap packages.** The store owns the files; the app never downloads
   or replaces them. It shows `flatpak update …` or `snap refresh …` and the
   release page.
+- **AUR package.** The AUR helper owns the files; the app never downloads or
+  replaces them. It shows `yay -S kooka-pictura-bin` and the release page.
 - **Privacy.** Update checks are on at launch by default, with a
   **Check for updates automatically** opt-out in the dialog and Preferences.
   The request sends no unique identifier; GitHub sees the client IP.
 - **Runtime detection.** Every package carries a `package-method` marker next to
   its executable (`appimage`, `flatpak`, `snap`, `deb`, `rpm`,
-  `windows-setup`, `windows-portable`, `macos-dmg`). The app reads that marker
+  `aur`, `windows-setup`, `windows-portable`, `macos-dmg`). The app reads that marker
   first, then the sandbox environment, the executable path, the Windows install
   marker, the macOS bundle, and the package database. If none applies, it treats
   the build as development and offers only the release page.
