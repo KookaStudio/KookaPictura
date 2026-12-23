@@ -59,7 +59,8 @@ document modified, as observed and as CS6 readout changes are specified (`docs/0
 `color_sampler_resources.rs` follows the `guide_resources.rs` pattern:
 
 - `resolve(doc)` (in `resolve_document_resources`) decodes 1073 version 3,
-  else 1038 version 1. Coordinates floor to whole pixels. The first
+  else 1038 version 1, also when 1073 does not decode. Coordinates floor to
+  whole pixels. The first
   `MAX_COLOR_SAMPLERS` records become `doc.annotations` samplers. A malformed
   or unknown-version resource yields no samplers.
 - `resources_for_output(doc, section)` compares the document's samplers with
@@ -69,6 +70,9 @@ document modified, as observed and as CS6 readout changes are specified (`docs/0
   written at `x + 0.5`, `y + 0.5`, followed by the stored records beyond the
   first four, re-encoded unchanged. With no document samplers both resources
   are dropped, extras included, matching CS6's Clear, which removes them all.
+  When no stored resource decodes, a document with no samplers keeps the
+  section, so a newer layout survives an untouched save; placing a sampler
+  replaces it.
 
 Extra records keep their stored floats, so a round trip through Pictura does
 not move them.

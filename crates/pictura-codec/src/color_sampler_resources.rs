@@ -170,15 +170,20 @@ fn to_record(m: &Marker) -> Record {
 }
 
 /// The samplers `section` stores: `None` when it holds neither resource,
-/// `Some(None)` when the one it holds is malformed. 1073 wins over 1038.
+/// `Some(None)` when neither one it holds decodes. 1073 wins over 1038, and a
+/// 1073 that does not decode falls back to 1038.
 fn stored_records(section: &[u8]) -> Option<Option<Vec<Record>>> {
     let resources = decode_section(section).0;
     let find = |id| resources.iter().find(|r| r.id == id);
-    match (find(SAMPLERS), find(LEGACY_SAMPLERS)) {
-        (Some(r), _) => Some(decode_samplers(&r.data)),
-        (None, Some(r)) => Some(decode_legacy_samplers(&r.data)),
-        (None, None) => None,
+    let (current, legacy) = (find(SAMPLERS), find(LEGACY_SAMPLERS));
+    if current.is_none() && legacy.is_none() {
+        return None;
     }
+    Some(
+        current
+            .and_then(|r| decode_samplers(&r.data))
+            .or_else(|| legacy.and_then(|r| decode_legacy_samplers(&r.data))),
+    )
 }
 
 /// Derive the document's samplers from its preserved image-resource section.
@@ -193,23 +198,24 @@ pub(crate) fn resolve(doc: &mut Document) {
 /// `section` with 1073 and 1038 standing for the document's samplers. Returned
 /// unchanged when the stored samplers already match them, so an unedited file
 /// keeps its bytes, sub-pixel positions and records past the fourth included.
-/// Otherwise records past the fourth follow the document's samplers; a document
-/// with no samplers writes neither resource.
+/// A stored resource that does not decode is kept while the document has no
+/// samplers, so a newer layout survives an untouched save; placing a sampler
+/// replaces it. Otherwise records past the fourth follow the document's
+/// samplers; a document with no samplers writes neither resource.
 pub(crate) fn resources_for_output(doc: &Document, section: Vec<u8>) -> Vec<u8> {
     let samplers = doc.annotations.markers(MarkerKind::ColorSampler);
     let stored = stored_records(&section);
     let unchanged = match &stored {
         None => samplers.is_empty(),
         Some(Some(records)) => {
-            !samplers.is_empty()
-                && records.len().min(MAX_COLOR_SAMPLERS) == samplers.len()
+            records.len().min(MAX_COLOR_SAMPLERS) == samplers.len()
                 && records
                     .iter()
                     .map(to_marker)
                     .zip(samplers)
                     .all(|(a, b)| a == *b)
         }
-        Some(None) => false,
+        Some(None) => samplers.is_empty(),
     };
     if unchanged {
         return section;

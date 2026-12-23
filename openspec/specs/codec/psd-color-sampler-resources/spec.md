@@ -13,7 +13,7 @@ A PSD/PSB read SHALL decode the color-samplers image resource 1073 at version
 3 into the document's color samplers. The resource holds a 32-bit version, a
 32-bit record count, and per record a 16-bit field, a big-endian `f32` vertical
 position, an `f32` horizontal position, a signed 16-bit readout colour space,
-and a 16-bit readout depth. When 1073 is absent, the read SHALL decode the
+and a 16-bit readout depth. When 1073 is absent or does not decode, the read SHALL decode the
 legacy resource 1038 at version 1: per record a signed 32-bit vertical and
 horizontal position in 1/32 pixel and a 16-bit colour space, with depth 8. Each
 position SHALL floor to the whole pixel that holds it. Colour spaces SHALL map
@@ -29,6 +29,10 @@ failing the read.
 
 #### Scenario: Legacy fallback [psd_cs_legacy]
 - **WHEN** a PSD holds only a 1038 resource with a sampler at 1296/32, 1616/32 (vertical, horizontal) and colour space 7
+- **THEN** the document has one sampler at x 50, y 40 reading Lab at 8-bit
+
+#### Scenario: Unreadable 1073 beside a valid 1038 [psd_cs_fallback]
+- **WHEN** a PSD holds a version 4 1073 resource and a 1038 resource with a sampler at 1296/32, 1616/32 and colour space 7
 - **THEN** the document has one sampler at x 50, y 40 reading Lab at 8-bit
 
 #### Scenario: More than four records [psd_cs_cap]
@@ -47,8 +51,11 @@ be the sampler's pixel centre (`x + 0.5`, `y + 0.5`), and each 1073 record's
 leading 16-bit field SHALL be 14. Records past the fourth in the stored 1073
 resource SHALL follow the document's samplers unchanged in both resources. When
 the document's samplers, colour spaces, and depths match the stored resource,
-the save SHALL keep the stored bytes unchanged. A document with no samplers
-SHALL write neither resource. Other resources SHALL be preserved.
+the save SHALL keep the stored bytes unchanged. When no stored resource
+decodes, a document with no samplers SHALL keep the stored bytes unchanged, and
+a document with samplers SHALL replace both resources with its own. Otherwise a
+document with no samplers SHALL write neither resource. Other resources SHALL be
+preserved.
 
 #### Scenario: Round trip [psd_cs_round_trip]
 - **WHEN** a document with samplers at (2, 3) reading HSB at 32-bit and at (7, 1) reading Grayscale at 8-bit is written and read
@@ -65,6 +72,14 @@ SHALL write neither resource. Other resources SHALL be preserved.
 #### Scenario: Cleared samplers remove the resources [psd_cs_cleared]
 - **WHEN** every sampler of a document read from a six-record 1073 resource is cleared and the document is written
 - **THEN** the written section holds neither 1073 nor 1038, and another resource survives
+
+#### Scenario: An unreadable resource survives an untouched save [psd_cs_unreadable_kept]
+- **WHEN** a PSD whose only 1073 resource is truncated mid-record or has version 2 is read and written without placing a sampler
+- **THEN** the written PSD holds the same 1073 bytes
+
+#### Scenario: Placing a sampler replaces an unreadable resource [psd_cs_unreadable_replaced]
+- **WHEN** a document read from a section with a version 4 1073 resource and another resource gets a sampler at (5, 6) and is written
+- **THEN** the written 1073 is version 3 holding that sampler at (5.5, 6.5), a 1038 is written, and the other resource survives
 
 #### Scenario: psd-tools reads the written resources [psd_cs_oracle]
 - **WHEN** the `psd_tools_reads_the_written_sampler_resources` test writes a document with two samplers and reads it with psd-tools

@@ -121,8 +121,44 @@ fn malformed_sampler_resource_reads_as_no_samplers() {
             encode_image_resources(&[frame_image_resource(SAMPLERS, "", &data)]).into();
         let back = read_psd(&write_psd(&source).expect("write")).expect("read");
         assert!(samplers(&back).is_empty());
+        assert_eq!(stored(&back.image_resources, SAMPLERS), Some(data.clone()));
         assert!(samplers(&doc_with(&[frame_image_resource(SAMPLERS, "", &data)])).is_empty());
     }
+}
+
+#[test]
+fn unreadable_1073_falls_back_to_1038_and_keeps_its_bytes() {
+    let newer = payload_1073(4, &[(1.5, 1.5, -1, 8)]);
+    let section = encode_image_resources(&[
+        other(),
+        frame_image_resource(LEGACY_SAMPLERS, "", &payload_1038(&[(1296, 1616, 7)])),
+        frame_image_resource(SAMPLERS, "", &newer),
+    ]);
+    let mut doc = Document::new(400, 300, ColorMode::Rgb, BitDepth::Eight);
+    doc.image_resources = section.clone().into();
+    resolve(&mut doc);
+    assert_eq!(samplers(&doc), [(50, 40, SamplerSpace::Lab, 8)]);
+    assert_eq!(resources_for_output(&doc, section.clone()), section);
+}
+
+#[test]
+fn placing_a_sampler_replaces_an_unreadable_resource() {
+    let section = encode_image_resources(&[
+        other(),
+        frame_image_resource(SAMPLERS, "", &payload_1073(4, &[(1.5, 1.5, -1, 8)])),
+    ]);
+    let mut doc = Document::new(400, 300, ColorMode::Rgb, BitDepth::Eight);
+    doc.image_resources = section.clone().into();
+    resolve(&mut doc);
+    assert!(samplers(&doc).is_empty());
+    doc.annotations.add(MarkerKind::ColorSampler, 5, 6);
+    let out = resources_for_output(&doc, section);
+    assert_eq!(
+        stored(&out, SAMPLERS).expect("1073"),
+        payload_1073(3, &[(6.5, 5.5, -1, 8)])
+    );
+    assert!(stored(&out, LEGACY_SAMPLERS).is_some());
+    assert!(stored(&out, 1005).is_some());
 }
 
 #[test]
