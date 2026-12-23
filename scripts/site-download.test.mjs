@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { pickAssets } = createRequire(import.meta.url)("../site/download.js");
+const { pickAssets, releaseDate } = createRequire(import.meta.url)("../site/download.js");
 
 const base = "https://github.com/KookaStudio/KookaPictura/releases/download/v0.2.0/";
 const names = [
@@ -72,5 +72,16 @@ test("omits a format missing from the release", () => {
 
 test("returns nothing for an empty asset list", () => {
   const p = pickAssets([]);
-  assert.deepEqual(p, { linux: [], macos: null, windows: null });
+  assert.deepEqual(p, { linux: [], macos: null, windows: null, windowsPortable: null });
+});
+
+test("offers the Windows portable archive beside the installer", () => {
+  const p = pickAssets(assets);
+  assert.equal(p.windowsPortable.name, "KookaPictura-0.2.0-windows-x64-portable.zip");
+  assert.equal(p.windowsPortable.url, base + "KookaPictura-0.2.0-windows-x64-portable.zip");
+});
+
+test("formats the release date in UTC and skips a missing one", () => {
+  assert.equal(releaseDate("2026-12-12T05:22:29Z"), "December 12, 2026");
+  assert.equal(releaseDate(undefined), "");
 });

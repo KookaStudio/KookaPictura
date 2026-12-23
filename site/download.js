@@ -1,6 +1,5 @@
 (function () {
   var REPO = "KookaStudio/KookaPictura";
-  var LATEST_PAGE = "https://github.com/" + REPO + "/releases/latest";
   var API = "https://api.github.com/repos/" + REPO + "/releases/latest";
 
   var LINUX = [
@@ -14,29 +13,15 @@
     ["flatpak", /\.flatpak$/i]
   ];
 
-  var NOTES = {
-    macos: [
-      "To install Kooka Pictura on macOS:",
-      "Open System Settings.",
-      "Click Privacy & Security, scroll down, and click the Open Anyway button to confirm your intent to open or install the app.",
-      "Click Open.",
-      "The app is now saved as an exception to your security settings, and you can open it in the future by double-clicking it, just as you can any authorized app."
-    ],
-    windows: [
-      "To install Kooka Pictura on Windows:",
-      "Open Settings by clicking the Start menu and selecting the gear icon.",
-      "In the Settings menu, select Apps.",
-      "Click Apps & features in the left-hand menu.",
-      "Scroll down to the Installing apps option and click it.",
-      "Under Installing apps, select Allow apps from anywhere to enable installations from sources other than the Microsoft Store."
-    ]
-  };
-
   function find(assets, re) {
     for (var i = 0; i < assets.length; i++) {
       if (re.test(assets[i].name)) return assets[i];
     }
     return null;
+  }
+
+  function item(label, a) {
+    return a ? { label: label, name: a.name, url: a.browser_download_url } : null;
   }
 
   function pickAssets(assets) {
@@ -45,21 +30,26 @@
     LINUX.forEach(function (f) {
       var a = find(assets, f[1]);
       if (!a) return;
-      var item = { label: f[0], name: a.name, url: a.browser_download_url };
-      if (f[0] === "snap") item.command = "sudo snap install --dangerous ./" + a.name;
-      linux.push(item);
+      var it = item(f[0], a);
+      if (f[0] === "snap") it.command = "sudo snap install --dangerous ./" + a.name;
+      linux.push(it);
     });
-    var dmg = find(assets, /\.dmg$/i);
-    var exe = find(assets, /-setup\.exe$/i);
     return {
       linux: linux,
-      macos: dmg ? { label: "dmg", name: dmg.name, url: dmg.browser_download_url } : null,
-      windows: exe ? { label: "exe", name: exe.name, url: exe.browser_download_url } : null
+      macos: item("dmg", find(assets, /\.dmg$/i)),
+      windows: item("exe", find(assets, /-setup\.exe$/i)),
+      windowsPortable: item("zip", find(assets, /-portable\.zip$/i))
     };
   }
 
+  function releaseDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  }
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { pickAssets: pickAssets };
+    module.exports = { pickAssets: pickAssets, releaseDate: releaseDate };
   }
   if (typeof document === "undefined") return;
 
@@ -70,49 +60,59 @@
     return n;
   }
 
-  function link(item) {
-    var a = el("a", "dl-link", item.label);
-    a.href = item.url;
-    a.setAttribute("download", item.name);
-    var small = el("span", "dl-file", item.name);
-    var li = el("li");
-    li.appendChild(a);
-    li.appendChild(small);
-    if (item.command) li.appendChild(el("code", "dl-command", item.command));
-    return li;
+  // Points a static fallback button at the asset and names the file under it.
+  function aim(link, it) {
+    if (!link || !it) return;
+    link.href = it.url;
+    link.setAttribute("download", it.name);
+    var file = el("span", "dl-file", it.name);
+    link.insertAdjacentElement("afterend", file);
   }
 
-  function fallback() {
-    var a = el("a", "dl-link", "Download from GitHub");
-    a.href = LATEST_PAGE;
-    return a;
-  }
-
-  function notes(lines) {
-    var box = el("div", "dl-notes");
-    box.appendChild(el("p", "dl-notes-title", lines[0]));
-    var ol = el("ol");
-    lines.slice(1).forEach(function (t) { ol.appendChild(el("li", null, t)); });
-    box.appendChild(ol);
-    box.appendChild(el("div", "dl-shot"));
-    box.lastChild.textContent = "Screenshot coming soon";
-    return box;
-  }
-
-  function panel(os, picked) {
-    var p = el("div", "dl-panel");
-    p.hidden = true;
-    p.dataset.os = os;
-    var items = os === "linux" ? picked.linux : (picked[os] ? [picked[os]] : []);
-    if (!items.length) {
-      p.appendChild(fallback());
-      return p;
-    }
+  function linuxList(items) {
     var ul = el("ul", "dl-list");
-    items.forEach(function (i) { ul.appendChild(link(i)); });
-    p.appendChild(ul);
-    if (NOTES[os]) p.appendChild(notes(NOTES[os]));
-    return p;
+    items.forEach(function (it) {
+      var li = el("li");
+      var a = el("a", null, it.label);
+      a.href = it.url;
+      a.setAttribute("download", it.name);
+      li.appendChild(a);
+      li.appendChild(el("span", "dl-name", it.name));
+      if (it.command) li.appendChild(el("code", "dl-command", it.command));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function apply(release) {
+    var picked = pickAssets(release.assets);
+    var card = function (os) { return document.querySelector('[data-os-card="' + os + '"]'); };
+
+    var linux = card("linux");
+    if (linux && picked.linux.length) {
+      var primary = picked.linux.filter(function (i) { return i.label === "AppImage"; })[0] || picked.linux[0];
+      var btn = linux.querySelector("[data-primary]");
+      btn.textContent = "Download " + primary.label;
+      aim(btn, primary);
+      var more = linux.querySelector("[data-more]");
+      var old = more.querySelector(".dl-list");
+      if (old) old.replaceWith(linuxList(picked.linux));
+    }
+    var mac = card("macos");
+    if (mac) aim(mac.querySelector("[data-primary]"), picked.macos);
+    var win = card("windows");
+    if (win) {
+      aim(win.querySelector("[data-primary]"), picked.windows);
+      aim(win.querySelector("[data-secondary]"), picked.windowsPortable);
+    }
+
+    if (release.tag_name) {
+      document.querySelectorAll("[data-release-tag]").forEach(function (n) { n.textContent = release.tag_name; });
+    }
+    var date = releaseDate(release.published_at);
+    if (date) {
+      document.querySelectorAll("[data-release-date]").forEach(function (n) { n.textContent = " (" + date + ")"; });
+    }
   }
 
   function loadRelease() {
@@ -131,48 +131,8 @@
       });
   }
 
-  function init(root) {
-    var toggle = root.querySelector(".dl-toggle");
-    var choices = root.querySelector(".dl-choices");
-    var panels = root.querySelector(".dl-panels");
-    var release = null;
-    var started = false;
-
-    function show(os) {
-      choices.querySelectorAll("button").forEach(function (b) {
-        b.setAttribute("aria-pressed", String(b.dataset.os === os));
-      });
-      panels.querySelectorAll(".dl-panel").forEach(function (p) {
-        p.hidden = p.dataset.os !== os;
-      });
-    }
-
-    function render() {
-      panels.textContent = "";
-      var picked = release ? pickAssets(release.assets) : { linux: [], macos: null, windows: null };
-      ["linux", "macos", "windows"].forEach(function (os) { panels.appendChild(panel(os, picked)); });
-      var tag = root.querySelector(".dl-tag");
-      if (tag) tag.textContent = release && release.tag_name ? "Latest release: " + release.tag_name : "";
-    }
-
-    toggle.addEventListener("click", function () {
-      var open = choices.hidden;
-      choices.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-      if (open && !started) {
-        started = true;
-        loadRelease().then(function (r) { release = r; }, function () { release = null; })
-          .then(render);
-      }
-    });
-
-    choices.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-os]");
-      if (!b) return;
-      if (!panels.children.length) render();
-      show(b.dataset.os);
-    });
+  // Without the lookup the buttons keep pointing at the latest release page.
+  if (document.querySelector("[data-os-card]")) {
+    loadRelease().then(apply, function () {});
   }
-
-  document.querySelectorAll("[data-download]").forEach(init);
 })();
