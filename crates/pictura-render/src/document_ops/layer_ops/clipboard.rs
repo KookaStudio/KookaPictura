@@ -16,7 +16,7 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
-use super::create::{insert_node, next_layer_name, transparent_layer};
+use super::create::{insert_node, next_layer_name, raster_layer_from_rgba};
 use super::paths::{resolve_path, resolve_path_mut};
 
 /// A copied region in document space: `rgba` is the source pixels over `rect`
@@ -274,7 +274,9 @@ pub fn clear_layer(doc: &mut Document, path: &str, selection: Option<&Coverage>)
 /// Insert `clip` as a new raster layer named `Layer N` with its top-left at
 /// `(left, top)`, by the New Layer placement rule relative to `selection_path`
 /// (top of the stack when empty). The selection coverage the clip was copied
-/// with becomes its alpha. [`PasteMode::Into`] / [`PasteMode::Outside`] add a
+/// with becomes its alpha. The colour planes follow `doc.mode` by
+/// [`raster_layer_from_rgba`], so a Grayscale document gets the luma (#1960).
+/// [`PasteMode::Into`] / [`PasteMode::Outside`] add a
 /// document-sized layer mask from the selection (inverted for Outside) and
 /// refuse without one. Returns the new path, or empty on a refusal.
 pub fn paste_clip(
@@ -295,26 +297,16 @@ pub fn paste_clip(
         (_, None) => return String::new(),
         (_, Some(coverage)) => Some(selection_mask(doc, coverage, mode == PasteMode::Outside)),
     };
-    let mut layer = transparent_layer(w, h, &next_layer_name(doc, "Layer"));
+    let name = next_layer_name(doc, "Layer");
+    let Some(mut layer) = raster_layer_from_rgba(doc.mode, &name, w, h, &clip.masked_rgba()) else {
+        return String::new();
+    };
     layer.rect = PsdRect {
         top,
         left,
         bottom: top + h as i32,
         right: left + w as i32,
     };
-    let pixels = clip.masked_rgba();
-    for channel in layer.channels_mut().iter_mut() {
-        let offset = match channel.id {
-            0 => 0,
-            1 => 1,
-            2 => 2,
-            -1 => 3,
-            _ => continue,
-        };
-        for (i, value) in channel.data.iter_mut().enumerate() {
-            *value = pixels[i * 4 + offset];
-        }
-    }
     layer.mask = mask;
     insert_node(doc, selection_path, layer)
 }
