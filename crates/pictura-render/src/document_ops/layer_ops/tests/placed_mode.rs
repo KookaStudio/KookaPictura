@@ -1,4 +1,4 @@
-//! A placed RGBA raster follows the document's colour mode (#806).
+//! A placed or pasted RGBA raster follows the document's colour mode (#806, #1960).
 
 use super::*;
 use crate::{composite_rgba, convert_mode, save_view};
@@ -238,4 +238,88 @@ fn placed_rgba_outside_cmyk_is_unchanged() {
             "{mode:?}"
         );
     }
+}
+
+/// A full-coverage clip of `rgba` at the canvas origin.
+fn clip(rgba: &[u8]) -> crate::Clip {
+    crate::Clip::from_rgba(2, 2, rgba.to_vec()).expect("clip")
+}
+
+#[test]
+fn pasted_colour_in_grayscale_is_luma() {
+    let mut doc = doc_in(ColorMode::Grayscale);
+    let path = crate::paste_clip(
+        &mut doc,
+        "0",
+        &clip(&RED.repeat(4)),
+        (0, 0),
+        crate::PasteMode::Plain,
+        None,
+    );
+    assert_eq!(path, "1");
+    let layer = &doc.layers[1];
+    assert_eq!(ids(layer), vec![-1, 0], "one gray plane plus alpha");
+    assert_eq!(plane(layer, 0), vec![76; 4], "Rec. 601 luma of red");
+    assert_eq!(plane(layer, -1), vec![255; 4]);
+    assert_eq!(
+        shown_rgb(&doc),
+        [76, 76, 76],
+        "renders luminance, not red-as-gray"
+    );
+}
+
+#[test]
+fn grayscale_copy_and_paste_keeps_its_values() {
+    let mut doc = doc_in(ColorMode::Grayscale);
+    let copied = crate::copy_layer(&doc, "0", None).expect("copies");
+    crate::paste_clip(
+        &mut doc,
+        "0",
+        &copied,
+        (0, 0),
+        crate::PasteMode::Plain,
+        None,
+    );
+    assert_eq!(ids(&doc.layers[1]), vec![-1, 0]);
+    assert_eq!(plane(&doc.layers[1], 0), plane(&doc.layers[0], 0));
+}
+
+#[test]
+fn paste_into_grayscale_keeps_the_selection_mask() {
+    let mut doc = doc_in(ColorMode::Grayscale);
+    let sel: pictura_core::Plane<u8> = vec![255, 0, 0, 0].into();
+    let coverage = pictura_core::Coverage::for_canvas(&sel, 2, 2).expect("coverage");
+    let path = crate::paste_clip(
+        &mut doc,
+        "0",
+        &clip(&RED.repeat(4)),
+        (0, 0),
+        crate::PasteMode::Into,
+        Some(&coverage),
+    );
+    assert_eq!(path, "1");
+    let layer = &doc.layers[1];
+    assert_eq!(ids(layer), vec![-1, 0]);
+    assert_eq!(plane(layer, 0), vec![76; 4]);
+    let mask = layer.mask.as_ref().expect("mask");
+    assert_eq!(mask.data.as_deref(), Some(&sel[..]));
+}
+
+#[test]
+fn pasted_colour_in_rgb_keeps_rgb_planes() {
+    let mut doc = doc_in(ColorMode::Rgb);
+    crate::paste_clip(
+        &mut doc,
+        "0",
+        &clip(&[10, 20, 30, 40].repeat(4)),
+        (0, 0),
+        crate::PasteMode::Plain,
+        None,
+    );
+    let layer = &doc.layers[1];
+    assert_eq!(ids(layer), vec![-1, 0, 1, 2]);
+    assert_eq!(plane(layer, 0), vec![10; 4]);
+    assert_eq!(plane(layer, 1), vec![20; 4]);
+    assert_eq!(plane(layer, 2), vec![30; 4]);
+    assert_eq!(plane(layer, -1), vec![40; 4]);
 }
