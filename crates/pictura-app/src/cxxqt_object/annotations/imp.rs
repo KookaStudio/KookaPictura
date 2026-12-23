@@ -8,8 +8,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_core::{
-    Annotations, Layer, MarkerKind, Ruler, COUNT_LABEL_SIZE_MAX, COUNT_LABEL_SIZE_MIN,
-    COUNT_MARKER_SIZE_MAX, COUNT_MARKER_SIZE_MIN,
+    Annotations, Layer, MarkerKind, Ruler, SamplerReadout, SamplerSpace, COUNT_LABEL_SIZE_MAX,
+    COUNT_LABEL_SIZE_MIN, COUNT_MARKER_SIZE_MAX, COUNT_MARKER_SIZE_MIN,
 };
 
 pub(super) fn annotations(view: &PictureView) -> Option<&Annotations> {
@@ -114,6 +114,33 @@ pub(super) fn clear_markers(mut view: Pin<&mut PictureView>, kind: i32) -> bool 
         );
     }
     cleared
+}
+
+pub(super) fn sampler_readout(view: &PictureView, index: i32) -> Vec<i32> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| annotations(view)?.marker(MarkerKind::ColorSampler, i))
+        .map_or_else(Vec::new, |m| {
+            vec![m.readout.space as i32, i32::from(m.readout.depth)]
+        })
+}
+
+pub(super) fn set_sampler_readout(
+    view: Pin<&mut PictureView>,
+    index: i32,
+    space: i32,
+    depth: i32,
+) -> bool {
+    let (Ok(index), Some(space), Ok(depth)) = (
+        usize::try_from(index),
+        SamplerSpace::from_i32(space),
+        u8::try_from(depth),
+    ) else {
+        return false;
+    };
+    edit(view, |a| {
+        a.set_sampler_readout(index, SamplerReadout { space, depth })
+    }) == Some(true)
 }
 
 pub(super) fn note_text(view: &PictureView, index: i32) -> QString {

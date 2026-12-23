@@ -7,9 +7,9 @@
 //! * **The ruler** — one measuring line. CS6 does not save it with the
 //!   document, so it is view state and lives outside [`Annotations`].
 //!
-//! ponytail: samplers and notes are not yet written to or read from the PSD
-//! (color samplers resource 1073, the `Anno` annotations block), which stay
-//! preserved verbatim.
+//! Samplers round-trip through the PSD color-samplers resources (1073, 1038)
+//! in `pictura-codec`. ponytail: notes are not yet read from or written to the
+//! PSD `Anno` annotations block, which stays preserved verbatim.
 //!
 //! Ported from photorust's `core/src/annotation.rs`
 //! (<https://github.com/perfecto25/photorust>).
@@ -36,6 +36,49 @@ impl MarkerKind {
     }
 }
 
+/// The colour space a color sampler's Info readout shows, in the sampler
+/// menu's order; shared with the shell as plain integers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(i32)]
+pub enum SamplerSpace {
+    /// The document's own mode.
+    #[default]
+    Actual = 0,
+    Rgb = 1,
+    Hsb = 2,
+    Cmyk = 3,
+    Lab = 4,
+    Grayscale = 5,
+    TotalInk = 6,
+}
+
+impl SamplerSpace {
+    pub fn from_i32(v: i32) -> Option<SamplerSpace> {
+        use SamplerSpace::*;
+        [Actual, Rgb, Hsb, Cmyk, Lab, Grayscale, TotalInk]
+            .into_iter()
+            .find(|space| *space as i32 == v)
+    }
+}
+
+/// A color sampler's Info readout setting. It belongs to the sampler, is saved
+/// with it, and is neither a history state nor a document modification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SamplerReadout {
+    pub space: SamplerSpace,
+    /// Display depth: 8, 16, or 32.
+    pub depth: u8,
+}
+
+impl Default for SamplerReadout {
+    fn default() -> Self {
+        Self {
+            space: SamplerSpace::Actual,
+            depth: 8,
+        }
+    }
+}
+
 /// A point marker in document pixels.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marker {
@@ -43,6 +86,8 @@ pub struct Marker {
     pub y: i32,
     /// Note text; empty for a color sampler.
     pub text: String,
+    /// The Info readout of a color sampler; unused by notes and Count marks.
+    pub readout: SamplerReadout,
 }
 
 /// CS6's default Count mark colour (a light blue).
@@ -105,7 +150,7 @@ impl CountGroup {
         self.marks.push(Marker {
             x,
             y,
-            text: String::new(),
+            ..Marker::default()
         });
         self.marks.len() - 1
     }
@@ -198,7 +243,7 @@ impl Annotations {
         list.push(Marker {
             x,
             y,
-            text: String::new(),
+            ..Marker::default()
         });
         Some(list.len() - 1)
     }
@@ -213,6 +258,27 @@ impl Annotations {
             }
             None => false,
         }
+    }
+
+    /// Set sampler `index`'s Info readout; false for an out-of-range index or a
+    /// depth other than 8, 16, or 32.
+    pub fn set_sampler_readout(&mut self, index: usize, readout: SamplerReadout) -> bool {
+        if ![8, 16, 32].contains(&readout.depth) {
+            return false;
+        }
+        match self.samplers.get_mut(index) {
+            Some(sampler) => {
+                sampler.readout = readout;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Replace every sampler, keeping the first [`MAX_COLOR_SAMPLERS`]: how a
+    /// file read installs the samplers it found.
+    pub fn set_samplers(&mut self, samplers: impl IntoIterator<Item = Marker>) {
+        self.samplers = samplers.into_iter().take(MAX_COLOR_SAMPLERS).collect();
     }
 
     /// Replace note `index`'s text; false for an out-of-range index.
@@ -397,6 +463,44 @@ mod tests {
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-6
+    }
+
+    #[test]
+    fn sampler_readout_follows_the_sampler() {
+        let mut a = Annotations::default();
+        a.add(MarkerKind::ColorSampler, 1, 1);
+        a.add(MarkerKind::ColorSampler, 2, 2);
+        let lab16 = SamplerReadout {
+            space: SamplerSpace::Lab,
+            depth: 16,
+        };
+        assert!(a.set_sampler_readout(1, lab16));
+        assert!(!a.set_sampler_readout(
+            0,
+            SamplerReadout {
+                space: SamplerSpace::Rgb,
+                depth: 12,
+            }
+        ));
+        assert!(!a.set_sampler_readout(2, lab16));
+        assert!(a.remove(MarkerKind::ColorSampler, 0));
+        assert_eq!(a.markers(MarkerKind::ColorSampler)[0].readout, lab16);
+        let fresh = a.add(MarkerKind::ColorSampler, 3, 3).unwrap();
+        assert_eq!(
+            a.markers(MarkerKind::ColorSampler)[fresh].readout,
+            SamplerReadout::default()
+        );
+        assert_eq!(SamplerSpace::from_i32(6), Some(SamplerSpace::TotalInk));
+        assert_eq!(SamplerSpace::from_i32(7), None);
+
+        a.set_samplers((0..6).map(|x| Marker {
+            x,
+            ..Marker::default()
+        }));
+        assert_eq!(
+            a.markers(MarkerKind::ColorSampler).len(),
+            MAX_COLOR_SAMPLERS
+        );
     }
 
     #[test]

@@ -1,0 +1,18 @@
+# Test Plan
+
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| `psd_cs_read` | Build an image-resource section with a 1073 v3 resource of two records (one default space, one CMYK at depth 16), attach it to a document, and resolve. | Sampler #1 at (50, 40) Actual Color 8-bit; #2 at (350, 260) CMYK 16-bit. | `pictura-codec::samplers_read_from_resource_1073` |
+| `psd_cs_legacy` | Build a section with only a 1038 v1 resource holding one Lab record at 1296/32, 1616/32 and resolve. | One sampler at (50, 40) reading Lab at 8-bit. | `pictura-codec::samplers_fall_back_to_resource_1038` |
+| `psd_cs_cap` | Resolve a 1073 resource with ten records. | The document holds the first four, in order. | `pictura-codec::only_the_first_four_records_become_samplers` |
+| `psd_cs_malformed` | Resolve a 1073 resource truncated mid-record, then one with version 2, each through `read_psd`. | Each read succeeds with no samplers. | `pictura-codec::malformed_sampler_resource_reads_as_no_samplers` |
+| `psd_cs_round_trip` | Write a document with an HSB/32-bit sampler at (2, 3) and a Grayscale/8-bit sampler at (7, 1) with `write_psd`, then `read_psd`. | Same samplers, positions, spaces, and depths in order. | `pictura-codec::samplers_round_trip_through_a_psd` |
+| `psd_cs_verbatim` | Resolve a section holding a sub-pixel 1073 record, a matching 1038, and another resource; emit it without edits. | The emitted section is byte-identical. | `pictura-codec::unchanged_samplers_keep_their_bytes` |
+| `psd_cs_extras` | Resolve a six-record 1073 section, move sampler #1, emit. | 1073 and 1038 hold the moved #1, #2 to #4, then stored #5 and #6 at their original positions. | `pictura-codec::records_past_the_fourth_follow_an_edit` |
+| `psd_cs_cleared` | Resolve a six-record section with another resource, clear the samplers, emit. | Neither 1073 nor 1038 remains; the other resource does. | `pictura-codec::cleared_samplers_remove_both_resources` |
+| `psd_cs_oracle` | Write a two-sampler document and read it with psd-tools (self-skips without psd-tools). | psd-tools lists 1073 (36 bytes, version 3) and 1038 (28 bytes, version 1). | `pictura-codec::psd_tools_reads_the_written_sampler_resources` |
+| `psd_cs_photoshop` | Open the local Photoshop CC 2015 reference files (`samplers-four`, `-16bit`, `-cmyk`, `-colorspace`) in Kooka Pictura; move a sampler in one, save, and open it in Photoshop. | Pictura shows the samplers and readout spaces from `samplers-notes.txt`; Photoshop shows the moved sampler and the others unchanged. | manual: needs Photoshop, and Photoshop-authored fixtures cannot be committed (CONTRIBUTING "Assets") |
+| `isr_modes` | Assign two sampler cells different modes; inspect cells, cursor blocks, and menus. | Each cell converts its own pixel; Proof Color and Opacity are not offered. | `tst_info_panel::samplerCellsModes` |
+| `isr_depth` | Select 16-bit on an 8-bit sample and 32-bit RGB on an HDR document. | Scaled 16-bit formatting; native scene values at 32-bit. | `tst_info_panel::samplerCellsDepth` |
+| `isr_settings` | Set #2's mode and depth, delete #1, switch documents, place a new sampler, check the history count and modified flag. | Renumbered #1 keeps the setting; the new sampler reads Actual Color 8-bit; cursor blocks unchanged; no history state added and the document stays unmodified. | `tst_info_panel::samplerCellsSettings` |
+| `isr_settings_saved` | Set a sampler to Lab 16-bit through the panel, write the document as PSD, read it back into a view, refresh. | The reopened sampler cell reads Lab at 16-bit. | `tst_info_panel::samplerSettingsSurviveSave` |
