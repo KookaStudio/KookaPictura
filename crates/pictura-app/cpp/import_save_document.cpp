@@ -89,6 +89,9 @@ bool ImportSaveCoordinator::closeDocument(int index, bool interactive)
         return true;
     }
     PictureView* view = documents_.viewAt(index);
+    if (hooks_.commitTextEdit) {
+        hooks_.commitTextEdit(view);
+    }
     resolvePendingSave(view);
     if (interactive && (documents_.isDocumentDirty(index) || saveResolutionNeedsPrompt(view))) {
         switch (askUnsaved(dialogParent_, documents_.documentName(index))) {

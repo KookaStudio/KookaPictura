@@ -34,6 +34,12 @@ void ToolController::setPointerPose(double tiltX, double tiltY, double rotation,
 
 void ToolController::bindCanvas(ImageView* canvas)
 {
+    // A deactivating tool's commit refreshes the frame, which binds again
+    // (#1980). The outer call carries the newer intent; replaying the nested
+    // one could rebind a canvas that is being destroyed.
+    if (unbinding_) {
+        return;
+    }
     // A document switch or mode conversion can make the active tool
     // unavailable; Move is always allowed.
     if (!toolAllowedForDocument(active_, view())) {

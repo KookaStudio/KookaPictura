@@ -285,6 +285,7 @@ set(PICTURA_QT_TEST_DRIVER_type
     tst_type_on_path
     tst_character_paragraph_panels
     tst_type_session_panels
+    tst_type_document_close
     tst_paragraph_styles_panel
     tst_character_styles_panel
     tst_type_preferences

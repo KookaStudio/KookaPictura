@@ -818,6 +818,8 @@ private:
     // The view that owns `canvas_`. A tab switch makes `view()` the incoming
     // one before `unbindCanvas` runs, so the outgoing owner is remembered.
     PictureView* boundView_ = nullptr;
+    // Set while `unbindCanvas` runs; `bindCanvas` ignores calls made meanwhile.
+    bool unbinding_ = false;
     std::function<PictureView*()> viewProvider_;
     std::function<void(ImageView*)> canvasActivationHandler_;
     ToolId active_ = ToolId::Move;

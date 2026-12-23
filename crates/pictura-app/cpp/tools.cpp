@@ -12,6 +12,7 @@
 #include <QtCore/QDebug>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPoint>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QTimer>
 #include <QtGui/QCursor>
 #include <QtGui/QGuiApplication>
@@ -581,6 +582,7 @@ void ToolController::setGestureReadout(const GestureReadout& readout)
 
 void ToolController::unbindCanvas()
 {
+    const QScopedValueRollback<bool> unbinding(unbinding_, true);
     unbindHudColorPicker();
     outlinePointerInside_ = false;
     lastHoverValid_ = false;
