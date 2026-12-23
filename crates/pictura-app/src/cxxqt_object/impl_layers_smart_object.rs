@@ -370,7 +370,7 @@ mod tests {
         )
         .expect("converts");
         let red = [255, 0, 0, 255].repeat(4);
-        let expected = pictura_render::placed_rgba_in_document_mode(&doc, red.clone());
+        let expected = pictura_render::placed_rgba_in_document_mode(&mut doc.clone(), red.clone());
         assert_ne!(expected, red, "pure red is out of the coated gamut");
 
         let file = std::env::temp_dir().join(format!(

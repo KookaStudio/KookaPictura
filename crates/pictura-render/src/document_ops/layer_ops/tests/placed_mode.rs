@@ -167,7 +167,7 @@ fn cmyk_place(rgba: &[u8]) -> Document {
         Default::default(),
     )
     .expect("converts");
-    let mapped = crate::placed_rgba_in_document_mode(&doc, rgba.to_vec());
+    let mapped = crate::placed_rgba_in_document_mode(&mut doc, rgba.to_vec());
     let payload =
         raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, &mapped).expect("payload");
     let path = crate::place_embedded_raster(&mut doc, "red", 2, 2, payload).expect("places");
@@ -200,10 +200,9 @@ fn placed_red_in_cmyk_shows_the_profile_colour() {
     assert_eq!(&shown.data[3 * n..4 * n], &[255; 4], "alpha unchanged");
 }
 
-#[test]
-fn placed_cmyk_colour_survives_reopen() {
-    let mut doc = cmyk_place(&RED.repeat(4));
-    let before = shown_rgb(&doc);
+/// Save `doc` as PSD the way the app does and read it back without dither.
+fn save_and_reopen(doc: &Document) -> Document {
+    let mut doc = doc.clone();
     doc.composite
         .replace(composite_rgba(&doc))
         .expect("valid composite");
@@ -214,26 +213,53 @@ fn placed_cmyk_colour_survives_reopen() {
     };
     let reopened = pictura_codec::read_psd_with_options(&bytes, &options).expect("reads");
     assert_eq!(reopened.source.mode(), Some(ColorMode::Cmyk));
+    reopened
+}
+
+/// The first pixel of the composite the file stored.
+fn stored_rgb(doc: &Document) -> [u8; 3] {
+    let n = (doc.width * doc.height) as usize;
+    [
+        doc.composite.data[0],
+        doc.composite.data[n],
+        doc.composite.data[2 * n],
+    ]
+}
+
+// [pcg_cmyk_reopen]
+#[test]
+fn placed_cmyk_colour_survives_reopen() {
+    let doc = cmyk_place(&RED.repeat(4));
+    let before = shown_rgb(&doc);
+    assert!(
+        !doc.source.cmyk_encodings().is_empty(),
+        "the mapping is recorded"
+    );
+    let reopened = save_and_reopen(&doc);
     assert_eq!(shown_rgb(&reopened), before, "a fresh composite matches");
-    let n = (reopened.width * reopened.height) as usize;
-    let stored = [
-        reopened.composite.data[0],
-        reopened.composite.data[n],
-        reopened.composite.data[2 * n],
-    ];
-    // ponytail: the save re-encodes the mapped composite, one more profile
-    // round trip that drifts near the gamut edge; exact parity is #1962.
-    for (s, b) in stored.iter().zip(before) {
-        assert!(s.abs_diff(b) <= 8, "stored {stored:?} vs shown {before:?}");
-    }
+    assert_eq!(
+        stored_rgb(&reopened),
+        before,
+        "the stored composite matches"
+    );
+}
+
+// [pcg_cmyk_resave]
+#[test]
+fn placed_cmyk_colour_survives_a_second_save() {
+    let doc = cmyk_place(&RED.repeat(4));
+    let before = shown_rgb(&doc);
+    let twice = save_and_reopen(&save_and_reopen(&doc));
+    assert_eq!(stored_rgb(&twice), before);
+    assert_eq!(shown_rgb(&twice), before);
 }
 
 #[test]
 fn placed_rgba_outside_cmyk_is_unchanged() {
     for mode in [ColorMode::Rgb, ColorMode::Lab] {
-        let doc = doc_in(mode);
+        let mut doc = doc_in(mode);
         assert_eq!(
-            crate::placed_rgba_in_document_mode(&doc, RED.repeat(4)),
+            crate::placed_rgba_in_document_mode(&mut doc, RED.repeat(4)),
             RED.repeat(4),
             "{mode:?}"
         );

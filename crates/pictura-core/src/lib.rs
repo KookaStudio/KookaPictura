@@ -67,7 +67,7 @@ pub use annotations::{
 pub use crs::CrsSettings;
 pub use digest::content_digest;
 pub use document_composite::CompositeState;
-pub use document_source::{DocumentStateError, SourceState};
+pub use document_source::{CmykEncodings, DocumentStateError, SourceState};
 pub use edition::{Edition, Feature};
 pub use global_light::GlobalLight;
 pub use guides::{guide_near, Guide, GuideOrientation};

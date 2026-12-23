@@ -1,5 +1,8 @@
 //! Source representation and profile provenance, changed as checked values.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use crate::{BitDepth, ColorMode, Plane, Samples, SourcePlanes};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +28,38 @@ pub struct SourceState {
     original_profile: Option<Plane<u8>>,
     working_profile: Option<Plane<u8>>,
     jpeg2000_indexed: Option<Plane<u8>>,
+    cmyk_encodings: CmykEncodings,
+}
+
+/// The CMYK numbers a CMYK document's colours were mapped from, keyed by the
+/// RGB they decode to, so a save can emit them instead of re-encoding the
+/// mapped colour (an ICC round trip drifts near the gamut edge). Entries are
+/// hints: the writer emits only those that still decode to their key.
+///
+/// ponytail: one entry per distinct recorded colour, never pruned; a large
+/// photo adds a few MB. Shared across snapshots by the `Arc`.
+#[derive(Clone, Default, PartialEq)]
+pub struct CmykEncodings(Arc<HashMap<[u8; 3], [u8; 4]>>);
+
+impl CmykEncodings {
+    pub fn get(&self, rgb: [u8; 3]) -> Option<[u8; 4]> {
+        self.0.get(&rgb).copied()
+    }
+    pub fn iter(&self) -> impl Iterator<Item = ([u8; 3], [u8; 4])> + '_ {
+        self.0.iter().map(|(rgb, cmyk)| (*rgb, *cmyk))
+    }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for CmykEncodings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "CmykEncodings({} colours)", self.0.len())
+    }
 }
 
 impl SourceState {
@@ -172,6 +207,17 @@ impl SourceState {
         }
         store.samples = samples;
         Ok(())
+    }
+
+    pub fn cmyk_encodings(&self) -> &CmykEncodings {
+        &self.cmyk_encodings
+    }
+    /// Record `(rgb, cmyk)` pairs; a later pair for the same RGB wins.
+    pub fn record_cmyk_encodings(&mut self, pairs: impl IntoIterator<Item = ([u8; 3], [u8; 4])>) {
+        let mut pairs = pairs.into_iter().peekable();
+        if pairs.peek().is_some() {
+            Arc::make_mut(&mut self.cmyk_encodings.0).extend(pairs);
+        }
     }
 
     pub fn set_original_profile(&mut self, profile: Option<Plane<u8>>) {
