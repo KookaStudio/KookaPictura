@@ -322,6 +322,12 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     saveHooks.saveSession = [this]() { saveSession(); };
     saveHooks.foregroundColor = [this]() { return foregroundColor(); };
     saveHooks.backgroundColor = [this]() { return backgroundColor(); };
+    saveHooks.commitTextEdit = [this](PictureView* view) {
+        TextSession* session = tools_ ? tools_->textSession() : nullptr;
+        if (session && session->textActive() && tools_->view() == view) {
+            session->commitText();
+        }
+    };
     importSave_ = std::make_unique<ImportSaveCoordinator>(*documents_, this,
                                                          std::move(saveHooks), this);
     menu_->setCollaborators(documents_.get(), panels_.get(), importSave_.get());

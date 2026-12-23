@@ -354,13 +354,13 @@ public:
 
     bool commitText() override
     {
-        if (!active_ || !ctx_) {
+        ToolServices* const ctx = ctx_;
+        if (!active_ || !ctx) {
             return false;
         }
         const QPointer<PictureView> v = view_;
-        std::optional<pictura::type_api::EditSession> session = std::move(editSession_);
-        editSession_.reset();
-        const bool current = v == ctx_->view();
+        std::optional<pictura::type_api::EditSession> session = std::exchange(editSession_, std::nullopt);
+        const bool current = v == ctx->view();
         const QString text = edit_.text();
         const SelectionMode mode = mode_;
         const TypeEdit edit = currentSetting();
@@ -373,8 +373,8 @@ public:
         if (session) {
             const QString editPath = session->path();
             if (session->commit({text, family, edit.placement, edit.character, edit.paragraph})) {
-                type_action::recordSpec(*ctx_, "type.edit.layer", {text, family, edit.placement, edit.character, edit.paragraph});
-                if (current) ctx_->notifyLayerCreated(editPath);
+                type_action::recordSpec(*ctx, "type.edit.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+                if (current) ctx->notifyLayerCreated(editPath);
             }
             return true;
         }
@@ -383,17 +383,17 @@ public:
         }
         if (mask_) {
             if (pictura::type_api::commitMask(*v, {text, family, edit.placement, edit.character, edit.paragraph}, selectionModeString(mode))) {
-                type_action::recordSpec(*ctx_, "type.new.mask", {text, family, edit.placement, edit.character, edit.paragraph}, QJsonObject{{QStringLiteral("mode"), selectionModeString(mode)}});
-                ctx_->emitSelectionCommitted();
+                type_action::recordSpec(*ctx, "type.new.mask", {text, family, edit.placement, edit.character, edit.paragraph}, QJsonObject{{QStringLiteral("mode"), selectionModeString(mode)}});
+                ctx->emitSelectionCommitted();
             }
             return true;
         }
         const QString created = pictura::type_api::commitLayer(*v, {text, family, edit.placement, edit.character, edit.paragraph});
         if (created.isEmpty()) {
-            ctx_->refused(QStringLiteral("Type layers can only be added to an 8-bit RGB document"));
+            ctx->refused(QStringLiteral("Type layers can only be added to an 8-bit RGB document"));
         } else {
-            type_action::recordSpec(*ctx_, "type.new.layer", {text, family, edit.placement, edit.character, edit.paragraph});
-            if (current) ctx_->notifyLayerCreated(created);
+            type_action::recordSpec(*ctx, "type.new.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+            if (current) ctx->notifyLayerCreated(created);
         }
         return true;
     }

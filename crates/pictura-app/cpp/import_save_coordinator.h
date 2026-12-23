@@ -57,6 +57,9 @@ public:
         std::function<void()> saveSession;
         std::function<QColor()> foregroundColor;
         std::function<QColor()> backgroundColor;
+        // Commit an open type session on `view` before a close checks for
+        // unsaved changes, so the prompt covers the text.
+        std::function<void(PictureView*)> commitTextEdit;
     };
 
     ImportSaveCoordinator(DocumentRegistry& documents, QWidget* dialogParent,
