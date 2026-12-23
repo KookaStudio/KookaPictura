@@ -44,7 +44,15 @@ unreplaced `@TOKEN@` placeholder.
   aarch64 source with each AppImage's SHA-256, its `package()` installs the
   extracted bundle under `/opt/kooka-pictura` with `/usr/bin/pictura` as a
   symlink and removes the bundle's package-method marker, and the `.SRCINFO`
-  fields equal the PKGBUILD's
+  fields, including the host-library `depends`, equal the PKGBUILD's
+
+#### Scenario: The AUR package installs files any user can run [pmm_aur_modes]
+
+- **WHEN** the PKGBUILD's `package()` runs over an extracted AppImage whose
+  directories are `0700` and some of whose files are world-writable
+- **THEN** every installed directory is `0755`, no installed file is writable
+  by group or others, every file is readable by all, and executables keep their
+  execute bits
 
 #### Scenario: Bad input writes nothing [pmm_refused]
 

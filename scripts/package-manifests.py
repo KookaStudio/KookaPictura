@@ -116,7 +116,7 @@ def yaml_scalars(text: str) -> dict[str, str]:
 def pkgbuild_fields(path: Path) -> dict[str, list[str]]:
     """Source a PKGBUILD in bash and return its .SRCINFO-relevant arrays."""
     names = (
-        "pkgname pkgver pkgrel pkgdesc url arch license provides conflicts options "
+        "pkgname pkgver pkgrel pkgdesc url arch license depends provides conflicts options "
         "source_x86_64 source_aarch64 sha256sums_x86_64 sha256sums_aarch64"
     ).split()
     script = 'source "$1"; shift; for n; do declare -n v=$n; for e in "${v[@]}"; do printf "%s\\t%s\\n" "$n" "$e"; done; unset -n v; done'
@@ -292,7 +292,60 @@ def test_aur_package() -> None:
     assert 'rm -f "$pkgdir$prefix/share/kooka-pictura/package-method"' in text
     marker = (ROOT / ".github" / "actions" / "linux-bundle" / "action.yml").read_text(encoding="utf-8")
     assert "AppDir/usr/share/kooka-pictura/package-method" in marker, "marker path moved"
+    assert fields["depends"] == ["fontconfig", "freetype2", "gmp", "libglvnd", "libx11", "libxcb"]
     subprocess.run(["bash", "-n", str(folder / "PKGBUILD")], check=True)
+
+
+def test_aur_package_modes() -> None:
+    """Run the real package() over an extracted tree with --appimage-extract's modes."""
+    out, _ = _generated("v0.5.0")
+    work = Path(tempfile.mkdtemp(prefix="package-manifests-modes-"))
+    tree = work / "src" / "squashfs-root" / "usr"
+    files = {
+        "bin/pictura": 0o755,
+        "lib/libQt6Core.so.6": 0o644,
+        "plugins/platforms/libqxcb.so": 0o755,
+        "share/applications/pictura.desktop": 0o644,
+        "share/icons/hicolor/512x512/apps/pictura.png": 0o644,
+        "share/metainfo/pictura.metainfo.xml": 0o644,
+        "share/doc/libfoo/copyright": 0o666,
+        "share/kooka-pictura/package-method": 0o644,
+    }
+    for rel, mode in files.items():
+        path = tree / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(rel + "\n")
+        path.chmod(mode)
+    for path in sorted(tree.rglob("*"), reverse=True) + [tree, tree.parent]:
+        if path.is_dir():
+            path.chmod(0o700)
+    pkg = work / "pkg"
+    subprocess.run(
+        ["bash", "-c", 'set -e; source "$1"; cd "$2"; pkgdir=$3; package', "pkgbuild",
+         str(out / "aur" / "kooka-pictura-bin" / "PKGBUILD"), str(work / "src"), str(pkg)],
+        check=True,
+    )
+    opt = pkg / "opt" / "kooka-pictura"
+    assert (opt / "bin" / "pictura").is_file()
+    assert (opt / "share" / "doc" / "libfoo" / "copyright").is_file(), "doc must stay private"
+    assert not (opt / "share" / "kooka-pictura" / "package-method").exists()
+    for rel in ("applications/pictura.desktop", "icons/hicolor/512x512/apps/pictura.png",
+                "metainfo/pictura.metainfo.xml"):
+        assert (pkg / "usr" / "share" / rel).is_file(), rel
+    link = pkg / "usr" / "bin" / "pictura"
+    assert link.is_symlink() and str(link.readlink()) == "/opt/kooka-pictura/bin/pictura"
+    for path in [pkg, *pkg.rglob("*")]:
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode & 0o777
+        rel = path.relative_to(pkg)
+        if path.is_dir():
+            assert mode == 0o755, f"{rel} is {oct(mode)}"
+        else:
+            assert mode & 0o022 == 0, f"{rel} is writable by others: {oct(mode)}"
+            assert mode & 0o044 == 0o044, f"{rel} is not readable by all: {oct(mode)}"
+    assert (opt / "bin" / "pictura").stat().st_mode & 0o111 == 0o111, "binary lost +x"
+    assert (opt / "lib" / "libQt6Core.so.6").stat().st_mode & 0o111 == 0
 
 
 def test_refused_input() -> None:
@@ -333,6 +386,7 @@ def self_check() -> int:
         test_winget_manifests,
         test_scoop_manifest,
         test_aur_package,
+        test_aur_package_modes,
         test_refused_input,
         test_release_wiring,
         test_updater_ignores_bundle,

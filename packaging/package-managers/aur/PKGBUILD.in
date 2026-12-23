@@ -8,6 +8,8 @@ pkgdesc="Raster image editor modeled on Photoshop CS6"
 arch=('x86_64' 'aarch64')
 url="https://github.com/KookaStudio/KookaPictura"
 license=('GPL-3.0-or-later')
+# Host libraries the bundle does not carry (it ships its own Qt).
+depends=('fontconfig' 'freetype2' 'gmp' 'libglvnd' 'libx11' 'libxcb')
 provides=('kooka-pictura')
 conflicts=('kooka-pictura')
 options=('!strip' '!debug')
@@ -41,4 +43,7 @@ package() {
     # release page instead of replacing an AppImage that is not there.
     rm -f "$pkgdir$prefix/share/kooka-pictura/package-method"
     ln -s "$prefix/bin/pictura" "$pkgdir/usr/bin/pictura"
+    # --appimage-extract leaves directories 0700 and some files world-writable,
+    # and cp -a keeps both; normalize so any user can run the installed bundle.
+    chmod -R u=rwX,go=rX "$pkgdir"
 }
