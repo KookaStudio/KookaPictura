@@ -112,6 +112,10 @@ here.
   application, used in the top-level `README.md`. Original project artwork
   released under **MIT**. Metadata stripped, so it carries no Adobe-tool
   creator strings.
+- `site/assets/carousel-*.jpg` — captures of the running Kooka Pictura
+  application by the project owner (December 2026), used in the website's
+  screenshot gallery. Converted from PNG to JPEG with metadata stripped.
+  Released under **MIT**, like `screenshot01.jpg`.
 
 ## Fonts
 
@@ -126,6 +130,19 @@ here.
   application UI font, embedded via `assets/pictura.qrc` and registered at
   startup. **SIL Open Font License 1.1**; license text at
   `LICENSES/NotoSans-OFL.txt`.
+- `site/fonts/PlayfairDisplay-Variable.ttf`,
+  `site/fonts/PlayfairDisplay-Italic-Variable.ttf` — Playfair Display
+  (variable weight, upright and italic), copyright 2017 The Playfair Display
+  Project Authors, vendored unmodified from `google/fonts`
+  `ofl/playfairdisplay/` at commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`
+  and renamed (the upstream names carry `[wght]`). The website's display
+  face. **SIL Open Font License 1.1**; license text at
+  `LICENSES/PlayfairDisplay-OFL.txt`.
+- `site/fonts/Inter-Variable.ttf` — Inter (variable optical size and weight),
+  copyright 2020 The Inter Project Authors, vendored unmodified from
+  `google/fonts` `ofl/inter/` at the same commit and renamed. The website's
+  body face. **SIL Open Font License 1.1**; license text at
+  `LICENSES/Inter-OFL.txt`.
 - `assets/fonts/Cantarell-Light.otf` — Cantarell Light, version 0.301,
   copyright 2019 The Cantarell Project Authors
   (https://gitlab.gnome.org/GNOME/cantarell-fonts), copied unmodified from the

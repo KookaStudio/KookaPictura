@@ -8,7 +8,8 @@
       "extra-files": [
         { "type": "generic", "path": "Cargo.toml" },
         { "type": "generic", "path": "CMakeLists.txt" },
-        { "type": "generic", "path": "flatpak/io.github.KookaStudio.KookaPictura.metainfo.xml" }
+        { "type": "generic", "path": "flatpak/io.github.KookaStudio.KookaPictura.metainfo.xml" },
+        { "type": "generic", "path": "site/index.html" }
       ]
     }
   }
