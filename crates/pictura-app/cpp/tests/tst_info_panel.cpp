@@ -96,6 +96,7 @@ private slots:
     void unitInheritanceAndNoSizeMenu();
     void selectionDrivesSizeAndBlanksWithoutOne();
     void rulerModeSwapsTopRightBlock();
+    void rulerModeKeepsTheColorMode();
     void offCanvasBlanksColorReadouts();
     void docLineIsPresent();
     void documentDetailsShowDimensionsModeAndState();
@@ -350,6 +351,20 @@ void InfoPanelTest::rulerModeSwapsTopRightBlock()
     QVERIFY2(panel_->colorBlockTextForTest(1).contains(QStringLiteral("C :")),
              "CMYK block restored");
     QCOMPARE(panel_->sizeTextForTest(), QStringLiteral("4 × 4"));
+}
+
+// [info_ruler_keeps_mode]
+void InfoPanelTest::rulerModeKeepsTheColorMode()
+{
+    openDocument(QStringLiteral("RulerKeepsMode"));
+    panel_->setColorModeForTest(1, QStringLiteral("Lab"));
+    panel_->setBitDepthForTest(1, 16);
+    panel_->setRulerMode(true);
+    panel_->setRulerMode(false);
+    QCOMPARE(panel_->colorModeForTest(1), QStringLiteral("Lab"));
+    QCOMPARE(panel_->colorFooterForTest(1), QStringLiteral("16-bit"));
+    QVERIFY2(panel_->colorBlockTextForTest(1).startsWith(QStringLiteral("L :")),
+             qPrintable(panel_->colorBlockTextForTest(1)));
 }
 
 void InfoPanelTest::offCanvasBlanksColorReadouts()

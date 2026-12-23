@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gesture_readout.h"
 #include "snap.h"
 #include "tool_options.h"
 
@@ -82,6 +83,9 @@ struct ToolServices {
     // A Type tool started or stopped taking keystrokes.
     virtual void notifyTextEditing(bool active) = 0;
     virtual void emitSelectionCommitted() = 0;
+    // The drag in progress's geometry for the Info panel; the controller clears
+    // it when the drag ends, so a tool only publishes.
+    virtual void setGestureReadout(const GestureReadout& readout) = 0;
 
     // Canvas context-menu requests a handler raises; the frame wires them to the
     // widget that owns the menu, which the controller cannot reach.

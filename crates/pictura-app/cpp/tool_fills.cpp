@@ -73,7 +73,9 @@ public:
     void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
         if (ctx.dragging()) {
-            showAxis(ctx, constrained(imagePos, mods));
+            const QPointF end = constrained(imagePos, mods);
+            showAxis(ctx, end);
+            ctx.setGestureReadout(GestureReadout::line(start_, end));
         }
     }
 

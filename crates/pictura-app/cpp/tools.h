@@ -393,6 +393,8 @@ public:
     void selectLayer(const QString& path) override { emit layerSelectionRequested(path); }
     void notifyTextEditing(bool active) override { emit textEditingChanged(active); }
     void emitSelectionCommitted() override;
+    void setGestureReadout(const GestureReadout& readout) override;
+    const GestureReadout& gestureReadout() const { return gesture_; }
     void refreshAnnotations() override;
     int currentNote() const override { return currentNote_; }
     void setCurrentNote(int index) override;
@@ -640,6 +642,8 @@ signals:
     // The Ruler's measuring line changed (drawn, edited, cleared, or another
     // document's line is now shown); the options bar re-reads its readout.
     void rulerChanged();
+    // The drag in progress's Info readout changed (None when it ended).
+    void gestureReadoutChanged(const pictura::GestureReadout& readout);
     // The Note tool placed or picked note `index` (-1: none); the Notes panel
     // shows it.
     void noteActivated(int index);
@@ -871,6 +875,7 @@ private:
     // because the routing is cross-cutting; a tool handler's own drag anchor is
     // private to that handler.
     QPointF selectionMoveAnchor_;
+    GestureReadout gesture_;
     // The selection's bounds when the move began; empty without a selection.
     QRectF selectionMoveBounds_;
 

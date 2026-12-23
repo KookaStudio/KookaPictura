@@ -4,6 +4,8 @@
 #include <QtCore/QStringList>
 #include <QtWidgets/QWidget>
 
+#include "gesture_readout.h"
+
 class QColor;
 class QEvent;
 class QGridLayout;
@@ -31,6 +33,8 @@ public:
     // The Ruler tool's mode: the panel shows A/L and points W/H at the ruler.
     void setRulerMode(bool on);
     bool rulerMode() const { return rulerMode_; }
+    // The drag in progress's geometry; Kind::None returns to the idle readouts.
+    void setGestureReadout(const GestureReadout& readout);
     // The active tool and its keyboard hints, shown as their own readout row.
     void setToolInfo(const QString& name, const QStringList& hints);
     void refresh();
@@ -52,7 +56,11 @@ public:
     QStringList colorMenuTextsForTest(int index = 0) const;
     QString positionTextForTest() const;
     QString sizeTextForTest() const;
+    // The measure block (Ruler or gesture) in place of the top-right colour
+    // block; rulerTextForTest reads its values.
     QString rulerTextForTest() const;
+    bool measureShownForTest() const { return measureShown_; }
+    QStringList sizeKeysForTest() const { return size_->keyNames; }
     QString docTextForTest() const;
     QString documentDetailsForTest() const;
     QString layerDetailsForTest() const;
@@ -113,7 +121,12 @@ private:
     void refreshDocumentRows(int width, int height);
     void updateDocumentDetails();
     void refreshLayerPixel(int x, int y, bool inside);
-    void rebuildTopRight();
+    // Show the measure block or the colour block in the top-right cell and
+    // key the size block, rebuilding rows only when the keys change.
+    void updateMeasureBlocks();
+    QStringList measureKeys() const;
+    void refreshGesture(int width, int height);
+    QString formatAngle(double degrees) const;
     void refreshToolLabel();
     QString blockText(const Readout* readout) const;
     QString colorModeName(ColorReadout mode) const;
@@ -128,6 +141,9 @@ private:
     QGridLayout* grid_ = nullptr;
     Readout* topLeft_ = nullptr;
     Readout* topRight_ = nullptr;
+    Readout* measure_ = nullptr;
+    bool measureShown_ = false;
+    GestureReadout gesture_;
     Readout* position_ = nullptr;
     Readout* size_ = nullptr;
     QWidget* contentWidget_ = nullptr;

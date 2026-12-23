@@ -106,6 +106,11 @@ InfoPanel::InfoPanel(QWidget* parent)
                            QStringLiteral("tool.eyedropper"), QStringLiteral("8-bit"),
                            MenuKind::Color);
     topRight_->colorMode = ColorReadout::Cmyk;
+    // The Ruler's and a gesture's readouts share the top-right cell; only one
+    // of the two blocks is shown, so the colour block keeps its mode.
+    measure_ = addReadout(grid_, 0, 1, measureKeys(), QStringLiteral("info.protractor"), QString(),
+                          MenuKind::None);
+    measure_->widget->hide();
     position_ = addReadout(grid_, 1, 0, {QStringLiteral("X"), QStringLiteral("Y")},
                            QStringLiteral("info.crosshair"), QString(), MenuKind::Unit);
     size_ = addReadout(grid_, 1, 1, {QStringLiteral("W"), QStringLiteral("H")},
@@ -185,6 +190,7 @@ InfoPanel::~InfoPanel()
 {
     delete topLeft_;
     delete topRight_;
+    delete measure_;
     delete position_;
     delete size_;
     for (auto* sampler : samplers_) delete sampler;
@@ -609,23 +615,6 @@ QString InfoPanel::colorModeName(ColorReadout mode) const
     return QString();
 }
 
-void InfoPanel::rebuildTopRight()
-{
-    grid_->removeWidget(topRight_->widget);
-    delete topRight_->widget;
-    delete topRight_;
-    if (rulerMode_) {
-        topRight_ = addReadout(grid_, 0, 1, {QStringLiteral("A"), QStringLiteral("L"), QStringLiteral("D2")},
-                               QStringLiteral("info.protractor"), QString(), MenuKind::None);
-    } else {
-        topRight_ = addReadout(grid_, 0, 1,
-                               {QStringLiteral("C"), QStringLiteral("M"), QStringLiteral("Y"),
-                                QStringLiteral("K")},
-                               QStringLiteral("tool.eyedropper"), QStringLiteral("8-bit"),
-                               MenuKind::Color);
-        topRight_->colorMode = ColorReadout::Cmyk;
-    }
-}
 
 void InfoPanel::setView(PictureView* view)
 {
@@ -670,7 +659,7 @@ void InfoPanel::setRulerMode(bool on)
         return;
     }
     rulerMode_ = on;
-    rebuildTopRight();
+    updateMeasureBlocks();
     refresh();
 }
 
@@ -735,6 +724,7 @@ void InfoPanel::refresh(bool full)
     if (!view_ || !view_->has_document()) {
         setValues(topLeft_, {});
         setValues(topRight_, {});
+        setValues(measure_, {});
         setValues(position_, {});
         setValues(size_, {});
         docLabel_->clear();
@@ -770,7 +760,7 @@ void InfoPanel::refresh(bool full)
                 || mode == ColorReadout::Rgb || mode == ColorReadout::Grayscale);
         };
         const bool leftNative = wantsSceneColor(topLeft_);
-        const bool rightNative = !rulerMode_ && wantsSceneColor(topRight_);
+        const bool rightNative = !measureShown_ && wantsSceneColor(topRight_);
         const auto scene = leftNative || rightNative ? hdr_scene_pixel(*view_, x, y)
                                                      : ::rust::Vec<double>{};
         QColor legacy;
@@ -792,28 +782,30 @@ void InfoPanel::refresh(bool full)
             refreshColorBlock(readout, legacy);
         };
         refreshReadout(topLeft_, leftNative);
-        if (!rulerMode_) {
+        if (!measureShown_) {
             refreshReadout(topRight_, rightNative);
         }
     } else {
         setValues(topLeft_, {});
-        if (!rulerMode_) {
+        if (!measureShown_) {
             setValues(topRight_, {});
         }
     }
 
-    if (rulerMode_) {
+    if (gesture_.kind != GestureReadout::Kind::None) {
+        refreshGesture(width, height);
+    } else if (rulerMode_) {
         // [X, Y, W, H, A, D1]; empty when no measuring line exists.
         const ::rust::Vec<double> m = ruler_measurement(*view_);
         if (m.size() >= 6) {
             const auto locale = uiNumericLocale();
-            setValues(topRight_, {locale.toString(m[4], 'f', 1) + QChar(u'°'),
+            setValues(measure_, {locale.toString(m[4], 'f', 1) + QChar(u'°'),
                                   position_->unit == MeasureUnit::Pixels ? locale.toString(m[5], 'f', 1) : formatMeasure(m[5], position_->unit, width),
                                   m.size() == 7 ? (position_->unit == MeasureUnit::Pixels ? locale.toString(m[6], 'f', 1) : formatMeasure(m[6], position_->unit, width)) : QString()});
             setValues(size_, {formatMeasure(m[2], size_->unit, width),
                               formatMeasure(m[3], size_->unit, height)});
         } else {
-            setValues(topRight_, {});
+            setValues(measure_, {});
             setValues(size_, {});
         }
     } else {
@@ -1102,7 +1094,7 @@ QString InfoPanel::sizeTextForTest() const
 QString InfoPanel::rulerTextForTest() const
 {
     QStringList values;
-    for (const QLabel* label : topRight_->values) {
+    for (const QLabel* label : measure_->values) {
         values << label->text();
     }
     while (!values.isEmpty() && values.last().isEmpty()) values.removeLast();

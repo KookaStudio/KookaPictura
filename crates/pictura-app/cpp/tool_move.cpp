@@ -187,6 +187,7 @@ public:
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
         last_ = imagePos;
+        pressPos_ = imagePos;
         totalDelta_ = QPointF();
         rawDelta_ = QPointF();
         ImageView* canvas = ctx.canvas();
@@ -254,9 +255,9 @@ public:
                     QPointF(qRound(totalDelta_.x()), qRound(totalDelta_.y())));
             }
             // ΔX / ΔY in the rulers' unit, by the pointer.
-            canvas->setDragSizeHint(
-                canvas->offsetReadout(QPointF(qRound(totalDelta_.x()), qRound(totalDelta_.y()))),
-                imagePos);
+            const QPointF offset(qRound(totalDelta_.x()), qRound(totalDelta_.y()));
+            canvas->setDragSizeHint(canvas->offsetReadout(offset), imagePos);
+            ctx.setGestureReadout(GestureReadout::line(pressPos_, pressPos_ + offset));
         }
     }
 
@@ -388,6 +389,7 @@ private:
     }
 
     QPointF last_;
+    QPointF pressPos_;
     // The image point of the press, carried by a drag into another document.
     QPointF grab_;
     // The pointer's travel; `totalDelta_` is that plus the smart-guide snap.

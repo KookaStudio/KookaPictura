@@ -37,6 +37,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tool_ruler.cpp
     crates/pictura-app/cpp/tool_selection.cpp
     crates/pictura-app/cpp/tool_services.h
+    crates/pictura-app/cpp/gesture_readout.h
     crates/pictura-app/cpp/tool_sessions.h
     crates/pictura-app/cpp/tool_shape.cpp
     crates/pictura-app/cpp/tool_slice.cpp

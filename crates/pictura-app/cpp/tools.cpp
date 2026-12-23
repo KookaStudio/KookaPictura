@@ -327,6 +327,7 @@ void ToolController::setActiveTool(ToolId id)
     }
     dragging_ = false;
     dragCommitted_ = false;
+    setGestureReadout({});
     cancelSelectionMove();
     cursorOverSelection_ = false;
     if (canvas_ && canvas_->movePreviewActive()) {
@@ -426,6 +427,7 @@ void ToolController::onSessionCancelled()
     temporarySampling_ = false;
     resetTransformUi();
     registry_.forEach([this](ToolHandler& handler) { handler.onSessionCancelled(*this); });
+    setGestureReadout({});
     refreshCursor(outlineModifiers_);
     refreshBrushOutline();
     refreshCloneOverlay();
@@ -565,6 +567,17 @@ void ToolController::refused(const QString& message) { emit pixelEditRefused(mes
 
 void ToolController::emitSelectionCommitted() { emit selectionCommitted(); }
 
+void ToolController::setGestureReadout(const GestureReadout& readout)
+{
+    // A Transform readout carries no values (the panel reads the session), so
+    // each drag step re-announces it.
+    if (gesture_ == readout && readout.kind != GestureReadout::Kind::Transform) {
+        return;
+    }
+    gesture_ = readout;
+    emit gestureReadoutChanged(gesture_);
+}
+
 void ToolController::unbindCanvas()
 {
     unbindHudColorPicker();
@@ -619,6 +632,7 @@ void ToolController::unbindCanvas()
     }
     dragging_ = false;
     dragCommitted_ = false;
+    setGestureReadout({});
     cancelSelectionMove();
     cursorOverSelection_ = false;
     if (discardedWarp) {
