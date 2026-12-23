@@ -935,6 +935,33 @@ the release/tag event, not `master`.
    `linux-packages.yml`, `snap.yml`, `flatpak.yml`, `windows.yml`, `macos.yml`);
    they attach the AppImage, `.deb`/`.rpm`, `.snap`, `.flatpak`, Windows
    installer/portable archive, and macOS DMG to the release.
+4. Once `appimage` and `windows` have uploaded, release-please calls
+   `package-manifests.yml`, which attaches
+   `KookaPictura-X.Y.Z-package-manifests.tar.gz` (see below).
+
+### Package-manager manifests
+
+`scripts/package-manifests.py generate --version vX.Y.Z --assets DIR --out DIR`
+fills the templates in `packaging/package-managers/` with the version and the
+SHA-256 of the setup `.exe`, the portable `.zip`, and both AppImages:
+
+- **winget**: `winget/manifests/k/KookaStudio/KookaPictura/X.Y.Z/`, the
+  version, installer (`nullsoft`, machine scope), and `en-US` locale manifests,
+  laid out as in `microsoft/winget-pkgs`.
+- **scoop**: `scoop/kooka-pictura.json` for the portable archive, with
+  `checkver`/`autoupdate` so a bucket can bump it on its own.
+- **AUR**: `aur/kooka-pictura-bin/PKGBUILD` and `.SRCINFO`. The package extracts
+  the AppImage into the same `/opt/kooka-pictura` layout as the `.deb`/`.rpm`
+  and drops the AppImage package-method marker.
+
+`package-manifests.yml` downloads those four assets from the release, runs the
+generator, and uploads the bundle. Regenerate for an existing tag with
+`gh workflow run package-manifests.yml -f tag=vX.Y.Z`; it uses the dispatched
+branch's generator, not the tag's. Publishing is manual for now (#1974): copy
+the winget folder into a `winget-pkgs` fork and open a PR, commit the scoop
+manifest to a bucket, and push the AUR folder to
+`aur.archlinux.org/kooka-pictura-bin.git`. There is no Homebrew cask until the
+DMG is signed and notarized (#704, #1973).
 
 ### Linux packages
 

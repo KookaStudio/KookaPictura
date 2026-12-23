@@ -72,3 +72,10 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
+
+  package-manifests:
+    needs: [release-please, appimage, windows]
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/package-manifests.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

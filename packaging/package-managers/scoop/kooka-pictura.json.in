@@ -1,0 +1,29 @@
+{
+    "version": "@VERSION@",
+    "description": "Raster image editor modeled on Photoshop CS6",
+    "homepage": "https://github.com/KookaStudio/KookaPictura",
+    "license": "GPL-3.0-or-later",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/KookaStudio/KookaPictura/releases/download/v@VERSION@/KookaPictura-@VERSION@-windows-x64-portable.zip",
+            "hash": "@SHA256_PORTABLE@"
+        }
+    },
+    "bin": "bin\\pictura.exe",
+    "shortcuts": [
+        [
+            "bin\\pictura.exe",
+            "Kooka Pictura"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/KookaStudio/KookaPictura"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/KookaStudio/KookaPictura/releases/download/v$version/KookaPictura-$version-windows-x64-portable.zip"
+            }
+        }
+    }
+}

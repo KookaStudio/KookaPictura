@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: KookaStudio.KookaPictura
+PackageVersion: @VERSION@
+MinimumOSVersion: 10.0.17763.0
+InstallerType: nullsoft
+Scope: machine
+ElevationRequirement: elevatesSelf
+UpgradeBehavior: install
+ProductCode: KookaPictura
+AppsAndFeaturesEntries:
+- DisplayName: Kooka Pictura
+  Publisher: Kooka Pictura
+  DisplayVersion: @VERSION@
+  ProductCode: KookaPictura
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/KookaStudio/KookaPictura/releases/download/v@VERSION@/KookaPictura-@VERSION@-windows-x64-setup.exe
+  InstallerSha256: @SHA256_SETUP@
+ManifestType: installer
+ManifestVersion: 1.6.0

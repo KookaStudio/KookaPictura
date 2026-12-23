@@ -1,0 +1,63 @@
+name: package-manifests
+
+# Generates the winget, scoop, and AUR (kooka-pictura-bin) manifests for a
+# release tag from that release's Windows installer, portable archive, and
+# AppImages, and attaches them as KookaPictura-X.Y.Z-package-manifests.tar.gz.
+# release-please.yml calls this after the appimage and windows uploads; run it
+# by hand to regenerate the bundle for an existing tag. It checks out the
+# calling ref, not the tag, so an older tag still gets the current generator.
+# Publishing the manifests to winget-pkgs, a scoop bucket, or the AUR is a
+# maintainer step. There is no pull-request dry run: the generator's self-check
+# runs in the guards gate, and a pull request has no release assets.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, e.g. v0.1.0 (a leading v is added if omitted)
+        type: string
+        required: true
+
+concurrency:
+  group: package-manifests-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  manifests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ startsWith(inputs.tag, 'v') && inputs.tag || format('v{0}', inputs.tag) }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the release assets
+        run: |
+          version=${RELEASE_TAG#v}
+          gh release download "$RELEASE_TAG" --dir assets \
+            --pattern "KookaPictura-$version-windows-x64-setup.exe" \
+            --pattern "KookaPictura-$version-windows-x64-portable.zip" \
+            --pattern "KookaPictura-$version-x86_64.AppImage" \
+            --pattern "KookaPictura-$version-aarch64.AppImage"
+
+      - name: Generate the manifests
+        run: |
+          python3 scripts/package-manifests.py generate \
+            --version "$RELEASE_TAG" --assets assets --out manifests
+
+      - name: Upload the manifest bundle
+        run: |
+          bundle="KookaPictura-${RELEASE_TAG#v}-package-manifests.tar.gz"
+          tar -czf "$bundle" -C manifests .
+          gh release upload "$RELEASE_TAG" "$bundle" --clobber
