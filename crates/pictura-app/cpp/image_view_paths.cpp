@@ -67,6 +67,40 @@ void ImageView::setPathOverlayVisible(bool editing, bool passive)
     }
 }
 
+QTransform ImageView::pathOverlayPreviewMap(const PathOverlay& overlay) const
+{
+    if (!transformActive_ || transformShapeLayer_.isEmpty()
+        || overlay.shapeLayer != transformShapeLayer_) {
+        return QTransform();
+    }
+    return transformLayerMap();
+}
+
+QRectF ImageView::pathOverlayCurveBoundsForTest() const
+{
+    return pathOverlayPreviewMap(pathOverlay_).map(pathOverlay_.curve).boundingRect();
+}
+
+QList<QPointF> ImageView::pathOverlayAnchorsForTest() const
+{
+    QList<QPointF> anchors = pathOverlay_.anchors;
+    const QTransform map = pathOverlayPreviewMap(pathOverlay_);
+    for (QPointF& anchor : anchors) {
+        anchor = map.map(anchor);
+    }
+    return anchors;
+}
+
+QList<QLineF> ImageView::pathOverlayHandlesForTest() const
+{
+    QList<QLineF> handles = pathOverlay_.handles;
+    const QTransform map = pathOverlayPreviewMap(pathOverlay_);
+    for (QLineF& handle : handles) {
+        handle = map.map(handle);
+    }
+    return handles;
+}
+
 // Drawn in widget space so lines and glyphs keep their screen size at any zoom.
 void ImageView::paintPathOverlay(QPainter& painter)
 {
@@ -78,6 +112,7 @@ void ImageView::paintPathOverlay(QPainter& painter)
         return;
     }
     const QTransform toWidget = imageToUnrotated();
+    const QTransform outlineToWidget = pathOverlayPreviewMap(o) * toWidget;
     const QColor blue = o.lineColor;
     painter.save();
     painter.setTransform(viewRotation());
@@ -102,7 +137,7 @@ void ImageView::paintPathOverlay(QPainter& painter)
     }
 
     // White under blue reads over light and dark pixels alike.
-    QPainterPath curve = toWidget.map(o.curve);
+    QPainterPath curve = outlineToWidget.map(o.curve);
     if (showPassive) {
         curve.addPath(toWidget.map(o.passiveCurve));
     }
@@ -119,23 +154,23 @@ void ImageView::paintPathOverlay(QPainter& painter)
     painter.drawPath(preview);
     if (!o.bounds.isNull()) {
         painter.setPen(QPen(blue, 1.0));
-        painter.drawRect(toWidget.mapRect(o.bounds));
+        painter.drawRect(outlineToWidget.mapRect(o.bounds));
     }
 
     painter.setPen(QPen(blue, 1.0));
     for (const QLineF& line : o.handles) {
-        painter.drawLine(toWidget.map(line));
+        painter.drawLine(outlineToWidget.map(line));
     }
     painter.setBrush(Qt::white);
     for (const QLineF& line : o.handles) {
-        painter.drawEllipse(toWidget.map(line.p2()), 2.6, 2.6);
+        painter.drawEllipse(outlineToWidget.map(line.p2()), 2.6, 2.6);
     }
 
     // Hollow squares, the active anchor (or a selected component's every
     // anchor) solid, as CS6 draws them.
     painter.setPen(QPen(blue, 1.2));
     for (int i = 0; i < o.anchors.size(); ++i) {
-        const QPointF p = toWidget.map(o.anchors.at(i));
+        const QPointF p = outlineToWidget.map(o.anchors.at(i));
         painter.setBrush(o.anchorsSolid || i == o.activeAnchor || o.selectedAnchors.contains(i) ? QBrush(blue)
                                                                  : QBrush(Qt::white));
         painter.drawRect(QRectF(p.x() - 2.5, p.y() - 2.5, 5.0, 5.0));

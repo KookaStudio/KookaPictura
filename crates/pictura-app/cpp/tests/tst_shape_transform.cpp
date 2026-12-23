@@ -5,6 +5,9 @@
 
 #include <QtTest/QtTest>
 
+#include <QtGui/QMouseEvent>
+#include <QtWidgets/QApplication>
+
 #include "api/layers_api.h"
 #include "api/transform_api.h"
 #include "commands.h"
@@ -67,6 +70,7 @@ private slots:
     void moveToolMovesTheShape();
     void transformCommandsMapTheOutline();
     void rotationPreviewTurnsTheLayer();
+    void scalePreviewMovesShapePathOverlay();
     void rotatedShapeEdgesAreSmooth();
 
 private:
@@ -195,6 +199,97 @@ void ShapeTransformTest::rotationPreviewTurnsTheLayer()
                                 .arg(corner.y())));
         f.tools->cancelFreeTransform();
     }
+}
+
+void ShapeTransformTest::scalePreviewMovesShapePathOverlay()
+{
+    Fixture f(*window_, seed(), QStringLiteral("pictura_shape_overlay_preview"));
+    QVERIFY(f.ok());
+    pictura::ShapeSpec ellipse{};
+    ellipse.kind = 2;
+    ellipse.boxed = true;
+    ellipse.x0 = 20;
+    ellipse.y0 = 15;
+    ellipse.x1 = 60;
+    ellipse.y1 = 45;
+    const QString shape = pictura::shape_add_layer(*f.view, ellipse, kRed);
+    QVERIFY(!shape.isEmpty());
+    f.frame.selectLayerPath(shape);
+    f.canvas->setSmartGuidesEnabled(false);
+    f.frame.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&f.frame));
+    f.frame.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&f.frame));
+    const int history = f.view->history_index();
+    const QRect originalBox = controlsBox(*f.view, shape);
+
+    const auto scaleWithMouse = [&] {
+        f.canvas->setFocus();
+        QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+        QVERIFY(f.tools->transformPending());
+        QVERIFY(!pictura::path_transform_active(*f.view));
+        const QPolygonF quad = pictura::transform_api::quad(*f.view).corners;
+        QCOMPARE(quad.size(), 4);
+        const QPoint start = f.canvas->imageToWidget(quad.at(2)).toPoint();
+        const QPoint end = f.canvas->imageToWidget(quad.at(2) + QPointF(24, 18)).toPoint();
+        QTest::mousePress(f.canvas, Qt::LeftButton, Qt::NoModifier, start);
+        QVERIFY(f.view->transform_drag_handle() >= 0);
+        QMouseEvent drag(QEvent::MouseMove, end, f.canvas->mapToGlobal(end),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(f.canvas, &drag);
+        QTest::mouseRelease(f.canvas, Qt::LeftButton, Qt::NoModifier, end);
+        QVERIFY(f.tools->transformPending());
+        QCOMPARE(f.view->transform_drag_handle(), -1);
+        QCOMPARE(f.view->history_index(), history);
+        QCOMPARE(controlsBox(*f.view, shape), originalBox);
+        QVERIFY(f.canvas->transformLayerMapForTest().mapRect(QRectF(originalBox)).width()
+                > originalBox.width());
+    };
+
+    f.frame.setActiveTool(pictura::ToolId::Move);
+    const QRectF targetOutline = f.canvas->targetPathCurveForTest().boundingRect();
+    QVERIFY(!targetOutline.isEmpty());
+    scaleWithMouse();
+    QCOMPARE(f.canvas->targetPathCurveForTest().boundingRect(),
+             f.canvas->transformLayerMapForTest().mapRect(targetOutline));
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    QVERIFY(!f.tools->transformPending());
+    QCOMPARE(f.canvas->targetPathCurveForTest().boundingRect(), targetOutline);
+
+    f.frame.setActiveTool(pictura::ToolId::DirectSelection);
+    const QRectF originalOutline = f.canvas->pathOverlayCurveBoundsForTest();
+    const QList<QPointF> originalAnchors = f.canvas->pathOverlayAnchorsForTest();
+    const QList<QLineF> originalHandles = f.canvas->pathOverlayHandlesForTest();
+    QVERIFY(!originalOutline.isEmpty());
+    QVERIFY(!originalAnchors.isEmpty());
+    QVERIFY(!originalHandles.isEmpty());
+    QVERIFY(f.canvas->pathOverlayVisibleForTest());
+    scaleWithMouse();
+    const QTransform preview = f.canvas->transformLayerMapForTest();
+    const QRectF previewOutline = f.canvas->pathOverlayCurveBoundsForTest();
+    QCOMPARE(previewOutline, preview.mapRect(originalOutline));
+    QList<QPointF> previewAnchors;
+    for (const QPointF& anchor : originalAnchors) {
+        previewAnchors.append(preview.map(anchor));
+    }
+    QCOMPARE(f.canvas->pathOverlayAnchorsForTest(), previewAnchors);
+    QList<QLineF> previewHandles;
+    for (const QLineF& handle : originalHandles) {
+        previewHandles.append(preview.map(handle));
+    }
+    QCOMPARE(f.canvas->pathOverlayHandlesForTest(), previewHandles);
+
+    QTest::keyClick(f.canvas, Qt::Key_Return);
+    QVERIFY(!f.tools->transformPending());
+    QCOMPARE(f.view->history_index(), history + 1);
+    QVERIFY(pictura::shape_is_shape(*f.view, shape));
+    const QRectF committed = f.canvas->pathOverlayCurveBoundsForTest();
+    QVERIFY(QLineF(committed.topLeft(), previewOutline.topLeft()).length() < 0.01);
+    QVERIFY(QLineF(committed.bottomRight(), previewOutline.bottomRight()).length() < 0.01);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->history_index(), history);
+    QCOMPARE(f.canvas->pathOverlayAnchorsForTest(), originalAnchors);
+    QCOMPARE(f.canvas->pathOverlayHandlesForTest(), originalHandles);
 }
 
 void ShapeTransformTest::rotatedShapeEdgesAreSmooth()

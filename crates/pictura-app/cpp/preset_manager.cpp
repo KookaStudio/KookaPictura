@@ -716,7 +716,7 @@ void pickCustomShapeLibrary(QWidget* parent, bool replace)
     });
 }
 
-void saveCustomShapeLibrary(QWidget* parent)
+void saveCustomShapeLibrary(QWidget* parent, PresetRows rows)
 {
     const auto kind = PresetType::CustomShapes;
     QFileDialog dialog(parent, QObject::tr("Save Preset Set"),
@@ -727,9 +727,8 @@ void saveCustomShapeLibrary(QWidget* parent)
     if (dialog.exec() != QDialog::Accepted) return;
     const QString path = dialog.selectedFiles().value(0);
     if (path.isEmpty()) return;
-    const auto rows = PresetStore::current().rows(kind);
     QPointer<QWidget> owner(parent);
-    QThreadPool::globalInstance()->start([owner, kind, path, rows] {
+    QThreadPool::globalInstance()->start([owner, kind, path, rows = std::move(rows)] {
         QString error;
         if (!savePresetFile(path, kind, rows, &error)) {
             QMetaObject::invokeMethod(QCoreApplication::instance(), [owner, error] {

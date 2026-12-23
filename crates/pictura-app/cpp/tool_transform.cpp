@@ -263,6 +263,7 @@ bool ToolController::beginTransformImpl(const QString& path, const QString& mode
                                       transform_preview_scale(*v), v->move_preview_above(),
                                       transform_api::previewAboveOrigin(*v),
                                       transform_api::previewAboveScale(*v));
+        canvas_->setTransformShapeLayer(shape_is_shape(*v, path) ? path : QString());
         updateTransformOverlay(v);
         // A transform session is modal: drop any transient Space pan so its
         // pan-disable is not swallowed by the override's pan guard.

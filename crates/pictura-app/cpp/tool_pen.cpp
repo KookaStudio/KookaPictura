@@ -61,6 +61,12 @@ bool readPoint(const PictureView& v, int sp, int pt, PathPointView& out)
 ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
 {
     ImageView::PathOverlay overlay;
+    if (path_target_is_layer(v)) {
+        const QString path = v.active_layer_path();
+        if (shape_is_shape(v, path)) {
+            overlay.shapeLayer = path;
+        }
+    }
     const auto fields = path_overlay_points(v);
     size_t field = 0;
     for (int sp = 0; field < fields.size(); ++sp) {

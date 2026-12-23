@@ -14,6 +14,7 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QItemSelectionModel>
 #include <QtCore/QLockFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -24,6 +25,9 @@
 #include <QtCore/QtEndian>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QScreen>
+#include <QtGui/QWindow>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QListView>
@@ -32,6 +36,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QToolButton>
 
 #include <cmath>
@@ -117,6 +122,16 @@ void selectLibraryFile(QFileDialog& dialog, const QString& path)
     dialog.selectFile(file.fileName());
 }
 
+QByteArray trianglePreset(pictura::PictureView& view)
+{
+    if (!pictura::path_append_corner(view, 8, 8, false)
+        || !pictura::path_append_corner(view, 30, 8, false)
+        || !pictura::path_append_corner(view, 20, 32, false)
+        || !pictura::path_close(view)) return {};
+    const auto encoded = pictura::custom_shape_preset(view, QStringLiteral("Triangle"));
+    return QByteArray(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+}
+
 QRectF subpathBounds(const Fixture& f, int sp)
 {
     const ::rust::Vec<double> b = pictura::path_subpath_bounds(*f.view, sp);
@@ -166,6 +181,8 @@ private slots:
     void cleanupTestCase();
     void customShapeLibraries();
     void pickerSaveConfirmsFinalPath();
+    void pickerViewsAndGroups();
+    void pickerSelectionActions();
     void defineCustomShape();
     void customShapeGeometry();
     void authoredProportions();
@@ -450,6 +467,189 @@ void CustomShapeLibrariesTest::pickerSaveConfirmsFinalPath()
     QVERIFY(declined);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), original);
+}
+
+void CustomShapeLibrariesTest::pickerViewsAndGroups()
+{
+    auto& frame = *window_;
+    QImage seed(40, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_picker_views"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    const auto kind = pictura::PresetType::CustomShapes;
+    auto& store = pictura::PresetStore::current();
+    const auto before = store.rows(kind);
+    const auto restore = qScopeGuard([&] { store.replace(kind, before); });
+    QVERIFY(store.reset(kind, false));
+    const QByteArray preset = trianglePreset(*f.view);
+    QVERIFY(!preset.isEmpty());
+    const auto imported = pictura::readPresetLibrary(kind, QStringLiteral("kpset"), preset);
+    QVERIFY(imported.ok);
+    QVERIFY(store.append(kind, imported.rows));
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* menu = picker->menu();
+    const auto close = qScopeGuard([menu] { menu->close(); });
+    menu->popup(picker->mapToGlobal(QPoint(0, picker->height())));
+    auto* panel = menu->findChild<QWidget*>(QStringLiteral("optionsShapeCustomPanel"));
+    auto* grip = menu->findChild<QWidget*>(QStringLiteral("optionsShapeCustomResize"));
+    auto* gear = menu->findChild<QToolButton*>(QStringLiteral("optionsShapeCustomGear"));
+    auto* group = menu->findChild<QToolButton*>(QStringLiteral("optionsShapeCustomDefaults"));
+    auto* defaults = menu->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomDefaultGrid"));
+    auto* custom = menu->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
+    QVERIFY(panel && grip && group && defaults && custom && gear && gear->menu());
+    QTRY_VERIFY(panel->isVisible());
+    QVERIFY(defaults->count() > 0);
+    QCOMPARE(custom->count(), 1);
+    QTest::mouseClick(custom->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      custom->visualItemRect(custom->item(0)).center());
+    auto* shape = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    QCOMPARE(shape->get().customPreset, preset);
+    auto options = shape->get();
+    options.geometry = 4;
+    shape->set(options);
+
+    group->click();
+    QVERIFY(defaults->isHidden());
+    QVERIFY(custom->isVisible());
+    group->click();
+    QVERIFY(defaults->isVisible());
+    auto* scroll = panel->findChild<QScrollArea*>();
+    QVERIFY(scroll && menu->windowHandle());
+    const QSize originalWindow = menu->size();
+    const QSize originalViewport = scroll->viewport()->size();
+    const auto dragGrip = [grip](const QPoint& shift) {
+        const QPoint start = grip->rect().center();
+        const QPoint end = grip->mapToGlobal(start) + shift;
+        QTest::mousePress(grip, Qt::LeftButton, Qt::NoModifier, start);
+        QMouseEvent drag(QEvent::MouseMove, grip->mapFromGlobal(end), end,
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(grip, &drag);
+        QTest::mouseRelease(grip, Qt::LeftButton, Qt::NoModifier, grip->mapFromGlobal(end));
+    };
+    const auto checkPopup = [&] {
+        QCOMPARE(menu->windowHandle()->size(), menu->size());
+        QVERIFY(menu->screen()->availableGeometry().contains(menu->geometry()));
+        for (auto* control : {panel, grip, static_cast<QWidget*>(gear), static_cast<QWidget*>(scroll)}) {
+            QVERIFY(control->isVisible());
+            QVERIFY(menu->rect().contains(QRect(control->mapTo(menu, QPoint()), control->size())));
+        }
+    };
+    const QPoint growth(44, 30);
+    dragGrip(growth);
+    const QSize enlargedWindow = originalWindow + QSize(growth.x(), growth.y());
+    QTRY_COMPARE(menu->size(), enlargedWindow);
+    QTRY_COMPARE(scroll->viewport()->size(), originalViewport + QSize(growth.x(), growth.y()));
+    checkPopup();
+    menu->close();
+    menu->popup(picker->mapToGlobal(QPoint(0, picker->height())));
+    QTRY_VERIFY(grip->isVisible());
+    QCOMPARE(menu->size(), enlargedWindow);
+    checkPopup();
+    dragGrip(-growth);
+    QTRY_COMPARE(menu->size(), originalWindow);
+    QTRY_COMPARE(scroll->viewport()->size(), originalViewport);
+    checkPopup();
+
+    struct Presentation { const char* action; QListView::ViewMode layout; int iconWidth; bool showsName; };
+    for (const auto& mode : {Presentation{"Text", QListView::ListMode, 0, true},
+                             Presentation{"SmallThumbnail", QListView::IconMode, 26, false},
+                             Presentation{"LargeThumbnail", QListView::IconMode, 48, false},
+                             Presentation{"SmallList", QListView::ListMode, 26, true},
+                             Presentation{"LargeList", QListView::ListMode, 48, true}}) {
+        auto* action = gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustom")
+                                                        + QString::fromLatin1(mode.action));
+        QVERIFY(action);
+        action->trigger();
+        QVERIFY(action->isChecked());
+        QCOMPARE(custom->viewMode(), mode.layout);
+        QCOMPARE(custom->iconSize().width(), mode.iconWidth);
+        QCOMPARE(custom->item(0)->text(), mode.showsName ? QStringLiteral("Triangle") : QString());
+        QCOMPARE(custom->item(0)->icon().isNull(), mode.iconWidth == 0);
+        QCOMPARE(shape->get().customPreset, preset);
+        QCOMPARE(shape->get().geometry, 4);
+    }
+}
+
+void CustomShapeLibrariesTest::pickerSelectionActions()
+{
+    auto& frame = *window_;
+    QImage seed(40, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_picker_actions"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    const auto kind = pictura::PresetType::CustomShapes;
+    auto& store = pictura::PresetStore::current();
+    const auto before = store.rows(kind);
+    const auto restore = qScopeGuard([&] { store.replace(kind, before); });
+    const QByteArray preset = trianglePreset(*f.view);
+    QVERIFY(!preset.isEmpty());
+    const auto imported = pictura::readPresetLibrary(kind, QStringLiteral("kpset"), preset);
+    QVERIFY(imported.ok);
+    QVERIFY(store.replace(kind, imported.rows));
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* gear = picker->menu()->findChild<QToolButton*>(QStringLiteral("optionsShapeCustomGear"));
+    auto* defaults = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomDefaultGrid"));
+    QVERIFY(gear && gear->menu() && defaults);
+    const auto action = [gear](const char* suffix) {
+        return gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustom")
+                                                  + QString::fromLatin1(suffix));
+    };
+    auto* shape = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = shape->get();
+    options.geometry = 4;
+    shape->set(options);
+    QVERIFY(action("Append") && action("Rename") && action("Delete") && action("Export"));
+    action("Append")->trigger();
+    QVERIFY(defaults->count() > 1);
+    QCOMPARE(store.rows(kind).size(), defaults->count() + 1);
+    QVERIFY(action("Rename")->isEnabled());
+    int renameSeen = 0;
+    auto rename = answerNextDialog<QInputDialog>(frame, [](QInputDialog* dialog) {
+        dialog->setTextValue(QStringLiteral("Renamed triangle"));
+        dialog->accept();
+    }, &renameSeen);
+    action("Rename")->trigger();
+    QCOMPARE(renameSeen, 1);
+    QCOMPARE(store.rows(kind).first().name, QStringLiteral("Renamed triangle"));
+    QCOMPARE(picker->accessibleName(), QStringLiteral("Renamed triangle"));
+    QCOMPARE(shape->get().customPreset, preset);
+    QCOMPARE(shape->get().geometry, 4);
+    for (const auto reply : {QMessageBox::No, QMessageBox::Yes}) {
+        int deleteSeen = 0;
+        auto confirm = answerNextDialog<QMessageBox>(frame, [reply](QMessageBox* dialog) {
+            dialog->button(reply)->click();
+        }, &deleteSeen);
+        action("Delete")->trigger();
+        QCOMPARE(deleteSeen, 1);
+        QCOMPARE(store.rows(kind).size(), defaults->count() + (reply == QMessageBox::No ? 1 : 0));
+    }
+    QVERIFY(shape->get().customPreset.isEmpty());
+    QVERIFY(shape->get().geometry != 4);
+
+    defaults->setCurrentRow(0, QItemSelectionModel::ClearAndSelect);
+    defaults->item(1)->setSelected(true);
+    QVERIFY(!action("Rename")->isEnabled());
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString target = directory.filePath(QStringLiteral("selected.kpset"));
+    int exportSeen = 0;
+    auto exportDialog = answerNextDialog<QFileDialog>(frame, [&](QFileDialog* dialog) {
+        selectLibraryFile(*dialog, target);
+        static_cast<QDialog*>(dialog)->accept();
+    }, &exportSeen);
+    action("Export")->trigger();
+    QCOMPARE(exportSeen, 1);
+    QTRY_VERIFY(pictura::readPresetFile(target, kind).ok);
+    const auto exported = pictura::readPresetFile(target, kind);
+    QCOMPARE(exported.rows.size(), 2);
+    QCOMPARE(exported.rows.at(0).name, store.rows(kind).at(0).name);
+    QCOMPARE(exported.rows.at(1).name, store.rows(kind).at(1).name);
 }
 
 void CustomShapeLibrariesTest::defineCustomShape()
