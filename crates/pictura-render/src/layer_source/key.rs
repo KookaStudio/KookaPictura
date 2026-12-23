@@ -179,13 +179,21 @@ pub(super) fn text_state_hash() -> u64 {
     hasher.finish()
 }
 
-pub(super) fn embedded_key(so: &SmartObject) -> u64 {
+pub(super) fn embedded_key(so: &SmartObject, doc: &Document) -> u64 {
     let mut hasher = DefaultHasher::new();
     so.payload_digest().hash(&mut hasher);
+    host_key(doc).hash(&mut hasher);
     so.nesting.hash(&mut hasher);
     so.stack_mode.hash(&mut hasher);
     text_state_hash().hash(&mut hasher);
     hasher.finish()
+}
+
+/// What of the host document an embedded source's render depends on: in a
+/// CMYK source document, its image resources, which carry the CMYK profile the
+/// source is mapped through (#1964).
+pub(super) fn host_key(doc: &Document) -> Option<u64> {
+    (doc.source.mode() == Some(pictura_core::ColorMode::Cmyk)).then(|| doc.image_resources.ident())
 }
 
 pub(super) fn chain_hash(so: &SmartObject) -> u64 {

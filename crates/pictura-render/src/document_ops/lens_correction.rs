@@ -76,7 +76,7 @@ pub fn smart_source_buffer(doc: &Document, path: &str) -> Option<PixelBuffer> {
     if rect.width() <= 0 || rect.height() <= 0 {
         return None;
     }
-    crate::composite::render_smart_source(so, rect, rect)
+    crate::composite::render_smart_source(so, doc, rect, rect)
 }
 
 #[cfg(test)]

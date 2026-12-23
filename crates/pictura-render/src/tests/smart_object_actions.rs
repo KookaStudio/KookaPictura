@@ -398,7 +398,7 @@ fn convert_to_smart_object_keeps_merged_transparency() {
     );
 
     let object = d.layers[0].smart_object().expect("smart object");
-    let rendered = crate::render_smart_source(object, d.layers[0].rect, d.layers[0].rect)
+    let rendered = crate::render_smart_source(object, &d, d.layers[0].rect, d.layers[0].rect)
         .expect("embedded source renders");
     assert_eq!(&rendered.data[12..16], &alpha);
 }

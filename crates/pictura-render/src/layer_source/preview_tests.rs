@@ -81,7 +81,7 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
     source.data[0..16].fill(200);
     source.data[48..64].fill(255);
     let object = document.layers[0].smart_object().unwrap();
-    let key = Key::new(Kind::Embedded, key::embedded_key(object));
+    let key = Key::new(Kind::Embedded, key::embedded_key(object, &document));
     let pinned = match lookup(key, || Artifact::Buffer(Arc::new(source))) {
         Artifact::Buffer(buffer) => buffer,
         _ => panic!("source cache entry"),

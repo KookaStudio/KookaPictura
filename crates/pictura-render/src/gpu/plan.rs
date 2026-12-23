@@ -306,7 +306,7 @@ fn plan_clip_member(layer: &Layer, doc: &Document) -> Result<(), GpuError> {
         ContentRoute::SmartSource => {
             let embedded = layer
                 .smart_object()
-                .and_then(layer_source::embedded_source)
+                .and_then(|so| layer_source::embedded_source(so, doc))
                 .is_some();
             if embedded || crate::channel_plane(layer, 0).is_some() {
                 Ok(())

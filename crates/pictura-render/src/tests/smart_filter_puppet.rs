@@ -106,8 +106,8 @@ fn puppet_filter_renders_the_unclipped_source() {
     doc.layers = LayerStack::from_layers(vec![layer.clone()]);
 
     let so = layer.smart_object().expect("smart object");
-    let full =
-        crate::smart_source::render_smart_source(so, layer.rect, layer.rect).expect("full source");
+    let full = crate::smart_source::render_smart_source(so, &doc, layer.rect, layer.rect)
+        .expect("full source");
     let chained = crate::smart_filter::apply_smart_filter_chain(
         &full,
         &so.smart_filters,

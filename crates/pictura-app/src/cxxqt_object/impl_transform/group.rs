@@ -186,7 +186,7 @@ pub(super) fn can_transform_target(doc: &Document, path: &str, require_visible: 
     if layer.channels().iter().any(|c| c.id == 0) {
         return true;
     }
-    pictura_render::can_materialize_smart_source(layer)
+    pictura_render::can_materialize_smart_source(doc, layer)
 }
 
 pub(super) fn can_free_transform(doc: &Document, path: &str) -> bool {

@@ -54,7 +54,7 @@ fn apply_smart_pixels(
     if rect.width() <= 0 || rect.height() <= 0 {
         return false;
     }
-    let Some(src) = crate::composite::render_smart_source(so, rect, rect) else {
+    let Some(src) = crate::composite::render_smart_source(so, doc, rect, rect) else {
         return false;
     };
     let Ok(filtered) = pictura_adjust::render_pictura_raw(&src, settings) else {
@@ -457,7 +457,7 @@ pub fn preview_pictura_raw(
                 bottom: ph as i32,
                 right: pw as i32,
             };
-            crate::composite::render_smart_source(so, preview, preview)?
+            crate::composite::render_smart_source(so, doc, preview, preview)?
         }
         None => raster_preview_buffer(doc, layer, pw, ph),
     };

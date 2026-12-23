@@ -130,7 +130,13 @@ fn stack_mode_applies_smart_filters_after_reduction() {
     };
     assert!(apply_pictura_raw(&mut d, "0", &settings, None));
     let so = d.layers[0].smart_object().expect("object");
-    let src = render_smart_source(so, full(2, 2), full(2, 2)).expect("source");
+    let src = render_smart_source(
+        so,
+        &pictura_core::Document::default(),
+        full(2, 2),
+        full(2, 2),
+    )
+    .expect("source");
     let expected = pictura_adjust::render_pictura_raw(&src, &settings).expect("filter");
     for channel in d.layers[0].channels_mut() {
         channel.data = vec![7u8; 4].into();

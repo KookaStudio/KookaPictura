@@ -103,7 +103,7 @@ impl FilterProxy {
             return false;
         };
         let retained = if stage {
-            let Some(source) = crate::layer_source::embedded_source_if_ready(object) else {
+            let Some(source) = crate::layer_source::embedded_source_if_ready(object, doc) else {
                 return false;
             };
             source.data.len()
@@ -179,7 +179,7 @@ impl FilterProxy {
             return None;
         }
         let object = crate::resolve_path(doc, path)?.smart_object()?;
-        let source = crate::layer_source::embedded_source_if_ready(object)?;
+        let source = crate::layer_source::embedded_source_if_ready(object, doc)?;
         render_staged_with_source(doc, path, &source, unfiltered_prefix)
     }
 

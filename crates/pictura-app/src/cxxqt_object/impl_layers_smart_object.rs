@@ -301,7 +301,7 @@ fn place_file(doc: &mut Document, file: &str, native: bool, policy: Policy) -> O
         let bytes = safe_io::read_capped(file, safe_io::import_file_limit())?;
         let (rgba, width, height) = decode_import(&bytes)?;
         let rgba = convert_placed_rgba(&bytes, rgba, width, height, policy);
-        let rgba = pictura_render::placed_rgba_in_document_mode(doc, rgba);
+        pictura_render::record_placed_cmyk(doc, &rgba);
         let payload = pictura_render::raster_smart_object_payload(
             doc.mode, doc.depth, &name, width, height, &rgba,
         )?;
@@ -355,40 +355,78 @@ mod tests {
     use pictura_codec::{Policy, Profile};
     use pictura_core::{ColorMode, Document};
 
-    // [pcg_cmyk_mapped]
-    #[test]
-    fn place_file_maps_a_raster_through_the_cmyk_profile() {
+    /// A white 2×2 document converted to CMYK with the coated profile.
+    fn coated_cmyk_doc() -> Document {
         let white = [[255, 255, 255, 255]; 4].concat();
         let mut doc = Document::from_rgba("Layer 1", 2, 2, &white);
-        let profile = Profile::coated_cmyk();
         pictura_render::convert_mode_with_profiles(
             &mut doc,
             ColorMode::Cmyk,
-            Some(&profile),
+            Some(&Profile::coated_cmyk()),
             None,
             Default::default(),
         )
         .expect("converts");
-        let red = [255, 0, 0, 255].repeat(4);
-        let expected = pictura_render::placed_rgba_in_document_mode(&mut doc.clone(), red.clone());
-        assert_ne!(expected, red, "pure red is out of the coated gamut");
+        doc
+    }
 
+    /// Pure red as the coated profile shows it, without dither.
+    fn coated_red() -> [u8; 3] {
+        let mut doc = Document::from_rgba("red", 1, 1, &[255, 0, 0, 255]);
+        pictura_render::convert_mode_with_profiles(
+            &mut doc,
+            ColorMode::Cmyk,
+            Some(&Profile::coated_cmyk()),
+            None,
+            pictura_codec::ConversionOptions {
+                dither: false,
+                ..Default::default()
+            },
+        )
+        .expect("converts");
+        first_rgb(&doc)
+    }
+
+    fn first_rgb(doc: &Document) -> [u8; 3] {
+        let shown = pictura_render::composite_rgba(doc);
+        let n = shown.width as usize * shown.height as usize;
+        [shown.data[0], shown.data[n], shown.data[2 * n]]
+    }
+
+    /// Place `bytes` written to a temporary `.ext` file into `doc`.
+    fn place_bytes(doc: &mut Document, bytes: &[u8], ext: &str, native: bool) -> String {
         let file = std::env::temp_dir().join(format!(
-            "kooka-pictura-place-cmyk-{}.png",
+            "kooka-pictura-place-cmyk-{}.{ext}",
             std::process::id()
         ));
-        let png = pictura_codec::encode_png_rgba(&red, 2, 2).expect("encodes");
-        std::fs::write(&file, png).expect("writes");
-        let path = place_file(&mut doc, &file.to_string_lossy(), false, Policy::Off);
+        std::fs::write(&file, bytes).expect("writes");
+        let path = place_file(doc, &file.to_string_lossy(), native, Policy::Off);
         std::fs::remove_file(&file).expect("cleanup");
-        assert!(path.is_some(), "places");
+        path.expect("places")
+    }
 
-        let shown = pictura_render::composite_rgba(&doc);
-        let n = shown.width as usize * shown.height as usize;
-        assert_eq!(
-            [shown.data[0], shown.data[n], shown.data[2 * n]],
-            expected[..3]
-        );
+    // [pcg_cmyk_mapped]
+    #[test]
+    fn place_file_maps_a_raster_through_the_cmyk_profile() {
+        let mut doc = coated_cmyk_doc();
+        let expected = coated_red();
+        assert_ne!(expected, [255, 0, 0], "pure red is out of the coated gamut");
+        let red = [255, 0, 0, 255].repeat(4);
+        let png = pictura_codec::encode_png_rgba(&red, 2, 2).expect("encodes");
+        place_bytes(&mut doc, &png, "png", false);
+        assert_eq!(first_rgb(&doc), expected);
+    }
+
+    // [pcg_psd_mapped]
+    #[test]
+    fn place_file_maps_a_psd_through_the_cmyk_profile() {
+        let mut doc = coated_cmyk_doc();
+        let red = Document::from_rgba("red", 2, 2, &[255, 0, 0, 255].repeat(4));
+        let psd = pictura_codec::write_psd(&red).expect("writes");
+        let path = place_bytes(&mut doc, &psd, "psd", true);
+        assert_eq!(first_rgb(&doc), coated_red());
+        let payload = pictura_render::smart_object_source_bytes(&doc, &path).expect("payload");
+        assert_eq!(payload, psd, "the embedded bytes are the file's");
     }
 
     #[test]

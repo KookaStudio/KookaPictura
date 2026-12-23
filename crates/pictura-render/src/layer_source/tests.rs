@@ -199,8 +199,8 @@ fn counters_are_visible() {
 fn embedded_source_reuses_a_hit() {
     let _guard = locked();
     let so = embedded();
-    let first = embedded_source(&so).expect("source decodes");
-    let second = embedded_source(&so).expect("source decodes");
+    let first = embedded_source(&so, &pictura_core::Document::default()).expect("source decodes");
+    let second = embedded_source(&so, &pictura_core::Document::default()).expect("source decodes");
     assert!(Arc::ptr_eq(&first, &second));
 }
 
@@ -431,12 +431,12 @@ fn text_state_invalidates_sources_and_passes() {
     let _gamma = crate::test_support::gamma_guard();
     let old_gamma = crate::text_gamma();
     let so = embedded();
-    let first = embedded_source(&so).expect("source decodes");
+    let first = embedded_source(&so, &pictura_core::Document::default()).expect("source decodes");
     let styled = styled_layer();
     let d = doc(60, 60, vec![styled.clone()]);
     let before = key::content_key(&styled, &d);
     crate::set_text_gamma(Some(1.8));
-    let second = embedded_source(&so).expect("source decodes");
+    let second = embedded_source(&so, &pictura_core::Document::default()).expect("source decodes");
     let after = key::content_key(&styled, &d);
     crate::set_text_gamma(old_gamma);
     assert!(

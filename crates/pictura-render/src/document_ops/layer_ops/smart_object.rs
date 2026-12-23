@@ -274,7 +274,22 @@ pub fn replace_smart_object_contents(
         });
     }
     remove_link_if_unreferenced(doc, &old_uuid);
+    record_source_cmyk_at(doc, path);
     true
+}
+
+/// In a CMYK source document, record the CMYK numbers of each colour the
+/// embedded source at `path` renders as, so a save writes them back (#1964).
+fn record_source_cmyk_at(doc: &mut Document, path: &str) {
+    if doc.source.mode() != Some(pictura_core::ColorMode::Cmyk) {
+        return;
+    }
+    let src = resolve_path(doc, path)
+        .and_then(|layer| layer.smart_object())
+        .and_then(crate::layer_source::decoded_embedded_source);
+    if let Some(src) = src {
+        crate::document_ops::record_source_cmyk(doc, &src);
+    }
 }
 
 /// Place a PSD/PSB file as a new topmost embedded smart-object layer.
@@ -283,7 +298,8 @@ pub fn replace_smart_object_contents(
 /// mutating the document when they do not parse. On success appends a
 /// channel-less layer named `filename`, sized to the decoded document at
 /// `(0, 0)`, carrying an embedded [`SmartObject`] whose payload is `bytes`, and
-/// returns the new layer's path.
+/// returns the new layer's path. In a CMYK source document the decoded colours'
+/// CMYK numbers are recorded for the save (#1964); the payload stays `bytes`.
 pub fn place_smart_object(doc: &mut Document, filename: &str, bytes: &[u8]) -> Option<String> {
     let decoded = pictura_codec::read_psd(bytes).ok()?;
     let index = doc.layers.len();
@@ -315,6 +331,11 @@ pub fn place_smart_object(doc: &mut Document, filename: &str, bytes: &[u8]) -> O
     });
     if doc.layers.insert(&[], index, layer).is_err() {
         return None;
+    }
+    if doc.source.mode() == Some(pictura_core::ColorMode::Cmyk) {
+        if let Some(src) = crate::layer_source::smart_object_document_pixels(&decoded) {
+            crate::document_ops::record_source_cmyk(doc, &src);
+        }
     }
     Some(format_segments(&[index]))
 }
@@ -380,7 +401,7 @@ pub fn can_transform_smart_object_rect(doc: &Document, path: &str) -> bool {
             && layer.mask.is_none()
             && layer.channels().is_empty()
             && layer.raw_channels().is_empty()
-            && can_materialize_smart_source(layer)
+            && can_materialize_smart_source(doc, layer)
     })
 }
 
@@ -428,10 +449,10 @@ pub fn can_rasterize_smart_object(doc: &Document, path: &str) -> bool {
 /// Whether a smart-object layer's embedded source can materialize into pixels,
 /// without cloning or mutating the document. The caller handles the raster-proxy
 /// case (a channel id `0`) separately.
-pub fn can_materialize_smart_source(layer: &Layer) -> bool {
+pub fn can_materialize_smart_source(doc: &Document, layer: &Layer) -> bool {
     layer
         .smart_object()
-        .is_some_and(|so| crate::render_smart_source(so, layer.rect, layer.rect).is_some())
+        .is_some_and(|so| crate::render_smart_source(so, doc, layer.rect, layer.rect).is_some())
 }
 
 /// Rasterize the smart-object layer at `path` back into a plain pixel layer.
@@ -456,7 +477,7 @@ pub fn rasterize_smart_object(doc: &mut Document, path: &str) -> bool {
             None
         } else {
             let so = layer.smart_object().expect("checked");
-            match crate::render_smart_source(so, layer.rect, layer.rect) {
+            match crate::render_smart_source(so, doc, layer.rect, layer.rect) {
                 Some(src) => {
                     let plane = src.width as usize * src.height as usize;
                     let mut channels: Vec<Channel> = (0..doc.mode.color_channels() as usize)
