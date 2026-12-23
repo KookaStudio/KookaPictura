@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: KookaStudio.KookaPictura
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Kooka Studio
+PublisherUrl: https://github.com/KookaStudio
+PublisherSupportUrl: https://github.com/KookaStudio/KookaPictura/issues
+PackageName: Kooka Pictura
+PackageUrl: https://github.com/KookaStudio/KookaPictura
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/KookaStudio/KookaPictura/blob/master/LICENSE
+ShortDescription: Raster image editor modeled on Photoshop CS6
+Description: Kooka Pictura is a documentation-first reimplementation of Adobe Photoshop CS6 in Rust and Qt 6.
+Moniker: kooka-pictura
+Tags:
+- graphics
+- image-editor
+- photo
+- raster
+ReleaseNotesUrl: https://github.com/KookaStudio/KookaPictura/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

@@ -1042,6 +1042,11 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Flatpak portal confinement (#647)
 - [x] An aarch64 (ARM64) AppImage, built natively and self-updating (#1419)
 - [x] aarch64 `.deb` and `.rpm` packages (#1433)
+- [x] winget, scoop, and AUR (`kooka-pictura-bin`) manifests generated from
+      each release's assets and attached to the release (#709)
+- [ ] Publishing those manifests to winget-pkgs, a scoop bucket, and the AUR
+      (#1974)
+- [ ] A Homebrew cask for the macOS DMG, after signing and notarization (#1973)
 - [x] PSNR, windowed grayscale DSSIM, CIEDE2000, seeded metric properties,
       bounded PSD fuzzing, and four CPU Criterion workloads (#648)
 - [x] `--version` and About diagnostics for the build, Qt runtime, renderer,

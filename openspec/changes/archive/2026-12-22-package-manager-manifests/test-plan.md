@@ -1,0 +1,12 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `pmm_winget` | Generate for `v0.5.0` from four fake assets; read the three winget files | Version, installer, and defaultLocale manifests in the `winget-pkgs` path; `nullsoft`, `machine`, `ProductCode: KookaPictura`, one x64 installer with the setup URL and its SHA-256; every file at `0.5.0` and schema 1.6.0 | `package-manifests::test_winget_manifests` |
+| `pmm_scoop` | Generate for `0.5.0`; parse `scoop/kooka-pictura.json` | Version, portable-zip URL and SHA-256, `bin\pictura.exe` binary and shortcut, `checkver`, version-free `autoupdate` URL | `package-manifests::test_scoop_manifest` |
+| `pmm_aur` | Generate for `v0.5.0`; source the PKGBUILD in `bash`, `bash -n` it, parse `.SRCINFO` | `kooka-pictura-bin` 0.5.0 with per-arch AppImage sources and SHA-256s; `/opt/kooka-pictura` layout, `/usr/bin/pictura` symlink, marker removed; `.SRCINFO` equals the PKGBUILD | `package-manifests::test_aur_package` |
+| `pmm_refused` | Generate with a missing aarch64 AppImage, a prerelease, and malformed versions; render an unknown token | Each fails with a message naming the problem and the output directory is never created | `package-manifests::test_refused_input` |
+| `pmm_release_wiring` | Check `package-manifests.yml` and `release-please.yml`; mutate `needs` and `--clobber` | Workflow downloads all four assets, generates, uploads the bundle with `--clobber`; release-please calls it after `appimage` and `windows`; mutations are reported | `package-manifests::test_release_wiring` |
+| `pmm_updater_ignores` | Parse the suffixes in `packageAssetSuffix()` from `update_package.cpp` | `KookaPictura-0.5.0-package-manifests.tar.gz` ends with none of them | `package-manifests::test_updater_ignores_bundle` |
+| Release upload on GitHub | Run `package-manifests.yml` for a real tag (`gh workflow run package-manifests.yml -f tag=vX.Y.Z`) and download the bundle | `KookaPictura-X.Y.Z-package-manifests.tar.gz` is attached and holds the winget, scoop, and AUR files with the real asset hashes | manual: requires a GitHub Release workflow run (ask first: uploads to a release) |
+| Install from each manifest | `winget validate` + `winget install --manifest <dir>` on Windows; `scoop install .\kooka-pictura.json`; `makepkg -si` on Arch x86_64 | Each installs and starts Kooka Pictura; the AUR install's About shows a development package method | manual: needs Windows and Arch Linux machines and real release assets |

@@ -272,6 +272,20 @@ docs_only = true
 ci_guards = true
 
 [[check]]
+id = "package-manifests"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = '''
+python3 scripts/package-manifests.py --self-check &&
+  python3 scripts/package-manifests.py
+'''
+script = "scripts/package-manifests.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "parity"
 scope = "guards"
 cost = "cheap"
