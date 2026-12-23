@@ -106,6 +106,7 @@ public:
                     marquee_ = QRectF(anchor_, imagePos).normalized();
                 }
                 canvas->setSelectionPreview({QPolygonF(marquee_)}, true, true);
+                ctx.setGestureReadout(GestureReadout::box(marquee_.size()));
             }
         }
         lastWidget_ = widget;

@@ -174,7 +174,11 @@ public:
             return;
         }
         if (ctx.dragging()) {
-            refreshOverlay(ctx, outlinePath(dragSpec(ctx, imagePos, mods)));
+            const ShapeSpec spec = dragSpec(ctx, imagePos, mods);
+            refreshOverlay(ctx, outlinePath(spec));
+            if (id_ == ToolId::Line && !fixedSize(ctx)) {
+                ctx.setGestureReadout(lineReadout(spec));
+            }
         }
     }
 
@@ -305,6 +309,21 @@ private:
     {
         const QColor fill = shape_->get().fillColor;
         return fill.isValid() ? fill : ctx.foreground();
+    }
+
+    // The line the spec draws: Shift snaps it to 45° keeping its length, as
+    // `pictura_core::shape::line` does.
+    static GestureReadout lineReadout(const ShapeSpec& spec)
+    {
+        const QPointF start(spec.x0, spec.y0);
+        QPointF delta(spec.x1 - spec.x0, spec.y1 - spec.y0);
+        const double length = std::hypot(delta.x(), delta.y());
+        if (spec.shift && length > 0.0) {
+            const double step = M_PI / 4.0;
+            const double angle = std::round(std::atan2(delta.y(), delta.x()) / step) * step;
+            delta = QPointF(std::cos(angle), std::sin(angle)) * length;
+        }
+        return GestureReadout::line(start, start + delta);
     }
 
     ShapeSpec dragSpec(ToolServices& ctx, const QPointF& pointer, Qt::KeyboardModifiers mods) const

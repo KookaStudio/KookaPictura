@@ -493,6 +493,12 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             panels_->infoPanel()->refresh();
         }
     });
+    connect(tools_, &ToolController::gestureReadoutChanged, this,
+            [this](const GestureReadout& readout) {
+                if (panels_->infoPanel()) {
+                    panels_->infoPanel()->setGestureReadout(readout);
+                }
+            });
 
     connect(tools_, &ToolController::activeToolChanged, this, [this](ToolId id) {
         tools_->resetMixerNumericShortcut();

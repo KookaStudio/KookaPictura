@@ -276,10 +276,10 @@ public:
                 // shows the rotation the release will apply.
                 if (std::hypot(displayPos.x() - straightenStart_.x(),
                                displayPos.y() - straightenStart_.y()) > 1.0) {
-                    canvas->setDragSizeHint(
-                        angleReadout(straightenBase_
-                                     + straightenAngle(straightenStart_, displayPos)),
-                        displayPos);
+                    const double angle =
+                        straightenBase_ + straightenAngle(straightenStart_, displayPos);
+                    canvas->setDragSizeHint(angleReadout(angle), displayPos);
+                    ctx.setGestureReadout(GestureReadout::crop(box_.size(), angle));
                 }
             }
             return;
@@ -877,6 +877,8 @@ private:
             canvas->setDragSizeHint(
                 angleReadout(crop_->classicMode() ? -crop_->angle() : crop_->angle()), imagePos);
         }
+        ctx.setGestureReadout(GestureReadout::crop(
+            box_.size(), crop_->classicMode() ? -crop_->angle() : crop_->angle()));
     }
 
     static QString angleReadout(double degrees)
@@ -1028,6 +1030,11 @@ private:
                 canvas->setCropBoxRotates(crop_->classicMode());
                 const CropSettings& cs = crop_->settings();
                 const bool dragging = grip_ != BoxGrip::None || rotating_ || draggingPivot_;
+                if (dragging) {
+                    // The angle as the canvas readout shows it.
+                    ctx.setGestureReadout(GestureReadout::crop(
+                        box_.size(), crop_->classicMode() ? -crop_->angle() : crop_->angle()));
+                }
                 // Auto shows the guides only while the box is being adjusted.
                 const bool guides = cs.overlayShow == CropSettings::AlwaysShow
                     || (cs.overlayShow == CropSettings::AutoShow && dragging);

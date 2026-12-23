@@ -229,6 +229,8 @@ void ToolController::dragSelectionMove(const QPointF& imagePos)
             }
         }
     }
+    setGestureReadout(
+        GestureReadout::line(selectionMoveAnchor_, selectionMoveAnchor_ + QPointF(dx, dy)));
     if (pictura::preview_selection_move(*v, dx, dy) && canvas_) {
         canvas_->setSelectionContourOffset(QPointF(dx, dy));
         emit selectionMovePreviewed();

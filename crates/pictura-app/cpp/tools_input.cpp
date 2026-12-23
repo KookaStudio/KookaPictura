@@ -8,6 +8,7 @@
 #include "puppet_warp_editor.h"
 #include "tool_handler.h"
 
+#include <QtCore/QScopeGuard>
 #include <QtGui/QGuiApplication>
 
 #include <algorithm>
@@ -221,6 +222,8 @@ void ToolController::handleModifiers(int modifiers)
 
 void ToolController::handleReleased(const QPointF& imagePos)
 {
+    // Every release path ends the gesture readout, after the handler's own.
+    const auto endGesture = qScopeGuard([this] { setGestureReadout({}); });
     if (puppetWarpActive()) {
         if (canvas_ && !canvas_->nonLeftReleaseWhileLeftHeld()) {
             puppetWarp_->release(imagePos);

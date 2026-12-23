@@ -560,6 +560,7 @@ void ToolController::dragTransform(PictureView& v, const QPointF& imagePos,
     }
     updateTransformOverlay(&v);
     updateTransformReadout(&v, imagePos);
+    setGestureReadout(GestureReadout::transform());
     emit transformChanged();
 }
 

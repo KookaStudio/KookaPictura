@@ -171,6 +171,7 @@ private:
             return;
         }
         const QRect rect = marqueeGeometry(*selection_, anchor_, imagePos, dragMods_, mirrorAlt_);
+        ctx.setGestureReadout(GestureReadout::box(QSizeF(qMax(rect.width(), 0), qMax(rect.height(), 0))));
         if (rect.width() <= 0 || rect.height() <= 0) {
             canvas->clearSelectionPreview();
             return;

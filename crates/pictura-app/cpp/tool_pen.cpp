@@ -314,6 +314,12 @@ public:
             }
             break;
         }
+        // ponytail: the readout runs from the press to the pointer, so a Shift
+        // 45° handle constraint or a snapped anchor is not reflected in it.
+        if (gesture_ == Gesture::PlacingHandle || gesture_ == Gesture::ConvertHandle
+            || (gesture_ == Gesture::ConvertNewHandles && moved_)) {
+            ctx.setGestureReadout(GestureReadout::line(press_, imagePos));
+        }
         refreshOverlay(ctx);
     }
 

@@ -307,6 +307,7 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_shared_widgets
     tst_value_input_enter
     tst_info_panel
+    tst_info_gesture
     tst_navigator_panel
     tst_quick_compare
     tst_hdr_preview
