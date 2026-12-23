@@ -84,6 +84,7 @@ private slots:
     void samplerCellsModes();
     void samplerCellsDepth();
     void samplerCellsSettings();
+    void samplerSettingsSurviveSave();
     void defaultColorModeIsActualColor();
     void colorBlockReadsRgbAndSwitchesModes();
     void colorMenuModes();
@@ -1022,19 +1023,57 @@ void InfoPanelTest::samplerCellsSettings()
     openSamplerBands();
     QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
     QVERIFY(pictura::add_marker(*view_, 0, 12, 2) >= 0);
+    QTemporaryDir dir;
+    QVERIFY(window_->saveActiveAs(dir.filePath(QStringLiteral("settings.psd"))));
+    QTRY_VERIFY_WITH_TIMEOUT(!view_->is_dirty(), 1000);
     panel_->refresh();
-    panel_->setSamplerModeForTest(0, QStringLiteral("Grayscale"));
-    panel_->setSamplerDepthForTest(0, 16);
-    panel_->refresh();
-    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K :")));
+    const QString cursorBefore = panel_->colorBlockTextForTest(0);
+    const int historyBefore = view_->history_count();
+    panel_->setSamplerModeForTest(1, QStringLiteral("Grayscale"));
+    panel_->setSamplerDepthForTest(1, 16);
+    QVERIFY(panel_->samplerCellTextForTest(1).contains(QStringLiteral("K : ")));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("R : 255")));
+    QCOMPARE(view_->history_count(), historyBefore);
+    QVERIFY(!view_->is_dirty());
+    QCOMPARE(panel_->colorBlockTextForTest(0), cursorBefore);
+
     QVERIFY(pictura::remove_marker(*view_, 0, 0));
     panel_->refresh();
-    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K :")));
     QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("12, 2")));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K : ")));
+    QCOMPARE(panel_->samplerFooterForTest(0), QStringLiteral("16-bit scaled"));
+
     openDocument(QStringLiteral("switched"));
     QVERIFY(pictura::add_marker(*view_, 0, 1, 1) >= 0);
     panel_->refresh();
-    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K : 65535")));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("R : 255")));
+    QCOMPARE(panel_->samplerFooterForTest(0), QStringLiteral("8-bit"));
+    const auto readout = pictura::sampler_readout(*view_, 0);
+    QCOMPARE(int(readout.size()), 2);
+    QCOMPARE(readout[0], 0);
+    QCOMPARE(readout[1], 8);
+}
+
+void InfoPanelTest::samplerSettingsSurviveSave()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    panel_->refresh();
+    panel_->setSamplerModeForTest(0, QStringLiteral("Lab"));
+    panel_->setSamplerDepthForTest(0, 16);
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("samplers.psd"));
+    QVERIFY(window_->saveActiveAs(path));
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QVERIFY(window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_->setView(view_);
+    panel_->refresh();
+    QCOMPARE(panel_->samplerCountForTest(), 1);
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("2, 2")));
+    QVERIFY2(panel_->samplerCellTextForTest(0).contains(QStringLiteral("L : ")),
+             qPrintable(panel_->samplerCellTextForTest(0)));
+    QCOMPARE(panel_->samplerFooterForTest(0), QStringLiteral("16-bit scaled"));
 }
 
 PICTURA_QT_TEST_MAIN(InfoPanelTest)

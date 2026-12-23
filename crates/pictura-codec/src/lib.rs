@@ -24,6 +24,7 @@ mod advanced_blending;
 mod avif;
 mod budget;
 mod color_mode;
+mod color_sampler_resources;
 mod common;
 mod compatibility;
 mod crs_xmp;

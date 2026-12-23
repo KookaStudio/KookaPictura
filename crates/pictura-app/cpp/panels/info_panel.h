@@ -100,6 +100,12 @@ private:
     void rebuildRows(Readout* readout, const QStringList& keys);
     void setValues(Readout* readout, const QStringList& values);
     void applyColorMode(Readout* readout, ColorReadout mode);
+    static QStringList colorKeys(ColorReadout mode);
+    // The sampler slot `readout` shows, or -1 for a cursor block.
+    int samplerIndex(const Readout* readout) const;
+    // Save a sampler slot's mode and depth on its document sampler.
+    void storeSamplerReadout(const Readout* readout);
+    static const ColorReadout kSamplerSpaces[7];
     void applyUnit(Readout* readout, MeasureUnit unit);
     void setBitDepth(Readout* readout, int bits);
     void refreshColorBlock(Readout* readout, const QColor& color);

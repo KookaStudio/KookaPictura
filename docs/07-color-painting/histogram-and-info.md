@@ -167,7 +167,7 @@ Histogram and statistical accumulation are O(pixels) for the uncached path and O
 - `pictura_analysis::histogram` — `Histogram { bins: Vec<u64>, channel: ChannelId, space: ReadoutSpace }`, `compute(tile_source, channel, cache_level)`, `composite(mode)`, `luminosity()`.
 - `pictura_analysis::stats` — `HistogramStats { mean, std_dev, median, pixels, level, count, percentile, cache_level }`; `at_level(i)` and `over_range(a..b)`.
 - `pictura_analysis::cache` — `ImagePyramid { levels }`, `decimate_2x2`, `max_level_from_prefs`.
-- `pictura_analysis::sampler` — `ColorSampler { doc_id, index, point, sample_size, readout_space }`, `DocumentSamplers([Option<ColorSampler>; 4])`.
+- `pictura_analysis::sampler` — `ColorSampler { doc_id, index, point, readout_space, readout_depth }`, `DocumentSamplers([Option<ColorSampler>; 4])`.
 - `pictura_analysis::readout` — `Readout { color: Option<ColorReadout>, geometry: Option<GeometryReadout>, status: StatusBits }`, `ColorReadout { space, precision, cmyk_out_of_gamut }`.
 - `pictura_color::transform` — proof/actual conversions reused from `ARCH-007`.
 - `pictura_core::prefs` — histogram max cache level, readout defaults, ruler units, status toggles.
@@ -194,7 +194,7 @@ Widgets, not QML: dense, always-visible instrument panels consistent with `ARCH-
 ## Data-model impact
 
 - **Histogram is derived, never serialized.** It is recomputed from document state; the histogram cache/pyramid is runtime-only.
-- **Color samplers are document data.** Up to four `(point, sample_size, readout_space)` records are saved in the image and must round-trip through PSD/open-save (PSD image-resource / measurement support; exact key *(inferred)* — see `01-architecture/file-formats.md`).
+- **Color samplers are document data.** Up to four samplers are saved in the image and round-trip through PSD/open-save as image resource 1073 (version 3: per sampler a 16-bit field always observed as 14, vertical and horizontal position as `f32` pixel centres, a signed colour-space code — -1 Actual Color, 0 RGB, 1 HSB, 2 CMYK, 7 Lab, 8 Grayscale, 12 Total Ink — and the readout depth 8/16/32) plus the legacy resource 1038 (version 1: positions in 1/32 pixel, colour space). Records are in #1, #2 … order. No sample size is stored: every sampler reads with the live Sample Size setting. Layout from black-box observation of Photoshop CC 2015 files; CS6 assumed to match *(inferred)*. Later versions allow ten samplers; records past the fourth are kept unchanged when the file is re-saved (see `02-ui-ux/panels/info-panel.md`, `01-architecture/file-formats.md`).
 - **Info panel options and histogram cache level are preferences**, not document data (`11-cross-cutting/preference-storage.md`).
 - **Undo:** neither placing/moving a sampler nor changing a readout is a History state; samplers are not image pixels *(inferred; matches CS6 panel behavior)*. Measurement-log entries from `10-workflow-io/measurement-and-count.md` are a separate data set.
 - **Source selection and view mode are UI state** and never serialized.
@@ -242,7 +242,7 @@ Not fetched (HTTP 403 from this environment): `helpx.adobe.com` histogram/Info p
 
 - **32-bit histogram binning** — how the panel maps unbounded HDR floats to bins and which exposure mapping it uses. *Resolves with:* a CS6 32-bit histogram capture / comparison.
 - **Exact default readout modes, ruler units, and status toggles** (assumed Actual Color / pixels / Document Sizes). *Resolves with:* a CS6 first-run Info panel capture.
-- **Whether samplers are reorderable or carry names**, and their exact PSD serialization keys. *Resolves with:* PSD inspection and `01-architecture/file-formats.md`.
+- **Whether samplers are reorderable or carry names.** *Resolves with:* a CS6 capture. (Their PSD resources are settled in `02-ui-ux/panels/info-panel.md`.)
 - **Whether sampler/readout changes are undoable.** *Resolves with:* a CS6 experiment.
 - **Luminosity weights** (Rec.709 vs Adobe's display formula). *Resolves with:* a CS6 histogram comparison.
 - **All Channels View default channel and layout on first open.** *Resolves with:* a CS6 capture.

@@ -147,7 +147,6 @@ InfoPanel::InfoPanel(QWidget* parent)
                                   {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")},
                                   QStringLiteral("tool.eyedropper"), QStringLiteral("8-bit"),
                                   MenuKind::Sampler);
-        samplers_[i]->colorMode = ColorReadout::Rgb;
         samplers_[i]->widget->setProperty("samplerNumber", i + 1);
         samplers_[i]->widget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         samplers_[i]->widget->hide();
@@ -403,9 +402,39 @@ void InfoPanel::setValues(Readout* readout, const QStringList& values)
     }
 }
 
+// SamplerSpace order (pictura-core): the sampler's readout saved with the document.
+const InfoPanel::ColorReadout InfoPanel::kSamplerSpaces[7] = {
+    ColorReadout::ActualColor, ColorReadout::Rgb, ColorReadout::Hsb, ColorReadout::Cmyk,
+    ColorReadout::Lab, ColorReadout::Grayscale, ColorReadout::TotalInk};
+
+int InfoPanel::samplerIndex(const Readout* readout) const
+{
+    for (int i = 0; i < 4; ++i) if (samplers_[i] == readout) return i;
+    return -1;
+}
+
+void InfoPanel::storeSamplerReadout(const Readout* readout)
+{
+    const int index = samplerIndex(readout);
+    if (index < 0 || !view_ || !view_->has_document()) return;
+    for (int space = 0; space < 7; ++space) {
+        if (kSamplerSpaces[space] == readout->colorMode) {
+            set_sampler_readout(*view_, index, space, readout->bits);
+            return;
+        }
+    }
+}
+
 void InfoPanel::applyColorMode(Readout* readout, ColorReadout mode)
 {
     readout->colorMode = mode;
+    rebuildRows(readout, colorKeys(mode));
+    storeSamplerReadout(readout);
+    refresh();
+}
+
+QStringList InfoPanel::colorKeys(ColorReadout mode)
+{
     QStringList keys;
     switch (mode) {
     case ColorReadout::ActualColor:
@@ -433,8 +462,7 @@ void InfoPanel::applyColorMode(Readout* readout, ColorReadout mode)
         keys << QStringLiteral("Op");
         break;
     }
-    rebuildRows(readout, keys);
-    refresh();
+    return keys;
 }
 
 void InfoPanel::applyUnit(Readout* readout, MeasureUnit unit)
@@ -450,6 +478,7 @@ void InfoPanel::setBitDepth(Readout* readout, int bits)
     if (readout->footer) {
         readout->footer->setText(QCoreApplication::translate("PicturaUi", "%1-bit").arg(bits));
     }
+    storeSamplerReadout(readout);
     refresh();
 }
 
@@ -933,6 +962,15 @@ void InfoPanel::refreshSamplers()
         const auto pos = marker_at(*view_, 0, i);
         if (pos.size() != 2) { r->position->clear(); setValues(r, {}); continue; }
         const int x = pos[0], y = pos[1];
+        const auto readout = sampler_readout(*view_, i);
+        if (readout.size() == 2 && readout[0] >= 0 && readout[0] < 7) {
+            const ColorReadout mode = kSamplerSpaces[readout[0]];
+            if (r->colorMode != mode) {
+                r->colorMode = mode;
+                rebuildRows(r, colorKeys(mode));
+            }
+            r->bits = readout[1];
+        }
         const auto locale = uiNumericLocale();
         r->position->setText(QStringLiteral("#%1  %2, %3")
                                  .arg(isolateUiNumber(locale.toString(i + 1)),

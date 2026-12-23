@@ -808,8 +808,11 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Info panel document details (dimensions in px/in/cm, colour mode and bits,
       channels, layer count, file size, modified state, path) and active-layer
       details (type, channels, cursor pixel sample) (#1945)
-- [ ] Info panel sampler persistence, the sample-size readout, marquee and
-      transform readouts, before/after, and the gamut exclamation (#516)
+- [x] Color samplers and their Info readout space and depth saved in PSD
+      (resources 1073 and 1038) (#1969)
+- [ ] Info panel sample-size readout and gamut exclamation (#1970)
+- [ ] Info panel marquee, crop, move, and transform readouts (#1971)
+- [ ] Info panel before/after readouts for adjustments (#1972)
 - [x] Character panel font style, language, tsume, underline, fractional widths,
       faux bold, and italic (#517)
 - [x] The Paragraph Justification dialog and RTL direction (#518)

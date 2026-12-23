@@ -86,6 +86,17 @@ pub mod ffi {
         /// Replace note `index`'s text and record one "Edit Note" state; false (no state) for a bad index or unchanged text.
         fn set_note_text(view: Pin<&mut PictureView>, index: i32, text: &QString) -> bool;
 
+        /// Sampler `index`'s Info readout as `[space, depth]`: `space` a `SamplerSpace` integer (0 Actual Color, 1 RGB, 2 HSB, 3 CMYK, 4 Lab, 5 Grayscale, 6 Total Ink), `depth` 8, 16, or 32. Empty for a bad index or no document.
+        fn sampler_readout(view: &PictureView, index: i32) -> Vec<i32>;
+
+        /// Set sampler `index`'s Info readout. Sampler data saved with the document, but neither a history state nor a modification, and no `changed`. False for a bad index, space, or depth.
+        fn set_sampler_readout(
+            view: Pin<&mut PictureView>,
+            index: i32,
+            space: i32,
+            depth: i32,
+        ) -> bool;
+
         /// Set the Ruler's line from `(ax, ay)` to `(bx, by)` in document pixels, snapped to 45° when `constrain`. No history.
         fn set_ruler(
             view: Pin<&mut PictureView>,

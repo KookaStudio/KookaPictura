@@ -123,7 +123,7 @@ The readout pipeline is specified in `CLR-004` (`pictura_analysis::readout`). Pa
 ## Rust module mapping
 
 - `pictura_analysis::readout` — `Readout { color, geometry, status }`, `ColorReadout { space, precision, cmyk_out_of_gamut }` (`CLR-004`).
-- `pictura_analysis::sampler` — `ColorSampler { doc_id, index, point, sample_size, readout_space }`, `DocumentSamplers([Option<ColorSampler>; 4])` (`CLR-004`).
+- `pictura_analysis::sampler` — `ColorSampler { doc_id, index, point, readout_space, readout_depth }`, `DocumentSamplers([Option<ColorSampler>; 4])` (`CLR-004`).
 - `pictura_analysis::info_panel` — `InfoPanelModel { first: ReadoutMode, second: ReadoutMode, units: RulerUnits, status_flags: StatusBits, show_tool_hints: bool, samplers_visible: bool }`, `slots_for(tool_state) -> ReadoutSlots`.
 - `pictura_core::prefs` — readout defaults, ruler units, status toggles, tool-hints (`02-ui-ux/preferences.md`).
 - `pictura_core::command` — sampler place/move/delete routed to `TOOL-016` (not document History; `CLR-004`).
@@ -148,7 +148,7 @@ Widgets, not QML: an always-visible, high-refresh instrument panel, consistent w
 
 ## Data-model impact
 
-- **Color samplers are document data.** Up to four `(point, sample_size, readout_space)` records are saved in the image and must round-trip through PSD/open-save; exact keys *(inferred)* (`CLR-004`, `ARCH-011` file-formats).
+- **Color samplers are document data.** Up to four samplers are saved in the image and round-trip through PSD/open-save as image resource 1073 (version 3: per sampler a 16-bit field always observed as 14, vertical and horizontal position as `f32` pixel centres, a signed colour-space code — -1 Actual Color, 0 RGB, 1 HSB, 2 CMYK, 7 Lab, 8 Grayscale, 12 Total Ink — and the readout depth 8/16/32) plus the legacy resource 1038 (version 1: positions in 1/32 pixel, colour space). Records are in #1, #2 … order. No sample size is stored: every sampler reads with the live Sample Size setting. Layout from black-box observation of Photoshop CC 2015 files; CS6 assumed to match *(inferred)*. Later versions allow ten samplers; records past the fourth are kept unchanged when the file is re-saved (`CLR-004`, `ARCH-011` file-formats). Changing a sampler's readout space or depth does not mark the document modified (observed).
 - **Panel options are preferences**, not document data: readout modes, ruler units, status checkboxes, tool hints, sampler visibility.
 - **Ruler units** propagate to the rulers and other measurement UI (`03-tools/note-and-count.md`).
 - **Undo:** placing/moving a sampler or changing a readout is **not** a History state (`CLR-004`; verify against CS6).
@@ -208,6 +208,6 @@ Consulted as search-result snippets only (not individually fetched): `http://www
 - **Exact default Ruler Units and status toggles** (pixels assumed; Document Sizes shown by default). *Resolves with:* a CS6 first-run Info panel capture.
 - **Exact 16-bpc/32-bpc readout formats** and whether 32-bit shows more than three channels. *Resolves with:* a CS6 32-bpc capture.
 - **Whether sampler/readout changes are undoable** in CS6. *Resolves with:* a CS6 experiment.
-- **Sampler PSD serialization keys.** *Resolves with:* PSD inspection and `ARCH-011` file-formats.
+- **Sampler PSD serialization keys** — resolved: resources 1073 and 1038 (see Data-model impact). Still open: the meaning of the 1073 record's leading 16-bit field, and why an HSB sampler set to 16-bit saved depth 8. *Resolves with:* further PSD inspection.
 - **Whether a sampler can be renamed or reordered.** *Resolves with:* a CS6 capture.
 - **Status-counter semantics** (Efficiency/Timing source quantities). *Resolves with:* `ARCH-001` system-architecture and engine metrics.

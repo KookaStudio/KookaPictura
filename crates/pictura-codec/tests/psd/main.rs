@@ -3,6 +3,7 @@ mod brightness_contrast;
 mod channel_budget;
 mod channel_sense_oracle;
 mod color_mode_oracle;
+mod color_sampler_resource_oracle;
 mod content_constructors;
 mod depth_oracle;
 mod empty_layer_oracle;

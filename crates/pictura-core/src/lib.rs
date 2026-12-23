@@ -60,9 +60,9 @@ mod vector;
 pub mod warp;
 pub use advanced_blending::{BlendIf, Knockout};
 pub use annotations::{
-    Annotations, CountGroup, Marker, MarkerKind, Measurement, Ruler, COUNT_LABEL_SIZE_MAX,
-    COUNT_LABEL_SIZE_MIN, COUNT_MARKER_SIZE_MAX, COUNT_MARKER_SIZE_MIN, DEFAULT_COUNT_COLOR,
-    MAX_COLOR_SAMPLERS,
+    Annotations, CountGroup, Marker, MarkerKind, Measurement, Ruler, SamplerReadout, SamplerSpace,
+    COUNT_LABEL_SIZE_MAX, COUNT_LABEL_SIZE_MIN, COUNT_MARKER_SIZE_MAX, COUNT_MARKER_SIZE_MIN,
+    DEFAULT_COUNT_COLOR, MAX_COLOR_SAMPLERS,
 };
 pub use crs::CrsSettings;
 pub use digest::content_digest;
