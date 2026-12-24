@@ -982,6 +982,17 @@ fn failed_commit_spawn_cancels_transferred_pixel_and_smart_previews() {
         } else {
             assert!(exact_preview_start(&mut rust, vec![blur()], whole(), 1.0));
         }
+        // The previous case's preview may still be retiring. As in the dialog,
+        // poll to start the queued worker before waiting on its pause point.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rust.filter_jobs.preview.as_ref().unwrap().running.is_none() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "preview did not start"
+            );
+            assert!(exact_preview_busy(&mut rust));
+            std::thread::yield_now();
+        }
         let reached = pause.wait();
         rust.filter_jobs.panic_for_test = 3;
         let started = if smart {
