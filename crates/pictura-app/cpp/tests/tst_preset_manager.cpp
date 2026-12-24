@@ -633,11 +633,29 @@ void PresetManagerTest::appliesImportedPatternsAndCustomShape()
     }
     const auto shape = importPreset(PresetType::CustomShapes, "Test shape", 3,
         number(0) + number(0) + number(20) + number(40) + blob(records));
+    QVERIFY(shape.ok && shape.rows.size() == 1);
     QVERIFY(store.commitImport(PresetType::CustomShapes, shape, true, false));
-    auto* list = window->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
+    window->setActiveTool(ToolId::CustomShape);
+    auto* picker = window->findChild<QToolButton*>(QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* menu = picker->menu();
+    const auto closePicker = qScopeGuard([menu] { menu->close(); });
+    menu->popup(picker->mapToGlobal(QPoint(0, picker->height())));
+    auto* list = menu->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
     QVERIFY(list);
+    QTRY_VERIFY(list->isVisible());
+    QCOMPARE(list->count(), 1);
     QCOMPARE(list->item(0)->toolTip(), QStringLiteral("Test shape"));
-    list->setCurrentRow(0);
+    QTRY_VERIFY(list->visualItemRect(list->item(0)).isValid());
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      list->visualItemRect(list->item(0)).center());
+    menu->close();
+    auto* tools = window->findChild<ToolController*>();
+    QVERIFY(tools);
+    const auto* options = tools->optionsFor<ShapeGroup>(ToolId::Rectangle);
+    QVERIFY(options);
+    const QByteArray selectedPreset = options->get().customPreset;
+    QCOMPARE(selectedPreset, shape.rows.first().native);
     ShapeSpec spec{};
     spec.kind = 5;
     spec.boxed = true;
@@ -645,7 +663,7 @@ void PresetManagerTest::appliesImportedPatternsAndCustomShape()
     spec.y0 = 5;
     spec.x1 = 25;
     spec.y1 = 15;
-    for (const unsigned char byte : list->item(0)->data(Qt::UserRole + 1).toByteArray()) {
+    for (const unsigned char byte : selectedPreset) {
         spec.custom_preset.push_back(byte);
     }
     const auto outline = shape_outline(spec);
