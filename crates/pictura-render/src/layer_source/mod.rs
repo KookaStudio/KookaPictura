@@ -619,6 +619,7 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         }
         let (offset, base) = match prefix {
             Some((count, buffer)) => (count, buffer),
+            None if cancelled() => return None,
             None => (
                 0,
                 Arc::new(crate::smart_source::render_smart_source(

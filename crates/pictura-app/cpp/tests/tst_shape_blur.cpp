@@ -118,6 +118,7 @@ void ShapeBlurTest::menuOpensPreviewsAndCommits()
     const QPoint edge(6, 3);
     auto* canvas = window_->imageView();
     QVERIFY(canvas);
+    canvas->actualPixels();
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -134,7 +135,8 @@ void ShapeBlurTest::menuOpensPreviewsAndCommits()
         boxes.first()->setValue(6);
         previewed = QTest::qWaitFor([&] {
             const auto& picture = canvas->filterPreviewImageForTest();
-            return picture.rect().contains(edge) && picture.pixelColor(edge) != before.pixelColor(edge);
+            return picture.size() == before.size() && picture.rect().contains(edge)
+                   && picture.pixelColor(edge) != before.pixelColor(edge);
         }, 5000);
         if (previewed) {
             dialog->accept();
