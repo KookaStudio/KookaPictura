@@ -6,10 +6,11 @@
 //! layer keeps whichever block carries its values. The writer adds the zeroed
 //! `brit` in front of a `CgEd` ([`write_blocks`]).
 
+use crate::adjustment_params::fields as loc;
 use crate::DescValue;
 use pictura_core::{Adjustment, AdjustmentData, BrightnessContrastParams};
 
-use super::basic::{be_i16, desc_item};
+use super::basic::desc_item;
 
 /// The mean `brit` records when none is known.
 const MEAN: i16 = 127;
@@ -23,8 +24,8 @@ fn in_range(p: &BrightnessContrastParams) -> bool {
 /// A `brit` with no `CgEd` is a legacy layer. Earlier Pictura builds wrote
 /// brightness up to ±150 here; it is clamped to legacy's ±100.
 pub fn decode_brit(d: &[u8]) -> Option<Adjustment> {
-    let brightness = be_i16(d, 0)?;
-    let contrast = be_i16(d, 2)?;
+    let brightness = loc::BRIGHTNESS.read(d)?;
+    let contrast = loc::CONTRAST.read(d)?;
     if !(-150..=150).contains(&brightness) || !(-100..=100).contains(&contrast) {
         return None;
     }
@@ -52,8 +53,8 @@ pub fn cged_from_desc(obj: &DescValue) -> Option<Adjustment> {
         Some(_) => return None,
     };
     let params = BrightnessContrastParams {
-        brightness: long(b"Brgh")?,
-        contrast: long(b"Cntr")?,
+        brightness: long(loc::BRGH)?,
+        contrast: long(loc::CNTR)?,
         use_legacy,
     };
     in_range(&params).then_some(Adjustment::BrightnessContrast(params))

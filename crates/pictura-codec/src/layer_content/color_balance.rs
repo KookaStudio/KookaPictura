@@ -6,10 +6,9 @@
 //! shadows, midtones, highlights order, a `u8` luminosity flag, and padding to a
 //! 4-byte boundary.
 
+use crate::adjustment_params::fields as loc;
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, ColorBalanceParams};
-
-use super::basic::be_i16;
 
 /// `blnc`: a truncated payload or a shift outside `-100..=100` is `None`; every
 /// byte after the luminosity flag is ignored.
@@ -22,7 +21,7 @@ pub fn decode_color_balance(d: &[u8]) -> Option<Adjustment> {
     let mut bands = [[0.0f64; 3]; 3];
     for (band_index, band) in bands.iter_mut().enumerate() {
         for (component, shift) in band.iter_mut().enumerate() {
-            let value = be_i16(d, (band_index * 3 + component) * 2)?;
+            let value = loc::balance(band_index, component).read(d)?;
             if !(-100..=100).contains(&value) {
                 return None;
             }
@@ -33,7 +32,7 @@ pub fn decode_color_balance(d: &[u8]) -> Option<Adjustment> {
         shadows: bands[0],
         midtones: bands[1],
         highlights: bands[2],
-        preserve_luminosity: *d.get(18)? != 0,
+        preserve_luminosity: *d.get(loc::PRESERVE)? != 0,
     }))
 }
 

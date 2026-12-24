@@ -20,6 +20,7 @@
 
 pub mod action_descriptor;
 pub mod action_file;
+pub mod adjustment_params;
 mod advanced_blending;
 mod avif;
 mod budget;

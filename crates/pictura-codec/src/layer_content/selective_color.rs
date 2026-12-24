@@ -11,10 +11,11 @@
 //! ponytail: the reserved plate is ignored on read and written as zeroes; give
 //! it a model only if a file is found that uses it.
 
+use crate::adjustment_params::fields as loc;
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, SelectiveColorMethod, SelectiveColorParams, SelectiveRange};
 
-use super::basic::{be_i16, be_u16};
+use super::basic::be_u16;
 
 /// The header (version + method) plus ten plates.
 const LEN: usize = 4 + 10 * 8;
@@ -26,20 +27,17 @@ pub fn decode_selective_color(d: &[u8]) -> Option<Adjustment> {
     if d.len() < LEN || be_u16(d, 0)? != 1 {
         return None;
     }
-    let method = if be_u16(d, 2)? == 0 {
+    let method = if loc::METHOD.read(d)? == 0 {
         SelectiveColorMethod::Relative
     } else {
         SelectiveColorMethod::Absolute
     };
     let mut ranges = [SelectiveRange::default(); 9];
     for (index, range) in ranges.iter_mut().enumerate() {
-        let at = 12 + index * 8;
-        let values = [
-            be_i16(d, at)?,
-            be_i16(d, at + 2)?,
-            be_i16(d, at + 4)?,
-            be_i16(d, at + 6)?,
-        ];
+        let mut values = [0; 4];
+        for (ink, value) in values.iter_mut().enumerate() {
+            *value = loc::selective(index, ink).read(d)?;
+        }
         if values.iter().any(|v| !(-100..=100).contains(v)) {
             return None;
         }

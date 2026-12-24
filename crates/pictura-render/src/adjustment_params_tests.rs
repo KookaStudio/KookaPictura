@@ -1,10 +1,12 @@
 use super::*;
+use crate::composite::desc_item;
 use crate::{
     encode_brightness_contrast, encode_brightness_contrast_legacy, encode_channel_mixer,
     encode_color_balance, encode_curves, encode_hue_saturation, encode_invert, encode_photo_filter,
     encode_posterize, encode_selective_color,
 };
 use pictura_adjust::{SelectiveColorMethod, SelectiveRange};
+use pictura_codec::DescValue;
 
 fn value(data: &AdjustmentData, key: &str) -> f64 {
     adjustment_editor(data)
@@ -480,5 +482,286 @@ fn use_legacy_toggle_switches_form_and_clamps() {
     assert_eq!(
         bc(&set_adjustment_param(&low, "useLegacy", 0.0).unwrap()).contrast,
         -50
+    );
+}
+
+type PageFixture = (AdjustmentData, bool, usize, &'static str, &'static str);
+
+fn editable_pages() -> Vec<PageFixture> {
+    use crate::AdjustmentKind::*;
+    let block = |kind| crate::dialog_default(kind, crate::Defaults::rgb()).unwrap();
+    let mut pages = vec![
+        (
+            block(BrightnessContrast),
+            false,
+            3,
+            "brightness",
+            "useLegacy",
+        ),
+        (
+            encode_brightness_contrast_legacy(0, 0),
+            false,
+            3,
+            "brightness",
+            "useLegacy",
+        ),
+        (block(Levels), false, 20, "inputBlack", "blue.outputWhite"),
+        (block(Curves), false, 0, "", ""),
+        (block(Exposure), false, 3, "exposure", "gamma"),
+        (block(Light), false, 6, "exposure", "blacks"),
+        (block(Vibrance), false, 2, "vibrance", "saturation"),
+        (
+            block(ShadowsHighlights),
+            false,
+            11,
+            "shadowAmount",
+            "whiteClip",
+        ),
+        (
+            pictura_codec::encode_shadows_highlights(0, 0),
+            false,
+            2,
+            "shadowAmount",
+            "highlightAmount",
+        ),
+        (
+            block(HueSaturation),
+            false,
+            22,
+            "colorize",
+            "magentas.lightness",
+        ),
+        (
+            set_adjustment_param(&block(HueSaturation), "colorize", 1.0).unwrap(),
+            false,
+            4,
+            "colorize",
+            "colorizeLightness",
+        ),
+        (
+            block(ColorBalance),
+            false,
+            10,
+            "shadows.cyanRed",
+            "preserveLuminosity",
+        ),
+        (block(BlackWhite), false, 8, "reds", "tintColor"),
+        (block(PhotoFilter), false, 3, "color", "preserveLuminosity"),
+        (block(ChannelMixer), false, 13, "0.red", "monochrome"),
+        (
+            crate::dialog_default(ChannelMixer, crate::Defaults::rgb().with_cmyk(true)).unwrap(),
+            true,
+            20,
+            "0.cyan",
+            "3.constant",
+        ),
+        (
+            set_adjustment_param(&block(ChannelMixer), "monochrome", 1.0).unwrap(),
+            false,
+            5,
+            "0.red",
+            "monochrome",
+        ),
+        (block(SelectiveColor), false, 37, "reds.cyan", "method"),
+        (block(Posterize), false, 1, "levels", "levels"),
+        (block(Threshold), false, 1, "level", "level"),
+        (block(ColorLookup), false, 1, "preset", "preset"),
+    ];
+    let mut xyz = vec![0; 21];
+    xyz[1] = 3;
+    xyz[17] = 25;
+    pages.push((
+        AdjustmentData {
+            key: *b"phfl",
+            data: xyz.into(),
+        },
+        false,
+        2,
+        "density",
+        "preserveLuminosity",
+    ));
+    pages
+}
+
+#[test]
+fn schema_covers_every_editable_adjustment() {
+    for (block, cmyk, count, first, last) in editable_pages() {
+        let page = adjustment_editor_in_mode(&block, cmyk).unwrap();
+        assert_eq!(page.params.len(), count, "{}", page.title);
+        assert_eq!(page.curves, count == 0);
+        if count > 0 {
+            assert_eq!(page.params[0].key, first);
+            assert_eq!(page.params[count - 1].key, last);
+        }
+        let mut keys = std::collections::HashSet::new();
+        for p in &page.params {
+            assert!(keys.insert(&p.key));
+            assert!(!p.label.is_empty());
+            assert!(p.group.is_none_or(|i| i < page.groups.len()));
+            if let ParamKind::Slider { min, max, .. } = p.kind {
+                assert!((min..=max).contains(&p.default));
+                assert!((min..=max).contains(&p.value));
+            }
+        }
+    }
+}
+
+// Independent PSD locations in display order. Reading the edited page alone
+// would miss two slots swapped in both the schema reader and writer.
+fn assert_patch_location(
+    block: &AdjustmentData,
+    edited: &AdjustmentData,
+    index: usize,
+    count: usize,
+    target: f64,
+) {
+    let descriptor_keys: &[&[u8]] = match &block.key {
+        b"CgEd" => &[b"Brgh", b"Cntr"],
+        b"vibA" => &[b"vibrance", b"Strt"],
+        b"blwh" => &[
+            b"Rd  ",
+            b"Yllw",
+            b"Grn ",
+            b"Cyn ",
+            b"Bl  ",
+            b"Mgnt",
+            b"useTint",
+            b"tintColor",
+        ],
+        _ => &[],
+    };
+    if !descriptor_keys.is_empty() {
+        let before = pictura_codec::read_descriptor(&block.data).unwrap();
+        let after = pictura_codec::read_descriptor(&edited.data).unwrap();
+        let key = descriptor_keys[index];
+        assert_ne!(desc_item(&before, key), desc_item(&after, key));
+        return;
+    }
+    let at = match &block.key {
+        b"post" | b"thrs" | b"brit" | b"blnc" | b"shdH" => index * 2,
+        b"expA" | b"PkLt" => 2 + index * 4,
+        b"levl" => 2 + index / 5 * 10 + [0, 2, 8, 4, 6][index % 5],
+        b"shd2" => [0, 2, 6, 8, 10, 12, 14, 16, 18, 20, 22][index],
+        b"hue2" if count == 4 => 4 + (index - 1) * 2,
+        b"hue2" => 10 + (index - 1) / 3 * 14 + (index - 1) % 3 * 2,
+        b"mixr" if count == 20 => 4 + index * 2,
+        b"mixr" => 4 + index / 4 * 10 + [0, 2, 4, 8][index % 4],
+        b"selc" if index == 36 => 2,
+        b"selc" => 12 + index * 2,
+        b"phfl" if count == 3 => [4, 12, 16][index],
+        b"phfl" => [14, 18][index],
+        key => panic!("missing layout for {key:?}"),
+    };
+    let bytes = match (&block.key, at) {
+        (b"expA" | b"PkLt", _) => (target as f32).to_be_bytes().to_vec(),
+        (b"phfl", 4) => vec![0, 0x12, 0, 0x34, 0, 0x56],
+        (b"phfl", 12 | 14) => (target as u32).to_be_bytes().to_vec(),
+        (b"phfl", 16 | 18) | (b"blnc", 18) => vec![target as u8],
+        (b"levl", 10 | 20 | 30 | 40) | (b"shd2", 20 | 22) => {
+            ((target * 100.0).round() as u16).to_be_bytes().to_vec()
+        }
+        _ => (target as i16).to_be_bytes().to_vec(),
+    };
+    let mut expected = block.data.to_vec();
+    expected[at..at + bytes.len()].copy_from_slice(&bytes);
+    assert_eq!(edited.data.as_slice(), expected, "{:?} #{index}", block.key);
+}
+
+#[test]
+fn schema_edits_address_each_field() {
+    for (block, cmyk, ..) in editable_pages() {
+        let page = adjustment_editor_in_mode(&block, cmyk).unwrap();
+        for (index, p) in page.params.iter().enumerate() {
+            if matches!(
+                p.key.as_str(),
+                "monochrome" | "preset" | "useLegacy" | "colorize"
+            ) {
+                continue;
+            }
+            let target = match p.kind {
+                ParamKind::Slider { min, max, .. } => {
+                    let step = if max - min <= 1.0 { 0.25 } else { 1.0 };
+                    if p.value + step <= max {
+                        p.value + step
+                    } else {
+                        p.value - step
+                    }
+                }
+                ParamKind::Check | ParamKind::Choice(_) => 1.0 - p.value,
+                ParamKind::Color => f64::from(0x12_34_56u32),
+            };
+            let edited = set_adjustment_param_in_mode(&block, &p.key, target, cmyk)
+                .unwrap_or_else(|| panic!("{} {}", page.title, p.key));
+            assert_patch_location(&block, &edited, index, page.params.len(), target);
+            assert_ne!(
+                decode_adjustment(&block),
+                decode_adjustment(&edited),
+                "{} {}",
+                page.title,
+                p.key
+            );
+            let after = adjustment_editor_in_mode(&edited, cmyk).unwrap();
+            assert_eq!(after.params.len(), page.params.len());
+            for (before, now) in page.params.iter().zip(after.params) {
+                let expected = if before.key == p.key {
+                    target
+                } else {
+                    before.value
+                };
+                assert!(
+                    (now.value - expected).abs() < 1e-6,
+                    "{} {} after setting {}",
+                    page.title,
+                    before.key,
+                    p.key
+                );
+            }
+        }
+    }
+    let edited = set_adjustment_param(&levels(0, 255, 100), "blue.gamma", 15.0).unwrap();
+    assert_eq!(&edited.data[40..42], &999u16.to_be_bytes());
+    assert!(edited.data[42..].iter().all(|&b| b == 7));
+}
+
+#[test]
+fn schema_rejects_invalid_edits() {
+    let source = levels(0, 40, 100);
+    let original = source.data.to_vec();
+    assert!(set_adjustment_param(&source, "inputBlack", 50.0).is_none());
+    assert!(set_adjustment_param(&source, "unknown", 1.0).is_none());
+
+    let composite = AdjustmentData {
+        key: *b"levl",
+        data: original[..12].to_vec().into(),
+    };
+    assert!(set_adjustment_param(&composite, "red.gamma", 1.5).is_none());
+    assert_eq!(source.data.as_slice(), original);
+}
+
+#[test]
+fn schema_preserves_special_operations() {
+    let legacy =
+        set_adjustment_param(&encode_brightness_contrast(150, 0), "useLegacy", 1.0).unwrap();
+    assert!(bc(&legacy).use_legacy);
+    assert_eq!(bc(&legacy).brightness, 100);
+    let dialog = |kind| crate::dialog_default(kind, crate::Defaults::rgb()).unwrap();
+    let mixer = dialog(crate::AdjustmentKind::ChannelMixer);
+    let gray = set_adjustment_param(&mixer, "monochrome", 1.0).unwrap();
+    assert!(
+        matches!(decode_adjustment(&gray),Some(Adjustment::ChannelMixer(p)) if p.monochrome && p.red == [40.0,40.0,20.0])
+    );
+    let lookup = dialog(crate::AdjustmentKind::ColorLookup);
+    let chosen = set_adjustment_param(&lookup, "preset", 1.0).unwrap();
+    assert_eq!(
+        crate::color_lookup::color_lookup_preset_index(&chosen),
+        Some(1)
+    );
+    let points = [(0, 1), (255, 240)];
+    let curve = set_curve_points(&dialog(crate::AdjustmentKind::Curves), 2, &points).unwrap();
+    assert_eq!(curve_points(&curve, 2).unwrap(), points);
+    let hue = set_adjustment_param(&encode_hue_saturation(30, 0, 0), "colorize", 1.0).unwrap();
+    assert_eq!(
+        reset_adjustment(&hue).unwrap(),
+        encode_hue_saturation(0, 0, 0)
     );
 }
