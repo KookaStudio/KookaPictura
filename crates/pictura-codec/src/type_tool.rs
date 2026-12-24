@@ -30,6 +30,7 @@ pub(crate) fn resolve_type_tools_within(
     budget: &mut crate::budget::DecodeBudget,
 ) -> Result<(), crate::PsdError> {
     for layer in layers.iter_mut() {
+        crate::read::cancel::check()?;
         crate::stage_content::edit_layer_staged(layer, budget, |parts| {
             parts.type_tool = parts
                 .extra_block(b"TySh")

@@ -21,6 +21,12 @@ use crate::layer_effects::{EffectPass, LayerEffects};
 mod blocks;
 #[cfg(any(feature = "gpu", test))]
 pub(crate) use blocks::merged_over;
+mod embedded;
+pub use embedded::smart_object_thumbnail_source;
+pub(crate) use embedded::{
+    decoded_embedded_source, embedded_source, ready_edited_placement, unfiltered_smart_source,
+    warm_edited_filters, warm_edited_source,
+};
 pub(crate) mod key;
 mod moved;
 mod stack;
@@ -202,6 +208,10 @@ impl Slot {
     /// waits on a build it owns either: a crafted payload whose digest
     /// collides with an enclosing one re-enters its own key.
     fn resolve(&self, build: impl FnOnce() -> Artifact) -> Artifact {
+        let job = pictura_core::job::current();
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Artifact::Missing;
+        }
         let mut state = self.lock();
         if let State::Ready(artifact) = &*state {
             crate::metrics::count_source_hit();
@@ -211,7 +221,18 @@ impl Slot {
         let me = std::thread::current().id();
         if rayon::current_thread_index().is_none() {
             while matches!(*state, State::Building(owner) if owner != me) {
-                state = self.ready.wait(state).unwrap_or_else(|e| e.into_inner());
+                state = if let Some(job) = &job {
+                    let (next, _) = self
+                        .ready
+                        .wait_timeout(state, std::time::Duration::from_millis(10))
+                        .unwrap_or_else(|e| e.into_inner());
+                    if job.cancelled() {
+                        return Artifact::Missing;
+                    }
+                    next
+                } else {
+                    self.ready.wait(state).unwrap_or_else(|e| e.into_inner())
+                };
             }
             if let State::Ready(artifact) = &*state {
                 return artifact.clone();
@@ -223,15 +244,20 @@ impl Slot {
         });
         drop(state);
         let built = build();
-        let mut state = self.lock();
-        let artifact = match &*state {
-            State::Ready(first) => first.clone(),
-            State::Empty | State::Building(_) => {
-                *state = State::Ready(built.clone());
-                built
+        let publish = || {
+            let mut state = self.lock();
+            match &*state {
+                State::Ready(first) => first.clone(),
+                State::Empty | State::Building(_) => {
+                    *state = State::Ready(built.clone());
+                    built
+                }
             }
         };
-        drop(state);
+        let artifact = match &job {
+            Some(job) => job.commit_if_active(publish).unwrap_or(Artifact::Missing),
+            None => publish(),
+        };
         drop(claim);
         artifact
     }
@@ -372,9 +398,33 @@ fn lookup(key: Key, build: impl FnOnce() -> Artifact) -> Artifact {
         }
     };
     let artifact = cell.resolve(build);
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return artifact;
+    }
     let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
     cache.note_size(key, artifact.size());
     artifact
+}
+
+#[cfg(test)]
+thread_local! {
+    static PREFIX_REUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn cached_buffer_if_ready(kind: Kind, hash: u64) -> Option<Arc<PixelBuffer>> {
+    let cell = {
+        let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
+        let i = cache
+            .entries
+            .iter()
+            .position(|entry| entry.key == Key::new(kind, hash))?;
+        cache.touch(i)
+    };
+    let state = cell.lock();
+    match &*state {
+        State::Ready(Artifact::Buffer(buffer)) => Some(buffer.clone()),
+        _ => None,
+    }
 }
 
 /// Drop every cached artifact. The next request rebuilds it.
@@ -414,160 +464,6 @@ fn cached_buffer(
 /// opened file, so nesting is attacker-controlled; each level renders on the
 /// stack of the level that encloses it.
 pub(crate) const MAX_EMBED_NESTING: u8 = 8;
-
-/// The decoded embedded source of `so` at its own resolution, or `None` when
-/// it is not an embedded object, has an empty payload, does not decode, or is
-/// nested deeper than [`MAX_EMBED_NESTING`].
-pub(crate) fn embedded_source(so: &SmartObject, doc: &Document) -> Option<Arc<PixelBuffer>> {
-    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
-        return None;
-    }
-    so.payload().filter(|p| !p.is_empty())?;
-    cached_buffer(Kind::Embedded, key::embedded_key(so, doc), || {
-        let src = stack::stack_or_merged(so)?;
-        Some(crate::document_ops::source_in_document_mode(doc, src))
-    })
-}
-
-/// The embedded source as decoded, before any host-document mapping: what
-/// Place records CMYK encodings from. Not cached.
-pub(crate) fn decoded_embedded_source(so: &SmartObject) -> Option<PixelBuffer> {
-    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
-        return None;
-    }
-    so.payload().filter(|p| !p.is_empty())?;
-    stack::stack_or_merged(so)
-}
-
-/// Unfiltered pixels for sampling a channel-less Smart Object. Prefer the
-/// worker's exact placement when the native source exceeds the cache budget.
-pub(crate) fn unfiltered_smart_source(layer: &Layer, doc: &Document) -> Option<Arc<PixelBuffer>> {
-    let source = layer.smart_object()?;
-    ready_edited_placement(source, doc, layer.rect).or_else(|| embedded_source(source, doc))
-}
-
-/// Sample the unfiltered source for the Layers panel. On a cold miss retain
-/// only a preview, so a thumbnail cannot displace a large Camera Raw result
-/// by admitting another full-resolution image.
-pub fn smart_object_thumbnail_source(
-    layer: &Layer,
-    width: i32,
-    height: i32,
-) -> Option<Arc<PixelBuffer>> {
-    let source = layer.smart_object()?;
-    if source.kind != pictura_core::SmartObjectKind::Embedded || source.nesting >= MAX_EMBED_NESTING
-    {
-        return None;
-    }
-    if let Some(buffer) = ready_buffer(Key::new(
-        Kind::EditedPlacement,
-        edited_placement_key(source, None, layer.rect),
-    ))
-    .or_else(|| {
-        ready_buffer(Key::new(
-            Kind::Embedded,
-            key::embedded_key_for_host(source, None),
-        ))
-    }) {
-        return Some(buffer);
-    }
-    let rect = PsdRect {
-        left: 0,
-        top: 0,
-        right: width,
-        bottom: height,
-    };
-    cached_buffer(
-        Kind::Thumbnail,
-        edited_placement_key(source, None, rect),
-        || {
-            let pixels = stack::stack_or_merged(source)?;
-            crate::smart_source::scale_smart_source(&pixels, rect, rect)
-        },
-    )
-}
-
-pub(crate) fn warm_edited_filters(layer: &Layer, doc: &Document) {
-    let Some(source) = layer.smart_object() else {
-        return;
-    };
-    if !source.smart_filters_enabled || !crate::composite_route::smart_filters_apply(layer) {
-        return;
-    }
-    let Some((_, working, _)) = filtered_source_key(layer, doc) else {
-        return;
-    };
-    let bytes = working.width() as u64 * working.height() as u64 * 4;
-    if bytes <= budget() as u64
-        && (embedded_source_if_ready(source, doc).is_some()
-            || ready_edited_placement(source, doc, layer.rect).is_some())
-    {
-        let _ = filtered_source(layer, doc);
-    }
-}
-
-/// Prepare the pixels for a validated editor revision without decoding it
-/// twice. Do not build an artifact the byte-budgeted cache cannot keep.
-pub(crate) fn warm_edited_source(
-    source: &SmartObject,
-    doc: &Document,
-    placement: PsdRect,
-    mut embedded: Document,
-) {
-    remember_valid_source(source, &embedded);
-    let bytes = u64::from(embedded.width) * u64::from(embedded.height) * 4;
-    if source.nesting >= MAX_EMBED_NESTING {
-        return;
-    }
-    let key = if bytes <= budget() as u64 {
-        (Kind::Embedded, key::embedded_key(source, doc))
-    } else {
-        let placed_bytes = u64::from(placement.width().max(0) as u32)
-            * u64::from(placement.height().max(0) as u32)
-            * 4;
-        if placed_bytes == 0 || placed_bytes > budget() as u64 {
-            return;
-        }
-        (
-            Kind::EditedPlacement,
-            edited_placement_key(source, key::host_key(doc), placement),
-        )
-    };
-    let _ = cached_buffer(key.0, key.1, || {
-        set_embedded_nesting(&mut embedded, source.nesting);
-        let buffer = stack::stack_or_merged_document(&embedded, source.stack_mode)?;
-        let buffer = crate::document_ops::source_in_document_mode(doc, buffer);
-        match key.0 {
-            Kind::EditedPlacement => {
-                crate::smart_source::scale_smart_source(&buffer, placement, placement)
-            }
-            _ => Some(buffer),
-        }
-    });
-}
-
-fn edited_placement_key(source: &SmartObject, host: Option<u64>, placement: PsdRect) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    key::embedded_key_for_host(source, host).hash(&mut hasher);
-    placement.width().hash(&mut hasher);
-    placement.height().hash(&mut hasher);
-    hasher.finish()
-}
-
-pub(crate) fn ready_edited_placement(
-    source: &SmartObject,
-    doc: &Document,
-    rect: PsdRect,
-) -> Option<Arc<PixelBuffer>> {
-    if source.kind != pictura_core::SmartObjectKind::Embedded || source.nesting >= MAX_EMBED_NESTING
-    {
-        return None;
-    }
-    ready_buffer(Key::new(
-        Kind::EditedPlacement,
-        edited_placement_key(source, key::host_key(doc), rect),
-    ))
-}
 
 #[cfg(test)]
 thread_local! {
@@ -614,11 +510,11 @@ pub(super) fn merged_source(embedded: &Document) -> Option<PixelBuffer> {
     if embedded.composite.merged_output() && usable {
         // ponytail: depth-1 Bitmap extras stay packed, not 8-bit alpha.
         let merged = embedded.source.mode() != Some(pictura_core::ColorMode::Bitmap);
-        Some(if merged {
+        if merged {
             with_merged_alpha(comp, &embedded.channels)
         } else {
-            comp.clone()
-        })
+            Some(comp.clone())
+        }
     } else {
         Some(crate::composite_rgba(embedded))
     }
@@ -638,20 +534,61 @@ pub fn smart_object_document_pixels(embedded: &Document) -> Option<PixelBuffer> 
 /// `materialize_merged_composite`. A saved-selection or spot plane is
 /// indistinguishable here; upgrade by reading alpha-channel metadata or a
 /// background-layer discriminator if a real file shows it.
-fn with_merged_alpha(comp: &PixelBuffer, channels: &[pictura_core::Channel]) -> PixelBuffer {
+fn allocate_source_buffer(width: u32, height: u32, channels: u8) -> Option<PixelBuffer> {
+    let Some(job) = pictura_core::job::current() else {
+        return Some(PixelBuffer::new(width, height, channels));
+    };
+    let len = (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(channels as usize)?;
+    let mut data = Vec::new();
+    data.try_reserve_exact(len).ok()?;
+    while data.len() < len {
+        if job.cancelled() {
+            return None;
+        }
+        data.resize(data.len().saturating_add(4096).min(len), 0);
+    }
+    Some(PixelBuffer {
+        width,
+        height,
+        channels,
+        data: data.into(),
+    })
+}
+
+fn with_merged_alpha(
+    comp: &PixelBuffer,
+    channels: &[pictura_core::Channel],
+) -> Option<PixelBuffer> {
     let plane = comp.width as usize * comp.height as usize;
     if plane == 0 || !matches!(comp.channels, 1 | 3) {
-        return comp.clone();
+        return Some(comp.clone());
     }
     let Some(alpha) = channels.first().filter(|c| c.data.len() >= plane) else {
-        return comp.clone();
+        return Some(comp.clone());
     };
     let colors = comp.channels as usize;
-    let mut out = PixelBuffer::new(comp.width, comp.height, comp.channels + 1);
+    let mut out = allocate_source_buffer(comp.width, comp.height, comp.channels + 1)?;
     let (colour, rest) = out.data.as_mut_slice().split_at_mut(colors * plane);
-    comp.data.read_into(0, colour);
-    alpha.data.read_into(0, rest);
-    out
+    if let Some(job) = pictura_core::job::current() {
+        for (i, dst) in colour.chunks_mut(4096).enumerate() {
+            if job.cancelled() {
+                return None;
+            }
+            comp.data.read_into(i * 4096, dst);
+        }
+        for (i, dst) in rest.chunks_mut(4096).enumerate() {
+            if job.cancelled() {
+                return None;
+            }
+            alpha.data.read_into(i * 4096, dst);
+        }
+    } else {
+        comp.data.read_into(0, colour);
+        alpha.data.read_into(0, rest);
+    }
+    Some(out)
 }
 
 /// The smart-filter chain output for `layer` at `layer.rect ∩ document`, or
@@ -662,15 +599,56 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     let so = layer.smart_object()?;
     let (rect, source_rect, hash) = filtered_source_key(layer, doc)?;
     let buffer = cached_buffer(Kind::Filtered, hash, || {
-        let base = crate::smart_source::render_smart_source(so, doc, layer.rect, source_rect)?;
+        let job = pictura_core::job::current();
+        let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+        let (offset, base) = if source_rect != rect {
+            if cancelled() {
+                return None;
+            }
+            (
+                0,
+                Arc::new(crate::smart_source::render_smart_source(
+                    so,
+                    doc,
+                    layer.rect,
+                    source_rect,
+                )?),
+            )
+        } else {
+            let mut prefix = None;
+            for count in (1..so.smart_filters.len()).rev() {
+                if cancelled() {
+                    return None;
+                }
+                let hash = filtered_hash(so, layer.rect, doc, count);
+                if let Some(buffer) = cached_buffer_if_ready(Kind::Filtered, hash) {
+                    #[cfg(test)]
+                    PREFIX_REUSES.with(|reuses| reuses.set(reuses.get() + 1));
+                    prefix = Some((count, buffer));
+                    break;
+                }
+            }
+            match prefix {
+                Some((count, buffer)) => (count, buffer),
+                None => (
+                    0,
+                    Arc::new(crate::smart_source::render_smart_source(
+                        so, doc, layer.rect, rect,
+                    )?),
+                ),
+            }
+        };
         #[cfg(test)]
         FILTER_BUILDS.with(|count| count.set(count.get() + 1));
         let filtered = crate::smart_filter::apply_smart_filter_chain_in_mode(
             &base,
-            &so.smart_filters,
+            &so.smart_filters[offset..],
             so.smart_filters_enabled,
             doc.document_color_mode().into(),
         );
+        if cancelled() {
+            return None;
+        }
         if source_rect == rect {
             Some(filtered)
         } else {
@@ -683,6 +661,22 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         content: hash,
         retain: true,
     })
+}
+
+fn filtered_hash(
+    so: &pictura_core::SmartObject,
+    rect: PsdRect,
+    doc: &Document,
+    count: usize,
+) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    key::embedded_key(so, doc).hash(&mut hasher);
+    rect_key(rect).hash(&mut hasher);
+    doc.width.hash(&mut hasher);
+    doc.height.hash(&mut hasher);
+    doc.document_color_mode().hash(&mut hasher);
+    key::chain_hash_prefix(so, count).hash(&mut hasher);
+    hasher.finish()
 }
 
 fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Option<PixelBuffer> {
@@ -728,14 +722,11 @@ fn filtered_source_key(layer: &Layer, doc: &Document) -> Option<(PsdRect, PsdRec
                 || !settings.tools.locals.is_empty()
         });
     let source_rect = if needs_full_source { layer.rect } else { rect };
-    let mut hasher = DefaultHasher::new();
-    key::embedded_key(so, doc).hash(&mut hasher);
-    rect_key(layer.rect).hash(&mut hasher);
-    doc.width.hash(&mut hasher);
-    doc.height.hash(&mut hasher);
-    doc.document_color_mode().hash(&mut hasher);
-    key::chain_hash(so).hash(&mut hasher);
-    Some((rect, source_rect, hasher.finish()))
+    Some((
+        rect,
+        source_rect,
+        filtered_hash(so, layer.rect, doc, so.smart_filters.len()),
+    ))
 }
 
 fn ready_buffer(key: Key) -> Option<Arc<PixelBuffer>> {
@@ -939,7 +930,8 @@ pub(crate) fn decoded_effects(layer: &Layer) -> Arc<LayerEffects> {
         Artifact::Effects(Arc::new(crate::layer_effects::decode_layer_effects(layer)))
     }) {
         Artifact::Effects(effects) => effects,
-        Artifact::Missing | Artifact::Buffer(_) | Artifact::Passes(_) => {
+        Artifact::Missing => Arc::new(LayerEffects::default()),
+        Artifact::Buffer(_) | Artifact::Passes(_) => {
             debug_assert!(false, "cache kind collision");
             Arc::new(LayerEffects::default())
         }

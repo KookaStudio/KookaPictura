@@ -1,6 +1,11 @@
 //! The working RGB preview of a flat Multichannel plate document.
 
-use pictura_core::{Document, PixelBuffer, Plane};
+use std::sync::Arc;
+
+use pictura_core::job::JobProgress;
+use pictura_core::{Document, PixelBuffer, Plane, TILE};
+
+use crate::error::PsdError;
 
 use crate::image_resources::{display_info, ChannelDisplayInfo, SPOT_CHANNEL_MODE};
 
@@ -42,6 +47,27 @@ pub fn multichannel_preview(doc: &Document) -> PixelBuffer {
 /// [`multichannel_preview`] with an explicit dot-gain lookup (ink amount →
 /// shown ink amount); `None` shows each plate's ink unchanged.
 pub fn multichannel_preview_with(doc: &Document, dot_gain: Option<&[u8; 256]>) -> PixelBuffer {
+    preview_impl(doc, dot_gain, None).expect("unscoped plate preview")
+}
+
+pub(crate) fn multichannel_preview_cancellable(doc: &Document) -> Result<PixelBuffer, PsdError> {
+    let job = pictura_core::job::current();
+    preview_impl(doc, crate::registered_dot_gain().as_ref(), job.as_ref())
+}
+
+fn preview_impl(
+    doc: &Document,
+    dot_gain: Option<&[u8; 256]>,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<PixelBuffer, PsdError> {
+    let check = || {
+        if job.is_some_and(|job| job.cancelled()) {
+            Err(PsdError::Cancelled)
+        } else {
+            Ok(())
+        }
+    };
+    check()?;
     // Stored plate samples are ink-inverted: 255 is no ink.
     let gained: [u8; 256] = std::array::from_fn(|sample| match dot_gain {
         Some(lut) => 255 - lut[255 - sample],
@@ -64,39 +90,85 @@ pub fn multichannel_preview_with(doc: &Document, dot_gain: Option<&[u8; 256]>) -
             )
         })
         .collect();
-    let mut preview = Plane::filled(width, height, 3, 255u8);
-    let mut shown = [vec![255u8; width], vec![255u8; width], vec![255u8; width]];
-    let mut samples = vec![0u8; width];
+    let mut preview = if let Some(job) = job {
+        Plane::filled_cancellable(width, height, 3, 255u8, || job.cancelled())
+            .ok_or(PsdError::Cancelled)?
+    } else {
+        Plane::filled(width, height, 3, 255u8)
+    };
+    let chunk = if job.is_some() {
+        width.clamp(1, 4096)
+    } else {
+        width.max(1)
+    };
+    let mut shown = [vec![255u8; chunk], vec![255u8; chunk], vec![255u8; chunk]];
+    let mut samples = vec![0u8; chunk];
     for y in 0..height {
-        for row in &mut shown {
-            row.fill(255);
-        }
-        for (plane, color, opacity) in &inks {
-            plane.read_into(y * width, &mut samples);
-            for sample in &mut samples {
-                *sample = gained[usize::from(*sample)];
+        for left in (0..width).step_by(chunk) {
+            check()?;
+            let right = (left + chunk).min(width);
+            let count = right - left;
+            for row in &mut shown {
+                row[..count].fill(255);
             }
-            for (row, color) in shown.iter_mut().zip(color) {
-                let absorb = (255 - u32::from(*color)) * opacity;
-                for (out, &sample) in row.iter_mut().zip(&samples) {
-                    let transmittance =
-                        255 - ((255 - u32::from(sample)) * absorb + 12_750) / 25_500;
-                    *out = (u32::from(*out) * transmittance / 255) as u8;
+            for (plane, color, opacity) in &inks {
+                check()?;
+                plane.read_into(y * width + left, &mut samples[..count]);
+                for sample in &mut samples[..count] {
+                    *sample = gained[usize::from(*sample)];
+                }
+                for (row, color) in shown.iter_mut().zip(color) {
+                    let absorb = (255 - u32::from(*color)) * opacity;
+                    for (out, &sample) in row[..count].iter_mut().zip(&samples[..count]) {
+                        let transmittance =
+                            255 - ((255 - u32::from(sample)) * absorb + 12_750) / 25_500;
+                        *out = (u32::from(*out) * transmittance / 255) as u8;
+                    }
+                }
+            }
+            for (channel, row) in shown.iter().enumerate() {
+                let at = channel * height + y;
+                preview.write_rect_from(left..right, at..at + 1, width, &row[..count]);
+            }
+            #[cfg(test)]
+            if job.is_some() {
+                PLATE_CHUNK_HOOK.with(|hook| {
+                    if let Some(hook) = hook.get() {
+                        hook(y * width + right);
+                    }
+                });
+            }
+        }
+        let row_end = y + 1;
+        if job.is_some() && (row_end.is_multiple_of(TILE) || row_end == height) {
+            let row_start = y / TILE * TILE;
+            for channel in 0..3 {
+                let top = channel * height + row_start;
+                let bottom = channel * height + row_end;
+                for left in (0..width).step_by(TILE) {
+                    check()?;
+                    preview.settle_rect(left..(left + TILE).min(width), top..bottom);
                 }
             }
         }
-        for (channel, row) in shown.iter().enumerate() {
-            let at = channel * height + y;
-            preview.write_rect_from(0..width, at..at + 1, width, row);
-        }
     }
-    preview.settle();
-    PixelBuffer {
+    check()?;
+    if job.is_none() {
+        preview.settle();
+    }
+    Ok(PixelBuffer {
         width: doc.width,
         height: doc.height,
         channels: 3,
         data: preview,
-    }
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    static PLATE_CHUNK_HOOK: std::cell::Cell<Option<fn(usize)>> = const {
+        std::cell::Cell::new(None)
+    };
 }
 
 pub(crate) fn preview_rgb(info: &ChannelDisplayInfo) -> [u8; 3] {
@@ -106,5 +178,55 @@ pub(crate) fn preview_rgb(info: &ChannelDisplayInfo) -> [u8; 3] {
         2 => [a, b, c].map(|component| (u16::from(component) * u16::from(d) / 255) as u8),
         // ponytail: unfamiliar ink colour spaces preview as black.
         _ => [0; 3],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pictura_core::{job, BitDepth, Channel, ColorMode};
+
+    #[test]
+    fn cancelled_multichannel_preview_discards_partial_output() {
+        let (width, height) = (4_113, TILE as u32 + 11);
+        let mut doc = Document::new(width, height, ColorMode::Rgb, BitDepth::Eight);
+        for id in 0..3 {
+            doc.channels.push(Channel {
+                id,
+                data: (0..width * height)
+                    .map(|p| ((p * 19 + 43 * id as u32) % 251) as u8)
+                    .collect::<Vec<_>>()
+                    .into(),
+            });
+        }
+        let infos = (0..3)
+            .map(|i| ChannelDisplayInfo {
+                color_space: 0,
+                components: std::array::from_fn(|c| if c == i { 0 } else { u16::MAX }),
+                opacity: 60 + i as u16 * 10,
+                mode: SPOT_CHANNEL_MODE,
+            })
+            .collect::<Vec<_>>();
+        crate::set_display_info(&mut doc, &infos);
+        let expected = multichannel_preview(&doc);
+        let on = JobProgress::new();
+        assert_eq!(
+            job::scope(&on, || multichannel_preview_cancellable(&doc)).unwrap(),
+            expected
+        );
+
+        let stopped = JobProgress::new();
+        let partial = job::scope(&stopped, || {
+            PLATE_CHUNK_HOOK.with(|hook| {
+                hook.set(Some(|completed| {
+                    assert_eq!(completed, 4096);
+                    job::current().expect("scoped plate composition").cancel();
+                }))
+            });
+            let result = multichannel_preview_cancellable(&doc);
+            PLATE_CHUNK_HOOK.with(|hook| hook.set(None));
+            result
+        });
+        assert!(matches!(partial, Err(PsdError::Cancelled)));
     }
 }

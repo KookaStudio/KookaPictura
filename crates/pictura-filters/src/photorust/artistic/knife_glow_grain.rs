@@ -26,11 +26,15 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
     let size = size.clamp(*KNIFE_SIZE.start(), *KNIFE_SIZE.end());
     let detail = detail.clamp(*KNIFE_DETAIL.start(), *KNIFE_DETAIL.end());
     let softness = softness.clamp(*KNIFE_SOFTNESS.start(), *KNIFE_SOFTNESS.end());
 
     for _ in 0..KNIFE_PASSES {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         kuwahara(pixmap, (size / 3).max(1) as usize);
     }
     let steps = (1 + detail * 3) as f32;
@@ -39,7 +43,13 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
         let rounded = (v * steps).round() / steps;
         ((rounded * 0.5 + v * 0.5) * 255.0).round() as u8
     });
-    for px in pixmap.as_bytes_mut().chunks_exact_mut(4) {
+    for (i, px) in pixmap.as_bytes_mut().chunks_exact_mut(4).enumerate() {
+        if i % 1024 == 0
+            && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "palette-map", i as u64))
+                || crate::cancel::cancelled(job.as_ref()))
+        {
+            return;
+        }
         for c in 0..3 {
             px[c] = palette[px[c] as usize];
         }
@@ -51,16 +61,36 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
 /// four `(2h+1)²` boxes with it at a corner has the least brightness variance,
 /// `h = ⌈reach/2⌉`. Summed-area tables make the cost independent of `reach`.
 pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
     let half = reach.div_ceil(2).max(1) as isize;
     // Five planes per pixel — r, g, b, brightness, brightness² — summed over
     // the rectangle above and left of it, with a zero row and column in front.
     let (sw, sh) = (w + 1, h + 1);
-    let mut sums = vec![[0f64; 5]; sw * sh];
+    let len = sw * sh;
+    let mut sums = Vec::with_capacity(len);
+    while sums.len() < len {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        sums.resize((sums.len() + 1024).min(len), [0f64; 5]);
+    }
     let bytes = pixmap.as_bytes();
     for y in 0..h {
         let mut run = [0f64; 5];
         for x in 0..w {
+            let done = y * w + x;
+            if x % 128 == 0
+                && ((done > 0
+                    && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done as u64)
+                        || crate::cancel::checkpoint(job.as_ref(), "kuwahara-sum", done as u64)))
+                    || crate::cancel::cancelled(job.as_ref()))
+            {
+                return;
+            }
             let p = &bytes[(y * w + x) * 4..];
             let (r, g, b) = (p[0] as f64, p[1] as f64, p[2] as f64);
             let l = 0.299 * r + 0.587 * g + 0.114 * b;
@@ -87,7 +117,18 @@ pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
         .par_chunks_exact_mut(w * 4)
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                let done = y * w + x;
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "kuwahara-output", done as u64))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let (x, y) = (x as isize, y as isize);
                 let mut best = (f64::MAX, [0f64; 5]);
                 for (dx, dy) in [(-half, -half), (half, -half), (-half, half), (half, half)] {
@@ -175,19 +216,32 @@ pub fn neon_glow(
 
     // The lamp: the picture's own light, spread by Glow Size. Wound below
     // zero it is the shadows that light up instead.
-    let mut lamp = lightness(pixmap, size < 0);
+    let job = crate::cancel::current();
+    let Some(mut lamp) = lightness(pixmap, size < 0) else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut lamp, size.unsigned_abs() as f32);
 
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let w = pixmap.width() as i32;
     let stride = pixmap.stride();
     let lamp = &lamp;
-    pixmap
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _ = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "neon-output") {
+                return Err(());
+            }
             let y = row as i32;
             for x in 0..w {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 let i = x as usize * 4;
                 let own = luma(Rgba8::new(out[i], out[i + 1], out[i + 2], 255)) / 255.0;
                 let lit = lamp.get(x, y).r as f32 / 255.0;
@@ -220,29 +274,49 @@ pub fn neon_glow(
                 // Alpha stands: lighting the picture does not change the
                 // layer's shape.
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
         });
 }
 
 /// How light each pixel is, as a picture in its own right — `r`, `g` and `b`
 /// all carry the same brightness. `inverted` gives its negative, which is what
 /// asks "how *dark* is it here" without a second code path.
-pub(crate) fn lightness(pixmap: &Pixmap, inverted: bool) -> Pixmap {
+pub(crate) fn lightness(pixmap: &Pixmap, inverted: bool) -> Option<Pixmap> {
     let w = pixmap.width() as i32;
-    let mut out = Pixmap::new(pixmap.width(), pixmap.height());
+    let job = crate::cancel::current();
+    let mut out = Pixmap::new_cancellable(pixmap.width(), pixmap.height(), job.as_ref())?;
+    if out.is_empty() {
+        return Some(out);
+    }
     let stride = out.stride();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "lightness-row") {
+                return Err(());
+            }
             let y = row as i32;
             for x in 0..w {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 let l = luma(pixmap.get(x, y)) as u8;
                 let i = x as usize * 4;
                 out[i..i + 3].copy_from_slice(&[if inverted { 255 - l } else { l }; 3]);
                 out[i + 3] = 255;
             }
-        });
-    out
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()?;
+    Some(out)
 }
 
 /// How restless the picture is around each pixel, as a picture in its own
@@ -254,24 +328,47 @@ pub(crate) fn lightness(pixmap: &Pixmap, inverted: bool) -> Pixmap {
 /// *which of these four areas is the calmest* — with the same ordering, and it
 /// stays in the 0..255 the rest of the engine is built around instead of
 /// needing a plane of floats per channel.
-pub(crate) fn roughness(pixmap: &Pixmap, reach: u32) -> Pixmap {
-    let lum = lightness(pixmap, false);
+pub(crate) fn roughness(pixmap: &Pixmap, reach: u32) -> Option<Pixmap> {
+    let job = crate::cancel::current();
+    let lum = lightness(pixmap, false)?;
+    if lum.is_empty() {
+        return Some(lum);
+    }
     let stride = lum.stride();
-    let mut mean = lum.clone();
+    let mut mean = lum.clone_cancellable()?;
     crate::photorust::convolve::box_blur(&mut mean, reach);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return None;
+    }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let mut strays = lum;
     strays
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .zip(mean.as_bytes().par_chunks_exact(stride))
-        .for_each(|(out, mean)| {
-            for (out, mean) in out.chunks_exact_mut(4).zip(mean.chunks_exact(4)) {
+        .try_for_each(|(out, mean)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "roughness-row") {
+                return Err(());
+            }
+            for (x, (out, mean)) in out
+                .chunks_exact_mut(4)
+                .zip(mean.chunks_exact(4))
+                .enumerate()
+            {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 let stray = (out[0] as i32 - mean[0] as i32).unsigned_abs() as u8;
                 out[0..3].copy_from_slice(&[stray; 3]);
             }
-        });
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()?;
     crate::photorust::convolve::box_blur(&mut strays, reach);
-    strays
+    (!crate::cancel::cancelled(job.as_ref())).then_some(strays)
 }
 
 /// Paint each pixel from whichever of its four brush loads the picture is
@@ -287,14 +384,23 @@ pub(crate) fn roughness(pixmap: &Pixmap, reach: u32) -> Pixmap {
 /// discarding the other three, so that is what this does.
 pub(crate) fn lay_the_paint(pixmap: &mut Pixmap, load: &Pixmap, calm: &Pixmap, reach: i32) {
     let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let stride = pixmap.stride();
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-dabs") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..w {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // The four areas with this pixel at a corner, named by where
                 // their middles are. Clamped, so a pixel at the frame's edge
                 // dips its brush inside the picture rather than off it.
@@ -343,22 +449,21 @@ pub(crate) fn raise_the_paint(pixmap: &mut Pixmap, scale: f32, amount: f32) {
     if amount <= 0.0 || pixmap.is_empty() {
         return;
     }
-    let mut flattened = pixmap.clone();
+    let Some(mut flattened) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut flattened, scale);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .zip(flattened.as_bytes().par_chunks_exact(stride))
-        .for_each(|(out, flat)| {
-            for (out, flat) in out.chunks_exact_mut(4).zip(flat.chunks_exact(4)) {
-                for c in 0..3 {
-                    let lift =
-                        ((out[c] as f32 - flat[c] as f32) * amount).clamp(-RELIEF_CAP, RELIEF_CAP);
-                    out[c] = (out[c] as f32 + lift).clamp(0.0, 255.0).round() as u8;
-                }
-            }
-        });
+    if paint_stopped() {
+        return;
+    }
+    let flat = flattened.as_bytes();
+    paint_pixels(pixmap, "paint-raise", |i, out| {
+        for c in 0..3 {
+            let lift =
+                ((out[c] as f32 - flat[i * 4 + c] as f32) * amount).clamp(-RELIEF_CAP, RELIEF_CAP);
+            out[c] = (out[c] as f32 + lift).clamp(0.0, 255.0).round() as u8;
+        }
+    });
 }
 
 /// How coarse the grain goes at the top of the Grain slider — the heaviest
@@ -459,13 +564,24 @@ pub fn film_grain(pixmap: &mut Pixmap, grain: u32, highlight_area: u32, intensit
 
     let w = pixmap.width() as i32;
     let stride = pixmap.stride();
-    pixmap
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _ = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| -> Result<(), ()> {
+            let _active = crate::cancel::profiling::enter(job.as_ref(), "film-grain");
             let y = row as i32;
             for x in 0..w {
+                if x % 128 == 0 {
+                    let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                    if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "film-grain", done))
+                        || crate::cancel::cancelled(job.as_ref())
+                    {
+                        return Err(());
+                    }
+                }
                 let i = x as usize * 4;
                 let silver = speck(x, y, 0);
                 for c in 0..3 {
@@ -483,7 +599,11 @@ pub fn film_grain(pixmap: &mut Pixmap, grain: u32, highlight_area: u32, intensit
                 }
                 // Alpha stands: exposing the picture differently does not
                 // change the layer's shape.
+                if x % 128 == 127 || x + 1 == w {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
             }
+            Ok(())
         });
 }
 
@@ -529,30 +649,19 @@ pub(crate) fn weave(x: i32, y: i32) -> f32 {
 /// painted with — quantising it away and then wondering where the texture went
 /// is the obvious way to get this wrong.
 pub(crate) fn finish(pixmap: &mut Pixmap, levels: u32, tooth: f32) {
-    let w = pixmap.width() as i32;
+    let w = pixmap.width() as usize;
     let steps = levels.max(2);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(row, out)| {
-            let y = row as i32;
-            for x in 0..w {
-                let grain = if tooth > 0.0 {
-                    weave(x, y) * tooth
-                } else {
-                    0.0
-                };
-                let i = x as usize * 4;
-                for c in 0..3 {
-                    // 256 rather than 255 so that every step is the same
-                    // width, then back out over the range so that black stays
-                    // black and white stays white.
-                    let step = (out[i + c] as u32 * steps / 256).min(steps - 1);
-                    let mixed = (step * 255) as f32 / (steps - 1) as f32;
-                    out[i + c] = (mixed + grain).clamp(0.0, 255.0).round() as u8;
-                }
-            }
-        });
+    paint_pixels(pixmap, "paint-finish", |i, out| {
+        let grain = if tooth > 0.0 {
+            weave((i % w) as i32, (i / w) as i32) * tooth
+        } else {
+            0.0
+        };
+        for channel in &mut out[..3] {
+            // 256 keeps each band the same width, including the end bands.
+            let step = (*channel as u32 * steps / 256).min(steps - 1);
+            let mixed = (step * 255) as f32 / (steps - 1) as f32;
+            *channel = (mixed + grain).clamp(0.0, 255.0).round() as u8;
+        }
+    });
 }

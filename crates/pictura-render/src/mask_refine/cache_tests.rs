@@ -96,3 +96,27 @@ fn feather_cache_stolen_half_completes() {
         assert_eq!(outer.at(0, 0), 37);
     });
 }
+
+#[test]
+fn cancelled_feather_build_does_not_poison_shared_or_local_cache() {
+    let key = key();
+    let token = pictura_core::job::JobProgress::new();
+    let worker_token = token.clone();
+    let (started, wait_started) = mpsc::channel();
+    let (release, wait_release) = mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || {
+            sample(key, 0, 0, || {
+                started.send(()).unwrap();
+                wait_release.recv_timeout(Duration::from_secs(5)).unwrap();
+                Feathered::new([0, 0, 1, 1], 9, 0)
+            })
+        });
+        sample(key, 0, 0, plane)
+    });
+    wait_started.recv_timeout(Duration::from_secs(5)).unwrap();
+    token.cancel();
+    release.send(()).unwrap();
+    assert_eq!(worker.join().expect("feather worker panicked"), 37);
+    assert_eq!(sample(key, 0, 0, plane), 37);
+}

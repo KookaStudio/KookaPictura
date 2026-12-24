@@ -95,7 +95,7 @@ pub(super) fn read_layer_record(r: &mut Reader, is_psb: bool) -> Result<RawLayer
 
     // Layer blending ranges, kept verbatim for lossless re-save.
     let ranges_len = er.u32()? as usize;
-    let blending_ranges = er.take(ranges_len)?.to_vec();
+    let blending_ranges = super::cancel::copy(er.take(ranges_len)?)?;
     let blend_if = crate::advanced_blending::parse_blend_if(&blending_ranges);
 
     // Legacy Pascal name, padded so (length byte + chars) is a multiple of 4.
@@ -111,6 +111,7 @@ pub(super) fn read_layer_record(r: &mut Reader, is_psb: bool) -> Result<RawLayer
     let mut adjustment = None;
     let mut extra_blocks = Vec::new();
     while er.remaining() >= 12 {
+        super::cancel::check()?;
         let mut tag_sig = [0u8; 4];
         tag_sig.copy_from_slice(er.take(4)?);
         // psd-tools accepts 8BIM/8B64 for a tagged block; normalized to 8BIM on write.
@@ -158,7 +159,7 @@ pub(super) fn read_layer_record(r: &mut Reader, is_psb: bool) -> Result<RawLayer
                 } else {
                     extra_blocks.push(LayerBlock {
                         key: tag_key,
-                        data: data.to_vec().into(),
+                        data: super::cancel::copy(data)?.into(),
                     });
                 }
             }
@@ -182,19 +183,19 @@ pub(super) fn read_layer_record(r: &mut Reader, is_psb: bool) -> Result<RawLayer
                 if adjustment.is_none() {
                     adjustment = Some(AdjustmentData {
                         key: tag_key,
-                        data: data.to_vec().into(),
+                        data: super::cancel::copy(data)?.into(),
                     });
                 } else {
                     // A second adjustment key is not modeled twice; keep it raw.
                     extra_blocks.push(LayerBlock {
                         key: tag_key,
-                        data: data.to_vec().into(),
+                        data: super::cancel::copy(data)?.into(),
                     });
                 }
             }
             _ => extra_blocks.push(LayerBlock {
                 key: tag_key,
-                data: data.to_vec().into(),
+                data: super::cancel::copy(data)?.into(),
             }),
         }
     }

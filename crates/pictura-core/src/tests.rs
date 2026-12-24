@@ -816,6 +816,17 @@ fn payload_digest_hashes_a_literal_built_payload() {
 }
 
 #[test]
+fn shared_smart_object_payload_preserves_its_cached_identity() {
+    let source = SmartObject::default().with_payload(vec![19; 65_535]);
+    let mut placed = SmartObject::default().with_payload(vec![1, 2, 3]);
+    placed.share_payload_from(&source);
+    assert!(placed.payload_shares(&source));
+    assert_ne!(placed.payload_digest, 0);
+    assert_eq!(placed.payload_digest, source.payload_digest);
+    assert_eq!(placed.payload(), source.payload());
+}
+
+#[test]
 fn smart_object_equality_ignores_the_payload_digest() {
     let mut a = SmartObject::default();
     a.set_payload(b"abc".to_vec());

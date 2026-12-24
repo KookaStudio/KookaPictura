@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtGui/QImageReader>
 #include <QtGui/QImageWriter>
 
@@ -14,6 +15,8 @@
 #include "vp_dialog.h"
 
 #include "qt_test_support.h"
+#include "filter_commit.h"
+#include "filter_preview_watchdog.h"
 
 using pictura::VanishingPointDialog;
 
@@ -56,6 +59,7 @@ private slots:
     void initTestCase();
     void planesReopenFromSavedFiles();
     void planeOnlyOkMarksTheDocumentModified();
+    void cancelledApplyPreservesSavedPlanes();
 
 private:
     // A white 400×300 8-bit RGB document, active and unmodified.
@@ -89,9 +93,11 @@ void VanishingPointFilesTest::session(pictura::PictureView* view, const std::fun
 {
     VanishingPointDialog dialog(view, QStringLiteral("files"));
     QVERIFY(dialog.ready());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady(), 10000);
     body();
     if (ok) {
         dialog.accept();
+        QTRY_COMPARE_WITH_TIMEOUT(dialog.result(), int(QDialog::Accepted), 10000);
     } else {
         dialog.reject();
     }
@@ -167,6 +173,73 @@ void VanishingPointFilesTest::planeOnlyOkMarksTheDocumentModified()
     pictura::PictureView reader;
     QVERIFY(reader.open(path));
     session(&reader, [] { QCOMPARE(pictura::vp_plane_count(), 0); }, false);
+}
+
+
+void VanishingPointFilesTest::cancelledApplyPreservesSavedPlanes()
+{
+    auto* view = fresh(QStringLiteral("cancelled-apply"));
+    QVERIFY(view);
+    session(view, [] {
+        QCOMPARE(pictura::vp_create(quad(kSquare)), 0);
+        pictura::vp_set_grid_size(40);
+    });
+    QVERIFY(view->save(dir_.filePath(QStringLiteral("cancelled-apply.psd"))));
+    QVERIFY(!view->is_dirty());
+    const QImage original = view->image();
+    const int history = view->history_count();
+
+    QVERIFY(pictura::vp_begin_start(*view));
+    int openStatus = 0;
+    QTRY_VERIFY_WITH_TIMEOUT(openStatus != 0 || (openStatus = pictura::vp_begin_poll(*view)) != 0, 10000);
+    QCOMPARE(openStatus, 1);
+    QVERIFY(!pictura::vp_begin_start(*view));
+    const auto originalPlane = corners(0);
+    QCOMPARE(pictura::vp_create(quad(kRight)), 1);
+
+    QVERIFY(pictura::vp_finish_start(*view, true));
+    int edit = -2;
+    QTRY_VERIFY_WITH_TIMEOUT(edit != -2 || (edit = pictura::vp_finish_poll(*view)) != -2, 10000);
+    QVERIFY(edit > 0);
+    QVERIFY(!view->is_dirty());
+    QCOMPARE(view->history_count(), history);
+
+    pictura::filter_commit_hold_for_test(*view, true);
+    const auto id = pictura::filter_commit_hold_id_for_test(*view);
+    pictura::test::WorkerWatchdog watchdog([id] {
+        pictura::filter_commit_release_from_any_thread_for_test(id);
+    });
+    bool cancelled = false;
+    QTimer poll;
+    poll.setInterval(10);
+    connect(&poll, &QTimer::timeout, window_.get(), [&] {
+        if (pictura::filter_commit_checkpoint_reached_by_id_for_test(id)) {
+            cancelled = true;
+            QTest::keyClick(window_.get(), Qt::Key_Escape);
+            poll.stop();
+        }
+    });
+    poll.start();
+    const QString label = QStringLiteral("Vanishing Point");
+    const bool applied = pictura::runFilterCommit(window_.get(), view, label, [&] {
+        return pictura::filter_commit_start(*view, QStringLiteral("vanishing-point"),
+                                            {static_cast<double>(edit)}, label);
+    });
+    poll.stop();
+    watchdog.stop();
+    QVERIFY(cancelled && !watchdog.fired());
+    QVERIFY(!applied);
+    QVERIFY(pictura::filter_commit_workers_stopped_by_id_for_test(id));
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_count(), history);
+    QVERIFY(!view->is_dirty());
+
+    session(view, [&] {
+        QCOMPARE(pictura::vp_plane_count(), 1);
+        QVERIFY(near(corners(0), originalPlane));
+        pictura::vp_set_active(0);
+        QCOMPARE(pictura::vp_grid_size(), 40.0);
+    }, false);
 }
 
 PICTURA_QT_TEST_MAIN(VanishingPointFilesTest)

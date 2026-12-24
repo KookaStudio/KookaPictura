@@ -336,8 +336,8 @@ void SmartFilterApplyTest::shearPaneMatchesCommitWithExistingChain()
     dialog.applyInitial(values);
     auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
     QVERIFY(pane);
+    QTRY_VERIFY(!pane->pixmap().isNull());
     const QImage preview = pane->pixmap().toImage();
-    QVERIFY(!preview.isNull());
     dialog.reject();
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_index(), history);
@@ -431,8 +431,8 @@ void SmartFilterApplyTest::smartPreviewBudgetFallback()
     values[2] = -0.5;
     values[4] = 0.5;
     dialog.applyInitial(values);
+    QTRY_COMPARE(pane->text(), QCoreApplication::translate("PicturaUi", "Preview unavailable"));
     QVERIFY(pane->pixmap().isNull());
-    QCOMPARE(pane->text(), QCoreApplication::translate("PicturaUi", "Preview unavailable"));
     dialog.reject();
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_index(), history);

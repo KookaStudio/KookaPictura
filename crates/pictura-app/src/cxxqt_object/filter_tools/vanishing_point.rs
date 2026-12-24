@@ -7,6 +7,10 @@
 //! dialog is modal, so one session at a time.
 
 mod imp;
+mod lifecycle;
+mod preparation;
+mod worker;
+mod worker_hold;
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::*;
@@ -14,6 +18,8 @@ pub(in crate::cxxqt_object) use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
         include!("pictura_app/src/cxxqt_object.cxxqt.h");
         #[namespace = "pictura"]
         type PictureView = super::PictureView;
@@ -26,6 +32,13 @@ pub mod ffi {
         /// without it. False when the document is not 8-bit RGB or Grayscale
         /// or there is no pixel layer to edit.
         fn vp_begin(view: Pin<&mut PictureView>) -> bool;
+        fn vp_begin_start(view: &PictureView) -> bool;
+        fn vp_begin_settings_start(view: &PictureView, id: i32) -> bool;
+        fn vp_begin_poll(view: &PictureView) -> i32;
+        fn vp_finish_start(view: &PictureView, render_grids: bool) -> bool;
+        fn vp_finish_poll(view: Pin<&mut PictureView>) -> i32;
+        fn vp_lifecycle_cancel();
+        fn vp_lifecycle_reap() -> bool;
 
         /// Replace the session's planes with those kept edit `id` was made
         /// from (Last Filter Settings). False when it is no longer kept or
@@ -35,6 +48,19 @@ pub mod ffi {
         /// The session's document size, `[width, height]`; empty with no
         /// session.
         fn vp_geometry() -> Vec<i32>;
+        fn vp_preview_hold_for_test() -> u64;
+        fn vp_preview_hold_reached_for_test(id: u64) -> bool;
+        fn vp_preview_hold_stopped_for_test(id: u64) -> bool;
+        fn vp_preview_hold_release_for_test(id: u64);
+        fn vp_preview_request(x: i32, y: i32, w: i32, h: i32) -> bool;
+        fn vp_preview_poll();
+        fn vp_preview_busy() -> bool;
+        fn vp_preview_failed() -> bool;
+        fn vp_preview_ready() -> bool;
+        fn vp_preview_take() -> QImage;
+        fn vp_preview_taken_rect() -> Vec<i32>;
+        fn vp_preview_present() -> bool;
+        fn vp_preview_reap() -> bool;
 
         fn vp_plane_count() -> i32;
 

@@ -46,6 +46,7 @@
 #include "api/filters_bridge.h"
 
 #include "qt_test_support.h"
+#include "filter_preview_watchdog.h"
 
 namespace {
 
@@ -182,7 +183,7 @@ private slots:
     void largeWholeLayerPreviewKeepsTheEventLoopLive();
     void largeWholeLayerPreviewCancelLeavesTheDocument();
     void largeWholeLayerPreviewCommitReusesTheResult();
-    void maskFullZoomPreviewStaysSynchronous();
+    void maskFullZoomPreviewRunsOnWorker();
     void adjustmentPreviewKeepsTheEventLoopLive();
     void latestAdjustmentPreviewWins();
     void adjustmentApplyKeepsTheEventLoopLive();
@@ -359,9 +360,11 @@ void addVanishingPlane(PictureView& view)
 {
     pictura::VanishingPointDialog dialog(&view, QStringLiteral("Metadata"));
     QVERIFY(dialog.ready());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady(), 10000);
     const double corners[] = {8, 8, 24, 8, 24, 24, 8, 24};
     QCOMPARE(pictura::vp_create(rust::Slice<const double>(corners, 8)), 0);
     dialog.accept();
+    QTRY_COMPARE_WITH_TIMEOUT(dialog.result(), int(QDialog::Accepted), 10000);
 }
 
 } // namespace
@@ -794,7 +797,7 @@ void OffthreadJobsTest::largeWholeLayerPreviewCommitReusesTheResult()
     QCOMPARE(view->history_count(), history + 1);
 }
 
-void OffthreadJobsTest::maskFullZoomPreviewStaysSynchronous()
+void OffthreadJobsTest::maskFullZoomPreviewRunsOnWorker()
 {
     pictura::PictureView* view = newDoc(3000, 2400);
     QVERIFY(view);
@@ -802,26 +805,54 @@ void OffthreadJobsTest::maskFullZoomPreviewStaysSynchronous()
     const pictura::FilterCommandSpec* spec =
         pictura::filterCommandForKind(QStringLiteral("clouds"));
     QVERIFY(spec);
-    const std::vector<std::uint8_t> before = maskThumb(*view, 32);
+    const std::vector<std::uint8_t> before = maskThumb(*view, 3000);
+    const std::vector<std::uint8_t> smallBefore = maskThumb(*view, 32);
+    const int history = view->history_count();
+    pictura::filter_preview_hold_for_test(*view, true);
+    const auto holdId = pictura::filter_preview_hold_id_for_test(*view);
+    pictura::test::WorkerWatchdog watchdog([holdId] {
+        pictura::filter_preview_release_from_any_thread_for_test(holdId);
+    });
 
     pictura::FilterPreviewView preview;
     preview.canvas = window_->imageView();
     preview.canvasZoom = 1.0;
     preview.devicePixelRatio = 1.0;
     pictura::FilterPreviewDialog dialog(view, *spec, preview);
-    const QList<double> values = dialog.values();
-    QVERIFY2(!pictura::filter_exact_preview_start(*view, spec->kind, values, 0, 0, 3000, 2400,
-                                                  1.0),
-             "a mask target keeps the synchronous path");
-
     dialog.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    QTRY_VERIFY_WITH_TIMEOUT(maskThumb(*view, 32) != before, 8000);
-    QVERIFY2(!pictura::filter_exact_preview_busy(*view),
-             "the dialog did not start the exact worker for a mask target");
+    const bool exposed = QTest::qWaitForWindowExposed(&dialog);
+    if (!exposed) {
+        pictura::filter_preview_hold_for_test(*view, false);
+    }
+    QVERIFY(exposed);
+    pumpUntil([&] { return pictura::filter_preview_checkpoint_reached(*view); });
+    const bool reached = pictura::filter_preview_checkpoint_reached(*view);
+    TimerProbe probe;
+    probe.start();
+    QTest::qWaitFor([&] { return probe.ticks >= 5; }, 1000);
+    probe.stop();
     dialog.reject();
-    QVERIFY(maskThumb(*view, 32) == before);
+    pumpUntil([&] { return pictura::filter_preview_workers_stopped(*view); });
+    const bool stopped = pictura::filter_preview_workers_stopped(*view);
+    pictura::filter_preview_hold_for_test(*view, false);
+    watchdog.stop();
+    QVERIFY2(!watchdog.fired(), "mask preview blocked until the watchdog released it");
+    QVERIFY2(reached, "mask preview never reached its worker checkpoint");
+    QVERIFY2(stopped, "cancelled mask preview worker did not stop");
+    QVERIFY2(probe.ticks >= 5 && probe.maxGap < 50, "mask preview stalled the event loop");
+    QVERIFY(maskThumb(*view, 3000) == before);
+    QCOMPARE(view->history_count(), history);
     QVERIFY(!window_->imageView()->filterPreviewShownForTest());
+
+    pictura::FilterPreviewDialog completed(view, *spec, preview);
+    completed.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&completed));
+    pumpUntil([&] { return maskThumb(*view, 32) != smallBefore; });
+    const bool changed = maskThumb(*view, 32) != smallBefore;
+    completed.reject();
+    QVERIFY2(changed, "completed mask preview did not change the mask");
+    QVERIFY(maskThumb(*view, 3000) == before);
+    QCOMPARE(view->history_count(), history);
 }
 
 void OffthreadJobsTest::maskAdjustmentApplyStaysOnTheMask()

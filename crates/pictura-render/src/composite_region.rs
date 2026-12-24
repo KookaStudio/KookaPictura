@@ -200,6 +200,7 @@ fn composite_banded_with_plan(
 ) -> PixelBuffer {
     let _span = crate::metrics::phase("render_execute", false);
     use rayon::prelude::*;
+    let job = pictura_core::job::current();
     let (w, plane) = (rw as usize, rw as usize * rh as usize);
     let run = BAND as usize * w;
     let clip = PsdRect {
@@ -209,52 +210,64 @@ fn composite_banded_with_plan(
         right: (x0 + rw) as i32,
     };
     let band_into = |band: usize, r: &mut [u8], g: &mut [u8], b: &mut [u8], a: &mut [u8]| {
-        #[cfg(test)]
-        crate::tests::effect_preparation::probe::observe(
-            doc,
-            None,
-            crate::tests::effect_preparation::probe::Event::Band,
-        );
-        let top = y0 as i32 + (band * BAND as usize) as i32;
-        let region = PsdRect {
-            top,
-            left: x0 as i32,
-            bottom: top + (r.len() / w) as i32,
-            right: (x0 + rw) as i32,
+        let mut run = || {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
+            #[cfg(test)]
+            crate::tests::effect_preparation::probe::observe(
+                doc,
+                None,
+                crate::tests::effect_preparation::probe::Event::Band,
+            );
+            let top = y0 as i32 + (band * BAND as usize) as i32;
+            let region = PsdRect {
+                top,
+                left: x0 as i32,
+                bottom: top + (r.len() / w) as i32,
+                right: (x0 + rw) as i32,
+            };
+            let (start, alone) = first_shown_root(plan, doc, region);
+            if alone
+                && copy_band(
+                    plan.roots[start].layer,
+                    doc,
+                    region,
+                    [&mut *r, &mut *g, &mut *b],
+                )
+            {
+                a.fill(255);
+                return;
+            }
+            if !alone
+                && crate::composite_columns::composite_bare_columns(
+                    plan,
+                    doc,
+                    region,
+                    clip,
+                    start,
+                    [&mut *r, &mut *g, &mut *b, &mut *a],
+                )
+            {
+                return;
+            }
+            let mut canvas = Canvas::new_region(x0 as i32, top, w, r.len() / w);
+            canvas.clip = clip;
+            canvas.effect_region = crate::composite_plan::effect_region_for(doc, clip);
+            composite_layers_range(&mut canvas, doc, plan, start, plan.roots.len());
+            for (i, p) in canvas.px.iter().enumerate() {
+                if i.is_multiple_of(1024) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
+                r[i] = crate::composite::to_u8(p.r);
+                g[i] = crate::composite::to_u8(p.g);
+                b[i] = crate::composite::to_u8(p.b);
+                a[i] = crate::composite::to_u8(p.a);
+            }
         };
-        let (start, alone) = first_shown_root(plan, doc, region);
-        if alone
-            && copy_band(
-                plan.roots[start].layer,
-                doc,
-                region,
-                [&mut *r, &mut *g, &mut *b],
-            )
-        {
-            a.fill(255);
-            return;
-        }
-        if !alone
-            && crate::composite_columns::composite_bare_columns(
-                plan,
-                doc,
-                region,
-                clip,
-                start,
-                [&mut *r, &mut *g, &mut *b, &mut *a],
-            )
-        {
-            return;
-        }
-        let mut canvas = Canvas::new_region(x0 as i32, top, w, r.len() / w);
-        canvas.clip = clip;
-        canvas.effect_region = crate::composite_plan::effect_region_for(doc, clip);
-        composite_layers_range(&mut canvas, doc, plan, start, plan.roots.len());
-        for (i, p) in canvas.px.iter().enumerate() {
-            r[i] = crate::composite::to_u8(p.r);
-            g[i] = crate::composite::to_u8(p.g);
-            b[i] = crate::composite::to_u8(p.b);
-            a[i] = crate::composite::to_u8(p.a);
+        match &job {
+            Some(job) => pictura_core::job::scope(job, run),
+            None => run(),
         }
     };
     if plane >= TILED_REGION_PIXELS {

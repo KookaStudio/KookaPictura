@@ -11,6 +11,8 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "frame.h"
+#include "image_view.h"
+#include "filter_preview_dialog.h"
 #include "picture_frame_dialog.h"
 #include "api/filters_bridge.h"
 
@@ -102,6 +104,10 @@ void PictureFrameDialogTest::layoutFollowsCs6()
     QCOMPARE(picker->currentRow(), 33);
     QCOMPARE(picker->item(0)->text(), QStringLiteral("Happy Vine"));
     QCOMPARE(picker->item(46)->text(), QStringLiteral("Dual Rounded Art Frame 2"));
+    QTRY_VERIFY(!picker->item(46)->icon().isNull());
+    for (int i = 0; i < picker->count(); ++i) {
+        QVERIFY(!picker->item(i)->icon().isNull());
+    }
 
     auto* tabs = dialog.findChild<QTabWidget*>(QStringLiteral("pictureFrameTabs"));
     QVERIFY(tabs != nullptr);
@@ -115,8 +121,8 @@ void PictureFrameDialogTest::layoutFollowsCs6()
 
     auto* pad = dialog.findChild<QWidget*>(QStringLiteral("pictureFramePad"));
     QVERIFY(pad != nullptr);
-    QVERIFY(!dialog.padImage().isNull());
-    QVERIFY2(ink(dialog.padImage()) > 100, "the frame drew no ink on the pad");
+    QTRY_VERIFY(!dialog.padImage().isNull());
+    QTRY_VERIFY(ink(dialog.padImage()) > 100);
     dialog.reject();
 }
 
@@ -128,34 +134,42 @@ void PictureFrameDialogTest::pickerAndControlsDriveTheFrame()
 
     picker->setCurrentRow(13); // Chainmail
     QCOMPARE(dialog.values().first(), 13.0);
+    QTRY_VERIFY(!dialog.padImage().isNull());
     const QImage chainmail = dialog.padImage();
 
     QList<double> noFlowers = defaults();
     noFlowers[7] = 0.0; // flower = None
     noFlowers[0] = 34.0; // Pinwheel (draws flowers)
     dialog.setValues(noFlowers);
+    QTRY_VERIFY(dialog.padImage() != chainmail);
     const QImage without = dialog.padImage();
     QList<double> withFlowers = noFlowers;
     withFlowers[7] = 2.0;
     dialog.setValues(withFlowers);
-    QVERIFY(dialog.padImage() != without);
-    QVERIFY(chainmail != without);
+    QTRY_VERIFY(dialog.padImage() != without);
     dialog.reject();
 }
 
 void PictureFrameDialogTest::rejectRestoresPixels()
 {
-    pictura::PictureView* view = window_->activeView();
+    auto* view = window_->activeView();
+    auto* canvas = window_->imageView();
+    QVERIFY(view && canvas);
     const QImage before = view->image();
-    pictura::PictureFrameDialog dialog(view, pictureFrameSpec());
+    pictura::FilterPreviewView preview;
+    preview.canvas = canvas;
+    pictura::PictureFrameDialog dialog(view, pictureFrameSpec(), nullptr, preview);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    QTRY_VERIFY(view->image() != before); // the opening preview has run
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    const QImage initial = canvas->filterPreviewImageForTest();
     auto* picker = dialog.findChild<QListWidget*>(QStringLiteral("pictureFramePicker"));
-    QVERIFY(picker != nullptr);
+    QVERIFY(picker);
     picker->setCurrentRow(0);
-    QVERIFY(view->image() != before);
+    QTRY_VERIFY(canvas->filterPreviewImageForTest() != initial);
+    QCOMPARE(view->image(), before);
     dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), before);
 }
 

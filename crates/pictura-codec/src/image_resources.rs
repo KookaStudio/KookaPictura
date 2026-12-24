@@ -501,18 +501,42 @@ pub fn decode_image_resources_with_len(document: &Document) -> (Vec<ImageResourc
 
 /// [`decode_image_resources_with_len`] over a bare image-resource section.
 pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+    let copy = |input: &[u8]| {
+        if job.is_none() {
+            return Some(input.to_vec());
+        }
+        let mut bytes = Vec::with_capacity(input.len());
+        for chunk in input.chunks(32 * 1024) {
+            if cancelled() {
+                return None;
+            }
+            bytes.extend_from_slice(chunk);
+        }
+        (!cancelled()).then_some(bytes)
+    };
     let mut reader = Reader::new(section);
     let mut out = Vec::new();
     let mut consumed = 0;
-    while let Some(record) = read_resource(&mut reader) {
+    while !cancelled() {
+        let Some(record) = read_resource(&mut reader) else {
+            break;
+        };
+        let Some(data) = copy(record.data) else {
+            break;
+        };
+        let Some(raw) = copy(record.raw) else {
+            break;
+        };
         let name = String::from_utf8_lossy(record.raw_name)
             .trim_end_matches('\0')
             .to_string();
         out.push(ImageResource {
             id: record.id,
             name,
-            data: record.data.to_vec(),
-            raw: record.raw.to_vec(),
+            data,
+            raw,
         });
         consumed = reader.pos;
     }
@@ -1109,77 +1133,7 @@ pub fn set_recovery_resources(document: &mut Document, path: &str, psb: bool) {
 }
 
 #[cfg(test)]
-mod recovery_tests {
-    use super::*;
+mod recovery_tests;
 
-    #[test]
-    fn recovery_resources_replace_duplicate_blocks() {
-        let mut doc = Document::from_rgba("Layer", 1, 1, &[100, 110, 120, 255]);
-        let keep = frame_image_resource(2999, "Keep", b"opaque");
-        let foreign = frame_image_resource(1086, "", b"original");
-        doc.image_resources = encode_image_resources(&[
-            foreign.clone(),
-            keep.clone(),
-            foreign,
-            frame_image_resource(1087, "", b"foreign"),
-        ])
-        .into();
-        let mut resources = doc.image_resources.to_vec();
-        resources.extend_from_slice(b"unparsed");
-        doc.image_resources = resources.into();
-        set_recovery_resources(&mut doc, "/résumé/🎨.psb", true);
-        let blocks = decode_image_resources(&doc);
-        assert!(blocks.iter().any(|block| block.raw == keep.raw));
-        for (id, expected) in [(1086, "/résumé/🎨.psb"), (1087, "PSB")] {
-            let matches: Vec<_> = blocks.iter().filter(|block| block.id == id).collect();
-            assert_eq!(matches.len(), 1);
-            let data = &matches[0].data;
-            let (pairs, remainder) = data[4..].as_chunks::<2>();
-            assert!(remainder.is_empty());
-            let units: Vec<u16> = pairs.iter().copied().map(u16::from_be_bytes).collect();
-            assert_eq!(units.last(), Some(&0));
-            assert_eq!(
-                u32::from_be_bytes(data[..4].try_into().unwrap()) as usize,
-                units.len()
-            );
-            assert_eq!(
-                String::from_utf16(&units[..units.len() - 1]).unwrap(),
-                expected
-            );
-        }
-    }
-
-    #[test]
-    fn ordinary_native_saves_preserve_autosave_resource_bytes() {
-        let original = [
-            frame_image_resource(1086, "foreign path", b"/example"),
-            frame_image_resource(1087, "foreign format", b"arbitrary"),
-            frame_image_resource(1086, "", b"duplicate"),
-        ];
-        for psb in [false, true] {
-            for records in [&original[..], &[][..]] {
-                let mut doc = Document::from_rgba("Layer", 1, 1, &[100, 110, 120, 255]);
-                doc.image_resources = encode_image_resources(records).into();
-                let bytes = if psb {
-                    crate::write_psb(&doc)
-                } else {
-                    crate::write_psd(&doc)
-                }
-                .unwrap();
-                let reopened = crate::read_psd(&bytes).unwrap();
-                let resources: Vec<_> = decode_image_resources(&reopened)
-                    .into_iter()
-                    .filter(|block| matches!(block.id, 1086 | 1087))
-                    .map(|block| block.raw)
-                    .collect();
-                assert_eq!(
-                    resources,
-                    records
-                        .iter()
-                        .map(|block| block.raw.clone())
-                        .collect::<Vec<_>>()
-                );
-            }
-        }
-    }
-}
+#[cfg(test)]
+mod cancellable_resources_tests;

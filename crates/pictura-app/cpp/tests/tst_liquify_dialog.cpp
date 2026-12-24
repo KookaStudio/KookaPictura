@@ -19,6 +19,7 @@
 #include "api/filters_bridge.h"
 
 #include "qt_test_support.h"
+#include "filter_preview_watchdog.h"
 
 using pictura::LiquifyDialog;
 
@@ -72,6 +73,7 @@ private slots:
     void viewOptionsFollowCs6();
     void showMeshTracesTheDistortion();
     void showBackdropLaysOtherLayersOverOrUnder();
+    void backdropDropsStaleAndClosedWork();
     void aSelectionConfinesThePreviewAndCommitToItsBounds();
     void aNonRectangularSelectionProcessesItsBoundingBox();
     void staleOrClosedOriginIsRefused();
@@ -231,6 +233,7 @@ void LiquifyDialogTest::aMagnifiedViewIsSmooth()
     canvas->setZoom(8.0);
     // Across a stripe edge at 800% the view blends, rather than jumping from
     // one colour to the other in 8 px blocks.
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage view = canvas->previewImage().convertToFormat(QImage::Format_RGB32);
     const double dpr = view.devicePixelRatio();
     // The stripe edge nearest the middle of the frame.
@@ -273,12 +276,13 @@ void LiquifyDialogTest::aDragDistortsThePreviewNotTheDocument()
     LiquifyDialog dialog(view, QStringLiteral("stripes.png"));
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage before = dialog.canvas()->previewImage();
     QVERIFY(!before.isNull());
     QVERIFY(!pictura::liquify_distorted());
     dialog.canvas()->strokeForTest(kDrag);
     QVERIFY(pictura::liquify_distorted());
-    QVERIFY(dialog.canvas()->previewImage() != before);
+    QTRY_VERIFY(dialog.canvas()->previewImage() != before);
     QCOMPARE(view->image(), document);
     dialog.reject();
 }
@@ -293,27 +297,30 @@ void LiquifyDialogTest::undoAndRedoStepThroughStrokes()
 
     canvas->strokeForTest({QPointF(40, 40), QPointF(80, 40)});
     canvas->refreshAll();
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage afterA = canvas->previewImage();
 
     canvas->strokeForTest({QPointF(40, 80), QPointF(80, 80)});
     canvas->refreshAll();
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage afterB = canvas->previewImage();
     QVERIFY(afterA != afterB);
 
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), afterA);
+    QTRY_COMPARE(canvas->previewImage(), afterA);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
-    QCOMPARE(canvas->previewImage(), afterB);
+    QTRY_COMPARE(canvas->previewImage(), afterB);
 
     // A new stroke after undo discards the redo path.
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), afterA);
+    QTRY_COMPARE(canvas->previewImage(), afterA);
     canvas->strokeForTest({QPointF(40, 60), QPointF(80, 60)});
     canvas->refreshAll();
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage afterC = canvas->previewImage();
     QVERIFY(afterC != afterA);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
-    QCOMPARE(canvas->previewImage(), afterC);
+    QTRY_COMPARE(canvas->previewImage(), afterC);
     dialog.reject();
 }
 
@@ -326,23 +333,24 @@ void LiquifyDialogTest::undoRestoresTheFreezeMask()
     dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowMask"))->setChecked(true);
     pictura::LiquifyCanvas* canvas = dialog.canvas();
     canvas->setFocus();
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage plain = canvas->previewImage();
 
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyMaskAll"))->click();
-    QVERIFY(canvas->previewImage() != plain);
+    QTRY_VERIFY(canvas->previewImage() != plain);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), plain);
+    QTRY_COMPARE(canvas->previewImage(), plain);
 
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyMaskInvert"))->click();
-    QVERIFY(canvas->previewImage() != plain);
+    QTRY_VERIFY(canvas->previewImage() != plain);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), plain);
+    QTRY_COMPARE(canvas->previewImage(), plain);
 
     dialog.selectTool(LiquifyDialog::Freeze);
     canvas->strokeForTest(kDrag);
-    QVERIFY(canvas->previewImage() != plain);
+    QTRY_VERIFY(canvas->previewImage() != plain);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), plain);
+    QTRY_COMPARE(canvas->previewImage(), plain);
     dialog.reject();
 }
 
@@ -353,12 +361,13 @@ void LiquifyDialogTest::emptyUndoAndRedoAreNoOps()
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     pictura::LiquifyCanvas* canvas = dialog.canvas();
     canvas->setFocus();
+    QTRY_VERIFY(!canvas->previewPendingForTest());
     const QImage before = canvas->previewImage();
 
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier);
-    QCOMPARE(canvas->previewImage(), before);
+    QTRY_COMPARE(canvas->previewImage(), before);
     QTest::keyClick(&dialog, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
-    QCOMPARE(canvas->previewImage(), before);
+    QTRY_COMPARE(canvas->previewImage(), before);
     QVERIFY(!pictura::liquify_distorted());
     dialog.reject();
 }
@@ -368,15 +377,17 @@ void LiquifyDialogTest::restoreAllAndReconstructUndoTheDistortion()
     LiquifyDialog dialog(window_->activeView(), QStringLiteral("stripes.png"));
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage before = dialog.canvas()->previewImage();
     dialog.canvas()->strokeForTest(kDrag);
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyRestoreAll"))->click();
     QVERIFY(!pictura::liquify_distorted());
-    QCOMPARE(dialog.canvas()->previewImage(), before);
+    QTRY_COMPARE(dialog.canvas()->previewImage(), before);
 
     // Reconstruct at its default 100% restores an unfrozen layer too.
     dialog.setAdvanced(true);
     QCoreApplication::processEvents();
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage advancedBefore = dialog.canvas()->previewImage();
     dialog.canvas()->strokeForTest(kDrag);
     QTimer::singleShot(0, [] {
@@ -391,7 +402,7 @@ void LiquifyDialogTest::restoreAllAndReconstructUndoTheDistortion()
     });
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyReconstruct"))->click();
     QVERIFY(!pictura::liquify_distorted());
-    QCOMPARE(dialog.canvas()->previewImage(), advancedBefore);
+    QTRY_COMPARE(dialog.canvas()->previewImage(), advancedBefore);
     dialog.reject();
 }
 
@@ -401,13 +412,14 @@ void LiquifyDialogTest::aFrozenLayerTakesNoDistortion()
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     dialog.setAdvanced(true);
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage plain = dialog.canvas()->previewImage();
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyMaskAll"))->click();
     dialog.canvas()->strokeForTest(kDrag);
     QVERIFY(!pictura::liquify_distorted());
     // Show Mask tints the frozen layer.
     dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowMask"))->setChecked(true);
-    QVERIFY(dialog.canvas()->previewImage() != plain);
+    QTRY_VERIFY(dialog.canvas()->previewImage() != plain);
     dialog.findChild<QPushButton*>(QStringLiteral("liquifyMaskInvert"))->click();
     dialog.canvas()->strokeForTest(kDrag);
     QVERIFY(pictura::liquify_distorted());
@@ -479,11 +491,12 @@ void LiquifyDialogTest::loadLastMeshReappliesTheCommittedMesh()
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     auto* load = dialog.findChild<QPushButton*>(QStringLiteral("liquifyLoadLastMesh"));
     QVERIFY(load->isEnabled());
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage before = dialog.canvas()->previewImage();
     QVERIFY(!pictura::liquify_distorted());
     load->click();
     QVERIFY(pictura::liquify_distorted());
-    QVERIFY(dialog.canvas()->previewImage() != before);
+    QTRY_VERIFY(dialog.canvas()->previewImage() != before);
     dialog.reject();
 }
 
@@ -570,20 +583,25 @@ void LiquifyDialogTest::showMeshTracesTheDistortion()
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     dialog.setAdvanced(true);
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage plain = dialog.canvas()->grab().toImage();
     dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowMesh"))->setChecked(true);
     QVERIFY(dialog.canvas()->meshShown());
+    QTRY_VERIFY(!dialog.canvas()->meshPathForTest().isEmpty());
     const QPainterPath straight = dialog.canvas()->meshPathForTest();
     QVERIFY(!straight.isEmpty());
     QVERIFY(dialog.canvas()->grab().toImage() != plain);
     dialog.canvas()->strokeForTest(kDrag);
-    QVERIFY(dialog.canvas()->meshPathForTest() != straight);
+    QTRY_VERIFY(!dialog.canvas()->meshPathForTest().isEmpty()
+                && dialog.canvas()->meshPathForTest() != straight);
     // Large cells trace fewer lines.
     auto* size = dialog.findChild<QComboBox*>(QStringLiteral("liquifyMeshSize"));
     size->setCurrentIndex(0);
+    QTRY_VERIFY(!dialog.canvas()->meshPathForTest().isEmpty());
     const int small = dialog.canvas()->meshPathForTest().elementCount();
     size->setCurrentIndex(2);
-    QVERIFY(dialog.canvas()->meshPathForTest().elementCount() < small);
+    QTRY_VERIFY(!dialog.canvas()->meshPathForTest().isEmpty()
+                && dialog.canvas()->meshPathForTest().elementCount() < small);
     // Show Image off leaves only the mesh on the checkerboard.
     dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowImage"))->setChecked(false);
     const QImage meshOnly = dialog.canvas()->grab().toImage();
@@ -600,8 +618,8 @@ void LiquifyDialogTest::showBackdropLaysOtherLayersOverOrUnder()
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     dialog.setAdvanced(true);
-    QVERIFY(!pictura::liquify_backdrop(*view, QString()).isNull());
     dialog.canvas()->strokeForTest(kDrag);
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
     const QImage distorted = dialog.canvas()->grab().toImage();
 
     auto* show = dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowBackdrop"));
@@ -610,8 +628,7 @@ void LiquifyDialogTest::showBackdropLaysOtherLayersOverOrUnder()
     show->setChecked(true);
     opacity->setValue(100);
     // In Front at 100% shows the undistorted Background over the warp.
-    const QImage front = dialog.canvas()->grab().toImage();
-    QVERIFY(front != distorted);
+    QTRY_VERIFY(dialog.canvas()->grab().toImage() != distorted);
     // Behind an opaque layer it is hidden.
     mode->setCurrentIndex(1);
     QCOMPARE(dialog.canvas()->grab().toImage(), distorted);
@@ -623,6 +640,55 @@ void LiquifyDialogTest::showBackdropLaysOtherLayersOverOrUnder()
     opacity->setValue(100);
     QVERIFY(dialog.canvas()->grab().toImage() != distorted);
     dialog.reject();
+}
+
+void LiquifyDialogTest::backdropDropsStaleAndClosedWork()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(window->newDocument(QStringLiteral("Backdrop"), 144, 96, QStringLiteral("rgb"),
+                                8, QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    QVERIFY(view->duplicate_layer(0) >= 0);
+    LiquifyDialog dialog(view, QStringLiteral("Backdrop"));
+    QVERIFY(dialog.ready());
+
+    QImage delivered;
+    const auto retired = [&] {
+        QImage image = pictura::liquify_backdrop_take(*view);
+        if (!image.isNull()) { delivered = image; }
+        return !pictura::liquify_backdrop_busy();
+    };
+    pictura::filter_preview_hold_for_test(*view, true);
+    const auto staleId = pictura::filter_preview_hold_id_for_test(*view);
+    pictura::test::WorkerWatchdog staleWatchdog([staleId] {
+        pictura::filter_preview_release_from_any_thread_for_test(staleId);
+    });
+    QVERIFY(pictura::liquify_backdrop_start(*view, QString()));
+    QTRY_VERIFY(pictura::filter_preview_checkpoint_reached(*view));
+    QVERIFY(view->select_rect(12, 12, 30, 30, QStringLiteral("new"), 0.0));
+    pictura::filter_preview_release_from_any_thread_for_test(staleId);
+    QTRY_VERIFY(retired());
+    QTRY_VERIFY(pictura::filter_preview_workers_stopped(*view));
+    QVERIFY(delivered.isNull());
+    staleWatchdog.stop();
+    QVERIFY(!staleWatchdog.fired());
+
+    pictura::filter_preview_hold_for_test(*view, true);
+    const auto closedId = pictura::filter_preview_hold_id_for_test(*view);
+    pictura::test::WorkerWatchdog closedWatchdog([closedId] {
+        pictura::filter_preview_release_from_any_thread_for_test(closedId);
+    });
+    QVERIFY(pictura::liquify_backdrop_start(*view, QStringLiteral("0")));
+    QTRY_VERIFY(pictura::filter_preview_checkpoint_reached(*view));
+    dialog.reject();
+    QTRY_VERIFY(pictura::filter_preview_workers_stopped(*view));
+    QTRY_VERIFY(retired());
+    QTRY_VERIFY(pictura::filter_preview_workers_stopped(*view));
+    QVERIFY(delivered.isNull());
+    closedWatchdog.stop();
+    QVERIFY(!closedWatchdog.fired());
 }
 
 void LiquifyDialogTest::aSelectionConfinesThePreviewAndCommitToItsBounds()
@@ -651,6 +717,10 @@ void LiquifyDialogTest::aSelectionConfinesThePreviewAndCommitToItsBounds()
             origin.append(value);
         }
         auto* canvas = dialog->canvas();
+        if (!QTest::qWaitFor([canvas] { return !canvas->previewPendingForTest(); })) {
+            dialog->reject();
+            return;
+        }
         previewBefore = canvas->previewImage();
         // Layer point (120, 60) is outside the selection but inside the layer.
         const QPointF beyond = canvas->toWidget(QPointF(120, 60));

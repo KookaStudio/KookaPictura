@@ -47,6 +47,10 @@ impl FilterProxy {
         region: PsdRect,
         scale: f64,
     ) -> Option<Self> {
+        let job = pictura_core::job::current();
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let region = region.clip_to(doc.width, doc.height)?;
         let scale = if scale.is_finite() && scale > 0.0 {
             scale.min(1.0)
@@ -63,7 +67,14 @@ impl FilterProxy {
             .replace_planes(None)
             .expect("valid source planes");
         proxy.channels.clear();
-        for_each_layer(&mut proxy.layers, &mut |layer| reduce_layer(layer, &map));
+        for_each_layer(&mut proxy.layers, &mut |layer| {
+            if !job.as_ref().is_some_and(|job| job.cancelled()) {
+                reduce_layer(layer, &map);
+            }
+        });
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         // A layerless document composites from its flat image; a layered one
         // composites its layers, so the reduced composite is unused.
         proxy
@@ -83,6 +94,9 @@ impl FilterProxy {
             let (rect, samples) = map.plane(&data, 0, region)?;
             Coverage::new(rect, samples.into(), coverage.outside())
         });
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         Some(Self {
             doc: proxy,
             selection,
@@ -477,6 +491,9 @@ impl Map {
             out.width() as usize,
             out.height() as usize,
         );
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         Some((out, samples))
     }
 }
@@ -590,6 +607,9 @@ fn box_reduce(
     dw: usize,
     dh: usize,
 ) -> Vec<u8> {
+    let job = pictura_core::job::current();
+    #[cfg(test)]
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let span = |o: usize, n: usize, d: usize| {
         let a = o * n / d;
         (a, ((o + 1) * n / d).max(a + 1))
@@ -597,24 +617,51 @@ fn box_reduce(
     let xs: Vec<(usize, usize)> = (0..dw).map(|x| span(x, window.w, dw)).collect();
     let mut out = vec![0u8; dw * dh];
     out.par_chunks_mut(dw).enumerate().for_each(|(oy, row)| {
+        #[cfg(test)]
+        if let Some(job) = &job {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if done > 0 && crate::filter::cancel_test_support::checkpoint(job, "proxy-reduce", done)
+            {
+                return;
+            }
+        }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let (y0, y1) = span(oy, window.h, dh);
         // Whole source rows add into per-column sums, which vectorizes; each
         // output then sums its columns. A column holds at most 255 per row.
         let mut columns = vec![0u32; window.w];
-        let cols = window.x..window.x + window.w;
+        let mut bytes = vec![0u8; window.w.min(4096)];
         for y in y0..y1 {
-            let Some(src_row) = src.row_span(first_row + window.y + y, cols.clone(), stride) else {
-                continue;
-            };
-            for (sum, &v) in columns.iter_mut().zip(src_row.iter()) {
-                *sum += u32::from(v);
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
+            for (chunk, sums) in columns.chunks_mut(4096).enumerate() {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
+                let offset = (first_row + window.y + y) * stride + window.x + chunk * 4096;
+                let source = &mut bytes[..sums.len()];
+                src.read_into(offset, source);
+                for (sum, &v) in sums.iter_mut().zip(source.iter()) {
+                    *sum += u32::from(v);
+                }
             }
         }
         for (px, &(x0, x1)) in row.iter_mut().zip(&xs) {
-            let sum: u64 = columns[x0..x1].iter().map(|&v| u64::from(v)).sum();
+            let mut sum = 0u64;
+            for chunk in columns[x0..x1].chunks(4096) {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
+                sum += chunk.iter().map(|&v| u64::from(v)).sum::<u64>();
+            }
             let n = ((y1 - y0) * (x1 - x0)) as u64;
             *px = ((sum + n / 2) / n) as u8;
         }
+        #[cfg(test)]
+        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     });
     out
 }
@@ -630,6 +677,29 @@ mod tests {
             bottom,
             right,
         }
+    }
+
+    #[test]
+    fn cancelled_proxy_reduction_discards_partial_output() {
+        let doc = doc_with_layer(256, 256, rect(0, 0, 256, 256));
+        let before = doc.layers[0].channels()[0].data.clone();
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::filter::cancel_test_support::pause_once(&token, "proxy-reduce");
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            let result = pictura_core::job::scope(&worker_token, || {
+                FilterProxy::new(&doc, None, rect(0, 0, 256, 256), 0.5)
+            });
+            (result, doc)
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let (result, doc) = worker.join().expect("preview worker did not panic");
+        assert!(reached && pause.completed_units() > 0);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
+        assert_eq!(doc.layers[0].channels()[0].data, before);
     }
 
     #[test]

@@ -299,6 +299,38 @@ impl<T: TileSample> Plane<T> {
         )))
     }
 
+    /// Create a uniform tiled plane, checking cancellation while allocating its tile grid.
+    pub fn filled_cancellable(
+        width: usize,
+        height: usize,
+        channels: usize,
+        value: T,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Option<Self> {
+        TiledPlane::filled_cancellable(width, height, channels, value, &mut cancelled)
+            .map(|tiles| Self::with_store(Store::Tiled(tiles)))
+    }
+
+    /// Clone plane storage, checking cancellation while copying tile metadata.
+    pub fn clone_cancellable(&self, mut cancelled: impl FnMut() -> bool) -> Option<Self> {
+        if cancelled() {
+            return None;
+        }
+        let store = match &self.store {
+            Store::Flat(data) => Store::Flat(data.clone()),
+            Store::Tiled(tiles) => Store::Tiled(tiles.clone_cancellable(&mut cancelled)?),
+        };
+        if cancelled() {
+            return None;
+        }
+        Some(Self {
+            store,
+            mirror: OnceLock::new(),
+            stamp: self.stamp,
+            ident: AtomicU64::new(self.ident.load(Ordering::Relaxed)),
+        })
+    }
+
     /// A one-channel tiled plane whose tiles are away in a source and
     /// decoded by `decode` when first read (#1218).
     pub fn backed(width: usize, height: usize, decode: crate::TileDecode<T>) -> Self {
@@ -367,6 +399,75 @@ impl<T: TileSample> Plane<T> {
         true
     }
 
+    /// Tile into private storage, checking cancellation between tiles. On cancellation the plane is unchanged.
+    pub fn tile_cancellable(
+        &mut self,
+        width: usize,
+        height: usize,
+        cancelled: impl FnMut() -> bool,
+    ) -> Option<bool> {
+        self.tile_cancellable_with_progress(width, height, cancelled, |_| false)
+    }
+
+    pub fn tile_cancellable_with_progress(
+        &mut self,
+        width: usize,
+        height: usize,
+        mut cancelled: impl FnMut() -> bool,
+        mut tile_copied: impl FnMut(usize) -> bool,
+    ) -> Option<bool> {
+        if cancelled() {
+            return None;
+        }
+        let len = self.len();
+        let Some(area) = width.checked_mul(height).filter(|area| *area != 0) else {
+            return Some(false);
+        };
+        if len == 0 || !len.is_multiple_of(area) {
+            return Some(false);
+        }
+        if self
+            .geometry()
+            .is_some_and(|(w, h, _)| (w, h) == (width, height))
+        {
+            return Some(true);
+        }
+        let channels = len / area;
+        let store =
+            TiledPlane::filled_cancellable(width, height, channels, T::default(), &mut cancelled)?;
+        let mut tiled = Self::with_store(Store::Tiled(store));
+        let mut scratch = vec![T::default(); width.min(crate::TILE) * height.min(crate::TILE)];
+        let mut copied = 0;
+        for channel in 0..channels {
+            for top in (0..height).step_by(crate::TILE) {
+                for left in (0..width).step_by(crate::TILE) {
+                    if cancelled() {
+                        return None;
+                    }
+                    let tw = (width - left).min(crate::TILE);
+                    let th = (height - top).min(crate::TILE);
+                    let samples = &mut scratch[..tw * th];
+                    for (row, dst) in samples.chunks_mut(tw).enumerate() {
+                        self.read_into((channel * height + top + row) * width + left, dst);
+                    }
+                    let rows = channel * height + top..channel * height + top + th;
+                    tiled.write_rect_from(left..left + tw, rows.clone(), width, samples);
+                    tiled.settle_rect(left..left + tw, rows);
+                    copied += 1;
+                    if tile_copied(copied) {
+                        return None;
+                    }
+                }
+            }
+        }
+        if cancelled() {
+            return None;
+        }
+        self.store = tiled.store;
+        self.mirror = OnceLock::new();
+        Some(true)
+    }
+
     /// The plane's logical samples as one contiguous slice.
     ///
     /// Free on a flat plane. A tiled plane is materialized once, counted, and
@@ -413,6 +514,39 @@ impl<T: TileSample> Plane<T> {
         }
     }
 
+    /// Test shared storage with cancellation checkpoints between tile groups.
+    pub fn shares_cancellable(
+        &self,
+        other: &Self,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Option<bool> {
+        if cancelled() {
+            return None;
+        }
+        match (&self.store, &other.store) {
+            (Store::Flat(a), Store::Flat(b)) => Some(Arc::ptr_eq(a, b)),
+            (Store::Tiled(a), Store::Tiled(b)) => {
+                if !a.same_geometry(b) {
+                    return Some(false);
+                }
+                for i in 0..a.tile_count() {
+                    if i % 256 == 0 && cancelled() {
+                        return None;
+                    }
+                    if !a.shares_tile(i, b) {
+                        return Some(false);
+                    }
+                }
+                if cancelled() {
+                    None
+                } else {
+                    Some(true)
+                }
+            }
+            _ => Some(false),
+        }
+    }
+
     /// Each allocation the plane holds as `(address, bytes)`: the flat
     /// allocation, or every dense tile.
     pub fn allocations(&self) -> Vec<(usize, usize)> {
@@ -420,6 +554,30 @@ impl<T: TileSample> Plane<T> {
         match &self.store {
             Store::Flat(d) => vec![(d.as_ptr() as usize, d.len() * size)],
             Store::Tiled(t) => t.allocations().map(|(p, n)| (p, n * size)).collect(),
+        }
+    }
+
+    /// List this plane's allocations with cancellation checks while scanning its tiles.
+    pub fn allocations_cancellable(
+        &self,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Option<Vec<(usize, usize)>> {
+        if cancelled() {
+            return None;
+        }
+        let size = std::mem::size_of::<T>();
+        match &self.store {
+            Store::Flat(data) => Some(vec![(data.as_ptr() as usize, data.len() * size)]),
+            Store::Tiled(tiles) => {
+                let mut allocations = tiles.allocations_cancellable(&mut cancelled)?;
+                for (i, (_, n)) in allocations.iter_mut().enumerate() {
+                    if i % 256 == 0 && cancelled() {
+                        return None;
+                    }
+                    *n *= size;
+                }
+                Some(allocations)
+            }
         }
     }
 

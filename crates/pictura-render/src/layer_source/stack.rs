@@ -87,7 +87,12 @@ pub(crate) fn embedded_source_info(so: &SmartObject) -> Option<EmbeddedSourceInf
         .ok()
         .as_ref()
         .map(EmbeddedSourceInfo::from_document);
-    remember_source_info(key, info);
+    let insert = || remember_source_info(key, info);
+    if let Some(job) = pictura_core::job::current() {
+        job.commit_if_active(insert).ok()?;
+    } else {
+        insert();
+    }
     info
 }
 
@@ -115,33 +120,52 @@ pub(super) fn stack_or_merged_document(
             return Some(buffer);
         }
     }
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     merged_source(embedded)
 }
 
 fn reduce_document(doc: &Document, mode: StackMode) -> Option<PixelBuffer> {
-    let frames: Vec<&Layer> = doc.layers.iter().filter(|layer| layer.visible).collect();
+    let job = pictura_core::job::current();
+    let stopped = || job.as_ref().is_some_and(|job| job.cancelled());
+    let mut frames = Vec::<&Layer>::new();
+    for layer in &doc.layers {
+        if stopped() {
+            return None;
+        }
+        if layer.visible {
+            frames.push(layer);
+        }
+    }
     if frames.len() < 2 || doc.width == 0 || doc.height == 0 {
         return None;
     }
     let band_rows = band_rows(doc.width, frames.len(), doc.height);
     let out_width = doc.width as usize;
     let out_plane = out_width * doc.height as usize;
-    let mut out = PixelBuffer::new(doc.width, doc.height, 4);
+    let mut out = super::allocate_source_buffer(doc.width, doc.height, 4)?;
     let mut y0 = 0;
     while y0 < doc.height {
         let rows = band_rows.min(doc.height - y0);
-        let bands: Vec<PixelBuffer> = frames
-            .iter()
-            .map(|layer| {
-                crate::composite_region::composite_layer_region(layer, doc, 0, y0, doc.width, rows)
-            })
-            .collect();
-        let reduced = pictura_core::reduce_stack(&bands, mode);
+        let mut bands = Vec::with_capacity(frames.len());
+        for layer in &frames {
+            if stopped() {
+                return None;
+            }
+            bands.push(crate::composite_region::composite_layer_region(
+                layer, doc, 0, y0, doc.width, rows,
+            ));
+        }
+        let reduced = pictura_core::reduce_stack_cancellable(&bands, mode)?;
         let band_plane = out_width * rows as usize;
         let out_data = out.data.as_mut_slice();
         let band_data = reduced.data.as_slice();
         for channel in 0..4 {
             for row in 0..rows as usize {
+                if stopped() {
+                    return None;
+                }
                 let src = channel * band_plane + row * out_width;
                 let dst = channel * out_plane + (y0 as usize + row) * out_width;
                 out_data[dst..dst + out_width].copy_from_slice(&band_data[src..src + out_width]);
@@ -149,7 +173,7 @@ fn reduce_document(doc: &Document, mode: StackMode) -> Option<PixelBuffer> {
         }
         y0 += rows;
     }
-    Some(out)
+    (!stopped()).then_some(out)
 }
 
 fn band_rows(width: u32, frames: usize, height: u32) -> u32 {

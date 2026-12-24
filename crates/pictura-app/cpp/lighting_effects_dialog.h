@@ -15,6 +15,7 @@
 #include <QtWidgets/QDialog>
 
 #include "filter_commands.h"
+#include "filter_preview_dialog.h"
 #include "lighting_rig.h"
 
 class QCheckBox;
@@ -38,6 +39,8 @@ class LightingEffectsDialog : public QDialog {
 public:
     LightingEffectsDialog(PictureView* view, const FilterCommandSpec& spec,
                           QWidget* parent = nullptr);
+
+    ~LightingEffectsDialog() override;
 
     // The `lighting-effects` slots: the rig, then each light.
     QList<double> values() const;
@@ -96,7 +99,8 @@ private:
     void scheduleRender();
     void render();
 
-    PictureView* view_ = nullptr;
+    QPointer<PictureView> view_;
+    SpecializedCanvasPreview* previewJob_ = nullptr;
     const FilterCommandSpec spec_;
     LightingRig rig_;
     LightingCanvas* canvas_ = nullptr;

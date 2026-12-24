@@ -54,15 +54,21 @@ pub fn glass(
     if distortion == 0 {
         return Ok(());
     }
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (buf.width as usize, buf.height as usize);
     let n = w * h;
     let zoom = scaling as f32 / 100.0;
     let sigma = SMOOTH_PER_STEP * smoothness as f32 * zoom;
 
-    let height = surface(texture, w, h, zoom, sigma);
-    let reference = surface(texture, REFERENCE, REFERENCE, zoom, sigma);
+    let height = surface(texture, w, h, zoom, sigma).ok_or(FilterError::Cancelled)?;
+    let reference =
+        surface(texture, REFERENCE, REFERENCE, zoom, sigma).ok_or(FilterError::Cancelled)?;
     let (mut sum, mut count) = (0f64, 0usize);
     for y in 0..REFERENCE {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         for x in 0..REFERENCE {
             let (gx, gy) = slope(&reference, REFERENCE, REFERENCE, x, y);
             sum += f64::from(gx * gx + gy * gy);
@@ -77,18 +83,32 @@ pub fn glass(
     let reach = sign * REACH_PER_STEP * distortion as f32 * relief(texture) / rms;
 
     for c in 0..buf.channels as usize {
-        let src = buf.data[c * n..c * n + n].to_vec();
+        let src = crate::cancel::clone_bytes(&buf.data[c * n..c * n + n], job.as_ref())
+            .ok_or(FilterError::Cancelled)?;
         buf.data[c * n..c * n + n]
             .par_chunks_mut(w)
             .enumerate()
             .for_each(|(y, row)| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "glass-row", done)
+                {
+                    return;
+                }
                 for (x, out) in row.iter_mut().enumerate() {
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let (gx, gy) = slope(&height, w, h, x, y);
                     let sx = x as f64 + f64::from(reach * gx);
                     let sy = y as f64 + f64::from(reach * gy);
                     *out = to_u8(sample(&src, w, h, sx, sy));
                 }
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }
@@ -104,17 +124,27 @@ fn relief(texture: GlassTexture) -> f32 {
 }
 
 /// The surface's height map over a `w`×`h` picture, blurred by `sigma`.
-fn surface(texture: GlassTexture, w: usize, h: usize, zoom: f32, sigma: f32) -> Vec<f32> {
+fn surface(texture: GlassTexture, w: usize, h: usize, zoom: f32, sigma: f32) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
     let mut field = vec![0f32; w * h];
     field.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let v = y as f32 / zoom;
         for (x, out) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             *out = height(texture, x as f32 / zoom, v);
         }
     });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return None;
+    }
     if texture == GlassTexture::Blocks {
         // Glass blocks are cast, not cut: their faces swell into each other.
-        field = blur_plane(&field, w, h, 0.25 * BLOCK * zoom);
+        field = blur_plane(&field, w, h, 0.25 * BLOCK * zoom)?;
     }
     blur_plane(&field, w, h, sigma)
 }

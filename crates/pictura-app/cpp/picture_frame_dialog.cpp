@@ -31,18 +31,6 @@ enum Basic { kVine, kMargin, kSize, kArrangement, kFlower, kFlowerColour, kFlowe
 // The spec's Advanced controls, in order.
 enum Advanced { kLines, kThickness, kAngle, kFade, kInvert };
 
-// A frame's slot list: the given values with the frame slot replaced, so the
-// picker thumbnails and the pad share the mapping.
-QList<double> withFrame(const QList<double>& values, int frame)
-{
-    QList<double> v = values;
-    if (v.isEmpty()) {
-        v = QList<double>(22, 0.0);
-    }
-    v[0] = frame;
-    return v;
-}
-
 } // namespace
 
 bool PictureFrameDialog::hasOriginalDocument() const
@@ -51,7 +39,7 @@ bool PictureFrameDialog::hasOriginalDocument() const
 }
 
 PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpec& spec,
-                                       QWidget* parent)
+                                       QWidget* parent, const FilterPreviewView& previewView)
     : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
@@ -116,6 +104,7 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
     preview_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Preview"), this);
     preview_->setObjectName(QStringLiteral("filterPreview"));
     preview_->setChecked(true);
+    canvasPreview_ = new SpecializedCanvasPreview(view_, previewView, preview_, this);
     connect(preview_, &QCheckBox::toggled, this, [this](bool on) {
         if (on) {
             valuesChanged(true);
@@ -149,7 +138,7 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
     connect(basic_, &FilterParamControls::changedLive, this, [this] { valuesChanged(false); });
     connect(advanced_, &FilterParamControls::changed, this, [this] { valuesChanged(true); });
     connect(advanced_, &FilterParamControls::changedLive, this, [this] { valuesChanged(false); });
-    connect(this, &QDialog::rejected, this, &PictureFrameDialog::discardPreview);
+    connect(this, &QDialog::rejected, this, [this] { canvasPreview_->finish(false); });
 
     buildPicker();
     setValues(QList<double>());
@@ -157,23 +146,30 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
 
 void PictureFrameDialog::buildPicker()
 {
-    const QList<double> defaults = values();
-    // A small white ground for the thumbnails, so a frame reads the same as it
-    // does on a white picture.
-    QImage ground(kIconSize, kIconSize, QImage::Format_RGBA8888);
-    ground.fill(QColor(255, 255, 255));
-    QByteArray groundRgba;
-    for (int y = 0; y < ground.height(); ++y) {
-        groundRgba.append(reinterpret_cast<const char*>(ground.constScanLine(y)),
-                          ground.width() * 4);
+    const QSignalBlocker block(picker_);
+    for (const QString& name : spec_.params.at(0).choices) {
+        auto* item = new QListWidgetItem(name, picker_);
+        item->setToolTip(name);
     }
-    QSignalBlocker block(picker_);
-    for (int i = 0; i < spec_.params.at(0).choices.size(); ++i) {
-        const QImage thumb = filter_thumbnail(groundRgba, kIconSize, kIconSize, spec_.kind,
-                                              withFrame(defaults, i), 1.0);
-        auto* item = new QListWidgetItem(QIcon(QPixmap::fromImage(thumb)),
-                                         spec_.params.at(0).choices.at(i), picker_);
-        item->setToolTip(spec_.params.at(0).choices.at(i));
+    pickerPoll_ = new QTimer(this);
+    pickerPoll_->setInterval(32);
+    connect(pickerPoll_, &QTimer::timeout, this, &PictureFrameDialog::pollPicker);
+    connect(this, &QDialog::finished, this, [this] {
+        pickerPoll_->stop();
+        filter_picture_frame_icons_cancel();
+    });
+    if (filter_picture_frame_icons_start(kIconSize, picker_->count())) { pickerPoll_->start(); }
+}
+
+void PictureFrameDialog::pollPicker()
+{
+    const QImage atlas = filter_picture_frame_icons_take();
+    if (filter_picture_frame_icons_busy()) { return; }
+    pickerPoll_->stop();
+    if (atlas.isNull()) { return; }
+    for (int i = 0; i < picker_->count(); ++i) {
+        const QImage icon = atlas.copy(0, i * kIconSize, kIconSize, kIconSize);
+        picker_->item(i)->setIcon(QIcon(QPixmap::fromImage(icon)));
     }
 }
 
@@ -230,9 +226,9 @@ void PictureFrameDialog::renderPad()
     if (proxy_.isNull()) {
         return;
     }
-    const QImage framed =
-        filter_thumbnail(proxyRgba_, proxy_.width(), proxy_.height(), spec_.kind, values(), 1.0);
-    pad_->setPixmap(QPixmap::fromImage(framed.isNull() ? proxy_ : framed));
+    canvasPreview_->requestPad(spec_.kind, values(), proxyRgba_, proxy_.size(), [this](const QImage& framed) {
+        pad_->setPixmap(QPixmap::fromImage(framed.isNull() ? proxy_ : framed));
+    });
 }
 
 void PictureFrameDialog::valuesChanged(bool canvas)
@@ -241,17 +237,18 @@ void PictureFrameDialog::valuesChanged(bool canvas)
     if (!canvas || !shownOnce_ || !preview_->isChecked() || !hasOriginalDocument()) {
         return;
     }
-    if (filter_preview(*view_, spec_.kind, values())) {
-        previewShown_ = true;
-    }
+    canvasPreview_->request(spec_.kind, values());
 }
 
 void PictureFrameDialog::discardPreview()
 {
-    if (previewShown_ && hasOriginalDocument()) {
-        filter_preview_cancel(*view_);
-        previewShown_ = false;
-    }
+    canvasPreview_->cancel();
+}
+
+PictureFrameDialog::~PictureFrameDialog()
+{
+    filter_picture_frame_icons_cancel();
+    canvasPreview_->finish(result() == QDialog::Accepted);
 }
 
 void PictureFrameDialog::showEvent(QShowEvent* event)
@@ -270,9 +267,10 @@ void PictureFrameDialog::showEvent(QShowEvent* event)
 }
 
 bool PictureFrameDialog::get(PictureView* view, const FilterCommandSpec& spec,
+                             const FilterPreviewView& previewView,
                              const QList<double>& initial, QList<double>* out, QWidget* parent)
 {
-    PictureFrameDialog dialog(view, spec, parent);
+    PictureFrameDialog dialog(view, spec, parent, previewView);
     dialog.setValues(initial);
     if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;

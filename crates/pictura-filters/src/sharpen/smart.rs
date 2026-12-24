@@ -12,7 +12,7 @@ use pictura_core::PixelBuffer;
 use rayon::prelude::*;
 
 use crate::kernel::{clamp_index, gaussian_blur_planes, gaussian_kernel, sigma_from_radius};
-use crate::luma::luma_plane;
+use crate::luma::luma;
 use crate::{validate, FilterError, SharpenRemove, TonalFade};
 
 /// ponytail: the model constants are fitted to two Photoshop screenshots of
@@ -75,6 +75,8 @@ pub fn smart_sharpen(
     validate_fade(shadow, "shadow")?;
     validate_fade(highlight, "highlight")?;
 
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let w = buf.width as usize;
     let h = buf.height as usize;
     let n = w * h;
@@ -86,17 +88,40 @@ pub fn smart_sharpen(
         ITERATIONS
     };
     let fade = tonal_fade_mask(&buf.data, buf.width, buf.height, shadow, highlight);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     let strength = amount / 100.0;
     // Smooth roll-off: detail below the floor fades away instead of being
     // cut, so a flat area cannot break along a hard threshold.
     let floor = reduce_noise / 100.0 * NOISE_FLOOR;
     let floor_sq = floor * floor;
     for c in 0..planes {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         let plane = &mut buf.data[c * n..(c + 1) * n];
-        let observed: Vec<f32> = plane.iter().map(|&v| v as f32).collect();
+        let mut observed = Vec::with_capacity(n);
+        for chunk in plane.chunks(4096) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
+            }
+            observed.extend(chunk.iter().map(|&v| v as f32));
+        }
         let mut sharp = invert_halo(&observed, w, h, &halo, iterations);
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         invert_core(&mut sharp, w, h);
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         for (i, px) in plane.iter_mut().enumerate() {
+            if i.is_multiple_of(1024)
+                && crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-work")
+            {
+                return Err(FilterError::Cancelled);
+            }
             let o = observed[i] as f64;
             let d = sharp[i] as f64 - o;
             let gain = if floor > 0.0 {
@@ -107,6 +132,9 @@ pub fn smart_sharpen(
             };
             let keep = fade.as_ref().map_or(1.0, |f| 1.0 - f[i]);
             *px = (o + d * strength * gain * keep).round().clamp(0.0, 255.0) as u8;
+            if i.is_multiple_of(1024) && job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
         }
     }
     Ok(())
@@ -163,17 +191,58 @@ impl Halo {
 /// Van Cittert iteration. Starting from `observed` keeps flat areas exact:
 /// the halo preserves a constant, so their residual is zero throughout.
 fn invert_halo(observed: &[f32], w: usize, h: usize, halo: &Halo, iterations: usize) -> Vec<f32> {
-    let mut x = observed.to_vec();
-    let mut blurred = vec![0f32; x.len()];
+    let job = crate::cancel::current();
+    let mut x = Vec::with_capacity(observed.len());
+    for chunk in observed.chunks(4096) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Vec::new();
+        }
+        x.extend_from_slice(chunk);
+    }
+    let Some(mut blurred) = smart_scratch(x.len()) else {
+        return Vec::new();
+    };
     for _ in 0..iterations {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Vec::new();
+        }
         halo.apply(&x, &mut blurred, w, h);
-        x.par_iter_mut()
-            .zip(observed.par_iter().zip(blurred.par_iter()))
-            .for_each(|(x, (&o, &b))| {
-                *x += RELAX * (o - CORE_WEIGHT * *x - (1.0 - CORE_WEIGHT) * b);
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Vec::new();
+        }
+        let completed = std::sync::atomic::AtomicU64::new(0);
+        let _: Option<()> = x
+            .par_chunks_mut(1024)
+            .zip(observed.par_chunks(1024).zip(blurred.par_chunks(1024)))
+            .try_for_each(|(xs, (os, bs))| {
+                if crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-iteration") {
+                    return None;
+                }
+                for ((x, &o), &b) in xs.iter_mut().zip(os).zip(bs) {
+                    *x += RELAX * (o - CORE_WEIGHT * *x - (1.0 - CORE_WEIGHT) * b);
+                }
+                if job.is_some() {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some(())
             });
     }
     x
+}
+
+fn smart_scratch(len: usize) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
+    let mut out = Vec::with_capacity(len);
+    while out.len() < len {
+        if (!out.is_empty()
+            && crate::cancel::checkpoint(job.as_ref(), "smart-sharpen-allocate", out.len() as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
+        out.resize(out.len().saturating_add(4096).min(len), 0.0);
+    }
+    Some(out)
 }
 
 /// Pole `p` and gain of the core's exact inverse. `[c, 1−2c, c]` factors as
@@ -188,57 +257,159 @@ fn core_pole() -> (f32, f32) {
 /// Exactly undo the separable core blur. Each pass starts from the steady
 /// state of a constant extension, matching clamp-to-edge.
 fn invert_core(plane: &mut [f32], w: usize, h: usize) {
+    let job = crate::cancel::current();
     let (p, gain) = core_pole();
-    plane.par_chunks_mut(w).for_each(|row| {
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = plane.par_chunks_mut(w).try_for_each(|row| {
+        if crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-core") {
+            return None;
+        }
+        let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
         let mut acc = row[0] / (1.0 - p);
-        for v in row.iter_mut() {
+        for (i, v) in row.iter_mut().enumerate() {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             acc = *v + p * acc;
             *v = acc;
         }
         let mut acc = row[w - 1] / (1.0 - p);
-        for v in row.iter_mut().rev() {
+        for (i, v) in row.iter_mut().rev().enumerate() {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             acc = *v + p * acc;
             *v = acc * gain;
         }
+        Some(())
     });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     // Columns run a whole row at a time so the inner loop stays contiguous.
-    let mut state: Vec<f32> = plane[..w].iter().map(|&v| v / (1.0 - p)).collect();
+    let Some(mut state) = core_state(&plane[..w], p) else {
+        return;
+    };
     for y in 0..h {
-        for (s, v) in state.iter_mut().zip(&mut plane[y * w..(y + 1) * w]) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        for (i, (s, v)) in state
+            .iter_mut()
+            .zip(&mut plane[y * w..(y + 1) * w])
+            .enumerate()
+        {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             *s = *v + p * *s;
             *v = *s;
         }
     }
     let last = (h - 1) * w;
-    let mut state: Vec<f32> = plane[last..].iter().map(|&v| v / (1.0 - p)).collect();
+    let Some(mut state) = core_state(&plane[last..], p) else {
+        return;
+    };
     for y in (0..h).rev() {
-        for (s, v) in state.iter_mut().zip(&mut plane[y * w..(y + 1) * w]) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        for (i, (s, v)) in state
+            .iter_mut()
+            .zip(&mut plane[y * w..(y + 1) * w])
+            .enumerate()
+        {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             *s = *v + p * *s;
             *v = *s * gain;
         }
     }
 }
 
+fn core_state(row: &[f32], pole: f32) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
+    let mut state = Vec::with_capacity(row.len());
+    for chunk in row.chunks(1024) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        state.extend(chunk.iter().map(|&v| v / (1.0 - pole)));
+    }
+    Some(state)
+}
+
 fn gaussian_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, kernel: &[f32]) {
     let r = kernel.len() / 2;
-    let mut tmp = vec![0f32; src.len()];
-    tmp.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let Some(mut tmp) = smart_scratch(src.len()) else {
+        return;
+    };
+    let _: Option<()> = tmp.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
+        if crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-halo")
+            || crate::cancel::row_start(
+                job.as_ref(),
+                &completed,
+                "smart-sharpen-gaussian-horizontal",
+            )
+        {
+            return None;
+        }
+        let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
         let line = &src[y * w..(y + 1) * w];
-        let ext: Vec<f32> = (0..w + 2 * r)
-            .map(|i| line[clamp_index(i as isize - r as isize, w)])
-            .collect();
+        let mut ext = Vec::with_capacity(w + 2 * r);
+        for i in 0..w + 2 * r {
+            if (i > 0
+                && i.is_multiple_of(64)
+                && crate::cancel::checkpoint(job.as_ref(), "smart-sharpen-gaussian-prep", i as u64))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
+            ext.push(line[clamp_index(i as isize - r as isize, w)]);
+        }
         for (x, out) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             *out = kernel.iter().zip(&ext[x..]).map(|(k, v)| k * v).sum();
         }
+        Some(())
     });
-    dst.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-        row.fill(0.0);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
+    let completed_vertical = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = dst.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
+        if crate::cancel::row_start(
+            job.as_ref(),
+            &completed_vertical,
+            "smart-sharpen-gaussian-vertical",
+        ) {
+            return None;
+        }
+        let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed_vertical));
+        for chunk in row.chunks_mut(1024) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
+            chunk.fill(0.0);
+        }
         for (k, &weight) in kernel.iter().enumerate() {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             let sy = clamp_index(y as isize + k as isize - r as isize, h);
-            for (out, &v) in row.iter_mut().zip(&tmp[sy * w..(sy + 1) * w]) {
+            for (x, (out, &v)) in row.iter_mut().zip(&tmp[sy * w..(sy + 1) * w]).enumerate() {
+                if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 *out += weight * v;
             }
         }
+        Some(())
     });
 }
 
@@ -256,20 +427,52 @@ fn disc_rows(radius: f64) -> Vec<(isize, isize, f64)> {
 }
 
 fn disc_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, radius: f64) {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let rows = disc_rows(radius);
     let total: f64 = rows
         .iter()
         .map(|&(_, full, frac)| (2 * full + 1) as f64 + 2.0 * frac)
         .sum();
-    let mut prefix = vec![0f64; h * (w + 1)];
-    prefix
+    let len = h * (w + 1);
+    let mut prefix = Vec::with_capacity(len);
+    while prefix.len() < len {
+        if (!prefix.is_empty()
+            && crate::cancel::checkpoint(
+                job.as_ref(),
+                "smart-sharpen-disc-allocate",
+                prefix.len() as u64,
+            ))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return;
+        }
+        prefix.resize(prefix.len().saturating_add(4096).min(len), 0f64);
+    }
+    let prefix_completed = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = prefix
         .par_chunks_mut(w + 1)
         .enumerate()
-        .for_each(|(y, pre)| {
+        .try_for_each(|(y, pre)| {
+            if crate::cancel::row_start(
+                job.as_ref(),
+                &prefix_completed,
+                "smart-sharpen-disc-prefix",
+            ) {
+                return None;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &prefix_completed));
             for x in 0..w {
+                if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 pre[x + 1] = pre[x] + src[y * w + x] as f64;
             }
+            Some(())
         });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     // Clamp-to-edge sum of `line[a..=b]`.
     let span = |y: usize, a: isize, b: isize| -> f64 {
         let line = &src[y * w..(y + 1) * w];
@@ -280,8 +483,15 @@ fn disc_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, radius: f64) {
         let right = (b - (w as isize - 1)).max(0) as f64 * line[w - 1] as f64;
         left + pre[hi + 1] - pre[lo] + right
     };
-    dst.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+    let _: Option<()> = dst.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
+        if crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-halo") {
+            return None;
+        }
+        let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
         for (x, out) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             let x = x as isize;
             let mut acc = 0f64;
             for &(dy, full, frac) in &rows {
@@ -296,19 +506,30 @@ fn disc_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, radius: f64) {
             }
             *out = (acc / total) as f32;
         }
+        Some(())
     });
 }
 
 fn line_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, taps: &[(f64, f64)]) {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let weight = 1.0 / taps.len() as f64;
-    dst.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+    let _: Option<()> = dst.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
+        if crate::cancel::row_start(job.as_ref(), &completed, "smart-sharpen-halo") {
+            return None;
+        }
+        let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
         for (x, out) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             let acc: f64 = taps
                 .iter()
                 .map(|&(dx, dy)| bilinear(src, w, h, x as f64 + dx, y as f64 + dy))
                 .sum();
             *out = (acc * weight) as f32;
         }
+        Some(())
     });
 }
 
@@ -360,10 +581,28 @@ fn tonal_fade_mask(
         return None;
     }
     let n = width as usize * height as usize;
-    let shadow_l = shadow_active.then(|| blurred_luma(data, width, height, shadow.radius));
-    let highlight_l = highlight_active.then(|| blurred_luma(data, width, height, highlight.radius));
-    let mut fade = vec![0.0f64; n];
+    let job = crate::cancel::current();
+    let shadow_l = if shadow_active {
+        Some(blurred_luma(data, width, height, shadow.radius)?)
+    } else {
+        None
+    };
+    let highlight_l = if highlight_active {
+        Some(blurred_luma(data, width, height, highlight.radius)?)
+    } else {
+        None
+    };
+    let mut fade = Vec::with_capacity(n);
+    while fade.len() < n {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        fade.resize(fade.len().saturating_add(4096).min(n), 0.0f64);
+    }
     for (i, f) in fade.iter_mut().enumerate() {
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         let mut value = 0.0f64;
         if let Some(l) = &shadow_l {
             let mask = 1.0 - smoothstep(0.0, 0.5 * shadow.width as f64 / 100.0, l[i]);
@@ -380,13 +619,26 @@ fn tonal_fade_mask(
 
 /// Luminance of the original in `0..=1`, Gaussian-blurred with the shared
 /// radius convention.
-fn blurred_luma(data: &[u8], width: u32, height: u32, radius: u32) -> Vec<f64> {
+fn blurred_luma(data: &[u8], width: u32, height: u32, radius: u32) -> Option<Vec<f64>> {
     let n = width as usize * height as usize;
-    let luma = luma_plane(data, n);
-    let bytes: Vec<u8> = luma
-        .iter()
-        .map(|&v| v.round().clamp(0.0, 255.0) as u8)
-        .collect();
+    let job = crate::cancel::current();
+    let mut bytes = Vec::with_capacity(n);
+    while bytes.len() < n {
+        if (!bytes.is_empty()
+            && crate::cancel::checkpoint(job.as_ref(), "smart-sharpen-tonal", bytes.len() as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
+        let end = bytes.len().saturating_add(1024).min(n);
+        for i in bytes.len()..end {
+            bytes.push(
+                luma(data[i] as f64, data[n + i] as f64, data[2 * n + i] as f64)
+                    .round()
+                    .clamp(0.0, 255.0) as u8,
+            );
+        }
+    }
     let mut mask = PixelBuffer {
         width,
         height,
@@ -394,7 +646,14 @@ fn blurred_luma(data: &[u8], width: u32, height: u32, radius: u32) -> Vec<f64> {
         data: bytes.into(),
     };
     gaussian_blur_planes(&mut mask, sigma_from_radius(radius as f64));
-    mask.data.iter().map(|&b| b as f64 / 255.0).collect()
+    let mut result = Vec::with_capacity(n);
+    for chunk in mask.data.chunks(1024) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        result.extend(chunk.iter().map(|&b| b as f64 / 255.0));
+    }
+    Some(result)
 }
 
 fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {

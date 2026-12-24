@@ -2,16 +2,17 @@ use crate::layer_target::LayerTarget;
 use pictura_core::memory::{Side, TileCensus};
 use pictura_core::{Document, PsdRect};
 use pictura_paint::healing::RgbaImage;
-use pictura_paint::stamp::layer_surface;
 use pictura_select::Selection;
 use std::cell::RefCell;
 use std::sync::Arc;
 
+mod brush;
 mod budget;
 mod damage;
 mod depth;
 pub use depth::{set_state_limit, state_limit};
 mod nonlinear;
+use nonlinear::census_adjust;
 mod planes;
 mod recovery;
 pub(crate) use recovery::{apply_recovery_delta, recovery_delta};
@@ -224,6 +225,13 @@ impl History {
         label: &str,
         hint: Option<&[PsdRect]>,
     ) {
+        let job = pictura_core::job::current();
+        let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+        if let Some(job) = &job {
+            if !self.census.detach_cancellable(|_| job.cancelled()) {
+                return;
+            }
+        }
         self.revision = self.revision.wrapping_add(1);
         if matches!(self.brush_source, BrushSource::State(i) if i > self.cursor) {
             self.pin_source();
@@ -238,7 +246,13 @@ impl History {
             self.append_non_linear(doc, selection, target, label);
             return;
         }
-        self.truncate_states(self.cursor + 1);
+        if let Some(job) = &job {
+            if !self.truncate_states_cancellable(self.cursor + 1, job) {
+                return;
+            }
+        } else {
+            self.truncate_states(self.cursor + 1);
+        }
         if std::mem::take(&mut self.panic_after_truncation_for_test) {
             panic!("injected panic during filter history capture");
         }
@@ -246,6 +260,9 @@ impl History {
         self.current_target = target.clone();
         let fresh_segment = |doc: &mut Document| {
             tile_planes(doc);
+            if cancelled() {
+                return None;
+            }
             let mut current = doc.clone();
             let stored = Stored::Hollow(Snapshot {
                 doc: hollow(doc),
@@ -253,65 +270,85 @@ impl History {
                 quick_mask: None,
             });
             stamp_agreed(&mut current, doc);
-            (
+            Some((
                 Snapshot {
                     doc: current,
                     selection: selection.clone(),
                     quick_mask: None,
                 },
                 stored,
-            )
+            ))
         };
         let stored = match self.current.take() {
             None => {
-                let (current, stored) = fresh_segment(doc);
-                self.census
-                    .add_all(Side::Live, doc_allocations(&current.doc));
+                let Some((current, stored)) = fresh_segment(doc) else {
+                    return;
+                };
+                census_adjust(
+                    &mut self.census,
+                    Side::Live,
+                    doc_allocations(&current.doc),
+                    true,
+                );
                 self.current = Some(current);
                 stored
             }
-            Some(mut cur) => match diff_into(&mut cur.doc, doc, hint, &mut self.census) {
-                Some(tiles) => {
-                    adopt_metadata(&mut cur.doc, doc);
-                    cur.selection = selection.clone();
-                    cur.quick_mask = None;
-                    stamp_agreed(&mut cur.doc, doc);
-                    self.current = Some(cur);
-                    Stored::Delta(Delta {
-                        meta: hollow(doc),
-                        tiles,
-                        selection: selection.clone(),
-                        quick_mask: None,
-                    })
+            Some(mut cur) => {
+                let diff = diff_into(&mut cur.doc, doc, hint, &mut self.census);
+                if cancelled() {
+                    return;
                 }
-                None => {
-                    // A segment break re-stores the composite even when the
-                    // picture did not change. Keeping the current state's plane
-                    // makes the undo across this boundary free and drops one
-                    // full composite from history (#1152).
-                    if !display_differs(&cur.doc, doc) && composite_unchanged(&mut cur.doc, doc) {
-                        doc.composite
-                            .replace(cur.doc.composite.buffer().clone())
-                            .expect("valid composite");
+                match diff {
+                    Some(tiles) => {
+                        adopt_metadata(&mut cur.doc, doc);
+                        cur.selection = selection.clone();
+                        cur.quick_mask = None;
+                        stamp_agreed(&mut cur.doc, doc);
+                        self.current = Some(cur);
+                        Stored::Delta(Delta {
+                            meta: hollow(doc),
+                            tiles,
+                            selection: selection.clone(),
+                            quick_mask: None,
+                        })
                     }
-                    let current = Snapshot {
-                        doc: shared_copy(doc, &cur.doc),
-                        selection: selection.clone(),
-                        quick_mask: None,
-                    };
-                    self.census
-                        .add_all(Side::Live, doc_allocations(&current.doc));
-                    let stored = Stored::Hollow(Snapshot {
-                        doc: hollow(doc),
-                        selection: selection.clone(),
-                        quick_mask: None,
-                    });
-                    self.fill_anchor(cur);
-                    self.current = Some(current);
-                    stored
+                    None => {
+                        // A segment break re-stores the composite even when the
+                        // picture did not change. Keeping the current state's plane
+                        // makes the undo across this boundary free and drops one
+                        // full composite from history (#1152).
+                        if !display_differs(&cur.doc, doc) && composite_unchanged(&mut cur.doc, doc)
+                        {
+                            doc.composite
+                                .replace(cur.doc.composite.buffer().clone())
+                                .expect("valid composite");
+                        }
+                        let current = Snapshot {
+                            doc: shared_copy(doc, &cur.doc),
+                            selection: selection.clone(),
+                            quick_mask: None,
+                        };
+                        census_adjust(
+                            &mut self.census,
+                            Side::Live,
+                            doc_allocations(&current.doc),
+                            true,
+                        );
+                        let stored = Stored::Hollow(Snapshot {
+                            doc: hollow(doc),
+                            selection: selection.clone(),
+                            quick_mask: None,
+                        });
+                        self.fill_anchor(cur);
+                        self.current = Some(current);
+                        stored
+                    }
                 }
-            },
+            }
         };
+        if cancelled() {
+            return;
+        }
         let (history_marker, history_value) = self.history_marker();
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
@@ -326,37 +363,54 @@ impl History {
         });
         self.cursor = self.states.len() - 1;
         self.enforce_depth();
+        if cancelled() {
+            return;
+        }
         self.enforce_byte_cap();
     }
-
     /// Replace state `k`'s stored form, moving the census from the old
     /// form's tiles to the new one's; the old form is returned.
     fn replace_stored(&mut self, k: usize, stored: Stored) -> Stored {
-        self.census.add_all(Side::Kept, stored_allocations(&stored));
+        census_adjust(
+            &mut self.census,
+            Side::Kept,
+            stored_allocations(&stored),
+            true,
+        );
         let old = std::mem::replace(&mut self.states[k].stored, stored);
-        self.census.remove_all(Side::Kept, stored_allocations(&old));
+        census_adjust(
+            &mut self.census,
+            Side::Kept,
+            stored_allocations(&old),
+            false,
+        );
         old
     }
-
     /// Drop the states from `len` on.
     fn truncate_states(&mut self, len: usize) {
         for entry in self.states.drain(len.min(self.states.len())..) {
-            self.census
-                .remove_all(Side::Kept, stored_allocations(&entry.stored));
+            census_adjust(
+                &mut self.census,
+                Side::Kept,
+                stored_allocations(&entry.stored),
+                false,
+            );
         }
     }
-
     /// Hold `pinned` as the History Brush's pinned source.
     fn set_pinned(&mut self, pinned: Option<Snapshot>) {
         if let Some(p) = &pinned {
-            self.census.add_all(Side::Kept, doc_allocations(&p.doc));
+            census_adjust(&mut self.census, Side::Kept, doc_allocations(&p.doc), true);
         }
         if let Some(old) = std::mem::replace(&mut self.pinned, pinned) {
-            self.census
-                .remove_all(Side::Kept, doc_allocations(&old.doc));
+            census_adjust(
+                &mut self.census,
+                Side::Kept,
+                doc_allocations(&old.doc),
+                false,
+            );
         }
     }
-
     /// Drop every named snapshot.
     fn clear_snapshots(&mut self) {
         for named in self.snapshots.drain(..) {
@@ -507,12 +561,10 @@ impl History {
     pub fn can_redo(&self) -> bool {
         self.cursor + 1 < self.states.len()
     }
-
     /// Number of undoable steps (`0` at the oldest state).
     pub fn depth(&self) -> usize {
         self.cursor
     }
-
     /// Number of labeled states, including the current one.
     pub fn count(&self) -> usize {
         self.states.len()
@@ -810,9 +862,15 @@ impl History {
     /// walking up from `current` or a full anchor meets after-bytes.
     fn walk(&self, snap: &mut Snapshot, from: usize, to: usize) {
         for k in Self::crossed(from, to) {
+            if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             if let Stored::Delta(delta) = &self.states[k].stored {
                 apply_tiles(&mut snap.doc, &delta.tiles);
             }
+        }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
         }
         if from != to {
             let (meta, selection, quick_mask) = self.meta_of(to);
@@ -834,6 +892,9 @@ impl History {
         damage: &mut Damage,
     ) {
         for k in Self::crossed(from, to) {
+            if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             if let Stored::Delta(delta) = &mut self.states[k].stored {
                 swap_tiles(
                     &mut snap.doc,
@@ -843,6 +904,9 @@ impl History {
                 );
                 damage.add(&delta.tiles);
             }
+        }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
         }
         if from != to {
             let (meta, selection, quick_mask) = self.meta_of(to);
@@ -858,8 +922,12 @@ impl History {
         let anchor = self.anchor_of(self.cursor);
         let mut ignored = Damage::new(&cur.doc);
         self.walk_swapping(&mut cur, self.cursor, anchor, None, &mut ignored);
-        self.census
-            .remove_all(Side::Live, doc_allocations(&cur.doc));
+        census_adjust(
+            &mut self.census,
+            Side::Live,
+            doc_allocations(&cur.doc),
+            false,
+        );
         self.replace_stored(anchor, Stored::Full(cur));
     }
 
@@ -978,8 +1046,12 @@ impl History {
             self.replace_stored(1, stored);
         }
         let dropped = self.states.remove(0);
-        self.census
-            .remove_all(Side::Kept, stored_allocations(&dropped.stored));
+        census_adjust(
+            &mut self.census,
+            Side::Kept,
+            stored_allocations(&dropped.stored),
+            false,
+        );
         self.cursor -= 1;
     }
 
@@ -1106,82 +1178,6 @@ impl History {
             .iter()
             .filter(|e| !matches!(e.stored, Stored::Delta(_)))
             .count()
-    }
-}
-
-impl History {
-    pub fn brush_source(&self) -> BrushSource {
-        self.brush_source
-    }
-
-    /// Point the History Brush at state or snapshot `source`; false (and no
-    /// change) when it does not exist.
-    pub fn set_brush_source(&mut self, source: BrushSource) -> bool {
-        self.revision = self.revision.wrapping_add(1);
-        let exists = match source {
-            BrushSource::Oldest => true,
-            BrushSource::State(i) => i < self.states.len(),
-            BrushSource::Snapshot(i) => i < self.snapshots.len(),
-            BrushSource::Pinned => false,
-        };
-        if exists {
-            self.brush_source = source;
-            self.set_pinned(None);
-            self.pinned_id = None;
-        }
-        exists
-    }
-
-    /// The snapshot the History Brush paints from.
-    pub fn brush_source_doc(&self) -> Option<Snapshot> {
-        match self.brush_source {
-            BrushSource::Oldest => Some(self.materialize(0)),
-            BrushSource::State(i) => (i < self.states.len()).then(|| self.materialize(i)),
-            BrushSource::Snapshot(i) => self.snapshots.get(i).map(|s| s.snapshot.clone()),
-            BrushSource::Pinned => self.pinned.clone(),
-        }
-    }
-
-    /// The id of the state or snapshot the brush reads, if it still exists.
-    pub(crate) fn brush_source_key(&self) -> Option<u64> {
-        match self.brush_source {
-            BrushSource::Oldest => self.states.first().map(|entry| entry.id),
-            BrushSource::State(i) => self.states.get(i).map(|entry| entry.id),
-            BrushSource::Snapshot(i) => self.snapshots.get(i).map(|snapshot| snapshot.id),
-            BrushSource::Pinned => self.pinned_id,
-        }
-    }
-
-    /// The layer source surface for the brush's current source and `path`,
-    /// reused until the source or path changes.
-    pub(crate) fn brush_source_surface(&self, path: &str) -> Option<Arc<RgbaImage>> {
-        let id = self.brush_source_key()?;
-        let cached = self.brush_cache.borrow().as_ref().and_then(|(key, image)| {
-            (key.0 == id && key.1.as_str() == path).then(|| Arc::clone(image))
-        });
-        if let Some(image) = cached {
-            return Some(image);
-        }
-        let past = self.brush_source_doc()?;
-        let image = Arc::new(layer_surface(&past.doc, path)?);
-        *self.brush_cache.borrow_mut() = Some(((id, path.to_string()), Arc::clone(&image)));
-        Some(image)
-    }
-
-    fn pin_source(&mut self) {
-        if matches!(self.brush_source, BrushSource::Pinned) {
-            return;
-        }
-        let id = self.brush_source_key();
-        let snapshot = match self.brush_source {
-            BrushSource::Oldest => Some(self.materialize(0)),
-            BrushSource::State(i) => (i < self.states.len()).then(|| self.materialize(i)),
-            BrushSource::Snapshot(i) => self.snapshots.get(i).map(|s| s.snapshot.clone()),
-            BrushSource::Pinned => None,
-        };
-        self.set_pinned(snapshot);
-        self.pinned_id = id;
-        self.brush_source = BrushSource::Pinned;
     }
 }
 

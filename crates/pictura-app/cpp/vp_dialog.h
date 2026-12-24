@@ -13,11 +13,13 @@
 // export are not offered.
 
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtWidgets/QDialog>
 
 class QAction;
 class QButtonGroup;
 class QLabel;
+class QPushButton;
 
 namespace pictura {
 
@@ -35,11 +37,12 @@ public:
     // `documentName` titles the dialog, as "Vanishing Point (name @ zoom)".
     // A main-window `parent` gives Brush Color its foreground colour.
     VanishingPointDialog(PictureView* view, const QString& documentName,
-                         QWidget* parent = nullptr);
+                         QWidget* parent = nullptr, const QList<double>& initial = {});
     ~VanishingPointDialog() override;
 
     // Whether the session opened over the active layer.
-    bool ready() const { return ready_; }
+    bool ready() const { return ready_ || opening_; }
+    bool sessionReady() const { return ready_; }
     // Restore a committed slot (Last Filter Settings): the planes the edit
     // was made from, with Render Grids on. False when it is no longer kept.
     bool load(const QList<double>& values);
@@ -71,12 +74,19 @@ private:
     void updateZoomLabel();
     void finish(bool keep);
     void toolChanged(int tool);
+    void setWorking(bool working);
+    void pollLifecycle();
 
-    PictureView* view_ = nullptr;
+    QPointer<PictureView> view_;
+    bool ownsLifecycle_ = false;
+    bool opening_ = false;
+    bool finishing_ = false;
+    bool openingSettings_ = false;
     bool ready_ = false;
     bool finished_ = false;
     QList<double> committed_;
 
+    QPushButton* cancel_ = nullptr;
     VpCanvas* canvas_ = nullptr;
     VpOptionsBar* options_ = nullptr;
     QButtonGroup* tools_ = nullptr;

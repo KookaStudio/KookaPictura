@@ -20,6 +20,9 @@
 
 use pictura_core::PsdRect;
 
+mod nodes;
+use nodes::Nodes;
+
 mod resample;
 #[cfg(test)]
 mod tests;
@@ -103,9 +106,9 @@ pub struct LiquifyMesh {
     cols: usize,
     rows: usize,
     /// Inverse displacement per node, row-major.
-    d: Vec<[f32; 2]>,
+    d: Nodes<[f32; 2]>,
     /// Freeze per node, 0 free ..= 1 frozen.
-    freeze: Vec<f32>,
+    freeze: Nodes<f32>,
     /// The layer rectangle this mesh may change, in layer pixels; `None` is
     /// the whole layer. CS6 confines Liquify to an active selection's
     /// bounding rectangle.
@@ -138,8 +141,8 @@ impl LiquifyMesh {
             cell,
             cols,
             rows,
-            d: vec![[0.0; 2]; cols * rows],
-            freeze: vec![0.0; cols * rows],
+            d: Nodes::filled(cols * rows, [0.0; 2]),
+            freeze: Nodes::filled(cols * rows, 0.0),
             clip: None,
         }
     }
@@ -216,7 +219,7 @@ impl LiquifyMesh {
             return [0.0; 2];
         }
         let (gx, gy) = self.to_grid(x, y);
-        bilinear(&self.d, self.cols, self.rows, gx, gy)
+        bilinear(self.cols, self.rows, gx, gy, |i| self.d[i])
     }
 
     /// Bilinear freeze at a layer point, 0 ..= 1.
@@ -245,7 +248,7 @@ impl LiquifyMesh {
     /// `amount` percent (100 restores the unfrozen picture exactly).
     pub fn reconstruct(&mut self, amount: f64) {
         let k = (amount / 100.0).clamp(0.0, 1.0) as f32;
-        for (v, f) in self.d.iter_mut().zip(&self.freeze) {
+        for (v, f) in self.d.iter_mut().zip(self.freeze.iter()) {
             let m = 1.0 - k * (1.0 - f);
             v[0] *= m;
             v[1] *= m;
@@ -299,6 +302,86 @@ impl LiquifyMesh {
             bottom: (f64::from(c.bottom) / sy).ceil() as i32,
         }));
         out
+    }
+
+    pub(super) fn scaled_to_cancellable(&self, width: u32, height: u32) -> Option<Self> {
+        let job = crate::cancel::current();
+        let (width, height) = (width.max(1), height.max(1));
+        let cell = auto_cell(width, height);
+        let cols = (f64::from(width) / cell).ceil() as usize + 2;
+        let rows = (f64::from(height) / cell).ceil() as usize + 2;
+        let len = cols.checked_mul(rows)?;
+        let freeze = Nodes::filled_in_job(len, 0.0, job.as_ref())?;
+        let same_size = width == self.width && height == self.height;
+        let d = if same_size {
+            self.d.clone()
+        } else {
+            Nodes::filled_in_job(len, [0.0; 2], job.as_ref())?
+        };
+        let mut out = Self {
+            width,
+            height,
+            cell,
+            cols,
+            rows,
+            d,
+            freeze,
+            clip: None,
+        };
+        if same_size {
+            out.clip = self.clip;
+            return Some(out);
+        }
+        let sx = f64::from(self.width) / f64::from(width);
+        let sy = f64::from(self.height) / f64::from(height);
+        for j in 0..out.rows {
+            for i in 0..out.cols {
+                let done = j * out.cols + i;
+                if (done > 0
+                    && done.is_multiple_of(256)
+                    && crate::cancel::checkpoint(job.as_ref(), "liquify-scale", done as u64))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
+                let p = out.node_pos(i, j);
+                let v = self.displacement(p[0] * sx, p[1] * sy);
+                out.d[done] = [(v[0] / sx) as f32, (v[1] / sy) as f32];
+            }
+        }
+        let clip = self.clip.and_then(|c| {
+            let rect = PsdRect {
+                left: ((f64::from(c.left) / sx).floor() as i32).max(0),
+                top: ((f64::from(c.top) / sy).floor() as i32).max(0),
+                right: ((f64::from(c.right) / sx).ceil() as i32).min(width as i32),
+                bottom: ((f64::from(c.bottom) / sy).ceil() as i32).min(height as i32),
+            };
+            (rect.left < rect.right && rect.top < rect.bottom).then_some(rect)
+        });
+        out.clip = clip;
+        if clip.is_some() {
+            for j in 0..out.rows {
+                for i in 0..out.cols {
+                    let done = j * out.cols + i;
+                    if (done > 0
+                        && done.is_multiple_of(256)
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "liquify-scale-clip",
+                            done as u64,
+                        ))
+                        || crate::cancel::cancelled(job.as_ref())
+                    {
+                        return None;
+                    }
+                    let p = out.node_pos(i, j);
+                    if !out.contains(p[0], p[1]) {
+                        out.d[done] = [0.0; 2];
+                    }
+                }
+            }
+        }
+        Some(out)
     }
 
     /// Starts a stroke at `p` (`[x, y, pressure 0..=1]`, layer pixels): the
@@ -511,6 +594,21 @@ impl LiquifyMesh {
     /// faithfully as shifts. Returns segment end points in pairs, each pair
     /// followed by a NaN point.
     pub fn grid_lines(&self, rect: [f64; 4], spacing: f64, step: f64) -> Vec<[f64; 2]> {
+        self.grid_lines_cancellable(rect, spacing, step)
+            .unwrap_or_default()
+    }
+
+    /// Trace the grid for a scoped workspace job, throwing away incomplete segments.
+    pub fn grid_lines_cancellable(
+        &self,
+        rect: [f64; 4],
+        spacing: f64,
+        step: f64,
+    ) -> Option<Vec<[f64; 2]>> {
+        let job = crate::cancel::current();
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         let mut out = Vec::new();
         let (w, h) = (f64::from(self.width), f64::from(self.height));
         let mut rect = rect;
@@ -525,7 +623,7 @@ impl LiquifyMesh {
         let (x0, y0) = (rect[0].max(0.0), rect[1].max(0.0));
         let (x1, y1) = (rect[2].min(w), rect[3].min(h));
         if !(spacing >= 1.0 && step > 0.0) || x0 >= x1 || y0 >= y1 {
-            return out;
+            return Some(out);
         }
         let cols = ((x1 - x0) / step).ceil() as usize + 1;
         let rows = ((y1 - y0) / step).ceil() as usize + 1;
@@ -535,32 +633,70 @@ impl LiquifyMesh {
                 (y0 + j as f64 * step).min(y1),
             ]
         };
-        // The source position each lattice point shows.
-        let source: Vec<[f64; 2]> = (0..rows)
-            .flat_map(|j| (0..cols).map(move |i| (i, j)))
-            .map(|(i, j)| {
+        let source_row = |j| {
+            let mut values = Vec::new();
+            values.try_reserve_exact(cols).ok()?;
+            for i in 0..cols {
+                if i.is_multiple_of(256) {
+                    let done = j * cols + i;
+                    if crate::cancel::cancelled(job.as_ref())
+                        || (done > 0
+                            && crate::cancel::checkpoint(
+                                job.as_ref(),
+                                "liquify-grid-source",
+                                done as u64,
+                            ))
+                    {
+                        return None;
+                    }
+                }
                 let p = at(i, j);
                 let d = self.displacement(p[0], p[1]);
-                [p[0] + d[0], p[1] + d[1]]
-            })
-            .collect();
+                values.push([p[0] + d[0], p[1] + d[1]]);
+            }
+            Some(values)
+        };
+        let mut previous = source_row(0)?;
         for j in 0..rows.saturating_sub(1) {
+            let next = source_row(j + 1)?;
             for i in 0..cols.saturating_sub(1) {
+                if i.is_multiple_of(256) {
+                    let done = j * (cols - 1) + i;
+                    if crate::cancel::cancelled(job.as_ref())
+                        || (done > 0
+                            && crate::cancel::checkpoint(
+                                job.as_ref(),
+                                "liquify-grid-contour",
+                                done as u64,
+                            ))
+                    {
+                        return None;
+                    }
+                }
                 let corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
                 let pos = corners.map(|(i, j)| at(i, j));
                 for axis in [0, 1] {
-                    let v = corners.map(|(i, j)| source[j * cols + i][axis]);
+                    let v = [
+                        previous[i][axis],
+                        previous[i + 1][axis],
+                        next[i + 1][axis],
+                        next[i][axis],
+                    ];
                     let lo = v.iter().copied().fold(f64::INFINITY, f64::min);
                     let hi = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                     let mut k = (lo / spacing).ceil();
                     while k * spacing <= hi {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
                         contour_cell(&pos, &v, k * spacing, &mut out);
                         k += 1.0;
                     }
                 }
             }
+            previous = next;
         }
-        out
+        Some(out)
     }
 
     /// Catmull-Rom displacement at grid coordinates.
@@ -571,12 +707,12 @@ impl LiquifyMesh {
         let mut acc = [0.0f64; 2];
         for (jj, wyj) in wy.iter().enumerate() {
             let y = (iy - 1 + jj as isize).clamp(0, self.rows as isize - 1) as usize;
-            let row = &self.d[y * self.cols..(y + 1) * self.cols];
+            let row = y * self.cols;
             for (ii, wxi) in wx.iter().enumerate() {
                 let x = (ix - 1 + ii as isize).clamp(0, self.cols as isize - 1) as usize;
                 let k = wxi * wyj;
-                acc[0] += f64::from(row[x][0]) * k;
-                acc[1] += f64::from(row[x][1]) * k;
+                acc[0] += f64::from(self.d[row + x][0]) * k;
+                acc[1] += f64::from(self.d[row + x][1]) * k;
             }
         }
         acc
@@ -711,7 +847,7 @@ impl Window {
     /// `r` and motion `delta` can read beyond them — Mirror reads up to a
     /// diameter away.
     fn capture(
-        d: &[[f32; 2]],
+        d: &Nodes<[f32; 2]>,
         cols: usize,
         (i0, j0, i1, j1): (usize, usize, usize, usize),
         r: f64,
@@ -725,7 +861,7 @@ impl Window {
         let (w, h) = (si1 - si0 + 1, sj1 - sj0 + 1);
         let mut nodes = Vec::with_capacity(w * h);
         for j in sj0..=sj1 {
-            nodes.extend_from_slice(&d[j * cols + si0..=j * cols + si1]);
+            nodes.extend((si0..=si1).map(|i| d[j * cols + i]));
         }
         Self {
             i0: si0,
@@ -736,18 +872,25 @@ impl Window {
         }
     }
 
-    fn sample(&self, live: &[[f32; 2]], cols: usize, rows: usize, gx: f64, gy: f64) -> [f64; 2] {
+    fn sample(
+        &self,
+        live: &Nodes<[f32; 2]>,
+        cols: usize,
+        rows: usize,
+        gx: f64,
+        gy: f64,
+    ) -> [f64; 2] {
         let (lx, ly) = (gx - self.i0 as f64, gy - self.j0 as f64);
         if lx >= 0.0 && ly >= 0.0 && lx <= (self.w - 1) as f64 && ly <= (self.h - 1) as f64 {
-            bilinear(&self.nodes, self.w, self.h, lx, ly)
+            bilinear(self.w, self.h, lx, ly, |i| self.nodes[i])
         } else {
             // Outside the window the dab writes nothing.
-            bilinear(live, cols, rows, gx, gy)
+            bilinear(cols, rows, gx, gy, |i| live[i])
         }
     }
 }
 
-fn bilinear(d: &[[f32; 2]], w: usize, h: usize, gx: f64, gy: f64) -> [f64; 2] {
+fn bilinear(w: usize, h: usize, gx: f64, gy: f64, read: impl Fn(usize) -> [f32; 2]) -> [f64; 2] {
     if !(gx > -1.0 && gy > -1.0 && gx < w as f64 && gy < h as f64) {
         return [0.0, 0.0];
     }
@@ -759,7 +902,7 @@ fn bilinear(d: &[[f32; 2]], w: usize, h: usize, gx: f64, gy: f64) -> [f64; 2] {
     );
     let (fx, fy) = (gx - i as f64, gy - j as f64);
     let (i1, j1) = ((i + 1).min(w - 1), (j + 1).min(h - 1));
-    let at = |x: usize, y: usize| d[y * w + x];
+    let at = |x: usize, y: usize| read(y * w + x);
     let (a, b, c, e) = (at(i, j), at(i1, j), at(i, j1), at(i1, j1));
     let l = |k: usize| {
         (f64::from(a[k]) * (1.0 - fx) + f64::from(b[k]) * fx) * (1.0 - fy)

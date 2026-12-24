@@ -682,3 +682,16 @@ fn fit_centered_reads_a_tiled_selection() {
         assert_eq!(got, flat.fit_centered(tw, th), "{tw}×{th}");
     }
 }
+
+#[test]
+fn cancellable_feather_preserves_parity_and_input() {
+    let selection = sel_from(128, 128, |x, y| if (x + y) % 7 < 3 { 255 } else { 0 });
+    for radius in [1.0, 8.0] {
+        let token = pictura_core::job::JobProgress::new();
+        let expected = selection.feather(radius);
+        let actual = selection.feather_cancellable(radius, &token).unwrap();
+        assert_eq!(actual, expected);
+        token.cancel();
+        assert!(selection.feather_cancellable(radius, &token).is_none());
+    }
+}

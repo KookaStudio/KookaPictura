@@ -226,17 +226,21 @@ void BlurGalleryDialogTest::blurAmountEditsTheSelectedPinAndPreviews()
     pictura::BlurGalleryDialog dialog(window_->activeView(), fieldBlurSpec());
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("filterPreview"));
+    QVERIFY(preview);
+    preview->setChecked(false);
+    QTRY_VERIFY(!dialog.canvas()->image().isNull());
     const QImage unfiltered = dialog.canvas()->image();
     QVERIFY(!unfiltered.isNull());
 
     auto* spin = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("fieldBlurSpin"));
     QVERIFY(spin != nullptr);
     spin->setValue(24.0);
+    preview->setChecked(true);
     QTRY_COMPARE(dialog.values().at(3), 24.0);
     // The scheduled re-render blurs the preview.
     QTRY_VERIFY2(dialog.canvas()->image() != unfiltered, "the preview did not blur");
 
-    auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("filterPreview"));
     preview->setChecked(false);
     QTRY_COMPARE(dialog.canvas()->image(), unfiltered);
     preview->setChecked(true);

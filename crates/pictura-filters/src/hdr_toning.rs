@@ -31,8 +31,14 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
     let n = validate(buf)?;
     validate_params(p)?;
     let channels = buf.channels as usize;
+    let job = crate::cancel::current();
+    let job = job.as_ref();
+    let stop = |stage, done: usize| {
+        crate::cancel::cancelled(job)
+            || (done > 0 && crate::cancel::checkpoint(job, stage, done as u64))
+    };
     if let Some(curve) = &p.curve {
-        apply_toning_curve(buf, n, curve);
+        apply_toning_curve(buf, n, curve, stop)?;
     }
 
     // photorust's blur treats its radius as the Gaussian sigma, so the preset
@@ -43,13 +49,21 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
             + 0.114 * buf.data[2 * n + i] as f64)
             / 255.0
     };
-    let mut local = (0..n).map(luminance).collect::<Vec<_>>();
-    pictura_core::blur::approx_gaussian(
+    let mut local = Vec::with_capacity(n);
+    for start in (0..n).step_by(1024) {
+        if stop("hdr-luminance", start) {
+            return Err(FilterError::Cancelled);
+        }
+        local.extend((start..(start + 1024).min(n)).map(luminance));
+    }
+    pictura_core::blur::approx_gaussian_cancellable(
         &mut local,
         buf.width as usize,
         buf.height as usize,
         p.radius,
-    );
+        stop,
+    )
+    .map_err(|_| FilterError::Cancelled)?;
 
     let opaque = |data: &[u8], i: usize| channels < 4 || data[3 * n + i] != 0;
 
@@ -60,6 +74,9 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
         let mut sum = 0.0f64;
         let mut count = 0u64;
         for i in 0..n {
+            if i.is_multiple_of(1024) && stop("hdr-pivot", i) {
+                return Err(FilterError::Cancelled);
+            }
             if !opaque(&buf.data, i) {
                 continue;
             }
@@ -167,6 +184,7 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
     let (green, blue) = rest.split_at_mut(n);
     let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
     let band = n.div_ceil(threads).max(4096);
+    let completed = std::sync::atomic::AtomicU64::new(0);
     std::thread::scope(|scope| {
         let bands = red
             .chunks_mut(band)
@@ -177,35 +195,64 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
         for (index, (((red, green), blue), local)) in bands {
             let start = index * band;
             let tone = &tone;
+            let completed = &completed;
             scope.spawn(move || {
-                for k in 0..red.len() {
-                    if alpha.get(start + k) == Some(&0) {
-                        continue;
+                for from in (0..red.len()).step_by(64) {
+                    if crate::cancel::row_start(job, completed, "hdr-output") {
+                        return;
                     }
-                    [red[k], green[k], blue[k]] = tone(red[k], green[k], blue[k], local[k]);
+                    let to = (from + 64).min(red.len());
+                    for k in from..to {
+                        if alpha.get(start + k) != Some(&0) {
+                            [red[k], green[k], blue[k]] = tone(red[k], green[k], blue[k], local[k]);
+                        }
+                    }
+                    if job.is_some() {
+                        completed
+                            .fetch_add((to - from) as u64, std::sync::atomic::Ordering::Relaxed);
+                    }
                 }
             });
         }
     });
+    if crate::cancel::cancelled(job) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 
 /// Scale every opaque pixel by its Toning Curve gain, in place.
 /// `ponytail:` 8-bit planes have no headroom, so a gain that lifts a channel
 /// past white clips there before the tone map.
-fn apply_toning_curve(buf: &mut PixelBuffer, n: usize, curve: &pictura_core::ToningCurve) {
+fn apply_toning_curve(
+    buf: &mut PixelBuffer,
+    n: usize,
+    curve: &pictura_core::ToningCurve,
+    stop: impl Fn(&'static str, usize) -> bool,
+) -> Result<(), FilterError> {
     let channels = buf.channels as usize;
     let opaque = |data: &[u8], i: usize| channels < 4 || data[3 * n + i] != 0;
     let luma = |data: &[u8], i: usize| {
         (0.299 * data[i] as f64 + 0.587 * data[n + i] as f64 + 0.114 * data[2 * n + i] as f64)
             / 255.0
     };
-    let lums: Vec<f64> = (0..n)
-        .filter(|&i| opaque(&buf.data, i))
-        .map(|i| luma(&buf.data, i))
-        .collect();
-    let axis = pictura_core::ToningAxis::of(&lums);
+    let mut stopped = false;
+    let axis = pictura_core::ToningAxis::of(
+        (0..n)
+            .take_while(|&i| {
+                stopped = i.is_multiple_of(1024) && stop("hdr-curve-axis", i);
+                !stopped
+            })
+            .filter(|&i| opaque(&buf.data, i))
+            .map(|i| luma(&buf.data, i)),
+    );
+    if stopped {
+        return Err(FilterError::Cancelled);
+    }
     for i in 0..n {
+        if i.is_multiple_of(1024) && stop("hdr-curve-pixels", i) {
+            return Err(FilterError::Cancelled);
+        }
         if !opaque(&buf.data, i) {
             continue;
         }
@@ -215,6 +262,7 @@ fn apply_toning_curve(buf: &mut PixelBuffer, n: usize, curve: &pictura_core::Ton
             *v = (*v as f64 * gain).round().clamp(0.0, 255.0) as u8;
         }
     }
+    Ok(())
 }
 
 fn to_u8(v: f64) -> u8 {

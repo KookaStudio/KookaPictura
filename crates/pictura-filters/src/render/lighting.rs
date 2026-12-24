@@ -299,6 +299,8 @@ fn validate_rig(opt: &Lighting) -> Result<(), FilterError> {
 /// everything evenly; Exposure scales the result in stops. Alpha is untouched.
 pub fn lighting_effects(buf: &mut PixelBuffer, opt: &Lighting) -> Result<(), FilterError> {
     let n = validate(buf)?;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     validate_rig(opt)?;
 
     let w = buf.width as usize;
@@ -329,17 +331,23 @@ pub fn lighting_effects(buf: &mut PixelBuffer, opt: &Lighting) -> Result<(), Fil
 
     // The height map, read before anything is written: a normal needs the
     // neighbours of its pixel, and those are about to change.
-    let relief = (opt.texture != TextureChannel::None).then(|| {
+    let relief = if opt.texture != TextureChannel::None {
         let channel = match opt.texture {
             TextureChannel::Red => 0,
             TextureChannel::Green => 1,
             _ => 2,
         };
-        buf.data[channel * n..channel * n + n]
-            .iter()
-            .map(|&v| v as f32 / 255.0)
-            .collect::<Vec<f32>>()
-    });
+        let mut map = Vec::with_capacity(n);
+        for (i, &v) in buf.data[channel * n..channel * n + n].iter().enumerate() {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
+            }
+            map.push(v as f32 / 255.0);
+        }
+        Some(map)
+    } else {
+        None
+    };
     let relief_scale = opt.height / 100.0 * span * 0.05;
     let normal_at = |x: usize, y: usize| match &relief {
         None => (0.0, 0.0, 1.0),
@@ -363,8 +371,17 @@ pub fn lighting_effects(buf: &mut PixelBuffer, opt: &Lighting) -> Result<(), Fil
         .zip(b.par_chunks_exact_mut(w))
         .enumerate()
         .for_each(|(y, ((r, g), b))| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "lighting-row", done)
+            {
+                return;
+            }
             let py = y as f32 + 0.5;
             for x in 0..w {
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let p = (x as f32 + 0.5, py);
                 let normal = normal_at(x, y);
                 let mut light = fill;
@@ -407,7 +424,11 @@ pub fn lighting_effects(buf: &mut PixelBuffer, opt: &Lighting) -> Result<(), Fil
                     *out = (value * 255.0).clamp(0.0, 255.0) as u8;
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 

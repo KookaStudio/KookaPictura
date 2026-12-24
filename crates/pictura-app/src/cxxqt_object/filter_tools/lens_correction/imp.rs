@@ -1,6 +1,6 @@
 use super::*;
 
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QImageFormat, QString, QStringList};
@@ -15,6 +15,7 @@ use super::super::super::helpers::active_pixel_layer;
 use super::super::adaptive_wide_angle::exif_text;
 use super::super::lens_profiles::{by_id, installed};
 use super::super::lens_supported;
+use super::super::workspace_render::{Frame, Queue};
 
 /// The kind's slot count; the order is the descriptor's.
 pub(in crate::cxxqt_object) const SLOTS: usize = LensCorrectionParams::SLOTS;
@@ -116,11 +117,40 @@ pub(super) fn camera_settings(exif: &Exif) -> String {
     format!("{}mm, f/{}, {}m", tag(0x920a), tag(0x829d), tag(0x9206))
 }
 
+enum WorkspaceSource {
+    Planes(Arc<LensSource>),
+    Embedded {
+        doc: Box<pictura_core::Document>,
+        path: String,
+    },
+}
+
+impl WorkspaceSource {
+    fn load(&mut self, job: &pictura_core::job::JobProgress) -> Option<Arc<LensSource>> {
+        if job.cancelled() {
+            return None;
+        }
+        match self {
+            Self::Planes(source) => Some(source.clone()),
+            Self::Embedded { doc, path } => {
+                let (w, h, color, alpha) =
+                    session_source(doc, path, pictura_render::resolve_path(doc, path)?)?;
+                let source = Arc::new(LensSource::new(w, h, color, alpha));
+                let previous = job
+                    .commit_if_active(|| std::mem::replace(self, Self::Planes(source.clone())))
+                    .ok()?;
+                drop(previous);
+                Some(source)
+            }
+        }
+    }
+}
+
 pub(super) struct Session {
     w: u32,
     h: u32,
     gray: bool,
-    source: LensSource,
+    source: Arc<Mutex<WorkspaceSource>>,
     slots: Vec<f64>,
     /// The layer's stored Lens Correction smart filter slots, for the dialog's
     /// prefill; empty when it carries none.
@@ -135,6 +165,7 @@ pub(super) struct Session {
 }
 
 pub(super) static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+static VIEWPORT: LazyLock<Mutex<Queue>> = LazyLock::new(|| Mutex::new(Queue::default()));
 pub(super) static PREVIOUS: Mutex<Option<Vec<f64>>> = Mutex::new(None);
 
 pub(super) fn with_session<R>(default: R, f: impl FnOnce(&mut Session) -> R) -> R {
@@ -170,8 +201,31 @@ pub(super) fn lc_begin(view: &PictureView) -> bool {
     let Some(layer) = active_pixel_layer(doc, Some(path.as_str())) else {
         return false;
     };
-    let Some((w, h, color, alpha)) = session_source(doc, &path, layer) else {
+    let (Ok(w), Ok(h)) = (
+        u32::try_from(layer.rect.width()),
+        u32::try_from(layer.rect.height()),
+    ) else {
         return false;
+    };
+    if w == 0 || h == 0 {
+        return false;
+    }
+    let source = if let Some(smart) = layer
+        .smart_object()
+        .filter(|smart| smart.kind == pictura_core::SmartObjectKind::Embedded)
+    {
+        if smart.payload().is_none_or(|bytes| bytes.is_empty()) {
+            return false;
+        }
+        WorkspaceSource::Embedded {
+            doc: Box::new(doc.clone()),
+            path: path.clone(),
+        }
+    } else {
+        let Some((w, h, color, alpha)) = session_source(doc, &path, layer) else {
+            return false;
+        };
+        WorkspaceSource::Planes(Arc::new(LensSource::new(w, h, color, alpha)))
     };
     let exif = pictura_codec::read_metadata(doc).exif;
     let params = LensCorrectionParams::default();
@@ -179,7 +233,7 @@ pub(super) fn lc_begin(view: &PictureView) -> bool {
         w,
         h,
         gray: doc.mode == pictura_core::ColorMode::Grayscale,
-        source: LensSource::new(w, h, color, alpha),
+        source: Arc::new(Mutex::new(source)),
         slots: Vec::new(),
         stored: pictura_render::lens_correction_slots(doc, &path).unwrap_or_default(),
         map: LensMap::new(&params, w, h),
@@ -228,16 +282,32 @@ pub(super) fn session_source(
         .smart_object()
         .is_some_and(|so| so.kind == pictura_core::SmartObjectKind::Embedded)
     {
+        let job = pictura_core::job::current();
         let buffer = pictura_render::smart_source_buffer(doc, path)?;
-        let n = buffer.width as usize * buffer.height as usize;
-        let plane = |c: usize| -> pictura_core::Plane<u8> {
-            buffer.data[c * n..(c + 1) * n].to_vec().into()
+        let n = (buffer.width as usize).checked_mul(buffer.height as usize)?;
+        let plane = |c: usize| {
+            let mut plane = Vec::new();
+            plane.try_reserve_exact(n).ok()?;
+            for start in (0..n).step_by(4096) {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
+                let len = (n - start).min(4096);
+                plane.resize(start + len, 0u8);
+                buffer.data.read_into(c * n + start, &mut plane[start..]);
+                super::super::jobs::check_job("workspace-embedded-plane").ok()?;
+            }
+            Some(pictura_core::Plane::from(plane))
         };
-        let alpha = (buffer.channels == 4).then(|| plane(3));
+        let alpha = if buffer.channels == 4 {
+            Some(plane(3)?)
+        } else {
+            None
+        };
         return Some((
             buffer.width,
             buffer.height,
-            [plane(0), plane(1), plane(2)],
+            [plane(0)?, plane(1)?, plane(2)?],
             alpha,
         ));
     }
@@ -439,18 +509,55 @@ pub(super) fn lc_set(values: &[f64]) -> bool {
     })
 }
 
-pub(super) fn lc_render(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> QImage {
-    if w <= 0 || h <= 0 || zoom <= 0.0 {
-        return QImage::default();
+pub(super) fn lc_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> bool {
+    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) {
+        return false;
     }
-    with_session(QImage::default(), |s| {
-        let (wu, hu) = (w as usize, h as usize);
-        let mut bytes = vec![0u8; wu * hu * 4];
-        let map = preview.then_some(&s.map);
-        s.source.render(map, [x, y], zoom, (wu, hu), &mut bytes);
-        // SAFETY: `bytes` is exactly w*h premultiplied RGBA8888 samples.
-        unsafe { QImage::from_raw_bytes(bytes, w, h, QImageFormat::Format_RGBA8888_Premultiplied) }
-    })
+    let Some((source, map)) = with_session(None, |s| {
+        Some((s.source.clone(), preview.then(|| s.map.clone())))
+    }) else {
+        return false;
+    };
+    VIEWPORT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request(Box::new(move |job| {
+            let source = source.lock().unwrap_or_else(|e| e.into_inner()).load(job)?;
+            let mut frame = Frame::allocate(w, h, job)?;
+            source.render_cancellable(
+                map.as_ref(),
+                [x, y],
+                zoom,
+                (w as usize, h as usize),
+                &mut frame.rgba,
+            )?;
+            Some(frame)
+        }))
+}
+
+pub(super) fn lc_render_take() -> QImage {
+    let frame = VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).poll();
+    let Some(Frame {
+        width,
+        height,
+        rgba,
+    }) = frame
+    else {
+        return QImage::default();
+    };
+    // SAFETY: Frame::allocate supplies width*height premultiplied RGBA8888 bytes.
+    unsafe {
+        QImage::from_raw_bytes(
+            rgba,
+            width,
+            height,
+            QImageFormat::Format_RGBA8888_Premultiplied,
+        )
+    }
+}
+
+pub(super) fn lc_render_busy() -> bool {
+    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).busy()
 }
 
 pub(super) fn lc_straighten(ax: f64, ay: f64, bx: f64, by: f64, angle: f64) -> f64 {
@@ -474,6 +581,7 @@ pub(super) fn lc_stored() -> Vec<f64> {
 }
 
 pub(super) fn lc_finish(keep: bool) -> Vec<f64> {
+    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).cancel();
     let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     match session {
         Some(s) if keep && s.slots.len() == SLOTS => {
@@ -660,6 +768,50 @@ mod tests {
         doc.layers = pictura_core::LayerStack::from_layers(vec![layer]);
 
         let (_, _, color, _) = session_source(&doc, "0", &doc.layers[0]).expect("source");
+        let mut deferred = WorkspaceSource::Embedded {
+            doc: Box::new(doc),
+            path: "0".into(),
+        };
+        let cancelled = pictura_core::job::JobProgress::new();
+        cancelled.cancel();
+        assert!(pictura_core::job::scope(&cancelled, || deferred.load(&cancelled)).is_none());
+        assert!(matches!(&deferred, WorkspaceSource::Embedded { .. }));
+        let processing = pictura_core::job::JobProgress::new();
+        let pause = super::super::super::jobs::workspace_pause_once(
+            &processing,
+            "workspace-embedded-plane",
+        );
+        let worker_job = processing.clone();
+        let worker = std::thread::spawn(move || {
+            let result = pictura_core::job::scope(&worker_job, || deferred.load(&worker_job));
+            (deferred, result)
+        });
+        let reached = pause.wait();
+        processing.cancel();
+        pause.release();
+        let (mut deferred, partial) = worker.join().unwrap();
+        assert!(reached && !pause.did_work());
+        assert!(partial.is_none());
+        assert!(matches!(&deferred, WorkspaceSource::Embedded { .. }));
+
+        let job = pictura_core::job::JobProgress::new();
+        let resolved =
+            pictura_core::job::scope(&job, || deferred.load(&job)).expect("deferred source");
+        let mut pixels = [0; 5 * 5 * 4];
+        resolved.render(None, [-1.0, -1.0], 1.0, (5, 5), &mut pixels);
+        for y in 0..5 {
+            for x in 0..5 {
+                let expected = if (1..=2).contains(&x) && (1..=2).contains(&y) {
+                    [30, 60, 90, 255]
+                } else {
+                    [0; 4]
+                };
+                let at = (y * 5 + x) * 4;
+                assert_eq!(&pixels[at..at + 4], &expected);
+            }
+        }
+        let reused = deferred.load(&job).expect("same source");
+        assert!(Arc::ptr_eq(&resolved, &reused));
         assert_eq!(
             color[0].to_vec(),
             vec![30u8, 30, 30, 30],

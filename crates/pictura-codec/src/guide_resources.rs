@@ -35,17 +35,21 @@ fn decode_guides(data: &[u8]) -> Option<StoredGuides> {
     if records.len() < count {
         return None;
     }
-    let guides = records[..count]
-        .iter()
-        .map(|record| Guide {
+    let job = pictura_core::job::current();
+    let mut guides = Vec::with_capacity(count);
+    for (index, record) in records[..count].iter().enumerate() {
+        if index.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
+        guides.push(Guide {
             orientation: if record[4] == 0 {
                 GuideOrientation::Vertical
             } else {
                 GuideOrientation::Horizontal
             },
             position: f64::from(be_u32(record) as i32) / 32.0,
-        })
-        .collect();
+        });
+    }
     Some((guides, cycles))
 }
 

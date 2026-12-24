@@ -11,7 +11,7 @@
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// A job's cancel flag and its 0–1000 progress.
 ///
@@ -21,6 +21,7 @@ use std::sync::Arc;
 #[derive(Debug, Default)]
 pub struct JobProgress {
     cancel: AtomicBool,
+    publication: Mutex<()>,
     stages: AtomicU64,
     stage: AtomicU64,
     opened: AtomicBool,
@@ -39,7 +40,18 @@ impl JobProgress {
     }
 
     pub fn cancel(&self) {
+        let _guard = self.publication.lock().unwrap_or_else(|e| e.into_inner());
         self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Publish a staged result only if cancellation has not won the race.
+    pub fn commit_if_active<T>(&self, publish: impl FnOnce() -> T) -> Result<T, Cancelled> {
+        let _guard = self.publication.lock().unwrap_or_else(|e| e.into_inner());
+        if self.cancelled() {
+            Err(Cancelled)
+        } else {
+            Ok(publish())
+        }
     }
 
     pub fn cancelled(&self) -> bool {
@@ -109,10 +121,7 @@ pub fn scope<T>(job: &Arc<JobProgress>, f: impl FnOnce() -> T) -> T {
 /// result may be incomplete and must be dropped.
 pub fn run<T>(job: &Arc<JobProgress>, f: impl FnOnce() -> T) -> Result<T, Cancelled> {
     let value = scope(job, f);
-    if job.cancelled() {
-        return Err(Cancelled);
-    }
-    job.finish();
+    job.commit_if_active(|| job.finish())?;
     Ok(value)
 }
 
@@ -157,6 +166,47 @@ mod tests {
         assert_eq!(seen, Err(Cancelled));
         assert!(job.permille() < 1000);
         assert!(current().is_none(), "the scope is restored");
+    }
+
+    #[test]
+    fn cancelled_job_cannot_publish() {
+        let job = JobProgress::new();
+        let mut value = 1;
+        job.cancel();
+        assert_eq!(
+            job.commit_if_active(|| {
+                value = 2;
+            }),
+            Err(Cancelled)
+        );
+        assert_eq!(value, 1);
+    }
+
+    #[test]
+    fn publication_and_cancellation_have_one_order() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let job = JobProgress::new();
+        let publishing_job = job.clone();
+        let (entered_send, entered_recv) = mpsc::channel();
+        let (release_send, release_recv) = mpsc::channel();
+        let publisher = std::thread::spawn(move || {
+            publishing_job.commit_if_active(|| {
+                entered_send.send(()).unwrap();
+                release_recv.recv_timeout(Duration::from_secs(5)).unwrap();
+                42
+            })
+        });
+        let entered = entered_recv.recv_timeout(Duration::from_secs(5)).is_ok();
+        let cancelling_job = job.clone();
+        let canceller = std::thread::spawn(move || cancelling_job.cancel());
+        let _ = release_send.send(());
+        let published = publisher.join().expect("publisher panicked");
+        canceller.join().expect("canceller panicked");
+        assert!(entered, "publication did not begin");
+        assert_eq!(published, Ok(42));
+        assert!(job.cancelled());
     }
 
     #[test]

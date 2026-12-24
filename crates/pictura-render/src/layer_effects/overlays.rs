@@ -231,8 +231,14 @@ fn coverage(
     let (x0, y0, x1, _) = region;
     let rw = (x1 - x0) as usize;
     let mut matte = content_matte(layer, doc, region, fill);
+    if super::job_cancelled() {
+        return None;
+    }
     apply_mask(&mut matte, rw, x0, y0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() {
+        return None;
+    }
+    if super::matte_empty(&matte) {
         return None;
     }
     Some((region, matte, opacity))
@@ -255,18 +261,25 @@ pub(super) fn build_color_overlay(
         overlay.color[1] as f32 / 255.0,
         overlay.color[2] as f32 / 255.0,
     ];
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let rect = PsdRect {
         top: y0,
         left: x0,
         bottom: y1,
         right: x1,
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, overlay.blend_mode, color);
     writer
         .alpha_mut()
         .par_chunks_mut(w)
         .enumerate()
         .for_each(|(row, out)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for (col, value) in out.iter_mut().enumerate() {
                 let m = matte[row * w + col];
                 if m > 0.0 {
@@ -274,6 +287,9 @@ pub(super) fn build_color_overlay(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }
 
@@ -313,18 +329,21 @@ pub(super) fn build_gradient_overlay(
         return Vec::new();
     }
     let (x0, y0, x1, y1) = region;
-    let grad = crate::fill::gradient_rgba_region(
+    let Some(grad) = crate::fill::gradient_rgba_region_cancellable(
         gw,
         gh,
         (x0 - left, y0 - top, x1 - left, y1 - top),
         &params,
-    );
+    ) else {
+        return Vec::new();
+    };
     let rect = PsdRect {
         top: y0,
         left: x0,
         bottom: y1,
         right: x1,
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::per_pixel(rect, overlay.blend_mode);
     let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
         return Vec::new();
@@ -336,7 +355,13 @@ pub(super) fn build_gradient_overlay(
         .zip(blue.par_chunks_mut(width))
         .enumerate()
         .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for col in 0..width {
+                if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let m = matte[row * width + col];
                 if m <= 0.0 {
                     continue;
@@ -355,6 +380,9 @@ pub(super) fn build_gradient_overlay(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }
 
@@ -381,18 +409,21 @@ pub(super) fn build_pattern_overlay(
     };
     let patterns = pictura_codec::decode_patterns(doc);
     let (x0, y0, x1, y1) = region;
-    let tile = crate::fill::pattern_tile_region(
+    let Some(tile) = crate::fill::pattern_tile_region_cancellable(
         &patterns,
         &params,
         (layer.rect.left, layer.rect.top),
         (x0, y0, x1, y1),
-    );
+    ) else {
+        return Vec::new();
+    };
     let rect = PsdRect {
         top: y0,
         left: x0,
         bottom: y1,
         right: x1,
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::per_pixel(rect, overlay.blend_mode);
     let Some((alpha, [red, green, blue], width)) = writer.per_pixel_rows_mut() else {
         return Vec::new();
@@ -404,7 +435,13 @@ pub(super) fn build_pattern_overlay(
         .zip(blue.par_chunks_mut(width))
         .enumerate()
         .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for col in 0..width {
+                if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let m = matte[row * width + col];
                 if m <= 0.0 {
                     continue;
@@ -421,5 +458,8 @@ pub(super) fn build_pattern_overlay(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }

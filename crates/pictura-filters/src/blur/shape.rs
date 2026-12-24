@@ -47,7 +47,12 @@ pub fn shape(buf: &mut PixelBuffer, shape: usize, radius: u32) -> Result<(), Fil
     if radius == 0 {
         return Ok(());
     }
-    let runs = runs(&shape_kernel(shape, radius), radius as isize);
+    let job = crate::cancel::current();
+    let kernel = shape_kernel(shape, radius);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
+    let runs = runs(&kernel, radius as isize).ok_or(FilterError::Cancelled)?;
     let total: i64 = runs.iter().map(|r| r.weight * (r.b - r.a + 1) as i64).sum();
     if total == 0 {
         return Ok(());
@@ -56,56 +61,109 @@ pub fn shape(buf: &mut PixelBuffer, shape: usize, radius: u32) -> Result<(), Fil
     let h = buf.height as usize;
     let n = w * h;
     for c in 0..buf.channels as usize {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         let plane = &mut buf.data[c * n..(c + 1) * n];
-        let pre = row_prefixes(plane, w);
-        plane.par_chunks_mut(w).enumerate().for_each_init(
-            || vec![0i64; w],
-            |acc, (y, out)| {
-                acc.fill(0);
-                for run in &runs {
-                    let sy = (y as isize + run.dy).clamp(0, h as isize - 1) as usize;
-                    let row = &pre[sy * (w + 1)..(sy + 1) * (w + 1)];
-                    // Where the run stays inside the row it is one plain
-                    // difference; only the ends need the edge repeat.
-                    let lo = (1 - run.a).clamp(0, w as isize) as usize;
-                    let hi = (w as isize - run.b).clamp(lo as isize, w as isize) as usize;
-                    let edge = |x: usize| {
-                        let x = x as isize;
-                        span_sum(row, x + run.b) - span_sum(row, x + run.a - 1)
-                    };
-                    for (x, acc) in acc.iter_mut().enumerate().take(lo) {
-                        *acc += run.weight * edge(x);
+        let pre = row_prefixes(plane, w).ok_or(FilterError::Cancelled)?;
+        let completed = std::sync::atomic::AtomicU64::new(0);
+        plane
+            .par_chunks_mut(w)
+            .enumerate()
+            .try_for_each_init(
+                || {
+                    let mut acc = Vec::with_capacity(w);
+                    while acc.len() < w {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        acc.resize((acc.len() + 1024).min(w), 0i64);
                     }
-                    if hi > lo {
-                        let a = (lo as isize + run.a) as usize;
-                        let b = (lo as isize + run.b + 1) as usize;
-                        for ((acc, &end), &start) in acc[lo..hi]
-                            .iter_mut()
-                            .zip(&row[b..b + (hi - lo)])
-                            .zip(&row[a..a + (hi - lo)])
-                        {
-                            *acc += run.weight * (i64::from(end) - i64::from(start));
+                    Some(acc)
+                },
+                |acc, (y, out)| {
+                    let acc = acc.as_mut()?;
+                    if crate::cancel::row_start(job.as_ref(), &completed, "shape-row") {
+                        return None;
+                    }
+                    for chunk in acc.chunks_mut(1024) {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        chunk.fill(0);
+                    }
+                    for run in &runs {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        let sy = (y as isize + run.dy).clamp(0, h as isize - 1) as usize;
+                        let row = &pre[sy * (w + 1)..(sy + 1) * (w + 1)];
+                        // Where the run stays inside the row it is one plain
+                        // difference; only the ends need the edge repeat.
+                        let lo = (1 - run.a).clamp(0, w as isize) as usize;
+                        let hi = (w as isize - run.b).clamp(lo as isize, w as isize) as usize;
+                        let edge = |x: usize| {
+                            let x = x as isize;
+                            span_sum(row, x + run.b) - span_sum(row, x + run.a - 1)
+                        };
+                        for (x, acc) in acc.iter_mut().enumerate().take(lo) {
+                            if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                                return None;
+                            }
+                            *acc += run.weight * edge(x);
+                        }
+                        if hi > lo {
+                            let a = (lo as isize + run.a) as usize;
+                            let b = (lo as isize + run.b + 1) as usize;
+                            for (i, ((acc, &end), &start)) in acc[lo..hi]
+                                .iter_mut()
+                                .zip(&row[b..b + (hi - lo)])
+                                .zip(&row[a..a + (hi - lo)])
+                                .enumerate()
+                            {
+                                if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref())
+                                {
+                                    return None;
+                                }
+                                *acc += run.weight * (i64::from(end) - i64::from(start));
+                            }
+                        }
+                        for (x, acc) in acc.iter_mut().enumerate().skip(hi) {
+                            if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                                return None;
+                            }
+                            *acc += run.weight * edge(x);
                         }
                     }
-                    for (x, acc) in acc.iter_mut().enumerate().skip(hi) {
-                        *acc += run.weight * edge(x);
+                    for (i, (out, &acc)) in out.iter_mut().zip(acc.iter()).enumerate() {
+                        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        *out = ((acc + total / 2) / total).clamp(0, 255) as u8;
                     }
-                }
-                for (out, &acc) in out.iter_mut().zip(acc.iter()) {
-                    *out = ((acc + total / 2) / total).clamp(0, 255) as u8;
-                }
-            },
-        );
+                    if job.is_some() {
+                        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    Some(())
+                },
+            )
+            .ok_or(FilterError::Cancelled)?;
     }
     Ok(())
 }
 
 /// The kernel's weighted runs, flipped through its centre so the shape is
 /// the image of a single bright pixel (a true convolution).
-fn runs(kernel: &[u8], r: isize) -> Vec<Run> {
+fn runs(kernel: &[u8], r: isize) -> Option<Vec<Run>> {
     let side = (2 * r + 1) as usize;
     let mut runs = Vec::new();
+    let job = crate::cancel::current();
     for (j, row) in kernel.chunks(side).enumerate() {
+        if crate::cancel::cancelled(job.as_ref())
+            || (j > 0 && crate::cancel::checkpoint(job.as_ref(), "shape-runs", j as u64))
+        {
+            return None;
+        }
         let mut i = 0;
         while i < side {
             let weight = row[i];
@@ -123,20 +181,42 @@ fn runs(kernel: &[u8], r: isize) -> Vec<Run> {
             }
         }
     }
-    runs
+    Some(runs)
 }
 
 /// Each row's `w + 1` prefix sums, `pre[k] = Σ_{i<k} v[i]`.
-fn row_prefixes(plane: &[u8], w: usize) -> Vec<u32> {
-    let mut pre = vec![0u32; plane.len() / w * (w + 1)];
+fn row_prefixes(plane: &[u8], w: usize) -> Option<Vec<u32>> {
+    let job = crate::cancel::current();
+    let len = plane.len() / w * (w + 1);
+    let mut pre = Vec::with_capacity(len);
+    while pre.len() < len {
+        if (!pre.is_empty()
+            && crate::cancel::checkpoint(job.as_ref(), "shape-allocate", pre.len() as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
+        pre.resize(pre.len().saturating_add(4096).min(len), 0u32);
+    }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pre.par_chunks_mut(w + 1)
         .zip(plane.par_chunks(w))
-        .for_each(|(pre, line)| {
+        .try_for_each(|(pre, line)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "shape-prefix") {
+                return None;
+            }
             for (k, &v) in line.iter().enumerate() {
+                if k.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 pre[k + 1] = pre[k] + u32::from(v);
             }
-        });
-    pre
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Some(())
+        })?;
+    Some(pre)
 }
 
 /// `Σ_{i=0..=t} v[clamp(i)]` over one row's prefix sums: the edge sample

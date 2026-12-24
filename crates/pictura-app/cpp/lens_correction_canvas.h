@@ -19,6 +19,8 @@
 
 #include <functional>
 
+class QTimer;
+
 namespace pictura {
 
 class LensCorrectionCanvas : public QWidget {
@@ -57,6 +59,7 @@ public:
     QPointF toDisplay(const QPointF& widget) const;
     QPointF toWidget(const QPointF& display) const;
     const QImage& previewImage() const { return view_; }
+    quint64 previewFrameIdForTest() const { return frameId_; }
     // The grid lines drawn across the layer, `x` then `y` positions.
     QList<double> gridLinesForTest() const;
 
@@ -80,12 +83,20 @@ protected:
 private:
     Mode effectiveMode() const;
     void updateCursor();
+    void pollRender();
     void zoomAbout(double zoom, const QPointF& anchor);
     void viewChanged();
     void clampOffset();
     double radius(const QPointF& display) const;
 
     QImage view_;
+    QTimer* renderWorkerPoll_ = nullptr;
+    QPointF requestedOrigin_;
+    double requestedScale_ = 0.0;
+    QSize requestedSize_;
+    double requestedDpr_ = 1.0;
+    bool requestedPreview_ = true;
+    quint64 frameId_ = 0;
     bool preview_ = true;
     bool showGrid_ = false;
     int gridSize_ = 64;

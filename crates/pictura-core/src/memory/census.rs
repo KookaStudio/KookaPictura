@@ -8,6 +8,7 @@
 //! everything kept would free. Updates are incremental: no walk over all tiles.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Which side of a census an allocation is reported on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +32,7 @@ struct Count {
 /// it), so an address cannot be reused under a stale entry.
 #[derive(Clone, Default)]
 pub struct TileCensus {
-    counts: HashMap<usize, Count>,
+    counts: Arc<HashMap<usize, Count>>,
     beyond: u64,
 }
 
@@ -41,7 +42,7 @@ impl TileCensus {
         if bytes == 0 {
             return;
         }
-        let count = self.counts.entry(address).or_default();
+        let count = Arc::make_mut(&mut self.counts).entry(address).or_default();
         count.bytes = bytes as u64;
         let only_kept = |c: &Count| c.kept > 0 && c.live == 0;
         let was = only_kept(count);
@@ -60,7 +61,8 @@ impl TileCensus {
         if bytes == 0 {
             return;
         }
-        let Some(count) = self.counts.get_mut(&address) else {
+        let counts = Arc::make_mut(&mut self.counts);
+        let Some(count) = counts.get_mut(&address) else {
             debug_assert!(false, "released an allocation the census never counted");
             return;
         };
@@ -75,7 +77,7 @@ impl TileCensus {
         let now = only_kept(count);
         let (bytes, gone) = (count.bytes, count.kept == 0 && count.live == 0);
         if gone {
-            self.counts.remove(&address);
+            counts.remove(&address);
         }
         self.settle(was, now, bytes);
     }
@@ -101,8 +103,35 @@ impl TileCensus {
 
     /// Forget everything.
     pub fn clear(&mut self) {
-        self.counts.clear();
+        if let Some(counts) = Arc::get_mut(&mut self.counts) {
+            counts.clear();
+        } else {
+            self.counts = Arc::default();
+        }
         self.beyond = 0;
+    }
+
+    /// Prepare a detached census before a staged history capture mutates it.
+    /// A cancelled fork leaves the currently shared census intact.
+    pub fn detach_cancellable(&mut self, mut cancelled: impl FnMut(usize) -> bool) -> bool {
+        if cancelled(0) {
+            return false;
+        }
+        if Arc::get_mut(&mut self.counts).is_some() {
+            return true;
+        }
+        let mut detached = HashMap::with_capacity(self.counts.len());
+        for (i, (&address, count)) in self.counts.iter().enumerate() {
+            if i > 0 && i % 256 == 0 && cancelled(i) {
+                return false;
+            }
+            detached.insert(address, count.clone());
+        }
+        if cancelled(self.counts.len()) {
+            return false;
+        }
+        self.counts = Arc::new(detached);
+        true
     }
 
     fn settle(&mut self, was: bool, now: bool, bytes: u64) {
@@ -111,5 +140,28 @@ impl TileCensus {
             (true, false) => self.beyond -= bytes,
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_census_detaches_without_publishing_a_partial_copy() {
+        let mut original = TileCensus::default();
+        for address in 1..=700 {
+            original.add(Side::Kept, (address, 4));
+        }
+        let mut staged = original.clone();
+        assert!(Arc::ptr_eq(&staged.counts, &original.counts));
+        assert!(!staged.detach_cancellable(|copied| copied >= 256));
+        assert!(Arc::ptr_eq(&staged.counts, &original.counts));
+        assert_eq!(staged.beyond_live(), 2800);
+        assert!(staged.detach_cancellable(|_| false));
+        assert!(!Arc::ptr_eq(&staged.counts, &original.counts));
+        staged.add(Side::Live, (700, 4));
+        assert_eq!(staged.beyond_live(), 2796);
+        assert_eq!(original.beyond_live(), 2800);
     }
 }

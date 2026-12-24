@@ -432,6 +432,150 @@ fn constraint_records_round_trip() {
 }
 
 #[test]
+fn cancellable_workspace_mesh_matches_and_stops() {
+    let warp = AwaWarp::solve(&AwaParams::default(), 1024, 512);
+    for preview in [false, true] {
+        let expected = if preview {
+            warp.mesh_lines()
+        } else {
+            warp.source_mesh_lines()
+        };
+        assert_eq!(warp.workspace_mesh_cancellable(preview), Some(expected));
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, "awa-mesh");
+        let worker_token = token.clone();
+        let candidate = warp.clone();
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || {
+                candidate.workspace_mesh_cancellable(preview)
+            })
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let result = worker.join().expect("mesh worker panicked");
+        assert!(reached, "workspace mesh never reached its checkpoint");
+        assert!(pause.completed_units() >= 256);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
+    }
+}
+
+#[test]
+fn cancellable_workspace_inverse_matches_and_stops() {
+    let warp = AwaWarp::solve(&AwaParams::default(), 1024, 512);
+    for point in [[512.0, 256.0], [100.0, 50.0], [-1.0, -1.0]] {
+        assert_eq!(warp.inverse_cancellable(point), Some(warp.inverse(point)));
+    }
+    let clipped = AwaWarp::solve(
+        &AwaParams {
+            focal_length: 0.1,
+            crop_factor: 0.1,
+            ..AwaParams::default()
+        },
+        1024,
+        512,
+    );
+    let nx = clipped.fine.nx();
+    let first = (0..clipped.fine.cy)
+        .flat_map(|j| (0..clipped.fine.cx).map(move |i| j * nx + i))
+        .flat_map(|k| [[k, k + 1, k + nx + 1], [k, k + nx + 1, k + nx]])
+        .take(256);
+    assert!(first
+        .into_iter()
+        .all(|triangle| triangle.iter().all(|&k| clipped.fine_clipped[k])));
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::cancel::test_support::pause_once(&token, "awa-inverse");
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || clipped.inverse_cancellable([-1.0, -1.0]))
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    let result = worker.join().expect("inverse worker panicked");
+    assert!(reached, "inverse mapping never reached its checkpoint");
+    assert!(pause.completed_units() >= 256);
+    assert!(!pause.did_work());
+    assert!(result.is_none());
+}
+
+#[test]
+fn cancellable_workspace_geometry_matches_and_stops() {
+    let p = with(
+        fisheye(),
+        vec![
+            constraint(
+                &[[60.0, 60.0], [240.0, 70.0]],
+                false,
+                AwaOrientation::Horizontal,
+            ),
+            constraint(
+                &[[70.0, 120.0], [220.0, 125.0], [210.0, 160.0]],
+                true,
+                AwaOrientation::Unfixed,
+            ),
+        ],
+    );
+    let warp = AwaWarp::solve(&p, 300, 200);
+    for preview in [false, true] {
+        let mut reference = Vec::new();
+        for (i, c) in p.constraints.iter().enumerate() {
+            let state = match warp.constraint_state(i) {
+                None => 4,
+                Some(AwaOrientation::Unfixed) => 0,
+                Some(AwaOrientation::Horizontal) => 1,
+                Some(AwaOrientation::Vertical) => 2,
+                Some(AwaOrientation::Fixed(_)) => 3,
+            };
+            let paths = warp.constraint_paths(i, preview);
+            reference.extend([
+                state as f64,
+                u8::from(c.polygon) as f64,
+                paths.len() as f64,
+                c.points.len() as f64,
+            ]);
+            for path in paths {
+                reference.push(path.len() as f64);
+                for point in path {
+                    reference.extend(point);
+                }
+            }
+            for point in &c.points {
+                let source = [point[0] * 300.0, point[1] * 200.0];
+                reference.extend(if preview {
+                    warp.forward(source)
+                } else {
+                    source
+                });
+            }
+        }
+        assert_eq!(
+            warp.workspace_constraints_cancellable(&p, preview),
+            Some(reference)
+        );
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, "awa-geometry");
+        let worker_token = token.clone();
+        let candidate = warp.clone();
+        let params = p.clone();
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || {
+                candidate.workspace_constraints_cancellable(&params, preview)
+            })
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let result = worker.join().expect("constraint geometry worker panicked");
+        assert!(reached, "constraint geometry never reached its checkpoint");
+        assert!(pause.completed_units() >= 1);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
+    }
+}
+
+#[test]
 fn constraint_file_round_trips() {
     let set = sample_set();
     let text = awa_constraints_to_text(&set);
@@ -453,5 +597,89 @@ fn constraint_file_refuses_malformed() {
         format!("{header}line fixed x 0.1 0.2 0.8 0.25\n"),
     ] {
         assert!(awa_constraints_from_text(&body).is_none(), "{body}");
+    }
+}
+
+#[test]
+fn cancellable_workspace_selection_matches_and_stops() {
+    let p = with(
+        fisheye(),
+        vec![
+            constraint(
+                &[[60.0, 60.0], [240.0, 70.0]],
+                false,
+                AwaOrientation::Horizontal,
+            ),
+            constraint(
+                &[[70.0, 120.0], [220.0, 125.0]],
+                false,
+                AwaOrientation::Unfixed,
+            ),
+        ],
+    );
+    let warp = AwaWarp::solve(&p, 300, 200);
+    for preview in [false, true] {
+        let source = [60.0, 60.0];
+        let handle = if preview {
+            warp.forward(source)
+        } else {
+            source
+        };
+        assert_eq!(
+            warp.workspace_selection_cancellable(&p, handle, preview, Some(0), true, 5.0, 6.0),
+            Some(Some((0, 0)))
+        );
+        assert_eq!(
+            warp.workspace_selection_cancellable(&p, handle, preview, Some(0), false, 5.0, 6.0),
+            Some(Some((0, 0)))
+        );
+        let path = warp.constraint_paths(1, preview);
+        let point = path[0][path[0].len() / 2];
+        assert_eq!(
+            warp.workspace_selection_cancellable(&p, point, preview, None, true, 0.001, 6.0),
+            Some(Some((1, -1)))
+        );
+        assert_eq!(
+            warp.workspace_selection_cancellable(&p, point, preview, None, false, 0.001, 6.0),
+            Some(None)
+        );
+        assert_eq!(
+            warp.workspace_selection_cancellable(
+                &p,
+                [-100.0, -100.0],
+                preview,
+                None,
+                true,
+                5.0,
+                6.0
+            ),
+            Some(None)
+        );
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, "awa-selection");
+        let worker_token = token.clone();
+        let candidate = warp.clone();
+        let params = p.clone();
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || {
+                candidate.workspace_selection_cancellable(
+                    &params,
+                    [-100.0, -100.0],
+                    preview,
+                    None,
+                    true,
+                    5.0,
+                    6.0,
+                )
+            })
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let result = worker.join().expect("constraint selection worker panicked");
+        assert!(reached, "constraint selection never reached its checkpoint");
+        assert!(pause.completed_units() >= 1);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
     }
 }

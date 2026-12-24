@@ -3,6 +3,8 @@
 //! Each family shares its root's camera, metric unit and grid size, so grid
 //! lines run on across a hinge.
 
+#![allow(clippy::linkedlist)]
+
 use super::geometry::{
     depth_toward, distance, hinge, hinge_span, lift, signed_area, Camera, Frame, Validity, P2,
 };
@@ -49,7 +51,7 @@ pub(super) enum Shape {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct Solved {
+pub(super) struct Solved {
     corners: [P2; 4],
     validity: Validity,
     frame: Option<Frame>,
@@ -84,6 +86,60 @@ impl VpPlanes {
             shapes: Vec::new(),
             solved: Vec::new(),
         }
+    }
+
+    /// Copy the retained planes without making a cancellation boundary depend
+    /// on the number of planes in the workspace.
+    pub fn clone_cancellable(&self) -> Option<Self> {
+        let job = crate::cancel::current();
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        let mut copy = Self::new(self.width, self.height);
+        copy.centre = self.centre;
+        copy.half = self.half;
+        copy.shapes.try_reserve_exact(self.shapes.len()).ok()?;
+        copy.solved.try_reserve_exact(self.solved.len()).ok()?;
+        for (shapes, solved) in self.shapes.chunks(32).zip(self.solved.chunks(32)) {
+            copy.shapes.extend_from_slice(shapes);
+            copy.solved.extend_from_slice(solved);
+            if crate::cancel::checkpoint(
+                job.as_ref(),
+                "vp-kept-planes-copy",
+                copy.shapes.len() as u64,
+            ) {
+                return None;
+            }
+        }
+        (!crate::cancel::cancelled(job.as_ref())).then_some(copy)
+    }
+
+    /// The same structural equality as `PartialEq`, with bounded scans.
+    pub fn equals_cancellable(&self, other: &Self) -> Option<bool> {
+        let job = crate::cancel::current();
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        if self.size() != other.size()
+            || self.centre != other.centre
+            || self.half != other.half
+            || self.shapes.len() != other.shapes.len()
+            || self.solved.len() != other.solved.len()
+        {
+            return Some(false);
+        }
+        let shapes = self.shapes.chunks(32).zip(other.shapes.chunks(32));
+        let solved = self.solved.chunks(32).zip(other.solved.chunks(32));
+        for (index, ((a, b), (a_solved, b_solved))) in shapes.zip(solved).enumerate() {
+            if a != b || a_solved != b_solved {
+                return Some(false);
+            }
+            if crate::cancel::checkpoint(job.as_ref(), "vp-kept-planes-compare", (index + 1) as u64)
+            {
+                return None;
+            }
+        }
+        (!crate::cancel::cancelled(job.as_ref())).then_some(true)
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -139,6 +195,30 @@ impl VpPlanes {
             i = p;
         }
         i
+    }
+
+    pub(super) fn root_of_cancellable(
+        &self,
+        mut i: usize,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<usize> {
+        let mut depth = 0u64;
+        while let Some(parent) = self.parent(i) {
+            if (depth > 0
+                && depth.is_multiple_of(128)
+                && crate::cancel::checkpoint(job, "vp-map-root", depth))
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
+            i = parent;
+            depth += 1;
+        }
+        if crate::cancel::cancelled(job) {
+            None
+        } else {
+            Some(i)
+        }
     }
 
     /// The 3D length of one metric unit in `i`'s family.
@@ -619,27 +699,52 @@ impl VpPlanes {
     /// while it is invalid. Lines fall on multiples of Grid Size from the
     /// family's origin, so they continue across hinges.
     pub fn grid_lines(&self, i: usize) -> Vec<[P2; 2]> {
+        self.grid_lines_with(i, None).unwrap_or_default()
+    }
+
+    pub fn grid_lines_cancellable(&self, i: usize) -> Option<Vec<[P2; 2]>> {
+        let job = crate::cancel::current();
+        self.grid_lines_with(i, job.as_ref())
+    }
+
+    fn grid_lines_with(
+        &self,
+        i: usize,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<Vec<[P2; 2]>> {
         let (Some(frame), Some(camera)) = (self.frame(i), self.camera(i)) else {
-            return Vec::new();
+            return Some(Vec::new());
         };
-        let unit = self.unit(i);
-        let grid = self.grid(i);
+        let root = self.root_of_cancellable(i, job)?;
+        let Shape::Root { unit, grid, .. } = self.shapes[root] else {
+            unreachable!("a root has no parent");
+        };
         let [u0, u1, v0, v1] = frame.rect.map(|v| v / unit);
         let mut lines = Vec::new();
+        let mut completed = 0u64;
         let mut axis = |lo: f64, hi: f64, segment: &dyn Fn(f64) -> Option<[P2; 2]>| {
             let step = grid * ((hi - lo) / grid / MAX_GRID_LINES).ceil().max(1.0);
             let mut k = (lo / step + 1e-6).ceil();
             while k * step < hi - 1e-6 {
+                if completed.is_multiple_of(32)
+                    && ((completed > 0
+                        && crate::cancel::checkpoint(job, "vp-grid-lines", completed))
+                        || crate::cancel::cancelled(job))
+                {
+                    return None;
+                }
                 if let Some(s) = segment(k * step) {
                     lines.push(s);
                 }
+                completed += 1;
                 k += 1.0;
             }
+            Some(())
         };
         let at = |u: f64, v: f64| camera.project(frame.point(u * unit, v * unit));
-        axis(u0, u1, &|u| Some([at(u, v0)?, at(u, v1)?]));
-        axis(v0, v1, &|v| Some([at(u0, v)?, at(u1, v)?]));
-        lines
+        axis(u0, u1, &|u| Some([at(u, v0)?, at(u, v1)?]))?;
+        axis(v0, v1, &|v| Some([at(u0, v)?, at(u1, v)?]))?;
+        (!crate::cancel::cancelled(job)).then_some(lines)
     }
 
     /// Every valid plane's outline and grid, offset by `(dx, dy)`: what
@@ -660,5 +765,222 @@ impl VpPlanes {
             );
         }
         lines
+    }
+}
+
+pub(super) type PlaneChunk = Vec<(Shape, Solved)>;
+
+/// Incremental detached copy of a plane set; callers validate editor revision.
+pub(super) struct PlaneSnapshotBuilder {
+    width: u32,
+    height: u32,
+    centre: P2,
+    half: f64,
+    total: usize,
+    copied: usize,
+    chunks: std::collections::LinkedList<PlaneChunk>,
+}
+
+pub(super) struct PlaneSnapshot {
+    width: u32,
+    height: u32,
+    centre: P2,
+    half: f64,
+    total: usize,
+    chunks: std::collections::LinkedList<PlaneChunk>,
+}
+
+impl VpPlanes {
+    pub(super) fn begin_snapshot(&self) -> PlaneSnapshotBuilder {
+        PlaneSnapshotBuilder {
+            width: self.width,
+            height: self.height,
+            centre: self.centre,
+            half: self.half,
+            total: self.shapes.len(),
+            copied: 0,
+            chunks: std::collections::LinkedList::new(),
+        }
+    }
+}
+
+impl PlaneSnapshotBuilder {
+    pub(super) fn step(&mut self, planes: &VpPlanes, max_planes: usize) -> Option<bool> {
+        if planes.shapes.len() != self.total || planes.solved.len() != self.total {
+            return None;
+        }
+        let count = max_planes.min(32).min(self.total - self.copied);
+        if count > 0 {
+            let end = self.copied + count;
+            let chunk = planes.shapes[self.copied..end]
+                .iter()
+                .cloned()
+                .zip(planes.solved[self.copied..end].iter().cloned())
+                .collect();
+            self.chunks.push_back(chunk);
+            self.copied = end;
+        }
+        Some(self.copied == self.total)
+    }
+
+    pub(super) fn finish(mut self) -> Option<PlaneSnapshot> {
+        if self.copied != self.total {
+            return None;
+        }
+        Some(PlaneSnapshot {
+            width: self.width,
+            height: self.height,
+            centre: self.centre,
+            half: self.half,
+            total: self.total,
+            chunks: std::mem::take(&mut self.chunks),
+        })
+    }
+}
+
+impl PlaneSnapshot {
+    pub(super) fn into_planes_cancellable(mut self) -> Option<VpPlanes> {
+        let job = crate::cancel::current();
+        let mut shapes = Vec::with_capacity(self.total);
+        let mut solved = Vec::with_capacity(self.total);
+        let mut chunks = std::mem::take(&mut self.chunks);
+        while !chunks.is_empty() {
+            if (!shapes.is_empty()
+                && crate::cancel::checkpoint(job.as_ref(), "vp-planes-copy", shapes.len() as u64))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                super::snapshot::retire_planes(&mut chunks);
+                return None;
+            }
+            for (shape, solution) in chunks.pop_front().expect("nonempty plane snapshot") {
+                shapes.push(shape);
+                solved.push(solution);
+            }
+        }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        Some(VpPlanes {
+            width: self.width,
+            height: self.height,
+            centre: self.centre,
+            half: self.half,
+            shapes,
+            solved,
+        })
+    }
+}
+
+impl Drop for PlaneSnapshotBuilder {
+    fn drop(&mut self) {
+        super::snapshot::retire_planes(&mut self.chunks);
+    }
+}
+
+impl Drop for PlaneSnapshot {
+    fn drop(&mut self) {
+        super::snapshot::retire_planes(&mut self.chunks);
+    }
+}
+
+#[cfg(test)]
+mod cancellable_tests {
+    use super::*;
+    use pictura_core::job::{self, JobProgress};
+    use std::sync::Arc;
+
+    #[test]
+    fn retained_vp_grid_stops_during_family_lookup_and_line_work() {
+        let mut planes = VpPlanes::new(480, 320);
+        let index = planes.add([(40.0, 40.0), (180.0, 40.0), (180.0, 200.0), (40.0, 200.0)]);
+        assert_eq!(index, 0);
+        planes.set_grid(0, 2.0);
+        let expected = planes.grid_lines(0);
+        assert!(expected.len() > 32);
+        let child = planes.tear_off(0, 1).expect("related plane");
+        let shape = planes.shapes[child].clone();
+        let solution = planes.solved[0].clone();
+        // Keep the projection fixed to isolate cancellation in the long
+        // parent chain shared with restored plane families.
+        for parent in child..=300 {
+            let mut next = shape.clone();
+            let Shape::Child {
+                parent: previous, ..
+            } = &mut next
+            else {
+                panic!("related plane");
+            };
+            *previous = parent;
+            planes.shapes.push(next);
+            planes.solved.push(solution.clone());
+        }
+        let last = planes.len() - 1;
+        let planes = Arc::new(planes);
+        assert_eq!(planes.grid_lines_cancellable(last).unwrap(), expected);
+        for stage in ["vp-map-root", "vp-grid-lines"] {
+            let token = JobProgress::new();
+            let pause = crate::cancel::test_support::pause_once(&token, stage);
+            let worker_token = token.clone();
+            let candidate = planes.clone();
+            let worker = std::thread::spawn(move || {
+                job::scope(&worker_token, || candidate.grid_lines_cancellable(last))
+            });
+            let reached = pause.wait();
+            token.cancel();
+            pause.release();
+            assert!(worker.join().unwrap().is_none());
+            assert!(
+                reached && !pause.did_work() && pause.completed_units() > 0,
+                "{stage}"
+            );
+        }
+    }
+
+    #[test]
+    fn retained_vp_plane_copy_and_equality_match_and_cancel() {
+        let mut planes = VpPlanes::new(480, 320);
+        let index = planes.add([(40.0, 40.0), (180.0, 40.0), (180.0, 200.0), (40.0, 200.0)]);
+        assert_eq!(index, 0);
+        planes.shapes.resize(97, planes.shapes[0].clone());
+        planes.solved.resize(97, planes.solved[0].clone());
+        let ordinary = planes.clone();
+        let scoped = job::scope(&JobProgress::new(), || planes.clone_cancellable()).unwrap();
+        assert_eq!(scoped, ordinary);
+        assert_eq!(planes.equals_cancellable(&scoped), Some(true));
+        let mut different = scoped.clone();
+        let Shape::Root { grid, .. } = &mut different.shapes[96] else {
+            panic!("root plane");
+        };
+        *grid = 32.0;
+        assert_ne!(different, ordinary);
+        assert_eq!(planes.equals_cancellable(&different), Some(false));
+
+        let planes = Arc::new(planes);
+        for (stage, copying) in [
+            ("vp-kept-planes-copy", true),
+            ("vp-kept-planes-compare", false),
+        ] {
+            let token = JobProgress::new();
+            let pause = crate::cancel::test_support::pause_once(&token, stage);
+            let worker_token = token.clone();
+            let candidate = planes.clone();
+            let worker = std::thread::spawn(move || {
+                job::scope(&worker_token, || {
+                    if copying {
+                        candidate.clone_cancellable().is_none()
+                    } else {
+                        candidate.equals_cancellable(&candidate).is_none()
+                    }
+                })
+            });
+            let reached = pause.wait();
+            token.cancel();
+            pause.release();
+            assert!(worker.join().unwrap());
+            assert!(
+                reached && !pause.did_work() && pause.completed_units() > 0,
+                "{stage}"
+            );
+        }
     }
 }

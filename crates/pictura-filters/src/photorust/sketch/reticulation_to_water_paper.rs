@@ -59,20 +59,31 @@ pub fn reticulation(
     // The grain: white noise band-passed into worms of one size, and put back
     // to a known spread so Density means the same thing however fine the
     // worms are.
-    let noise: Vec<f32> = (0..w * h)
-        .into_par_iter()
-        .map(|i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 104_729) - 0.5)
-        .collect();
+    let Some(noise) = sketch_field(w * h, |i| {
+        crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 104_729) - 0.5
+    }) else {
+        return;
+    };
     let clump = RETIC_CLUMP - density * RETIC_CLUMP_PER_STEP;
-    let mut grain = noise.clone();
+    let Some(mut grain) = sketch_field(noise.len(), |i| noise[i]) else {
+        return;
+    };
     blur_field(&mut grain, w, h, clump);
+    if sketch_stopped() {
+        return;
+    }
     let mut broad = noise;
     blur_field(&mut broad, w, h, clump * 2.0);
-    grain
-        .par_iter_mut()
-        .zip(broad.par_iter())
-        .for_each(|(g, b)| *g -= b);
+    if sketch_stopped() {
+        return;
+    }
+    if !sketch_update(&mut grain, |i, value| *value -= broad[i]) {
+        return;
+    }
     unit_spread(&mut grain);
+    if sketch_stopped() {
+        return;
+    }
     let amount = RETIC_GRAIN + density * RETIC_GRAIN_PER_STEP;
     let span = (white - black).max(1e-3);
 
@@ -87,28 +98,26 @@ pub fn reticulation(
         background.b as f32,
     ];
     let grain = &grain;
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let tone =
-                    (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
-                let curved = ((tone - black) / span).clamp(0.0, 1.0).powf(bend);
-                let curved = lift + (1.0 - lift) * curved;
-                let shaken = (curved + grain[y * w + x] * amount).clamp(0.0, 1.0);
-                let light = RETIC_DEEPEST + (RETIC_PALEST - RETIC_DEEPEST) * shaken;
-                for c in 0..3 {
-                    px[c] = (ink[c] + (paper[c] - ink[c]) * light)
-                        .round()
-                        .clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: graining the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
             }
-        });
+            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let curved = ((tone - black) / span).clamp(0.0, 1.0).powf(bend);
+            let curved = lift + (1.0 - lift) * curved;
+            let shaken = (curved + grain[y * w + x] * amount).clamp(0.0, 1.0);
+            let light = RETIC_DEEPEST + (RETIC_PALEST - RETIC_DEEPEST) * shaken;
+            for c in 0..3 {
+                px[c] = (ink[c] + (paper[c] - ink[c]) * light)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+            }
+            // Alpha stands: graining the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Stamp, which its two sliders run over.
@@ -183,17 +192,27 @@ pub fn stamp(
     let smoothness = smoothness.clamp(*STAMP_SMOOTHNESS.start(), *STAMP_SMOOTHNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let mut tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0)
-        .collect();
-    let mut around = tone.clone();
+    let Some(mut tone) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
+        return;
+    };
+    let Some(mut around) = sketch_field(tone.len(), |i| tone[i]) else {
+        return;
+    };
     blur_field(&mut around, w, h, STAMP_LOCAL_REACH);
-    tone.par_iter_mut()
-        .zip(around.par_iter())
-        .for_each(|(t, a)| *t += (*t - a) * STAMP_LOCAL);
+    if sketch_stopped() {
+        return;
+    }
+    if !sketch_update(&mut tone, |i, value| {
+        *value += (*value - around[i]) * STAMP_LOCAL
+    }) {
+        return;
+    }
     blur_field(&mut tone, w, h, smoothness * STAMP_MELT_PER_STEP);
+    if sketch_stopped() {
+        return;
+    }
     let cut = STAMP_CUT + balance * STAMP_CUT_PER_STEP;
 
     let ink = [
@@ -207,23 +226,22 @@ pub fn stamp(
         background.b as f32,
     ];
     let tone = &tone;
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let light = ((tone[y * w + x] - cut) / STAMP_CUT_SOFT + 0.5).clamp(0.0, 1.0);
-                for c in 0..3 {
-                    px[c] = (ink[c] + (paper[c] - ink[c]) * light)
-                        .round()
-                        .clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: stamping the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
             }
-        });
+            let light = ((tone[y * w + x] - cut) / STAMP_CUT_SOFT + 0.5).clamp(0.0, 1.0);
+            for c in 0..3 {
+                px[c] = (ink[c] + (paper[c] - ink[c]) * light)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+            }
+            // Alpha stands: stamping the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Torn Edges, which its three sliders run over.
@@ -311,32 +329,42 @@ pub fn torn_edges(
 
     // The inked mask, cut at the balance and frayed by the blur.
     let cut = TORN_CUT + balance * TORN_CUT_PER_STEP;
-    let mut mask: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| {
-            let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
-            if tone < cut {
-                1.0
-            } else {
-                0.0
-            }
-        })
-        .collect();
+    let Some(mut mask) = sketch_pixels(pixmap, |p| {
+        let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+        if tone < cut {
+            1.0
+        } else {
+            0.0
+        }
+    }) else {
+        return;
+    };
     blur_field(&mut mask, w, h, TORN_SPREAD / smoothness);
+    if sketch_stopped() {
+        return;
+    }
 
     // The paper's grain: 0..1, blurred into small clumps and stretched back
     // out to its old spread so the bite means the same at any clump size.
-    let mut grain: Vec<f32> = (0..w * h)
-        .into_par_iter()
-        .map(|i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 15_485) - 0.5)
-        .collect();
+    let Some(mut grain) = sketch_field(w * h, |i| {
+        crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 15_485) - 0.5
+    }) else {
+        return;
+    };
     blur_field(&mut grain, w, h, TORN_GRAIN);
+    if sketch_stopped() {
+        return;
+    }
     unit_spread(&mut grain);
+    if sketch_stopped() {
+        return;
+    }
     // White noise over 0..1 has a spread of 1/√12.
-    grain
-        .par_iter_mut()
-        .for_each(|g| *g = (0.5 + *g * 0.2887).clamp(0.0, 1.0));
+    if !sketch_update(&mut grain, |_, value| {
+        *value = (0.5 + *value * 0.2887).clamp(0.0, 1.0)
+    }) {
+        return;
+    }
     let grain = &grain;
 
     let top = (contrast - *TORN_CONTRAST.start() as f32)
@@ -354,32 +382,31 @@ pub fn torn_edges(
         background.b as f32,
     ];
     let mask = &mask;
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let g = grain[i];
-                // The grain pulls only where there is an edge to tear: open
-                // paper and the solid middle of a shape have none, so a soft
-                // low-Contrast cut leaves neither a grey cast on the paper
-                // nor one in the ink.
-                let m = mask[i];
-                let edge = (4.0 * m * (1.0 - m)).max(0.0).sqrt();
-                let torn = m + (g - 0.5) * TORN_RAG * edge - g * hole;
-                let inked = ((torn - 0.5) * gain + 0.5).clamp(0.0, 1.0);
-                for c in 0..3 {
-                    px[c] = (paper[c] + (ink[c] - paper[c]) * inked)
-                        .round()
-                        .clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: tearing the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
             }
-        });
+            let i = y * w + x;
+            let g = grain[i];
+            // The grain pulls only where there is an edge to tear: open
+            // paper and the solid middle of a shape have none, so a soft
+            // low-Contrast cut leaves neither a grey cast on the paper
+            // nor one in the ink.
+            let m = mask[i];
+            let edge = (4.0 * m * (1.0 - m)).max(0.0).sqrt();
+            let torn = m + (g - 0.5) * TORN_RAG * edge - g * hole;
+            let inked = ((torn - 0.5) * gain + 0.5).clamp(0.0, 1.0);
+            for c in 0..3 {
+                px[c] = (paper[c] + (ink[c] - paper[c]) * inked)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+            }
+            // Alpha stands: tearing the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Water Paper, which its three sliders run over.
@@ -460,18 +487,23 @@ pub fn water_paper(pixmap: &mut Pixmap, fiber: u32, brightness: u32, contrast: u
     let run = fiber * WATER_RUN_PER_STEP;
     let reach = (run / 2.0).round().max(1.0) as i32;
 
-    let down = crate::photorust::artistic::streaked_noise(w, h, run, 31, (0.0, 1.0));
-    let across = crate::photorust::artistic::streaked_noise(w, h, run, 32, (1.0, 0.0));
-    let wet_down: Vec<f32> = down.par_iter().map(|v| (WATER_SOAK * v).exp()).collect();
-    let wet_across: Vec<f32> = across.par_iter().map(|v| (WATER_SOAK * v).exp()).collect();
+    let Some(down) = crate::photorust::artistic::streaked_noise(w, h, run, 31, (0.0, 1.0)) else {
+        return;
+    };
+    let Some(across) = crate::photorust::artistic::streaked_noise(w, h, run, 32, (1.0, 0.0)) else {
+        return;
+    };
+    let Some(wet_down) = sketch_field(down.len(), |i| (WATER_SOAK * down[i]).exp()) else {
+        return;
+    };
+    let Some(wet_across) = sketch_field(across.len(), |i| (WATER_SOAK * across[i]).exp()) else {
+        return;
+    };
 
     // Each pixel's colour, in floats, so the sums below read it cheaply.
-    let stride = pixmap.stride();
-    let source: Vec<[f32; 3]> = pixmap
-        .as_bytes()
-        .chunks_exact(4)
-        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
-        .collect();
+    let Some(source) = sketch_pixels(pixmap, |p| [p[0] as f32, p[1] as f32, p[2] as f32]) else {
+        return;
+    };
     let (source, down, across) = (&source, &down, &across);
     let (wet_down, wet_across) = (&wet_down, &wet_across);
 
@@ -492,48 +524,48 @@ pub fn water_paper(pixmap: &mut Pixmap, fiber: u32, brightness: u32, contrast: u
             v
         }
     };
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                // The colour carried along both fibres through this pixel.
-                let mut total = [0.0f32; 3];
-                let mut weight = 0.0f32;
-                for k in -reach..=reach {
-                    let sy = y as i32 + k;
-                    if sy >= 0 && sy < h as i32 {
-                        let j = sy as usize * w + x;
-                        let wt = wet_down[j];
-                        for c in 0..3 {
-                            total[c] += wt * source[j][c];
-                        }
-                        weight += wt;
-                    }
-                    let sx = x as i32 + k;
-                    if sx >= 0 && sx < w as i32 {
-                        let j = y * w + sx as usize;
-                        let wt = wet_across[j];
-                        for c in 0..3 {
-                            total[c] += wt * source[j][c];
-                        }
-                        weight += wt;
-                    }
-                }
-                let i = y * w + x;
-                let bled = total.map(|t| t / weight);
-
-                // Pigment settles into the fibres, and there is only as much
-                // of it to settle as the pixel is dark.
-                let tone = (0.299 * bled[0] + 0.587 * bled[1] + 0.114 * bled[2]) / 255.0;
-                let weave = down[i].max(across[i]) * WATER_WEAVE * (1.0 - tone);
-                for c in 0..3 {
-                    let v = tone_curve((bled[c] - weave) / 255.0);
-                    px[c] = (v * 255.0).round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: wetting the paper does not change the layer's
-                // shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
             }
-        });
+            // The colour carried along both fibres through this pixel.
+            let mut total = [0.0f32; 3];
+            let mut weight = 0.0f32;
+            for k in -reach..=reach {
+                let sy = y as i32 + k;
+                if sy >= 0 && sy < h as i32 {
+                    let j = sy as usize * w + x;
+                    let wt = wet_down[j];
+                    for c in 0..3 {
+                        total[c] += wt * source[j][c];
+                    }
+                    weight += wt;
+                }
+                let sx = x as i32 + k;
+                if sx >= 0 && sx < w as i32 {
+                    let j = y * w + sx as usize;
+                    let wt = wet_across[j];
+                    for c in 0..3 {
+                        total[c] += wt * source[j][c];
+                    }
+                    weight += wt;
+                }
+            }
+            let i = y * w + x;
+            let bled = total.map(|t| t / weight);
+
+            // Pigment settles into the fibres, and there is only as much
+            // of it to settle as the pixel is dark.
+            let tone = (0.299 * bled[0] + 0.587 * bled[1] + 0.114 * bled[2]) / 255.0;
+            let weave = down[i].max(across[i]) * WATER_WEAVE * (1.0 - tone);
+            for c in 0..3 {
+                let v = tone_curve((bled[c] - weave) / 255.0);
+                px[c] = (v * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+            // Alpha stands: wetting the paper does not change the layer's
+            // shape.
+        }
+    });
 }

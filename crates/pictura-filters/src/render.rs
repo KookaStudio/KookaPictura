@@ -109,12 +109,24 @@ impl ValueNoise {
 }
 
 /// The normalized Clouds field (starker contrast already applied), row-major.
-fn cloud_field(w: usize, h: usize, starker: bool, seed: u64) -> Vec<f64> {
+fn cloud_field(w: usize, h: usize, starker: bool, seed: u64) -> Result<Vec<f64>, FilterError> {
     let noise = ValueNoise::new(seed);
+    let job = crate::cancel::current();
+    if let Some(job) = &job {
+        job.begin_stage(h as u64);
+    }
     let mut field = Vec::with_capacity(w * h);
     for y in 0..h {
+        if (y > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", y as u64))
+            || crate::cancel::checkpoint(job.as_ref(), "cloud-field", y as u64)
+        {
+            return Err(FilterError::Cancelled);
+        }
         let v = (y as f64 + 0.5) / h as f64;
         for x in 0..w {
+            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
+            }
             let u = (x as f64 + 0.5) / w as f64;
             let mut f = noise.fbm(CLOUD_CELLS * u, CLOUD_CELLS * v);
             if starker {
@@ -122,8 +134,11 @@ fn cloud_field(w: usize, h: usize, starker: bool, seed: u64) -> Vec<f64> {
             }
             field.push(f);
         }
+        if let Some(job) = &job {
+            job.advance(1);
+        }
     }
-    field
+    Ok(field)
 }
 
 fn lerp_channel(a: u8, b: u8, f: f64) -> u8 {
@@ -143,8 +158,14 @@ pub fn clouds(
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = (buf.channels as usize).min(3);
-    let field = cloud_field(w, h, starker, seed);
+    let job = crate::cancel::current();
+    let field = cloud_field(w, h, starker, seed)?;
     for (p, &f) in field.iter().enumerate() {
+        if p.is_multiple_of(128)
+            && crate::cancel::checkpoint(job.as_ref(), "cloud-output", (p / 128) as u64)
+        {
+            return Err(FilterError::Cancelled);
+        }
         for c in 0..planes {
             buf.data[c * n + p] = lerp_channel(color_a[c], color_b[c], f);
         }
@@ -165,8 +186,14 @@ pub fn difference_clouds(
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = (buf.channels as usize).min(3);
-    let field = cloud_field(w, h, starker, seed);
+    let job = crate::cancel::current();
+    let field = cloud_field(w, h, starker, seed)?;
     for (p, &f) in field.iter().enumerate() {
+        if p.is_multiple_of(128)
+            && crate::cancel::checkpoint(job.as_ref(), "cloud-output", (p / 128) as u64)
+        {
+            return Err(FilterError::Cancelled);
+        }
         for c in 0..planes {
             let cloud = lerp_channel(color_a[c], color_b[c], f) as i32;
             let existing = buf.data[c * n + p] as i32;

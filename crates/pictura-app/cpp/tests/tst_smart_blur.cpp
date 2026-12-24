@@ -13,6 +13,7 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
+#include "image_view.h"
 #include "frame.h"
 #include "api/filters_bridge.h"
 
@@ -122,6 +123,8 @@ void SmartBlurTest::edgeOnlyPreviewsAndCommits()
     QVERIFY(view != nullptr);
     const QPoint flat(6, 20);
     const QPoint edge(24, 20);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -134,9 +137,15 @@ void SmartBlurTest::edgeOnlyPreviewsAndCommits()
             return;
         }
         combos.at(1)->setCurrentIndex(1);
-        QTRY_VERIFY_WITH_TIMEOUT(view->image().pixelColor(flat) == QColor(0, 0, 0), 5000);
-        previewed = true;
-        dialog->accept();
+        previewed = QTest::qWaitFor([&] {
+            const auto& picture = canvas->filterPreviewImageForTest();
+            return picture.rect().contains(flat) && picture.pixelColor(flat) == QColor(0, 0, 0);
+        }, 5000);
+        if (previewed) {
+            dialog->accept();
+        } else {
+            dialog->reject();
+        }
     });
     const int states = view->history_count();
     QVERIFY(window_->registry()->dispatch(pictura::commandIdForPath(kSmartBlurPath)));

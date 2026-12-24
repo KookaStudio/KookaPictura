@@ -65,7 +65,10 @@ pub fn smart(
     } else {
         3
     };
-    let src = buf.data[..planes * n].to_vec();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let src = crate::cancel::clone_bytes(&buf.data[..planes * n], job.as_ref())
+        .ok_or(FilterError::Cancelled)?;
     let (rgb, alpha) = buf.data[..planes * n].split_at_mut(3 * n);
     let (r, rest) = rgb.split_at_mut(n);
     let (g, b) = rest.split_at_mut(n);
@@ -87,8 +90,17 @@ pub fn smart(
         .zip(alpha_rows)
         .enumerate()
         .for_each(|(y, (((ro, go), bo), mut ao))| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "smart-blur-row", done)
+            {
+                return;
+            }
             let y = y as isize;
             for x in 0..w {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let xi = x as isize;
                 let p = at(xi, y);
                 let edge = mode != SmartBlurMode::Normal
@@ -101,7 +113,10 @@ pub fn smart(
                     _ => {
                         let mut acc = [0f32; 4];
                         let mut total = 0f32;
-                        for tap in &taps {
+                        for (i, tap) in taps.iter().enumerate() {
+                            if i.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                                return;
+                            }
                             let q = at(xi + tap.dx, y + tap.dy);
                             if !far(p, q) {
                                 for c in 0..4 {
@@ -121,7 +136,11 @@ pub fn smart(
                     ao[x] = out[3];
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 

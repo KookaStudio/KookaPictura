@@ -345,9 +345,10 @@ void LensCorrectionTest::exifPrefillsSearchAndStatus()
         auto* geometric = child<QCheckBox>(dialog.get(), "lcGeometric");
         QVERIFY(geometric->isEnabled());
         auto* vignette = child<QCheckBox>(dialog.get(), "lcVignette");
+        QTRY_VERIFY(!dialog->canvas()->previewImage().isNull());
         const QImage before = dialog->canvas()->previewImage();
         vignette->setChecked(true);
-        QVERIFY(dialog->canvas()->previewImage() != before);
+        QTRY_VERIFY(dialog->canvas()->previewImage() != before);
         // No criteria match nothing.
         child<QComboBox>(dialog.get(), "lcMake")->setCurrentIndex(-1);
         QCOMPARE(dialog->autoPanel()->profileId(), 0);
@@ -513,18 +514,26 @@ void LensCorrectionTest::previewToggleShowsSource()
     auto dialog = showDialog();
     QVERIFY(dialog);
     LensCorrectionCanvas* canvas = dialog->canvas();
+    auto frame = canvas->previewFrameIdForTest();
     box(dialog.get(), "lcScale")->setValue(50);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     const QPointF corner(2, 2);
     QCOMPARE(viewPixel(canvas, corner).alpha(), 0);
     auto* preview = child<QCheckBox>(dialog.get(), "lcPreview");
+    frame = canvas->previewFrameIdForTest();
     preview->setChecked(false);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     const QColor source = viewPixel(canvas, corner);
     QCOMPARE(source.alpha(), 255);
     QCOMPARE(source.rgb(), window_->activeView()->image().pixelColor(2, 2).rgb());
+    frame = canvas->previewFrameIdForTest();
     preview->setChecked(true);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     QCOMPARE(viewPixel(canvas, corner).alpha(), 0);
     // Black Color fills the blank.
+    frame = canvas->previewFrameIdForTest();
     child<QComboBox>(dialog.get(), "lcEdge")->setCurrentIndex(2);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     QCOMPARE(viewPixel(canvas, corner), QColor(Qt::black));
     dialog->reject();
 }
@@ -536,13 +545,18 @@ void LensCorrectionTest::vignetteLightensThePreview()
     LensCorrectionCanvas* canvas = dialog->canvas();
     // Near the right edge, a mid-tone: +100 at Midpoint 0 lifts it hard.
     const QPointF edge(290, 100);
+    QTRY_VERIFY(!canvas->previewImage().isNull());
+    auto frame = canvas->previewFrameIdForTest();
     const QColor before = viewPixel(canvas, edge);
     box(dialog.get(), "lcVignetteAmount")->setValue(100);
     box(dialog.get(), "lcVignetteMidpoint")->setValue(0);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     const QColor lighter = viewPixel(canvas, edge);
     QVERIFY2(lighter.green() > before.green() + 60,
              qPrintable(QStringLiteral("%1 -> %2").arg(before.name(), lighter.name())));
+    frame = canvas->previewFrameIdForTest();
     box(dialog.get(), "lcVignetteAmount")->setValue(-100);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > frame);
     QVERIFY(viewPixel(canvas, edge).green() < before.green() / 2);
     dialog->reject();
 }

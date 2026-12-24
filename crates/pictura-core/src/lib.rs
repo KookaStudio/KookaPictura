@@ -65,7 +65,7 @@ pub use annotations::{
     DEFAULT_COUNT_COLOR, MAX_COLOR_SAMPLERS,
 };
 pub use crs::CrsSettings;
-pub use digest::content_digest;
+pub use digest::{content_digest, content_digest_cancellable};
 pub use document_composite::CompositeState;
 pub use document_source::{CmykEncodings, DocumentStateError, SourceState};
 pub use edition::{Edition, Feature};
@@ -90,7 +90,7 @@ pub use raw_tools::{
     RawTools,
 };
 pub use samples::{Sample, SampleRow, Samples};
-pub use stack_mode::{reduce_stack, StackMode};
+pub use stack_mode::{reduce_stack, reduce_stack_cancellable, StackMode};
 pub use text_render::{
     layout_lines, FontPolicy, GlyphMask, LayoutLine, LayoutParams, PlacedGlyph, RasterRequest,
     Rasterizer, ShapedGlyph, TextAlign, TextLayout, TextProvenance,
@@ -974,6 +974,12 @@ impl SmartObject {
     pub fn payload_mut(&mut self) -> &mut Option<Plane<u8>> {
         self.payload_digest = 0;
         &mut self.payload
+    }
+
+    /// Share the embedded payload and its cached identity from another instance.
+    pub fn share_payload_from(&mut self, source: &Self) {
+        self.payload = source.payload.clone();
+        self.payload_digest = source.payload_digest;
     }
 
     /// Replace the embedded payload and stamp its cache identity.

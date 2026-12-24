@@ -16,8 +16,6 @@ use pictura_core::{
 use pictura_filters::{Filter, FilterError};
 use rayon::prelude::*;
 
-use crate::channel;
-
 #[cfg(feature = "gpu")]
 fn apply_kernel_filter(
     filter: &Filter,
@@ -172,6 +170,30 @@ fn apply_op_region(
     cmyk: Option<&crate::channel_mixer_cmyk::CmykMix>,
     color_balance: ColorBalanceMode,
 ) -> Result<(), FilterError> {
+    if let (Op::Filter(..), Some(job)) = (op, pictura_core::job::current()) {
+        let mut staged = layer.clone();
+        apply_op_region_inner(&mut staged, op, mask, region, cmyk, color_balance)?;
+        let original = job
+            .commit_if_active(|| std::mem::replace(layer, staged))
+            .map_err(|_| FilterError::Cancelled)?;
+        drop(original);
+        return Ok(());
+    }
+    apply_op_region_inner(layer, op, mask, region, cmyk, color_balance)
+}
+
+fn apply_op_region_inner(
+    layer: &mut Layer,
+    op: Op,
+    mask: Option<&Coverage>,
+    region: PsdRect,
+    cmyk: Option<&crate::channel_mixer_cmyk::CmykMix>,
+    color_balance: ColorBalanceMode,
+) -> Result<(), FilterError> {
+    let cancellable = matches!(op, Op::Filter(..));
+    if cancellable {
+        check_cancel()?;
+    }
     let lrect = layer.rect;
     // A lock outranks the empty-rect no-op: a locked layer must refuse the
     // filter, not report a successful no-op (#1208).
@@ -199,7 +221,7 @@ fn apply_op_region(
     let oy = (clip.top - lrect.top) as usize;
 
     // Validate the layer's full color planes (data length == layer w*h).
-    let c0 = channel(layer, 0)
+    let c0 = channel_plane(layer, 0)
         .ok_or_else(|| FilterError::InvalidParams("layer is missing color channel 0".into()))?;
     if c0.len() != full_n {
         return Err(FilterError::InvalidParams(format!(
@@ -209,7 +231,7 @@ fn apply_op_region(
     }
     // A Grayscale layer carries only channel 0; a color layer carries all three.
     // A mix (one of 1/2 present) is malformed and refused, as before.
-    let grayscale = match (channel(layer, 1), channel(layer, 2)) {
+    let grayscale = match (channel_plane(layer, 1), channel_plane(layer, 2)) {
         (Some(c1), Some(c2)) => {
             for (id, data) in [(1, c1), (2, c2)] {
                 if data.len() != full_n {
@@ -236,56 +258,130 @@ fn apply_op_region(
     // the colour, a value kernel leaves it bit-identical. There is no second
     // pass and no call-site allowlist — the plane counts and write-backs below
     // are the whole protocol.
+    if cancellable {
+        check_render_checkpoint("extract", 0)?;
+    }
+    let job = if cancellable {
+        pictura_core::job::current()
+    } else {
+        None
+    };
     let alpha_locked = layer_transparency_locked(layer);
-    let alpha_original: Option<Vec<u8>> = channel(layer, -1).map(|data| {
-        let mut crop = vec![0u8; n];
-        crop.par_chunks_mut(cw).enumerate().for_each(|(row, out)| {
-            let from = (oy + row) * lw + ox;
-            out.copy_from_slice(&data[from..from + cw]);
-        });
-        crop
-    });
+    let alpha_original: Option<Vec<u8>> = channel_plane(layer, -1)
+        .map(|data| -> Result<Vec<u8>, FilterError> {
+            let mut crop = filter_zeros(n, job.as_ref(), "alpha-allocate")?;
+            crop.par_chunks_mut(cw)
+                .enumerate()
+                .try_for_each(|(row, out)| {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
+                    let from = (oy + row) * lw + ox;
+                    for (offset, dst) in out.chunks_mut(4096).enumerate() {
+                        if job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return Err(FilterError::Cancelled);
+                        }
+                        data.read_into(from + offset * 4096, dst);
+                    }
+                    Ok(())
+                })?;
+            Ok(crop)
+        })
+        .transpose()?;
     let fold_alpha = matches!(op, Op::Filter(..)) && !alpha_locked && alpha_original.is_some();
-    let sources: [&[u8]; 3] = if grayscale {
+    let sources: [&pictura_core::Plane<u8>; 3] = if grayscale {
         [c0, c0, c0]
     } else {
-        [c0, channel(layer, 1).unwrap(), channel(layer, 2).unwrap()]
+        [
+            c0,
+            channel_plane(layer, 1).unwrap(),
+            channel_plane(layer, 2).unwrap(),
+        ]
     };
-    let mut buf = PixelBuffer::new(sw as u32, sh as u32, if fold_alpha { 4 } else { 3 });
+    let channels = if fold_alpha { 4 } else { 3 };
+    let mut buf = PixelBuffer {
+        width: sw as u32,
+        height: sh as u32,
+        channels,
+        data: filter_zeros(
+            sw * sh * usize::from(channels),
+            job.as_ref(),
+            "buffer-allocate",
+        )?
+        .into(),
+    };
     buf.data
         .as_mut_slice()
         .par_chunks_mut(sw)
         .enumerate()
-        .for_each(|(i, row)| {
+        .try_for_each(|(i, row)| {
+            if render_checkpoint(job.as_ref(), "extract-tile", i as u64) {
+                return Err(FilterError::Cancelled);
+            }
             let r = i % sh;
             let from = (sy + r) * lw + sx;
             if i / sh < 3 {
-                row.copy_from_slice(&sources[i / sh][from..from + sw]);
+                for (offset, dst) in row.chunks_mut(4096).enumerate() {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
+                    sources[i / sh].read_into(from + offset * 4096, dst);
+                }
             } else {
-                row.copy_from_slice(
-                    &alpha_original.as_ref().expect("folded")[r * cw..(r + 1) * cw],
-                );
+                let src = &alpha_original.as_ref().expect("folded")[r * cw..(r + 1) * cw];
+                for (dst, src) in row.chunks_mut(4096).zip(src.chunks(4096)) {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
+                    dst.copy_from_slice(src);
+                }
             }
-        });
+            Ok(())
+        })?;
 
+    if cancellable {
+        check_cancel()?;
+    }
     // A transparency lock preserves the alpha plane exactly and leaves fully
     // transparent pixels untouched; only opaque pixels take the filter colour.
     // Without a mask or a transparency lock every pixel takes the filtered
     // value whole, so the pre-filter copy is kept only for the blend.
-    let crop_to_clip = |buffer: PixelBuffer| {
+    let crop_to_clip = |buffer: PixelBuffer| -> Result<PixelBuffer, FilterError> {
         if source == clip {
-            return buffer;
+            return Ok(buffer);
         }
         let left = (clip.left - source.left) as usize;
         let top = (clip.top - source.top) as usize;
-        let mut cropped = PixelBuffer::new(cw as u32, ch as u32, buffer.channels);
+        let mut cropped = PixelBuffer {
+            width: cw as u32,
+            height: ch as u32,
+            channels: buffer.channels,
+            data: filter_zeros(
+                cw * ch * usize::from(buffer.channels),
+                job.as_ref(),
+                "crop-allocate",
+            )?
+            .into(),
+        };
         for (i, row) in cropped.data.as_mut_slice().chunks_exact_mut(cw).enumerate() {
             let from = (i / ch) * sw * sh + (top + i % ch) * sw + left;
-            row.copy_from_slice(&buffer.data[from..from + cw]);
+            for (dst, src) in row
+                .chunks_mut(4096)
+                .zip(buffer.data[from..from + cw].chunks(4096))
+            {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return Err(FilterError::Cancelled);
+                }
+                dst.copy_from_slice(src);
+            }
         }
-        cropped
+        Ok(cropped)
     };
-    let orig = (mask.is_some() || alpha_locked).then(|| crop_to_clip(buf.clone()));
+    let orig = if mask.is_some() || alpha_locked {
+        Some(crop_to_clip(buf.clone())?)
+    } else {
+        None
+    };
     // Auto's histograms count only selected pixels. The coverage plane is in
     // clip coordinates; any nonzero coverage selects the pixel.
     let coverage_plane = if !local && matches!(op, Op::Adjustment(..)) {
@@ -317,7 +413,16 @@ fn apply_op_region(
                 // Legacy pivots on the whole target's mean, not this section's,
                 // so a preview of part of the layer matches the commit.
                 let pivot = if params.use_legacy {
-                    legacy_pivot(sources, lrect, mask, channel(layer, -1))
+                    legacy_pivot(
+                        [
+                            sources[0].as_slice(),
+                            sources[1].as_slice(),
+                            sources[2].as_slice(),
+                        ],
+                        lrect,
+                        mask,
+                        channel_plane(layer, -1).map(|alpha| alpha.as_slice()),
+                    )
                 } else {
                     128
                 };
@@ -339,7 +444,10 @@ fn apply_op_region(
         }
     }
 
-    let buf = crop_to_clip(buf);
+    if cancellable {
+        check_cancel()?;
+    }
+    let buf = crop_to_clip(buf)?;
     let at = Placement {
         lw,
         ox,
@@ -361,8 +469,16 @@ fn apply_op_region(
                 None
             },
         });
-        let out = channel_mut(layer, c).expect("channel presence validated above");
-        write_back(out, &buf.data[plane..plane + n], blend, at);
+        if let Some(job) = job.as_ref() {
+            let out = channel_plane_mut(layer, c).expect("channel presence validated above");
+            write_back_tiled(out, &buf.data[plane..plane + n], blend, at, job)?;
+        } else {
+            let out = channel_mut(layer, c).expect("channel presence validated above");
+            write_back(out, &buf.data[plane..plane + n], blend, at, None);
+        }
+        if cancellable {
+            check_cancel()?;
+        }
     }
 
     // Write the transparency the kernel left in the fourth plane (unlocked
@@ -374,8 +490,19 @@ fn apply_op_region(
             mask,
             keep_clear: None,
         });
-        let out = channel_mut(layer, -1).expect("alpha presence checked above");
-        write_back(out, &buf.data[3 * n..4 * n], blend, at);
+        if let Some(job) = job.as_ref() {
+            let out = channel_plane_mut(layer, -1).expect("alpha presence checked above");
+            write_back_tiled(out, &buf.data[3 * n..4 * n], blend, at, job)?;
+        } else {
+            let out = channel_mut(layer, -1).expect("alpha presence checked above");
+            write_back(out, &buf.data[3 * n..4 * n], blend, at, None);
+        }
+        if cancellable {
+            check_cancel()?;
+        }
+    }
+    if cancellable {
+        check_cancel()?;
     }
     Ok(())
 }
@@ -405,7 +532,13 @@ struct Blend<'a> {
 /// Write the clip-sized `filtered` plane into the layer-wide `out`, row-parallel.
 /// Without a `blend` every pixel takes the filtered value, which is what the
 /// blend yields at full coverage.
-fn write_back(out: &mut [u8], filtered: &[u8], blend: Option<Blend>, at: Placement) {
+fn write_back(
+    out: &mut [u8],
+    filtered: &[u8],
+    blend: Option<Blend>,
+    at: Placement,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) {
     let Placement {
         lw,
         ox,
@@ -415,19 +548,38 @@ fn write_back(out: &mut [u8], filtered: &[u8], blend: Option<Blend>, at: Placeme
         top,
     } = at;
     let rows = filtered.len() / cw;
+    let completed = std::sync::atomic::AtomicU64::new(0);
     out[oy * lw..(oy + rows) * lw]
         .par_chunks_mut(lw)
         .enumerate()
         .for_each(|(ly, row)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && render_checkpoint(job, "writeback-after-row", done))
+                || (blend.is_some() && render_checkpoint(job, "mask-blend", done))
+                || job.is_some_and(|job| job.cancelled())
+            {
+                return;
+            }
             let dst = &mut row[ox..ox + cw];
             let src = &filtered[ly * cw..(ly + 1) * cw];
             let Some(blend) = blend else {
-                dst.copy_from_slice(src);
+                for (dst, src) in dst.chunks_mut(1024).zip(src.chunks(1024)) {
+                    if job.is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
+                    dst.copy_from_slice(src);
+                }
+                if job.is_some() {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
                 return;
             };
             let mut covs = vec![0u8; cw];
             coverage_row(blend.mask, left, top + ly as i32, &mut covs);
             for lx in 0..cw {
+                if lx.is_multiple_of(1024) && job.is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let i = ly * cw + lx;
                 if blend.keep_clear.is_some_and(|a| a[i] == 0) {
                     continue;
@@ -440,7 +592,95 @@ fn write_back(out: &mut [u8], filtered: &[u8], blend: Option<Blend>, at: Placeme
                 let f = src[lx] as f64;
                 dst[lx] = (o + (f - o) * cov as f64 / 255.0).round().clamp(0.0, 255.0) as u8;
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
         });
+}
+
+fn channel_plane(layer: &Layer, id: i16) -> Option<&pictura_core::Plane<u8>> {
+    layer
+        .channels()
+        .iter()
+        .find(|c| c.id == id)
+        .map(|c| &c.data)
+}
+
+fn channel_plane_mut(layer: &mut Layer, id: i16) -> Option<&mut pictura_core::Plane<u8>> {
+    layer
+        .channels_mut()
+        .iter_mut()
+        .find(|c| c.id == id)
+        .map(|c| &mut c.data)
+}
+
+fn write_back_tiled(
+    out: &mut pictura_core::Plane<u8>,
+    filtered: &[u8],
+    blend: Option<Blend>,
+    at: Placement,
+    job: &std::sync::Arc<pictura_core::job::JobProgress>,
+) -> Result<(), FilterError> {
+    let height = out.len() / at.lw;
+    out.tile_cancellable_with_progress(
+        at.lw,
+        height,
+        || job.cancelled(),
+        |copied| render_checkpoint(Some(job), "writeback-tile", copied as u64),
+    )
+    .ok_or(FilterError::Cancelled)?;
+    let mut row = vec![0u8; 1024];
+    let mut coverage = vec![0u8; 1024];
+    let rows = filtered.len() / at.cw;
+    for y in 0..rows {
+        if y > 0
+            && (render_checkpoint(Some(job), "writeback-after-row", y as u64)
+                || (blend.is_some() && render_checkpoint(Some(job), "mask-blend", y as u64)))
+            || job.cancelled()
+        {
+            return Err(FilterError::Cancelled);
+        }
+        for x in (0..at.cw).step_by(row.len()) {
+            if job.cancelled() {
+                return Err(FilterError::Cancelled);
+            }
+            let count = (at.cw - x).min(row.len());
+            let start = y * at.cw + x;
+            let target = &mut row[..count];
+            if let Some(blend) = blend {
+                out.read_into((at.oy + y) * at.lw + at.ox + x, target);
+                coverage_row(
+                    blend.mask,
+                    at.left + x as i32,
+                    at.top + y as i32,
+                    &mut coverage[..count],
+                );
+                for i in 0..count {
+                    let index = start + i;
+                    if blend.keep_clear.is_some_and(|alpha| alpha[index] == 0) {
+                        continue;
+                    }
+                    let cov = coverage[i];
+                    if cov != 0 {
+                        let original = blend.source[index] as f64;
+                        target[i] = (original
+                            + (filtered[index] as f64 - original) * cov as f64 / 255.0)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                    }
+                }
+            } else {
+                target.copy_from_slice(&filtered[start..start + count]);
+            }
+            out.write_rect_from(
+                at.ox + x..at.ox + x + count,
+                at.oy + y..at.oy + y + 1,
+                at.lw,
+                target,
+            );
+        }
+    }
+    Ok(())
 }
 
 fn channel_mut(layer: &mut Layer, id: i16) -> Option<&mut [u8]> {
@@ -495,6 +735,58 @@ pub(crate) fn coverage_row(mask: Option<&Coverage>, left: i32, y: i32, out: &mut
         None => out.fill(255),
     }
 }
+
+fn filter_zeros(
+    len: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+) -> Result<Vec<u8>, FilterError> {
+    if job.is_none() {
+        return Ok(vec![0; len]);
+    }
+    let mut out = Vec::with_capacity(len);
+    while out.len() < len {
+        if (!out.is_empty() && render_checkpoint(job, stage, out.len() as u64))
+            || job.is_some_and(|job| job.cancelled())
+        {
+            return Err(FilterError::Cancelled);
+        }
+        out.resize(out.len().saturating_add(4096).min(len), 0);
+    }
+    Ok(out)
+}
+
+fn check_cancel() -> Result<(), FilterError> {
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return Err(FilterError::Cancelled);
+    }
+    Ok(())
+}
+
+fn check_render_checkpoint(stage: &'static str, completed: u64) -> Result<(), FilterError> {
+    let job = pictura_core::job::current();
+    if render_checkpoint(job.as_ref(), stage, completed) {
+        return Err(FilterError::Cancelled);
+    }
+    Ok(())
+}
+
+fn render_checkpoint(
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+    completed: u64,
+) -> bool {
+    #[cfg(test)]
+    if let Some(job) = job {
+        return cancel_test_support::checkpoint(job, stage, completed);
+    }
+    #[cfg(not(test))]
+    let _ = (stage, completed);
+    job.is_some_and(|job| job.cancelled())
+}
+
+#[cfg(test)]
+pub(crate) mod cancel_test_support;
 
 #[cfg(test)]
 use pictura_core::LayerMask;

@@ -42,6 +42,8 @@ pub fn ocean_ripple(
     // at (size, magnitude) = (9, 9), (2, 12), (14, 2) and (15, 20). Small
     // sizes give CS6's frosted-glass blobs and large magnitudes its scattered
     // fragments; CS6's softer blob interiors at the extremes are not matched.
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (buf.width as usize, buf.height as usize);
     let n = w * h;
     let cell = 3.0 + 0.5 * size as f64;
@@ -51,9 +53,13 @@ pub fn ocean_ripple(
         (h as f64 / cell) as usize + 2,
     );
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
-    let lattice: Vec<f64> = (0..gw * gh)
-        .map(|_| 2.0 * unit_f64(&mut rng) - 1.0)
-        .collect();
+    let mut lattice = Vec::with_capacity(gw * gh);
+    for i in 0..gw * gh {
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
+        lattice.push(2.0 * unit_f64(&mut rng) - 1.0);
+    }
     let at = |i: usize, j: usize| lattice[j.min(gh - 1) * gw + i.min(gw - 1)];
     // The slope of the smoothstep-interpolated surface, in lattice units.
     let slope = |x: usize, y: usize| {
@@ -69,17 +75,31 @@ pub fn ocean_ripple(
         )
     };
     for c in 0..buf.channels as usize {
-        let src = buf.data[c * n..c * n + n].to_vec();
+        let src = crate::cancel::clone_bytes(&buf.data[c * n..c * n + n], job.as_ref())
+            .ok_or(FilterError::Cancelled)?;
         buf.data[c * n..c * n + n]
             .par_chunks_mut(w)
             .enumerate()
             .for_each(|(y, row)| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "ocean-ripple-row", done)
+                {
+                    return;
+                }
                 for (x, out) in row.iter_mut().enumerate() {
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let (gx, gy) = slope(x, y);
                     let (sx, sy) = (x as f64 + reach * gx, y as f64 + reach * gy);
                     *out = to_u8(sample(&src, w, h, sx, sy));
                 }
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }

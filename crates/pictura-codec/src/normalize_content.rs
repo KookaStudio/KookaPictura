@@ -111,6 +111,7 @@ pub(crate) fn normalize_tree_within(
     budget: &mut DecodeBudget,
 ) -> Result<(), PsdError> {
     for layer in layers.iter_mut() {
+        crate::read::cancel::check()?;
         if let Some(children) = layer.children_mut() {
             normalize_tree_within(children, budget)?;
         }

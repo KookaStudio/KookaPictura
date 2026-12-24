@@ -10,6 +10,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeySequence>
 #include <QtGui/QScreen>
@@ -38,6 +39,13 @@
 namespace pictura {
 
 namespace {
+
+void reapAwaWorkers()
+{
+    if (!awa_workspace_reap()) {
+        QTimer::singleShot(16, QCoreApplication::instance(), [] { reapAwaWorkers(); });
+    }
+}
 
 const QString kHelpIdle = QStringLiteral("Place mouse over a control for help");
 const QStringList kConstraintsFilters = {
@@ -576,23 +584,39 @@ void AdaptiveWideAngleDialog::updateZoomLabel()
 
 void AdaptiveWideAngleDialog::finish(bool keep)
 {
+    canvas_->deactivate();
+    detail_->deactivate();
     if (ready_ && !finished_) {
+        if (keep) {
+            canvas_->flushPendingDrag();
+        }
         committed_.clear();
         for (double v : awa_finish(keep)) {
             committed_.append(v);
         }
+        reapAwaWorkers();
         finished_ = true;
     }
 }
 
 void AdaptiveWideAngleDialog::accept()
 {
+    const bool awaitingSource = canvas_->previewImage().isNull();
+    if (canvas_->inputFailed() || (awaitingSource && canvas_->previewFailed())) {
+        canvas_->setFocus();
+        return;
+    }
+    if (canvas_->hasPendingInput() || awaitingSource) {
+        canvas_->deferAccept([this] { accept(); });
+        return;
+    }
     finish(true);
     QDialog::accept();
 }
 
 void AdaptiveWideAngleDialog::reject()
 {
+    canvas_->cancelDeferredAccept();
     finish(false);
     QDialog::reject();
 }

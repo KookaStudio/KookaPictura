@@ -6,6 +6,8 @@ pub enum PsdError {
     NativeVersion(u16),
     #[error("unsupported: {0}")]
     Unsupported(String),
+    #[error("PSD decoding was cancelled")]
+    Cancelled,
     #[error("truncated file")]
     Truncated,
     #[error("invalid data: {0}")]

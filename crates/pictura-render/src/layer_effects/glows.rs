@@ -211,18 +211,33 @@ pub(super) fn build_outer_glow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() {
+        return Vec::new();
+    }
+    if super::matte_empty(&matte) {
         return Vec::new();
     }
     // Exterior mask: the glow is knocked out where the content is opaque.
-    let exterior: Vec<f32> = matte.iter().map(|&m| 1.0 - m).collect();
+    let exterior: Vec<f32> = super::invert_matte(&matte);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let dilated = if dilate_radius > 0 {
         dilate_matte(&matte, pw, ph, dilate_radius)
     } else {
         matte
     };
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&dilated, pw, ph, size);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         glow.color[0] as f32 / 255.0,
         glow.color[1] as f32 / 255.0,
@@ -238,6 +253,7 @@ pub(super) fn build_outer_glow(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, glow.blend_mode, color);
     let rw = rect.width() as usize;
     writer
@@ -245,8 +261,14 @@ pub(super) fn build_outer_glow(
         .par_chunks_mut(rw)
         .enumerate()
         .for_each(|(row, output)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let y = rect.top + row as i32;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let x = rect.left + column as i32;
                 let i = (y - py0) as usize * pw + (x - px0) as usize;
                 let alpha = blurred[i] * exterior[i] * opacity * noise_factor(glow.noise, x, y);
@@ -255,6 +277,9 @@ pub(super) fn build_outer_glow(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }
 
@@ -296,16 +321,28 @@ pub(super) fn build_inner_glow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() {
+        return Vec::new();
+    }
+    if super::matte_empty(&matte) {
         return Vec::new();
     }
     let blurred = if erode_radius > 0 {
         let anchor = erode_matte(&matte, pw, ph, erode_radius);
+        if super::job_cancelled() {
+            return Vec::new();
+        }
         blur_matte(&anchor, pw, ph, size)
     } else {
         blur_matte(&matte, pw, ph, size)
     };
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         glow.color[0] as f32 / 255.0,
         glow.color[1] as f32 / 255.0,
@@ -321,6 +358,7 @@ pub(super) fn build_inner_glow(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, glow.blend_mode, color);
     let rw = rect.width() as usize;
     writer
@@ -328,8 +366,14 @@ pub(super) fn build_inner_glow(
         .par_chunks_mut(rw)
         .enumerate()
         .for_each(|(row, output)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let y = rect.top + row as i32;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let x = rect.left + column as i32;
                 let i = (y - py0) as usize * pw + (x - px0) as usize;
                 let field = match glow.source {
@@ -342,5 +386,8 @@ pub(super) fn build_inner_glow(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }

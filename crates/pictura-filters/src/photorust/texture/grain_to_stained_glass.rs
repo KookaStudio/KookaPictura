@@ -57,63 +57,70 @@ pub fn grain(
 
     // The colour kinds' noise, one field per channel, clumped and scaled
     // back to a spread of one so the clumping does not also fade it.
-    let fields: Vec<Vec<f32>> = match colour_kind {
-        Some(k) => (0..3)
-            .map(|c| {
-                let mut field: Vec<f32> = (0..width * height)
-                    .into_par_iter()
-                    .map(|i| {
-                        let (x, y) = (i % width, i / width);
-                        GRAIN_SHARED * grain_noise(x, y, 10)
-                            + (1.0 - GRAIN_SHARED) * grain_noise(x, y, 11 + c)
-                    })
-                    .collect();
-                if k.clump > 0.0 {
-                    crate::photorust::artistic::blur_field(&mut field, width, height, k.clump);
-                }
-                crate::photorust::brush_strokes::unit_spread(&mut field);
-                field
-            })
-            .collect(),
-        None => Vec::new(),
-    };
-    let streaks: Vec<f32> = match kind {
-        GrainType::Horizontal | GrainType::Vertical => (0..width * height)
-            .into_par_iter()
-            .map(|i| {
-                let (x, y) = (i % width, i / width);
-                // Along the band, and which band.
-                let (along, band) = if kind == GrainType::Horizontal {
-                    (x, y)
-                } else {
-                    (y, x)
-                };
-                let row = value_noise(0.0, band as f32, GRAIN_BAND, 61) * 2.0 - 1.0;
-                let fade = value_noise(along as f32, band as f32 * 37.0, GRAIN_BAND_FADE, 62);
-                let fade = GRAIN_BAND_FLOOR + (1.0 - GRAIN_BAND_FLOOR) * fade;
-                row * fade + grain_noise(x, y, 63) * GRAIN_BAND_GRIT
-            })
-            .collect(),
-        _ => Vec::new(),
+    let mut fields = Vec::new();
+    if let Some(k) = colour_kind {
+        for c in 0..3 {
+            let Some(mut field) =
+                crate::cancel::collect_indexed(width * height, "grain-colour", |i| {
+                    let (x, y) = (i % width, i / width);
+                    GRAIN_SHARED * grain_noise(x, y, 10)
+                        + (1.0 - GRAIN_SHARED) * grain_noise(x, y, 11 + c)
+                })
+            else {
+                return;
+            };
+            if k.clump > 0.0 {
+                crate::photorust::artistic::blur_field(&mut field, width, height, k.clump);
+            }
+            crate::photorust::brush_strokes::unit_spread(&mut field);
+            if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+                return;
+            }
+            fields.push(field);
+        }
+    }
+    let streaks = if matches!(kind, GrainType::Horizontal | GrainType::Vertical) {
+        let Some(streaks) = crate::cancel::collect_indexed(width * height, "grain-streaks", |i| {
+            let (x, y) = (i % width, i / width);
+            // Along the band, and which band.
+            let (along, band) = if kind == GrainType::Horizontal {
+                (x, y)
+            } else {
+                (y, x)
+            };
+            let row = value_noise(0.0, band as f32, GRAIN_BAND, 61) * 2.0 - 1.0;
+            let fade = value_noise(along as f32, band as f32 * 37.0, GRAIN_BAND_FADE, 62);
+            let fade = GRAIN_BAND_FLOOR + (1.0 - GRAIN_BAND_FLOOR) * fade;
+            row * fade + grain_noise(x, y, 63) * GRAIN_BAND_GRIT
+        }) else {
+            return;
+        };
+        streaks
+    } else {
+        Vec::new()
     };
     // Speckle's neighbourhood, so what is darker than its surroundings can
     // be inked.
     let around: Vec<f32> = if kind == GrainType::Speckle {
         let bytes = pixmap.as_bytes();
         let stride = pixmap.stride();
-        let mut field: Vec<f32> = (0..width * height)
-            .into_par_iter()
-            .map(|i| {
+        let Some(mut field) =
+            crate::cancel::collect_indexed(width * height, "grain-neighbourhood", |i| {
                 let p = &bytes[(i / width) * stride + (i % width) * 4..];
                 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
             })
-            .collect();
+        else {
+            return;
+        };
         crate::photorust::artistic::blur_field(
             &mut field,
             width,
             height,
             GRAIN_SPECKLE_NEIGHBOURHOOD,
         );
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+            return;
+        }
         field
     } else {
         Vec::new()
@@ -132,12 +139,21 @@ pub fn grain(
     let (fields, streaks) = (&fields, &streaks);
 
     let stride = pixmap.stride();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-work") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * width + x;
                 let lum = 0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32;
                 let out: [f32; 3] = match kind {
@@ -313,58 +329,69 @@ pub fn mosaic_tiles(pixmap: &mut Pixmap, size: u32, grout: u32, lighten: u32) {
 
     let bytes = pixmap.as_bytes();
     let stride = pixmap.stride();
-    let lum: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| {
-            let p = &bytes[(i / width) * stride + (i % width) * 4..];
-            (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
-        })
-        .collect();
+    let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
+        let p = &bytes[(i / width) * stride + (i % width) * 4..];
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
+        return;
+    };
 
     // How far each pixel is inside its tile: negative in the grout.
-    let inside: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| {
-            let (x, y) = ((i % width) as f32, (i / width) as f32);
-            let u = x + (value_noise(x, y, grain, 101) - 0.5) * 2.0 * jag;
-            let v = y + (value_noise(x, y, grain, 102) - 0.5) * 2.0 * jag;
-            // The nearest line of the grid each way, and whether the stretch
-            // of it here got any grout.
-            let (col, row) = ((u / size).round(), (v / size).round());
-            let (cell_x, cell_y) = ((u / size).floor() as i32, (v / size).floor() as i32);
-            let mut across = (u - col * size).abs();
-            if lattice(col as i32, cell_y, 103) < TILE_MISSING {
-                across = f32::MAX;
-            }
-            let mut down = (v - row * size).abs();
-            if lattice(cell_x, row as i32, 104) < TILE_MISSING {
-                down = f32::MAX;
-            }
-            across.min(down) - half_grout
-        })
-        .collect();
+    let Some(inside) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
+        let (x, y) = ((i % width) as f32, (i / width) as f32);
+        let u = x + (value_noise(x, y, grain, 101) - 0.5) * 2.0 * jag;
+        let v = y + (value_noise(x, y, grain, 102) - 0.5) * 2.0 * jag;
+        // The nearest line of the grid each way, and whether the stretch
+        // of it here got any grout.
+        let (col, row) = ((u / size).round(), (v / size).round());
+        let (cell_x, cell_y) = ((u / size).floor() as i32, (v / size).floor() as i32);
+        let mut across = (u - col * size).abs();
+        if lattice(col as i32, cell_y, 103) < TILE_MISSING {
+            across = f32::MAX;
+        }
+        let mut down = (v - row * size).abs();
+        if lattice(cell_x, row as i32, 104) < TILE_MISSING {
+            down = f32::MAX;
+        }
+        across.min(down) - half_grout
+    }) else {
+        return;
+    };
 
     let smooth = |t: f32| {
         let t = t.clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    let mut surface: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| smooth(inside[i] / bevel) * TILE_HEIGHT + lum[i] * TILE_PICTURE_RELIEF)
-        .collect();
+    let Some(mut surface) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
+        smooth(inside[i] / bevel) * TILE_HEIGHT + lum[i] * TILE_PICTURE_RELIEF
+    }) else {
+        return;
+    };
     crate::photorust::artistic::blur_field(&mut surface, width, height, 0.4);
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return;
+    }
 
     let (lx, ly) = Light::TopLeft.towards();
     let grey = TILE_GROUT_GREY + lighten * TILE_GROUT_PER_STEP;
     let cover = TILE_GROUT_COVER + lighten * TILE_GROUT_COVER_PER_STEP;
     let (surface, inside) = (&surface, &inside);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * width + x;
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (surface[y * width + right] - surface[y * width + left])
@@ -524,40 +551,36 @@ pub fn patchwork(pixmap: &mut Pixmap, square: u32, relief: u32) {
 
     // Each square's average colour, lifted, and its height.
     let bytes = pixmap.as_bytes();
-    let squares: Vec<([f32; 3], f32)> = (0..cols * rows)
-        .into_par_iter()
-        .map(|k| {
-            let (cx, cy) = (k % cols, k / cols);
-            let mut total = [0.0f32; 3];
-            let mut count = 0.0f32;
-            for y in cy * n..((cy + 1) * n).min(height) {
-                for x in cx * n..((cx + 1) * n).min(width) {
-                    let p = &bytes[y * stride + x * 4..];
-                    for c in 0..3 {
-                        total[c] += p[c] as f32;
-                    }
-                    count += 1.0;
+    let Some(squares) = crate::cancel::collect_indexed(cols * rows, "texture-field", |k| {
+        let (cx, cy) = (k % cols, k / cols);
+        let mut total = [0.0f32; 3];
+        let mut count = 0.0f32;
+        for y in cy * n..((cy + 1) * n).min(height) {
+            for x in cx * n..((cx + 1) * n).min(width) {
+                let p = &bytes[y * stride + x * 4..];
+                for c in 0..3 {
+                    total[c] += p[c] as f32;
                 }
+                count += 1.0;
             }
-            let mean = total.map(|t| t / count.max(1.0));
-            let lum = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
-            // Lifted by brightness rather than channel by channel, so the
-            // browns keep their warmth instead of greying.
-            let gain = if lum > 0.0 {
-                lum.powf(PATCH_LIFT) / lum
-            } else {
-                1.0
-            };
-            // The variation is the tiles' depth, so it goes with Relief.
-            let vary = (lattice(cx as i32, cy as i32, 111) - 0.5)
-                * 2.0
-                * PATCH_VARY
-                * 255.0
-                * relief.min(1.5);
-            let face = mean.map(|v| (v * gain + vary).clamp(0.0, 255.0));
-            (face, lum)
-        })
-        .collect();
+        }
+        let mean = total.map(|t| t / count.max(1.0));
+        let lum = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
+        // Lifted by brightness rather than channel by channel, so the
+        // browns keep their warmth instead of greying.
+        let gain = if lum > 0.0 {
+            lum.powf(PATCH_LIFT) / lum
+        } else {
+            1.0
+        };
+        // The variation is the tiles' depth, so it goes with Relief.
+        let vary =
+            (lattice(cx as i32, cy as i32, 111) - 0.5) * 2.0 * PATCH_VARY * 255.0 * relief.min(1.5);
+        let face = mean.map(|v| (v * gain + vary).clamp(0.0, 255.0));
+        (face, lum)
+    }) else {
+        return;
+    };
     let squares = &squares;
 
     // The blocks' height at any point, in pixels.
@@ -598,12 +621,21 @@ pub fn patchwork(pixmap: &mut Pixmap, square: u32, relief: u32) {
     let (flat, rise) = (elevation.cos(), elevation.tan());
     let light = [lx * flat, ly * flat, elevation.sin()];
     let diffuse = 1.0 - PATCH_AMBIENT;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let colour = squares[(y / n) * cols + x / n].0;
                 let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
                 // The slope, across the pixel, and how squarely it faces
@@ -815,95 +847,108 @@ pub fn stained_glass(
     // seed. Worked out once and kept: both the averages and the painting
     // need it.
     let (w, h) = (width as usize, height as usize);
-    let mut owner = vec![0u32; w * h];
-    let mut inset = vec![0f32; w * h];
-    owner
-        .par_chunks_exact_mut(w)
-        .zip(inset.par_chunks_exact_mut(w))
-        .enumerate()
-        .for_each(|(row, (owners, insets))| {
-            let py = row as f32 + 0.5;
-            let j0 = (py / row_step).floor() as i32;
-            for x in 0..w {
-                let px = x as f32 + 0.5;
-                let i0 = (px / step).floor() as i32;
-                let mut near = [(0f32, 0f32); 25];
-                let mut n = 0;
-                let (mut best, mut best_at, mut best_index) = (f32::MAX, 0, 0usize);
-                for j in (j0 - 2).max(-2)..=(j0 + 2).min(rows - 3) {
-                    for i in (i0 - 2).max(-2)..=(i0 + 2).min(cols - 3) {
-                        let (sx, sy) = seed_at(i, j);
-                        let d = (sx - px) * (sx - px) + (sy - py) * (sy - py);
-                        if d < best {
-                            best = d;
-                            best_at = n;
-                            best_index = index_of(i, j);
-                        }
-                        near[n] = (sx, sy);
-                        n += 1;
-                    }
+    let Some(cells) = crate::cancel::collect_indexed(w * h, "texture-glass-cell", |i| {
+        let (x, row) = (i % w, i / w);
+        let py = row as f32 + 0.5;
+        let j0 = (py / row_step).floor() as i32;
+        let px = x as f32 + 0.5;
+        let i0 = (px / step).floor() as i32;
+        let mut near = [(0f32, 0f32); 25];
+        let mut n = 0;
+        let (mut best, mut best_at, mut best_index) = (f32::MAX, 0, 0usize);
+        for j in (j0 - 2).max(-2)..=(j0 + 2).min(rows - 3) {
+            for i in (i0 - 2).max(-2)..=(i0 + 2).min(cols - 3) {
+                let (sx, sy) = seed_at(i, j);
+                let d = (sx - px) * (sx - px) + (sy - py) * (sy - py);
+                if d < best {
+                    best = d;
+                    best_at = n;
+                    best_index = index_of(i, j);
                 }
-                let (bx, by) = near[best_at];
-                // The distance to the bisector between the nearest seed and
-                // each other one, which is the distance to that side of the
-                // pane.
-                let mut edge = px.min(width as f32 - px).min(py).min(height as f32 - py);
-                for (k, &(sx, sy)) in near[..n].iter().enumerate() {
-                    if k == best_at {
-                        continue;
-                    }
-                    let d = (sx - px) * (sx - px) + (sy - py) * (sy - py);
-                    let apart = ((sx - bx) * (sx - bx) + (sy - by) * (sy - by)).sqrt();
-                    if apart > 0.0 {
-                        edge = edge.min((d - best) / (2.0 * apart));
-                    }
-                }
-                owners[x] = best_index as u32;
-                insets[x] = edge;
+                near[n] = (sx, sy);
+                n += 1;
             }
-        });
+        }
+        let (bx, by) = near[best_at];
+        // The distance to the bisector between the nearest seed and
+        // each other one, which is the distance to that side of the
+        // pane.
+        let mut edge = px.min(width as f32 - px).min(py).min(height as f32 - py);
+        for (k, &(sx, sy)) in near[..n].iter().enumerate() {
+            if k == best_at {
+                continue;
+            }
+            let d = (sx - px) * (sx - px) + (sy - py) * (sy - py);
+            let apart = ((sx - bx) * (sx - bx) + (sy - by) * (sy - by)).sqrt();
+            if apart > 0.0 {
+                edge = edge.min((d - best) / (2.0 * apart));
+            }
+        }
+        (best_index as u32, edge)
+    }) else {
+        return;
+    };
 
     // What each pane averages to, in one sweep: a per-thread tally of every
     // pane would cost more than the image at the smallest cell size.
     let count = (cols * rows) as usize;
-    let mut totals = vec![[0u64; 3]; count];
-    let mut counts = vec![0u32; count];
+    let Some(mut totals) =
+        crate::cancel::collect_indexed(count, "texture-glass-tallies", |_| ([0u64; 3], 0u32))
+    else {
+        return;
+    };
+    let job = crate::cancel::current();
     for (i, px) in pixmap.as_bytes().chunks_exact(4).enumerate() {
-        let pane = owner[i] as usize;
-        for c in 0..3 {
-            totals[pane][c] += px[c] as u64;
+        if i % 1024 == 0
+            && (crate::cancel::cancelled(job.as_ref())
+                || (i > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "texture-glass-reduce", i as u64)))
+        {
+            return;
         }
-        counts[pane] += 1;
+        let (total, count) = &mut totals[cells[i].0 as usize];
+        for c in 0..3 {
+            total[c] += px[c] as u64;
+        }
+        *count += 1;
     }
-    let panes: Vec<[f32; 3]> = totals
-        .iter()
-        .zip(&counts)
-        .map(|(t, &n)| {
-            let n = n.max(1) as f32;
-            [t[0] as f32 / n, t[1] as f32 / n, t[2] as f32 / n]
-        })
-        .collect();
+    let Some(panes) = crate::cancel::collect_indexed(totals.len(), "texture-glass-colors", |i| {
+        let (t, n) = totals[i];
+        let n = n.max(1) as f32;
+        [t[0] as f32 / n, t[1] as f32 / n, t[2] as f32 / n]
+    }) else {
+        return;
+    };
 
     let reach = GLASS_GLOW_REACH * (width as f32 * height as f32).sqrt();
     let intensity = light.min(*GLASS_LIGHT.end()) as f32 / *GLASS_LIGHT.end() as f32;
     let peak = (GLASS_GLOW * intensity * intensity).min(1.0);
     let (cx, cy) = (width as f32 / 2.0, height as f32 / 2.0);
     let lead = [lead.r as f32, lead.g as f32, lead.b as f32];
-    let (owner, inset, panes) = (&owner, &inset, &panes);
     let stride = pixmap.stride();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let dy = row as f32 + 0.5 - cy;
             for (x, px) in out.chunks_exact_mut(4).take(w).enumerate() {
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = row * w + x;
                 // A pixel's worth of soft edge, so the lead is not stepped.
-                let glass = (inset[i] - half_lead + 0.5).clamp(0.0, 1.0);
+                let (owner, inset) = cells[i];
+                let glass = (inset - half_lead + 0.5).clamp(0.0, 1.0);
                 let dx = x as f32 + 0.5 - cx;
                 let glow = peak * (-(dx * dx + dy * dy) / (reach * reach)).exp();
-                let pane = panes[owner[i] as usize];
+                let pane = panes[owner as usize];
                 for c in 0..3 {
                     let lit = pane[c] + (255.0 - pane[c]) * glow;
                     px[c] = (lead[c] + (lit - lead[c]) * glass)

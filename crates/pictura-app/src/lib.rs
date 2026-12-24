@@ -15,6 +15,8 @@ mod app_runtime_bridge;
 pub mod cxxqt_object;
 mod decode_bridge;
 mod diagnostic_logging;
+#[cfg(test)]
+mod filter_cancel_test_support;
 pub mod gpu;
 mod history;
 mod history_log;

@@ -1327,3 +1327,5 @@ fn native_shadow_highlight_region_preserves_depth_and_selection() {
     assert_eq!(&edited[1..], &original[1..]);
     assert_eq!(chan(&layer, 0)[0], (edited[0] >> 8) as u8);
 }
+
+mod cancellation;

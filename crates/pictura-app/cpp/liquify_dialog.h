@@ -19,6 +19,7 @@
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
+class QTimer;
 class QButtonGroup;
 class QCheckBox;
 class QComboBox;
@@ -90,6 +91,7 @@ private:
     void meshChanged();
     // `refetch`: Show Backdrop or Use changed, so the picture is read again.
     void backdropChanged(bool refetch);
+    void pollBackdrop();
     void reconstructWithAmount();
     void undo();
     void redo();
@@ -129,6 +131,7 @@ private:
     QSpinBox* backdropOpacity_ = nullptr;
     QList<QWidget*> backdropControls_;
     QImage backdrop_;
+    QTimer* backdropPoll_ = nullptr;
     QLabel* zoomLabel_ = nullptr;
     QList<QWidget*> advancedOnly_;
     QString documentName_;

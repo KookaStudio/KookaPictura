@@ -197,7 +197,10 @@ void LensProfilesTest::subprofileMenuSwitchesTheSubprofile()
 {
     auto dialog = showDialog();
     QVERIFY(dialog && dialog->ready());
+    auto* canvas = dialog->canvas();
+    const auto openingFrame = canvas->previewFrameIdForTest();
     selectProfile(dialog.get(), kZoom);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > openingFrame);
     LensAutoPanel* panel = dialog->autoPanel();
     std::unique_ptr<QMenu> menu(panel->subProfileMenu());
     QStringList labels;
@@ -211,14 +214,16 @@ void LensProfilesTest::subprofileMenuSwitchesTheSubprofile()
     QCOMPARE(labels, (QStringList{QStringLiteral("24 mm"), QStringLiteral("50 mm, f/2.8, 10 m"),
                                   QStringLiteral("50 mm, f/4, 10 m"), QStringLiteral("70 mm")}));
     QVERIFY(subs.at(1)->isChecked());
-    const QImage before = dialog->canvas()->previewImage();
+    const QImage before = canvas->previewImage();
+    const auto beforeFrame = canvas->previewFrameIdForTest();
     subs.at(0)->trigger();
     QCOMPARE(panel->subProfile(), 0);
     const QList<double> values = dialog->values();
     QCOMPARE(values.at(kSubSlot), 0.0);
     QVERIFY(std::abs(values.at(kC2Slot) - (-0.05 * 3.25)) < 1e-9);
     QCOMPARE(values.at(kVignetteSlot), 0.0);
-    QVERIFY(dialog->canvas()->previewImage() != before);
+    QTRY_VERIFY(canvas->previewFrameIdForTest() > beforeFrame);
+    QVERIFY(canvas->previewImage() != before);
     dialog->reject();
 }
 

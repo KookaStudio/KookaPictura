@@ -260,40 +260,15 @@ impl PictureViewRust {
         if !crate::cxxqt_object::helpers::memory_gate::admit_resident(bytes * 4).admitted() {
             return None;
         }
-        let mut coverage = self
-            .session
-            .quick_mask
-            .coverage
-            .clone()
-            .unwrap_or_else(|| Selection::all(real.width, real.height));
-        let (w, h) = (real.width as usize, real.height as usize);
-        coverage.data.tile(w, h);
-        if working && self.session.quick_mask.selected {
-            invert(&mut coverage.data, w, h);
-        }
-        let mut document = Document::new(0, 0, ColorMode::Grayscale, BitDepth::Eight);
-        document.width = real.width;
-        document.height = real.height;
-        document
-            .layers
-            .push(pictura_codec::layer_from_parts(pictura_core::LayerParts {
-                name: "Quick Mask".into(),
-                rect: PsdRect {
-                    left: 0,
-                    top: 0,
-                    right: real.width as i32,
-                    bottom: real.height as i32,
-                },
-                channels: vec![Channel {
-                    id: 0,
-                    data: coverage.data,
-                }],
-                lock: LockFlags::default().with(LockFlags::TRANSPARENCY, true),
-                ..Default::default()
-            }))
-            .ok()?;
-        Some(document)
+        quick_mask_working_document(
+            real.width,
+            real.height,
+            &self.session.quick_mask.coverage,
+            self.session.quick_mask.selected,
+            working,
+        )
     }
+
     pub(in crate::cxxqt_object) fn adopt_quick_mask_document(
         &mut self,
         document: Document,
@@ -485,12 +460,128 @@ mod paint;
 #[path = "tests.rs"]
 mod tests;
 
+pub(in crate::cxxqt_object) fn quick_mask_working_document(
+    width: u32,
+    height: u32,
+    coverage: &Option<Selection>,
+    selected: bool,
+    working: bool,
+) -> Option<Document> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
+    let (w, h) = (width as usize, height as usize);
+    let mut coverage = match coverage {
+        Some(coverage) => coverage.clone(),
+        None if job.is_some() => Selection {
+            width,
+            height,
+            data: pictura_core::Plane::filled_cancellable(w, h, 1, 255, || {
+                job.as_ref().is_some_and(|job| job.cancelled())
+            })?,
+        },
+        None => Selection::all(width, height),
+    };
+    coverage.data = tile_quick_mask(&coverage.data, w, h, || {
+        job.as_ref().is_some_and(|job| job.cancelled())
+    })?;
+    if working && selected {
+        invert(&mut coverage.data, w, h);
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
+    }
+    let mut document = Document::new(0, 0, ColorMode::Grayscale, BitDepth::Eight);
+    document.width = width;
+    document.height = height;
+    document
+        .layers
+        .push(pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            name: "Quick Mask".into(),
+            rect: PsdRect {
+                left: 0,
+                top: 0,
+                right: width as i32,
+                bottom: height as i32,
+            },
+            channels: vec![Channel {
+                id: 0,
+                data: coverage.data,
+            }],
+            lock: LockFlags::default().with(LockFlags::TRANSPARENCY, true),
+            ..Default::default()
+        }))
+        .ok()?;
+    Some(document)
+}
+
+pub(in crate::cxxqt_object) fn quick_mask_working_selection(
+    document: &Document,
+    selected: bool,
+) -> Option<Selection> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
+    let mut data = document.layers.first()?.channels().first()?.data.clone();
+    if selected {
+        let (w, h) = (document.width as usize, document.height as usize);
+        data = tile_quick_mask(&data, w, h, || {
+            job.as_ref().is_some_and(|job| job.cancelled())
+        })?;
+        invert(&mut data, w, h);
+    }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
+    Some(Selection {
+        width: document.width,
+        height: document.height,
+        data,
+    })
+}
+
 /// Invert a `w × h` coverage plane through its tiles, so no contiguous copy is
 /// built.
 fn invert(plane: &mut pictura_core::Plane, w: usize, h: usize) {
-    plane.for_each_tile_mut(0..w, 0..h, w, |tile| {
-        for c in tile.data.iter_mut() {
-            *c = 255 - *c;
+    let job = pictura_core::job::current();
+    if job.is_none() {
+        plane.for_each_tile_mut(0..w, 0..h, w, |tile| {
+            for c in tile.data.iter_mut() {
+                *c = 255 - *c;
+            }
+        });
+        return;
+    }
+    let mut tile = vec![0u8; pictura_core::TILE * pictura_core::TILE];
+    for top in (0..h).step_by(pictura_core::TILE) {
+        for left in (0..w).step_by(pictura_core::TILE) {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
+            let tw = (w - left).min(pictura_core::TILE);
+            let th = (h - top).min(pictura_core::TILE);
+            let samples = &mut tile[..tw * th];
+            for (row, dst) in samples.chunks_mut(tw).enumerate() {
+                plane.read_into((top + row) * w + left, dst);
+                for c in dst {
+                    *c = 255 - *c;
+                }
+            }
+            plane.write_rect_from(left..left + tw, top..top + th, w, samples);
+            plane.settle_rect(left..left + tw, top..top + th);
         }
-    });
+    }
+}
+
+fn tile_quick_mask(
+    source: &pictura_core::Plane,
+    width: usize,
+    height: usize,
+    cancelled: impl FnMut() -> bool,
+) -> Option<pictura_core::Plane> {
+    let mut result = source.clone();
+    result.tile_cancellable(width, height, cancelled)?;
+    Some(result)
 }

@@ -11,6 +11,8 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "frame.h"
+#include "image_view.h"
+#include "filter_preview_dialog.h"
 #include "api/filters_bridge.h"
 
 #include "reduce_noise_dialog.h"
@@ -143,13 +145,19 @@ void ReduceNoiseDialogTest::setValuesRoundTripsPerChannel()
 
 void ReduceNoiseDialogTest::rejectRestoresPixels()
 {
-    pictura::PictureView* view = window_->activeView();
+    auto* view = window_->activeView();
+    auto* canvas = window_->imageView();
+    QVERIFY(view && canvas);
     const QImage before = view->image();
-    pictura::ReduceNoiseDialog dialog(view, reduceNoiseSpec());
+    pictura::FilterPreviewView preview;
+    preview.canvas = canvas;
+    pictura::ReduceNoiseDialog dialog(view, reduceNoiseSpec(), nullptr, preview);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    QTRY_VERIFY(view->image() != before); // the opening preview has run
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    QCOMPARE(view->image(), before);
     dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), before);
 }
 

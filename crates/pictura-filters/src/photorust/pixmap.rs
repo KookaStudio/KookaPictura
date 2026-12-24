@@ -109,6 +109,32 @@ impl Pixmap {
         }
     }
 
+    pub(crate) fn new_cancellable(
+        width: u32,
+        height: u32,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<Self> {
+        if job.is_none() {
+            return Some(Self::new(width, height));
+        }
+        let len = width as usize * height as usize * 4;
+        let mut data = Vec::with_capacity(len);
+        while data.len() < len {
+            if crate::cancel::cancelled(job)
+                || (!data.is_empty()
+                    && crate::cancel::checkpoint(job, "pixmap-allocate", data.len() as u64))
+            {
+                return None;
+            }
+            data.resize((data.len() + 4096).min(len), 0);
+        }
+        Some(Self {
+            width,
+            height,
+            data,
+        })
+    }
+
     #[cfg(test)]
     pub fn filled(width: u32, height: u32, color: Rgba8) -> Self {
         let mut pm = Self::new(width, height);
@@ -194,7 +220,15 @@ impl Pixmap {
 
     /// Convert to premultiplied alpha in place.
     pub fn premultiply(&mut self) {
-        for px in self.data.chunks_exact_mut(4) {
+        let job = crate::cancel::current();
+        for (i, px) in self.data.chunks_exact_mut(4).enumerate() {
+            if i.is_multiple_of(1024)
+                && (crate::cancel::cancelled(job.as_ref())
+                    || (i > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "pixmap-premultiply", i as u64)))
+            {
+                return;
+            }
             let a = px[3] as u32;
             if a == 255 {
                 continue;
@@ -207,7 +241,11 @@ impl Pixmap {
 
     /// Inverse of [`Pixmap::premultiply`].
     pub fn unpremultiply(&mut self) {
-        for px in self.data.chunks_exact_mut(4) {
+        let job = crate::cancel::current();
+        for (i, px) in self.data.chunks_exact_mut(4).enumerate() {
+            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let a = px[3] as u32;
             if a == 255 || a == 0 {
                 continue;
@@ -219,27 +257,96 @@ impl Pixmap {
     }
 
     /// Interleave a planar RGB / RGBA buffer; an RGB buffer reads as opaque.
+    #[cfg(test)]
     pub(crate) fn from_planar(buf: &PixelBuffer) -> Self {
+        Self::from_planar_cancellable(buf).expect("an unscoped conversion cannot cancel")
+    }
+
+    pub(crate) fn from_planar_cancellable(buf: &PixelBuffer) -> Option<Self> {
         let n = buf.width as usize * buf.height as usize;
-        let mut pm = Self::new(buf.width, buf.height);
-        for (i, px) in pm.data.chunks_exact_mut(4).enumerate() {
-            px[0] = buf.data[i];
-            px[1] = buf.data[n + i];
-            px[2] = buf.data[2 * n + i];
-            px[3] = if buf.channels == 4 {
-                buf.data[3 * n + i]
-            } else {
-                255
-            };
+        let job = crate::cancel::current();
+        let _active = crate::cancel::profiling::enter(job.as_ref(), "pixmap-interleave");
+        if job.is_none() {
+            let mut pm = Self::new(buf.width, buf.height);
+            for (i, px) in pm.data.chunks_exact_mut(4).enumerate() {
+                px[0] = buf.data[i];
+                px[1] = buf.data[n + i];
+                px[2] = buf.data[2 * n + i];
+                px[3] = if buf.channels == 4 {
+                    buf.data[3 * n + i]
+                } else {
+                    255
+                };
+            }
+            return Some(pm);
         }
-        pm
+        let mut data = Vec::with_capacity(n * 4);
+        for i in 0..n {
+            if i.is_multiple_of(1024)
+                && (crate::cancel::cancelled(job.as_ref())
+                    || (i > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "pixmap-interleave", i as u64)))
+            {
+                return None;
+            }
+            data.extend_from_slice(&[
+                buf.data[i],
+                buf.data[n + i],
+                buf.data[2 * n + i],
+                if buf.channels == 4 {
+                    buf.data[3 * n + i]
+                } else {
+                    255
+                },
+            ]);
+        }
+        Some(Self {
+            width: buf.width,
+            height: buf.height,
+            data,
+        })
+    }
+
+    pub(crate) fn clone_cancellable(&self) -> Option<Self> {
+        let job = crate::cancel::current();
+        if job.is_none() {
+            return Some(self.clone());
+        }
+        let mut data = Vec::with_capacity(self.data.len());
+        for (index, chunk) in self.data.chunks(4096).enumerate() {
+            if crate::cancel::cancelled(job.as_ref())
+                || (index > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "pixmap-copy", index as u64))
+            {
+                return None;
+            }
+            data.extend_from_slice(chunk);
+        }
+        Some(Self {
+            width: self.width,
+            height: self.height,
+            data,
+        })
     }
 
     /// Write the colour planes back into `buf`. Used by every filter: a value
     /// kernel's result never touches the pixmap's alpha.
     pub(crate) fn write_colour(&self, buf: &mut PixelBuffer) {
         let n = buf.width as usize * buf.height as usize;
+        let job = crate::cancel::current();
+        let _active = crate::cancel::profiling::enter(job.as_ref(), "pixmap-colour-write");
         for (i, px) in self.data.chunks_exact(4).enumerate() {
+            if i.is_multiple_of(1024)
+                && (crate::cancel::cancelled(job.as_ref())
+                    || (i > 0
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "pixmap-colour-write",
+                            i as u64,
+                        )))
+            {
+                return;
+            }
             buf.data[i] = px[0];
             buf.data[n + i] = px[1];
             buf.data[2 * n + i] = px[2];
@@ -251,7 +358,16 @@ impl Pixmap {
     pub(crate) fn write_alpha(&self, buf: &mut PixelBuffer) {
         debug_assert_eq!(buf.channels, 4);
         let n = buf.width as usize * buf.height as usize;
+        let job = crate::cancel::current();
+        let _active = crate::cancel::profiling::enter(job.as_ref(), "pixmap-alpha-write");
         for (i, px) in self.data.chunks_exact(4).enumerate() {
+            if i.is_multiple_of(1024)
+                && (crate::cancel::cancelled(job.as_ref())
+                    || (i > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "pixmap-alpha-write", i as u64)))
+            {
+                return;
+            }
             buf.data[3 * n + i] = px[3];
         }
     }

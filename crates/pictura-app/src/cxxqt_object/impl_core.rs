@@ -155,7 +155,8 @@ impl qobject::PictureView {
             rust.session.pdf_password = pdf_password;
             rust.session.pdf_options = pdf_options;
             rust.source_format = source_format;
-            rust.session.vanishing_planes = super::filter_tools::saved_planes(&doc);
+            rust.session.vanishing_planes =
+                super::filter_tools::saved_planes(&doc).map(std::sync::Arc::new);
             rust.session.doc.set(Some(doc));
             rust.layer_target = target;
             let target = rust.layer_target.clone();

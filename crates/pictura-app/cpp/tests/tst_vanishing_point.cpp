@@ -59,6 +59,7 @@ void sendMouse(QWidget* widget, QEvent::Type type, const QPointF& at, Qt::MouseB
 void drag(VpCanvas* canvas, const QPointF& from, const QPointF& to,
           Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 {
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planeInputBlockedForTest(), 10000);
     const QPointF a = canvas->toWidget(from);
     const QPointF b = canvas->toWidget(to);
     sendMouse(canvas, QEvent::MouseButtonPress, a, Qt::LeftButton, Qt::LeftButton, modifiers);
@@ -72,6 +73,7 @@ void drag(VpCanvas* canvas, const QPointF& from, const QPointF& to,
 void click(VpCanvas* canvas, const QPointF& document,
            Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 {
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planeInputBlockedForTest(), 10000);
     const QPointF at = canvas->toWidget(document);
     sendMouse(canvas, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, modifiers);
     sendMouse(canvas, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, modifiers);
@@ -84,6 +86,7 @@ void makePlane(VanishingPointDialog* dialog, const QList<QPointF>& corners)
     for (const QPointF& p : corners) {
         click(dialog->canvas(), p);
     }
+    QTRY_VERIFY_WITH_TIMEOUT(!dialog->canvas()->planesPendingForTest(), 10000);
 }
 
 QPointF corner(int plane, int k)
@@ -115,6 +118,7 @@ private slots:
     void dragReshapesAndMoves();
     void ctrlDragTearsOffAndAngleTurns();
     void ctrlClickCyclesAndDeleteRemoves();
+    void deleteBeforePendingPresentationAndAccept();
     void showEdgesHidesOverlays();
     void undoRedoPlaneEdits();
     void gridSizeChangesTheGrid();
@@ -165,6 +169,12 @@ std::unique_ptr<VanishingPointDialog> VanishingPointTest::showDialog()
     if (!QTest::qWaitForWindowExposed(dialog.get())) {
         return nullptr;
     }
+    if (!QTest::qWaitFor([&] { return dialog->sessionReady(); }, 10000)) {
+        return nullptr;
+    }
+    if (!QTest::qWaitFor([&] { return !dialog->canvas()->planesPendingForTest(); }, 10000)) {
+        return nullptr;
+    }
     return dialog;
 }
 
@@ -175,15 +185,15 @@ bool VanishingPointTest::runCommand(const QString& id,
     // this returns: it owns copies of everything it touches.
     auto opened = std::make_shared<bool>(false);
     auto timer = new QTimer(window_.get());
-    timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, timer, [opened, body, timer] {
-        if (VanishingPointDialog* dialog = openVpDialog()) {
+        if (VanishingPointDialog* dialog = openVpDialog(); dialog && dialog->sessionReady() && !dialog->canvas()->planesPendingForTest()) {
+            timer->stop();
             *opened = true;
             body(dialog);
+            timer->deleteLater();
         }
-        timer->deleteLater();
     });
-    timer->start(0);
+    timer->start(10);
     window_->registry()->dispatch(id);
     // Drop a timer the refused path left armed, so it cannot act on a dialog
     // a later test opens.
@@ -338,9 +348,32 @@ void VanishingPointTest::ctrlClickCyclesAndDeleteRemoves()
     QCOMPARE(pictura::vp_active(), 1);
     canvas->setFocus();
     QTest::keyClick(canvas, Qt::Key_Delete);
-    QCOMPARE(pictura::vp_plane_count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::vp_plane_count(), 1, 10000);
     QCOMPARE(pictura::vp_active(), -1);
     dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointTest::deleteBeforePendingPresentationAndAccept()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    makePlane(dialog.get(), kSquare);
+    makePlane(dialog.get(), kOverlap);
+    auto* canvas = dialog->canvas();
+    click(canvas, QPointF(250, 180), Qt::ControlModifier);
+    QVERIFY(canvas->planesPendingForTest());
+    const int selected = pictura::vp_active();
+    QVERIFY(selected >= 0);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    dialog->accept();
+    QTRY_COMPARE_WITH_TIMEOUT(dialog->result(), int(QDialog::Accepted), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_lifecycle_reap() && pictura::VpPreviewMerge::reap(), 10000);
+    pictura::VanishingPointDialog reopened(window_->activeView(), QStringLiteral("reopened"));
+    reopened.show();
+    QTRY_VERIFY_WITH_TIMEOUT(reopened.sessionReady(), 10000);
+    QCOMPARE(pictura::vp_plane_count(), 1);
+    reopened.reject();
     QVERIFY(window_->closeActiveDocument(false));
 }
 

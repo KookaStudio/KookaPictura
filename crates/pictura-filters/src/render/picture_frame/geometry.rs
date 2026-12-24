@@ -58,8 +58,14 @@ pub(super) fn add_span(row: &mut [f32], left: f32, right: f32, weight: f32) {
     }
     row[li] += (li as f32 + 1.0 - l) * weight;
     let end = rf.min(row.len());
-    for v in &mut row[li + 1..end] {
-        *v += weight;
+    let job = crate::cancel::current();
+    for chunk in row[li + 1..end].chunks_mut(1024) {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        for v in chunk {
+            *v += weight;
+        }
     }
     if rf < row.len() {
         row[rf] += (r - rf as f32) * weight;
@@ -68,31 +74,32 @@ pub(super) fn add_span(row: &mut [f32], left: f32, right: f32, weight: f32) {
 
 /// Fill `contours` under the non-zero rule with `colour`, `alpha` of the way.
 pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alpha: f32) {
-    let edges: Vec<(f32, f32, f32, f32)> = contours
-        .iter()
-        .filter(|c| c.len() >= 3)
-        .flat_map(|c| {
-            (0..c.len()).map(move |i| {
-                let (x0, y0) = c[i];
-                let (x1, y1) = c[(i + 1) % c.len()];
-                (x0, y0, x1, y1)
-            })
-        })
-        // A point that is not a number would throw the winding count off for
-        // the rest of the row and flood it.
-        .filter(|&(x0, y0, x1, y1)| {
-            x0.is_finite() && y0.is_finite() && x1.is_finite() && y1.is_finite()
-        })
-        .collect();
-    if edges.is_empty() || alpha <= 0.0 {
+    if alpha <= 0.0 {
         return;
     }
+    let job = crate::cancel::current();
+    let mut edges = Vec::new();
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for &(x0, y0, x1, y1) in &edges {
-        min_x = min_x.min(x0.min(x1));
-        max_x = max_x.max(x0.max(x1));
-        min_y = min_y.min(y0.min(y1));
-        max_y = max_y.max(y0.max(y1));
+    for contour in contours.iter().filter(|c| c.len() >= 3) {
+        for i in 0..contour.len() {
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            let (x0, y0) = contour[i];
+            let (x1, y1) = contour[(i + 1) % contour.len()];
+            // Keep non-finite points out of the scanline winding count.
+            if !(x0.is_finite() && y0.is_finite() && x1.is_finite() && y1.is_finite()) {
+                continue;
+            }
+            edges.push((x0, y0, x1, y1));
+            min_x = min_x.min(x0.min(x1));
+            max_x = max_x.max(x0.max(x1));
+            min_y = min_y.min(y0.min(y1));
+            max_y = max_y.max(y0.max(y1));
+        }
+    }
+    if edges.is_empty() {
+        return;
     }
     let left = (min_x.floor() as i32).max(0);
     let top = (min_y.floor() as i32).max(0);
@@ -102,15 +109,32 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
         return;
     }
     let width = (right - left) as usize;
-    let mut row = vec![0.0f32; width];
+    let Some(mut row) = crate::cancel::collect_indexed(width, "frame-row-allocate", |_| 0.0f32)
+    else {
+        return;
+    };
     let mut crossings: Vec<(f32, i32)> = Vec::new();
     let weight = 1.0 / SUBSAMPLES as f32;
     for y in top..bottom {
-        row.fill(0.0);
+        if crate::cancel::cancelled(job.as_ref())
+            || (y > top
+                && crate::cancel::checkpoint(job.as_ref(), "frame-raster", (y - top) as u64))
+        {
+            return;
+        }
+        for chunk in row.chunks_mut(1024) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            chunk.fill(0.0);
+        }
         for s in 0..SUBSAMPLES {
             let sy = y as f32 + (s as f32 + 0.5) / SUBSAMPLES as f32;
             crossings.clear();
-            for &(x0, y0, x1, y1) in &edges {
+            for (i, &(x0, y0, x1, y1)) in edges.iter().enumerate() {
+                if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // Half-open in y, so a vertex on the sub-scanline counts once.
                 if (y0 <= sy) == (y1 <= sy) {
                     continue;
@@ -121,9 +145,25 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
                     if y0 <= sy { 1 } else { -1 },
                 ));
             }
-            crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some(job) = job.as_ref() {
+                let Some(sorted) = crate::cancel::stable_sort(
+                    crossings,
+                    job,
+                    "frame-sort",
+                    "frame-merge",
+                    |a, b| a.0.total_cmp(&b.0),
+                ) else {
+                    return;
+                };
+                crossings = sorted;
+            } else {
+                crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
             let mut winding = 0;
             for pair in crossings.windows(2) {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 winding += pair[0].1;
                 if winding != 0 {
                     add_span(&mut row, pair[0].0, pair[1].0, weight);
@@ -131,6 +171,9 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
             }
         }
         for (i, &c) in row.iter().enumerate() {
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let a = c.min(1.0) * alpha;
             if a <= 0.0 {
                 continue;
@@ -251,7 +294,11 @@ pub(super) fn dashed_ring(inner: f32, outer: f32, dashes: usize, share: f32) -> 
 pub(super) fn stroke(points: &[(f32, f32)], width: f32) -> Vec<Contour> {
     let half = width * 0.5;
     let mut out = Vec::with_capacity(points.len() * 2);
-    for pair in points.windows(2) {
+    let job = crate::cancel::current();
+    for (i, pair) in points.windows(2).enumerate() {
+        if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+            return out;
+        }
         let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
         let (dx, dy) = (x1 - x0, y1 - y0);
         let len = (dx * dx + dy * dy).sqrt();
@@ -269,7 +316,10 @@ pub(super) fn stroke(points: &[(f32, f32)], width: f32) -> Vec<Contour> {
     // Round joins, which also round the two ends. Only worth it once the line
     // is wide enough for a corner to show.
     if half > 0.6 {
-        for &(x, y) in points {
+        for (i, &(x, y)) in points.iter().enumerate() {
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return out;
+            }
             out.push(circle(x, y, half));
         }
     }
@@ -397,10 +447,10 @@ impl Track {
 
     /// Positions spread evenly round the track, about `spacing` apart, the
     /// first half a step in so the corners come out alike.
-    pub(super) fn spread(&self, spacing: f32) -> Vec<f32> {
+    pub(super) fn spread(&self, spacing: f32) -> impl Iterator<Item = f32> {
         let n = (self.length() / spacing.max(1.0)).round().max(4.0) as usize;
         let step = self.length() / n as f32;
-        (0..n).map(|i| (i as f32 + 0.5) * step).collect()
+        (0..n).map(move |i| (i as f32 + 0.5) * step)
     }
 }
 

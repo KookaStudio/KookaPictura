@@ -309,6 +309,13 @@ impl<T: TileSample> Plane<T> {
         }
     }
 
+    /// Collapse written uniform tiles intersecting this rectangle without scanning other tiles.
+    pub fn settle_rect(&mut self, xs: Range<usize>, ys: Range<usize>) {
+        if let Store::Tiled(tiles) = &mut self.store {
+            tiles.settle_rect(xs, ys);
+        }
+    }
+
     /// Copy row `y` into `out`, at most `out.len()` samples. `false`, with
     /// `out` untouched, when the row is past the end.
     pub fn read_row_into(&self, y: usize, width: usize, out: &mut [T]) -> bool {

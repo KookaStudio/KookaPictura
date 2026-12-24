@@ -11,9 +11,13 @@
 
 use pictura_core::PixelBuffer;
 use rayon::prelude::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use pictura_core::job::JobProgress;
 
 use crate::kernel::{blur_plane, clamp_index, to_u8};
-use crate::luma::{luma, luma_plane};
+use crate::luma::luma;
 use crate::{validate, FilterError};
 
 /// The bilateral window's spatial reach in pixels. CS6's Reduce Noise has no
@@ -79,6 +83,8 @@ pub fn reduce_noise(buf: &mut PixelBuffer, params: &ReduceNoiseParams) -> Result
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = 3.min(buf.channels as usize);
+    let job = crate::cancel::current();
+    let job = job.as_ref();
 
     for c in 0..planes {
         let sigma_r = range_sigma(params.channels[c]);
@@ -86,20 +92,58 @@ pub fn reduce_noise(buf: &mut PixelBuffer, params: &ReduceNoiseParams) -> Result
             continue;
         }
         let base = c * n;
-        let src = buf.data[base..base + n].to_vec();
-        let out = bilateral_plane(&src, w, h, sigma_r);
-        buf.data[base..base + n].copy_from_slice(&out);
+        let dst = &mut buf.data[base..base + n];
+        let out = bilateral_plane(dst, w, h, sigma_r, job)?;
+        for (i, (dst, src)) in dst.chunks_mut(4096).zip(out.chunks(4096)).enumerate() {
+            check(job, "denoise-write", i)?;
+            dst.copy_from_slice(src);
+        }
     }
     if params.reduce_color_noise > 0.0 {
-        chroma_denoise(buf, w, h, n, planes, params.reduce_color_noise);
+        chroma_denoise(buf, w, h, n, planes, params.reduce_color_noise, job)?;
     }
     if params.sharpen_details > 0.0 {
-        sharpen_luma(buf, w, h, n, planes, params.sharpen_details);
+        sharpen_luma(buf, w, h, n, planes, params.sharpen_details, job)?;
     }
     if params.remove_jpeg_artifacts {
-        deblock(buf, w, h, n, planes);
+        deblock(buf, w, h, n, planes, job)?;
+    }
+    check(job, "denoise-finish", 0)
+}
+
+fn check(
+    job: Option<&Arc<JobProgress>>,
+    stage: &'static str,
+    completed: usize,
+) -> Result<(), FilterError> {
+    if crate::cancel::cancelled(job)
+        || (completed > 0 && crate::cancel::checkpoint(job, stage, completed as u64))
+    {
+        return Err(FilterError::Cancelled);
     }
     Ok(())
+}
+
+fn collect_plane<T>(
+    len: usize,
+    job: Option<&Arc<JobProgress>>,
+    stage: &'static str,
+    mut sample: impl FnMut(usize) -> T,
+) -> Result<Vec<T>, FilterError> {
+    let mut out = Vec::with_capacity(len);
+    for start in (0..len).step_by(1024) {
+        check(job, stage, start)?;
+        out.extend((start..(start + 1024).min(len)).map(&mut sample));
+    }
+    Ok(out)
+}
+
+fn source_luma(data: &[u8], n: usize, i: usize) -> f64 {
+    luma(
+        f64::from(data[i]),
+        f64::from(data[n + i]),
+        f64::from(data[2 * n + i]),
+    )
 }
 
 fn is_noop(p: &ReduceNoiseParams) -> bool {
@@ -147,12 +191,25 @@ fn validate_params(p: &ReduceNoiseParams) -> Result<(), FilterError> {
 /// neighbour also gated by how far its value sits from the centre: samples past
 /// the range gate contribute almost nothing, so a flat, noisy area is smoothed
 /// while a step edge is left standing.
-fn bilateral_plane(src: &[u8], w: usize, h: usize, sigma_r: f64) -> Vec<u8> {
+fn bilateral_plane(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma_r: f64,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<Vec<u8>, FilterError> {
     let two_sr2 = 2.0 * sigma_r * sigma_r;
     let two_ss2 = 2.0 * SIGMA_S * SIGMA_S;
-    let mut out = vec![0u8; w * h];
-    out.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
+    let mut out = collect_plane(w * h, job, "denoise-allocate", |_| 0u8)?;
+    let completed = AtomicU64::new(0);
+    out.par_chunks_mut(w).enumerate().try_for_each(|(y, out)| {
+        if crate::cancel::row_start(job, &completed, "denoise-bilateral") {
+            return Err(FilterError::Cancelled);
+        }
         for (x, o) in out.iter_mut().enumerate() {
+            if x.is_multiple_of(32) && crate::cancel::cancelled(job) {
+                return Err(FilterError::Cancelled);
+            }
             let center = f64::from(src[y * w + x]);
             let mut acc = 0.0;
             let mut wsum = 0.0;
@@ -171,49 +228,81 @@ fn bilateral_plane(src: &[u8], w: usize, h: usize, sigma_r: f64) -> Vec<u8> {
             }
             *o = to_u8(acc / wsum);
         }
-    });
-    out
+        if job.is_some() {
+            completed.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(())
+    })?;
+    Ok(out)
 }
 
 /// Blur the chroma while holding each pixel's luminance, so random colour
 /// speckle is averaged away and luma detail is kept.
-fn chroma_denoise(buf: &mut PixelBuffer, w: usize, h: usize, n: usize, planes: usize, amount: f64) {
+fn chroma_denoise(
+    buf: &mut PixelBuffer,
+    w: usize,
+    h: usize,
+    n: usize,
+    planes: usize,
+    amount: f64,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<(), FilterError> {
     if planes < 3 {
-        return;
+        return Ok(());
     }
     let sigma = (amount / 100.0) * CHROMA_SIGMA_MAX;
     if sigma <= 0.0 {
-        return;
+        return Ok(());
     }
-    let y0 = luma_plane(&buf.data, n);
-    let mut blurred = vec![0u8; n * planes];
-    for c in 0..planes {
+    let y0 = collect_plane(n, job, "denoise-chroma-luma", |i| {
+        source_luma(&buf.data, n, i)
+    })?;
+    let mut blurred = [Vec::new(), Vec::new(), Vec::new()];
+    for (c, dst) in blurred.iter_mut().enumerate() {
         let base = c * n;
-        blurred[base..base + n].copy_from_slice(&blur_u8(&buf.data[base..base + n], w, h, sigma));
+        *dst = blur_u8(&buf.data[base..base + n], w, h, sigma, job)?;
     }
-    for i in 0..n {
+    for (i, y) in y0.into_iter().enumerate() {
+        if i.is_multiple_of(1024) {
+            check(job, "denoise-chroma-write", i)?;
+        }
         let yb = luma(
-            f64::from(blurred[i]),
-            f64::from(blurred[n + i]),
-            f64::from(blurred[2 * n + i]),
+            f64::from(blurred[0][i]),
+            f64::from(blurred[1][i]),
+            f64::from(blurred[2][i]),
         );
-        let delta = y0[i] - yb;
-        for c in 0..3 {
-            buf.data[c * n + i] = to_u8(f64::from(blurred[c * n + i]) + delta);
+        let delta = y - yb;
+        for (c, plane) in blurred.iter().enumerate() {
+            buf.data[c * n + i] = to_u8(f64::from(plane[i]) + delta);
         }
     }
+    Ok(())
 }
 
 /// Unsharp the luminance and add the delta back to every colour plane, so the
 /// softening the denoise caused is partly undone without moving the colour.
-fn sharpen_luma(buf: &mut PixelBuffer, w: usize, h: usize, n: usize, planes: usize, amount: f64) {
+fn sharpen_luma(
+    buf: &mut PixelBuffer,
+    w: usize,
+    h: usize,
+    n: usize,
+    planes: usize,
+    amount: f64,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<(), FilterError> {
     if planes < 3 {
-        return;
+        return Ok(());
     }
-    let y: Vec<f32> = luma_plane(&buf.data, n).iter().map(|&v| v as f32).collect();
-    let blurred = blur_plane(&y, w, h, SHARPEN_SIGMA as f32);
+    let y = collect_plane(n, job, "denoise-sharpen-luma", |i| {
+        source_luma(&buf.data, n, i) as f32
+    })?;
+    let blurred = blur_plane(&y, w, h, SHARPEN_SIGMA as f32).ok_or(FilterError::Cancelled)?;
     let gain = amount / 100.0;
+    check(job, "denoise-sharpen-blurred", 0)?;
     for i in 0..n {
+        if i.is_multiple_of(1024) {
+            check(job, "denoise-sharpen-write", i)?;
+        }
         let delta = (f64::from(y[i]) - f64::from(blurred[i])) * gain;
         if delta == 0.0 {
             continue;
@@ -222,12 +311,20 @@ fn sharpen_luma(buf: &mut PixelBuffer, w: usize, h: usize, n: usize, planes: usi
             buf.data[c * n + i] = to_u8(f64::from(buf.data[c * n + i]) + delta);
         }
     }
+    Ok(())
 }
 
 /// JPEG deblocking: average the two samples straddling each 8-pixel block seam
 /// when their step is small, so blockiness and halos soften while a real edge
 /// crossing the seam is kept.
-fn deblock(buf: &mut PixelBuffer, w: usize, h: usize, n: usize, planes: usize) {
+fn deblock(
+    buf: &mut PixelBuffer,
+    w: usize,
+    h: usize,
+    n: usize,
+    planes: usize,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<(), FilterError> {
     const BOUNDARY: usize = 8;
     let mut seam = |a: usize, b: usize| {
         let va = f64::from(buf.data[a]);
@@ -238,31 +335,47 @@ fn deblock(buf: &mut PixelBuffer, w: usize, h: usize, n: usize, planes: usize) {
             buf.data[b] = m;
         }
     };
+    let mut completed: usize = 0;
     for c in 0..planes {
         let base = c * n;
         let mut x = BOUNDARY;
         while x < w {
             for y in 0..h {
+                if completed.is_multiple_of(1024) {
+                    check(job, "denoise-deblock", completed)?;
+                }
                 seam(base + y * w + x - 1, base + y * w + x);
+                completed += 1;
             }
             x += BOUNDARY;
         }
         let mut y = BOUNDARY;
         while y < h {
             for x in 0..w {
+                if completed.is_multiple_of(1024) {
+                    check(job, "denoise-deblock", completed)?;
+                }
                 seam(base + (y - 1) * w + x, base + y * w + x);
+                completed += 1;
             }
             y += BOUNDARY;
         }
     }
+    Ok(())
 }
 
-fn blur_u8(src: &[u8], w: usize, h: usize, sigma: f64) -> Vec<u8> {
-    let f: Vec<f32> = src.iter().map(|&v| v as f32).collect();
-    blur_plane(&f, w, h, sigma as f32)
-        .into_iter()
-        .map(|v| to_u8(f64::from(v)))
-        .collect()
+fn blur_u8(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma: f64,
+    job: Option<&Arc<JobProgress>>,
+) -> Result<Vec<u8>, FilterError> {
+    let f = collect_plane(src.len(), job, "denoise-blur-input", |i| f32::from(src[i]))?;
+    let blurred = blur_plane(&f, w, h, sigma as f32).ok_or(FilterError::Cancelled)?;
+    collect_plane(src.len(), job, "denoise-blur-output", |i| {
+        to_u8(f64::from(blurred[i]))
+    })
 }
 
 #[cfg(test)]

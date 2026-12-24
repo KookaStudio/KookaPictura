@@ -50,13 +50,19 @@ where
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
     // Premultiplied, so that a sample straddling a transparent edge does not
     // drag the colour of invisible pixels into visible ones.
     pixmap.premultiply();
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -66,10 +72,25 @@ where
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 64 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "remap-row", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 // The centre of the pixel, not its corner: a distortion that
                 // works from corners is half a pixel out everywhere.
                 let (mut sx, mut sy) = source_of(x as f32 + 0.5, y as f32 + 0.5);
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = x as usize * 4;
 
                 match edge {
@@ -89,7 +110,9 @@ where
             }
         });
 
-    pixmap.unpremultiply();
+    if !crate::cancel::cancelled(job.as_ref()) {
+        pixmap.unpremultiply();
+    }
 }
 
 /// Filter ▸ Distort ▸ Pinch.
@@ -457,6 +480,7 @@ pub fn wave(
     wrap: bool,
     seed: u32,
 ) {
+    let job = crate::cancel::current();
     let count = generators.clamp(1, 999);
     if pixmap.is_empty() || (amplitude.0 == 0.0 && amplitude.1 == 0.0) {
         return;
@@ -471,6 +495,9 @@ pub fn wave(
     // out once rather than per pixel.
     let mut gens = Vec::with_capacity(count as usize);
     for i in 0..count {
+        if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let pick = |salt: u32, low: f32, high: f32| low + seeded(seed, i * 8 + salt) * (high - low);
         gens.push((
             pick(0, wave_low, wave_high),
@@ -493,7 +520,13 @@ pub fn wave(
     remap(pixmap, edge, move |x, y| {
         let mut dx = 0.0;
         let mut dy = 0.0;
-        for &(lx, ax, px, ly, ay, py) in &gens {
+        for (i, &(lx, ax, px, ly, ay, py)) in gens.iter().enumerate() {
+            if i % 64 == 0
+                && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "wave-generator", i as u64))
+                    || crate::cancel::cancelled(job.as_ref()))
+            {
+                return (x, y);
+            }
             // Sideways displacement varies down the picture and vertical
             // displacement across it, which is what makes a wave travel
             // rather than shimmer in place.

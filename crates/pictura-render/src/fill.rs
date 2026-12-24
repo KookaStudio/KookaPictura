@@ -64,14 +64,40 @@ pub fn gradient_rgba_region(
     region: (i32, i32, i32, i32),
     params: &GradientFillParams,
 ) -> Vec<[u8; 4]> {
+    gradient_rgba_region_impl(w, h, region, params, None).expect("unscoped gradient completes")
+}
+
+pub(crate) fn gradient_rgba_region_cancellable(
+    w: i32,
+    h: i32,
+    region: (i32, i32, i32, i32),
+    params: &GradientFillParams,
+) -> Option<Vec<[u8; 4]>> {
+    gradient_rgba_region_impl(w, h, region, params, pictura_core::job::current())
+}
+
+fn gradient_rgba_region_impl(
+    w: i32,
+    h: i32,
+    region: (i32, i32, i32, i32),
+    params: &GradientFillParams,
+    job: Option<std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<[u8; 4]>> {
     let (sx0, sy0, sx1, sy1) = region;
     let sw = (sx1 - sx0).max(0) as usize;
     let sh = (sy1 - sy0).max(0) as usize;
     #[cfg(test)]
     GRADIENT_SAMPLES.with(|n| n.set(n.get() + (sw * sh) as u64));
-    let mut out = vec![[0u8, 0, 0, 255]; sw * sh];
+    let count = sw * sh;
+    let mut out = Vec::with_capacity(count);
+    while out.len() < count {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
+        out.resize(out.len().saturating_add(1024).min(count), [0u8, 0, 0, 255]);
+    }
     if w <= 0 || h <= 0 || sw == 0 || sh == 0 {
-        return out;
+        return Some(out);
     }
     let wf = w as f64;
     let hf = h as f64;
@@ -79,7 +105,7 @@ pub fn gradient_rgba_region(
     let ratio = angle.rem_euclid(90.0);
     let s = (params.scale as f64 / 100.0) * ((90.0 - ratio) / 90.0 * wf + (ratio / 90.0) * hf);
     if !s.is_finite() || s <= 0.0 {
-        return out;
+        return Some(out);
     }
     let theta = angle.rem_euclid(360.0).to_radians();
     let (sin_t, cos_t) = (theta.sin(), theta.cos());
@@ -98,9 +124,27 @@ pub fn gradient_rgba_region(
     out.par_chunks_mut(sw)
         .enumerate()
         .for_each(|(row, output)| {
+            #[cfg(test)]
+            if let Some(job) = &job {
+                if row > 0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "effect-gradient",
+                        row as u64,
+                    )
+                {
+                    return;
+                }
+            }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let j = sy0 + row as i32;
             let y = y0 + j as f64 * y_step;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let i = sx0 + column as i32;
                 let x = x0 + i as f64 * x_step;
                 let mut z = match params.kind {
@@ -122,7 +166,7 @@ pub fn gradient_rgba_region(
                 *out = sample_stops(&params.stops, z);
             }
         });
-    out
+    (!job.as_ref().is_some_and(|job| job.cancelled())).then_some(out)
 }
 
 /// Linearly sample `stops` at index `z ∈ [0, 1]` (`z * 4096`), clamping outside
@@ -409,25 +453,76 @@ pub(crate) fn pattern_tile_region(
     anchor: (i32, i32),
     region: (i32, i32, i32, i32),
 ) -> Vec<[u8; 4]> {
+    pattern_tile_region_impl(patterns, params, anchor, region, None)
+        .expect("unscoped pattern completes")
+}
+
+pub(crate) fn pattern_tile_region_cancellable(
+    patterns: &[PatternPixels],
+    params: &PatternFillParams,
+    anchor: (i32, i32),
+    region: (i32, i32, i32, i32),
+) -> Option<Vec<[u8; 4]>> {
+    pattern_tile_region_impl(
+        patterns,
+        params,
+        anchor,
+        region,
+        pictura_core::job::current(),
+    )
+}
+
+fn pattern_tile_region_impl(
+    patterns: &[PatternPixels],
+    params: &PatternFillParams,
+    anchor: (i32, i32),
+    region: (i32, i32, i32, i32),
+    job: Option<std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<[u8; 4]>> {
     let pattern = patterns.iter().find(|p| p.pattern_id == params.pattern_id);
     let tile = tile_for(pattern, params);
     let (x0, y0, x1, y1) = region;
     let sw = (x1 - x0).max(0) as usize;
     let sh = (y1 - y0).max(0) as usize;
-    let mut out = vec![[0u8, 0, 0, 0]; sw * sh];
+    let count = sw * sh;
+    let mut out = Vec::with_capacity(count);
+    while out.len() < count {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
+        out.resize(out.len().saturating_add(1024).min(count), [0; 4]);
+    }
     if sw == 0 || sh == 0 {
-        return out;
+        return Some(out);
     }
     out.par_chunks_mut(sw)
         .enumerate()
         .for_each(|(row, output)| {
+            #[cfg(test)]
+            if let Some(job) = &job {
+                if row > 0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "effect-pattern",
+                        row as u64,
+                    )
+                {
+                    return;
+                }
+            }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let y = y0 + row as i32;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let x = x0 + column as i32;
                 *out = tile.sample(x, y, anchor.0, anchor.1);
             }
         });
-    out
+    (!job.as_ref().is_some_and(|job| job.cancelled())).then_some(out)
 }
 
 /// Bake the tiled pattern (or placeholder) for a rect into row-major RGBA, for
@@ -493,6 +588,7 @@ pub(crate) fn fill_coverage_matte(
     region: (i32, i32, i32, i32),
     out: &mut [f32],
 ) -> bool {
+    let job = pictura_core::job::current();
     let (rx0, ry0, rx1, ry1) = region;
     let rw = (rx1 - rx0) as usize;
     let ix0 = layer.rect.left.max(rx0);
@@ -509,7 +605,13 @@ pub(crate) fn fill_coverage_matte(
         pictura_core::FillContent::Solid(rgba) => {
             let alpha = rgba[3] as f32 / 255.0;
             for y in iy0..iy1 {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     put(x, y, alpha);
                 }
             }
@@ -517,7 +619,13 @@ pub(crate) fn fill_coverage_matte(
         }
         pictura_core::FillContent::Gradient(_) => {
             for y in iy0..iy1 {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     put(x, y, 1.0);
                 }
             }
@@ -528,7 +636,13 @@ pub(crate) fn fill_coverage_matte(
             let pattern = patterns.iter().find(|p| p.pattern_id == params.pattern_id);
             let tile = tile_for(pattern, params);
             for y in iy0..iy1 {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     let c = tile.sample(x, y, layer.rect.left, layer.rect.top);
                     put(x, y, c[3] as f32 / 255.0);
                 }

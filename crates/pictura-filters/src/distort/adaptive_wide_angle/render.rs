@@ -33,16 +33,35 @@ impl AwaSource {
         }
     }
 
-    /// A source over a three- or four-plane buffer (straight alpha).
-    pub fn from_buffer(buf: &PixelBuffer) -> Self {
+    /// Copy a three- or four-plane source, polling between chunks in a job.
+    pub fn from_buffer(buf: &PixelBuffer) -> Option<Self> {
+        if !matches!(buf.channels, 3 | 4) {
+            return None;
+        }
         let n = buf.pixel_count();
-        let plane = |c: usize| -> Plane<u8> { buf.data[c * n..(c + 1) * n].to_vec().into() };
-        Self::new(
-            buf.width,
-            buf.height,
-            [plane(0), plane(1), plane(2)],
-            (buf.channels == 4).then(|| plane(3)),
-        )
+        let job = crate::cancel::current();
+        let plane = |c: usize| -> Option<Plane<u8>> {
+            let mut out = Vec::with_capacity(n);
+            for offset in (0..n).step_by(4096) {
+                if (offset > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "awa-source", offset as u64))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
+                let end = (offset + 4096).min(n);
+                out.resize(end, 0);
+                buf.data.read_into(c * n + offset, &mut out[offset..end]);
+            }
+            Some(out.into())
+        };
+        let color = [plane(0)?, plane(1)?, plane(2)?];
+        let alpha = if buf.channels == 4 {
+            Some(plane(3)?)
+        } else {
+            None
+        };
+        Some(Self::new(buf.width, buf.height, color, alpha))
     }
 
     /// Straight colour and alpha (0..255) at source point `p`.
@@ -98,17 +117,30 @@ impl AwaSource {
     /// The layer unwarped: a `w`×`h` premultiplied RGBA8 view whose pixel
     /// `(i, j)` shows layer point `origin + ((i + ½) / zoom, (j + ½) / zoom)`,
     /// clear off the layer.
-    pub fn render(&self, origin: [f64; 2], zoom: f64, size: (usize, usize), out: &mut [u8]) {
+    pub fn render(
+        &self,
+        origin: [f64; 2],
+        zoom: f64,
+        size: (usize, usize),
+        out: &mut [u8],
+    ) -> Option<()> {
         if size.0 == 0 {
-            return;
+            return Some(());
         }
+        let job = crate::cancel::current();
         let (lw, lh) = (self.width as f64, self.height as f64);
         out.par_chunks_mut(size.0 * 4)
             .take(size.1)
             .enumerate()
-            .for_each(|(j, row)| {
+            .try_for_each(|(j, row)| {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let y = origin[1] + (j as f64 + 0.5) / zoom;
                 for (i, px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     let x = origin[0] + (i as f64 + 0.5) / zoom;
                     let inside = (0.0..lw).contains(&x) && (0.0..lh).contains(&y);
                     px.copy_from_slice(&if inside {
@@ -117,7 +149,8 @@ impl AwaSource {
                         [0; 4]
                     });
                 }
-            });
+                Some(())
+            })
     }
 }
 
@@ -152,15 +185,30 @@ fn setup(
     origin: [f64; 2],
     zoom: f64,
     size: (usize, usize),
-) -> (Vec<Tri>, Vec<Vec<u32>>) {
+) -> Option<(Vec<Tri>, Vec<Vec<u32>>)> {
+    let job = crate::cancel::current();
     let view = |q: [f64; 2]| [(q[0] - origin[0]) * zoom, (q[1] - origin[1]) * zoom];
     let (w, h) = (size.0 as f64, size.1 as f64);
     let mut tris = Vec::new();
-    let mut bands = vec![Vec::new(); size.1.div_ceil(BAND)];
-    if size.0 == 0 || bands.is_empty() {
-        return (tris, bands);
+    let count = size.1.div_ceil(BAND);
+    let mut bands = Vec::with_capacity(count);
+    while bands.len() < count {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        bands.resize_with(bands.len().saturating_add(1024).min(count), Vec::new);
     }
-    for t in warp.triangles() {
+    if size.0 == 0 || bands.is_empty() {
+        return Some((tris, bands));
+    }
+    for (i, t) in warp.triangles().enumerate() {
+        if (i > 0
+            && i.is_multiple_of(256)
+            && crate::cancel::checkpoint(job.as_ref(), "awa-setup", i as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
         let o = t.map(|k| view(warp.fine_out[k]));
         let area = edge(o[0], o[1], o[2]);
         if area.abs() < 1e-12 {
@@ -188,11 +236,14 @@ fn setup(
             lo,
             hi,
         });
-        for band in bands.iter_mut().take(last + 1).skip(first) {
+        for (i, band) in bands.iter_mut().take(last + 1).skip(first).enumerate() {
+            if i.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             band.push(index);
         }
     }
-    (tris, bands)
+    Some((tris, bands))
 }
 
 /// The source point each pixel of rows `y0..y0 + rows` shows, NaN where no
@@ -204,12 +255,26 @@ fn raster_band(
     y0: usize,
     rows: usize,
     width: usize,
-) -> Vec<[f64; 2]> {
-    let mut out = vec![[f64::NAN; 2]; rows * width];
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<[f64; 2]>> {
+    let len = rows * width;
+    let mut out = Vec::with_capacity(len);
+    while out.len() < len {
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
+        out.resize(out.len().saturating_add(1024).min(len), [f64::NAN; 2]);
+    }
     for r in 0..rows {
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         let py = (y0 + r) as f64 + 0.5;
         let line = &mut out[r * width..(r + 1) * width];
         for t in list.iter().map(|&i| &tris[i as usize]) {
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
             if py < t.lo[1] || py > t.hi[1] {
                 continue;
             }
@@ -219,6 +284,9 @@ fn raster_band(
                 continue;
             }
             for (i, px) in line.iter_mut().enumerate().take(to as usize + 1).skip(from) {
+                if i.is_multiple_of(256) && crate::cancel::cancelled(job) {
+                    return None;
+                }
                 if !px[0].is_nan() {
                     continue;
                 }
@@ -239,13 +307,14 @@ fn raster_band(
             }
         }
     }
-    out
+    Some(out)
 }
 
 impl AwaWarp {
     /// The corrected layer as a `w`×`h` premultiplied RGBA8 view whose pixel
     /// `(i, j)` shows output point `origin + ((i + ½) / zoom, (j + ½) / zoom)`,
-    /// clear where nothing lands.
+    /// clear where nothing lands. A cancelled render returns `None`; its
+    /// output buffer must then be discarded.
     pub fn render(
         &self,
         source: &AwaSource,
@@ -253,41 +322,89 @@ impl AwaWarp {
         zoom: f64,
         size: (usize, usize),
         out: &mut [u8],
-    ) {
+    ) -> Option<()> {
         if size.0 == 0 || size.1 == 0 {
-            return;
+            return Some(());
         }
-        let (tris, bands) = setup(self, origin, zoom, size);
+        let job = crate::cancel::current();
+        let (tris, bands) = setup(self, origin, zoom, size)?;
         out.par_chunks_mut(size.0 * 4 * BAND)
             .take(bands.len())
             .enumerate()
-            .for_each(|(b, chunk)| {
+            .try_for_each(|(b, chunk)| {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let rows = chunk.len() / (size.0 * 4);
-                let coords = raster_band(&self.lens, &tris, &bands[b], b * BAND, rows, size.0);
-                for (px, s) in chunk.as_chunks_mut::<4>().0.iter_mut().zip(&coords) {
+                let coords = raster_band(
+                    &self.lens,
+                    &tris,
+                    &bands[b],
+                    b * BAND,
+                    rows,
+                    size.0,
+                    job.as_ref(),
+                )?;
+                for (i, (px, s)) in chunk
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(&coords)
+                    .enumerate()
+                {
+                    if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     px.copy_from_slice(&if s[0].is_nan() {
                         [0; 4]
                     } else {
                         premultiplied(source.sample(*s))
                     });
                 }
-            });
+                Some(())
+            })
     }
 }
 
 /// Write the corrected `source` over `buf`'s planes.
-pub(super) fn commit(warp: &AwaWarp, source: &AwaSource, buf: &mut PixelBuffer) {
+pub(super) fn commit(warp: &AwaWarp, source: &AwaSource, buf: &mut PixelBuffer) -> Option<()> {
     let (w, h) = (buf.width as usize, buf.height as usize);
     let planes = buf.channels as usize;
-    let (tris, bands) = setup(warp, [0.0; 2], 1.0, (w, h));
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let (tris, bands) = setup(warp, [0.0; 2], 1.0, (w, h))?;
     let blank: [u8; 4] = if planes == 4 { [0; 4] } else { [255; 4] };
-    let results: Vec<Vec<u8>> = (0..bands.len())
+    let results: Option<Vec<Vec<u8>>> = (0..bands.len())
         .into_par_iter()
         .map(|b| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "awa-raster") {
+                return None;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let rows = BAND.min(h - b * BAND);
-            let coords = raster_band(&warp.lens, &tris, &bands[b], b * BAND, rows, w);
-            let mut out = vec![0u8; coords.len() * planes];
-            for (px, s) in out.chunks_exact_mut(planes).zip(&coords) {
+            let coords = raster_band(
+                &warp.lens,
+                &tris,
+                &bands[b],
+                b * BAND,
+                rows,
+                w,
+                job.as_ref(),
+            )?;
+            let mut out = Vec::with_capacity(coords.len() * planes);
+            while out.len() < coords.len() * planes {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                out.resize(
+                    out.len().saturating_add(4096).min(coords.len() * planes),
+                    0u8,
+                );
+            }
+            for (i, (px, s)) in out.chunks_exact_mut(planes).zip(&coords).enumerate() {
+                if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 if s[0].is_nan() {
                     px.copy_from_slice(&blank[..planes]);
                     continue;
@@ -297,17 +414,28 @@ pub(super) fn commit(warp: &AwaWarp, source: &AwaSource, buf: &mut PixelBuffer) 
                     *o = v[c].round().clamp(0.0, 255.0) as u8;
                 }
             }
-            out
+            Some(out)
         })
         .collect();
+    let results = results?;
     let n = w * h;
     let data = &mut *buf.data;
+    let mut written = 0u64;
     for (b, band) in results.iter().enumerate() {
         for (k, px) in band.chunks_exact(planes).enumerate() {
+            if (k.is_multiple_of(1024)
+                && written > 0
+                && crate::cancel::checkpoint(job.as_ref(), "awa-writeback", written))
+                || (k.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()))
+            {
+                return None;
+            }
             let at = b * BAND * w + k;
             for (c, &v) in px.iter().enumerate() {
                 data[c * n + at] = v;
             }
+            written += 1;
         }
     }
+    Some(())
 }

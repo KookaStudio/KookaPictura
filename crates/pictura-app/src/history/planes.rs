@@ -6,6 +6,22 @@ use pictura_core::Residency;
 use pictura_core::{fresh_stamp, Document, Layer, Plane, PsdRect, SharedTile, TileRef};
 use rayon::prelude::*;
 
+#[cfg(test)]
+use crate::filter_cancel_test_support as cancel_test_support;
+
+pub(super) fn history_cancelled(
+    job: &std::sync::Arc<pictura_core::job::JobProgress>,
+    stage: &'static str,
+) -> bool {
+    #[cfg(test)]
+    if cancel_test_support::checkpoint(job, stage) {
+        return true;
+    }
+    #[cfg(not(test))]
+    let _ = stage;
+    job.cancelled()
+}
+
 /// One changed 256² tile of one plane: a reference to the tile, never a copy
 /// of its samples (#1215). It holds one side of the change, whichever side the
 /// materialized state it is walked from does not: the tile before it while the
@@ -40,18 +56,42 @@ pub(super) fn allocation(tile: &SharedTile<u8>) -> Option<(usize, usize)> {
 
 /// Every allocation of `doc`'s tracked planes, as `(address, bytes)`.
 pub(super) fn doc_allocations(doc: &Document) -> Vec<(usize, usize)> {
+    let job = pictura_core::job::current();
     let mut out = Vec::new();
-    each_plane(doc, &mut |p, _, _, _| out.extend(p.allocations()));
+    each_plane(doc, &mut |p, _, _, _| {
+        if let Some(job) = &job {
+            if let Some(allocations) = p.allocations_cancellable(|| job.cancelled()) {
+                for chunk in allocations.chunks(256) {
+                    if job.cancelled() {
+                        return;
+                    }
+                    out.extend_from_slice(chunk);
+                }
+            }
+        } else {
+            out.extend(p.allocations());
+        }
+    });
     out
 }
 
 /// Every tile allocation `deltas` hold.
 pub(super) fn delta_allocations(deltas: &[PlaneDelta]) -> Vec<(usize, usize)> {
-    deltas
-        .iter()
-        .flat_map(|d| d.tiles.iter())
-        .filter_map(|t| allocation(&t.tile))
-        .collect()
+    let job = pictura_core::job::current();
+    let mut out = Vec::new();
+    let mut count = 0usize;
+    for delta in deltas {
+        for tile in &delta.tiles {
+            if count.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return out;
+            }
+            if let Some(allocation) = allocation(&tile.tile) {
+                out.push(allocation);
+            }
+            count += 1;
+        }
+    }
+    out
 }
 
 /// What a tracked plane is, which decides what its change does to the picture.
@@ -142,11 +182,28 @@ pub(super) fn diff_into(
     hint: Option<&[PsdRect]>,
     census: &mut TileCensus,
 ) -> Option<Vec<PlaneDelta>> {
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+    if cancelled() {
+        return None;
+    }
     let hint = hint.filter(|hint| !hint.is_empty());
     tile_planes(current);
+    if cancelled() {
+        return None;
+    }
     tile_planes(next);
+    if cancelled() {
+        return None;
+    }
     let prev_planes = planes(current);
+    if cancelled() {
+        return None;
+    }
     let next_planes = planes(next);
+    if cancelled() {
+        return None;
+    }
     if prev_planes.len() != next_planes.len()
         || prev_planes
             .iter()
@@ -160,11 +217,25 @@ pub(super) fn diff_into(
     }
     // A plane too degenerate to tile has no tiles to share: any change to one
     // is stored with a full state.
-    if prev_planes
-        .iter()
-        .zip(&next_planes)
-        .any(|(a, b)| !alike(&a.0, &b.0) && !known_equal(&a.0, &b.0) && a.0 != b.0)
-    {
+    if prev_planes.iter().zip(&next_planes).any(|(a, b)| {
+        !alike(&a.0, &b.0)
+            && !known_equal(&a.0, &b.0)
+            && match &job {
+                Some(job) => {
+                    let mut checks = 0usize;
+                    !equal_samples(&a.0, &b.0, || {
+                        checks += 1;
+                        if checks > 1 {
+                            history_cancelled(job, "history-flat-diff")
+                        } else {
+                            job.cancelled()
+                        }
+                    })
+                    .unwrap_or(false)
+                }
+                None => a.0 != b.0,
+            }
+    }) {
         return None;
     }
     let doc_height = current.height as usize;
@@ -172,6 +243,9 @@ pub(super) fn diff_into(
     let mut out = Vec::new();
     let mut index = 0;
     each_plane_mut(current, &mut |plane, _, _, placement| {
+        if cancelled() {
+            return;
+        }
         let (after, _, _, _) = &next_planes[index];
         let at = index;
         index += 1;
@@ -181,14 +255,30 @@ pub(super) fn diff_into(
         let compared: Vec<(usize, Option<Changed>)> = unshared(plane, after)
             .into_par_iter()
             .filter(|&i| {
-                plane
-                    .tile_rect(i)
-                    .is_some_and(|(x, y, w, h)| tile_hits(hint, placement, doc_height, x, y, w, h))
+                !cancelled()
+                    && plane.tile_rect(i).is_some_and(|(x, y, w, h)| {
+                        tile_hits(hint, placement, doc_height, x, y, w, h)
+                    })
             })
-            .map(|i| (i, changed_or_away(plane, after, i)))
+            .map(|i| {
+                (
+                    i,
+                    if job
+                        .as_ref()
+                        .is_some_and(|job| history_cancelled(job, "history-diff"))
+                    {
+                        None
+                    } else {
+                        changed_or_away(plane, after, i)
+                    },
+                )
+            })
             .collect();
         let mut tiles = Vec::new();
         for (i, changed) in compared {
+            if cancelled() {
+                return;
+            }
             let Some(before) = plane.history_tile(i) else {
                 continue;
             };
@@ -215,7 +305,11 @@ pub(super) fn diff_into(
             out.push(PlaneDelta { index: at, tiles });
         }
     });
-    Some(out)
+    if cancelled() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// Whether `a` and `b` are tiled alike, so their tiles pair up by index.
@@ -225,7 +319,17 @@ fn alike(a: &Plane<u8>, b: &Plane<u8>) -> bool {
 
 /// The tiles of `before` that `after`, tiled alike, does not share.
 fn unshared(before: &Plane<u8>, after: &Plane<u8>) -> Vec<usize> {
+    let job = pictura_core::job::current();
     (0..before.tile_count())
+        .take_while(|&i| {
+            !job.as_ref().is_some_and(|job| {
+                if i > 0 {
+                    history_cancelled(job, "history-unshared")
+                } else {
+                    job.cancelled()
+                }
+            })
+        })
         .filter(|&i| !before.shares_tile(i, after))
         .collect()
 }
@@ -373,8 +477,16 @@ pub(super) fn composite_change(
 /// so tiles the two share are skipped and the rest compare one tile per core,
 /// stopping at the first that differs.
 pub(super) fn composite_unchanged(a: &mut Document, b: &mut Document) -> bool {
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
     tile_planes(a);
+    if cancelled() {
+        return false;
+    }
     tile_planes(b);
+    if cancelled() {
+        return false;
+    }
     let (left, right) = (a.composite.buffer(), b.composite.buffer());
     if (left.width, left.height, left.channels) != (right.width, right.height, right.channels) {
         return false;
@@ -387,18 +499,58 @@ pub(super) fn composite_unchanged(a: &mut Document, b: &mut Document) -> bool {
         return true;
     }
     if !alike(left, right) {
-        return left == right;
+        if job.is_none() {
+            return left == right;
+        }
+        return equal_samples(left, right, cancelled).unwrap_or(false);
     }
-    unshared(left, right)
+    let indices = unshared(left, right);
+    if cancelled() {
+        return false;
+    }
+    let equal = indices
         .into_par_iter()
-        .all(|i| tile_eq(left, right, i))
+        .all(|i| !cancelled() && tile_eq(left, right, i));
+    equal && !cancelled()
+}
+
+fn equal_samples(
+    left: &Plane<u8>,
+    right: &Plane<u8>,
+    mut cancelled: impl FnMut() -> bool,
+) -> Option<bool> {
+    if left.len() != right.len() {
+        return Some(false);
+    }
+    let mut a = [0u8; 4096];
+    let mut b = [0u8; 4096];
+    for start in (0..left.len()).step_by(a.len()) {
+        if cancelled() {
+            return None;
+        }
+        let len = (left.len() - start).min(a.len());
+        left.read_into(start, &mut a[..len]);
+        right.read_into(start, &mut b[..len]);
+        if a[..len] != b[..len] {
+            return Some(false);
+        }
+    }
+    if cancelled() {
+        None
+    } else {
+        Some(true)
+    }
 }
 
 /// Tile every tracked plane (the composite per channel), and settle it, so a
 /// tile-level scan and write can share tiles and uniform tiles hold nothing.
 pub(super) fn tile_planes(doc: &mut Document) {
+    let job = pictura_core::job::current();
     let doc_height = doc.height as usize;
     each_plane_mut(doc, &mut |plane, width, height, placement| {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let height = match placement {
             PlanePlacement::Composite => doc_height,
             _ => height,
@@ -413,9 +565,37 @@ pub(super) fn tile_planes(doc: &mut Document) {
             else {
                 return;
             };
-            plane.tile(width, height);
+            if let Some(job) = &job {
+                let mut checks = 0usize;
+                if plane
+                    .tile_cancellable(width, height, || {
+                        checks += 1;
+                        if checks > 2 {
+                            history_cancelled(job, "history-tile")
+                        } else {
+                            job.cancelled()
+                        }
+                    })
+                    .is_none()
+                {
+                    return;
+                }
+            } else {
+                plane.tile(width, height);
+            }
         }
-        plane.settle();
+        if let Some(job) = &job {
+            for i in 0..plane.tile_count() {
+                if job.cancelled() {
+                    return;
+                }
+                if let Some((x, y, w, h)) = plane.tile_rect(i) {
+                    plane.settle_rect(x..x + w, y..y + h);
+                }
+            }
+        } else {
+            plane.settle();
+        }
     });
 }
 
@@ -438,7 +618,16 @@ fn planes_moved(
 }
 
 fn known_equal(a: &Plane<u8>, b: &Plane<u8>) -> bool {
-    (a.stamp() != 0 && a.stamp() == b.stamp()) || (a.len() == b.len() && a.shares(b))
+    if a.stamp() != 0 && a.stamp() == b.stamp() {
+        return true;
+    }
+    if a.len() != b.len() {
+        return false;
+    }
+    match pictura_core::job::current() {
+        Some(job) => a.shares_cancellable(b, || job.cancelled()).unwrap_or(false),
+        None => a.shares(b),
+    }
 }
 
 /// Whether sub-rectangle `(x, y, w, h)` (tile-local) holds the same samples in
@@ -525,11 +714,23 @@ fn intersects(a: PsdRect, b: PsdRect) -> bool {
 /// Put each delta's tile into `doc`, leaving the deltas as they are: a walk
 /// that rebuilds a state apart from the cursor. Tiles are shared, not copied.
 pub(super) fn apply_tiles(doc: &mut Document, deltas: &[PlaneDelta]) {
+    let job = pictura_core::job::current();
+    let mut processed = 0usize;
     for delta in deltas {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let mut index = 0;
         each_plane_mut(doc, &mut |plane, _, _, _| {
             if index == delta.index {
                 for t in &delta.tiles {
+                    if job.as_ref().is_some_and(|job| {
+                        (processed > 0 && history_cancelled(job, "history-apply"))
+                            || job.cancelled()
+                    }) {
+                        return;
+                    }
+                    processed += 1;
                     let mut held = t.tile.clone();
                     plane.swap_tile(t.index, &mut held);
                 }
@@ -554,11 +755,22 @@ pub(super) fn swap_tiles(
     deltas: &mut [PlaneDelta],
     census: &mut TileCensus,
 ) {
+    let job = pictura_core::job::current();
+    let mut processed = 0usize;
     for delta in deltas.iter_mut() {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let mut index = 0;
         each_plane_mut(doc, &mut |plane, _, _, _| {
             if index == delta.index {
                 for t in delta.tiles.iter_mut() {
+                    if job.as_ref().is_some_and(|job| {
+                        (processed > 0 && history_cancelled(job, "history-swap")) || job.cancelled()
+                    }) {
+                        return;
+                    }
+                    processed += 1;
                     let held = allocation(&t.tile);
                     if plane.swap_tile(t.index, &mut t.tile) {
                         let taken = allocation(&t.tile);
@@ -571,6 +783,9 @@ pub(super) fn swap_tiles(
             }
             index += 1;
         });
+    }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return;
     }
     let Some(live) = live else {
         return;
@@ -692,9 +907,26 @@ pub(super) fn stamp_agreed(private: &mut Document, live: &mut Document) {
 }
 
 fn planes(doc: &Document) -> Vec<(Plane<u8>, usize, usize, PlanePlacement)> {
+    let job = pictura_core::job::current();
     let mut out = Vec::new();
     each_plane(doc, &mut |p, w, h, placement| {
-        out.push((p.clone(), w, h, placement))
+        let plane = match &job {
+            Some(job) => {
+                let mut checks = 0usize;
+                p.clone_cancellable(|| {
+                    checks += 1;
+                    if checks > 2 {
+                        history_cancelled(job, "history-clone")
+                    } else {
+                        job.cancelled()
+                    }
+                })
+            }
+            None => Some(p.clone()),
+        };
+        if let Some(plane) = plane {
+            out.push((plane, w, h, placement));
+        }
     });
     out
 }
@@ -848,3 +1080,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "planes/cancellation_tests.rs"]
+mod cancellation_tests;

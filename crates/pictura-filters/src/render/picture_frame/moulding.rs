@@ -101,9 +101,18 @@ pub(super) fn moulding(
     let width = pixmap.width() as i32;
     let reach_in = (inset + band + reach + 2.0) as i32;
 
+    let job = crate::cancel::current();
     for y in 0..pixmap.height() as i32 {
+        if crate::cancel::cancelled(job.as_ref())
+            || (y > 0 && crate::cancel::checkpoint(job.as_ref(), "frame-moulding", y as u64))
+        {
+            return;
+        }
         let near_y = y < reach_in || y >= pixmap.height() as i32 - reach_in;
         for x in 0..width {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             // Only the border can be touched; skip the middle outright.
             if !near_y && x >= reach_in && x < width - reach_in {
                 continue;

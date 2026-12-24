@@ -1,7 +1,7 @@
 //! Smart Object previews built from a cached chain or a bounded staged copy.
 
 use pictura_codec::FilterStep;
-use pictura_core::{Document, PixelBuffer, PsdRect};
+use pictura_core::{Document, FilterMask, PixelBuffer, PsdRect};
 
 use super::super::state::PictureViewRust;
 use super::canvas_proxy::pre_preview_sources;
@@ -25,23 +25,58 @@ pub(super) fn smart_proxy_with_budget(
     scale: f64,
     budget: usize,
 ) -> Option<PixelBuffer> {
-    if budget == 0 || rust.modal_transform_blocks_edit() || rust.document_job_pending() {
+    let input = SmartProxyInput::capture(rust)?;
+    let (source, _) = pre_preview_sources(rust)?;
+    render_smart_proxy(&input, &source, steps, gallery, region, scale, budget)
+}
+
+/// A snapshot of the view state that the bounded worker needs.
+pub(super) struct SmartProxyInput {
+    path: String,
+    editing: Option<usize>,
+    selection: Option<FilterMask>,
+}
+
+impl SmartProxyInput {
+    pub(super) fn capture(rust: &PictureViewRust) -> Option<Self> {
+        if rust.modal_transform_blocks_edit() || rust.document_job_pending() {
+            return None;
+        }
+        let path = rust.layer_target.single()?;
+        let editing = rust
+            .smart_filter_edit
+            .as_ref()
+            .filter(|(p, _)| p == path)
+            .map(|(_, i)| *i);
+        Some(Self {
+            path: path.to_owned(),
+            editing,
+            selection: selection_mask(rust),
+        })
+    }
+}
+
+pub(super) fn render_smart_proxy(
+    input: &SmartProxyInput,
+    source: &Document,
+    steps: &[FilterStep],
+    gallery: bool,
+    region: PsdRect,
+    scale: f64,
+    budget: usize,
+) -> Option<PixelBuffer> {
+    if budget == 0 {
         return None;
     }
-    let (source, _) = pre_preview_sources(rust)?;
-    let path = rust.layer_target.single()?;
+    let path = input.path.as_str();
+    let editing = input.editing;
     let region = region.clip_to(source.width, source.height)?;
     let scale = if scale.is_finite() && scale > 0.0 {
         scale.min(1.0)
     } else {
         1.0
     };
-    let editing = rust
-        .smart_filter_edit
-        .as_ref()
-        .filter(|(p, _)| p == path)
-        .map(|(_, i)| *i);
-    let layer = pictura_render::resolve_path(&source, path)?;
+    let layer = pictura_render::resolve_path(source, path)?;
     let object = layer.smart_object()?;
     let end = editing.unwrap_or(object.smart_filters.len());
     if end > object.smart_filters.len()
@@ -56,7 +91,7 @@ pub(super) fn smart_proxy_with_budget(
     } else {
         Some(pictura_render::smart_filter_record(steps, gallery)?)
     };
-    if editing.is_none() && rust.session.selection.is_none() {
+    if editing.is_none() && input.selection.is_none() {
         let filters = steps
             .iter()
             .map(|step| {
@@ -87,10 +122,10 @@ pub(super) fn smart_proxy_with_budget(
         let aligned = (scale == 1.0 || expanded == region) && (expanded == whole || local);
         if aligned
             && sampling_is_bounded(expanded, expanded, scale)
-            && pictura_render::FilterProxy::smart_cached_allowed(&source, path, expanded, budget)
+            && pictura_render::FilterProxy::smart_cached_allowed(source, path, expanded, budget)
         {
             if let Some(image) = pictura_render::FilterProxy::render_cached_smart(
-                &source, path, expanded, scale, &filters, false, budget,
+                source, path, expanded, scale, &filters, false, budget,
             ) {
                 if let Some(cropped) = crop(&image, expanded, region, scale) {
                     return Some(cropped);
@@ -105,13 +140,13 @@ pub(super) fn smart_proxy_with_budget(
         right: source.width as i32,
     };
     if !sampling_is_bounded(whole, region, scale)
-        || !pictura_render::FilterProxy::smart_stage_allowed(&source, path, budget)
+        || !pictura_render::FilterProxy::smart_stage_allowed(source, path, budget)
     {
         return None;
     }
-    let mut staged = source;
+    let mut staged = source.clone();
     let selection = if editing.is_none() {
-        selection_mask(rust)
+        input.selection.clone()
     } else {
         None
     };

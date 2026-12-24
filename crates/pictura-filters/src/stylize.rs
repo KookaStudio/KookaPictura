@@ -20,11 +20,27 @@ pub fn solarize(buf: &mut PixelBuffer) -> Result<(), FilterError> {
     validate(buf)?;
     let n = buf.pixel_count();
     let planes = (buf.channels as usize).min(3);
+    let job = crate::cancel::current();
+    let mut completed = 0u64;
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(n.div_ceil(4096)) as u64);
+    }
     for c in 0..planes {
         let base = c * n;
-        for v in &mut buf.data[base..base + n] {
-            if *v >= 128 {
-                *v = 255 - *v;
+        for chunk in buf.data[base..base + n].chunks_mut(4096) {
+            if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
+                || crate::cancel::checkpoint(job.as_ref(), "solarize-block", completed)
+            {
+                return Err(FilterError::Cancelled);
+            }
+            for v in chunk {
+                if *v >= 128 {
+                    *v = 255 - *v;
+                }
+            }
+            completed += 1;
+            if let Some(job) = &job {
+                job.advance(1);
             }
         }
     }

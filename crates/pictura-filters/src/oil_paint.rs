@@ -69,19 +69,56 @@ pub fn oil_paint(
     let h = buf.height as usize;
     let planes = (buf.channels as usize).min(3);
     let src = buf.data.clone();
+    let job = crate::cancel::current();
+    let mut completed = 0u64;
+    if let Some(job) = &job {
+        job.begin_stage(h.saturating_mul(3).saturating_add(n.div_ceil(1024)) as u64);
+    }
 
-    let lum: Vec<f64> = (0..n)
-        .map(|i| luma(src[i] as f64, src[n + i] as f64, src[2 * n + i] as f64))
-        .collect();
+    let mut lum = Vec::with_capacity(n);
+    for i in 0..n {
+        if i.is_multiple_of(1024) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return Ok(());
+            }
+            if i > 0 {
+                completed += 1;
+                if let Some(job) = &job {
+                    job.advance(1);
+                }
+            }
+        }
+        lum.push(luma(
+            src[i] as f64,
+            src[n + i] as f64,
+            src[2 * n + i] as f64,
+        ));
+    }
+    if let Some(job) = &job {
+        job.advance(1);
+    }
+    completed += 1;
     let at = |x: isize, y: isize| lum[clamp_index(y, h) * w + clamp_index(x, w)];
 
     // 1-2. structure orientation (gradient tangent) + edge-stopping aggregation.
     let along = (1.0 + cleanliness * 0.9).round().max(1.0) as isize;
     let perp = (stylization * 0.4).round() as isize;
     let stop = 10.0 + stylization * 8.0;
-    let mut agg = vec![[0.0f64; 3]; n];
+    let Some(mut agg) =
+        crate::cancel::filled(n, [0.0f64; 3], job.as_ref(), "oil-aggregate-allocate")
+    else {
+        return Ok(());
+    };
     for y in 0..h {
+        if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
+            || crate::cancel::checkpoint(job.as_ref(), "oil-paint-work", completed)
+        {
+            return Ok(());
+        }
         for x in 0..w {
+            if x.is_multiple_of(16) && crate::cancel::cancelled(job.as_ref()) {
+                return Ok(());
+            }
             let xi = x as isize;
             let yi = y as isize;
             let li = at(xi, yi);
@@ -116,6 +153,10 @@ pub fn oil_paint(
                 agg[p][c] = a / wsum;
             }
         }
+        completed += 1;
+        if let Some(job) = &job {
+            job.advance(1);
+        }
     }
 
     // 3-5. height field (luma thickness + bristle ridge) + Lambert/Blinn-Phong.
@@ -125,12 +166,25 @@ pub fn oil_paint(
         let r = ((x * 37 + y * 17) as f64 * 0.11).sin();
         r * r
     };
-    let mut height = vec![0.0f64; n];
+    let Some(mut height) = crate::cancel::filled(n, 0.0, job.as_ref(), "oil-height-allocate")
+    else {
+        return Ok(());
+    };
     for y in 0..h {
+        if crate::cancel::checkpoint(job.as_ref(), "oil-paint-height", completed) {
+            return Ok(());
+        }
         for x in 0..w {
+            if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                return Ok(());
+            }
             let p = y * w + x;
             let al = luma(agg[p][0], agg[p][1], agg[p][2]) / 255.0;
             height[p] = al * (0.2 + 0.8 * scale_t) + bristle * 0.35 * ridge(x, y);
+        }
+        completed += 1;
+        if let Some(job) = &job {
+            job.advance(1);
         }
     }
 
@@ -141,7 +195,13 @@ pub fn oil_paint(
     let shine_t = shine / 10.0;
 
     for y in 0..h {
+        if crate::cancel::checkpoint(job.as_ref(), "oil-paint-shade", completed) {
+            return Ok(());
+        }
         for x in 0..w {
+            if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return Ok(());
+            }
             let p = y * w + x;
             let gx = height[y * w + clamp_index(x as isize + 1, w)]
                 - height[y * w + clamp_index(x as isize - 1, w)];
@@ -157,6 +217,10 @@ pub fn oil_paint(
             for (c, &a) in agg[p].iter().enumerate().take(planes) {
                 buf.data[c * n + p] = clamp_u8(a * lightf + 255.0 * spec * 0.7);
             }
+        }
+        completed += 1;
+        if let Some(job) = &job {
+            job.advance(1);
         }
     }
     Ok(())

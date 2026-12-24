@@ -106,7 +106,7 @@ pub(in crate::cxxqt_object) fn pane_buffer(
             right: doc.width as i32,
         };
         let scale = f64::from(max_edge) / f64::from(doc.width.max(doc.height).max(1));
-        let steps = [super::smart_apply::step(kind, params)?];
+        let steps = [super::smart_apply::single_step(kind, params)?];
         let buffer = smart_proxy_buffer(rust, &steps, false, region, scale)?;
         return Some(pictura_codec::buffer_to_srgb(doc, &buffer).into_owned());
     }
@@ -166,6 +166,12 @@ pub(in crate::cxxqt_object) fn pre_preview_sources(
         if let Some(layer) = pictura_render::resolve_path_mut(&mut doc, &preview.layer_path) {
             let original = preview.baseline.original(layer).into_owned();
             *layer = original;
+        }
+    }
+    if let Some((path, original)) = rust.session.live.mask_filter_preview() {
+        let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+        if let Some(layer) = pictura_render::resolve_path_mut(&mut doc, owner) {
+            *layer = original.clone();
         }
     }
     let mask = rust.session.selection.as_ref().map(|s| s.coverage());

@@ -307,8 +307,7 @@ fn apply_vector_edit(
         pictura_codec::edit_layer(layer, |parts| {
             let object = parts.smart_object.as_mut().expect("source checked above");
             object.vector_placement = Some(selection);
-            object.payload_digest = source.payload_digest();
-            *object.payload_mut() = source.payload_mut().clone();
+            object.share_payload_from(&source);
         });
         vector_geometry::install_proxy(layer, pixels)?;
         changed += 1;

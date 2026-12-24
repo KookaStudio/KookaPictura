@@ -61,6 +61,7 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
     if w == 0 || h == 0 {
         return Vec::new();
     }
+    let job = crate::cancel::current();
     let kernel = gaussian_kernel(sigma);
     let support = kernel.len() / 2;
     let mut across = vec![0.0f32; src.len()];
@@ -68,13 +69,25 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
     across.par_chunks_mut(w).enumerate().for_each_init(
         || (vec![0.0f64; w + 2 * support], vec![0.0f64; w]),
         |(padded, acc), (y, row)| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let line = &src[y * w..(y + 1) * w];
             for (i, p) in padded.iter_mut().enumerate() {
+                if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 *p = f64::from(line[clamp_index(i as isize - support as isize, w)]);
             }
             acc.fill(0.0);
             for (k, &weight) in kernel.iter().enumerate() {
-                rows::add_f64(acc, &padded[k..k + w], weight);
+                for (offset, out) in acc.chunks_mut(256).enumerate() {
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
+                    let start = k + offset * 256;
+                    rows::add_f64(out, &padded[start..start + out.len()], weight);
+                }
             }
             for (out, &value) in row.iter_mut().zip(acc.iter()) {
                 *out = value as f32;
@@ -85,10 +98,19 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
     out.par_chunks_mut(w).enumerate().for_each_init(
         || vec![0.0f64; w],
         |acc, (y, row)| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             acc.fill(0.0);
             for (k, &weight) in kernel.iter().enumerate() {
                 let sy = clamp_index((y + k) as isize - support as isize, h);
-                rows::add_f32_to_f64(acc, &across[sy * w..(sy + 1) * w], weight);
+                for (offset, out) in acc.chunks_mut(256).enumerate() {
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
+                    let start = sy * w + offset * 256;
+                    rows::add_f32_to_f64(out, &across[start..start + out.len()], weight);
+                }
             }
             for (out, &value) in row.iter_mut().zip(acc.iter()) {
                 *out = value as f32;
@@ -99,36 +121,91 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
 }
 
 /// Separable Gaussian blur of one `w`×`h` plane, clamp-to-edge.
-pub(crate) fn blur_plane(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
+pub(crate) fn blur_plane(src: &[f32], w: usize, h: usize, sigma: f32) -> Option<Vec<f32>> {
+    if w == 0 || h == 0 {
+        return Some(Vec::new());
+    }
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let kernel: Vec<f32> = gaussian_kernel(f64::from(sigma))
         .into_iter()
         .map(|k| k as f32)
         .collect();
     let support = (kernel.len() / 2) as isize;
-    let mut across = vec![0f32; w * h];
-    across.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-        let line = &src[y * w..y * w + w];
-        for (x, out) in row.iter_mut().enumerate() {
-            *out = kernel
-                .iter()
-                .enumerate()
-                .map(|(k, &kw)| kw * line[clamp_index(x as isize + k as isize - support, w)])
-                .sum();
+    let mut across = plane_blur_scratch(w * h, job.as_ref(), "plane-blur-allocate-horizontal")?;
+    across
+        .par_chunks_mut(w)
+        .enumerate()
+        .try_for_each(|(y, row)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "plane-blur-horizontal", done)
+            {
+                return Err(());
+            }
+            let line = &src[y * w..y * w + w];
+            for (x, out) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
+                *out = kernel
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &kw)| kw * line[clamp_index(x as isize + k as isize - support, w)])
+                    .sum();
+            }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+        .ok()?;
+    let mut out = plane_blur_scratch(w * h, job.as_ref(), "plane-blur-allocate-vertical")?;
+    out.par_chunks_mut(w)
+        .enumerate()
+        .try_for_each(|(y, row)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if crate::cancel::checkpoint(job.as_ref(), "plane-blur-vertical", done) {
+                return Err(());
+            }
+            for (x, o) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
+                *o = kernel
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &kw)| {
+                        kw * across[clamp_index(y as isize + k as isize - support, h) * w + x]
+                    })
+                    .sum();
+            }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+        .ok()?;
+    Some(out)
+}
+
+fn plane_blur_scratch(
+    len: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+) -> Option<Vec<f32>> {
+    if job.is_none() {
+        return Some(vec![0.0; len]);
+    }
+    if crate::cancel::cancelled(job) {
+        return None;
+    }
+    let mut data = Vec::with_capacity(len);
+    while data.len() < len {
+        if crate::cancel::cancelled(job)
+            || (!data.is_empty() && crate::cancel::checkpoint(job, stage, data.len() as u64))
+        {
+            return None;
         }
-    });
-    let mut out = vec![0f32; w * h];
-    out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-        for (x, o) in row.iter_mut().enumerate() {
-            *o = kernel
-                .iter()
-                .enumerate()
-                .map(|(k, &kw)| {
-                    kw * across[clamp_index(y as isize + k as isize - support, h) * w + x]
-                })
-                .sum();
-        }
-    });
-    out
+        data.resize((data.len() + 1024).min(len), 0.0);
+    }
+    Some(data)
 }
 
 /// Separable Gaussian blur of every plane of a 3/4-channel planar buffer,
@@ -144,29 +221,76 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
     let kernel: Vec<f32> = gaussian_kernel(sigma).iter().map(|&kw| kw as f32).collect();
     let support = kernel.len() / 2;
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    const TILE_ROWS: usize = 16;
+    const TILE_COLS: usize = 128;
+    if let Some(job) = &job {
+        let units = planes.saturating_mul(
+            h.saturating_add(h.div_ceil(TILE_ROWS).saturating_mul(w.div_ceil(TILE_COLS))),
+        );
+        job.begin_stage(units as u64);
+    }
     // Each pass accumulates a whole row one tap at a time, so it vectorizes;
     // every pixel still sums its taps in kernel order from zero, so the result
     // is byte-identical to a per-pixel serial loop (`blur_matches_the_per_pixel_sum`).
     for c in 0..planes {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let base = c * n;
-        let mut across = vec![0f32; n];
+        let mut across = Vec::with_capacity(n);
+        while across.len() < n {
+            if (!across.is_empty()
+                && crate::cancel::checkpoint(
+                    job.as_ref(),
+                    "gaussian-allocate",
+                    across.len() as u64,
+                ))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return;
+            }
+            across.resize(across.len().saturating_add(4096).min(n), 0f32);
+        }
         let src = &buf.data[base..base + n];
         across.par_chunks_mut(w).enumerate().for_each_init(
             || vec![0f32; w + 2 * support],
             |padded, (y, row)| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "gaussian-horizontal", done)
+                {
+                    return;
+                }
+                let _active = crate::cancel::profiling::enter(job.as_ref(), "gaussian-horizontal");
                 let line = &src[y * w..y * w + w];
                 for (i, p) in padded.iter_mut().enumerate() {
+                    if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     *p = f32::from(line[clamp_index(i as isize - support as isize, w)]);
                 }
-                for (k, &kw) in kernel.iter().enumerate() {
-                    rows::add_f32(row, &padded[k..k + w], kw);
+                for x0 in (0..w).step_by(TILE_COLS) {
+                    let x1 = (x0 + TILE_COLS).min(w);
+                    for (k, &kw) in kernel.iter().enumerate() {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return;
+                        }
+                        rows::add_f32(&mut row[x0..x1], &padded[k + x0..k + x1], kw);
+                    }
+                }
+                if let Some(job) = &job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
                 }
             },
         );
         // Keep adjacent rows' tap working set in private cache. Pixels still
         // accumulate every tap in order; tiling only changes the pixel schedule.
-        const TILE_ROWS: usize = 16;
-        const TILE_COLS: usize = 128;
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         buf.data.as_mut_slice()[base..base + n]
             .par_chunks_mut(w * TILE_ROWS)
             .enumerate()
@@ -175,10 +299,22 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
                 |acc, (band, output)| {
                     let height = output.len() / w;
                     for x0 in (0..w).step_by(TILE_COLS) {
+                        let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                        if (done > 0
+                            && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                            || crate::cancel::checkpoint(job.as_ref(), "gaussian-vertical", done)
+                        {
+                            return;
+                        }
+                        let _active =
+                            crate::cancel::profiling::enter(job.as_ref(), "gaussian-vertical");
                         let width = TILE_COLS.min(w - x0);
                         let acc = &mut acc[..height * width];
                         acc.fill(0.0);
                         for (k, &kw) in kernel.iter().enumerate() {
+                            if crate::cancel::cancelled(job.as_ref()) {
+                                return;
+                            }
                             for (row, sums) in acc.chunks_mut(width).enumerate() {
                                 let sy = clamp_index(
                                     (band * TILE_ROWS + row + k) as isize - support as isize,
@@ -191,6 +327,10 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
                             for (out, &a) in row[x0..x0 + width].iter_mut().zip(sums) {
                                 *out = a.round().clamp(0.0, 255.0) as u8;
                             }
+                        }
+                        if let Some(job) = &job {
+                            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            job.advance(1);
                         }
                     }
                 },

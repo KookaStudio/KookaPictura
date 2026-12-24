@@ -9,6 +9,27 @@ use pictura_core::memory::Side;
 use pictura_core::Document;
 use pictura_select::Selection;
 
+pub(super) fn census_adjust(
+    census: &mut pictura_core::memory::TileCensus,
+    side: Side,
+    allocations: Vec<(usize, usize)>,
+    add: bool,
+) {
+    let job = pictura_core::job::current();
+    for (i, chunk) in allocations.chunks(256).enumerate() {
+        if job.as_ref().is_some_and(|job| {
+            (i > 0 && super::planes::history_cancelled(job, "history-census")) || job.cancelled()
+        }) {
+            return;
+        }
+        if add {
+            census.add_all(side, chunk.iter().copied());
+        } else {
+            census.remove_all(side, chunk.iter().copied());
+        }
+    }
+}
+
 impl History {
     /// Append a non-linear capture as a full anchor after the last state,
     /// preserving the states after the cursor. The cursor state is stored into
@@ -31,17 +52,32 @@ impl History {
         let target_before = self.current_target.clone();
         self.current_target = target.clone();
         tile_planes(doc);
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let mut current = doc.clone();
         let stored_snapshot = Snapshot {
             doc: doc.clone(),
             selection: selection.clone(),
             quick_mask: None,
         };
-        self.census
-            .add_all(Side::Kept, doc_allocations(&stored_snapshot.doc));
+        census_adjust(
+            &mut self.census,
+            Side::Kept,
+            doc_allocations(&stored_snapshot.doc),
+            true,
+        );
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let stored = Stored::Full(stored_snapshot);
         stamp_agreed(&mut current, doc);
-        self.census.add_all(Side::Live, doc_allocations(&current));
+        census_adjust(
+            &mut self.census,
+            Side::Live,
+            doc_allocations(&current),
+            true,
+        );
         self.current = Some(Snapshot {
             doc: current,
             selection: selection.clone(),
@@ -61,7 +97,35 @@ impl History {
         });
         self.cursor = self.states.len() - 1;
         self.enforce_depth();
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         self.enforce_byte_cap();
+    }
+
+    pub(super) fn truncate_states_cancellable(
+        &mut self,
+        len: usize,
+        job: &std::sync::Arc<pictura_core::job::JobProgress>,
+    ) -> bool {
+        let len = len.min(self.states.len());
+        let mut removed = 0usize;
+        while self.states.len() > len {
+            if (removed > 0 && super::planes::history_cancelled(job, "history-truncate"))
+                || job.cancelled()
+            {
+                return false;
+            }
+            let entry = self.states.pop().expect("state exists");
+            census_adjust(
+                &mut self.census,
+                Side::Kept,
+                super::stored_allocations(&entry.stored),
+                false,
+            );
+            removed += 1;
+        }
+        !job.cancelled()
     }
 
     /// Retained state `i` materialized without moving the cursor or touching

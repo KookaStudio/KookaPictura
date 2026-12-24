@@ -52,6 +52,11 @@ pub fn offset(
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let mut completed = 0u64;
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(h) as u64);
+    }
     let fill = [
         background[0],
         background[1],
@@ -60,9 +65,19 @@ pub fn offset(
     ];
     for (c, &bg) in fill.iter().enumerate().take(planes) {
         let base = c * n;
-        let src = buf.data[base..base + n].to_vec();
+        let Some(src) = crate::cancel::clone_bytes(&buf.data[base..base + n], job.as_ref()) else {
+            return Err(FilterError::Cancelled);
+        };
         for y in 0..h {
+            if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
+                || crate::cancel::checkpoint(job.as_ref(), "offset-row", completed)
+            {
+                return Err(FilterError::Cancelled);
+            }
             for x in 0..w {
+                if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(FilterError::Cancelled);
+                }
                 let sx = x as i64 - horizontal as i64;
                 let sy = y as i64 - vertical as i64;
                 let value = if repeat {
@@ -79,6 +94,10 @@ pub fn offset(
                     bg
                 };
                 buf.data[base + y * w + x] = value;
+            }
+            completed += 1;
+            if let Some(job) = &job {
+                job.advance(1);
             }
         }
     }
@@ -97,13 +116,27 @@ pub fn high_pass(buf: &mut PixelBuffer, radius: f64) -> Result<(), FilterError> 
     let planes = (buf.channels as usize).min(3);
     let orig = buf.data.clone();
     let mut blurred = buf.clone();
+    let job = crate::cancel::current();
     gaussian_blur_planes(&mut blurred, sigma_from_radius(radius));
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     buf.data[..planes * n]
-        .par_iter_mut()
-        .zip(orig[..planes * n].par_iter())
-        .zip(blurred.data[..planes * n].par_iter())
-        .for_each(|((out, &o), &b)| {
-            *out = (o as f64 - b as f64 + 128.0).round().clamp(0.0, 255.0) as u8;
+        .par_chunks_mut(4096)
+        .zip(orig[..planes * n].par_chunks(4096))
+        .zip(blurred.data[..planes * n].par_chunks(4096))
+        .for_each(|((out, orig), blurred)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if crate::cancel::checkpoint(job.as_ref(), "high-pass-combine", done) {
+                return;
+            }
+            for ((out, &o), &b) in out.iter_mut().zip(orig).zip(blurred) {
+                *out = (o as f64 - b as f64 + 128.0).round().clamp(0.0, 255.0) as u8;
+            }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
         });
     Ok(())
 }
@@ -136,14 +169,30 @@ pub fn custom(
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = (buf.channels as usize).min(3);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(h) as u64);
+    }
     for c in 0..planes {
         let base = c * n;
-        let src = buf.data[base..base + n].to_vec();
+        let Some(src) = crate::cancel::clone_bytes(&buf.data[base..base + n], job.as_ref()) else {
+            return Err(FilterError::Cancelled);
+        };
         buf.data[base..base + n]
             .par_chunks_mut(w)
             .enumerate()
             .for_each(|(y, out)| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "custom-row", done)
+                {
+                    return;
+                }
                 for (x, out) in out.iter_mut().enumerate() {
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let mut acc = 0f64;
                     for (ky, row) in kernel.iter().enumerate() {
                         let sy = clamp_index(y as isize + ky as isize - 2, h);
@@ -153,6 +202,10 @@ pub fn custom(
                         }
                     }
                     *out = (acc / scale + offset).round().clamp(0.0, 255.0) as u8;
+                }
+                if let Some(job) = &job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
                 }
             });
     }
@@ -175,24 +228,37 @@ fn morphology(
     let w = buf.width as usize;
     let h = buf.height as usize;
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     for c in 0..planes {
         let base = c * n;
-        let src = buf.data[base..base + n].to_vec();
-        let out = match (preserve, dilate) {
-            (MorphologyPreserve::Squareness, true) => {
-                mask_ops::dilate(&src, w, h, r, Border::Clamp)
+        let out = mask_ops::morph_cancellable(
+            &buf.data[base..base + n],
+            w,
+            h,
+            r,
+            Border::Clamp,
+            dilate,
+            matches!(preserve, MorphologyPreserve::Roundness),
+            &|done| {
+                if done {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "morphology-work", done)
+            },
+        )
+        .ok_or(FilterError::Cancelled)?;
+        for (dst, src) in buf.data[base..base + n]
+            .chunks_mut(4096)
+            .zip(out.chunks(4096))
+        {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
             }
-            (MorphologyPreserve::Squareness, false) => {
-                mask_ops::erode(&src, w, h, r, Border::Clamp)
-            }
-            (MorphologyPreserve::Roundness, true) => {
-                mask_ops::disk_dilate(&src, w, h, r, Border::Clamp)
-            }
-            (MorphologyPreserve::Roundness, false) => {
-                mask_ops::disk_erode(&src, w, h, r, Border::Clamp)
-            }
-        };
-        buf.data[base..base + n].copy_from_slice(&out);
+            dst.copy_from_slice(src);
+        }
     }
     Ok(())
 }

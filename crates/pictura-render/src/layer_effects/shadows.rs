@@ -202,8 +202,14 @@ pub(super) fn build_drop_shadow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() {
+        return Vec::new();
+    }
+    if super::matte_empty(&matte) {
         return Vec::new();
     }
     let dilated = if dilate_radius > 0 {
@@ -211,7 +217,13 @@ pub(super) fn build_drop_shadow(
     } else {
         matte
     };
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&dilated, pw, ph, size);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         shadow.color[0] as f32 / 255.0,
         shadow.color[1] as f32 / 255.0,
@@ -227,6 +239,7 @@ pub(super) fn build_drop_shadow(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, shadow.blend_mode, color);
     let width = rect.width().max(0) as usize;
     if width > 0 {
@@ -235,6 +248,9 @@ pub(super) fn build_drop_shadow(
             .par_chunks_mut(width)
             .enumerate()
             .for_each(|(row_idx, row_alpha)| {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let y = rect.top + row_idx as i32;
                 let sy = (y as i64 - oy - py0 as i64) as usize;
                 for (col_idx, out) in row_alpha.iter_mut().enumerate() {
@@ -246,6 +262,9 @@ pub(super) fn build_drop_shadow(
                     }
                 }
             });
+    }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
     }
     vec![writer.finish()]
 }
@@ -297,17 +316,32 @@ pub(super) fn build_inner_shadow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() {
         return Vec::new();
     }
-    let inverted: Vec<f32> = matte.iter().map(|&m| 1.0 - m).collect();
+    apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
+    if super::matte_empty(&matte) {
+        return Vec::new();
+    }
+    let inverted: Vec<f32> = super::invert_matte(&matte);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let eroded = if erode_radius > 0 {
         erode_matte(&inverted, pw, ph, erode_radius)
     } else {
         inverted
     };
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&eroded, pw, ph, size);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         shadow.color[0] as f32 / 255.0,
         shadow.color[1] as f32 / 255.0,
@@ -323,6 +357,7 @@ pub(super) fn build_inner_shadow(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, shadow.blend_mode, color);
     let rw = rect.width() as usize;
     writer
@@ -330,8 +365,14 @@ pub(super) fn build_inner_shadow(
         .par_chunks_mut(rw)
         .enumerate()
         .for_each(|(row, output)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let y = rect.top + row as i32;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let x = rect.left + column as i32;
                 let sx = x as i64 - ox - px0 as i64;
                 let sy = y as i64 - oy - py0 as i64;
@@ -348,5 +389,8 @@ pub(super) fn build_inner_shadow(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }

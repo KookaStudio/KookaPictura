@@ -99,19 +99,60 @@ const ENTROPY_SCALE: f64 = 255.0 / 8.0;
 /// maximum contributing alpha, and a pixel covered by no frame is transparent
 /// black. The returned buffer is always 4-channel.
 pub fn reduce_stack(frames: &[PixelBuffer], mode: StackMode) -> PixelBuffer {
+    reduce_stack_impl(frames, mode, None).expect("unscoped stack reduction")
+}
+
+pub fn reduce_stack_cancellable(frames: &[PixelBuffer], mode: StackMode) -> Option<PixelBuffer> {
+    let job = crate::job::current();
+    reduce_stack_impl(frames, mode, job.as_deref())
+}
+
+fn reduce_stack_impl(
+    frames: &[PixelBuffer],
+    mode: StackMode,
+    job: Option<&crate::job::JobProgress>,
+) -> Option<PixelBuffer> {
+    let stopped = || job.is_some_and(crate::job::JobProgress::cancelled);
+    if stopped() {
+        return None;
+    }
     let Some(first) = frames.first() else {
-        return PixelBuffer::new(0, 0, 4);
+        return Some(PixelBuffer::new(0, 0, 4));
     };
     let (width, height) = (first.width, first.height);
     if width == 0 || height == 0 {
-        return PixelBuffer::new(0, 0, 4);
+        return Some(PixelBuffer::new(0, 0, 4));
     }
     let plane = width as usize * height as usize;
-    let mut out = PixelBuffer::new(width, height, 4);
+    let mut out = if job.is_some() {
+        let len = plane.checked_mul(4)?;
+        let mut data = Vec::new();
+        data.try_reserve_exact(len).ok()?;
+        while data.len() < len {
+            if stopped() {
+                return None;
+            }
+            data.resize(data.len().saturating_add(4096).min(len), 0);
+        }
+        PixelBuffer {
+            width,
+            height,
+            channels: 4,
+            data: data.into(),
+        }
+    } else {
+        PixelBuffer::new(width, height, 4)
+    };
     let mut samples = Vec::with_capacity(frames.len());
     for i in 0..plane {
+        if i.is_multiple_of(256) && stopped() {
+            return None;
+        }
         let mut alpha = 0u8;
-        for frame in frames {
+        for (frame_index, frame) in frames.iter().enumerate() {
+            if frame_index.is_multiple_of(256) && stopped() {
+                return None;
+            }
             if frame.width == width && frame.height == height && frame.data.len() >= plane * 4 {
                 alpha = alpha.max(frame.data[3 * plane + i]);
             }
@@ -121,7 +162,10 @@ pub fn reduce_stack(frames: &[PixelBuffer], mode: StackMode) -> PixelBuffer {
         }
         for channel in 0..3 {
             samples.clear();
-            for frame in frames {
+            for (frame_index, frame) in frames.iter().enumerate() {
+                if frame_index.is_multiple_of(256) && stopped() {
+                    return None;
+                }
                 if frame.width != width
                     || frame.height != height
                     || frame.data.len() < plane * 4
@@ -135,7 +179,7 @@ pub fn reduce_stack(frames: &[PixelBuffer], mode: StackMode) -> PixelBuffer {
         }
         out.data[3 * plane + i] = alpha;
     }
-    out
+    (!stopped()).then_some(out)
 }
 
 fn reduce_channel(values: &mut [u8], mode: StackMode) -> u8 {
@@ -268,6 +312,34 @@ mod tests {
         assert_eq!(object.stack_mode, None);
         object.stack_mode = Some(StackMode::Median);
         assert_ne!(object, SmartObject::default());
+    }
+
+    #[test]
+    fn cancelled_stack_reduction_discards_output() {
+        use crate::job::{self, JobProgress};
+
+        let mut first = PixelBuffer::new(32, 24, 4);
+        first.data.as_mut_slice().fill(193);
+        let mut second = first.clone();
+        second.data.as_mut_slice()[..32 * 24].fill(42);
+        let frames = [first, second];
+        for mode in StackMode::ALL {
+            let expected = reduce_stack(&frames, mode);
+            let active = JobProgress::new();
+            assert_eq!(
+                job::scope(&active, || reduce_stack_cancellable(&frames, mode)),
+                Some(expected)
+            );
+        }
+        let cancelled = JobProgress::new();
+        cancelled.cancel();
+        assert_eq!(
+            job::scope(&cancelled, || reduce_stack_cancellable(
+                &frames,
+                StackMode::Median
+            )),
+            None
+        );
     }
 
     #[test]

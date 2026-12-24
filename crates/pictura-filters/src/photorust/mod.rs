@@ -24,8 +24,9 @@ pub(crate) mod texture;
 
 pub(crate) use pixmap::{Pixmap, Rgba8};
 
+use pictura_core::job::JobProgress;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, TryLockError};
 
 static SEED: AtomicU32 = AtomicU32::new(0);
 static SEED_LOCK: Mutex<()> = Mutex::new(());
@@ -38,22 +39,52 @@ static SEED_LOCK: Mutex<()> = Mutex::new(());
 /// ponytail: one process-wide seed, so seeded filter runs are serialized by
 /// the lock; thread a seed parameter through the primitives if concurrent
 /// filter runs ever matter.
+#[cfg(test)]
 pub(crate) fn with_seed<R>(seed: u64, f: impl FnOnce() -> R) -> R {
-    // Resets the seed on drop, so a panicking `f` cannot leak it into the
-    // next lock-free `seed()` read.
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            SEED.store(0, Ordering::SeqCst);
-        }
-    }
-    let _guard = SEED_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    SEED.store(fold_seed(seed), Ordering::SeqCst);
-    let _reset = Reset;
-    f()
+    with_seed_cancellable(seed, None, f).expect("an unscoped filter cannot cancel")
 }
 
-/// The seed of the running filter (0 outside [`with_seed`]).
+pub(crate) fn with_seed_cancellable<R>(
+    seed: u64,
+    job: Option<&Arc<JobProgress>>,
+    f: impl FnOnce() -> R,
+) -> Option<R> {
+    let guard = if job.is_some() {
+        loop {
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
+            match SEED_LOCK.try_lock() {
+                Ok(guard) => break guard,
+                Err(TryLockError::Poisoned(error)) => break error.into_inner(),
+                Err(TryLockError::WouldBlock) => {
+                    if crate::cancel::checkpoint(job, "seed-lock-wait", 0) {
+                        return None;
+                    }
+                    std::thread::yield_now();
+                }
+            }
+        }
+    } else {
+        SEED_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    };
+    struct Reset<'a>(Option<&'a Arc<JobProgress>>);
+    impl Drop for Reset<'_> {
+        fn drop(&mut self) {
+            SEED.store(0, Ordering::SeqCst);
+            let _ = crate::cancel::checkpoint(self.0, "seed-reset-before-unlock", 0);
+        }
+    }
+    let _guard = guard;
+    let _reset = Reset(job);
+    SEED.store(fold_seed(seed), Ordering::SeqCst);
+    if crate::cancel::checkpoint(job, "seed-lock-held", 0) {
+        return None;
+    }
+    Some(f())
+}
+
+/// The seed of the running filter (0 outside [`with_seed_cancellable`]).
 #[inline]
 pub(crate) fn seed() -> u32 {
     SEED.load(Ordering::Relaxed)
@@ -70,7 +101,7 @@ fn fold_seed(seed: u64) -> u32 {
 
 /// Deterministic noise added to every visible pixel, `amount` a percentage
 /// of the tonal range (to 400), uniform or Gaussian, per channel or
-/// monochromatic; the pattern follows the [`with_seed`] seed.
+/// monochromatic; the pattern follows the [`with_seed_cancellable`] seed.
 pub(crate) fn add_noise(pixmap: &mut Pixmap, amount: f32, monochromatic: bool, gaussian: bool) {
     let magnitude = (amount.clamp(0.0, 400.0) / 100.0) * 127.5;
     if magnitude <= 0.0 {
@@ -78,8 +109,21 @@ pub(crate) fn add_noise(pixmap: &mut Pixmap, amount: f32, monochromatic: bool, g
     }
     let salt = seed();
     let width = pixmap.width();
+    let job = crate::cancel::current();
+    if let Some(job) = &job {
+        job.begin_stage(u64::from(pixmap.height()));
+    }
     for y in 0..pixmap.height() {
+        let done = u64::from(y);
+        if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+            || crate::cancel::checkpoint(job.as_ref(), "noise-row", done)
+        {
+            return;
+        }
         for x in 0..width {
+            if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let base = hash2(x ^ salt, y.wrapping_add(salt.rotate_left(16)));
             let jitter = |salt: u32| -> i32 {
                 let h = hash2(base.wrapping_add(salt), salt);
@@ -112,6 +156,9 @@ pub(crate) fn add_noise(pixmap: &mut Pixmap, amount: f32, monochromatic: bool, g
                     px.a,
                 ),
             );
+        }
+        if let Some(job) = &job {
+            job.advance(1);
         }
     }
 }

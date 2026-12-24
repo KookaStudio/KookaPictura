@@ -520,3 +520,51 @@ fn oil_paint_1024_parity_and_timing() {
         "OilPaint 1024x1024 s=8 c=5 sc=8 b=5 a=85 sh=5: cpu {cpu_ms:.1} ms, gpu {gpu_ms:.1} ms"
     );
 }
+
+#[test]
+fn cancel_filter_backend_parity() {
+    let filter = Filter::RadialBlur {
+        method: RadialMethod::Zoom,
+        amount: 70.0,
+        center: (0.5, 0.5),
+        quality: Quality::Good,
+    };
+    let base = gradient_rgba();
+    let expected = oracle(&filter, &base);
+    let mut actual = base;
+    let token = pictura_core::job::JobProgress::new();
+    let backend =
+        pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut actual, true))
+            .expect("valid filter");
+    assert_eq!(
+        backend,
+        Backend::Cpu,
+        "cancellable job must use CPU checkpoints"
+    );
+    assert_eq!(actual.data, expected.data);
+}
+
+#[test]
+#[ignore = "requires a Vulkan device; run with --profile gpu --run-ignored all"]
+fn cancellable_gpu_candidate_selects_cpu_fallback() {
+    assert!(filter_gpu_available(), "a GPU device is required");
+    let filter = Filter::RadialBlur {
+        method: RadialMethod::Zoom,
+        amount: 70.0,
+        center: (0.5, 0.5),
+        quality: Quality::Good,
+    };
+    let base = gradient_rgba();
+    let mut unscoped = base.clone();
+    assert_eq!(
+        apply_filter_active(&filter, &mut unscoped, true).unwrap(),
+        Backend::Gpu
+    );
+    let mut scoped = base.clone();
+    let token = pictura_core::job::JobProgress::new();
+    let backend =
+        pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut scoped, true))
+            .unwrap();
+    assert_eq!(backend, Backend::Cpu);
+    assert_eq!(scoped.data, oracle(&filter, &base).data);
+}

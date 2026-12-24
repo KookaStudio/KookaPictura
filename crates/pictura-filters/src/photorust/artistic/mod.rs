@@ -290,52 +290,85 @@ pub fn colored_pencil(
     };
 
     // How much fine detail sits at each pixel...
-    let detail = detail_map(pixmap);
+    let Some(detail) = detail_map(pixmap) else {
+        return;
+    };
     // ...and how much of it there is about, which is what thickens an edge
     // into a drawn line rather than a one-pixel seam...
-    let mut drawn_map = detail.clone();
+    let Some(mut drawn_map) = detail.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut drawn_map,
         (width_setting as f32 * SPREAD).min(MAX_LOOK),
     );
     // ...hardened into how much extra stroke the detail earns, and then spread
     // by a pencil width so a wide hand draws a wide line.
-    drawn_map
-        .as_bytes_mut()
-        .par_chunks_exact_mut(4)
-        .for_each(|px| {
-            let drawn = fade(px[0] as f32 * gain, NOTHING_TO_DRAW, DRAWN_IN_FULL);
-            px[0..3].copy_from_slice(&[(drawn * 255.0) as u8; 3]);
-        });
-    let mut drawn_map = crate::photorust::convolve::dilate(
+    let job = crate::cancel::current();
+    let transformed: Option<()> =
+        drawn_map
+            .as_bytes_mut()
+            .par_chunks_mut(4096)
+            .try_for_each(|chunk| {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                for px in chunk.chunks_exact_mut(4) {
+                    let drawn = fade(px[0] as f32 * gain, NOTHING_TO_DRAW, DRAWN_IN_FULL);
+                    px[0..3].copy_from_slice(&[(drawn * 255.0) as u8; 3]);
+                }
+                Some(())
+            });
+    if transformed.is_none() {
+        return;
+    }
+    let Some(mut drawn_map) = crate::photorust::convolve::dilate(
         &drawn_map,
         (((width_setting as f32 * FILL).min(MAX_FILL)).round() as i32).max(1),
-    );
+    ) else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut drawn_map,
         (width_setting as f32 * 0.3).min(MAX_FILL / 2.0),
     );
     // The same detail thickened to the pencil's own width, which is what lays
     // the outline along a boundary.
-    let outline = crate::photorust::convolve::dilate(
+    let Some(outline) = crate::photorust::convolve::dilate(
         &detail,
         ((width_setting as f32 * OUTLINE).round() as i32).max(1),
-    );
+    ) else {
+        return;
+    };
     // The colour the pencil lays: washed, so a petal is a wash of pink with
     // the hatch over it rather than a photograph of a petal.
-    let mut wash = pixmap.clone();
+    let Some(mut wash) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut wash, WASH);
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return;
+    }
     let (drawn_map, outline, wash) = (&drawn_map, &outline, &wash);
 
     let w = pixmap.width() as i32;
     let stride = pixmap.stride();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "artistic-work") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..w {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // How much extra the detail here earns over the flat base.
                 let detail_drawn = drawn_map.get(x, y).r as f32 / 255.0;
                 let stroke = STROKE_BASE + (1.0 - STROKE_BASE) * detail_drawn;
@@ -371,20 +404,32 @@ pub fn colored_pencil(
 
 /// How much fine detail sits at each pixel, in levels, as a picture in its own
 /// right: how far it is from what a blur of [`DETAIL_SCALE`] leaves.
-pub(crate) fn detail_map(pixmap: &Pixmap) -> Pixmap {
-    let mut smoothed = pixmap.clone();
+pub(crate) fn detail_map(pixmap: &Pixmap) -> Option<Pixmap> {
+    let job = crate::cancel::current();
+    let mut smoothed = pixmap.clone_cancellable()?;
     crate::photorust::convolve::gaussian_blur_accelerated(&mut smoothed, DETAIL_SCALE);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return None;
+    }
     let (sharp, soft) = (pixmap, &smoothed);
     let w = pixmap.width() as i32;
 
-    let mut out = Pixmap::new(pixmap.width(), pixmap.height());
+    let mut out = pixmap.clone_cancellable()?;
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "detail-map") {
+                return None;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..w {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let lost = (luma(sharp.get(x, y)) - luma(soft.get(x, y)))
                     .abs()
                     .min(255.0) as u8;
@@ -392,8 +437,9 @@ pub(crate) fn detail_map(pixmap: &Pixmap) -> Pixmap {
                 out[i..i + 3].copy_from_slice(&[lost; 3]);
                 out[i + 3] = 255;
             }
-        });
-    out
+            Some(())
+        })?;
+    Some(out)
 }
 
 /// A smooth 0..1 ramp between two thresholds — nothing below `from`, all of it
@@ -511,17 +557,28 @@ pub fn cutout(pixmap: &mut Pixmap, levels: u32, simplicity: u32, fidelity: u32) 
     let fidelity = fidelity.clamp(*CUTOUT_FIDELITY.start(), *CUTOUT_FIDELITY.end());
 
     // Flatten the picture into areas worth cutting around...
-    let mut flat = pixmap.clone();
+    let job = crate::cancel::current();
+    let Some(mut flat) = pixmap.clone_cancellable() else {
+        return;
+    };
     let reach = SIMPLIFY_FLOOR + simplicity * SIMPLIFY_PER_STEP;
     crate::photorust::convolve::median_filter(&mut flat, reach);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     // ...band it, so that "the same colour" becomes a question with a yes or
     // no answer...
-    let mut bands = band_map(&flat, levels);
+    let Some(mut bands) = band_map(&flat, levels) else {
+        return;
+    };
     // ...and let the scissors round off what the bands left ragged. Fidelity 3
     // is the scalpel and skips the vote entirely.
     let vote = (*CUTOUT_FIDELITY.end() - fidelity) as i32;
     if vote > 0 {
-        bands = tidy(&bands, vote);
+        let Some(tidied) = tidy(&bands, vote) else {
+            return;
+        };
+        bands = tidied;
     }
 
     paint_pieces(pixmap, &bands);
@@ -529,14 +586,22 @@ pub fn cutout(pixmap: &mut Pixmap, levels: u32, simplicity: u32, fidelity: u32) 
 
 /// Which band each channel of each pixel falls in, as a picture in its own
 /// right — `r`, `g` and `b` hold band numbers rather than colours.
-pub(crate) fn band_map(source: &Pixmap, levels: u32) -> Pixmap {
-    let mut out = Pixmap::new(source.width(), source.height());
+pub(crate) fn band_map(source: &Pixmap, levels: u32) -> Option<Pixmap> {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let mut out = Pixmap::new_cancellable(source.width(), source.height(), job.as_ref())?;
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .zip(source.as_bytes().par_chunks_exact(stride))
-        .for_each(|(out, src)| {
-            for (out, src) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+        .try_for_each(|(out, src)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "cutout-bands") {
+                return Err(());
+            }
+            for (x, (out, src)) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)).enumerate() {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 for c in 0..3 {
                     // 256 rather than 255, so that every band is the same
                     // width and only 255 itself would overflow the top one.
@@ -544,8 +609,13 @@ pub(crate) fn band_map(source: &Pixmap, levels: u32) -> Pixmap {
                 }
                 out[3] = 255;
             }
-        });
-    out
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()?;
+    Some(out)
 }
 
 /// The band map with each pixel replaced by whichever banding is commonest
@@ -554,18 +624,26 @@ pub(crate) fn band_map(source: &Pixmap, levels: u32) -> Pixmap {
 /// A tie is settled in favour of the pixel's own banding, so a vote can round a
 /// corner off or rub out a fringe but never moves a boundary that both sides
 /// agree on.
-pub(crate) fn tidy(bands: &Pixmap, radius: i32) -> Pixmap {
+pub(crate) fn tidy(bands: &Pixmap, radius: i32) -> Option<Pixmap> {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (bands.width() as i32, bands.height() as i32);
-    let mut out = bands.clone();
+    let mut out = bands.clone_cancellable()?;
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "cutout-tidy") {
+                return Err(());
+            }
             let y = row as i32;
             // At most 5×5 candidates, so a linear scan beats any map.
             let mut seen: Vec<(u32, u32)> = Vec::with_capacity(25);
             for x in 0..w {
+                if (x as usize).is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 seen.clear();
                 let mine = packed(bands.get(x, y));
                 for yy in (y - radius).max(0)..=(y + radius).min(h - 1) {
@@ -589,8 +667,13 @@ pub(crate) fn tidy(bands: &Pixmap, radius: i32) -> Pixmap {
                 out[i + 1] = (won >> 8) as u8;
                 out[i + 2] = won as u8;
             }
-        });
-    out
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()?;
+    Some(out)
 }
 
 /// One pixel's banding as a single number, so that "the same piece of paper"
@@ -616,13 +699,34 @@ pub(crate) fn paint_pieces(pixmap: &mut Pixmap, bands: &Pixmap) {
     const UNCUT: u32 = u32::MAX;
 
     let key = |x: i32, y: i32| packed(bands.get(x, y));
-    let mut piece = vec![UNCUT; count];
+    let job = crate::cancel::current();
+    let mut piece = Vec::with_capacity(count);
+    while piece.len() < count {
+        if crate::cancel::cancelled(job.as_ref())
+            || (!piece.is_empty()
+                && crate::cancel::checkpoint(job.as_ref(), "cutout-allocate", piece.len() as u64))
+        {
+            return;
+        }
+        piece.resize((piece.len() + 1024).min(count), UNCUT);
+    }
+    let mut steps = 0u64;
+    let mut stop_flood = || {
+        let stopped = steps.is_multiple_of(128)
+            && (crate::cancel::cancelled(job.as_ref())
+                || (steps > 0 && crate::cancel::checkpoint(job.as_ref(), "cutout-flood", steps)));
+        steps += 1;
+        stopped
+    };
     // Per piece: the running total of the colours under it, and how many
     // pixels that is.
     let mut totals: Vec<([u64; 3], u64)> = Vec::new();
     let mut runs: Vec<i32> = Vec::new();
 
     for seed in 0..count {
+        if stop_flood() {
+            return;
+        }
         if piece[seed] != UNCUT {
             continue;
         }
@@ -633,6 +737,9 @@ pub(crate) fn paint_pieces(pixmap: &mut Pixmap, bands: &Pixmap) {
         runs.push(seed as i32);
 
         while let Some(start) = runs.pop() {
+            if stop_flood() {
+                return;
+            }
             let (y, x0) = (start / w, start % w);
             // Another run may have reached this one between being noted and
             // being taken up.
@@ -642,13 +749,22 @@ pub(crate) fn paint_pieces(pixmap: &mut Pixmap, bands: &Pixmap) {
             // How far the run reaches either way along its row.
             let mut lo = x0;
             while lo > 0 && key(lo - 1, y) == mine {
+                if stop_flood() {
+                    return;
+                }
                 lo -= 1;
             }
             let mut hi = x0;
             while hi + 1 < w && key(hi + 1, y) == mine {
+                if stop_flood() {
+                    return;
+                }
                 hi += 1;
             }
             for x in lo..=hi {
+                if stop_flood() {
+                    return;
+                }
                 let i = (y * w + x) as usize;
                 piece[i] = id;
                 let px = pixmap.get(x, y);
@@ -667,9 +783,15 @@ pub(crate) fn paint_pieces(pixmap: &mut Pixmap, bands: &Pixmap) {
                 let ours = |x: i32| piece[(row * w + x) as usize] == UNCUT && key(x, row) == mine;
                 let mut x = lo;
                 while x <= hi {
+                    if stop_flood() {
+                        return;
+                    }
                     if ours(x) {
                         runs.push(row * w + x);
                         while x <= hi && ours(x) {
+                            if stop_flood() {
+                                return;
+                            }
                             x += 1;
                         }
                     } else {
@@ -680,27 +802,42 @@ pub(crate) fn paint_pieces(pixmap: &mut Pixmap, bands: &Pixmap) {
         }
     }
 
-    let colours: Vec<[u8; 3]> = totals
-        .iter()
-        .map(|&([r, g, b], n)| {
-            let n = n.max(1);
-            [(r / n) as u8, (g / n) as u8, (b / n) as u8]
-        })
-        .collect();
+    let mut colours = Vec::with_capacity(totals.len());
+    for (i, ([r, g, b], n)) in totals.into_iter().enumerate() {
+        if i.is_multiple_of(32)
+            && (crate::cancel::cancelled(job.as_ref())
+                || (i > 0 && crate::cancel::checkpoint(job.as_ref(), "cutout-colours", i as u64)))
+        {
+            return;
+        }
+        let n = n.max(1);
+        colours.push([(r / n) as u8, (g / n) as u8, (b / n) as u8]);
+    }
 
     let stride = pixmap.stride();
     let (colours, piece) = (&colours, &piece);
-    pixmap
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _ = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "cutout-paint") {
+                return Err(());
+            }
             let first = row * w as usize;
             for (x, out) in out.chunks_exact_mut(4).enumerate() {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
                 out[0..3].copy_from_slice(&colours[piece[first + x] as usize]);
                 // Alpha stands: cutting the picture up does not change the
                 // layer's shape.
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
         });
 }
 
@@ -788,6 +925,7 @@ pub fn dry_brush(pixmap: &mut Pixmap, size: u32, detail: u32, texture: u32) {
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
     let size = size.clamp(*BRUSH_SIZE.start(), *BRUSH_SIZE.end());
     let detail = detail.clamp(*BRUSH_DETAIL.start(), *BRUSH_DETAIL.end());
     let texture = texture.clamp(*BRUSH_TEXTURE.start(), *BRUSH_TEXTURE.end());
@@ -800,6 +938,9 @@ pub fn dry_brush(pixmap: &mut Pixmap, size: u32, detail: u32, texture: u32) {
     // mean.
     let reach = size;
     paint_in_dabs(pixmap, reach, false);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     // Lay it on thickly, at the scale of the brush that put it there — the
     // relief is of the facets, so anything finer than one would raise the
@@ -809,6 +950,9 @@ pub fn dry_brush(pixmap: &mut Pixmap, size: u32, detail: u32, texture: u32) {
         reach.max(1) as f32,
         (texture - *BRUSH_TEXTURE.start()) as f32 * RELIEF_PER_STEP,
     );
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     finish(pixmap, PAINT_FLOOR + detail * PAINT_PER_STEP, TOOTH_DEPTH);
 }
 
@@ -823,13 +967,21 @@ pub(crate) fn paint_in_dabs(pixmap: &mut Pixmap, reach: u32, round: bool) {
     if reach == 0 {
         return;
     }
-    let mut load = pixmap.clone();
+    let job = crate::cancel::current();
+    let Some(mut load) = pixmap.clone_cancellable() else {
+        return;
+    };
     if round {
         crate::photorust::convolve::disc_blur(&mut load, reach);
     } else {
         crate::photorust::convolve::box_blur(&mut load, reach);
     }
-    let calm = roughness(pixmap, reach);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
+    let Some(calm) = roughness(pixmap, reach) else {
+        return;
+    };
     lay_the_paint(pixmap, &load, &calm, reach as i32);
 }
 
@@ -876,6 +1028,7 @@ pub fn fresco(pixmap: &mut Pixmap, size: u32, detail: u32, texture: u32) {
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
     let size = size.clamp(*BRUSH_SIZE.start(), *BRUSH_SIZE.end());
     let detail = detail.clamp(*BRUSH_DETAIL.start(), *BRUSH_DETAIL.end());
     let texture = texture.clamp(*BRUSH_TEXTURE.start(), *BRUSH_TEXTURE.end());
@@ -886,12 +1039,21 @@ pub fn fresco(pixmap: &mut Pixmap, size: u32, detail: u32, texture: u32) {
     // brush at all.
     let reach = size * 2;
     paint_in_dabs(pixmap, reach, true);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     sink_into_the_plaster(pixmap);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     raise_the_paint(
         pixmap,
         reach.max(1) as f32,
         (texture - *BRUSH_TEXTURE.start()) as f32 * RELIEF_PER_STEP,
     );
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     finish(pixmap, PAINT_FLOOR + detail * PAINT_PER_STEP, TOOTH_DEPTH);
 }
 
@@ -908,16 +1070,46 @@ pub(crate) fn sink_into_the_plaster(pixmap: &mut Pixmap) {
         let carried = (v as f32 / 255.0 * BURNISH).min(1.0);
         (255.0 * carried.powf(PLASTER)).round() as u8
     });
-    pixmap
+    paint_pixels(pixmap, "paint-plaster", |_, px| {
+        for c in 0..3 {
+            px[c] = sunk[px[c] as usize];
+        }
+    });
+}
+
+fn paint_pixels(pixmap: &mut Pixmap, stage: &'static str, paint: impl Fn(usize, &mut [u8]) + Sync) {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = pixmap
         .as_bytes_mut()
-        .par_chunks_exact_mut(4)
-        .for_each(|px| {
-            for c in 0..3 {
-                px[c] = sunk[px[c] as usize];
+        .par_chunks_mut(1024)
+        .enumerate()
+        .try_for_each(|(chunk, bytes)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, stage) {
+                return None;
             }
-            // Alpha stands: laying the picture into plaster does not change
-            // the layer's shape.
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
+            for (i, px) in bytes.chunks_exact_mut(4).enumerate() {
+                paint(chunk * 256 + i, px);
+            }
+            Some(())
         });
+}
+
+fn paint_field(pixmap: &Pixmap, sample: impl Fn(&[u8]) -> f32 + Sync) -> Option<Vec<f32>> {
+    let data = pixmap.as_bytes();
+    crate::cancel::collect_indexed(data.len() / 4, "paint-field", |i| {
+        sample(&data[i * 4..i * 4 + 4])
+    })
+}
+
+fn paint_stopped() -> bool {
+    crate::cancel::cancelled(crate::cancel::current().as_ref())
+}
+
+fn restore_alpha(pixmap: &mut Pixmap, original: &Pixmap) {
+    let original = original.as_bytes();
+    paint_pixels(pixmap, "paint-alpha", |i, p| p[3] = original[i * 4 + 3]);
 }
 
 /// How far a daub reaches, in pixels either side per step of Brush Size, and

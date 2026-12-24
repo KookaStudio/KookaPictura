@@ -642,7 +642,8 @@ fn spread_does_not_depend_on_thread_count() {
                 .map(|i| ((i * 7919) % 1000) as f32 / 997.0 - 0.5)
                 .collect();
             unit_spread(&mut field);
-            let streaks = crate::photorust::artistic::streaked_noise(300, 200, 12.0, 3, (1.0, 0.0));
+            let streaks =
+                crate::photorust::artistic::streaked_noise(300, 200, 12.0, 3, (1.0, 0.0)).unwrap();
             (
                 field.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
                 streaks.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),

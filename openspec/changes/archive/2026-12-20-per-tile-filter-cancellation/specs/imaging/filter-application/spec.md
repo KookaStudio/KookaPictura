@@ -1,0 +1,55 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Long filter work is cancellable
+
+Long filter computations SHALL observe a cancellation token at bounded tile or equivalent work boundaries, including multi-stage and GPU-backed work. The target latency from cancellation to termination of filter work SHALL be at most 100 ms. Cancelled work SHALL discard incomplete results and SHALL NOT alter the document, selection, history, or dirty state. Uncancelled results SHALL retain the existing filter output, mask, apron and alpha behavior.
+
+#### Scenario: Cancellation stops a filter [filter_cancel_work]
+- **WHEN** cancellation is requested while a long filter is processing
+- **THEN** the worker stops at a work boundary and reports cancellation without publishing partial output
+
+#### Scenario: Cancelled commit preserves document [filter_cancel_commit]
+- **WHEN** a staged filter commit is cancelled while processing
+- **THEN** the document, selection, history, and dirty state remain unchanged
+
+#### Scenario: Superseded preview stops [filter_cancel_preview]
+- **WHEN** a new exact preview supersedes one in progress
+- **THEN** the old computation stops and only the latest preview can be presented
+
+#### Scenario: Matching preview is reused [filter_cancel_reuse]
+- **WHEN** a commit takes over a matching running exact preview
+- **THEN** the preview continues under the commit's cancellation ownership and its result is reused
+
+#### Scenario: A matching Quick Mask preview is reused [filter_cancel_quick_reuse]
+- **WHEN** a Quick Mask commit matches a running or completed exact preview's filter parameters, mask source, selection and history
+- **THEN** the commit reuses the filtered coverage as one history state, and cancellation of a transferred worker restores the pre-preview mask
+
+#### Scenario: A Smart Filter commit stages only retained composites [filter_cancel_smart_retained_composite]
+- **WHEN** a Smart Filter is committed to a layered document whose composite is generated on demand
+- **THEN** the commit installs the filter and history without building a full-canvas composite, and display tiles render from the installed filter
+
+#### Scenario: Successful output is preserved [filter_cancel_parity]
+- **WHEN** filters complete without cancellation
+- **THEN** their output, selection masking, apron and alpha behavior equal the existing results
+
+#### Scenario: Cancellation latency target [filter_cancel_latency]
+- **WHEN** cancellation is requested during representative long filter work on the selected backend, including actual GPU dispatch when cancellable GPU work is retained
+- **THEN** the filter worker terminates within the 100 ms target on the measured system
+
+#### Scenario: User cancels a long commit [filter_cancel_ui]
+- **WHEN** a long menu or Gallery commit is cancelled with the Cancel button or Escape
+- **THEN** the worker stops and the pre-filter presentation, document and history are restored
+
+#### Scenario: Synchronous filter surfaces are cancellable [filter_cancel_surfaces]
+- **WHEN** long work is cancelled or superseded during an ordinary preview, layer-mask or Quick Mask filter, or Smart Object filter evaluation
+- **THEN** it stops without publishing partial pixels or history
+
+#### Scenario: Cancellation wins before publication [filter_cancel_before_publish]
+- **WHEN** a completed staged filter is cancelled before its result is published
+- **THEN** the completed result is discarded and the document and history remain unchanged
+
+#### Scenario: Stale handoff is discarded [filter_cancel_stale_handoff]
+- **WHEN** the document changes while a matching preview is transferred to a commit
+- **THEN** the old result is not installed into the new document state

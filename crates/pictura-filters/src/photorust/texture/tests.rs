@@ -207,7 +207,7 @@ fn every_texture_stays_in_range_and_is_not_flat() {
         Texture::Canvas,
         Texture::Sandstone,
     ] {
-        let field = height_map(texture, 64, 64, 100);
+        let field = height_map(texture, 64, 64, 100).unwrap();
         let (lo, hi) = field
             .iter()
             .fold((f32::MAX, f32::MIN), |(lo, hi), &h| (lo.min(h), hi.max(h)));
@@ -223,7 +223,7 @@ fn scaling_sizes_the_texture() {
     // Averaged across a row, so the grit of the face evens out and the
     // joints between courses stand out.
     let rows = |scaling| {
-        let field = height_map(Texture::Brick, 160, 200, scaling);
+        let field = height_map(Texture::Brick, 160, 200, scaling).unwrap();
         let mean = |y: usize| field[y * 160..(y + 1) * 160].iter().sum::<f32>() / 160.0;
         (1..200)
             .filter(|&y| mean(y) < 0.1 && mean(y - 1) >= 0.1)

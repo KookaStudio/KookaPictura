@@ -229,6 +229,8 @@ QWidget* LightingEffectsDialog::buildOptionsBar()
     preview_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Preview"), bar);
     preview_->setObjectName(QStringLiteral("filterPreview"));
     preview_->setChecked(true);
+    previewJob_ = new SpecializedCanvasPreview(view_, {}, preview_, this);
+    connect(this, &QDialog::finished, this, [this] { previewJob_->cancelPad(); });
     connect(preview_, &QCheckBox::toggled, this, [this] { scheduleRender(); });
     row->addWidget(preview_);
     auto* cancel = new QPushButton(QCoreApplication::translate("PicturaUi", "Cancel"), bar);
@@ -681,12 +683,18 @@ void LightingEffectsDialog::render()
         return;
     }
     if (!preview_->isChecked()) {
+        previewJob_->cancelPad();
         canvas_->setImage(proxy_);
         return;
     }
-    const QImage lit =
-        filter_thumbnail(proxyRgba_, proxy_.width(), proxy_.height(), spec_.kind, values(), 1.0);
-    canvas_->setImage(lit.isNull() ? proxy_ : lit);
+    previewJob_->requestPad(spec_.kind, values(), proxyRgba_, proxy_.size(), [this](const QImage& lit) {
+        canvas_->setImage(lit.isNull() ? proxy_ : lit);
+    });
+}
+
+LightingEffectsDialog::~LightingEffectsDialog()
+{
+    previewJob_->cancelPad();
 }
 
 bool LightingEffectsDialog::get(PictureView* view, const FilterCommandSpec& spec,

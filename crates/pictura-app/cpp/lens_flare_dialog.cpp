@@ -144,7 +144,7 @@ bool LensFlareDialog::hasOriginalDocument() const
 }
 
 LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spec,
-                                 QWidget* parent)
+                                 QWidget* parent, const FilterPreviewView& previewView)
     : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
@@ -158,6 +158,7 @@ LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spe
         if (!image.isNull()) {
             proxy_ = image.scaled(kPadSize, kPadSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)
                          .convertToFormat(QImage::Format_RGBA8888);
+            pad_->setImage(proxy_);
             for (int y = 0; y < proxy_.height(); ++y) {
                 proxyRgba_.append(reinterpret_cast<const char*>(proxy_.constScanLine(y)),
                                   proxy_.width() * 4);
@@ -176,6 +177,7 @@ LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spe
     preview_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Preview"), this);
     preview_->setObjectName(QStringLiteral("filterPreview"));
     preview_->setChecked(true);
+    canvasPreview_ = new SpecializedCanvasPreview(view_, previewView, preview_, this);
     connect(preview_, &QCheckBox::toggled, this, [this](bool on) {
         if (on) {
             valuesChanged(true);
@@ -249,7 +251,7 @@ LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spe
     outer->addWidget(lensBox, 0, Qt::AlignLeft);
     outer->setSizeConstraint(QLayout::SetFixedSize);
 
-    connect(this, &QDialog::rejected, this, &LensFlareDialog::discardPreview);
+    connect(this, &QDialog::rejected, this, [this] { canvasPreview_->finish(false); });
     valuesChanged(false);
 }
 
@@ -302,24 +304,24 @@ void LensFlareDialog::valuesChanged(bool canvas)
     // The flare is sized and placed as a fraction of the frame, so the proxy
     // shows the same picture the commit will.
     if (!proxy_.isNull()) {
-        const QImage flared =
-            filter_thumbnail(proxyRgba_, proxy_.width(), proxy_.height(), spec_.kind, current, 1.0);
-        pad_->setImage(flared.isNull() ? proxy_ : flared);
+        canvasPreview_->requestPad(spec_.kind, current, proxyRgba_, proxy_.size(), [this](const QImage& flared) {
+            pad_->setImage(flared.isNull() ? proxy_ : flared);
+        });
     }
     if (!canvas || !shownOnce_ || !preview_->isChecked() || !hasOriginalDocument()) {
         return;
     }
-    if (filter_preview(*view_, spec_.kind, current)) {
-        previewShown_ = true;
-    }
+    canvasPreview_->request(spec_.kind, current);
 }
 
 void LensFlareDialog::discardPreview()
 {
-    if (previewShown_ && hasOriginalDocument()) {
-        filter_preview_cancel(*view_);
-        previewShown_ = false;
-    }
+    canvasPreview_->cancel();
+}
+
+LensFlareDialog::~LensFlareDialog()
+{
+    canvasPreview_->finish(result() == QDialog::Accepted);
 }
 
 void LensFlareDialog::showEvent(QShowEvent* event)
@@ -338,9 +340,10 @@ void LensFlareDialog::showEvent(QShowEvent* event)
 }
 
 bool LensFlareDialog::get(PictureView* view, const FilterCommandSpec& spec,
+                          const FilterPreviewView& previewView,
                           const QList<double>& initial, QList<double>* out, QWidget* parent)
 {
-    LensFlareDialog dialog(view, spec, parent);
+    LensFlareDialog dialog(view, spec, parent, previewView);
     dialog.setValues(initial);
     if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;

@@ -8,9 +8,10 @@ use std::io::Read;
 use flate2::read::{DeflateDecoder, ZlibDecoder};
 use pictura_core::{Plane, Samples, TileSample, TILE};
 
+use super::cancel::ZipInput;
 use super::decode::{count_bytes, decode_packbits, read_rle_count};
 use crate::common::*;
-use crate::depth::{row_bytes, undo_prediction};
+use crate::depth::{row_bytes, undo_prediction_cancellable};
 use crate::error::PsdError;
 
 /// Rows pushed one at a time into a tiled plane, written a strip at a time
@@ -24,45 +25,73 @@ struct TiledSink<T: TileSample> {
 }
 
 impl<T: TileSample> TiledSink<T> {
-    fn new(width: usize, height: usize) -> Self {
-        Self {
-            plane: Plane::filled(width, height, 1, T::default()),
+    fn new(width: usize, height: usize) -> Result<Self, PsdError> {
+        let job = pictura_core::job::current();
+        let plane = if let Some(job) = job {
+            Plane::filled_cancellable(width, height, 1, T::default(), || job.cancelled())
+                .ok_or(PsdError::Cancelled)?
+        } else {
+            Plane::filled(width, height, 1, T::default())
+        };
+        Ok(Self {
+            plane,
             width,
-            strip: vec![T::default(); width * TILE.min(height)],
+            strip: super::cancel::zeroed(width * TILE.min(height))?,
             rows: 0,
             y0: 0,
-        }
+        })
     }
 
-    /// The next row's samples, to be filled by the caller.
-    fn row(&mut self) -> &mut [T] {
+    fn row(&mut self) -> Result<&mut [T], PsdError> {
         if self.rows * self.width == self.strip.len() {
-            self.flush();
+            self.flush()?;
         }
         let at = self.rows * self.width;
         self.rows += 1;
-        &mut self.strip[at..at + self.width]
+        Ok(&mut self.strip[at..at + self.width])
     }
 
-    fn flush(&mut self) {
+    fn flush(&mut self) -> Result<(), PsdError> {
         if self.rows == 0 {
-            return;
+            return Ok(());
         }
         let ys = self.y0..self.y0 + self.rows;
-        self.plane.write_rect_from(
-            0..self.width,
-            ys,
-            self.width,
-            &self.strip[..self.width * self.rows],
-        );
-        self.plane.settle();
+        if pictura_core::job::current().is_some() {
+            let mut tile = Vec::with_capacity(TILE * self.rows);
+            for left in (0..self.width).step_by(TILE) {
+                super::cancel::check()?;
+                let right = (left + TILE).min(self.width);
+                for row in self.strip.chunks_exact(self.width).take(self.rows) {
+                    tile.extend_from_slice(&row[left..right]);
+                }
+                self.plane
+                    .write_rect_from(left..right, ys.clone(), self.width, &tile);
+                self.plane.settle_rect(left..right, ys.clone());
+                #[cfg(test)]
+                TILED_WRITE_HOOK.with(|hook| {
+                    if let Some(hook) = hook.get() {
+                        hook(right - left, self.rows);
+                    }
+                });
+                tile.clear();
+            }
+        } else {
+            self.plane.write_rect_from(
+                0..self.width,
+                ys,
+                self.width,
+                &self.strip[..self.width * self.rows],
+            );
+            self.plane.settle();
+        }
         self.y0 += self.rows;
         self.rows = 0;
+        Ok(())
     }
 
-    fn finish(mut self) -> Plane<T> {
-        self.flush();
-        self.plane
+    fn finish(mut self) -> Result<Plane<T>, PsdError> {
+        self.flush()?;
+        Ok(self.plane)
     }
 }
 
@@ -99,9 +128,9 @@ pub(super) fn stream_channel(
 ) -> Result<(Plane<u8>, Option<Samples>), PsdError> {
     let stride = row_bytes(width, depth);
     let build = |rows: &mut dyn FnMut(RowSink) -> Result<(), RowError>| {
-        let mut sinks = Sinks::new(width, height, depth, keep_native);
+        let mut sinks = Sinks::new(width, height, depth, keep_native)?;
         rows(&mut |row| sinks.push(row))?;
-        Ok::<_, RowError>(sinks.finish())
+        Ok::<_, RowError>(sinks.finish()?)
     };
     let result = match compression {
         COMPRESSION_RAW => build(&mut |f| raw_rows(payload, stride, height, f)),
@@ -113,9 +142,23 @@ pub(super) fn stream_channel(
             let predict = (compression == COMPRESSION_ZIP_PREDICTION).then_some((width, depth));
             // A zlib stream that fails anywhere is retried as raw deflate, as
             // the dense `inflate` does.
-            match build(&mut |f| zip_rows(ZlibDecoder::new(payload), stride, height, predict, f)) {
+            match build(&mut |f| {
+                zip_rows(
+                    ZlibDecoder::new(ZipInput(payload)),
+                    stride,
+                    height,
+                    predict,
+                    f,
+                )
+            }) {
                 Err(RowError::Stream) => build(&mut |f| {
-                    zip_rows(DeflateDecoder::new(payload), stride, height, predict, f)
+                    zip_rows(
+                        DeflateDecoder::new(ZipInput(payload)),
+                        stride,
+                        height,
+                        predict,
+                        f,
+                    )
                 }),
                 other => other,
             }
@@ -140,7 +183,7 @@ impl From<PsdError> for RowError {
     }
 }
 
-type RowSink<'a> = &'a mut dyn FnMut(&[u8]);
+type RowSink<'a> = &'a mut dyn FnMut(&[u8]) -> Result<(), PsdError>;
 
 fn raw_rows(payload: &[u8], stride: usize, height: usize, f: RowSink) -> Result<(), RowError> {
     let plane = stride
@@ -149,7 +192,10 @@ fn raw_rows(payload: &[u8], stride: usize, height: usize, f: RowSink) -> Result<
     if payload.len() < plane {
         return Err(PsdError::Invalid("raw channel too short".into()).into());
     }
-    payload[..plane].chunks_exact(stride).for_each(f);
+    for row in payload[..plane].chunks_exact(stride) {
+        super::cancel::check()?;
+        f(row)?;
+    }
     Ok(())
 }
 
@@ -163,16 +209,18 @@ fn rle_rows(
     let mut pr = Reader::new(payload);
     let mut counts = Vec::with_capacity(height.min(payload.len() / count_bytes(is_psb)));
     for _ in 0..height {
+        super::cancel::check()?;
         counts.push(read_rle_count(&mut pr, is_psb)?);
     }
     stride
         .checked_mul(height)
         .ok_or_else(|| PsdError::Invalid("channel size overflow".into()))?;
-    let mut row = vec![0u8; stride];
+    let mut row = super::cancel::zeroed(stride)?;
     for &count in &counts {
+        super::cancel::check()?;
         let packed = pr.take(count)?;
         decode_packbits(packed, &mut row)?;
-        f(&row);
+        f(&row)?;
     }
     Ok(())
 }
@@ -188,27 +236,36 @@ fn zip_rows(
     predict: Option<(usize, u16)>,
     f: RowSink,
 ) -> Result<(), RowError> {
-    let mut row = vec![0u8; stride];
+    let mut row = super::cancel::zeroed(stride)?;
     for _ in 0..height {
-        if let Err(e) = stream.read_exact(&mut row) {
-            return Err(if e.kind() == std::io::ErrorKind::UnexpectedEof {
-                PsdError::Invalid("ZIP payload too short".into()).into()
-            } else {
-                RowError::Stream
-            });
+        super::cancel::check()?;
+        for chunk in row.chunks_mut(32 * 1024) {
+            super::cancel::check()?;
+            if let Err(error) = stream.read_exact(chunk) {
+                super::cancel::check()?;
+                return Err(if error.kind() == std::io::ErrorKind::UnexpectedEof {
+                    PsdError::Invalid("ZIP payload too short".into()).into()
+                } else {
+                    RowError::Stream
+                });
+            }
         }
         if let Some((width, depth)) = predict {
-            undo_prediction(&mut row, width, 1, depth);
+            undo_prediction_cancellable(&mut row, width, 1, depth)?;
         }
-        f(&row);
+        f(&row)?;
     }
     let mut extra = [0u8; 1];
     loop {
+        super::cancel::check()?;
         match stream.read(&mut extra) {
             Ok(0) => return Ok(()),
             Ok(_) => return Err(PsdError::Invalid("ZIP payload too long".into()).into()),
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => return Err(RowError::Stream),
+            Err(_) => {
+                super::cancel::check()?;
+                return Err(RowError::Stream);
+            }
         }
     }
 }
@@ -222,55 +279,78 @@ enum Sinks {
 }
 
 impl Sinks {
-    fn new(width: usize, height: usize, depth: u16, keep_native: bool) -> Self {
-        let narrow = TiledSink::new(width, height);
-        match depth {
-            16 => Sinks::Sixteen(narrow, keep_native.then(|| TiledSink::new(width, height))),
-            32 => Sinks::ThirtyTwo(narrow, keep_native.then(|| TiledSink::new(width, height))),
-            _ => Sinks::Eight(narrow),
-        }
+    fn new(width: usize, height: usize, depth: u16, keep_native: bool) -> Result<Self, PsdError> {
+        let narrow = TiledSink::new(width, height)?;
+        Ok(match depth {
+            16 => Self::Sixteen(
+                narrow,
+                keep_native
+                    .then(|| TiledSink::new(width, height))
+                    .transpose()?,
+            ),
+            32 => Self::ThirtyTwo(
+                narrow,
+                keep_native
+                    .then(|| TiledSink::new(width, height))
+                    .transpose()?,
+            ),
+            _ => Self::Eight(narrow),
+        })
     }
 
     // The narrowing formulas are `Samples::narrow_to_u8`'s.
-    fn push(&mut self, row: &[u8]) {
+    fn push(&mut self, row: &[u8]) -> Result<(), PsdError> {
         match self {
-            Sinks::Eight(sink) => sink.row().copy_from_slice(row),
+            Sinks::Eight(sink) => sink.row()?.copy_from_slice(row),
             Sinks::Sixteen(narrow, native) => {
                 let values = row.as_chunks::<2>().0;
-                for (out, b) in narrow.row().iter_mut().zip(values) {
+                for (out, b) in narrow.row()?.iter_mut().zip(values) {
                     *out = (u16::from_be_bytes(*b) >> 8) as u8;
                 }
                 if let Some(native) = native {
-                    for (out, b) in native.row().iter_mut().zip(values) {
+                    for (out, b) in native.row()?.iter_mut().zip(values) {
                         *out = u16::from_be_bytes(*b);
                     }
                 }
             }
             Sinks::ThirtyTwo(narrow, native) => {
                 let values = row.as_chunks::<4>().0;
-                for (out, b) in narrow.row().iter_mut().zip(values) {
+                for (out, b) in narrow.row()?.iter_mut().zip(values) {
                     *out = (f32::from_be_bytes(*b) * 256.0).trunc().clamp(0.0, 255.0) as u8;
                 }
                 if let Some(native) = native {
-                    for (out, b) in native.row().iter_mut().zip(values) {
+                    for (out, b) in native.row()?.iter_mut().zip(values) {
                         *out = f32::from_be_bytes(*b);
                     }
                 }
             }
         }
+        Ok(())
     }
 
-    fn finish(self) -> (Plane<u8>, Option<Samples>) {
-        match self {
-            Sinks::Eight(sink) => (sink.finish(), None),
-            Sinks::Sixteen(narrow, native) => {
-                (narrow.finish(), native.map(|n| Samples::U16(n.finish())))
-            }
-            Sinks::ThirtyTwo(narrow, native) => {
-                (narrow.finish(), native.map(|n| Samples::F32(n.finish())))
-            }
-        }
+    fn finish(self) -> Result<(Plane<u8>, Option<Samples>), PsdError> {
+        Ok(match self {
+            Sinks::Eight(sink) => (sink.finish()?, None),
+            Sinks::Sixteen(narrow, native) => (
+                narrow.finish()?,
+                native.map(TiledSink::finish).transpose()?.map(Samples::U16),
+            ),
+            Sinks::ThirtyTwo(narrow, native) => (
+                narrow.finish()?,
+                native.map(TiledSink::finish).transpose()?.map(Samples::F32),
+            ),
+        })
     }
+}
+
+#[cfg(test)]
+type TiledWriteHook = fn(usize, usize);
+
+#[cfg(test)]
+thread_local! {
+    static TILED_WRITE_HOOK: std::cell::Cell<Option<TiledWriteHook>> = const {
+        std::cell::Cell::new(None)
+    };
 }
 
 #[cfg(test)]

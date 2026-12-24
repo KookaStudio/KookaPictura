@@ -8,6 +8,7 @@
 
 #include <QtCore/QDebug>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeySequence>
@@ -24,12 +25,23 @@
 
 #include <cmath>
 #include <functional>
+#include <limits>
 
 #include "api/filters_bridge.h"
 
 namespace pictura {
 
 namespace {
+
+void reapVpPreview()
+{
+    const bool mergeDone = VpPreviewMerge::reap();
+    const bool workerDone = vp_preview_reap();
+    const bool lifecycleDone = vp_lifecycle_reap();
+    if (!mergeDone || !workerDone || !lifecycleDone) {
+        QTimer::singleShot(16, QCoreApplication::instance(), [] { reapVpPreview(); });
+    }
+}
 
 struct VpToolInfo {
     VanishingPointDialog::Tool tool;
@@ -68,11 +80,18 @@ const VpToolInfo kTools[] = {
 } // namespace
 
 VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& documentName,
-                                           QWidget* parent)
+                                           QWidget* parent, const QList<double>& initial)
     : QDialog(parent), view_(view), documentName_(documentName)
 {
     setObjectName(QStringLiteral("vpDialog"));
-    ready_ = view_ && vp_begin(*view_);
+    openingSettings_ = !initial.isEmpty();
+    if (view_ && !openingSettings_) {
+        opening_ = vp_begin_start(*view_);
+    } else if (view_ && initial.size() == 1 && std::isfinite(initial[0]) &&
+               initial[0] >= 1.0 && initial[0] <= std::numeric_limits<int>::max()) {
+        opening_ = vp_begin_settings_start(*view_, static_cast<int>(std::lround(initial[0])));
+    }
+    ownsLifecycle_ = opening_;
     options_ = new VpOptionsBar(this);
     if (auto* frame = qobject_cast<PicturaMainWindow*>(parent)) {
         options_->setColour(frame->foregroundColor());
@@ -102,6 +121,7 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     auto* ok = new QPushButton(QCoreApplication::translate("PicturaUi", "OK"), this);
     ok->setDefault(true);
     auto* cancel = new QPushButton(QCoreApplication::translate("PicturaUi", "Cancel"), this);
+    cancel_ = cancel;
     connect(ok, &QPushButton::clicked, this, &QDialog::accept);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 
@@ -224,15 +244,16 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     canvas_->colourPicked = [this](const QColor& c) { options_->setColour(c); };
     canvas_->notice = [this](const QString& text) { help_->setText(text); };
 
-    selectTool(ready_ && vp_plane_count() > 0 ? EditPlane : CreatePlane);
+    selectTool(CreatePlane);
     if (const QScreen* screen = parent ? parent->screen() : QGuiApplication::primaryScreen()) {
         resize(screen->availableGeometry().size() * 0.85);
     }
-    if (ready_) {
-        canvas_->reload();
-    }
     syncOptions();
     updateZoomLabel();
+    if (opening_) {
+        setWorking(true);
+        QTimer::singleShot(0, this, [this] { pollLifecycle(); });
+    }
 }
 
 VanishingPointDialog::~VanishingPointDialog()
@@ -268,7 +289,7 @@ void VanishingPointDialog::toolChanged(int tool)
 {
     // A floating selection drops when a tool other than Marquee or
     // Transform takes over.
-    if (tool != Marquee && tool != Transform && vp_drop_float()) {
+    if (ready_ && tool != Marquee && tool != Transform && vp_drop_float()) {
         canvas_->refreshAll();
     }
     canvas_->setMode(static_cast<VpCanvas::Mode>(tool));
@@ -329,22 +350,79 @@ void VanishingPointDialog::updateZoomLabel()
     setWindowTitle(QStringLiteral("Vanishing Point (%1 @ %2%)").arg(documentName_, text));
 }
 
+void VanishingPointDialog::setWorking(bool working)
+{
+    const auto widgets = findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+    for (QWidget* widget : widgets) {
+        if (widget != cancel_ && widget != help_) { widget->setEnabled(!working); }
+    }
+    for (QShortcut* shortcut : findChildren<QShortcut*>()) { shortcut->setEnabled(!working); }
+    if (!working) { syncOptions(); }
+}
+
+void VanishingPointDialog::pollLifecycle()
+{
+    if (finished_) { return; }
+    if (!view_) { reject(); return; }
+    if (opening_) {
+        const int result = vp_begin_poll(*view_);
+        if (result == 0) {
+            QTimer::singleShot(16, this, [this] { pollLifecycle(); });
+            return;
+        }
+        opening_ = false;
+        if (result < 0) { reject(); return; }
+        ready_ = true;
+        if (openingSettings_) { renderGrids_->setChecked(true); }
+        canvas_->reload();
+        selectTool(vp_plane_count() > 0 ? EditPlane : CreatePlane);
+        setWorking(false);
+        updateZoomLabel();
+    } else if (finishing_) {
+        const int result = vp_finish_poll(*view_);
+        if (result == -2) {
+            QTimer::singleShot(16, this, [this] { pollLifecycle(); });
+            return;
+        }
+        finishing_ = false;
+        if (result < 0) { reject(); return; }
+        if (result > 0) { committed_.append(result); }
+        finished_ = true;
+        reapVpPreview();
+        QDialog::accept();
+    }
+}
+
 void VanishingPointDialog::finish(bool keep)
 {
-    if (ready_ && !finished_) {
+    if (finished_) { return; }
+    if (keep && ready_ && view_) {
         committed_.clear();
-        const int id = vp_finish(*view_, keep, renderGrids_->isChecked());
-        if (id > 0) {
-            committed_.append(id);
+        canvas_->flushPendingDelete(false);
+        canvas_->cancelPreview();
+        if (vp_finish_start(*view_, renderGrids_->isChecked())) {
+            ready_ = false;
+            finishing_ = true;
+            setWorking(true);
+            QTimer::singleShot(0, this, [this] { pollLifecycle(); });
+            return;
         }
-        finished_ = true;
     }
+    if (ownsLifecycle_) { vp_lifecycle_cancel(); }
+    canvas_->cancelPreview();
+    ready_ = false;
+    opening_ = false;
+    finishing_ = false;
+    finished_ = true;
+    reapVpPreview();
 }
 
 void VanishingPointDialog::accept()
 {
-    finish(true);
-    QDialog::accept();
+    if (ready_ && !finishing_) {
+        finish(true);
+        if (finished_) { QDialog::reject(); }
+    }
 }
 
 void VanishingPointDialog::reject()
@@ -356,12 +434,8 @@ void VanishingPointDialog::reject()
 bool VanishingPointDialog::get(PictureView* view, const QString& documentName,
                                const QList<double>& initial, QList<double>* out, QWidget* parent)
 {
-    VanishingPointDialog dialog(view, documentName, parent);
+    VanishingPointDialog dialog(view, documentName, parent, initial);
     if (!dialog.ready()) {
-        return false;
-    }
-    if (!initial.isEmpty() && !dialog.load(initial)) {
-        qWarning().noquote() << "Vanishing Point: the last planes are no longer kept";
         return false;
     }
     if (runDialog(dialog, parent) != QDialog::Accepted || dialog.committed().size() != 1) {

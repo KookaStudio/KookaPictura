@@ -12,6 +12,8 @@
 //! layer pixels with it off.
 
 mod imp;
+mod worker;
+mod worker_hold;
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::*;
@@ -112,10 +114,6 @@ pub mod ffi {
 
         fn awa_constraint_polygon(index: i32) -> bool;
 
-        /// Constraint `index`'s traced edges in display pixels, flattened
-        /// `x, y` pairs with a NaN pair after each edge.
-        fn awa_constraint_paths(index: i32, preview: bool) -> Vec<f64>;
-
         /// Constraint `index`'s points (its handles) in display pixels.
         fn awa_constraint_points(index: i32, preview: bool) -> Vec<f64>;
 
@@ -123,17 +121,46 @@ pub mod ffi {
         /// pixels; empty when it cannot be computed.
         fn awa_arc(ax: f64, ay: f64, bx: f64, by: f64, preview: bool) -> Vec<f64>;
 
-        /// The layer point display point `(x, y)` shows; empty off the
-        /// picture.
-        fn awa_to_layer(x: f64, y: f64, preview: bool) -> Vec<f64>;
-
-        /// A `w`×`h` premultiplied view whose pixel `(i, j)` shows display
-        /// point `(x + (i + 0.5) / zoom, y + (j + 0.5) / zoom)`.
-        fn awa_render(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> QImage;
-
-        /// Show Mesh: the solved grid's lines in display pixels, flattened
-        /// with a NaN pair after each line.
-        fn awa_mesh_lines(preview: bool) -> Vec<f64>;
+        fn awa_worker_hold_for_test(stage: i32) -> u64;
+        fn awa_worker_hold_reached_for_test(id: u64) -> bool;
+        fn awa_worker_hold_stopped_for_test(id: u64) -> bool;
+        fn awa_worker_hold_release_for_test(id: u64);
+        #[allow(clippy::too_many_arguments)]
+        fn awa_selection_start(
+            x: f64,
+            y: f64,
+            preview: bool,
+            selected: i32,
+            show: bool,
+            path_tolerance: f64,
+            handle_tolerance: f64,
+        ) -> u64;
+        fn awa_selection_status(id: u64) -> i32;
+        fn awa_input_cancel(id: u64);
+        fn awa_selection_take(id: u64) -> Vec<i32>;
+        fn awa_hit_start(x: f64, y: f64, preview: bool) -> u64;
+        fn awa_hit_status(id: u64) -> i32;
+        fn awa_hit_take(id: u64) -> Vec<f64>;
+        fn awa_workspace_poll();
+        fn awa_workspace_busy() -> bool;
+        fn awa_workspace_ready() -> bool;
+        fn awa_workspace_failed() -> bool;
+        fn awa_workspace_reap() -> bool;
+        #[allow(clippy::too_many_arguments)]
+        fn awa_render_start(
+            surface: i32,
+            x: f64,
+            y: f64,
+            zoom: f64,
+            w: i32,
+            h: i32,
+            preview: bool,
+            show_mesh: bool,
+        ) -> bool;
+        fn awa_workspace_present() -> bool;
+        fn awa_workspace_mesh_take() -> Vec<f64>;
+        fn awa_workspace_geometry_take() -> Vec<f64>;
+        fn awa_render_take(surface: i32) -> QImage;
 
         /// Restore committed slots (Last Filter Settings, a Smart Filter
         /// re-edit): the lens, Auto's profile, offset and constraints. False

@@ -95,7 +95,12 @@ pub fn apply_filter_active(
     buf: &mut PixelBuffer,
     gpu_enabled: bool,
 ) -> Result<Backend, FilterError> {
-    if gpu_enabled && filter_gpu_available() && apply_filter_gpu(filter, buf).is_some() {
+    // A submitted GPU dispatch cannot be interrupted; job-scoped work uses CPU checkpoints.
+    if pictura_core::job::current().is_none()
+        && gpu_enabled
+        && filter_gpu_available()
+        && apply_filter_gpu(filter, buf).is_some()
+    {
         return Ok(Backend::Gpu);
     }
     pictura_filters::apply(filter, buf)?;

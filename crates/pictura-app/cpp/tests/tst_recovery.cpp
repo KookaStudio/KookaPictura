@@ -538,9 +538,11 @@ void createVanishingPlane(pictura::PictureView& view)
 {
     pictura::VanishingPointDialog dialog(&view, QStringLiteral("Recovery"));
     QVERIFY(dialog.ready());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady(), 10000);
     const double corners[] = {8, 8, 24, 8, 24, 24, 8, 24};
     QCOMPARE(pictura::vp_create(rust::Slice<const double>(corners, 8)), 0);
     dialog.accept();
+    QTRY_COMPARE_WITH_TIMEOUT(dialog.result(), int(QDialog::Accepted), 10000);
 }
 
 } // namespace
@@ -836,6 +838,7 @@ void RecoveryTest::metadataOnlyEditSurvivesRecovery()
     QCOMPARE(settings.value(QStringLiteral("border")).toDouble(), 4.0);
     pictura::VanishingPointDialog dialog(after->activeView(), QStringLiteral("Recovered"));
     QVERIFY(dialog.ready());
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady(), 10000);
     QCOMPARE(pictura::vp_plane_count(), 1);
     dialog.reject();
 }

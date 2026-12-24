@@ -12,8 +12,9 @@ use pictura_core::{FilterMask, Layer, PsdRect, SmartObject};
 use crate::common::{
     is_psb_big_key, Reader, COMPRESSION_RAW, COMPRESSION_ZIP, COMPRESSION_ZIP_PREDICTION,
 };
-use crate::depth::undo_prediction;
+use crate::depth::undo_prediction_cancellable;
 use crate::error::PsdError;
+use crate::read::cancel;
 
 /// One smart object's filter-mask coverage.
 pub(crate) struct FilterMaskRecord {
@@ -347,11 +348,14 @@ fn parse_filter_effects(data: &[u8]) -> Result<Vec<FilterMaskRecord>, PsdError> 
     }
     let mut out = Vec::new();
     while r.remaining() >= 8 {
+        cancel::check()?;
         let len = usize::try_from(r.u64()?).unwrap_or(usize::MAX);
         let entry = r.take(len)?;
         r.skip((4 - len % 4) % 4)?;
-        if let Ok(record) = parse_filter_effect(entry) {
-            out.push(record);
+        match parse_filter_effect(entry) {
+            Ok(record) => out.push(record),
+            Err(PsdError::Cancelled) => return Err(PsdError::Cancelled),
+            Err(_) => {}
         }
     }
     Ok(out)
@@ -375,8 +379,9 @@ fn parse_filter_effect(entry: &[u8]) -> Result<FilterMaskRecord, PsdError> {
     let count = (max_channels as usize)
         .checked_add(2)
         .ok_or_else(|| PsdError::Invalid("filter effect channels".into()))?;
-    let mut mask_channel: Option<Vec<u8>> = None;
+    let mut mask_channel = None;
     for i in 0..count {
+        cancel::check()?;
         let written = b.u32()?;
         if written == 0 {
             continue;
@@ -384,7 +389,7 @@ fn parse_filter_effect(entry: &[u8]) -> Result<FilterMaskRecord, PsdError> {
         let len = usize::try_from(b.u64()?).unwrap_or(usize::MAX);
         let data = b.take(len)?;
         if i + 1 == count {
-            mask_channel = Some(data.to_vec());
+            mask_channel = Some(data);
         }
     }
     let rect = PsdRect {
@@ -395,7 +400,7 @@ fn parse_filter_effect(entry: &[u8]) -> Result<FilterMaskRecord, PsdError> {
     };
     let (w, h) = (rect.width().max(0) as usize, rect.height().max(0) as usize);
     let channel = mask_channel.ok_or_else(|| PsdError::Invalid("filter mask channel".into()))?;
-    let coverage = decode_channel(&channel, w, h, depth)?;
+    let coverage = decode_channel(channel, w, h, depth)?;
     Ok(FilterMaskRecord {
         uuid,
         rect,
@@ -415,11 +420,11 @@ fn decode_channel(data: &[u8], w: usize, h: usize, depth: u32) -> Result<Vec<u8>
         .and_then(|n| n.checked_mul((depth as usize).div_ceil(8)))
         .ok_or_else(|| PsdError::Invalid("filter mask size".into()))?;
     match compression {
-        COMPRESSION_RAW => Ok(payload.to_vec()),
+        COMPRESSION_RAW => cancel::copy(payload),
         COMPRESSION_ZIP => crate::read::inflate(payload, expected),
         COMPRESSION_ZIP_PREDICTION => {
             let mut out = crate::read::inflate(payload, expected)?;
-            undo_prediction(&mut out, w, h, depth as u16);
+            undo_prediction_cancellable(&mut out, w, h, depth as u16)?;
             Ok(out)
         }
         other => Err(PsdError::Unsupported(format!(

@@ -1,6 +1,9 @@
 #include "lens_correction_canvas.h"
 #include "icons.h"
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QTimer>
+
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -42,6 +45,9 @@ LensCorrectionCanvas::LensCorrectionCanvas(QWidget* parent) : QWidget(parent)
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(320, 240);
+    renderWorkerPoll_ = new QTimer(this);
+    renderWorkerPoll_->setInterval(16);
+    connect(renderWorkerPoll_, &QTimer::timeout, this, &LensCorrectionCanvas::pollRender);
     updateCursor();
 }
 
@@ -65,9 +71,40 @@ void LensCorrectionCanvas::refresh()
     const int w = static_cast<int>(std::ceil(width() * dpr));
     const int h = static_cast<int>(std::ceil(height() * dpr));
     const QPointF origin = toDisplay(QPointF(0, 0));
-    view_ = lc_render(origin.x(), origin.y(), zoom_ * dpr, w, h, preview_);
-    view_.setDevicePixelRatio(dpr);
+    const double scale = zoom_ * dpr;
+    if (requestedOrigin_ != origin || requestedSize_ != QSize(w, h)
+        || requestedScale_ != scale || requestedPreview_ != preview_) {
+        view_ = QImage();
+    }
+    requestedOrigin_ = origin;
+    requestedSize_ = QSize(w, h);
+    requestedScale_ = scale;
+    requestedDpr_ = dpr;
+    requestedPreview_ = preview_;
+    if (lc_render_start(origin.x(), origin.y(), scale, w, h, preview_)) {
+        setToolTip(QString());
+        renderWorkerPoll_->start();
+    } else if (w > 0 && h > 0) {
+        setToolTip(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+    }
     update();
+}
+
+void LensCorrectionCanvas::pollRender()
+{
+    QImage frame = lc_render_take();
+    if (!frame.isNull()) {
+        frame.setDevicePixelRatio(requestedDpr_);
+        view_ = std::move(frame);
+        ++frameId_;
+        update();
+    }
+    if (!lc_render_busy()) {
+        renderWorkerPoll_->stop();
+        if (frame.isNull() && view_.isNull()) {
+            setToolTip(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+        }
+    }
 }
 
 void LensCorrectionCanvas::setMode(Mode mode)
