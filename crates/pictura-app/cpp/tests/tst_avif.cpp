@@ -150,7 +150,7 @@ void AvifTest::contentDeterminesFormat()
 // Chroma, the chosen options drive the encoder, and they are remembered.
 void AvifTest::optionsDialogDrivesSave()
 {
-    pictura::SaveFormatOptions initial;
+    pictura::SaveFormatOptions initial = pictura::default_save_options();
     pictura::AvifOptionsDialog dialog(initial);
     auto* quality = dialog.findChild<QSpinBox*>(QStringLiteral("avifOptionsQuality"));
     auto* slider = dialog.findChild<QSlider*>(QStringLiteral("avifOptionsQualitySlider"));

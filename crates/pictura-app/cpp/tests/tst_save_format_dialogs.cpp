@@ -35,12 +35,12 @@ private slots:
 
 void SaveFormatDialogsTest::gifControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::GifOptionsDialog dialog(defaults);
     QCOMPARE(dialog.rowOrder(), 0);
     dialog.findChild<QRadioButton*>(QStringLiteral("gifOptionsInterlaced"))->setChecked(true);
     QCOMPARE(dialog.rowOrder(), 1);
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.gifRowOrder = 1;
     pictura::GifOptionsDialog seeded(remembered);
     QCOMPARE(seeded.rowOrder(), 1);
@@ -48,7 +48,7 @@ void SaveFormatDialogsTest::gifControls()
 
 void SaveFormatDialogsTest::epsControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::EpsOptionsDialog dialog(defaults);
     QCOMPARE(dialog.preview(), 2);
     QCOMPARE(dialog.encoding(), 2);
@@ -57,7 +57,7 @@ void SaveFormatDialogsTest::epsControls()
     QVERIFY(preview);
     preview->setCurrentIndex(0);
     QCOMPARE(dialog.preview(), 0);
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.epsPreview = 1;
     remembered.epsEncoding = 3;
     remembered.epsInterpolation = false;
@@ -69,11 +69,11 @@ void SaveFormatDialogsTest::epsControls()
 
 void SaveFormatDialogsTest::dcsControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::DcsOptionsDialog dialog(defaults);
     QCOMPARE(dialog.version(), 2);
     QCOMPARE(dialog.preview(), 2);
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.dcsVersion = 1;
     remembered.dcsPreview = 1;
     pictura::DcsOptionsDialog seeded(remembered);
@@ -83,7 +83,7 @@ void SaveFormatDialogsTest::dcsControls()
 
 void SaveFormatDialogsTest::rawControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::RawOptionsDialog dialog(defaults);
     QCOMPARE(dialog.header(), 0);
     QCOMPARE(dialog.interleave(), 0);
@@ -91,7 +91,7 @@ void SaveFormatDialogsTest::rawControls()
     QVERIFY(header);
     header->setValue(16);
     QCOMPARE(dialog.header(), 16);
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.rawHeader = 16;
     remembered.rawInterleave = 1;
     pictura::RawOptionsDialog seeded(remembered);
@@ -101,11 +101,11 @@ void SaveFormatDialogsTest::rawControls()
 
 void SaveFormatDialogsTest::tgaControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::TgaOptionsDialog dialog(defaults);
     QCOMPARE(dialog.depth(), 24);
     QVERIFY(!dialog.rle());
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.tgaDepth = 32;
     remembered.tgaRle = true;
     pictura::TgaOptionsDialog seeded(remembered);
@@ -115,7 +115,7 @@ void SaveFormatDialogsTest::tgaControls()
 
 void SaveFormatDialogsTest::cineonControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::CineonOptionsDialog dialog(defaults);
     QCOMPARE(dialog.bits(), 10);
     QVERIFY(dialog.findChild<QWidget*>(QStringLiteral("cineonOptionsBits")));
@@ -123,7 +123,7 @@ void SaveFormatDialogsTest::cineonControls()
 
 void SaveFormatDialogsTest::pictControls()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::PictOptionsDialog dialog(defaults);
     QCOMPARE(dialog.resolution(), 32);
     QCOMPARE(dialog.compression(), 0);
@@ -135,7 +135,7 @@ void SaveFormatDialogsTest::pictControls()
     QVERIFY(jpeg);
     jpeg->setChecked(true);
     QCOMPARE(dialog.compression(), 3);
-    pictura::SaveFormatOptions remembered;
+    pictura::SaveFormatOptions remembered = pictura::default_save_options();
     remembered.pictResolution = 16;
     remembered.pictCompression = 3;
     pictura::PictOptionsDialog seeded(remembered);
@@ -155,7 +155,7 @@ void SaveFormatDialogsTest::bmpAdvancedControls()
 
 void SaveFormatDialogsTest::rawMacDisabled()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::RawOptionsDialog dialog(defaults);
     QVERIFY(!dialog.findChild<QLineEdit*>(QStringLiteral("rawOptionsFileType"))->isEnabled());
     QVERIFY(!dialog.findChild<QLineEdit*>(QStringLiteral("rawOptionsFileCreator"))->isEnabled());

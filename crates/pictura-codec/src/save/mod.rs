@@ -415,7 +415,8 @@ pub type JpegEncode<'a> = dyn Fn(&[u8], u32, u32, u8, u8) -> Option<Vec<u8>> + '
 /// any destination. Returning false aborts the save with the target untouched.
 pub type BeforeWrite<'a> = dyn Fn() -> bool + 'a;
 
-pub(super) fn jpeg_quality_percent(quality: u8) -> u8 {
+/// Map a Save As quality setting to the percentage used by JPEG encoders.
+pub fn jpeg_quality_percent(quality: u8) -> u8 {
     // Match the JPEG Save As dialog's 0-12 -> libjpeg table.
     const PERCENT: [u8; 13] = [60, 64, 68, 72, 75, 78, 81, 84, 86, 89, 92, 95, 98];
     PERCENT[usize::from(quality.min(12))]

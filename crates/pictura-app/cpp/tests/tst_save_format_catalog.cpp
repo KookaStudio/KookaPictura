@@ -146,9 +146,12 @@ void SaveFormatCatalogTest::everyDisplayedFormatResolvesItsPathAndKind()
 {
     const QVector<pictura::SaveFormatRow>& rows = pictura::saveFormatRows();
     QCOMPARE(static_cast<int>(rows.size()), 20);
+    QCOMPARE(static_cast<int>(rows.size()), pictura::save_format_count());
     for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
         const pictura::SaveFormatRow& row = rows.at(i);
         QCOMPARE(row.id, i);
+        QCOMPARE(row.name, pictura::save_format_name(i));
+        QVERIFY(row.label && *row.label);
         QCOMPARE(pictura::saveFormatIdForSourceName(row.name), row.id);
         QCOMPARE(static_cast<int>(pictura::saveFormatKindForFilter(i)),
                  pictura::save_format_code(row.id));
@@ -243,7 +246,7 @@ void SaveFormatCatalogTest::eachDisplayedFormatWritesItsRoute()
         [](pictura::SaveFormatKind, pictura::SaveFormatOptions& options) {
             // Start from the CS6 defaults so a remembered setting from an
             // earlier test cannot change the bytes this test checks.
-            options = pictura::SaveFormatOptions{};
+            options = pictura::default_save_options();
             options.dcsVersion = 1;
             options.dcsPreview = 0;
             options.epsPreview = 0;
@@ -347,7 +350,7 @@ void SaveFormatCatalogTest::dcsCopyKeepsDcs()
     window_->setProfileDialogForTest([](bool, bool&) { return true; });
     window_->setSaveFormatDialogForTest(
         [](pictura::SaveFormatKind, pictura::SaveFormatOptions& options) {
-            options = pictura::SaveFormatOptions{};
+            options = pictura::default_save_options();
             options.dcsVersion = 1;
             return true;
         });
@@ -386,7 +389,7 @@ void SaveFormatCatalogTest::recordedDcsStepKeepsDcs()
     window_->setProfileDialogForTest([](bool, bool&) { return true; });
     window_->setSaveFormatDialogForTest(
         [](pictura::SaveFormatKind, pictura::SaveFormatOptions& options) {
-            options = pictura::SaveFormatOptions{};
+            options = pictura::default_save_options();
             options.dcsVersion = 1;
             return true;
         });

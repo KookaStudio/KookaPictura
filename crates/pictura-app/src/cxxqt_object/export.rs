@@ -9,15 +9,134 @@ mod imp;
 
 use super::export_tools::*;
 use super::qobject::PictureView;
-use super::save_format::{
-    raster_preview_bytes, save_document_format, save_format_aliases, save_format_canonical,
-    save_format_code, save_format_flags, save_format_id_for_source_name, save_format_id_for_suffix,
-    set_save_gif_options, set_save_options, set_save_raster_options,
-};
+use super::save_format::*;
 pub use imp::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
+    #[namespace = "pictura"]
+    #[derive(Clone, Copy)]
+    struct Jpeg2000Options {
+        lossless: bool,
+        quality: i32,
+        #[cxx_name = "targetKiB"]
+        target_kib: i32,
+        wavelet: i32,
+        #[cxx_name = "tileSize"]
+        tile_size: i32,
+        progression: i32,
+        xmp: bool,
+        exif: bool,
+        transparency: bool,
+    }
+
+    #[namespace = "pictura"]
+    #[derive(Clone, Copy)]
+    struct SaveFormatOptions {
+        #[cxx_name = "jpegQuality"]
+        jpeg_quality: i32,
+        #[cxx_name = "jpegFormat"]
+        jpeg_format: i32,
+        #[cxx_name = "jpegScans"]
+        jpeg_scans: i32,
+        #[cxx_name = "jpegMatte"]
+        jpeg_matte: i32,
+        #[cxx_name = "jpegPreview"]
+        jpeg_preview: bool,
+        jpeg2000: Jpeg2000Options,
+        #[cxx_name = "pngCompression"]
+        png_compression: i32,
+        #[cxx_name = "pngInterlace"]
+        png_interlace: i32,
+        #[cxx_name = "bmpFormat"]
+        bmp_format: i32,
+        #[cxx_name = "bmpDepth"]
+        bmp_depth: i32,
+        #[cxx_name = "bmpRle"]
+        bmp_rle: bool,
+        #[cxx_name = "bmpFlip"]
+        bmp_flip: bool,
+        #[cxx_name = "bmpAdvanced"]
+        bmp_advanced: i32,
+        #[cxx_name = "tiffCompression"]
+        tiff_compression: i32,
+        #[cxx_name = "tiffJpegQuality"]
+        tiff_jpeg_quality: i32,
+        #[cxx_name = "tiffPixelOrder"]
+        tiff_pixel_order: i32,
+        #[cxx_name = "tiffByteOrder"]
+        tiff_byte_order: i32,
+        #[cxx_name = "tiffLayerCompression"]
+        tiff_layer_compression: i32,
+        #[cxx_name = "tiffPyramid"]
+        tiff_pyramid: bool,
+        #[cxx_name = "tiffTransparency"]
+        tiff_transparency: bool,
+        #[cxx_name = "gifRowOrder"]
+        gif_row_order: i32,
+        #[cxx_name = "gifPalette"]
+        gif_palette: i32,
+        #[cxx_name = "gifColors"]
+        gif_colors: i32,
+        #[cxx_name = "gifDither"]
+        gif_dither: i32,
+        #[cxx_name = "gifAmount"]
+        gif_amount: i32,
+        #[cxx_name = "epsPreview"]
+        eps_preview: i32,
+        #[cxx_name = "epsEncoding"]
+        eps_encoding: i32,
+        #[cxx_name = "epsJpegQuality"]
+        eps_jpeg_quality: i32,
+        #[cxx_name = "epsHalftone"]
+        eps_halftone: bool,
+        #[cxx_name = "epsTransfer"]
+        eps_transfer: bool,
+        #[cxx_name = "epsTransparentWhites"]
+        eps_transparent_whites: bool,
+        #[cxx_name = "epsPsColorManagement"]
+        eps_ps_color_management: bool,
+        #[cxx_name = "epsVectorData"]
+        eps_vector_data: bool,
+        #[cxx_name = "epsInterpolation"]
+        eps_interpolation: bool,
+        #[cxx_name = "dcsVersion"]
+        dcs_version: i32,
+        #[cxx_name = "dcsPreview"]
+        dcs_preview: i32,
+        #[cxx_name = "rawHeader"]
+        raw_header: i32,
+        #[cxx_name = "rawInterleave"]
+        raw_interleave: i32,
+        #[cxx_name = "tgaDepth"]
+        tga_depth: i32,
+        #[cxx_name = "tgaRle"]
+        tga_rle: bool,
+        #[cxx_name = "cineonBits"]
+        cineon_bits: i32,
+        #[cxx_name = "pictResolution"]
+        pict_resolution: i32,
+        #[cxx_name = "pictCompression"]
+        pict_compression: i32,
+        #[cxx_name = "avifQuality"]
+        avif_quality: i32,
+        #[cxx_name = "avifSpeed"]
+        avif_speed: i32,
+        #[cxx_name = "avifLossless"]
+        avif_lossless: bool,
+        #[cxx_name = "avifChroma444"]
+        avif_chroma444: bool,
+    }
+
+    #[namespace = "pictura"]
+    #[derive(Default)]
+    struct SaveControls {
+        copy_only: bool,
+        save_once: bool,
+        has_embed_profile: bool,
+        embed_profile: bool,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
@@ -114,8 +233,19 @@ pub mod ffi {
             matte: i32,
         );
 
-        /// Store the typed Save As kind and JSON options for the engine writers.
-        fn set_save_options(view: Pin<&mut PictureView>, kind: i32, json: &str);
+        fn default_save_options() -> SaveFormatOptions;
+        fn normalize_save_options(options: SaveFormatOptions) -> SaveFormatOptions;
+        fn save_jpeg_quality_percent(quality: i32) -> i32;
+        fn set_save_options(
+            view: Pin<&mut PictureView>,
+            kind: i32,
+            options: &SaveFormatOptions,
+            controls: &SaveControls,
+        );
+        fn clear_transient_save_options(view: Pin<&mut PictureView>);
+
+        fn save_format_count() -> i32;
+        fn save_format_name(id: i32) -> QString;
 
         /// The catalog ordinal a typed suffix names, or -1. Alias-only.
         fn save_format_id_for_suffix(suffix: &str) -> i32;
@@ -142,16 +272,6 @@ pub mod ffi {
             format_id: i32,
             copy: bool,
         ) -> bool;
-
-        /// Store the palette settings the next GIF save of this document uses.
-        fn set_save_gif_options(
-            view: Pin<&mut PictureView>,
-            palette: i32,
-            colors: i32,
-            dither: i32,
-            amount: i32,
-            interlaced: bool,
-        );
 
         /// The composite encoded at the given settings, for the JPEG dialog's
         /// size estimate and preview; empty when there is no document.

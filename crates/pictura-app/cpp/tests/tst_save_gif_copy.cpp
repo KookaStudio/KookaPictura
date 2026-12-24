@@ -699,7 +699,7 @@ void SaveGifCopyTest::gifPreviewUsesSrgbSnapshot()
 void SaveGifCopyTest::gifSettingsRemembered()
 {
     QVERIFY(newDocument(QStringLiteral("Remember")));
-    pictura::SaveFormatOptions seen;
+    pictura::SaveFormatOptions seen = pictura::default_save_options();
     int calls = 0;
     window_->setSaveFormatDialogForTest(
         [&seen, &calls](pictura::SaveFormatKind kind, pictura::SaveFormatOptions& options) {

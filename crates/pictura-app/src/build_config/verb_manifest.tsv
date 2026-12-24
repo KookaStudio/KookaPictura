@@ -222,6 +222,7 @@ free	can_convert_linked_source	can_convert_linked_source	api/engine_bridge.h	pic
 free	can_inspect_linked_source	can_inspect_linked_source	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	cancel_convert_preview	cancel_convert_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	channel_plane	channel_plane	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
+free	clear_transient_save_options	clear_transient_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	clipboard_clear	clipboard_clear	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	clipboard_copy	clipboard_copy	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	clipboard_cut	clipboard_cut	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
@@ -253,6 +254,7 @@ free	copy_layers_from_document	copy_layers_from_document	api/engine_bridge.h	pic
 free	copy_refusal	copy_refusal	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	copy_selection_from_document	copy_selection_from_document	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	default_save_embed_profile	default_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	default_save_options	default_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	diagnostics_dependency_for_test	diagnostics_dependency_for_test	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	diagnostics_outcome	diagnostics_outcome	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	diagnostics_qt	diagnostics_qt	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
@@ -303,6 +305,7 @@ free	linked_source_access_count_for_test	linked_source_access_count_for_test	api
 free	linked_source_editor_path	linked_source_editor_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	linked_source_fixture_for_test	linked_source_fixture_for_test	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	mcp_run	mcp_run	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
+free	normalize_save_options	normalize_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	output_format	output_format	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	paste_pdf_shape_layer	paste_pdf_shape_layer	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	paste_pdf_work_path	paste_pdf_work_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
@@ -379,9 +382,12 @@ free	save_embed_profile	save_embed_profile	api/engine_bridge.h	pictura_app/src/c
 free	save_format_aliases	save_format_aliases	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_canonical	save_format_canonical	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_code	save_format_code	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	save_format_count	save_format_count	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_flags	save_format_flags	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_id_for_source_name	save_format_id_for_source_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_id_for_suffix	save_format_id_for_suffix	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	save_format_name	save_format_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	save_jpeg_quality_percent	save_jpeg_quality_percent	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	script_document_state	script_document_state	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_helper_child	script_helper_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_publish	script_publish	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
@@ -391,7 +397,6 @@ free	set_hdr_preview_options	set_hdr_preview_options	api/engine_bridge.h	pictura
 free	set_open_policy_override	set_open_policy_override	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_picker_choice	set_picker_choice	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_embed_profile	set_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
-free	set_save_gif_options	set_save_gif_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	set_save_options	set_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	set_save_raster_options	set_save_raster_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	srgb_to_lab	srgb_to_lab	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h

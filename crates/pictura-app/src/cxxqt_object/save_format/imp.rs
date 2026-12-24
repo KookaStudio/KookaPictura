@@ -1,10 +1,11 @@
 use super::*;
 
+use super::super::export::ffi::{SaveControls, SaveFormatOptions};
 use super::super::picture::picture_rgba;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use pictura_codec::{ColorReduction, Dither, PaletteOptions};
+use pictura_codec::{ColorReduction, Dither, PaletteOptions, SaveKind};
 
 /// The typed Save As kind and options accepted by the dialogs.
 #[derive(Clone, Debug, Default)]
@@ -16,129 +17,78 @@ pub(in crate::cxxqt_object) struct SaveSettings {
     pub transient_embed_profile: Option<bool>,
 }
 
-fn int(value: &serde_json::Value, key: &str, default: i32) -> i32 {
-    value
-        .get(key)
-        .and_then(|v| v.as_i64())
-        .map_or(default, |v| v as i32)
-}
-
-fn boolean(value: &serde_json::Value, key: &str, default: bool) -> bool {
-    value.get(key).and_then(|v| v.as_bool()).unwrap_or(default)
-}
-
-fn parse_save_options(kind: i32, json: &str) -> SaveSettings {
-    let Ok(root) = serde_json::from_str::<serde_json::Value>(json) else {
-        return SaveSettings {
-            kind,
-            ..Default::default()
-        };
-    };
-    let mut options = pictura_codec::SaveOptions::default().with_defaults();
-    options.jpeg2000_explicit = root.get("jpeg2000").is_some_and(|v| v.is_object());
-    let jp2 = root.get("jpeg2000").cloned().unwrap_or_default();
-    options.jpeg2000_lossless = boolean(&jp2, "lossless", true);
-    options.jpeg2000_quality = int(&jp2, "quality", 50).clamp(0, 100) as u8;
-    options.jpeg2000_target_kib = int(&jp2, "targetKiB", 0).max(0) as u32;
-    options.jpeg2000_wavelet = int(&jp2, "wavelet", 0).clamp(0, 2) as u8;
-    options.jpeg2000_tile_size = int(&jp2, "tileSize", 0).clamp(0, 32768) as u32;
-    options.jpeg2000_progression = int(&jp2, "progression", 0).clamp(0, 5) as u8;
-    options.jpeg2000_xmp = boolean(&jp2, "xmp", false);
-    options.jpeg2000_exif = boolean(&jp2, "exif", false);
-    options.jpeg2000_transparency = boolean(&jp2, "transparency", true);
-    let png = root.get("png").cloned().unwrap_or_default();
-    options.png_compression = (int(&png, "compression", 0) as u32 * 9 / 100) as u8;
-    options.png_interlace = int(&png, "interlace", 0) != 0;
-    let bmp = root.get("bmp").cloned().unwrap_or_default();
-    options.bmp_os2 = int(&bmp, "format", 0) == 1;
-    options.bmp_depth = int(&bmp, "depth", 24) as u8;
-    options.bmp_rle = boolean(&bmp, "rle", false);
-    options.bmp_flip = boolean(&bmp, "flip", false);
-    options.bmp_advanced = int(&bmp, "advanced", 0) as u8;
-    let tiff = root.get("tiff").cloned().unwrap_or_default();
-    options.tiff_compression = int(&tiff, "compression", 2) as u8;
-    options.tiff_jpeg_quality = int(&tiff, "jpegQuality", 10) as u8;
-    options.tiff_pixel_order = int(&tiff, "pixelOrder", 0) != 0;
-    options.tiff_byte_order_mac = int(&tiff, "byteOrder", 0) != 0;
-    options.tiff_layer_compression = int(&tiff, "layerCompression", 0) as u8;
-    options.tiff_pyramid = boolean(&tiff, "pyramid", false);
-    options.tiff_transparency = boolean(&tiff, "transparency", true);
-    let gif = root.get("gif").cloned().unwrap_or_default();
-    options.gif_interlaced = int(&gif, "rowOrder", 0) != 0;
-    let tga = root.get("tga").cloned().unwrap_or_default();
-    options.tga_depth = int(&tga, "depth", 24) as u8;
-    options.tga_rle = boolean(&tga, "rle", false);
-    let raw = root.get("raw").cloned().unwrap_or_default();
-    options.raw_header = int(&raw, "header", 0).max(0) as u32;
-    options.raw_interleaved = int(&raw, "interleave", 0) == 0;
-    let cineon = root.get("cineon").cloned().unwrap_or_default();
-    options.cineon_bits = int(&cineon, "bits", 10) as u8;
-    let pict = root.get("pict").cloned().unwrap_or_default();
-    options.pict_resolution = int(&pict, "resolution", 32) as u8;
-    options.pict_compression = int(&pict, "compression", 0) as u8;
-    let eps = root.get("eps").cloned().unwrap_or_default();
-    options.eps_preview = int(&eps, "preview", 2) as u8;
-    options.eps_encoding = int(&eps, "encoding", 2) as u8;
-    options.eps_jpeg_quality = int(&eps, "jpegQuality", 10) as u8;
-    options.eps_halftone = boolean(&eps, "halftone", false);
-    options.eps_transfer = boolean(&eps, "transfer", false);
-    options.eps_transparent_whites = boolean(&eps, "transparentWhites", false);
-    options.eps_ps_color_management = boolean(&eps, "psColorManagement", false);
-    options.eps_vector_data = boolean(&eps, "vectorData", false);
-    options.eps_interpolation = boolean(&eps, "interpolation", true);
-    let dcs = root.get("dcs").cloned().unwrap_or_default();
-    options.dcs_version = int(&dcs, "version", 2) as u8;
-    options.dcs_preview = int(&dcs, "preview", 2) as u8;
-    let avif = root.get("avif").cloned().unwrap_or_default();
-    let defaults = pictura_codec::AvifOptions::default();
-    options.avif = pictura_codec::AvifOptions {
-        quality: int(&avif, "quality", defaults.quality.into()).clamp(0, 100) as u8,
-        speed: int(&avif, "speed", defaults.speed.into()).clamp(0, 10) as u8,
-        lossless: boolean(&avif, "lossless", defaults.lossless),
-        chroma444: boolean(&avif, "chroma444", defaults.chroma444),
-    };
-    let copy_only = matches!(
-        pictura_codec::SaveKind::from_code(kind),
-        Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)
-    ) && boolean(&jp2, "copyOnly", false);
-    let save_once = matches!(
-        pictura_codec::SaveKind::from_code(kind),
-        Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)
-    ) && !copy_only
-        && boolean(&jp2, "saveOnce", false);
+fn save_settings(kind: i32, fields: &SaveFormatOptions, controls: &SaveControls) -> SaveSettings {
+    let jpeg2000 = matches!(
+        SaveKind::from_code(kind),
+        Some(SaveKind::Jp2 | SaveKind::J2k)
+    );
+    let copy_only = jpeg2000 && controls.copy_only;
+    let save_once = jpeg2000 && !copy_only && controls.save_once;
     SaveSettings {
         kind,
-        options: options.with_defaults(),
+        options: fields.codec_options(),
         copy_only,
         save_once,
-        transient_embed_profile: (copy_only || save_once)
-            .then(|| jp2.get("embedProfile").and_then(|v| v.as_bool()))
-            .flatten(),
+        transient_embed_profile: ((copy_only || save_once) && controls.has_embed_profile)
+            .then_some(controls.embed_profile),
     }
 }
 
-pub fn set_save_options(mut view: Pin<&mut PictureView>, kind: i32, json: &str) {
-    if kind == 0
-        && serde_json::from_str::<serde_json::Value>(json)
-            .ok()
-            .and_then(|root| {
-                root.get("jpeg2000")
-                    .and_then(|v| v.get("copyOnly"))
-                    .and_then(|v| v.as_bool())
-            })
-            == Some(true)
-    {
-        view.as_mut().rust_mut().save_transient_options = None;
-        return;
-    }
-    let settings = parse_save_options(kind, json);
+pub fn clear_transient_save_options(mut view: Pin<&mut PictureView>) {
+    view.as_mut().rust_mut().save_transient_options = None;
+}
+
+pub fn set_save_options(
+    mut view: Pin<&mut PictureView>,
+    kind: i32,
+    options: &SaveFormatOptions,
+    controls: &SaveControls,
+) {
+    let o = normalize_save_options(*options);
+    let settings = save_settings(kind, &o, controls);
     let mut rust = view.as_mut().rust_mut();
     if settings.copy_only || settings.save_once {
         rust.save_transient_options = Some(settings);
-    } else {
-        rust.save_transient_options = None;
-        rust.save_options = Some(settings);
+        return;
     }
+    rust.save_transient_options = None;
+    rust.save_options = Some(settings);
+    let raster = match SaveKind::from_code(kind) {
+        Some(SaveKind::Jpeg) => SaveRasterOptions {
+            quality: save_jpeg_quality_percent(o.jpeg_quality),
+            optimized: o.jpeg_format != 0,
+            progressive: o.jpeg_format == 2,
+            matte: o.jpeg_matte,
+            ..Default::default()
+        },
+        Some(SaveKind::Gif) => {
+            rust.save_gif_options = Some(SaveGifOptions {
+                palette: o.gif_palette,
+                colors: o.gif_colors,
+                dither: o.gif_dither,
+                amount: o.gif_amount,
+                interlaced: o.gif_row_order == 1,
+            });
+            return;
+        }
+        Some(SaveKind::Png) => SaveRasterOptions {
+            compression: o.png_compression,
+            ..Default::default()
+        },
+        Some(SaveKind::Bmp) => SaveRasterOptions::default(),
+        Some(SaveKind::Tiff) => SaveRasterOptions {
+            quality: if o.tiff_compression == 4 {
+                save_jpeg_quality_percent(o.tiff_jpeg_quality)
+            } else {
+                -1
+            },
+            compression: o.tiff_compression,
+            matte: if o.tiff_transparency { -1 } else { 0xFFFFFF },
+            ..Default::default()
+        },
+        _ => return,
+    };
+    rust.save_raster_options = Some(raster);
 }
 
 /// The options the Qt-boundary encoder honors for the next raster save. `-1`
@@ -227,23 +177,6 @@ impl SaveGifOptions {
     }
 }
 
-pub fn set_save_gif_options(
-    mut view: Pin<&mut PictureView>,
-    palette: i32,
-    colors: i32,
-    dither: i32,
-    amount: i32,
-    interlaced: bool,
-) {
-    view.as_mut().rust_mut().save_gif_options = Some(SaveGifOptions {
-        palette,
-        colors,
-        dither,
-        amount,
-        interlaced,
-    });
-}
-
 pub fn set_save_raster_options(
     mut view: Pin<&mut PictureView>,
     quality: i32,
@@ -288,6 +221,15 @@ pub fn raster_preview_bytes(
         progressive,
         matte,
     )
+}
+
+pub fn save_format_count() -> i32 {
+    pictura_codec::SaveFormat::ALL.len() as i32
+}
+
+pub fn save_format_name(id: i32) -> QString {
+    pictura_codec::SaveFormat::from_id(id)
+        .map_or_else(QString::default, |format| QString::from(format.name()))
 }
 
 /// The catalog ordinal a typed suffix names, or -1. Alias-only, so `.dcs` stays
@@ -340,11 +282,15 @@ pub fn save_document_format(
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::export::ffi::Jpeg2000Options;
     use super::*;
     use pictura_codec::{SaveFormat, FLAG_KEEPS_LAYERS};
 
     #[test]
     fn save_format_queries_match_the_catalog() {
+        assert_eq!(save_format_count() as usize, SaveFormat::ALL.len());
+        assert_eq!(save_format_name(SaveFormat::Dcs.id()).to_string(), "dcs");
+        assert_eq!(save_format_name(-1).to_string(), "");
         assert_eq!(save_format_id_for_suffix("PNG"), SaveFormat::Png.id());
         assert_eq!(save_format_id_for_suffix("dcs"), -1);
         assert_eq!(save_format_id_for_source_name("dcs"), SaveFormat::Dcs.id());
@@ -378,33 +324,86 @@ mod tests {
     }
 
     #[test]
-    fn avif_save_options_parse_dialog_json() {
+    fn avif_save_options_from_dialog() {
         let kind = pictura_codec::SaveKind::Avif.code();
-        let o = parse_save_options(
-            kind,
-            r#"{"avif":{"quality":37,"speed":9,"lossless":true,"chroma444":false}}"#,
-        )
-        .options
-        .avif;
+        let mut fields = default_save_options();
+        let settings = |fields: &SaveFormatOptions| {
+            save_settings(
+                kind,
+                &normalize_save_options(*fields),
+                &SaveControls::default(),
+            )
+            .options
+            .avif
+        };
+        assert_eq!(settings(&fields), pictura_codec::AvifOptions::default());
+        fields.avif_quality = 37;
+        fields.avif_speed = 9;
+        fields.avif_lossless = true;
+        fields.avif_chroma444 = false;
+        let o = settings(&fields);
         assert_eq!(
             (o.quality, o.speed, o.lossless, o.chroma444),
             (37, 9, true, false)
         );
-        let defaults = parse_save_options(kind, "{}").options.avif;
-        assert_eq!(defaults, pictura_codec::AvifOptions::default());
-        let clamped = parse_save_options(kind, r#"{"avif":{"quality":400,"speed":-3}}"#)
-            .options
-            .avif;
-        assert_eq!((clamped.quality, clamped.speed), (100, 0));
+        fields.avif_quality = 400;
+        fields.avif_speed = -3;
+        let o = settings(&fields);
+        assert_eq!((o.quality, o.speed), (100, 0));
     }
 
     #[test]
-    fn jpeg2000_save_options_parse_dialog_json() {
-        let settings = parse_save_options(
-            pictura_codec::SaveKind::Jp2.code(),
-            r#"{"jpeg2000":{"lossless":false,"quality":31,"targetKiB":256,"wavelet":2,"tileSize":128,"progression":4,"xmp":true,"exif":true,"transparency":false}}"#,
-        );
-        let o = settings.options;
+    fn save_schema_bounds() {
+        for (input, depth, resolution, tile, target) in [
+            (i32::MIN, 16, 16, 0, 0),
+            (16, 16, 16, 16, 16),
+            (24, 24, 32, 24, 24),
+            (i32::MAX, 32, 32, 32768, 1048576),
+        ] {
+            let mut fields = default_save_options();
+            fields.tga_depth = input;
+            fields.pict_resolution = input;
+            fields.jpeg2000.tile_size = input;
+            fields.jpeg2000.target_kib = input;
+            fields.png_compression = input;
+            let o =
+                save_settings(1, &normalize_save_options(fields), &SaveControls::default()).options;
+            assert_eq!((o.tga_depth, o.pict_resolution), (depth, resolution));
+            assert_eq!(
+                (o.jpeg2000_tile_size, o.jpeg2000_target_kib),
+                (tile, target)
+            );
+            assert!(o.png_compression <= 9);
+        }
+    }
+
+    #[test]
+    fn jpeg2000_transient_controls() {
+        let kind = pictura_codec::SaveKind::Jp2.code();
+        let mut fields = default_save_options();
+        let defaults = save_settings(kind, &fields, &SaveControls::default()).options;
+        assert!(defaults.jpeg2000_lossless && defaults.jpeg2000_transparency);
+        assert!(!defaults.jpeg2000_xmp && !defaults.jpeg2000_exif);
+        assert!(!pictura_codec::SaveOptions::default().jpeg2000_explicit);
+        fields.jpeg2000 = Jpeg2000Options {
+            lossless: false,
+            quality: 31,
+            target_kib: 256,
+            wavelet: 2,
+            tile_size: 128,
+            progression: 4,
+            xmp: true,
+            exif: true,
+            transparency: false,
+        };
+        let mut controls = SaveControls {
+            copy_only: true,
+            save_once: false,
+            has_embed_profile: true,
+            embed_profile: false,
+        };
+        let copy = save_settings(kind, &fields, &controls);
+        let o = copy.options;
         assert!(o.jpeg2000_explicit);
         assert!(!o.jpeg2000_lossless);
         assert_eq!((o.jpeg2000_quality, o.jpeg2000_target_kib), (31, 256));
@@ -418,35 +417,42 @@ mod tests {
         );
         assert!(o.jpeg2000_xmp && o.jpeg2000_exif);
         assert!(!o.jpeg2000_transparency);
-        let defaults = parse_save_options(pictura_codec::SaveKind::Jp2.code(), "{}").options;
-        assert!(!defaults.jpeg2000_explicit);
-        assert!(defaults.jpeg2000_lossless && defaults.jpeg2000_transparency);
-        assert!(!defaults.jpeg2000_xmp && !defaults.jpeg2000_exif);
-        let copy = parse_save_options(
-            pictura_codec::SaveKind::Jp2.code(),
-            r#"{"jpeg2000":{"copyOnly":true,"embedProfile":false}}"#,
-        );
         assert!(copy.copy_only);
         assert_eq!(copy.transient_embed_profile, Some(false));
-        let once = parse_save_options(
-            pictura_codec::SaveKind::Jp2.code(),
-            r#"{"jpeg2000":{"saveOnce":true,"embedProfile":true}}"#,
-        );
+        assert!(!save_settings(4, &fields, &controls).copy_only);
+        controls.copy_only = false;
+        controls.save_once = true;
+        controls.embed_profile = true;
+        let once = save_settings(pictura_codec::SaveKind::J2k.code(), &fields, &controls);
         assert!(once.save_once && !once.copy_only);
         assert_eq!(once.transient_embed_profile, Some(true));
-        let ordinary = parse_save_options(
-            pictura_codec::SaveKind::Jp2.code(),
-            r#"{"jpeg2000":{"embedProfile":true}}"#,
-        );
+        controls.save_once = false;
+        let ordinary = save_settings(kind, &fields, &controls);
         assert!(!ordinary.copy_only);
         assert_eq!(ordinary.transient_embed_profile, None);
-        assert!(!parse_save_options(4, r#"{"jpeg2000":{"copyOnly":true}}"#).copy_only);
     }
 
     #[test]
-    fn typed_save_options_parse_the_dialog_json() {
-        let json = r#"{"png":{"compression":100,"interlace":1},"bmp":{"depth":8,"rle":true},"tiff":{"compression":3,"pixelOrder":1},"gif":{"rowOrder":1},"eps":{"preview":1,"encoding":0},"dcs":{"version":1},"raw":{"header":16,"interleave":1},"tga":{"depth":32,"rle":true},"cineon":{"bits":10}}"#;
-        let settings = parse_save_options(10, json);
+    fn typed_save_options_from_dialog() {
+        let fields = SaveFormatOptions {
+            png_compression: 100,
+            png_interlace: 1,
+            bmp_depth: 8,
+            bmp_rle: true,
+            tiff_compression: 3,
+            tiff_pixel_order: 1,
+            gif_row_order: 1,
+            eps_preview: 1,
+            eps_encoding: 0,
+            dcs_version: 1,
+            raw_header: 16,
+            raw_interleave: 1,
+            tga_depth: 32,
+            tga_rle: true,
+            cineon_bits: 10,
+            ..default_save_options()
+        };
+        let settings = save_settings(10, &fields, &SaveControls::default());
         assert_eq!(settings.options.png_compression, 9);
         assert!(settings.options.png_interlace);
         assert_eq!(settings.options.bmp_depth, 8);
