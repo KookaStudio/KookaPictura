@@ -1310,6 +1310,7 @@ fn cancelled_smart_filter_source_is_not_cached() {
     let document = doc(16, 16, vec![layer.clone()]);
     let base = crate::smart_source::render_smart_source(
         layer.smart_object().unwrap(),
+        &document,
         layer.rect,
         layer.rect,
     )
