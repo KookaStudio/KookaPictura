@@ -50,6 +50,7 @@ pub fn vector_sniff(path: &QString) -> QString {
     QString::from(match pictura_codec::sniff_vector(&head[..read]) {
         Some(VectorKind::Pdf) => "pdf",
         Some(VectorKind::Eps) => "eps",
+        None if pictura_render::sniff_svg(&head[..read]) => "svg",
         None => "",
     })
 }

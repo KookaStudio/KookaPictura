@@ -7,4 +7,4 @@ Exec=pictura %F
 Icon=pictura
 Terminal=false
 Categories=Graphics;RasterGraphics;2DGraphics;
-MimeType=image/vnd.adobe.photoshop;image/png;image/jpeg;image/tiff;
+MimeType=image/vnd.adobe.photoshop;image/png;image/jpeg;image/tiff;image/svg+xml;

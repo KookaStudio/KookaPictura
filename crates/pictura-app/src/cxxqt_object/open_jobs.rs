@@ -237,6 +237,11 @@ pub mod ffi {
         /// Start rasterizing an EPS's bounding box on a worker.
         fn open_eps_start(view: Pin<&mut PictureView>, path: &QString, target: &ImportTarget);
 
+        /// Start importing the SVG `path` as an untitled layered document on a
+        /// worker. `open_finished` reports `"ok"` with one warning per kind of
+        /// skipped content, or `"error:<reason>"`.
+        fn open_svg_start(view: Pin<&mut PictureView>, path: &QString);
+
         // Camera raw opens (#400), `raw_open.rs`.
         /// Whether `path` holds a camera raw container (DNG, CR2, CR3, NEF, ARW, ORF, RW2 or RAF),
         /// from its signature; the extension is not consulted.

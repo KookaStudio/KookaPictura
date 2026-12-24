@@ -132,6 +132,7 @@ void ImportSaveCoordinator::onAboutToRemoveDocument(int index)
     }
     openSourcePaths_.remove(entry->token);
     openWarnings_.remove(entry->token);
+    svgWarningTokens_.remove(entry->token);
     rawSaveNotices_.remove(entry->token);
 }
 

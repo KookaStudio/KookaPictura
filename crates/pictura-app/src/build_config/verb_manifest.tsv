@@ -124,6 +124,7 @@ free	open_raw_develop_start	open_raw_develop_start	api/document_bridge.h	pictura
 free	open_raw_start	open_raw_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_set_delay	open_set_delay	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_smart_object_start	open_smart_object_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	open_svg_start	open_svg_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	output_path_protected	output_path_protected	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	package_builtin_layout	package_builtin_layout	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	package_cancel	package_cancel	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h

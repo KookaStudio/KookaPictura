@@ -173,6 +173,8 @@ pub use fill::{
 
 mod svg;
 pub use svg::{encode_document_svg, svg_nodes};
+mod svg_import;
+pub use svg_import::{import_svg, sniff_svg, SvgImport};
 
 pub mod layer_effects;
 pub use layer_effects::{

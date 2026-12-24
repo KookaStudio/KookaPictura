@@ -177,6 +177,7 @@ pub(super) fn store_opened_composite(doc: &mut Document, gpu: bool) {
 mod jpeg2000;
 mod native;
 mod policy;
+mod svg;
 use native::{decode_native, OPEN_REFUSED_FOR_MEMORY};
 pub(in crate::cxxqt_object) use native::{
     decode_psd, decode_psd_options, open_budget, open_refused_for_memory,
@@ -185,6 +186,7 @@ use policy::apply_raster_policy;
 #[cfg(test)]
 use policy::{apply_raster_profile, convert_gray_tagged_raster};
 pub(in crate::cxxqt_object) use policy::{open_options, view_open_options};
+pub use svg::open_svg_start;
 
 /// Finish an imported raster document. When every decoded pixel is opaque the
 /// single `from_rgba` layer becomes the locked `Background` and its redundant

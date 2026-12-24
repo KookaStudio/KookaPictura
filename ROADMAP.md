@@ -44,8 +44,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   8/16/32-bit, with raw, RLE and ZIP compression, preserving blocks the engine
   does not model. `crates/pictura-codec/src/read.rs`,
   `crates/pictura-codec/src/write.rs`.
-- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, IFF, and
-  PDF and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
+- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, IFF, SVG,
+  and PDF and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
 - [x] **Multi-file selection in File > Place** and multi-file canvas drops, with
   one Free Transform session per file, a summary for files that could not be
   placed, and each file prepared off the GUI thread with progress and Cancel
@@ -126,7 +126,12 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   choices.
 - [x] True lossless AVIF save (#1838)
 - [ ] OpenEXR and HEIC/HEIF read and write (#1507, #1509)
-- [ ] SVG import (#1511)
+- [x] SVG import (#1511). File > Open and Open As read paths and basic shapes as
+  shape layers with solid, linear, and canvas-centred radial fills, strokes as a
+  Stroke effect or an outline, and `<g>` as layer groups with opacity, blending,
+  and a simple clip path. Text, images, patterns, masks, filters, and other
+  gradients become pixel layers. Scripts, animation, embedded HTML, and linked
+  files are skipped and reported. SVGZ and SVG Smart Objects are out of scope.
 - [ ] Content Credentials (#1512)
 - [x] Adobe interoperability for editable Photoshop PDFs (#1513). Preserve
   Photoshop Editing writes Photoshop's `/AdobePhotoshop` layout beside Pictura's

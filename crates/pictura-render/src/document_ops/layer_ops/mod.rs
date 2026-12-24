@@ -107,13 +107,13 @@ pub use clipping::{
     create_clipping_mask, release_clipping_mask,
 };
 pub use content_aware::{content_aware_scale, ContentAwareOptions};
-pub(crate) use create::insert_node;
 pub use create::{
     add_gradient_fill, add_group, add_group_full, add_group_in, add_layer, add_layer_full,
     add_layer_in, add_raster_layer_from_rgba, add_solid_fill, background_from_layer,
     can_background_from_layer, duplicate_layer, group_layer, insert_layer, insert_layer_above,
     layer_from_background, neutral_color, next_layer_name, ungroup_layer, NewLayerSpec,
 };
+pub(crate) use create::{empty_group, insert_node, raster_layer_from_rgba};
 pub use kernel::Interpolation;
 pub use layer_comps::{
     apply_layer_comp, capture_last_document_state, capture_layer_comp,

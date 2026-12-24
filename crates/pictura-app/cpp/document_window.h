@@ -20,7 +20,7 @@ class LoadingCard;
 class PictureView;
 struct DocWindow;
 
-enum class OpenKind { Psd, Raster, SmartObject, Pdf, PdfPage, Eps };
+enum class OpenKind { Psd, Raster, SmartObject, Pdf, PdfPage, Eps, Svg };
 
 // How an open ended. A user cancel is not a failure: callers must not show an
 // error for it.

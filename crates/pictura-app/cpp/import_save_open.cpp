@@ -186,6 +186,7 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
     }
     const QString recentPath = entry->recentPath;
     const quint64 token = entry->token;
+    const bool svg = entry->kind == OpenKind::Svg;
     PictureView* view = entry->view;
     documents_.finishLoadingDocument(index);
     trackRecovery(view);
@@ -201,6 +202,9 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
         hooks_.showStatus(notice, 0);
     }
     alertMissingFonts(view);
+    if (svg) {
+        reportSvgWarnings(token);
+    }
     QPointer<PictureView> opened(view);
     finishOpen(token, OpenOutcome::Opened);
     if (opened && hooks_.openCommitted) {
@@ -309,6 +313,7 @@ void ImportSaveCoordinator::reportOpenFailure(int index, const QString& status)
     case OpenKind::Pdf:
     case OpenKind::PdfPage:
     case OpenKind::Eps:
+    case OpenKind::Svg:
         reportImportError(openSourcePaths_.value(entry.token, entry.path),
                           message.isEmpty() ? tr("the document could not be opened.")
                                             : message);
@@ -692,6 +697,9 @@ quint64 ImportSaveCoordinator::startOpenDocumentAtPath(const QString& path, bool
         token = startOpenPdfPath(path, interactive);
     } else if (kind == QStringLiteral("eps")) {
         token = startImportEpsPath(path, interactive);
+    } else if (kind == QStringLiteral("svg")
+               || QFileInfo(path).suffix().compare(QLatin1String("svg"), Qt::CaseInsensitive) == 0) {
+        token = startImportSvgPath(path, interactive);
     } else if (raw_sniff_path(path)) {
         token = startOpenRawPath(path, interactive);
     } else if (isNativeDocumentPath(path)) {
