@@ -14,7 +14,8 @@ namespace pictura {
 
 void ImageView::setTargetPathOverlay(const PathOverlay& overlay)
 {
-    if (targetPathOverlay_.curve == overlay.curve
+    if (targetPathOverlay_.shapeLayer == overlay.shapeLayer
+        && targetPathOverlay_.curve == overlay.curve
         && targetPathOverlay_.anchors == overlay.anchors
         && targetPathOverlay_.activeAnchor == overlay.activeAnchor
         && targetPathOverlay_.anchorsSolid == overlay.anchorsSolid
@@ -47,7 +48,7 @@ void ImageView::setTargetPathFollowsMove(bool on)
 
 QPainterPath ImageView::targetPathCurve() const
 {
-    QPainterPath curve = targetPathOverlay_.curve;
+    QPainterPath curve = pathOverlayPreviewMap(targetPathOverlay_).map(targetPathOverlay_.curve);
     if (movePreviewActive_ && movePreviewMovesLayer_ && !movePreviewCommitted_
         && targetPathFollowsMove_) {
         curve.translate(qRound(moveDelta_.x()), qRound(moveDelta_.y()));

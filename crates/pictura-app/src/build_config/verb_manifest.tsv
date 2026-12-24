@@ -788,6 +788,8 @@ free	clipping_create	clipping_create	api/layers_bridge.h	pictura_app/src/cxxqt_o
 free	clipping_release	clipping_release	api/layers_bridge.h	pictura_app/src/cxxqt_object/clipping.cxxqt.h
 free	clipping_toggle	clipping_toggle	api/layers_bridge.h	pictura_app/src/cxxqt_object/clipping.cxxqt.h
 free	convert_for_smart_filters	convert_for_smart_filters	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
+free	custom_shape_can_define	custom_shape_can_define	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	custom_shape_preset	custom_shape_preset	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	delete_layer_smart_filter	delete_layer_smart_filter	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	delete_layer_smart_filter_mask	delete_layer_smart_filter_mask	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	document_pattern_ids	document_pattern_ids	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
@@ -1049,6 +1051,8 @@ free	shape_copy_attributes	shape_copy_attributes	api/layers_bridge.h	pictura_app
 free	shape_custom_count	shape_custom_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_custom_name	shape_custom_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_custom_preview	shape_custom_preview	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_custom_rule	shape_custom_rule	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_custom_size	shape_custom_size	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_fill_pixels	shape_fill_pixels	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_is_shape	shape_is_shape	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_outline	shape_outline	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
@@ -1061,6 +1065,8 @@ free	shape_set_active_fill	shape_set_active_fill	api/layers_bridge.h	pictura_app
 free	shape_set_active_fill_style	shape_set_active_fill_style	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_set_active_stroke	shape_set_active_stroke	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_set_active_stroke_style	shape_set_active_stroke_style	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_target_accepts_rule	shape_target_accepts_rule	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_target_can_combine	shape_target_can_combine	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	smart_filter_blend_apply	smart_filter_blend_apply	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	smart_filter_blend_cancel	smart_filter_blend_cancel	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	smart_filter_blend_mode_allowed	smart_filter_blend_mode_allowed	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h

@@ -194,7 +194,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-55 | Ellipse | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Gradient/pattern fill and stroke, dashed stroke, path ops, fill-pixels options, snap-to-pixels, and proportional geometry | TOOL-22 |
 | P-TOOL-56 | Polygon | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Gradient/pattern fill and stroke, dashed stroke, path ops, fill-pixels options, snap-to-pixels, and proportional geometry | TOOL-22 |
 | P-TOOL-57 | Line | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Gradient/pattern fill and stroke, dashed stroke, path ops, fill-pixels options, snap-to-pixels, and proportional geometry | TOOL-22 |
-| P-TOOL-58 | Custom Shape | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | .CSH libraries, Define Custom Shape, and geometry modes remain | TOOL-21 |
+| P-TOOL-58 | Custom Shape | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Define from paths, grouped resizable picker, native sets and best-effort CSH import. Bundled CS6 categories and unverified original sizes remain (#545) | TOOL-21 |
 | P-TOOL-59 | Object Rotate (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-TOOL-60 | Object Roll (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-TOOL-61 | Object Pan (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |

@@ -379,15 +379,8 @@ public:
     QPointF transformPivotForTest() const { return transformPivot_; }
     bool transformPivotVisibleForTest() const { return transformPivotVisible_; }
     // The document-space map the moving layer is drawn under.
-    QTransform transformLayerMapForTest() const
-    {
-        if (!transformProjectiveActive_) {
-            return transformPreviewMatrix();
-        }
-        return QTransform::fromTranslate(-moveLayerPos_.x(), -moveLayerPos_.y())
-            * transformProjective_
-            * QTransform::fromTranslate(moveLayerPos_.x(), moveLayerPos_.y());
-    }
+    QTransform transformLayerMapForTest() const { return transformLayerMap(); }
+    void setTransformShapeLayer(const QString& path) { transformShapeLayer_ = path; }
     // Drop the transform overlay/handles but keep the transformed image until
     // `endMovePreview`, so a deferred commit can land behind it.
     void endTransformOverlay();
@@ -549,6 +542,7 @@ public:
     // The editing overlay in image space, with passive outlines of other
     // selected shapes, anchor and handle markers, and the gesture preview.
     struct PathOverlay {
+        QString shapeLayer;
         QPainterPath curve;
         QPainterPath passiveCurve;
         QList<QPointF> anchors;
@@ -618,7 +612,9 @@ public:
     double pathOverlayWidthForTest() const { return pathOverlay_.lineWidth; }
     int pathOverlayActiveAnchorForTest() const { return pathOverlay_.activeAnchor; }
     QRectF pathOverlayBoundsForTest() const { return pathOverlay_.bounds; }
-    QRectF pathOverlayCurveBoundsForTest() const { return pathOverlay_.curve.boundingRect(); }
+    QRectF pathOverlayCurveBoundsForTest() const;
+    QList<QPointF> pathOverlayAnchorsForTest() const;
+    QList<QLineF> pathOverlayHandlesForTest() const;
     QRectF visiblePassivePathBoundsForTest() const;
 
     // The Type tools' live text (image space) while typing: `image` (the
@@ -851,6 +847,9 @@ private:
     void paintSmartGuides(QPainter& painter);
     void paintTargetPathOverlay(QPainter& painter);
     QPainterPath targetPathCurve() const;
+    QTransform transformLayerMap() const;
+    QTransform pathOverlayPreviewMap(const PathOverlay& overlay) const;
+    QString transformShapeLayer_;
     void paintLayerEdges(QPainter& painter);
     QRectF layerEdgesRect() const;
     void paintGrid(QPainter& painter);

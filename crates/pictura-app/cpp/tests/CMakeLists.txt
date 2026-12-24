@@ -200,6 +200,7 @@ set(PICTURA_QT_TEST_DRIVER_paint
     tst_path_component_transform
     tst_merge_shape_components
     tst_shape_tools
+    tst_custom_shape_libraries
     tst_shape_transform
     tst_path_mirror
     tst_rotate_view

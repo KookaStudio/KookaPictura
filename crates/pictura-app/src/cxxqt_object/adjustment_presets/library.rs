@@ -1,3 +1,4 @@
+use crate::cxxqt_object::shapes::custom_shape_metadata;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
@@ -217,6 +218,9 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
         return QImage::default();
     };
     if let Payload::Shape(shape) = &row.payload {
+        let Some((rule, _)) = custom_shape_metadata(shape, &row.opaque) else {
+            return QImage::default();
+        };
         let Some(mut paths) = shape.paths() else {
             return QImage::default();
         };
@@ -230,9 +234,9 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
                 point.out_handle = point.out_handle.map(map);
             }
         }
-        let rgba = pictura_core::shape::paths_coverage(&paths, EDGE, EDGE)
+        let rgba = pictura_core::shape::paths_coverage_with_rule(&paths, EDGE, EDGE, rule)
             .into_iter()
-            .flat_map(|alpha| [110, 110, 110, alpha])
+            .flat_map(|alpha| [0, 0, 0, alpha])
             .collect();
         return super::super::helpers_composite::rgba_image(rgba, EDGE as i32, EDGE as i32);
     }

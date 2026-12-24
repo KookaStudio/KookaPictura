@@ -177,6 +177,36 @@ mod tests {
     }
 
     #[test]
+    fn custom_shape_proportional_drag() {
+        let mut options = ShapeOptions::new(ShapeKind::CustomShape, 0.0, 3);
+        options.custom = 1;
+        options.proportion = Some(2.0);
+        let bounds = |subpath: &Subpath| {
+            let (left, top, right, bottom) = subpath.points.iter().fold(
+                (
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ),
+                |(left, top, right, bottom), point| {
+                    (
+                        left.min(point.anchor.0),
+                        top.min(point.anchor.1),
+                        right.max(point.anchor.0),
+                        bottom.max(point.anchor.1),
+                    )
+                },
+            );
+            (right - left) / (bottom - top)
+        };
+        let proportional = outline(options, (0.0, 0.0), (40.0, 40.0), false, false).unwrap();
+        assert!((bounds(&proportional) - 2.0).abs() < 1e-6);
+        let shifted = outline(options, (0.0, 0.0), (40.0, 40.0), true, false).unwrap();
+        assert!((bounds(&shifted) - aspect(1)).abs() < 1e-6);
+    }
+
+    #[test]
     fn previews_are_square_silhouettes() {
         let star = custom_shape_preview(0, 32);
         assert_eq!(star.len(), 32 * 32);

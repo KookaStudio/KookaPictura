@@ -14,6 +14,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/options_bar_retouch.cpp
     crates/pictura-app/cpp/options_bar_rotate.cpp
     crates/pictura-app/cpp/options_bar_shape.cpp
+    crates/pictura-app/cpp/options_bar_shape_picker.cpp
     crates/pictura-app/cpp/options_bar_stamp.cpp
     crates/pictura-app/cpp/options_bar_transform.cpp
     crates/pictura-app/cpp/options_bar_type.cpp

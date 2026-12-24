@@ -302,7 +302,13 @@ private:
 
     bool fixedSize(ToolServices& ctx) const
     {
-        return boxed() && shape_->get().geometry == 2;
+        const ShapeOptions o = shape_->get();
+        if (!boxed()) return false;
+        if (o.geometry == 2) return true;
+        if (id_ != ToolId::CustomShape || o.geometry != 4) return false;
+        const ::rust::Slice<const std::uint8_t> bytes(
+            reinterpret_cast<const std::uint8_t*>(o.customPreset.constData()), size_t(o.customPreset.size()));
+        return shape_custom_size(bytes).size() == 2;
     }
 
     QColor fillColor(ToolServices& ctx) const
@@ -334,10 +340,19 @@ private:
         if (fixedSize(ctx)) {
             // Fixed Size: the box keeps its size and follows the pointer.
             spec.boxed = true;
-            spec.x0 = end.x() - (o.fromCenter ? o.fixedWidth / 2.0 : 0.0);
-            spec.y0 = end.y() - (o.fromCenter ? o.fixedHeight / 2.0 : 0.0);
-            spec.x1 = spec.x0 + o.fixedWidth;
-            spec.y1 = spec.y0 + o.fixedHeight;
+            double width = o.fixedWidth;
+            double height = o.fixedHeight;
+            if (id_ == ToolId::CustomShape && o.geometry == 4) {
+                const ::rust::Slice<const std::uint8_t> bytes(
+                    reinterpret_cast<const std::uint8_t*>(o.customPreset.constData()), size_t(o.customPreset.size()));
+                const auto size = shape_custom_size(bytes);
+                width = size[0];
+                height = size[1];
+            }
+            spec.x0 = end.x() - (o.fromCenter ? width / 2.0 : 0.0);
+            spec.y0 = end.y() - (o.fromCenter ? height / 2.0 : 0.0);
+            spec.x1 = spec.x0 + width;
+            spec.y1 = spec.y0 + height;
             return spec;
         }
         spec.x0 = press_.x();
@@ -353,6 +368,7 @@ private:
     {
         const ::rust::Vec<double> k = shape_outline(spec);
         QPainterPath path;
+        if (shape_custom_rule(spec) == 1) path.setFillRule(Qt::WindingFill);
         const int length = int(k.size());
         for (int a = 0; a < length;) {
             const bool marker = std::isnan(k[a]);
@@ -452,7 +468,27 @@ private:
         const ShapeSpec spec = unitedWithMirror(drawn);
         const std::uint32_t color = fillColor(ctx).rgba();
         const int operation = shape_->get().pathOperation;
+        if (id_ == ToolId::CustomShape && shape_->get().geometry == 4 && !fixedSize(ctx)) {
+            ctx.refused(QObject::tr("The selected shape has no known original size."));
+            return false;
+        }
+        if (spec.kind == 5) {
+            const int rule = shape_custom_rule(spec);
+            if (rule < 0 || (rule == 1 && shape_->get().mode != 2 && operation != 0)) {
+                ctx.refused(QObject::tr("This shape's fill cannot be represented in the selected path mode or operation."));
+                return false;
+            }
+        }
+        if (shape_->get().mode == 1 && operation == 0
+            && !shape_target_accepts_rule(v, shape_custom_rule(spec))) {
+            ctx.refused(QObject::tr("The target path uses an incompatible fill rule."));
+            return false;
+        }
         if (operation != 0 && shape_->get().mode != 2) {
+            if (!shape_target_can_combine(v, shape_->get().mode == 1)) {
+                ctx.refused(QObject::tr("The target path's fill cannot be preserved by this operation."));
+                return false;
+            }
             if (applyPathOperation(v, spec, operation)) {
                 syncFromLayer(ctx);
                 return true;

@@ -14,9 +14,11 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod preset;
 
 use super::qobject::PictureView;
 pub(super) use imp::*;
+pub(super) use preset::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -107,6 +109,18 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        /// Known original document-pixel dimensions of an authored shape, or empty.
+        fn shape_custom_size(preset: &[u8]) -> Vec<f64>;
+
+        /// Whether a Path target can retain this incoming fill rule.
+        fn shape_target_accepts_rule(view: &PictureView, rule: i32) -> bool;
+
+        /// Whether a path boolean can preserve the current target's fill semantics.
+        fn shape_target_can_combine(view: &PictureView, path_mode: bool) -> bool;
+
+        /// The custom shape's fill rule: 0 even-odd, 1 nonzero, -1 unsupported.
+        fn shape_custom_rule(spec: &ShapeSpec) -> i32;
+
         /// The closed outline `spec` draws. Six numbers per anchor `[ax, ay, ix, iy, ox, oy]`, a missing handle at its anchor; empty when the shape encloses nothing.
         fn shape_outline(spec: &ShapeSpec) -> Vec<f64>;
 

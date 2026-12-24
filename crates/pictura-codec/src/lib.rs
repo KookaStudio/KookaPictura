@@ -79,6 +79,7 @@ pub mod measurement_export;
 mod measurement_scale_resource;
 mod metadata;
 mod path_resources;
+mod path_rules;
 mod patterns;
 mod patterns_write;
 mod pcx;
@@ -277,7 +278,7 @@ pub use type_tool::{
 pub use type_write::{author_type_tool, type_tool_has_uniform_runs};
 pub use vector_mask::{
     decode_vector_mask, decode_vector_mask_paths, encode_empty_vector_mask, encode_vector_mask,
-    encode_vector_mask_view, encode_vector_mask_with_rule,
+    encode_vector_mask_view, encode_vector_mask_with_rule, vector_mask_initial_fill,
 };
 pub use web::{
     embed_web_metadata, encode_act, encode_gif, encode_wbmp, indexed_document_exact_fits,

@@ -47,6 +47,7 @@
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -374,6 +375,8 @@ void MenuRegistrar::registerEditHandlers()
                                  error.isEmpty() ? tr("Could not save the brush preset.") : error);
         }
     });
+
+    registerDefineCustomShapeHandler();
 
     commands_->setHandler(QStringLiteral("edit.define.pattern"), [this]() {
         const QPointer<PictureView> view(activeView());

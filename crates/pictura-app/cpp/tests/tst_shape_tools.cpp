@@ -5,24 +5,33 @@
 #include <QtTest/QtTest>
 
 #include "panels/layers_panel.h"
+#include "commands.h"
 #include "path_overlay.h"
 #include "panels/numeric_field.h"
 #include "preset_store.h"
 #include "selftest_paint_fixture.h"
 #include "session.h"
 #include "preferences.h"
+#include "preset_store.h"
+#include "preset_manager.h"
 
 #include "api/layers_bridge.h"
 
 #include <QtCore/QJsonDocument>
+#include <QtCore/QFile>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTimer>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QListView>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QToolButton>
@@ -549,16 +558,24 @@ void ShapeToolsTest::lineAndCustomShape()
     QVERIFY2(qAbs(line.right() - 90) < 1e-6 && qAbs(line.height() - 20) < 1e-6,
              "the tip reaches the release point; the head is 500 % of 4 px wide");
 
-    // The Custom Shape picker's grid lists the built-in shapes as icons.
     frame.setActiveTool(pictura::ToolId::CustomShape);
     auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
-    QVERIFY(picker != nullptr && !picker->icon().isNull());
-    auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
-    QVERIFY(grid != nullptr);
+    QVERIFY(picker && picker->menu() && !picker->icon().isNull());
+    auto* menu = picker->menu();
+    const auto closePicker = qScopeGuard([menu] { menu->close(); });
+    menu->popup(picker->mapToGlobal(QPoint(0, picker->height())));
+    auto* grid = menu->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomDefaultGrid"));
+    QVERIFY(grid);
+    QTRY_VERIFY(grid->isVisible());
     QCOMPARE(grid->count(), 6);
+    const QImage builtinPreview = grid->item(0)->icon().pixmap(32, 32).toImage();
+    QCOMPARE(builtinPreview.pixelColor(16, 16), QColor(Qt::black));
     QCOMPARE(grid->item(1)->toolTip(), QStringLiteral("Heart"));
     QVERIFY(!grid->item(1)->icon().isNull());
-    grid->setCurrentRow(1);
+    QTRY_VERIFY(grid->visualItemRect(grid->item(1)).isValid());
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      grid->visualItemRect(grid->item(1)).center());
+    menu->close();
     QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().custom, 1);
 
     // Shape mode: the heart lands on a "Shape 1" layer, not a live shape.

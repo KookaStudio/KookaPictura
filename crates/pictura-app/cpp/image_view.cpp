@@ -294,9 +294,20 @@ void ImageView::setTransformQuad(const QPolygonF& corners)
     update();
 }
 
+QTransform ImageView::transformLayerMap() const
+{
+    if (!transformProjectiveActive_) {
+        return transformPreviewMatrix();
+    }
+    return QTransform::fromTranslate(-moveLayerPos_.x(), -moveLayerPos_.y())
+        * transformProjective_
+        * QTransform::fromTranslate(moveLayerPos_.x(), moveLayerPos_.y());
+}
+
 void ImageView::endTransformOverlay()
 {
     transformActive_ = false;
+    transformShapeLayer_.clear();
     transformProjective_ = QTransform();
     transformProjectiveCoefficients_ = {};
     transformProjectiveSource_ = QRectF();

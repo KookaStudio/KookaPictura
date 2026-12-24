@@ -24,6 +24,7 @@ colour and preference dialogs.
 | Find And Replace Text… | `—` | Finds and replaces text in type layers. | [Guide](text-and-typography.md) |
 | Fill… | `Shift+F5` | Fills the selection or layer with a colour, pattern or history state. |  |
 | Stroke… | `—` | Draws a line around the selection or layer. |  |
+| Define Custom Shape… | `—` | Saves the selected path as a named shape preset. | [Paths](paths.md) |
 | Content-Aware Scale | `Alt+Shift+Ctrl+C` | Resizes raster content while trying to preserve important details. Use Amount to blend with ordinary scaling and Protect to select an alpha channel. |  |
 | Puppet Warp | `—` | Moves and anchors parts of a raster layer or mask with pins. |  |
 | Free Transform | `Ctrl+T` | Starts the full transform box on the selection or layer. |  |
@@ -134,7 +135,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **Edit ▸ Transform Points ▸ Again**
 - **Edit ▸ Define Brush Preset…**
 - **Edit ▸ Define Pattern…**
-- **Edit ▸ Define Custom Shape…**
 - **Edit ▸ Purge ▸ Video Cache**
 - **Edit ▸ Presets ▸ Migrate Presets…**
 - **Edit ▸ Presets ▸ Export Presets…**

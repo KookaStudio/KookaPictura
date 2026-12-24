@@ -289,7 +289,7 @@ pub(super) fn paths_delete(mut view: Pin<&mut PictureView>, i: i32) -> bool {
     true
 }
 
-/// The targeted path's nonzero coverage, or `None` when it encloses nothing.
+/// The targeted path's coverage, or `None` when it encloses nothing.
 pub(super) fn coverage(view: &PictureView) -> Option<Vec<u8>> {
     let target = path(view)?;
     let doc = view.rust().session.doc.as_ref()?;

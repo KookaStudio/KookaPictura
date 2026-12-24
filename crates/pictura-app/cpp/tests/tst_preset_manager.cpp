@@ -633,11 +633,29 @@ void PresetManagerTest::appliesImportedPatternsAndCustomShape()
     }
     const auto shape = importPreset(PresetType::CustomShapes, "Test shape", 3,
         number(0) + number(0) + number(20) + number(40) + blob(records));
+    QVERIFY(shape.ok && shape.rows.size() == 1);
     QVERIFY(store.commitImport(PresetType::CustomShapes, shape, true, false));
-    auto* list = window->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
+    window->setActiveTool(ToolId::CustomShape);
+    auto* picker = window->findChild<QToolButton*>(QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* menu = picker->menu();
+    const auto closePicker = qScopeGuard([menu] { menu->close(); });
+    menu->popup(picker->mapToGlobal(QPoint(0, picker->height())));
+    auto* list = menu->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
     QVERIFY(list);
+    QTRY_VERIFY(list->isVisible());
+    QCOMPARE(list->count(), 1);
     QCOMPARE(list->item(0)->toolTip(), QStringLiteral("Test shape"));
-    list->setCurrentRow(0);
+    QTRY_VERIFY(list->visualItemRect(list->item(0)).isValid());
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      list->visualItemRect(list->item(0)).center());
+    menu->close();
+    auto* tools = window->findChild<ToolController*>();
+    QVERIFY(tools);
+    const auto* options = tools->optionsFor<ShapeGroup>(ToolId::Rectangle);
+    QVERIFY(options);
+    const QByteArray selectedPreset = options->get().customPreset;
+    QCOMPARE(selectedPreset, shape.rows.first().native);
     ShapeSpec spec{};
     spec.kind = 5;
     spec.boxed = true;
@@ -645,12 +663,41 @@ void PresetManagerTest::appliesImportedPatternsAndCustomShape()
     spec.y0 = 5;
     spec.x1 = 25;
     spec.y1 = 15;
-    for (const unsigned char byte : list->item(0)->data(Qt::UserRole + 1).toByteArray()) {
+    for (const unsigned char byte : selectedPreset) {
         spec.custom_preset.push_back(byte);
     }
     const auto outline = shape_outline(spec);
     QVERIFY(outline.size() > 4);
     QVERIFY(shape_add_path(*view, spec));
+
+    auto rectRecords = word(0) + word(4) + QByteArray(22, '\0');
+    const QList<QPair<quint32, quint32>> corners = {
+        {0, 0}, {0x1000000u, 0}, {0x1000000u, 0x1000000u}, {0, 0x1000000u}};
+    for (const auto& [x, y] : corners) {
+        rectRecords += word(2);
+        for (int i = 0; i < 3; ++i) rectRecords += number(y) + number(x);
+    }
+    const auto rectangle = importPreset(PresetType::CustomShapes, "Ratio", 3,
+        number(0) + number(0) + number(20) + number(40) + blob(rectRecords));
+    QVERIFY(rectangle.ok && rectangle.rows.size() == 1);
+    const QImage preview = rectangle.rows.first().preview;
+    QVERIFY(!preview.isNull());
+    QCOMPARE(preview.pixelColor(12, 7), QColor(Qt::black));
+    ShapeSpec ratio{};
+    ratio.kind = 5;
+    ratio.x1 = 10;
+    ratio.y1 = 10;
+    ratio.proportion = 3;
+    for (const unsigned char byte : rectangle.rows.first().native) ratio.custom_preset.push_back(byte);
+    QVERIFY(shape_add_path(*view, ratio));
+    const auto bounds = path_subpath_bounds(*view, 1);
+    QCOMPARE(bounds.size(), size_t(4));
+    QVERIFY(qAbs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 3.0) < 1e-5);
+    ratio.shift = true;
+    QVERIFY(shape_add_path(*view, ratio));
+    const auto shifted = path_subpath_bounds(*view, 2);
+    QCOMPARE(shifted.size(), size_t(4));
+    QVERIFY(qAbs((shifted[2] - shifted[0]) / (shifted[3] - shifted[1]) - 2.0) < 1e-5);
 }
 
 void PresetManagerTest::libraryEditsPreserveStrokeAndDocumentContent()

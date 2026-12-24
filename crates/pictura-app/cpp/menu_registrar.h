@@ -146,6 +146,7 @@ private:
     void registerTextCommands();
 
     void registerEditHandlers();
+    void registerDefineCustomShapeHandler();
     void registerSelectHandlers();
     void wireAlignMenu();
     void wireEditHistory();

@@ -15,7 +15,6 @@
 #include "options_bar.h"
 #include "path_mirror.h"
 #include <QtCore/QCoreApplication>
-#include "preset_store.h"
 
 #include "color_picker_dialog.h"
 #include "gradient_fill_dialog.h"
@@ -39,10 +38,8 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFormLayout>
-#include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QStackedWidget>
@@ -196,15 +193,14 @@ void addForm(QMenu* menu, QWidget* form)
     menu->addAction(action);
 }
 
-// A white silhouette for the dark picker, as CS6 draws its shapes.
-QIcon pickerIcon(int index, int size)
-{
-    QImage image = shape_custom_preview(index, size);
-    image.invertPixels(QImage::InvertRgb);
-    return QIcon(QPixmap::fromImage(image));
-}
-
 } // namespace
+
+bool OptionsBar::hasCustomShapeSize(const QByteArray& preset)
+{
+    const ::rust::Slice<const std::uint8_t> bytes(
+        reinterpret_cast<const std::uint8_t*>(preset.constData()), size_t(preset.size()));
+    return shape_custom_size(bytes).size() == 2;
+}
 
 OptionsBar::PathOperationsMenu OptionsBar::buildPathOperationsMenu(
     QWidget* page, const QString& buttonName, const QString& actionPrefix,
@@ -926,13 +922,17 @@ QToolButton* OptionsBar::buildShapeGeometryButton(ToolId id, QWidget* page,
         auto* group = new QButtonGroup(form);
         QStringList labels = {QCoreApplication::translate("PicturaUi", "Unconstrained"), constrained,
                               QCoreApplication::translate("PicturaUi", "Fixed Size")};
-        if (id != ToolId::CustomShape) {
-            labels.push_back(QCoreApplication::translate("PicturaUi", "Proportional"));
+        labels.push_back(QCoreApplication::translate("PicturaUi", "Proportional"));
+        if (id == ToolId::CustomShape) {
+            labels.push_back(QCoreApplication::translate("PicturaUi", "Defined Size"));
         }
         for (int i = 0; i < labels.size(); ++i) {
             auto* radio = new QRadioButton(labels[i], form);
             radio->setObjectName(QStringLiteral("optionsShapeGeometry%1").arg(i));
             group->addButton(radio, i);
+            if (id == ToolId::CustomShape && i == 4) {
+                radio->setEnabled(false);
+            }
             box->addWidget(radio);
         }
         auto* size = new QHBoxLayout;
@@ -986,8 +986,13 @@ QToolButton* OptionsBar::buildShapeGeometryButton(ToolId id, QWidget* page,
                 [update](double v) { update([v](ShapeOptions& o) { o.proportionHeight = v; }); });
         connect(fromCenter, &QCheckBox::toggled, this,
                 [update](bool on) { update([on](ShapeOptions& o) { o.fromCenter = on; }); });
-        syncs.push_back([group, fixedW, fixedH, proportionW, proportionH, fromCenter, snap](const ShapeOptions& o) {
-            if (QAbstractButton* b = group->button(o.geometry)) {
+        syncs.push_back([group, fixedW, fixedH, proportionW, proportionH, fromCenter, snap, id](const ShapeOptions& o) {
+            const bool knownSize = id == ToolId::CustomShape && hasCustomShapeSize(o.customPreset);
+            if (id == ToolId::CustomShape) {
+                if (auto* defined = group->button(4)) defined->setEnabled(knownSize);
+            }
+            const int geometry = o.geometry == 4 && !knownSize ? 0 : o.geometry;
+            if (QAbstractButton* b = group->button(geometry)) {
                 b->setChecked(true);
             }
             fixedW->setValue(o.fixedWidth);
@@ -1006,93 +1011,6 @@ QToolButton* OptionsBar::buildShapeGeometryButton(ToolId id, QWidget* page,
     }
     addForm(menu, form);
     button->setMenu(menu);
-    return button;
-}
-
-// The Custom Shape picker: a button showing the chosen shape that opens a grid
-// of the shapes beside the picker's gear menu (Reset Shapes; loading, saving,
-// and replacing shape sets are listed, disabled).
-QToolButton* OptionsBar::buildShapePicker(QWidget* page, const ShapeUpdate& update,
-                                          ShapeSyncs& syncs)
-{
-    auto* button = new QToolButton(page);
-    button->setObjectName(QStringLiteral("optionsShapeCustom"));
-    button->setToolTip(QCoreApplication::translate("PicturaUi", "Click to open Custom Shape picker"));
-    button->setIconSize(QSize(24, 24));
-    button->setPopupMode(QToolButton::InstantPopup);
-    auto* menu = new QMenu(button);
-    auto* panel = new QWidget(menu);
-    auto* grid = new QGridLayout(panel);
-    auto* list = new QListWidget(panel);
-    list->setObjectName(QStringLiteral("optionsShapeCustomGrid"));
-    list->setViewMode(QListView::IconMode);
-    list->setIconSize(QSize(32, 32));
-    list->setGridSize(QSize(40, 40));
-    list->setResizeMode(QListView::Adjust);
-    list->setMovement(QListView::Static);
-    list->setMinimumSize(250, 130);
-    auto& store = PresetStore::current();
-    const auto rebuild = [list, &store] {
-        const QSignalBlocker block(list);
-        list->clear();
-        for (const auto& row : store.rows(PresetType::CustomShapes)) {
-            const int index = row.values.value(QStringLiteral("index")).toInt(-1);
-            auto* item = new QListWidgetItem(index < 0 ? QIcon(QPixmap::fromImage(row.preview))
-                                                       : pickerIcon(index, 64), QString(), list);
-            item->setToolTip(row.name);
-            item->setData(Qt::UserRole, index);
-            if (index < 0) { item->setData(Qt::UserRole + 1, row.native); }
-        }
-    };
-    rebuild();
-    connect(&store, &PresetStore::changed, list, [rebuild](int type) {
-        if (type == int(PresetType::CustomShapes)) { rebuild(); }
-    });
-    auto* gear = new QToolButton(panel);
-    gear->setObjectName(QStringLiteral("optionsShapeCustomGear"));
-    gear->setIcon(icon(QStringLiteral("view.options")));
-    gear->setPopupMode(QToolButton::InstantPopup);
-    auto* gearMenu = new QMenu(gear);
-    QAction* reset = gearMenu->addAction(QCoreApplication::translate("PicturaUi", "Reset Shapes..."));
-    reset->setObjectName(QStringLiteral("optionsShapeCustomReset"));
-    for (const QString& unsupported : {QCoreApplication::translate("PicturaUi", "Load Shapes..."),
-                                       QCoreApplication::translate("PicturaUi", "Save Shapes..."),
-                                       QCoreApplication::translate("PicturaUi", "Replace Shapes...")}) {
-        gearMenu->addAction(unsupported)->setEnabled(false);
-    }
-    gear->setMenu(gearMenu);
-    grid->addWidget(list, 0, 0);
-    grid->addWidget(gear, 0, 1, Qt::AlignTop);
-    addForm(menu, panel);
-    button->setMenu(menu);
-    connect(list, &QListWidget::currentRowChanged, this, [update, list, menu](int row) {
-        if (row >= 0) {
-            const int index = list->item(row)->data(Qt::UserRole).toInt();
-            const QByteArray preset = list->item(row)->data(Qt::UserRole + 1).toByteArray();
-            update([index, preset](ShapeOptions& o) { o.custom = qMax(0, index); o.customPreset = preset; });
-            menu->close();
-        }
-    });
-    connect(reset, &QAction::triggered, this,
-            [update, &store]() {
-                if (store.reset(PresetType::CustomShapes, false)) {
-                    update([](ShapeOptions& o) { o.custom = 0; o.customPreset.clear(); });
-                }
-            });
-    syncs.push_back([button, list](const ShapeOptions& o) {
-        for (int row = 0; row < list->count(); ++row) {
-            const auto* item = list->item(row);
-            const auto data = item->data(Qt::UserRole + 1).toByteArray();
-            if ((!data.isEmpty() && data == o.customPreset)
-                || (data.isEmpty() && o.customPreset.isEmpty() && item->data(Qt::UserRole).toInt() == o.custom)) {
-                list->setCurrentRow(row);
-                button->setIcon(item->icon());
-                return;
-            }
-        }
-        list->setCurrentRow(-1);
-        button->setIcon(QIcon());
-    });
     return button;
 }
 

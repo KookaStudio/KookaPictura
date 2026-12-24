@@ -17,7 +17,7 @@ mod line;
 pub use custom::{custom_shape_kernel, custom_shape_preview, CUSTOM_SHAPE_NAMES};
 
 use crate::path::{PathPoint, Subpath, VectorPath};
-use crate::PsdRect;
+use crate::{PsdRect, VectorFillRule};
 use rayon::prelude::*;
 
 /// The cubic handle length, as a fraction of the radius, that best fits a
@@ -160,8 +160,6 @@ pub fn outline(
     };
     let constrain = if shift {
         Some(aspect)
-    } else if options.kind == ShapeKind::CustomShape {
-        None
     } else {
         options.proportion
     };
@@ -458,17 +456,15 @@ pub fn coverage(subpath: &Subpath, width: u32, height: u32) -> Vec<u8> {
     })
 }
 
-/// [`coverage`] of every subpath of `path` together under the nonzero winding
-/// rule, as CS6 fills a path or loads it as a selection: an inner subpath
-/// drawn in the same direction stays filled, an opposite one cuts a hole. Open
-/// subpaths are closed implicitly; one under three points encloses nothing.
+/// Coverage of a path under its fill rule and initial fill.
 pub fn path_coverage(path: &VectorPath, width: u32, height: u32) -> Vec<u8> {
-    let contours: Vec<_> = path
-        .subpaths
-        .iter()
-        .map(|sp| sp.flatten(COVERAGE_TOLERANCE))
-        .collect();
-    rasterize(&contours, width, height, |w| w != 0)
+    let mut mask = paths_coverage_with_rule(&path.subpaths, width, height, path.fill_rule);
+    if path.initial_fill == Some(true) {
+        for value in &mut mask {
+            *value = 255 - *value;
+        }
+    }
+    mask
 }
 
 /// [`coverage`] cut to the box of its nonzero pixels' rows and columns: the
@@ -487,20 +483,44 @@ pub fn paths_coverage_box(
     width: u32,
     height: u32,
 ) -> Option<(PsdRect, Vec<u8>)> {
+    paths_coverage_box_with_rule(subpaths, width, height, VectorFillRule::EvenOdd)
+}
+
+pub fn paths_coverage_box_with_rule(
+    subpaths: &[Subpath],
+    width: u32,
+    height: u32,
+    rule: VectorFillRule,
+) -> Option<(PsdRect, Vec<u8>)> {
     let contours = subpaths
         .iter()
         .map(|path| path.flatten(COVERAGE_TOLERANCE))
         .collect::<Vec<_>>();
-    let (rect, mask) = rasterize_box(&contours, width, height, |w| w % 2 != 0)?;
+    let (rect, mask) = rasterize_box(&contours, width, height, |w| match rule {
+        VectorFillRule::EvenOdd => w % 2 != 0,
+        VectorFillRule::NonZero => w != 0,
+    })?;
     (!rect.is_empty()).then_some((rect, mask))
 }
 
 pub fn paths_coverage(subpaths: &[Subpath], width: u32, height: u32) -> Vec<u8> {
+    paths_coverage_with_rule(subpaths, width, height, VectorFillRule::EvenOdd)
+}
+
+pub fn paths_coverage_with_rule(
+    subpaths: &[Subpath],
+    width: u32,
+    height: u32,
+    rule: VectorFillRule,
+) -> Vec<u8> {
     let contours = subpaths
         .iter()
         .map(|path| path.flatten(COVERAGE_TOLERANCE))
         .collect::<Vec<_>>();
-    rasterize(&contours, width, height, |w| w % 2 != 0)
+    rasterize(&contours, width, height, |w| match rule {
+        VectorFillRule::EvenOdd => w % 2 != 0,
+        VectorFillRule::NonZero => w != 0,
+    })
 }
 
 /// Scanline-fill the implicitly closed `contours`, a pixel sample being inside
@@ -964,6 +984,32 @@ mod tests {
         }
         path.close_active_subpath();
         path.finish_editing();
+    }
+
+    #[test]
+    fn compound_shape_coverage_respects_fill_rule() {
+        let mut path = VectorPath::default();
+        rect_path(&mut path, (0.0, 0.0, 8.0, 8.0), false);
+        rect_path(&mut path, (2.0, 2.0, 6.0, 6.0), false);
+        for (rule, center) in [
+            (crate::VectorFillRule::EvenOdd, 0),
+            (crate::VectorFillRule::NonZero, 255),
+        ] {
+            let full = paths_coverage_with_rule(&path.subpaths, 8, 8, rule);
+            let (bounds, boxed) = paths_coverage_box_with_rule(&path.subpaths, 8, 8, rule).unwrap();
+            assert_eq!(
+                bounds,
+                PsdRect {
+                    top: 0,
+                    left: 0,
+                    bottom: 8,
+                    right: 8
+                }
+            );
+            assert_eq!(full, boxed);
+            assert_eq!(full[4 * 8 + 4], center);
+            assert_eq!(full[8], 255);
+        }
     }
 
     #[test]

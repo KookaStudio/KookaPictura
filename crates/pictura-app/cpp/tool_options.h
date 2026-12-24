@@ -227,10 +227,11 @@ struct PenOptions {
 // 1 Path / 2 Pixels, the Rounded Rectangle's corner Radius in pixels (0-1000),
 // the Polygon's Sides (3-100), the Line's Weight (1-1000 px) and arrowheads
 // (Start / End, Width 10-1000 % and Length 10-5000 % of the weight, Concavity
-// -50-50 %), and the Custom Shape's index. The appearance: Fill (an invalid
+// -50-50 %), and the Custom Shape's index (-1 with no preset). Fill (an invalid
 // `fillColor` follows the foreground colour) and Stroke (colour, width px,
 // Align 0 Inside / 1 Center / 2 Outside). The geometry gear: 0 Unconstrained /
-// 1 Square, Circle, or Defined Proportions / 2 Fixed Size, and From Center;
+// 1 Square, Circle, or Defined Proportions / 2 Fixed Size / 3 Proportional /
+// 4 Defined Size for Custom Shapes, and From Center;
 // the Polygon's star and smoothing. Align Edges. `activeWidth` /
 // `activeHeight` mirror the active shape layer's size (0 without one); the
 // W / H fields edit it, `linkSize` keeping its proportions.
@@ -428,7 +429,7 @@ inline ShapeOptions clampOptions(ShapeOptions options)
     options.arrowWidth = std::clamp(options.arrowWidth, 10.0, 1000.0);
     options.arrowLength = std::clamp(options.arrowLength, 10.0, 5000.0);
     options.arrowConcavity = std::clamp(options.arrowConcavity, -50.0, 50.0);
-    options.custom = std::max(options.custom, 0);
+    options.custom = std::max(options.custom, -1);
     options.strokeWidth = std::clamp(options.strokeWidth, 1.0, 250.0);
     options.strokeAlign = std::clamp(options.strokeAlign, 0, 2);
     options.fillKind = std::clamp(options.fillKind, 1, 3);
@@ -437,7 +438,7 @@ inline ShapeOptions clampOptions(ShapeOptions options)
     options.pathOperation = std::clamp(options.pathOperation, 0, 4);
     options.mirrorAxis = std::clamp(options.mirrorAxis, 0, 2);
     options.mirrorPosition = std::clamp(options.mirrorPosition, 0.0, 1.0);
-    options.geometry = std::clamp(options.geometry, 0, 3);
+    options.geometry = std::clamp(options.geometry, 0, 4);
     options.fixedWidth = std::max(options.fixedWidth, 0.01);
     options.fixedHeight = std::max(options.fixedHeight, 0.01);
     options.proportionWidth = std::max(options.proportionWidth, 0.01);

@@ -195,6 +195,7 @@ private:
         std::function<void()> merge);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
+    static bool hasCustomShapeSize(const QByteArray& preset);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);
     QToolButton* buildArrowheadsButton(QWidget* page, const ShapeOptions& initial,
                                        const ShapeUpdate& update);
