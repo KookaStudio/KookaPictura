@@ -3,10 +3,14 @@
 //! `psd-tools` calls this block undocumented and preserves it; the
 //! published PSD format definition documents it as **Duotone Options**, and
 //! `psdparse` (`duotone.c`) and `EmilDohne/PhotoshopAPI` decode the identical
-//! 524-byte layout. This module only decodes it — the composite still opens as
-//! grayscale-normalized RGB because the reference's Duotone *edit* model is
-//! single-channel grayscale and the multi-ink compositing algorithm is
-//! unpublished.
+//! 524-byte layout. Valid version 1 settings can also be edited and previewed.
+
+#[path = "duotone_edit.rs"]
+mod edit;
+pub use edit::{
+    decode_ado, duotone_preview, duotone_preview_lut, duotone_spot_lut, encode_ado,
+    matches_duotone_preview, DUOTONE_INPUTS,
+};
 
 /// A `ColorStruct`: a 2-byte color space plus four 2-byte components.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,9 +45,9 @@ pub struct DuotoneSpec {
     pub overprints: Vec<InkColor>,
 }
 
-/// Size of the Duotone Options block (after the section length), per the
-/// spec and `psdparse`: `4*(10+64+28) + 2 + 11*10`.
-pub const DUOTONE_DATA_SIZE: usize = 4 * (10 + 64 + 28) + 2 + 11 * 10;
+/// Size of the Duotone Options block (after the section length), including
+/// the version, plate count, color/name/curve tables, dot gain and overprints.
+pub const DUOTONE_DATA_SIZE: usize = 4 + 4 * (10 + 64 + 28) + 2 + 11 * 10;
 
 /// Overprint-color count for 1/2/3/4 plates.
 const OVERPRINTS_PER_PLATES: [usize; 4] = [0, 1, 4, 11];
@@ -87,7 +91,7 @@ pub fn parse_duotone(data: &[u8]) -> Option<DuotoneSpec> {
             let name_off = 44 + i * 64;
             let len = data[name_off] as usize;
             let name_end = (name_off + 1 + len).min(name_off + 64);
-            let name = String::from_utf8_lossy(&data[name_off + 1..name_end]).into_owned();
+            let name = crate::engine_data::decode_macroman(&data[name_off + 1..name_end]);
             let curve_off = 300 + i * 28;
             let mut transfer = [0i16; 13];
             for (k, point) in transfer.iter_mut().enumerate() {

@@ -102,6 +102,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("ImageModeRgb", "image.mode.rgb.color"),
     ("ImageModeCmyk", "image.mode.cmyk.color"),
     ("ImageModeLab", "image.mode.lab.color"),
+    ("ImageModeDuotone", "image.mode.duotone"),
     ("ImageModeMultichannel", "image.mode.multichannel"),
     ("ImageMode8Bits", "image.mode.8.bits"),
     ("ImageMode16Bits", "image.mode.16.bits"),

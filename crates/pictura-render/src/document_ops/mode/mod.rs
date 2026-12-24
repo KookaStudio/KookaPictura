@@ -7,11 +7,11 @@
 //! `source_palette` / `source_depth` stores the PSD writer already re-emits, so
 //! a converted document saves in its new mode instead of only being relabelled.
 //!
-//! ponytail: Duotone (no ink model to author) and Grayscale-from-Bitmap's
-//! size ratio are not converted. CMYK/Lab are profile-free (no ICC working
+//! ponytail: Grayscale-from-Bitmap's size ratio is not converted. CMYK/Lab are profile-free (no ICC working
 //! space); a conversion into CMYK/Lab of a 16-bit document, or out of one,
 //! passes through the 8-bit working planes.
 
+mod duotone;
 mod flat;
 mod gray_map;
 mod indexed;
@@ -21,6 +21,7 @@ mod stream;
 
 pub(crate) use planes::luma_u8;
 
+pub use duotone::{can_edit_duotone, convert_to_duotone, duotone_document_options};
 pub use flat::{
     convert_to_bitmap, indexed_exact_available, BitmapMethod, HalftoneScreen, HalftoneShape,
 };
@@ -144,6 +145,11 @@ pub fn convert_mode_with_profiles(
     if doc.source.multichannel_plates() {
         return multichannel::to_rgb(doc);
     }
+    if target == ColorMode::Grayscale {
+        if let Some(spec) = duotone::duotone_document_options(doc) {
+            return duotone::restore_grayscale(doc, &spec);
+        }
+    }
     let depth = document_bit_depth(doc);
     // A layered RGB document keeps no composite: Grayscale, CMYK and Lab read
     // it band by band into what they build (#1274), computed before any store
@@ -171,7 +177,12 @@ pub fn convert_mode_with_profiles(
         }
         _ => super::materialize_composite(doc),
     }
-    if doc.layers.is_empty() && doc.source.mode() == Some(ColorMode::Bitmap) {
+    if doc.layers.is_empty()
+        && matches!(
+            doc.source.mode(),
+            Some(ColorMode::Bitmap | ColorMode::Duotone)
+        )
+    {
         planes::background_from_composite(doc);
     }
     planes::drop_source_state(doc);

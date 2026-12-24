@@ -620,6 +620,22 @@ pub(crate) fn decode_macroman(bytes: &[u8]) -> String {
         .collect()
 }
 
+pub(crate) fn encode_macroman(value: &str) -> Option<Vec<u8>> {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii() {
+                Some(character as u8)
+            } else {
+                MAC_ROMAN_HIGH
+                    .iter()
+                    .position(|&entry| entry == character)
+                    .map(|index| index as u8 + 0x80)
+            }
+        })
+        .collect()
+}
+
 const MAC_ROMAN_HIGH: [char; 128] = [
     '\u{00C4}', '\u{00C5}', '\u{00C7}', '\u{00C9}', '\u{00D1}', '\u{00D6}', '\u{00DC}', '\u{00E1}',
     '\u{00E0}', '\u{00E2}', '\u{00E4}', '\u{00E3}', '\u{00E5}', '\u{00E7}', '\u{00E9}', '\u{00E8}',

@@ -152,7 +152,11 @@ pub use document_version::{
     DocumentVersion, DocumentVersionStamp, VersionAccess, VersionInfo, CURRENT_DOCUMENT_VERSION,
     PICTURA_WRITER_NAME, VERSION_INFO,
 };
-pub use duotone::{parse_duotone, DuotoneInk, DuotoneSpec, InkColor};
+pub use duotone::{
+    decode_ado, duotone_preview, duotone_preview_lut, duotone_spot_lut, encode_ado,
+    matches_duotone_preview, parse_duotone, DuotoneInk, DuotoneSpec, InkColor, DUOTONE_DATA_SIZE,
+    DUOTONE_INPUTS,
+};
 pub use engine_data::{extract_fonts, extract_style, parse_engine_data, EngineValue};
 pub use engine_data_encode::encode_engine_data;
 pub use error::PsdError;
@@ -174,13 +178,13 @@ pub use iff::{decode_iff, IffError, IffImage, IffNative};
 pub use image_resources::{
     alpha_names, append_channel_display_info, channel_selected_areas, decode_image_resources,
     display_info, document_pixel_aspect_ratio, document_resolution, encode_image_resources,
-    frame_image_resource, masked_display_info, remove_channel_display_info, set_alpha_names,
-    set_channel_selected_areas, set_display_info, set_document_pixel_aspect_ratio,
-    set_document_resolution, set_recovery_resources, set_vanishing_point_data,
-    spot_channel_indices, vanishing_point_data, ChannelDisplayInfo, ImageResource, Resolution,
-    ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, EXIF_DATA_1, EXIF_DATA_3, ICC_PROFILE,
-    IPTC_NAA, MASKED_AREAS_MODE, RESOLUTION_INFO, SELECTED_AREAS_MODE, SPOT_CHANNEL_MODE,
-    VANISHING_POINT, VANISHING_POINT_NAME, XMP_METADATA,
+    frame_image_resource, masked_display_info, prepend_alpha_identifiers,
+    remove_channel_display_info, set_alpha_names, set_channel_selected_areas, set_display_info,
+    set_document_pixel_aspect_ratio, set_document_resolution, set_recovery_resources,
+    set_vanishing_point_data, spot_channel_indices, vanishing_point_data, ChannelDisplayInfo,
+    ImageResource, Resolution, ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, EXIF_DATA_1,
+    EXIF_DATA_3, ICC_PROFILE, IPTC_NAA, MASKED_AREAS_MODE, RESOLUTION_INFO, SELECTED_AREAS_MODE,
+    SPOT_CHANNEL_MODE, VANISHING_POINT, VANISHING_POINT_NAME, XMP_METADATA,
 };
 pub use iptc::{encode_iptc, iptc_field_name, parse_iptc, Iptc};
 pub use lens_correction::{

@@ -6,14 +6,12 @@
 use std::io::Write as _;
 
 use crate::image_resources::{
-    channel_names_from_resources, decode_display_info, decode_section, encode_display_info,
-    encode_image_resources, encode_pascal_names, encode_unicode_names, frame_image_resource,
-    masked_display_info, ChannelDisplayInfo, ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO,
-    MASKED_AREAS_MODE, SELECTED_AREAS_MODE, SPOT_CHANNEL_MODE,
+    channel_names_from_resources, decode_alpha_identifiers, decode_display_info, decode_section,
+    encode_display_info, encode_image_resources, encode_pascal_names, encode_unicode_names,
+    frame_image_resource, masked_display_info, ChannelDisplayInfo, ALPHA_IDENTIFIERS,
+    ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, MASKED_AREAS_MODE, SELECTED_AREAS_MODE,
+    SPOT_CHANNEL_MODE,
 };
-
-/// The PSD Alpha Identifiers resource: one `u32` per extra channel.
-const ALPHA_IDENTIFIERS: u16 = 1053;
 
 /// The resources the `Alph` block replaces: Photoshop's editing data carries
 /// none of them.
@@ -58,18 +56,7 @@ pub(super) fn extra_channels(section: &[u8], count: usize, colors: usize) -> Vec
         .find(|r| r.id == DISPLAY_INFO)
         .map(|r| decode_display_info(&r.data))
         .unwrap_or_default();
-    let ids: Vec<u32> = found
-        .iter()
-        .find(|r| r.id == ALPHA_IDENTIFIERS)
-        .map(|r| {
-            r.data
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| u32::from_be_bytes(*b))
-                .collect()
-        })
-        .unwrap_or_default();
+    let ids: Vec<_> = decode_alpha_identifiers(&found).take(count).collect();
     (0..count)
         .map(|i| ExtraChannel {
             name: names

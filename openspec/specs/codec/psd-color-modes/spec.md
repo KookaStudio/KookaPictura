@@ -14,7 +14,7 @@ Grayscale unchanged) and SHALL set the returned document's `mode` to `Rgb` or
 `Grayscale` and its `depth` to `Eight`, except for channel-owned Multichannel as specified below. For CMYK, the conversion SHALL use the
 embedded resource `1039` profile when it parses as a CMYK profile; otherwise the
 working CMYK profile supplied by the caller when one is available; otherwise the
-documented profile-free fallback. A Duotone header at depth 8 and an unnamed Multichannel header at depth 8 with one or three channels SHALL open by the legacy normalization (grayscale for Duotone and one-channel Multichannel; profile-free CMY-to-RGB for three-channel Multichannel). A mode-7 file at depth 8 or 16 with valid DisplayInfo or channel names SHALL instead open as channel-owned Multichannel with its stored planes and metadata. Unnamed Multichannel files outside the legacy subset, other unknown modes, and unsupported depths SHALL return `PsdError::Unsupported`. A header channel count
+documented profile-free fallback. An 8-bit Duotone SHALL retain its gray plate and mode data and use the working RGB preview defined by Duotone color-mode data is decoded. An unnamed Multichannel header at depth 8 with one or three channels SHALL retain the legacy grayscale or profile-free CMY-to-RGB normalization. A mode-7 file at depth 8 or 16 with valid DisplayInfo or channel names SHALL instead open as channel-owned Multichannel with its stored planes and metadata. Unnamed Multichannel files outside the legacy subset, other unknown modes, and unsupported depths SHALL return `PsdError::Unsupported`. A header channel count
 below the mode's color-channel count SHALL return `PsdError::Invalid`.
 
 #### Scenario: An Indexed document opens as RGB with palette colors
@@ -54,7 +54,7 @@ below the mode's color-channel count SHALL return `PsdError::Invalid`.
 
 #### Scenario: Duotone opens as grayscale-normalized RGB
 
-- **WHEN** the header color mode is Duotone (8) at depth 8 with one channel
+- **WHEN** the header color mode is Duotone (8) at depth 8 with one channel and opaque or unsupported settings
 - **THEN** `read_psd` succeeds, `mode` is `Rgb`, `source_mode` is `Some(Duotone)`,
   and `color_mode_data` is preserved
 
@@ -411,8 +411,10 @@ records (each an ink color, a Pascal-string name, a 13-point transfer curve with
 `-1` sentinels preserved, and an override flag), the dot-gain value, and the
 overprint colors. The parser SHALL return `None` when the block is shorter than
 524 bytes or the plate count is not 1, 2, 3, or 4, and MUST NOT panic. The
-document open path, the grayscale normalization, and the opaque write-back SHALL
-be unchanged.
+reader SHALL preserve the raw block. Flat, merged 8-bit mode-8 documents with
+supported version 1 settings SHALL show a deterministic ink preview derived
+from their retained gray plate. Unsupported settings or layered legacy inputs
+SHALL keep the grayscale normalization and opaque write-back path.
 
 #### Scenario: A two-plate spec parses
 
@@ -425,9 +427,16 @@ be unchanged.
 - **THEN** `parse_duotone` returns `None` and does not panic
 
 #### Scenario: The open path is unchanged
+- **WHEN** a Duotone document carries legacy or unsupported options
+- **THEN** it retains grayscale-normalized RGB, the source mode, and its original color-mode data
 
-- **WHEN** a Duotone document is read
-- **THEN** it still opens as grayscale-normalized RGB with `source_mode` `Duotone` and its color-mode data preserved
+#### Scenario: A supported Duotone PSD retains its gray and settings [duo_psd_roundtrip]
+- **WHEN** a flat mode-8 document with supported settings is written and read
+- **THEN** its header remains mode 8 at 8 bits, the gray plate and settings bytes are retained, and its ink preview matches
+
+#### Scenario: Unsupported ink data stays opaque [duo_opaque_roundtrip]
+- **WHEN** a flat mode-8 document with an unsupported or malformed settings block is opened and written unchanged
+- **THEN** it continues to show grayscale-normalized RGB and the settings block is preserved byte-for-byte
 
 ### Requirement: CMYK uses the document profile and Lab uses a documented approximation
 
@@ -507,3 +516,19 @@ The application SHALL convert an eligible 8- or 16-bit RGB, Grayscale, CMYK, or 
 #### Scenario: Convert a plate document back to RGB [multi_rgb_exit]
 - **WHEN** a channel-owned Multichannel document is converted to RGB
 - **THEN** the preview becomes the RGB composite, the channel-owned state is cleared, every named plate and pre-existing extra remains exactly once as a normal extra channel, and fabricated mode-7 rows disappear, and undo restores the plate document
+
+### Requirement: Version 1 Duotone Options files preserve editable settings
+
+The codec SHALL encode and decode the documented 524-byte .ADO v1 layout for
+one to four inks. It SHALL preserve the supported typed ink names and color
+records, transfer values and overprint colors. It SHALL reject short, oversized
+or malformed presets and unsupported ink-color encodings before replacing
+current settings.
+
+#### Scenario: All ink counts round-trip as .ADO v1 [duo_ado_roundtrip]
+- **WHEN** presets with one, two, three and four named inks, nondefault curves and every applicable overprint are written and read
+- **THEN** each typed settings record matches and the payload is exactly 524 bytes
+
+#### Scenario: Invalid preset input is refused [duo_ado_invalid]
+- **WHEN** loading invalid versions, lengths, plate counts, names, curves or unsupported ink color spaces
+- **THEN** the preset is rejected and the active options remain unchanged

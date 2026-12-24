@@ -898,7 +898,7 @@ void setOpenFileNameProviderForTest(OpenFileNameProvider provider)
 
 QString getSaveFileName(QWidget* parent, const QString& caption, const QString& dir,
                         const QStringList& filters, QString* selectedFilter,
-                        bool confirmOverwrite)
+                        bool confirmOverwrite, const QString& defaultSuffix)
 {
     if (g_saveFileNameForTest) {
         return g_saveFileNameForTest(parent, caption, dir, filters, selectedFilter);
@@ -908,6 +908,7 @@ QString getSaveFileName(QWidget* parent, const QString& caption, const QString& 
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
     dialog.setOption(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
+    dialog.setDefaultSuffix(defaultSuffix);
     configureFileDialog(dialog, filters, selectedFilter);
     if (runFileDialog(dialog, parent) != QDialog::Accepted) {
         return QString();
