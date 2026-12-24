@@ -235,7 +235,7 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp, mode: ColorBalanceMode) -> Op
                 .map(|()| out)
                 .ok()
         }
-        SmartFilterOp::Filters(filters) => apply_filters(base, &filters),
+        SmartFilterOp::Filters(filters) => apply_smart_filter_steps(base, &filters),
         SmartFilterOp::PuppetWarp(filter) => apply_puppet_warp(base, &filter),
         SmartFilterOp::Adjustment(adjustment) => on_scratch(base, |layer| {
             let rect = layer.rect;
@@ -321,7 +321,7 @@ fn apply_puppet_warp(base: &PixelBuffer, filter: &PuppetWarpFilter) -> Option<Pi
 /// `filters` applied in order to `base` through the destructive path on a
 /// scratch layer, so the alpha handling matches a destructive apply. CPU only:
 /// the composite is a golden oracle, and GPU is an accelerator.
-fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
+pub fn apply_smart_filter_steps(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
     let job = pictura_core::job::current();
     on_scratch(base, move |layer| {
         for filter in filters {
@@ -492,7 +492,7 @@ pub(crate) fn mix_filter_mask(
 
 /// Whether the mask can keep any unfiltered source pixels. The one-pixel
 /// white mask with white exterior does not require rendering a second source.
-pub(crate) fn filter_mask_limits_coverage(so: &SmartObject) -> bool {
+pub fn filter_mask_limits_coverage(so: &SmartObject) -> bool {
     so.filter_mask.as_ref().is_some_and(|mask| {
         so.filter_mask_enabled
             && !(so.filter_mask_extend_with_white

@@ -454,6 +454,9 @@ FilterPreviewDialog::~FilterPreviewDialog()
         if (paneWorker_) { filter_gallery_preview_cancel(*view_); }
         filter_canvas_proxy_release(*view_);
     }
+    if (view_) {
+        filter_smart_source_release(*view_);
+    }
 }
 
 bool FilterPreviewDialog::hasOriginalDocument() const

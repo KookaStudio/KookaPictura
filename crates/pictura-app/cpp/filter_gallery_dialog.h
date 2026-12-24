@@ -97,7 +97,11 @@ public:
     // plus its filter-context and pan margins, reduced and filtered.
     QImage previewImage() const;
 
-    // The document rect previewImage() covers.
+    // A display-only crop and the pane's status when a candidate is unavailable.
+    QImage bakedPreviewImage() const;
+    QString previewStatus() const;
+
+    // The document rect drawn in the Gallery pane.
     QRect previewRegion() const { return previewRegion_; }
 
 protected:
@@ -115,6 +119,9 @@ private:
     void previewScrolled();
     void runPreview();
     void pollPreview();
+    void showUnavailablePreview();
+    void stopPreviewWork();
+    void visibleStack(QStringList* kinds, QList<double>* params) const;
     void pollSample();
     void pollThumbnail();
     void layoutPreview();
@@ -130,6 +137,10 @@ private:
     QPointF previewCentre() const;
     QPointF documentPointAt(const QPointF& viewportPoint) const;
     double fitZoom() const;
+    void previewSourceChanged();
+    void scheduleThumbnail();
+    void startSample();
+    void useSample(QImage seed);
     void renderNextThumbnail();
 
     bool hasOriginalDocument() const;
@@ -149,6 +160,8 @@ private:
     double previewScale_ = 0.0;
     bool previewDirty_ = false;
     bool committing_ = false;
+    bool previewWaitingForDisplay_ = false;
+    bool settledDuringPreview_ = false;
     QComboBox* zoomCombo_ = nullptr;
     QWidget* thumbnailPane_ = nullptr;
     QList<QToolButton*> thumbnails_;
@@ -163,9 +176,13 @@ private:
     QTimer* thumbnailPollTimer_ = nullptr;
     QRect pendingPreviewRegion_;
     double pendingPreviewScale_ = 0.0;
+    QTimer* thumbnailTimer_ = nullptr;
+    bool finished_ = false;
+    bool thumbnailDelayedRetry_ = false;
     QImage thumbnailSample_;
     QByteArray thumbnailRgba_;
     double thumbnailScale_ = 1.0;
+    QRect thumbnailCenter_;
     int nextThumbnail_ = 0;
 };
 

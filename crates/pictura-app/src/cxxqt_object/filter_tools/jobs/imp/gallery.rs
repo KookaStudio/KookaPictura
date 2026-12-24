@@ -2,6 +2,7 @@ use super::super::super::super::helpers_composite::buffer_to_image;
 use super::super::super::canvas_proxy::scaled_stack_params;
 use super::*;
 use crate::cxxqt_object::filter_tools::{
+    gallery_ready::ReadyPreview,
     smart_apply,
     smart_proxy::{render_smart_proxy, SmartProxyInput},
 };
@@ -12,6 +13,8 @@ struct GalleryRequest {
     path: String,
     filters: Vec<Filter>,
     smart: Option<(SmartProxyInput, Vec<pictura_codec::FilterStep>)>,
+    /// Stands in for a Smart Object candidate the worker cannot render.
+    ready: Option<ReadyPreview>,
     region: PsdRect,
     scale: f64,
     gpu: bool,
@@ -19,8 +22,13 @@ struct GalleryRequest {
     source_state: SourceState,
 }
 
+struct Shown {
+    buffer: PixelBuffer,
+    approximate: bool,
+}
+
 type GalleryWorker = (
-    JoinHandle<Option<PixelBuffer>>,
+    JoinHandle<Option<Shown>>,
     Arc<JobProgress>,
     SourceState,
     String,
@@ -31,6 +39,8 @@ pub(super) struct GalleryJob {
     running: Option<GalleryWorker>,
     pending: Option<GalleryRequest>,
     thumbnail: Option<GalleryWorker>,
+    /// Whether the last delivered preview was filtered from display pixels.
+    approximate: bool,
 }
 
 impl GalleryJob {
@@ -59,7 +69,7 @@ impl FilterJobs {
 }
 
 fn launch(
-    request: GalleryRequest,
+    mut request: GalleryRequest,
     hold: Option<Arc<gui_test_support::Hold>>,
 ) -> Option<GalleryWorker> {
     let token = JobProgress::new();
@@ -76,8 +86,9 @@ fn launch(
                 return None;
             }
             pictura_core::job::scope(&worker_token, || {
+                let mut approximate = false;
                 let result = if let Some((smart, steps)) = &request.smart {
-                    render_smart_proxy(
+                    let candidate = render_smart_proxy(
                         smart,
                         &request.doc,
                         steps,
@@ -85,7 +96,16 @@ fn launch(
                         request.region,
                         request.scale,
                         usize::MAX,
-                    )?
+                    );
+                    if worker_token.cancelled() {
+                        return None;
+                    }
+                    if let Some(candidate) = candidate {
+                        candidate
+                    } else {
+                        approximate = true;
+                        request.ready.take()?.render()?
+                    }
                 } else {
                     let proxy = pictura_render::FilterProxy::new(
                         &request.doc,
@@ -110,7 +130,10 @@ fn launch(
                     result
                 };
                 gui_test_support::checkpoint(&worker_token, "preview-filtered");
-                (!worker_token.cancelled()).then_some(result)
+                (!worker_token.cancelled()).then_some(Shown {
+                    buffer: result,
+                    approximate,
+                })
             })
         });
     match handle {
@@ -139,12 +162,13 @@ pub(in crate::cxxqt_object) fn filter_gallery_preview_start(
     {
         return false;
     }
-    let Some((doc, selection)) = pre_preview_sources(&rust) else {
+    let Some((mut doc, selection)) = pre_preview_sources(&rust) else {
         return false;
     };
     let Some(path) = rust.layer_target.single().map(str::to_owned) else {
         return false;
     };
+    let mut ready = None;
     let (filters, smart) = if smart_apply::on_smart_object(&rust) {
         let names: Vec<String> = QList::<QString>::from(kinds)
             .iter()
@@ -159,9 +183,11 @@ pub(in crate::cxxqt_object) fn filter_gallery_preview_start(
             };
             steps
         };
-        let Some(input) = SmartProxyInput::capture(&rust) else {
+        let Some((input, source)) = SmartProxyInput::capture(&rust) else {
             return false;
         };
+        doc = source;
+        ready = ReadyPreview::capture(&rust, kinds, params);
         (Vec::new(), Some((input, steps)))
     } else {
         let scaled = scaled_stack_params(kinds, params, scale);
@@ -176,6 +202,7 @@ pub(in crate::cxxqt_object) fn filter_gallery_preview_start(
         path,
         filters,
         smart,
+        ready,
         region: PsdRect {
             top: y,
             left: x,
@@ -202,7 +229,7 @@ pub(in crate::cxxqt_object) fn filter_pane_preview_start(
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
     let mut rust = view.as_mut().rust_mut();
-    let Some((doc, selection)) = pre_preview_sources(&rust) else {
+    let Some((mut doc, selection)) = pre_preview_sources(&rust) else {
         return false;
     };
     let Some(path) = rust.layer_target.single().map(str::to_owned) else {
@@ -212,9 +239,10 @@ pub(in crate::cxxqt_object) fn filter_pane_preview_start(
         let Some(step) = smart_apply::single_step(&kind, &params) else {
             return false;
         };
-        let Some(input) = SmartProxyInput::capture(&rust) else {
+        let Some((input, source)) = SmartProxyInput::capture(&rust) else {
             return false;
         };
+        doc = source;
         (Vec::new(), Some((input, vec![step])))
     } else {
         (
@@ -237,6 +265,7 @@ pub(in crate::cxxqt_object) fn filter_pane_preview_start(
         path,
         filters,
         smart,
+        ready: None,
         region,
         scale,
         gpu: false,
@@ -329,7 +358,16 @@ pub(in crate::cxxqt_object) fn filter_gallery_preview_poll(
         }
         return QImage::default();
     }
-    result.map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
+    gallery.approximate = result.as_ref().is_some_and(|shown| shown.approximate);
+    result.map_or_else(QImage::default, |shown| buffer_to_image(&shown.buffer))
+}
+
+pub(in crate::cxxqt_object) fn filter_gallery_preview_approximate(view: &PictureView) -> bool {
+    view.rust()
+        .filter_jobs
+        .gallery
+        .as_ref()
+        .is_some_and(|job| job.approximate)
 }
 
 pub(in crate::cxxqt_object) fn filter_gallery_preview_cancel(mut view: Pin<&mut PictureView>) {
@@ -462,7 +500,10 @@ pub(in crate::cxxqt_object) fn filter_gallery_thumbnail_start(
                 if worker_token.cancelled() {
                     None
                 } else {
-                    Some(buffer)
+                    Some(Shown {
+                        buffer,
+                        approximate: false,
+                    })
                 }
             })
         });
@@ -510,7 +551,7 @@ pub(in crate::cxxqt_object) fn filter_gallery_thumbnail_poll(
     if token.cancelled() || !same_source(expected, &path, state, target.as_deref()) {
         return QImage::default();
     }
-    result.map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
+    result.map_or_else(QImage::default, |shown| buffer_to_image(&shown.buffer))
 }
 
 #[cfg(test)]
@@ -555,6 +596,7 @@ mod tests {
             path: "0".into(),
             filters: Vec::new(),
             smart: None,
+            ready: None,
             region: PsdRect {
                 top: 0,
                 left: 0,

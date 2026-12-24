@@ -959,6 +959,11 @@ impl SmartObject {
         self.payload.as_ref().map(Plane::ident)
     }
 
+    /// The shared backing of an embedded payload.
+    pub fn payload_plane(&self) -> Option<&Plane<u8>> {
+        self.payload.as_ref()
+    }
+
     /// Whether `self` and `other` share one embedded payload allocation.
     /// `None` payloads share trivially.
     pub fn payload_shares(&self, other: &Self) -> bool {
