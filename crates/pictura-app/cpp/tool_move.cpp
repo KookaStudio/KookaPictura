@@ -16,6 +16,7 @@
 
 #include <QtCore/QDebug>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
@@ -167,6 +168,7 @@ public:
         QElapsedTimer pressClock;
         pressClock.start();
         sourcePath_ = layer_selection_anchor(*v);
+        sourcePaths_ = selected_layer_paths(*v);
         const bool prepared = v->begin_move_preview();
         pendingDuplicate_ = alt;
         duplicated_ = false;
@@ -285,6 +287,8 @@ public:
                     params.insert(QStringLiteral("dy"), dy);
                     params.insert(QStringLiteral("duplicate"), duplicated_);
                     params.insert(QStringLiteral("layerPath"), sourcePath_);
+                    params.insert(QStringLiteral("layerPaths"),
+                                  QJsonArray::fromStringList(sourcePaths_));
                     ctx.recordActionCommand(QStringLiteral("tool.move"), params);
                 }
                 if (edit_refused_for_memory()) {
@@ -411,7 +415,10 @@ private:
     bool pressed_ = false;
     // The drag moves the whole layer and the selection with it (#1778).
     bool carrySelection_ = false;
+    // The anchor and the whole selection at the press, for a recorded action:
+    // an Alt clone retargets the selection to the copies.
     QString sourcePath_;
+    QStringList sourcePaths_;
     std::shared_ptr<MoveGroup> move_;
 };
 

@@ -867,7 +867,15 @@ void MenuRegistrar::wireToolCommands()
             return false;
         }
         const QString path = params.values.value(QStringLiteral("layerPath")).toString();
-        if (!path.isEmpty()) {
+        const QStringList paths =
+            params.values.value(QStringLiteral("layerPaths")).toVariant().toStringList();
+        if (paths.size() > 1) {
+            set_layer_target(*view, paths, path);
+            // A layer this document lacks was dropped from the target.
+            if (selected_layer_paths(*view).size() != paths.size()) {
+                return false;
+            }
+        } else if (!path.isEmpty()) {
             view->set_active_layer(path);
         }
         if (!view->begin_move_preview()) {

@@ -6,7 +6,9 @@
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
+#include "api/transform_api.h"
 #include "api/view_bridge.h"
+#include "commands.h"
 #include "frame.h"
 #include "image_view.h"
 #include "panels/actions_panel.h"
@@ -69,6 +71,10 @@ private slots:
     void backgroundEraserRecordsAndReplays();
     void magicEraserRecordsAndReplays();
     void moveRecordsAndReplays();
+    void multiLayerMoveReplays();
+    void multiLayerDuplicateReplays();
+    void singlePathMoveStepReplays();
+    void multiLayerMoveNeedsEveryLayer();
     void marqueeRecordsAndReplays();
     void lassoRecordsAndReplays();
     void magicWandRecordsAndReplays();
@@ -85,6 +91,8 @@ private:
     void stopRecording();
     void playAction(const QString& actionId);
     QString setIdFor(const QString& name) const;
+    pictura::PictureView* newSquaresDocument(int layers);
+    QString recordSquaresDrag(const QString& actionName, Qt::KeyboardModifiers modifiers);
 
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -93,6 +101,7 @@ private:
 void ActionsToolsTest::initTestCase()
 {
     QVERIFY(stateHome_.isValid());
+    QVERIFY(pictura::test::startWithSnapOff());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_ != nullptr);
     QVERIFY(window_->actionsPanel() != nullptr);
@@ -579,6 +588,147 @@ void ActionsToolsTest::moveRecordsAndReplays()
         playAction(actionId);
         QCOMPARE(f.view->sample_argb(25, 15), recorded);
     }
+}
+
+namespace {
+const QStringList kLowerPair{QStringLiteral("0"), QStringLiteral("1")};
+
+// Each layer's ink box, bottom layer first, as "left,top".
+QStringList inkOrigins(pictura::PictureView* view)
+{
+    QStringList origins;
+    for (int i = 0; i < view->layer_count(); ++i) {
+        const auto box = pictura::transform_api::contentRect(*view, QString::number(i));
+        origins << QStringLiteral("%1,%2").arg(box.left).arg(box.top);
+    }
+    return origins;
+}
+} // namespace
+
+// Layer i holds a 10 px square at (4 + 16i, 4 + 16i) on a 64 x 64 canvas.
+pictura::PictureView* ActionsToolsTest::newSquaresDocument(int layers)
+{
+    if (!window_->newDocument(QStringLiteral("Squares"), 64, 64, QStringLiteral("rgb"), 8,
+                              QStringLiteral("transparent"))) {
+        return nullptr;
+    }
+    pictura::PictureView* view = window_->activeView();
+    for (int i = 0; i < layers; ++i) {
+        if (i > 0) {
+            view->add_layer_in(QString::number(i - 1));
+        }
+        view->set_active_layer(QString::number(i));
+        view->select_rect(4 + 16 * i, 4 + 16 * i, 10, 10, QStringLiteral("new"), 0.0);
+        pictura::edit_fill(*view, 0xFF202020u, -1, QStringLiteral("normal"), 100, false);
+        view->deselect();
+    }
+    return view;
+}
+
+// Record a (10, 5) Move drag of the two lower layers of the active document,
+// then undo it.
+QString ActionsToolsTest::recordSquaresDrag(const QString& actionName,
+                                            Qt::KeyboardModifiers modifiers)
+{
+    window_->setActiveTool(pictura::ToolId::Move);
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    auto* move = tools->optionsFor<pictura::MoveGroup>(pictura::ToolId::Move);
+    const pictura::MoveOptions before = move->get();
+    pictura::MoveOptions options = before;
+    options.autoSelectOn = false;
+    // The controls box would take a press near a handle.
+    options.showTransformControls = false;
+    move->set(options);
+    pictura::ImageView* canvas = window_->imageView();
+    const bool guides = canvas->smartGuidesEnabled();
+    canvas->setSmartGuidesEnabled(false);
+    pictura::PictureView* view = window_->activeView();
+    pictura::set_layer_target(*view, kLowerPair, kLowerPair.first());
+    const QString actionId = startRecordingAction(QStringLiteral("Record Set"), actionName);
+    canvas->mousePressed(QPointF(8, 8), Qt::LeftButton, int(modifiers));
+    canvas->mouseMoved(QPointF(18, 13));
+    canvas->mouseReleased(QPointF(18, 13));
+    stopRecording();
+    canvas->setSmartGuidesEnabled(guides);
+    move->set(before);
+    return view->undo() ? actionId : QString();
+}
+
+void ActionsToolsTest::multiLayerMoveReplays()
+{
+    pictura::PictureView* view = newSquaresDocument(3);
+    QVERIFY(view);
+    const QStringList start{QStringLiteral("4,4"), QStringLiteral("20,20"),
+                            QStringLiteral("36,36")};
+    QCOMPARE(inkOrigins(view), start);
+    const QString actionId = recordSquaresDrag(QStringLiteral("Multi Move"), Qt::NoModifier);
+    QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
+             QStringList{QStringLiteral("tool.move")});
+    QCOMPARE(inkOrigins(view), start);
+    view->set_active_layer(QStringLiteral("2"));
+    const int history = view->history_index();
+    playAction(actionId);
+    QCOMPARE(inkOrigins(view), QStringList({QStringLiteral("14,9"), QStringLiteral("30,25"),
+                                            QStringLiteral("36,36")}));
+    QCOMPARE(pictura::selected_layer_paths(*view), kLowerPair);
+    QCOMPARE(view->history_index(), history + 1);
+}
+
+void ActionsToolsTest::multiLayerDuplicateReplays()
+{
+    pictura::PictureView* view = newSquaresDocument(3);
+    QVERIFY(view);
+    const QString actionId = recordSquaresDrag(QStringLiteral("Multi Duplicate"), Qt::AltModifier);
+    QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
+             QStringList{QStringLiteral("tool.move")});
+    QCOMPARE(view->layer_count(), 3);
+    view->set_active_layer(QStringLiteral("2"));
+    const int history = view->history_index();
+    playAction(actionId);
+    // Each copy sits above its source.
+    QCOMPARE(inkOrigins(view),
+             QStringList({QStringLiteral("4,4"), QStringLiteral("14,9"), QStringLiteral("20,20"),
+                          QStringLiteral("30,25"), QStringLiteral("36,36")}));
+    QCOMPARE(view->history_index(), history + 1);
+}
+
+void ActionsToolsTest::singlePathMoveStepReplays()
+{
+    pictura::PictureView* view = newSquaresDocument(3);
+    QVERIFY(view);
+    const QString actionId =
+        startRecordingAction(QStringLiteral("Record Set"), QStringLiteral("Single Path Move"));
+    window_->registry()->recordCommand(
+        QStringLiteral("tool.move"),
+        pictura::CommandParams{QJsonObject{{QStringLiteral("dx"), 10},
+                                           {QStringLiteral("dy"), 5},
+                                           {QStringLiteral("duplicate"), false},
+                                           {QStringLiteral("layerPath"), QStringLiteral("1")}}});
+    stopRecording();
+    QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
+             QStringList{QStringLiteral("tool.move")});
+    pictura::set_layer_target(*view, kLowerPair, kLowerPair.first());
+    playAction(actionId);
+    QCOMPARE(inkOrigins(view), QStringList({QStringLiteral("4,4"), QStringLiteral("30,25"),
+                                            QStringLiteral("36,36")}));
+}
+
+void ActionsToolsTest::multiLayerMoveNeedsEveryLayer()
+{
+    QVERIFY(newSquaresDocument(3));
+    const QString actionId = recordSquaresDrag(QStringLiteral("Missing Layer"), Qt::NoModifier);
+    QVERIFY(!actionId.isEmpty());
+    pictura::PictureView* view = newSquaresDocument(1);
+    QVERIFY(view);
+    const int history = view->history_index();
+    pictura::ActionsPanel* panel = window_->actionsPanel();
+    panel->playActionForTest(actionId);
+    for (int guard = 0; panel->isPlaying() && guard < 100; ++guard) {
+        panel->advancePlaybackForTest();
+    }
+    QVERIFY(!panel->lastErrorForTest().isEmpty());
+    QCOMPARE(inkOrigins(view), QStringList{QStringLiteral("4,4")});
+    QCOMPARE(view->history_index(), history);
 }
 
 void ActionsToolsTest::marqueeRecordsAndReplays()
