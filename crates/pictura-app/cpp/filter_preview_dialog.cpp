@@ -348,8 +348,10 @@ FilterPreviewDialog::FilterPreviewDialog(PictureView* view, const FilterCommandS
     connect(controls_, &FilterParamControls::changedLive, this, &FilterPreviewDialog::runPanePreview);
     QList<QWidget*> rows = controls_->rows();
     if (view_ && view_->document_depth_bits() == 32 && spec.kind == QLatin1String("smart-sharpen")) {
-        for (int i = 6; i < rows.size() && i < 12; ++i) {
-            rows.at(i)->setEnabled(false);
+        for (const auto& key : {QStringLiteral("shadow_amount"), QStringLiteral("shadow_width"),
+                                QStringLiteral("shadow_radius"), QStringLiteral("highlight_amount"),
+                                QStringLiteral("highlight_width"), QStringLiteral("highlight_radius")}) {
+            rows.at(spec.controlIndex(key))->setEnabled(false);
         }
     }
     if (spec.stacked) {
@@ -463,7 +465,7 @@ bool FilterPreviewDialog::hasOriginalDocument() const
 
 void FilterPreviewDialog::applyInitial(const QList<double>& initial)
 {
-    hiddenValues_ = spec_.kind == QStringLiteral("colored-pencil") ? initial.mid(4) : QList<double>();
+    hiddenValues_ = spec_.kind == QStringLiteral("colored-pencil") ? initial.mid(spec_.slotCount()) : QList<double>();
     controls_->setValues(initial);
     updateWarning();
     runPanePreview();
@@ -485,8 +487,9 @@ QList<double> FilterPreviewDialog::values() const
 
 QList<double> FilterPreviewDialog::resolvedValues(QList<double> values) const
 {
-    if (spec_.kind == QStringLiteral("lens-blur") && values.size() == 15 && hasOriginalDocument()) {
-        values[13] = filter_lens_blur_depth(*view_, static_cast<int>(values[1]));
+    if (spec_.kind == QStringLiteral("lens-blur") && values.size() == spec_.slotCount() && hasOriginalDocument()) {
+        const int source = static_cast<int>(values.at(spec_.slot(QStringLiteral("source"))));
+        values[spec_.slot(QStringLiteral("depth_map_id"))] = filter_lens_blur_depth(*view_, source);
     }
     return values;
 }

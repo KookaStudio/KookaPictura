@@ -309,7 +309,7 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
     for (Effect& effect : effects_) {
         if (effect.kind == QStringLiteral("colored-pencil") || effect.kind == QStringLiteral("colored-pencil-rgb")) {
             effect.kind = QStringLiteral("colored-pencil-rgb");
-            effect.values = effect.values.mid(0, 4);
+            effect.values = effect.values.mid(0, specFor(effect.kind)->slotCount());
             effect.values << paperColor_.red() << paperColor_.green() << paperColor_.blue();
         }
     }
@@ -602,8 +602,9 @@ void FilterGalleryDialog::selectEffect(int index)
     connect(controls_, &FilterParamControls::changed, this, [this] {
         if (selected_ >= 0 && selected_ < effects_.size()) {
             Effect& selected = effects_[selected_];
-            const QList<double> hidden = selected.values.mid(4);
-            selected.values = controls_->values();
+            const auto current = controls_->values();
+            const QList<double> hidden = selected.values.mid(current.size());
+            selected.values = current;
             if (selected.kind == QStringLiteral("colored-pencil-rgb")) selected.values.append(hidden);
             schedulePreview();
         }
@@ -959,8 +960,11 @@ void FilterGalleryDialog::renderNextThumbnail()
     const QString kind = thumb->property("kind").toString();
     QList<double> values;
     if (kind == QStringLiteral("colored-pencil")) {
-        values = {4, 8, 25, 1, double(paperColor_.red()), double(paperColor_.green()),
-                  double(paperColor_.blue())};
+        const auto* spec = specFor(kind);
+        for (const auto& param : spec->params) {
+            values.append(param.value);
+        }
+        values << paperColor_.red() << paperColor_.green() << paperColor_.blue();
     }
     if (!view_ || !filter_gallery_thumbnail_start(*view_, thumbnailRgba_, thumbnailSample_.width(),
                                                   thumbnailSample_.height(), kind,

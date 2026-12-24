@@ -42,55 +42,62 @@ const FIELD_DEFAULT_PIN: BlurPin = BlurPin {
 };
 
 fn read_field(s: &[f64]) -> BlurPin {
-    BlurPin {
-        x: f(s, 0, 0.5),
-        y: f(s, 1, 0.5),
-        blur: f(s, 2, 0.0),
-    }
+    let &[x, y, blur] = s else {
+        unreachable!("validated pin stride")
+    };
+    BlurPin { x, y, blur }
 }
 
 fn read_iris(s: &[f64]) -> IrisPin {
-    let d = IrisPin::default();
+    let &[x, y, radius_x, radius_y, angle, squareness, feather, blur] = s else {
+        unreachable!("validated pin stride")
+    };
     IrisPin {
-        x: f(s, 0, d.x),
-        y: f(s, 1, d.y),
-        radius_x: f(s, 2, d.radius_x),
-        radius_y: f(s, 3, d.radius_y),
-        angle: f(s, 4, d.angle),
-        squareness: f(s, 5, d.squareness),
-        feather: f(s, 6, d.feather),
-        blur: f(s, 7, d.blur),
+        x,
+        y,
+        radius_x,
+        radius_y,
+        angle,
+        squareness,
+        feather,
+        blur,
     }
 }
 
 fn read_tilt(s: &[f64]) -> TiltPin {
-    let d = TiltPin::default();
+    let &[x, y, angle, focus_above, focus_below, fade_above, fade_below, distortion, symmetric, blur] =
+        s
+    else {
+        unreachable!("validated pin stride")
+    };
     TiltPin {
-        x: f(s, 0, d.x),
-        y: f(s, 1, d.y),
-        angle: f(s, 2, d.angle),
-        focus_above: f(s, 3, d.focus_above),
-        focus_below: f(s, 4, d.focus_below),
-        fade_above: f(s, 5, d.fade_above),
-        fade_below: f(s, 6, d.fade_below),
-        distortion: f(s, 7, d.distortion),
-        symmetric: flag(s, 8, d.symmetric),
-        blur: f(s, 9, d.blur),
+        x,
+        y,
+        angle,
+        focus_above,
+        focus_below,
+        fade_above,
+        fade_below,
+        distortion,
+        symmetric: symmetric >= 0.5,
+        blur,
     }
 }
 
 fn read_spin(s: &[f64]) -> SpinPin {
-    let d = SpinPin::default();
+    let &[x, y, radius_x, radius_y, angle, feather, blur_angle, pivot_x, pivot_y] = s else {
+        unreachable!("validated pin stride")
+    };
     SpinPin {
-        x: f(s, 0, d.x),
-        y: f(s, 1, d.y),
-        radius_x: f(s, 2, d.radius_x),
-        radius_y: f(s, 3, d.radius_y),
-        angle: f(s, 4, d.angle),
-        feather: f(s, 5, d.feather),
-        blur_angle: f(s, 6, d.blur_angle),
-        pivot_x: f(s, 7, d.pivot_x),
-        pivot_y: f(s, 8, d.pivot_y),
+        x,
+        y,
+        radius_x,
+        radius_y,
+        angle,
+        feather,
+        blur_angle,
+        pivot_x,
+        pivot_y,
     }
 }
 
@@ -131,7 +138,7 @@ pub(super) fn path_blur(ctx: &BuildCtx) -> Option<Filter> {
             noise: BlurNoise::default(),
         });
     }
-    let canonical = params.len() == ctx.spec.slots() && params[0] == 0.0;
+    let canonical = params.len() == ctx.spec.slots() && ctx.f("path_count") == 0.0;
     let (paths, at) = if canonical {
         (vec![default_path()], 1 + PATH_RECORD_SLOTS)
     } else {
@@ -160,15 +167,18 @@ fn path_section(params: &[f64], at: &mut usize) -> Option<Vec<BlurPath>> {
             return None;
         }
         let record = params.get(*at + 1..*at + 1 + 2 * points + 2)?;
+        let [coordinates @ .., start_speed, end_speed] = record else {
+            return None;
+        };
         paths.push(BlurPath {
-            points: record[..2 * points]
+            points: coordinates
                 .as_chunks::<2>()
                 .0
                 .iter()
                 .map(|&[x, y]| (x, y))
                 .collect(),
-            start_speed: record[2 * points],
-            end_speed: record[2 * points + 1],
+            start_speed: *start_speed,
+            end_speed: *end_speed,
         });
         *at += 1 + 2 * points + 2;
     }
@@ -181,14 +191,17 @@ fn whole(value: f64, max: usize) -> Option<usize> {
 }
 
 fn read_motion(params: &[f64], at: usize) -> PathMotion {
-    let d = PathMotion::default();
+    let &[speed, taper, centered, rear_sync, strobe_strength, strobe_flashes, ..] = &params[at..]
+    else {
+        unreachable!("validated motion record")
+    };
     PathMotion {
-        speed: f(params, at, d.speed),
-        taper: f(params, at + 1, d.taper),
-        centered: flag(params, at + 2, d.centered),
-        rear_sync: flag(params, at + 3, d.rear_sync),
-        strobe_strength: f(params, at + 4, d.strobe_strength),
-        strobe_flashes: u32v(params, at + 5, f64::from(d.strobe_flashes)),
+        speed,
+        taper,
+        centered: centered >= 0.5,
+        rear_sync: rear_sync >= 0.5,
+        strobe_strength,
+        strobe_flashes: strobe_flashes.max(0.0).round() as u32,
     }
 }
 
@@ -203,7 +216,7 @@ pub(super) fn spin_blur(ctx: &BuildCtx) -> Option<Filter> {
             noise: BlurNoise::default(),
         });
     }
-    let canonical = params.len() == ctx.spec.slots() && params[0] == 0.0;
+    let canonical = params.len() == ctx.spec.slots() && ctx.f("pin_count") == 0.0;
     let (spins, at) = if canonical {
         (vec![SpinPin::default()], 1 + SPIN_PIN_SLOTS)
     } else {
@@ -213,11 +226,13 @@ pub(super) fn spin_blur(ctx: &BuildCtx) -> Option<Filter> {
     if params.len() != at + SPIN_STROBE_SLOTS + GALLERY_TAIL {
         return None;
     }
-    let d = SpinStrobe::default();
+    let &[strength, flashes, duration, ..] = &params[at..] else {
+        return None;
+    };
     let strobe = SpinStrobe {
-        strength: f(params, at, d.strength),
-        flashes: u32v(params, at + 1, f64::from(d.flashes)),
-        duration: f(params, at + 2, d.duration),
+        strength,
+        flashes: flashes.max(0.0).round() as u32,
+        duration,
     };
     let (_, noise) = effects(params, at + SPIN_STROBE_SLOTS);
     Some(Filter::SpinBlur {
@@ -236,14 +251,14 @@ pub(super) fn blur_gallery(ctx: &BuildCtx) -> Option<Filter> {
     let params = ctx.params;
     let total = ctx.spec.slots();
     let canonical_counts = [
-        0,
-        1 + FIELD_PIN_SLOTS,
-        2 + FIELD_PIN_SLOTS + IRIS_PIN_SLOTS,
-        3 + FIELD_PIN_SLOTS + IRIS_PIN_SLOTS + TILT_PIN_SLOTS,
-        4 + FIELD_PIN_SLOTS + IRIS_PIN_SLOTS + TILT_PIN_SLOTS + PATH_RECORD_SLOTS,
+        "field_count",
+        "iris_count",
+        "tilt_count",
+        "path_count",
+        "spin_count",
     ];
     let defaults = params.is_empty()
-        || (params.len() == total && canonical_counts.iter().all(|&i| params[i] == 0.0));
+        || (params.len() == total && canonical_counts.iter().all(|&key| ctx.f(key) == 0.0));
     if defaults {
         let (bokeh, noise) = effects(params, total - GALLERY_TAIL);
         return Some(Filter::BlurGallery {
@@ -271,11 +286,7 @@ pub(super) fn blur_gallery(ctx: &BuildCtx) -> Option<Filter> {
     let spin_strobe = SpinStrobe {
         strength: motion.strobe_strength,
         flashes: motion.strobe_flashes,
-        duration: f(
-            params,
-            at + PATH_MOTION_SLOTS,
-            SpinStrobe::default().duration,
-        ),
+        duration: *params.get(at + PATH_MOTION_SLOTS)?,
     };
     let (bokeh, noise) = effects(params, at + PATH_MOTION_SLOTS + 1);
     Some(Filter::BlurGallery {
@@ -325,7 +336,7 @@ fn gallery<P>(
             BlurNoise::default(),
         ));
     }
-    let count = u32v(params, 0, 1.0) as usize;
+    let count = ctx.u32v("pin_count") as usize;
     if count > MAX_FIELD_PINS {
         return None;
     }
@@ -341,7 +352,10 @@ fn gallery<P>(
     let pins = if canonical {
         vec![default_pin]
     } else {
-        params[1..tail].chunks_exact(stride).map(read).collect()
+        params[ctx.spec.span("pin_count")?.end..tail]
+            .chunks_exact(stride)
+            .map(read)
+            .collect()
     };
     let (bokeh, noise) = effects(params, tail);
     Some((pins, bokeh, noise))
@@ -349,51 +363,31 @@ fn gallery<P>(
 
 /// The shared 13-slot effects tail starting at `tail`.
 fn effects(params: &[f64], tail: usize) -> (BokehParams, BlurNoise) {
-    let (low, high) = (u8v(params, tail + 3, 40.0), u8v(params, tail + 4, 118.0));
+    let Some(
+        &[enabled, light_bokeh, bokeh_color, low, high, noise_on, amount, size, roughness, color, highlights, kind, seed],
+    ) = params.get(tail..)
+    else {
+        return (BokehParams::default(), BlurNoise::default());
+    };
+    let channel = |v: f64| v.clamp(0.0, 255.0).round() as u8;
+    let (low, high) = (channel(low), channel(high));
     let bokeh = BokehParams {
-        enabled: flag(params, tail, true),
-        light_bokeh: f(params, tail + 1, 14.0),
-        bokeh_color: f(params, tail + 2, 40.0),
-        light_range: if low <= high {
-            (low, high)
-        } else {
-            (high, low)
-        },
+        enabled: enabled >= 0.5,
+        light_bokeh,
+        bokeh_color,
+        light_range: (low.min(high), low.max(high)),
     };
     let noise = BlurNoise {
-        enabled: flag(params, tail + 5, true),
-        amount: f(params, tail + 6, 0.0),
-        size: f(params, tail + 7, 50.0),
-        roughness: f(params, tail + 8, 50.0),
-        color: f(params, tail + 9, 0.0),
-        highlights: f(params, tail + 10, 0.0),
-        kind: pick(&BLUR_NOISE_KINDS, params, tail + 11, 0),
-        seed: u64v(params, tail + 12, 1.0),
+        enabled: noise_on >= 0.5,
+        amount,
+        size,
+        roughness,
+        color,
+        highlights,
+        kind: *BLUR_NOISE_KINDS
+            .get(kind.round().max(0.0) as usize)
+            .unwrap_or(&BLUR_NOISE_KINDS[0]),
+        seed: seed.max(0.0).round() as u64,
     };
     (bokeh, noise)
-}
-
-fn f(s: &[f64], i: usize, d: f64) -> f64 {
-    s.get(i).copied().unwrap_or(d)
-}
-
-fn flag(s: &[f64], i: usize, d: bool) -> bool {
-    s.get(i).map(|v| *v >= 0.5).unwrap_or(d)
-}
-
-fn u32v(s: &[f64], i: usize, d: f64) -> u32 {
-    f(s, i, d).max(0.0).round() as u32
-}
-
-fn u64v(s: &[f64], i: usize, d: f64) -> u64 {
-    f(s, i, d).max(0.0).round() as u64
-}
-
-fn u8v(s: &[f64], i: usize, d: f64) -> u8 {
-    f(s, i, d).clamp(0.0, 255.0).round() as u8
-}
-
-fn pick<T: Copy>(all: &[T], s: &[f64], i: usize, d: usize) -> T {
-    let j = s.get(i).map(|v| v.round().max(0.0) as usize).unwrap_or(d);
-    *all.get(j).unwrap_or(&all[d])
 }

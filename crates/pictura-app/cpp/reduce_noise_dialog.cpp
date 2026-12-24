@@ -22,6 +22,22 @@ namespace {
 
 const int kPadSize = 250;
 
+const QStringList kChannelKeys = {
+    QStringLiteral("red_strength"), QStringLiteral("red_preserve_details"),
+    QStringLiteral("green_strength"), QStringLiteral("green_preserve_details"),
+    QStringLiteral("blue_strength"), QStringLiteral("blue_preserve_details"),
+};
+
+QList<double> channelValues(const FilterCommandSpec& spec, const QList<double>& values = {})
+{
+    QList<double> result;
+    for (const auto& key : kChannelKeys) {
+        result.append(values.isEmpty() ? spec.params.at(spec.controlIndex(key)).value
+                                       : values.at(spec.slot(key)));
+    }
+    return result;
+}
+
 } // namespace
 
 bool ReduceNoiseDialog::hasOriginalDocument() const
@@ -35,20 +51,15 @@ ReduceNoiseDialog::ReduceNoiseDialog(PictureView* view, const FilterCommandSpec&
 {
     setWindowTitle(spec.label);
 
-    // Slots 0..4: Strength, Preserve Details, Reduce Color Noise, Sharpen
-    // Details, Remove JPEG Artifacts.
-    basic_ = new FilterParamControls(spec_.params.sliced(0, 5), this);
-    // Slots 6..11: the per-channel pairs. Advanced edits one pair at a time, so
-    // it gets a private two-row control whose labels drop the channel name.
+    basic_ = new FilterParamControls(spec_.params.sliced(0, spec_.controlIndex(QStringLiteral("advanced"))), this);
+    // The channel selector reuses the same two sliders for each channel.
     QList<FilterParamSpec> advParams;
-    advParams.append(spec_.params.at(6));
-    advParams.append(spec_.params.at(7));
-    advParams[0].label = QStringLiteral("Strength:");
-    advParams[1].label = QStringLiteral("Preserve Details:");
+    advParams.append(spec_.params.at(spec_.controlIndex(QStringLiteral("red_strength"))));
+    advParams.append(spec_.params.at(spec_.controlIndex(QStringLiteral("red_preserve_details"))));
+    advParams.first().label = QStringLiteral("Strength:");
+    advParams.last().label = QStringLiteral("Preserve Details:");
     advanced_ = new FilterParamControls(advParams, this);
-    perChannel_ = QList<double>{
-        spec_.params.at(6).value,  spec_.params.at(7).value,  spec_.params.at(8).value,
-        spec_.params.at(9).value,  spec_.params.at(10).value, spec_.params.at(11).value};
+    perChannel_ = channelValues(spec_);
 
     if (view_ && view_->has_document()) {
         const QImage image = documentPreviewImage(view_, kPadSize);
@@ -156,8 +167,8 @@ void ReduceNoiseDialog::storeChannel()
     const int slot = channelSlot();
     const QList<double> v = advanced_->values();
     if (v.size() == 2) {
-        perChannel_[slot] = v.at(0);
-        perChannel_[slot + 1] = v.at(1);
+        perChannel_[slot] = v.first();
+        perChannel_[slot + 1] = v.last();
     }
 }
 
@@ -178,10 +189,13 @@ void ReduceNoiseDialog::reloadChannel()
 
 QList<double> ReduceNoiseDialog::values() const
 {
-    QList<double> v;
-    v += basic_->values(); // slots 0..4
-    v.append(tabs_->currentIndex() == 1 ? 1.0 : 0.0); // slot 5: the Advanced flag
-    v += perChannel_; // slots 6..11
+    QList<double> v = basic_->values();
+    v.resize(spec_.slotCount());
+    v[spec_.slot(QStringLiteral("advanced"))] = tabs_->currentIndex() == 1 ? 1.0 : 0.0;
+    auto channel = perChannel_.cbegin();
+    for (const auto& key : kChannelKeys) {
+        v[spec_.slot(key)] = *channel++;
+    }
     return v;
 }
 
@@ -189,16 +203,14 @@ void ReduceNoiseDialog::setValues(const QList<double>& values)
 {
     if (values.isEmpty()) {
         basic_->setValues(QList<double>());
-        perChannel_ = QList<double>{
-            spec_.params.at(6).value,  spec_.params.at(7).value,  spec_.params.at(8).value,
-            spec_.params.at(9).value,  spec_.params.at(10).value, spec_.params.at(11).value};
+        perChannel_ = channelValues(spec_);
     } else {
-        if (values.size() >= 5) {
-            basic_->setValues(values.sliced(0, 5));
+        if (values.size() >= spec_.slot(QStringLiteral("advanced"))) {
+            basic_->setValues(values.sliced(0, spec_.slot(QStringLiteral("advanced"))));
         }
-        if (values.size() >= 12) {
-            perChannel_ = values.sliced(6, 6);
-            if (values.at(5) >= 0.5) {
+        if (values.size() >= spec_.slotCount()) {
+            perChannel_ = channelValues(spec_, values);
+            if (values.at(spec_.slot(QStringLiteral("advanced"))) >= 0.5) {
                 QSignalBlocker block(tabs_);
                 tabs_->setCurrentIndex(1);
             }

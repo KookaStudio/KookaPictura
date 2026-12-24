@@ -60,6 +60,7 @@ pub enum DialogKind {
 }
 
 pub struct FilterParam {
+    pub key: &'static str,
     pub control: FilterControl,
     pub label: &'static str,
     pub minimum: f64,
@@ -306,45 +307,67 @@ pub struct BuildCtx<'a> {
 }
 
 impl BuildCtx<'_> {
-    pub fn f(&self, i: usize) -> f64 {
-        self.params.get(i).copied().unwrap_or_else(|| self.d(i))
+    pub fn components(&self, key: &str) -> &[f64] {
+        let span = self
+            .spec
+            .span(key)
+            .expect("builder key missing from catalogue");
+        self.params
+            .get(span.clone())
+            .unwrap_or_else(|| &self.defaults[span])
     }
 
-    pub fn d(&self, i: usize) -> f64 {
-        self.defaults.get(i).copied().unwrap_or(0.0)
+    pub fn f(&self, key: &str) -> f64 {
+        self.spec
+            .value(self.params, key)
+            .unwrap_or_else(|| self.d(key))
     }
 
-    pub fn u8v(&self, i: usize) -> u8 {
-        self.f(i).clamp(0.0, 255.0).round() as u8
+    pub fn d(&self, key: &str) -> f64 {
+        self.spec
+            .value(self.defaults, key)
+            .expect("builder key missing from catalogue")
     }
 
-    pub fn u32v(&self, i: usize) -> u32 {
-        self.f(i).max(0.0).round() as u32
+    pub fn u8v(&self, key: &str) -> u8 {
+        self.f(key).clamp(0.0, 255.0).round() as u8
     }
 
-    pub fn i32v(&self, i: usize) -> i32 {
-        self.f(i).round() as i32
+    pub fn u32v(&self, key: &str) -> u32 {
+        self.f(key).max(0.0).round() as u32
     }
 
-    pub fn u64v(&self, i: usize) -> u64 {
-        self.f(i).max(0.0).round() as u64
+    pub fn i32v(&self, key: &str) -> i32 {
+        self.f(key).round() as i32
     }
 
-    pub fn flag(&self, i: usize) -> bool {
-        self.f(i) >= 0.5
+    pub fn u64v(&self, key: &str) -> u64 {
+        self.f(key).max(0.0).round() as u64
     }
 
-    pub fn pick<T: Copy>(&self, all: &[T], i: usize, d: usize) -> T {
+    pub fn flag(&self, key: &str) -> bool {
+        self.f(key) >= 0.5
+    }
+
+    pub fn pick<T: Copy>(&self, all: &[T], key: &str, d: usize) -> T {
         let j = self
-            .params
-            .get(i)
+            .spec
+            .value(self.params, key)
             .map(|v| v.round().max(0.0) as usize)
             .unwrap_or(d);
         *all.get(j).unwrap_or(&all[d])
     }
 
-    pub fn rgb(&self, base: usize) -> [u8; 3] {
-        [self.u8v(base), self.u8v(base + 1), self.u8v(base + 2)]
+    pub fn rgb(&self, key: &str) -> [u8; 3] {
+        let rgb = self.components(key);
+        std::array::from_fn(|i| rgb[i].clamp(0.0, 255.0).round() as u8)
+    }
+
+    pub fn point(&self, key: &str) -> (f64, f64) {
+        let [x, y] = self.components(key) else {
+            unreachable!("expected point")
+        };
+        (*x, *y)
     }
 
     pub fn arity(&self) -> Option<()> {
@@ -381,6 +404,32 @@ pub struct FilterSpec {
 }
 
 impl FilterSpec {
+    /// The full span includes every component of a compound control.
+    pub fn span(&self, key: &str) -> Option<std::ops::Range<usize>> {
+        let mut start = 0;
+        for param in self.params {
+            let end = start + param.slots();
+            if param.key == key {
+                return Some(start..end);
+            }
+            start = end;
+        }
+        None
+    }
+
+    pub fn value(&self, values: &[f64], key: &str) -> Option<f64> {
+        values.get(self.span(key)?.start).copied()
+    }
+
+    pub fn value_mut<'a>(&self, values: &'a mut [f64], key: &str) -> Option<&'a mut f64> {
+        values.get_mut(self.span(key)?.start)
+    }
+
+    pub fn range_for_key(&self, key: &str) -> Option<RangeInclusive<f64>> {
+        let param = self.params.iter().find(|p| p.key == key)?;
+        Some(param.minimum..=param.maximum)
+    }
+
     pub fn slots(&self) -> usize {
         self.params.iter().map(FilterParam::slots).sum()
     }
@@ -420,10 +469,9 @@ impl FilterSpec {
     pub fn warning(&self, params: &[f64]) -> Option<&'static str> {
         match self.id {
             "maximum" | "minimum" => {
-                let radius = params
-                    .first()
-                    .copied()
-                    .unwrap_or_else(|| self.params.first().map_or(0.0, |param| param.value));
+                let radius = self
+                    .value(params, "radius")
+                    .unwrap_or_else(|| self.value(&self.defaults(), "radius").unwrap_or_default());
                 (radius > MORPHOLOGY_WARN_RADIUS)
                     .then_some("A radius above 100 pixels can use a lot of CPU and run slowly.")
             }
@@ -470,7 +518,7 @@ pub fn descriptor(id: &str) -> Option<&'static FilterSpec> {
 
 pub fn arity(id: &str) -> Option<usize> {
     if id == "colored-pencil-rgb" {
-        return Some(7);
+        return Some(FilterKind::ColoredPencil.spec().slots() + 3);
     }
     descriptor(id).map(FilterSpec::slots)
 }
@@ -488,7 +536,7 @@ pub fn spec(kind: FilterKind) -> &'static FilterSpec {
 
 pub fn build(id: &str, params: &[f64], resources: &dyn FilterResources) -> Option<Filter> {
     let spec = descriptor(id)?;
-    if id == "colored-pencil-rgb" && params.len() != 7 {
+    if id == "colored-pencil-rgb" && params.len() != spec.slots() + 3 {
         return None;
     }
     let defaults = spec.defaults();

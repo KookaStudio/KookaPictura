@@ -1,3 +1,4 @@
+#include "filter_commands.h"
 #include "lens_correction_panels.h"
 #include <QtCore/QCoreApplication>
 #include "panels/angle_dial.h"
@@ -27,6 +28,16 @@
 namespace pictura {
 
 namespace {
+
+int lensSlot(const QString& key)
+{
+    return filterCommandForKind(QStringLiteral("lens-correction"))->slot(key);
+}
+
+int customSlot(const QString& key)
+{
+    return lensSlot(key) - lensSlot(QStringLiteral("distortion"));
+}
 
 const QString kNoMatch = QStringLiteral("No matching profiles found");
 const QString kUnavailable = QStringLiteral("Profile unavailable");
@@ -304,12 +315,14 @@ QMenu* LensAutoPanel::subProfileMenu()
 
 QList<double> LensAutoPanel::values() const
 {
-    return {geometric_->isChecked() ? 1.0 : 0.0,
-            chromatic_->isChecked() && !gray_ ? 1.0 : 0.0,
-            vignette_->isChecked() ? 1.0 : 0.0,
-            autoScale_->isChecked() ? 1.0 : 0.0,
-            static_cast<double>(edge_->currentIndex()),
-            static_cast<double>(profileId())};
+    QList<double> result(kSlots);
+    result[lensSlot(QStringLiteral("geometric"))] = geometric_->isChecked() ? 1.0 : 0.0;
+    result[lensSlot(QStringLiteral("chromatic"))] = chromatic_->isChecked() && !gray_ ? 1.0 : 0.0;
+    result[lensSlot(QStringLiteral("vignette"))] = vignette_->isChecked() ? 1.0 : 0.0;
+    result[lensSlot(QStringLiteral("auto_scale"))] = autoScale_->isChecked() ? 1.0 : 0.0;
+    result[lensSlot(QStringLiteral("edge"))] = static_cast<double>(edge_->currentIndex());
+    result[lensSlot(QStringLiteral("profile_id"))] = static_cast<double>(profileId());
+    return result;
 }
 
 QList<double> LensAutoPanel::profileValues() const
@@ -322,8 +335,8 @@ bool LensAutoPanel::setValues(const QList<double>& values, const QList<double>& 
     if (values.size() < kSlots) {
         return false;
     }
-    const int id = static_cast<int>(std::lround(values.at(5)));
-    const bool stored = profile.size() == kProfileSlots && profile.at(1) >= 0.5;
+    const int id = static_cast<int>(std::lround(values.at(lensSlot(QStringLiteral("profile_id")))));
+    const bool stored = profile.size() == kProfileSlots && profile.at(lensSlot(QStringLiteral("stored")) - lensSlot(QStringLiteral("sub_profile"))) >= 0.5;
     const QString name = id != 0 ? QString(lc_profile_name(id)) : QString();
     if (id != 0 && !stored && name.isEmpty()) {
         return false;
@@ -333,17 +346,17 @@ bool LensAutoPanel::setValues(const QList<double>& values, const QList<double>& 
     const QSignalBlocker c(vignette_);
     const QSignalBlocker d(autoScale_);
     const QSignalBlocker e(edge_);
-    geometric_->setChecked(values.at(0) >= 0.5);
-    chromatic_->setChecked(values.at(1) >= 0.5);
-    vignette_->setChecked(values.at(2) >= 0.5);
-    autoScale_->setChecked(values.at(3) >= 0.5);
-    edge_->setCurrentIndex(std::clamp(static_cast<int>(std::lround(values.at(4))), 0, 3));
+    geometric_->setChecked(values.at(lensSlot(QStringLiteral("geometric"))) >= 0.5);
+    chromatic_->setChecked(values.at(lensSlot(QStringLiteral("chromatic"))) >= 0.5);
+    vignette_->setChecked(values.at(lensSlot(QStringLiteral("vignette"))) >= 0.5);
+    autoScale_->setChecked(values.at(lensSlot(QStringLiteral("auto_scale"))) >= 0.5);
+    edge_->setCurrentIndex(std::clamp(static_cast<int>(std::lround(values.at(lensSlot(QStringLiteral("edge"))))), 0, 3));
     auto restoreProfile = [&] {
         if (id == 0) {
             return;
         }
         if (stored) {
-            sub_ = static_cast<int>(std::lround(profile.at(0)));
+            sub_ = static_cast<int>(std::lround(profile.first()));
             profileSlots_ = profile;
         } else {
             sub_ = lc_auto_subprofile(id);
@@ -540,22 +553,22 @@ void LensCustomPanel::setValues(const QList<double>& values)
 
 double LensCustomPanel::distortion() const
 {
-    return boxes_.at(0)->value();
+    return boxes_.at(customSlot(QStringLiteral("distortion")))->value();
 }
 
 void LensCustomPanel::setDistortion(double value)
 {
-    boxes_.at(0)->setValue(value);
+    boxes_.at(customSlot(QStringLiteral("distortion")))->setValue(value);
 }
 
 double LensCustomPanel::angle() const
 {
-    return boxes_.at(8)->value();
+    return boxes_.at(customSlot(QStringLiteral("angle")))->value();
 }
 
 void LensCustomPanel::setAngle(double degrees)
 {
-    boxes_.at(8)->setValue(std::fmod(std::fmod(degrees, 360.0) + 360.0, 360.0));
+    boxes_.at(customSlot(QStringLiteral("angle")))->setValue(std::fmod(std::fmod(degrees, 360.0) + 360.0, 360.0));
 }
 
 int LensCustomPanel::setting() const
@@ -570,7 +583,7 @@ void LensCustomPanel::applySetting(int setting)
         restore = QList<double>(kCustomDefaults, kCustomDefaults + kSettingSlots);
     } else if (setting == PreviousConversion) {
         const ::rust::Vec<double> previous = lc_previous();
-        constexpr size_t first = LensAutoPanel::kSlots;
+        const size_t first = lensSlot(QStringLiteral("distortion"));
         if (previous.size() < first + kSettingSlots) {
             return;
         }

@@ -2,7 +2,9 @@ use super::*;
 pub(crate) fn build_gaussian_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
-        Filter::GaussianBlur { radius: ctx.f(0) }
+        Filter::GaussianBlur {
+            radius: ctx.f("radius"),
+        }
     })
 }
 
@@ -10,7 +12,7 @@ pub(crate) fn build_box_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::BoxBlur {
-            radius: ctx.u32v(0),
+            radius: ctx.u32v("radius"),
         }
     })
 }
@@ -19,8 +21,8 @@ pub(crate) fn build_shape_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::ShapeBlur {
-            radius: ctx.u32v(0),
-            shape: (ctx.u32v(1) as usize).min(CUSTOM_SHAPE_NAMES.len() - 1),
+            radius: ctx.u32v("radius"),
+            shape: (ctx.u32v("shape") as usize).min(CUSTOM_SHAPE_NAMES.len() - 1),
         }
     })
 }
@@ -29,8 +31,8 @@ pub(crate) fn build_surface_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::SurfaceBlur {
-            radius: ctx.u32v(0),
-            threshold: ctx.u8v(1),
+            radius: ctx.u32v("radius"),
+            threshold: ctx.u8v("threshold"),
         }
     })
 }
@@ -39,14 +41,19 @@ pub(crate) fn build_smart_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::SmartBlur {
-            radius: ctx.f(0),
-            threshold: ctx.f(1),
-            quality: pick(&QUALITIES, ctx, 2, ctx.d(2).round().max(0.0) as usize),
+            radius: ctx.f("radius"),
+            threshold: ctx.f("threshold"),
+            quality: pick(
+                &QUALITIES,
+                ctx,
+                "quality",
+                ctx.d("quality").round().max(0.0) as usize,
+            ),
             mode: pick(
                 &SMART_BLUR_MODES,
                 ctx,
-                3,
-                ctx.d(3).round().max(0.0) as usize,
+                "mode",
+                ctx.d("mode").round().max(0.0) as usize,
             ),
         }
     })
@@ -56,8 +63,8 @@ pub(crate) fn build_motion_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::MotionBlur {
-            angle: ctx.f(0),
-            distance: ctx.u32v(1),
+            angle: ctx.f("angle"),
+            distance: ctx.u32v("distance"),
         }
     })
 }
@@ -66,28 +73,36 @@ pub(crate) fn build_lens_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::LensBlur {
-            depth: match ctx.u32v(1) {
+            depth: match ctx.u32v("source") {
                 0 => None,
-                _ => ctx.resources.depth_map(ctx.u32v(13)).map(Some)?,
+                _ => ctx
+                    .resources
+                    .depth_map(ctx.u32v("depth_map_id"))
+                    .map(Some)?,
             },
-            focal: ctx.u8v(2),
-            invert: ctx.flag(3),
-            shape: pick(&IRIS_SHAPES, ctx, 4, ctx.d(4).round().max(0.0) as usize),
-            radius: ctx.u32v(5),
-            curvature: ctx.u8v(6),
-            rotation: ctx.f(7),
-            specular_brightness: ctx.u8v(8),
-            specular_threshold: ctx.u8v(9),
-            noise_amount: ctx.u8v(10),
+            focal: ctx.u8v("blur_focal_distance"),
+            invert: ctx.flag("invert"),
+            shape: pick(
+                &IRIS_SHAPES,
+                ctx,
+                "shape",
+                ctx.d("shape").round().max(0.0) as usize,
+            ),
+            radius: ctx.u32v("radius"),
+            curvature: ctx.u8v("blade_curvature"),
+            rotation: ctx.f("rotation"),
+            specular_brightness: ctx.u8v("specular_brightness"),
+            specular_threshold: ctx.u8v("specular_threshold"),
+            noise_amount: ctx.u8v("noise_amount"),
             noise_distribution: pick(
                 &NOISE_DISTRIBUTIONS,
                 ctx,
-                11,
-                ctx.d(11).round().max(0.0) as usize,
+                "distribution",
+                ctx.d("distribution").round().max(0.0) as usize,
             ),
-            monochromatic: ctx.flag(12),
-            faster: ctx.u32v(0) == 0,
-            seed: ctx.u64v(14),
+            monochromatic: ctx.flag("monochromatic"),
+            faster: ctx.u32v("preview") == 0,
+            seed: ctx.u64v("seed"),
         }
     })
 }
@@ -120,10 +135,20 @@ pub(crate) fn build_radial_blur(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
         Filter::RadialBlur {
-            method: pick(&RADIAL_METHODS, ctx, 0, ctx.d(0).round().max(0.0) as usize),
-            amount: ctx.f(1),
-            quality: pick(&QUALITIES, ctx, 2, ctx.d(2).round().max(0.0) as usize),
-            center: (ctx.f(3), ctx.f(4)),
+            method: pick(
+                &RADIAL_METHODS,
+                ctx,
+                "blur_method",
+                ctx.d("blur_method").round().max(0.0) as usize,
+            ),
+            amount: ctx.f("amount"),
+            quality: pick(
+                &QUALITIES,
+                ctx,
+                "quality",
+                ctx.d("quality").round().max(0.0) as usize,
+            ),
+            center: ctx.point("blur_center"),
         }
     })
 }

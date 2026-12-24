@@ -18,9 +18,14 @@ use super::super::lens_correction::matched_profile;
 mod editing;
 pub(in crate::cxxqt_object) use editing::*;
 
-/// The kind's slot count: Correction, Scale, Focal Length, Crop Factor, the
-/// offset, the kept constraint set, then Auto's profile id and distortion.
-const SLOTS: usize = 14;
+const DISTORTION_KEYS: [&str; 6] = [
+    "distortion_a",
+    "distortion_b",
+    "distortion_c",
+    "distortion_d",
+    "distortion_e",
+    "distortion_f",
+];
 /// Correction's slot value for Auto.
 const AUTO: i32 = 3;
 
@@ -1073,16 +1078,31 @@ pub(super) fn awa_render_take(surface: i32) -> QImage {
 }
 
 pub(super) fn awa_load(values: &[f64]) -> bool {
-    let Ok(values) = <&[f64; SLOTS]>::try_from(values) else {
+    let spec = pictura_filters::FilterKind::AdaptiveWideAngle.spec();
+    if values.len() != spec.slots() {
         return false;
     };
-    let [code, scale, focal, crop, ox, oy, id, profile, ..] = *values;
+    let value = |key: &str| {
+        spec.value(values, key)
+            .expect("validated Adaptive Wide Angle")
+    };
+    let [code, scale, focal, crop, ox, oy, id, profile] = [
+        "correction",
+        "scale",
+        "focal_length",
+        "crop_factor",
+        "offset_x",
+        "offset_y",
+        "constraints_id",
+        "profile_id",
+    ]
+    .map(value);
     let Some(constraints) = awa_constraints(id as u32) else {
         return false;
     };
     let correction = awa_correction(code);
     let auto = code.round() as i32 == AUTO;
-    let distortion: [f64; 6] = std::array::from_fn(|k| values[8 + k]);
+    let distortion: [f64; 6] = DISTORTION_KEYS.map(value);
     with_session(false, |s| {
         if correction == AwaCorrection::FullSpherical && !awa_two_to_one(s.w as u32, s.h as u32) {
             return false;
@@ -1128,21 +1148,34 @@ pub(super) fn awa_finish(keep: bool) -> Vec<f64> {
                 register(p.constraints.clone())
             };
             let auto = s.auto.as_ref().filter(|_| s.auto_on);
-            let mut slots = vec![
+            let spec = pictura_filters::FilterKind::AdaptiveWideAngle.spec();
+            let mut slots = spec.defaults();
+            let mut set = |key: &str, value| {
+                *spec
+                    .value_mut(&mut slots, key)
+                    .expect("Adaptive Wide Angle key") = value
+            };
+            set(
+                "correction",
                 if auto.is_some() {
                     f64::from(AUTO)
                 } else {
                     correction_index(p.correction)
                 },
-                p.scale * 100.0,
-                p.focal_length,
-                p.crop_factor,
-                p.offset[0],
-                p.offset[1],
-                f64::from(id),
-                auto.map_or(0.0, |a| f64::from(a.id)),
-            ];
-            slots.extend(auto.map_or([0.0; 6], |a| a.distortion));
+            );
+            set("scale", p.scale * 100.0);
+            set("focal_length", p.focal_length);
+            set("crop_factor", p.crop_factor);
+            set("offset_x", p.offset[0]);
+            set("offset_y", p.offset[1]);
+            set("constraints_id", f64::from(id));
+            set("profile_id", auto.map_or(0.0, |a| f64::from(a.id)));
+            for (key, value) in DISTORTION_KEYS
+                .into_iter()
+                .zip(auto.map_or([0.0; 6], |a| a.distortion))
+            {
+                set(key, value);
+            }
             slots
         }
         _ => Vec::new(),

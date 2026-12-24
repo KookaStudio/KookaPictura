@@ -60,13 +60,13 @@ FilterPreviewView previewViewFor(const QList<ImageView*>& canvases)
 }
 
 // CS6's Displace asks for its map file after OK. The loaded map's id fills
-// the hidden last slot; Cancel or an unusable file abandons the filter.
-bool chooseDisplacementMap(QList<double>* values, QWidget* parent)
+// the hidden map slot; Cancel or an unusable file abandons the filter.
+bool chooseDisplacementMap(const FilterCommandSpec& spec, QList<double>* values, QWidget* parent)
 {
     const QString path =
         getOpenFileName(parent, QObject::tr("Choose a displacement map."), QString(),
                         {QObject::tr("Photoshop (*.psd *.PSD *.pdd *.PDD)")});
-    if (path.isEmpty() || values->isEmpty()) {
+    if (path.isEmpty() || values->size() != spec.slotCount()) {
         return false;
     }
     const int id = filter_displace_map_load(path);
@@ -77,7 +77,7 @@ bool chooseDisplacementMap(QList<double>* values, QWidget* parent)
                                  .arg(QFileInfo(path).fileName()));
         return false;
     }
-    values->last() = id;
+    (*values)[spec.slot(QStringLiteral("map_id"))] = id;
     return true;
 }
 
@@ -119,7 +119,7 @@ bool runFilterDialog(PictureView* view, const FilterCommandSpec& spec,
     if (!FilterPreviewDialog::get(view, spec, previewView, initial, out, parent)) {
         return false;
     }
-    return !spec.mapAfterOk || chooseDisplacementMap(out, parent);
+    return !spec.mapAfterOk || chooseDisplacementMap(spec, out, parent);
 }
 
 // Photoshop refuses a blur with nothing under it — an empty layer, or a
@@ -276,7 +276,10 @@ void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
     QList<double> initial;
     if (spec.kind == QStringLiteral("colored-pencil")) {
         const QColor bg = tools_ ? tools_->background() : QColor(Qt::white);
-        initial = {4, 8, 25, 1, double(bg.red()), double(bg.green()), double(bg.blue())};
+        for (const auto& param : spec.params) {
+            initial.append(param.value);
+        }
+        initial << bg.red() << bg.green() << bg.blue();
     }
     QPointer<PictureView> origin(view);
     const auto generation = view->document_generation();

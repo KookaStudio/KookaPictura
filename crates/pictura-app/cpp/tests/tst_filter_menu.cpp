@@ -1147,10 +1147,15 @@ void FilterMenuTest::rowsComeFromTheRustDescriptor()
         QCOMPARE(spec.previewBelow, row->preview_below);
         QCOMPARE(spec.livePreview, row->live_preview);
         QCOMPARE(static_cast<int>(spec.params.size()), static_cast<int>(row->params.size()));
+        int offset = 0;
         for (int i = 0; i < spec.params.size(); ++i) {
             const pictura::FilterParamSpec& param = spec.params.at(i);
             const pictura::FilterParamRow& source = row->params[static_cast<size_t>(i)];
             QCOMPARE(static_cast<int>(param.control), source.control);
+            QCOMPARE(param.key, source.key);
+            QVERIFY(!param.key.isEmpty());
+            QCOMPARE(spec.slot(param.key), offset);
+            offset += source.slot_count;
             QCOMPARE(param.label, source.label);
             QCOMPARE(param.minimum, source.minimum);
             QCOMPARE(param.maximum, source.maximum);

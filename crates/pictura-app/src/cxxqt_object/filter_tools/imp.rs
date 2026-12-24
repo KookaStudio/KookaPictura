@@ -283,6 +283,7 @@ pub(super) fn filter_descriptors() -> Vec<ffi::FilterDescriptorRow> {
                         initial.append(*value);
                     }
                     ffi::FilterParamRow {
+                        key: QString::from(param.key),
                         control: param.control as i32,
                         label: QString::from(param.label),
                         minimum: param.minimum,

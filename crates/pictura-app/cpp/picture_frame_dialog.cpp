@@ -46,9 +46,9 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
 
     // The Basic page: the picker owns the frame slot, so the spec's Frame
     // control becomes a Hidden slot here.
-    QList<FilterParamSpec> basicParams = spec_.params.sliced(0, 11);
-    basicParams[0].control = FilterControl::Hidden;
-    const QList<FilterParamSpec> advancedParams = spec_.params.sliced(11, 5);
+    QList<FilterParamSpec> basicParams = spec_.params.sliced(0, spec_.controlIndex(QStringLiteral("number_of_lines")));
+    basicParams[spec_.controlIndex(QStringLiteral("frame"))].control = FilterControl::Hidden;
+    const QList<FilterParamSpec> advancedParams = spec_.params.sliced(spec_.controlIndex(QStringLiteral("number_of_lines")));
 
     if (view_ && view_->has_document()) {
         const QImage image = documentPreviewImage(view_, kPadSize);
@@ -147,7 +147,7 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
 void PictureFrameDialog::buildPicker()
 {
     const QSignalBlocker block(picker_);
-    for (const QString& name : spec_.params.at(0).choices) {
+    for (const QString& name : spec_.params.at(spec_.controlIndex(QStringLiteral("frame"))).choices) {
         auto* item = new QListWidgetItem(name, picker_);
         item->setToolTip(name);
     }
@@ -186,15 +186,15 @@ void PictureFrameDialog::setValues(const QList<double>& values)
         basic_->setValues(QList<double>());
         advanced_->setValues(QList<double>());
     } else {
-        if (values.size() >= 17) {
-            basic_->setValues(values.sliced(0, 17));
+        if (values.size() >= spec_.slot(QStringLiteral("number_of_lines"))) {
+            basic_->setValues(values.sliced(0, spec_.slot(QStringLiteral("number_of_lines"))));
         }
-        if (values.size() >= 22) {
-            advanced_->setValues(values.sliced(17));
+        if (values.size() >= spec_.slotCount()) {
+            advanced_->setValues(values.sliced(spec_.slot(QStringLiteral("number_of_lines"))));
         }
     }
-    const int frame = values.isEmpty() ? static_cast<int>(spec_.params.at(0).value)
-                                       : static_cast<int>(values.at(0));
+    const int frame = values.isEmpty() ? static_cast<int>(spec_.params.at(spec_.controlIndex(QStringLiteral("frame"))).value)
+                                       : static_cast<int>(values.at(spec_.slot(QStringLiteral("frame"))));
     {
         QSignalBlocker block(picker_);
         picker_->setCurrentRow(frame);
@@ -208,7 +208,7 @@ void PictureFrameDialog::setValues(const QList<double>& values)
 void PictureFrameDialog::setFrame(int frame)
 {
     QList<double> v = basic_->values();
-    v[0] = frame;
+    v[spec_.slot(QStringLiteral("frame"))] = frame;
     basic_->setValues(v);
     if (QWidget* lines = advanced_->rows().value(kLines)) {
         lines->setEnabled(filter_picture_frame_uses_lines(frame + 1));

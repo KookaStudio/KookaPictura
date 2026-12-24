@@ -306,3 +306,26 @@ fn smart_capable_excludes_cs6_list() {
     }
     assert!(!smart_capable("not-a-filter"));
 }
+
+#[test]
+fn named_parameters_round_trip() {
+    for spec in all() {
+        let expected: Vec<_> = (1..=spec.slots()).map(|i| i as f64).collect();
+        let mut values = vec![0.0; spec.slots()];
+        let mut offset = 0;
+        for param in spec.params {
+            assert!(!param.key.is_empty(), "{}", spec.id);
+            let end = offset + param.slots();
+            let span = spec.span(param.key).unwrap();
+            assert_eq!(span, offset..end, "{} {}", spec.id, param.key);
+            *spec.value_mut(&mut values, param.key).unwrap() = expected[offset];
+            values[span.start + 1..span.end].copy_from_slice(&expected[offset + 1..end]);
+            assert_eq!(spec.value(&values, param.key), Some(expected[offset]));
+            offset = end;
+        }
+        assert_eq!(values, expected);
+        assert!(spec.span("").is_none());
+        assert_eq!(spec.value(&values, "unknown"), None);
+        assert!(spec.value_mut(&mut values, "unknown").is_none());
+    }
+}

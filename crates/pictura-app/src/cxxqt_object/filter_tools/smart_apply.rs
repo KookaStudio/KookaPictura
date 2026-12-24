@@ -95,7 +95,7 @@ pub(in crate::cxxqt_object) fn single_step(kind: &str, params: &[f64]) -> Option
     };
     let mut resources = Vec::new();
     if kind == "adaptive-wide-angle" {
-        if let Some(id) = slots.get_mut(6) {
+        if let Some(id) = catalogue::descriptor(kind)?.value_mut(&mut slots, "constraints_id") {
             resources = super::adaptive_wide_angle::awa_constraint_records(id.max(0.0) as u32)?;
             *id = 0.0;
         }
