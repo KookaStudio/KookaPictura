@@ -1,35 +1,22 @@
 //! Native-depth adjustments.
 //!
 //! [`apply_native`] applies the covered adjustment set to a [`Samples`] store
-//! (`u8`/`u16`/`f32`) without quantizing to 8-bit first. The per-sample math
-//! mirrors the 8-bit kernels in `tonal.rs` and `color.rs` in the unit domain;
-//! the 8-bit `apply` path is untouched and stays the parity surface. Any
+//! (`u8`/`u16`/`f32`) through the shared color and tonal kernels. Any
 //! adjustment outside the covered set is refused with [`AdjustError::Unsupported`]
 //! and the store is left unchanged.
 
 mod curves;
 
-pub(crate) use self::curves::curve_map;
+pub(crate) use self::curves::{curve_lut, curve_map};
 
 use crate::types::levels_map;
-use pictura_core::{BitDepth, PixelBuffer, Sample, Samples};
+use pictura_core::{PixelBuffer, Sample, Samples};
 
-use pictura_color::model;
-
-use crate::color::{
-    band_delta, band_weights, cmyk_unit_to_rgb, hue_saturation_is_identity, hue_saturation_rgb,
-    rgb_unit_to_cmyk, skin_bump, validate_hue_saturation,
-};
-use crate::common::{hsl_to_rgb, linear_to_srgb, luma, rgb_to_hsl, srgb_to_linear};
-use crate::lut::sample;
-use crate::tonal::gradient_lut;
-use crate::types::{
-    AdjustError, Adjustment, AutoKind, BlackWhiteParams, BrightnessContrastParams,
-    ChannelMixerParams, ColorBalanceMode, ColorBalanceParams, ColorLookupParams, ExposureParams,
-    GradientMapParams, HueSaturationParams, LevelsChannel, Lut3d, PhotoFilterParams,
-    SelectiveColorMethod, SelectiveColorParams, SelectiveRange, ShadowsHighlightsParams,
-    VibranceParams,
-};
+use crate::color;
+use crate::common::luma;
+use crate::pixels::Pixels;
+use crate::tonal;
+use crate::types::{AdjustError, Adjustment, AutoKind, ColorBalanceMode, LevelsChannel};
 
 type Rgb = [f64; 3];
 
@@ -64,13 +51,14 @@ pub fn apply_native_in_mode(
     mode: ColorBalanceMode,
 ) -> Result<(), AdjustError> {
     validate(samples, width, height, channels)?;
+    let pixels = Pixels::Native(samples, width, height, channels);
     match adjustment {
         Adjustment::Invert => {
-            map(samples, width, height, channels, |p| p.map(|x| 1.0 - x));
+            tonal::invert(pixels);
             Ok(())
         }
         Adjustment::Desaturate => {
-            map(samples, width, height, channels, desaturate_pixel);
+            tonal::desaturate(pixels);
             Ok(())
         }
         Adjustment::Levels(p) => {
@@ -100,49 +88,16 @@ pub fn apply_native_in_mode(
             }
             Ok(())
         }
-        Adjustment::BrightnessContrast(p) => {
-            brightness_contrast_native(p, samples, width, height, channels)
-        }
-        Adjustment::Exposure(p) => {
-            let f = exposure_map(p, matches!(samples.depth(), BitDepth::ThirtyTwo))?;
-            if p.exposure == 0.0 && p.offset == 0.0 && p.gamma == 1.0 {
-                return Ok(());
-            }
-            map(samples, width, height, channels, |p| {
-                [f(p[0]), f(p[1]), f(p[2])]
-            });
-            Ok(())
-        }
-        Adjustment::Posterize(levels) => {
-            if *levels == 255 {
-                return Ok(());
-            }
-            let f = posterize_map(*levels)?;
-            map(samples, width, height, channels, |p| {
-                [f(p[0]), f(p[1]), f(p[2])]
-            });
-            Ok(())
-        }
-        Adjustment::Threshold(level) => {
-            if *level == 0 {
-                return Err(AdjustError::InvalidParams(
-                    "threshold level must be 1..=255".into(),
-                ));
-            }
-            let t = *level as f64;
-            map(samples, width, height, channels, move |p| {
-                let y = luma(p[0] * 255.0, p[1] * 255.0, p[2] * 255.0);
-                let v = if y > t { 1.0 } else { 0.0 };
-                [v, v, v]
-            });
-            Ok(())
-        }
-        Adjustment::GradientMap(p) => gradient_map_native(p, samples, width, height, channels),
-        Adjustment::HueSaturation(p) => hue_saturation_native(p, samples, width, height, channels),
-        Adjustment::Vibrance(p) => vibrance_native(p, samples, width, height, channels),
+        Adjustment::BrightnessContrast(p) => tonal::brightness_contrast(p, pixels),
+        Adjustment::Exposure(p) => tonal::exposure(p, pixels),
+        Adjustment::Posterize(levels) => tonal::posterize(*levels, pixels),
+        Adjustment::Threshold(level) => tonal::threshold(*level, pixels),
+        Adjustment::GradientMap(p) => tonal::gradient_map(p, pixels),
+        Adjustment::HueSaturation(p) => color::hue_saturation(p, pixels),
+        Adjustment::Vibrance(p) => color::vibrance(p, pixels),
         Adjustment::ShadowsHighlights(p) => {
             if p.local.is_none() {
-                return shadows_highlights_native(p, samples, width, height, channels);
+                return tonal::shadows_highlights(p, pixels);
             }
             match samples {
                 Samples::U8(data) => {
@@ -161,15 +116,11 @@ pub fn apply_native_in_mode(
                 )),
             }
         }
-        Adjustment::ColorBalance(p) => {
-            color_balance_native(p, samples, width, height, channels, mode)
-        }
-        Adjustment::BlackWhite(p) => black_white_native(p, samples, width, height, channels),
-        Adjustment::PhotoFilter(p) => photo_filter_native(p, samples, width, height, channels),
-        Adjustment::ChannelMixer(p) => channel_mixer_native(p, samples, width, height, channels),
-        Adjustment::SelectiveColor(p) => {
-            selective_color_native(p, samples, width, height, channels)
-        }
+        Adjustment::ColorBalance(p) => color::color_balance(p, pixels, mode),
+        Adjustment::BlackWhite(p) => color::black_white(p, pixels),
+        Adjustment::PhotoFilter(p) => color::photo_filter(p, pixels),
+        Adjustment::ChannelMixer(p) => color::channel_mixer(p, pixels),
+        Adjustment::SelectiveColor(p) => color::selective_color(p, pixels),
         Adjustment::Auto(kind) => auto_native(*kind, samples, width, height, channels),
         Adjustment::ConfiguredAuto(options) => {
             let n = width * height;
@@ -196,7 +147,7 @@ pub fn apply_native_in_mode(
             }
             Ok(())
         }
-        Adjustment::ColorLookup(p) => color_lookup_native(p, samples, width, height, channels),
+        Adjustment::ColorLookup(p) => crate::lut::color_lookup(p, pixels),
         Adjustment::Light(p) => crate::light::light_native(p, samples, width, height, channels),
         other => Err(AdjustError::Unsupported(format!(
             "native-depth apply does not support {other:?}"
@@ -242,598 +193,8 @@ fn map(
     samples.map_color_planes(width, height, channels, f);
 }
 
-fn desaturate_pixel(p: Rgb) -> Rgb {
-    let x = [p[0] * 255.0, p[1] * 255.0, p[2] * 255.0];
-    let lo = x[0].min(x[1]).min(x[2]);
-    let hi = x[0].max(x[1]).max(x[2]);
-    let v = (lo + hi) / 2.0 / 255.0;
-    [v, v, v]
-}
-
-fn exposure_map(
-    p: &ExposureParams,
-    linear_source: bool,
-) -> Result<impl Fn(f64) -> f64, AdjustError> {
-    if !p.exposure.is_finite() || !p.offset.is_finite() {
-        return Err(AdjustError::InvalidParams(
-            "exposure/offset must be finite".into(),
-        ));
-    }
-    if !p.gamma.is_finite() || p.gamma <= 0.0 {
-        return Err(AdjustError::InvalidParams(
-            "exposure gamma must be > 0".into(),
-        ));
-    }
-    let gain = 2f64.powf(p.exposure);
-    let (offset, gamma) = (p.offset, p.gamma);
-    Ok(move |u: f64| {
-        if linear_source {
-            (u * gain + offset).max(0.0).powf(gamma)
-        } else {
-            let lin = (srgb_to_linear(u) * gain + offset).max(0.0);
-            linear_to_srgb(lin.powf(gamma))
-        }
-    })
-}
-
-fn posterize_map(levels: u8) -> Result<impl Fn(f64) -> f64, AdjustError> {
-    if levels < 2 {
-        return Err(AdjustError::InvalidParams(
-            "posterize levels must be 2..=255".into(),
-        ));
-    }
-    let denom = (levels - 1) as f64;
-    Ok(move |u: f64| ((u * denom).round() / denom).clamp(0.0, 1.0))
-}
-
-fn shadows_highlights_native(
-    p: &ShadowsHighlightsParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    let sa = p.shadows_amount;
-    let ha = p.highlights_amount;
-    if !sa.is_finite()
-        || !ha.is_finite()
-        || !(0.0..=100.0).contains(&sa)
-        || !(0.0..=100.0).contains(&ha)
-    {
-        return Err(AdjustError::InvalidParams(
-            "shadows/highlights amounts must be within 0..=100".into(),
-        ));
-    }
-    if sa == 0.0 && ha == 0.0 {
-        return Ok(());
-    }
-    // The same delta curve as the 8-bit kernel, scaled to the unit domain so the
-    // u8 store round-trips byte-for-byte through `to_unit`/`from_unit`.
-    let mut lut = [0.0f64; 256];
-    for (i, slot) in lut.iter_mut().enumerate() {
-        let l = i as f64 / 255.0;
-        let st = (1.0 - 2.0 * l).clamp(0.0, 1.0);
-        let sw = st * st * (3.0 - 2.0 * st);
-        let shadow_delta = sw * (sa / 100.0) * 0.35;
-        let ht = ((l - 0.5) * 2.0).clamp(0.0, 1.0);
-        let hw = ht * ht * (3.0 - 2.0 * ht);
-        let highlight_delta = hw * (ha / 100.0) * 0.30;
-        *slot = shadow_delta - highlight_delta;
-    }
-    map(samples, width, height, channels, move |[r, g, b]| {
-        let y = luma(r * 255.0, g * 255.0, b * 255.0);
-        let delta = lut[y.round().clamp(0.0, 255.0) as usize];
-        [
-            (r + delta).clamp(0.0, 1.0),
-            (g + delta).clamp(0.0, 1.0),
-            (b + delta).clamp(0.0, 1.0),
-        ]
-    });
-    Ok(())
-}
-
-fn brightness_contrast_native(
-    p: &BrightnessContrastParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    let Some(curve) = crate::bc_curve::BcCurve::new(p)? else {
-        return Ok(());
-    };
-    // 8-bit samples take the 8-bit table, which carries legacy's rounding.
-    if let Samples::U8(data) = samples {
-        let lut = curve.lut8();
-        let n = width * height;
-        for plane in data.as_mut_slice().chunks_mut(n).take(3) {
-            crate::common::map_lut_plane(plane, &lut);
-        }
-        return Ok(());
-    }
-    // A lowered normal curve inverts by bisection; sample it once.
-    let table = curve.table(4096);
-    map(samples, width, height, channels, move |p| {
-        p.map(|u| crate::bc_curve::sample_table(&table, u))
-    });
-    Ok(())
-}
-
-fn gradient_map_native(
-    p: &GradientMapParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    // ponytail: luma is quantized to the 8-bit gradient LUT exactly as the
-    // 8-bit kernel does, so the mapped colours are a fixed set of u8 colours; a
-    // native luma sample would need the gradient interpolation to move off
-    // 8-bit too.
-    let lut = gradient_lut(p)?;
-    map(samples, width, height, channels, move |p| {
-        let y = luma(p[0] * 255.0, p[1] * 255.0, p[2] * 255.0);
-        let (c, a) = lut[y.round().clamp(0.0, 255.0) as usize];
-        [0, 1, 2].map(|i| p[i] + (c[i] as f64 / 255.0 - p[i]) * a)
-    });
-    Ok(())
-}
-
-fn hue_saturation_native(
-    p: &HueSaturationParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    validate_hue_saturation(p)?;
-    if hue_saturation_is_identity(p) {
-        return Ok(());
-    }
-    map(samples, width, height, channels, |[r, g, b]| {
-        hue_saturation_rgb(p, r, g, b)
-    });
-    Ok(())
-}
-
-fn vibrance_native(
-    p: &VibranceParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    if !(-100..=100).contains(&p.vibrance) {
-        return Err(AdjustError::InvalidParams(
-            "vibrance must be -100..=100".into(),
-        ));
-    }
-    if !(-100..=100).contains(&p.saturation) {
-        return Err(AdjustError::InvalidParams(
-            "saturation must be -100..=100".into(),
-        ));
-    }
-    if p.vibrance == 0 && p.saturation == 0 {
-        return Ok(());
-    }
-    let kv = p.vibrance as f64 / 100.0;
-    let ks = p.saturation as f64 / 100.0;
-    map(samples, width, height, channels, move |[r, g, b]| {
-        let (h, s, l) = rgb_to_hsl(r, g, b);
-        let keep = 1.0 - 0.5 * skin_bump(h);
-        let s = if s == 0.0 {
-            0.0
-        } else {
-            (s + kv * (1.0 - s) * keep).clamp(0.0, 1.0)
-        };
-        let s = (s * (1.0 + ks)).clamp(0.0, 1.0);
-        let (nr, ng, nb) = hsl_to_rgb(h, s, l);
-        [nr, ng, nb]
-    });
-    Ok(())
-}
-
-fn color_balance_native(
-    p: &ColorBalanceParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-    mode: ColorBalanceMode,
-) -> Result<(), AdjustError> {
-    for band in [&p.shadows, &p.midtones, &p.highlights] {
-        if band.iter().any(|v| !v.is_finite() || v.abs() > 100.0) {
-            return Err(AdjustError::InvalidParams(
-                "color balance values must be -100..=100".into(),
-            ));
-        }
-    }
-    if p.shadows == [0.0; 3] && p.midtones == [0.0; 3] && p.highlights == [0.0; 3] {
-        return Ok(());
-    }
-    map(samples, width, height, channels, move |[r, g, b]| {
-        let out = match mode {
-            ColorBalanceMode::Rgb | ColorBalanceMode::Grayscale => rgb_pixel_native(p, r, g, b),
-            ColorBalanceMode::Lab => lab_pixel_native(p, r, g, b),
-            ColorBalanceMode::Cmyk => cmyk_pixel_native(p, r, g, b),
-        };
-        out.map(|v| v.clamp(0.0, 1.0))
-    });
-    Ok(())
-}
-
-fn rgb_pixel_native(p: &ColorBalanceParams, r: f64, g: f64, b: f64) -> [f64; 3] {
-    let (ir, ig, ib) = (r * 255.0, g * 255.0, b * 255.0);
-    let w = band_weights(luma(ir, ig, ib) / 255.0);
-    let mut out = [ir, ig, ib];
-    for (c, o) in out.iter_mut().enumerate() {
-        *o = (*o + band_delta(p, w, c)).clamp(0.0, 255.0);
-    }
-    if p.preserve_luminosity {
-        let y1 = luma(out[0], out[1], out[2]);
-        if y1 > 0.0 {
-            let scale = luma(ir, ig, ib) / y1;
-            for o in &mut out {
-                *o = (*o * scale).clamp(0.0, 255.0);
-            }
-        }
-    }
-    out.map(|v| v / 255.0)
-}
-
-fn lab_pixel_native(p: &ColorBalanceParams, r: f64, g: f64, b: f64) -> [f64; 3] {
-    let lab = model::srgb_unit_to_lab([r, g, b]);
-    let w = band_weights(lab[0] / 100.0);
-    let a = lab[1] + band_delta(p, w, 0) - band_delta(p, w, 1);
-    let bb = lab[2] - band_delta(p, w, 2);
-    model::lab_to_srgb_unit([lab[0], a, bb])
-}
-
-fn cmyk_pixel_native(p: &ColorBalanceParams, r: f64, g: f64, b: f64) -> [f64; 3] {
-    let input_luma = luma(r * 255.0, g * 255.0, b * 255.0) / 255.0;
-    let w = band_weights(input_luma);
-    let mut inks = rgb_unit_to_cmyk([r, g, b]);
-    for (c, ink) in inks.iter_mut().take(3).enumerate() {
-        *ink = (*ink - band_delta(p, w, c) / 255.0).clamp(0.0, 1.0);
-    }
-    let mut out = cmyk_unit_to_rgb(inks);
-    if p.preserve_luminosity {
-        let y1 = luma(out[0] * 255.0, out[1] * 255.0, out[2] * 255.0);
-        if y1 > 0.0 {
-            let scale = input_luma * 255.0 / y1;
-            for o in &mut out {
-                *o = (*o * scale).clamp(0.0, 1.0);
-            }
-        }
-    }
-    out
-}
-
-fn black_white_native(
-    p: &BlackWhiteParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    let weights = [p.red, p.yellow, p.green, p.cyan, p.blue, p.magenta];
-    if weights
-        .iter()
-        .any(|v| !v.is_finite() || !(-200.0..=300.0).contains(v))
-    {
-        return Err(AdjustError::InvalidParams(
-            "black & white weights must be -200..=300 percent".into(),
-        ));
-    }
-    if p.tint && p.tint_color == [0, 0, 0] {
-        return Err(AdjustError::InvalidParams(
-            "tint colour must not be black".into(),
-        ));
-    }
-    let eight_bit = matches!(samples.depth(), BitDepth::Eight);
-    let (rw, yw, gw, cw, bw, mw) = (
-        p.red / 100.0,
-        p.yellow / 100.0,
-        p.green / 100.0,
-        p.cyan / 100.0,
-        p.blue / 100.0,
-        p.magenta / 100.0,
-    );
-    let tint_hsl = if p.tint {
-        let (h, s, _) = rgb_to_hsl(
-            p.tint_color[0] as f64 / 255.0,
-            p.tint_color[1] as f64 / 255.0,
-            p.tint_color[2] as f64 / 255.0,
-        );
-        Some((h, s))
-    } else {
-        None
-    };
-    map(samples, width, height, channels, move |[r, g, b]| {
-        // The u8 store must match the 8-bit kernel's 0..255 arithmetic exactly;
-        // wider stores keep the unit-domain value.
-        let (mut cr, mut cg, mut cb) = if eight_bit {
-            (r * 255.0, g * 255.0, b * 255.0)
-        } else {
-            (r, g, b)
-        };
-        let neutral = cr.min(cg).min(cb);
-        cr -= neutral;
-        cg -= neutral;
-        cb -= neutral;
-        let mut gray = neutral;
-        if cr == 0.0 {
-            let cyan = cg.min(cb);
-            cg -= cyan;
-            cb -= cyan;
-            gray += cyan * cw + cg * gw + cb * bw;
-        } else if cg == 0.0 {
-            let magenta = cr.min(cb);
-            cr -= magenta;
-            cb -= magenta;
-            gray += magenta * mw + cr * rw + cb * bw;
-        } else {
-            let yellow = cr.min(cg);
-            cr -= yellow;
-            cg -= yellow;
-            gray += yellow * yw + cr * rw + cg * gw;
-        }
-        let out = if eight_bit {
-            gray.round().clamp(0.0, 255.0) / 255.0
-        } else {
-            gray.clamp(0.0, 1.0)
-        };
-        match tint_hsl {
-            Some((h, s)) => {
-                let (tr, tg, tb) = hsl_to_rgb(h, s, out);
-                [tr, tg, tb]
-            }
-            None => [out, out, out],
-        }
-    });
-    Ok(())
-}
-
-fn photo_filter_native(
-    p: &PhotoFilterParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    if !p.density.is_finite() || !(0.0..=100.0).contains(&p.density) {
-        return Err(AdjustError::InvalidParams(
-            "photo filter density must be 0..=100".into(),
-        ));
-    }
-    if p.density == 0.0 {
-        return Ok(());
-    }
-    let d = p.density / 100.0;
-    let f = [p.color[0] as f64, p.color[1] as f64, p.color[2] as f64];
-    let preserve = p.preserve_luminosity;
-    map(samples, width, height, channels, move |[r, g, b]| {
-        let (ir, ig, ib) = (r * 255.0, g * 255.0, b * 255.0);
-        let mut out = [
-            ir * (1.0 - d) + f[0] * d,
-            ig * (1.0 - d) + f[1] * d,
-            ib * (1.0 - d) + f[2] * d,
-        ];
-        if preserve {
-            let y1 = luma(out[0], out[1], out[2]);
-            if y1 > 0.0 {
-                let scale = luma(ir, ig, ib) / y1;
-                for o in &mut out {
-                    *o = (*o * scale).clamp(0.0, 255.0);
-                }
-            }
-        }
-        [out[0] / 255.0, out[1] / 255.0, out[2] / 255.0]
-    });
-    Ok(())
-}
-
-fn channel_mixer_native(
-    p: &ChannelMixerParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    let mixes = [&p.red, &p.green, &p.blue];
-    if mixes
-        .iter()
-        .chain(std::iter::once(&&p.constant))
-        .any(|m| m.iter().any(|v| !v.is_finite() || v.abs() > 200.0))
-    {
-        return Err(AdjustError::InvalidParams(
-            "channel mixer weights must be -200..=200 percent".into(),
-        ));
-    }
-    let (monochrome, red, green, blue, constant) =
-        (p.monochrome, p.red, p.green, p.blue, p.constant);
-    let eight_bit = matches!(samples.depth(), BitDepth::Eight);
-    map(samples, width, height, channels, move |[r, g, b]| {
-        if eight_bit {
-            // Match the 8-bit kernel's 0..255 arithmetic and rounding exactly.
-            let (ir, ig, ib) = (r * 255.0, g * 255.0, b * 255.0);
-            if monochrome {
-                let c = constant[0] / 100.0 * 255.0;
-                let v = ((red[0] * ir + red[1] * ig + red[2] * ib) / 100.0 + c)
-                    .round()
-                    .clamp(0.0, 255.0);
-                [v / 255.0, v / 255.0, v / 255.0]
-            } else {
-                let mix = |w: &[f64; 3], k: f64| {
-                    ((w[0] * ir + w[1] * ig + w[2] * ib) / 100.0 + k / 100.0 * 255.0)
-                        .round()
-                        .clamp(0.0, 255.0)
-                };
-                [
-                    mix(&red, constant[0]) / 255.0,
-                    mix(&green, constant[1]) / 255.0,
-                    mix(&blue, constant[2]) / 255.0,
-                ]
-            }
-        } else {
-            let (ir, ig, ib) = (r, g, b);
-            if monochrome {
-                let c = constant[0] / 100.0;
-                let v = ((red[0] * ir + red[1] * ig + red[2] * ib) / 100.0 + c).clamp(0.0, 1.0);
-                [v, v, v]
-            } else {
-                let mix = |w: &[f64; 3], k: f64| {
-                    ((w[0] * ir + w[1] * ig + w[2] * ib) / 100.0 + k / 100.0).clamp(0.0, 1.0)
-                };
-                [
-                    mix(&red, constant[0]),
-                    mix(&green, constant[1]),
-                    mix(&blue, constant[2]),
-                ]
-            }
-        }
-    });
-    Ok(())
-}
-
-fn selective_color_native(
-    p: &SelectiveColorParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    if p.ranges
-        .iter()
-        .flat_map(|r| [r.c, r.m, r.y, r.k])
-        .any(|v| !(-100..=100).contains(&v))
-    {
-        return Err(AdjustError::InvalidParams(
-            "selective color corrections must be -100..=100".into(),
-        ));
-    }
-    if p.ranges.iter().all(|r| *r == SelectiveRange::default()) {
-        return Ok(());
-    }
-    // ponytail: libpsd's Selective Color is an integer 0–255 -> CMYK -> RGB
-    // pipeline, so this kernel rounds unit to 8-bit and gains nothing at native
-    // depth; a float CMYK port would be the upgrade.
-    map(samples, width, height, channels, |[r, g, b]| {
-        let (nr, ng, nb) = selective_color_pixel(
-            p,
-            (r * 255.0).round() as i32,
-            (g * 255.0).round() as i32,
-            (b * 255.0).round() as i32,
-        );
-        [nr as f64 / 255.0, ng as f64 / 255.0, nb as f64 / 255.0]
-    });
-    Ok(())
-}
-
-fn selective_color_pixel(p: &SelectiveColorParams, r: i32, g: i32, b: i32) -> (u8, u8, u8) {
-    let (sc, sm, sy, sk) = rgb_to_intcmyk(r, g, b);
-    let src = [sc, sm, sy, sk];
-    let mut dst = [sc, sm, sy, sk];
-    let hue = rgb_to_int_hue(r, g, b);
-
-    for (index, range) in p.ranges.iter().take(6).enumerate() {
-        let i = index as i32 + 1;
-        let r0 = -105 + i * 60;
-        let (r1, r2, r3) = (r0 + 30, r0 + 60, r0 + 90);
-        if hue >= r0 && hue < r3 {
-            let opacity = if hue < r1 {
-                (hue - r0) * 255 / 30
-            } else if hue < r2 {
-                255
-            } else {
-                (r3 - hue) * 255 / 30
-            };
-            add_correction(&p.method, range, opacity, src, &mut dst, 25500);
-        }
-    }
-
-    for (index, range) in p.ranges.iter().enumerate().skip(6) {
-        let selected = match index {
-            6 => sk == 0,
-            7 => sk > 0 && sk < 255,
-            _ => sk == 255,
-        };
-        if selected {
-            add_correction(&p.method, range, 1, src, &mut dst, 100);
-        }
-    }
-
-    for ink in &mut dst {
-        *ink = (*ink).clamp(0, 255);
-    }
-    intcmyk_to_rgb(dst[0], dst[1], dst[2], dst[3])
-}
-
-fn add_correction(
-    method: &SelectiveColorMethod,
-    range: &SelectiveRange,
-    weight: i32,
-    src: [i32; 4],
-    dst: &mut [i32; 4],
-    divisor: i32,
-) {
-    for (i, (ink, correction)) in dst
-        .iter_mut()
-        .zip([range.c, range.m, range.y, range.k])
-        .enumerate()
-    {
-        let correction = correction as i32;
-        if correction == 0 {
-            continue;
-        }
-        let amount = match method {
-            SelectiveColorMethod::Relative => src[i],
-            SelectiveColorMethod::Absolute => 255,
-        };
-        *ink += amount * correction * weight / divisor;
-    }
-}
-
-fn rgb_to_intcmyk(r: i32, g: i32, b: i32) -> (i32, i32, i32, i32) {
-    let (dc, dm, dy) = (255 - r, 255 - g, 255 - b);
-    let k = dc.min(dm).min(dy);
-    if k < 255 {
-        let d = 255 - k;
-        (
-            (dc - k) * 255 / d,
-            (dm - k) * 255 / d,
-            (dy - k) * 255 / d,
-            k,
-        )
-    } else {
-        (0, 0, 0, k)
-    }
-}
-
-fn rgb_to_int_hue(r: i32, g: i32, b: i32) -> i32 {
-    let cmax = r.max(g).max(b);
-    let cmin = r.min(g).min(b);
-    if cmax == cmin {
-        return 0;
-    }
-    let d = cmax - cmin;
-    let h = if r == cmax {
-        (g - b) * 60 / d
-    } else if g == cmax {
-        120 + (b - r) * 60 / d
-    } else {
-        240 + (r - g) * 60 / d
-    };
-    (h + 360) % 360
-}
-
-fn intcmyk_to_rgb(c: i32, m: i32, y: i32, k: i32) -> (u8, u8, u8) {
-    let channel = |ink: i32| ((65535 - (ink * (255 - k) + (k << 8))) >> 8) as u8;
-    (channel(c), channel(m), channel(y))
-}
-
 // ---------------------------------------------------------------------------
-// Auto and Color Lookup at native depth
+// Auto at native depth
 // ---------------------------------------------------------------------------
 
 /// Number of `f32` histogram bins over the unit interval: the 16-bit level count,
@@ -1079,58 +440,4 @@ fn snap_neutral_native<T: Sample>(data: &mut [T], n: usize) {
             *x = T::from_unit(x.to_unit().powf(1.0 / gamma));
         }
     }
-}
-
-fn color_lookup_native(
-    params: &ColorLookupParams,
-    samples: &mut Samples,
-    width: usize,
-    height: usize,
-    channels: u8,
-) -> Result<(), AdjustError> {
-    let Some(lut) = &params.lookup else {
-        return Ok(());
-    };
-    if !(2..=64).contains(&lut.size) || lut.points.len() != lut.size * lut.size * lut.size {
-        return Err(AdjustError::InvalidParams("invalid 3-D LUT size".into()));
-    }
-    if lut.points.iter().flatten().any(|v| !v.is_finite()) {
-        return Err(AdjustError::InvalidParams(
-            "non-finite LUT component".into(),
-        ));
-    }
-    // An 8-bit store is the 3-D LUT sampler's own domain, so mirror its f32
-    // arithmetic (the final rounding differs from `from_unit`'s f64 path).
-    if let Samples::U8(data) = samples {
-        lookup_u8(data, lut, width * height);
-        return Ok(());
-    }
-    samples.map_color_planes(width, height, channels, |[r, g, b]| {
-        let s = sample(lut, [r as f32, g as f32, b as f32]);
-        [s[0] as f64, s[1] as f64, s[2] as f64]
-    });
-    Ok(())
-}
-
-fn lookup_u8(data: &mut [u8], lut: &Lut3d, n: usize) {
-    let (r, rest) = data.split_at_mut(n);
-    let (g, rest) = rest.split_at_mut(n);
-    let (b, _) = rest.split_at_mut(n);
-    for i in 0..n {
-        let s = sample(
-            lut,
-            [
-                r[i] as f32 / 255.0,
-                g[i] as f32 / 255.0,
-                b[i] as f32 / 255.0,
-            ],
-        );
-        r[i] = to_u8(s[0]);
-        g[i] = to_u8(s[1]);
-        b[i] = to_u8(s[2]);
-    }
-}
-
-fn to_u8(v: f32) -> u8 {
-    (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }

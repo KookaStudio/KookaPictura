@@ -108,13 +108,6 @@ pub(crate) fn map_plane(plane: &mut [u8], f: impl Fn(u8) -> u8 + Sync + Send) {
     });
 }
 
-pub(crate) fn map_float(buf: &mut PixelBuffer, n: usize, f: impl Fn(u8) -> u8 + Sync + Send) {
-    for c in 0..COLOR_CHANNELS {
-        let s = c * n;
-        map_plane(&mut buf.data[s..s + n], &f);
-    }
-}
-
 /// Apply `f` to every `(r, g, b)` triple of the three colour planes, in
 /// parallel chunks. Alpha is untouched.
 pub(crate) fn map_rgb(

@@ -38,15 +38,38 @@ fn curve(points: &[(u8, u8)]) -> Result<Curve, AdjustError> {
     Ok(Curve { xs, ys, ms })
 }
 
+pub(crate) fn curve_lut(points: &[(u8, u8)]) -> Result<[u8; 256], AdjustError> {
+    if points.len() == 256 {
+        if points
+            .iter()
+            .enumerate()
+            .all(|(x, p)| x == usize::from(p.0))
+        {
+            return Ok(std::array::from_fn(|x| points[x].1));
+        }
+        // Keep the byte API's error for a malformed freehand table.
+        return Err(AdjustError::InvalidParams(
+            "curves support at most 14 points".into(),
+        ));
+    }
+    let c = curve(points)?;
+    Ok(std::array::from_fn(|i| {
+        curve_code(&c, i as f64).round() as u8
+    }))
+}
+
 fn curve_unit(c: &Curve, u: f64) -> f64 {
-    let code = u.clamp(0.0, 1.0) * 255.0;
+    curve_code(c, u.clamp(0.0, 1.0) * 255.0) / 255.0
+}
+
+fn curve_code(c: &Curve, code: f64) -> f64 {
     if c.ms.is_empty() {
         let x = code as usize;
         let left = c.ys[x];
         let right = c.ys[(x + 1).min(255)];
-        return (left + (right - left) * (code - x as f64)) / 255.0;
+        return left + (right - left) * (code - x as f64);
     }
-    hermite_eval(&c.xs, &c.ys, &c.ms, code) / 255.0
+    hermite_eval(&c.xs, &c.ys, &c.ms, code)
 }
 
 pub(super) fn curves_native_rgb(

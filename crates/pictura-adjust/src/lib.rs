@@ -22,6 +22,7 @@ mod lut;
 mod match_color;
 mod native;
 mod pictura_raw;
+mod pixels;
 mod replace_color;
 mod shadow_highlight;
 mod tonal;
