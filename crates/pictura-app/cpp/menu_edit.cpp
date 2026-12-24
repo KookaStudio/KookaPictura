@@ -870,11 +870,13 @@ void MenuRegistrar::wireToolCommands()
         const QStringList paths =
             params.values.value(QStringLiteral("layerPaths")).toVariant().toStringList();
         if (paths.size() > 1) {
-            set_layer_target(*view, paths, path);
-            // A layer this document lacks was dropped from the target.
-            if (selected_layer_paths(*view).size() != paths.size()) {
+            if (std::any_of(paths.begin(), paths.end(), [view](const QString& layer) {
+                    return layer_kind_path(*view, layer).isEmpty();
+                })) {
                 return false;
             }
+            set_layer_target(*view, paths, path);
+            mask_edit_target_set(*view, QString());
         } else if (!path.isEmpty()) {
             view->set_active_layer(path);
         }

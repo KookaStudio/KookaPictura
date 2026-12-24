@@ -713,6 +713,10 @@ QString actionParamDisplayName(const QString& commandId, const QString& key,
             return translate("With Lower Case");
         }
     }
+    if (commandId == QLatin1String("tool.move") && key == QLatin1String("layerPaths")) {
+        return key + QStringLiteral(": ")
+            + value.toVariant().toStringList().join(QStringLiteral(", "));
+    }
     return key + QStringLiteral(": ") + actionValueText(value);
 }
 

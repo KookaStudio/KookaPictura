@@ -13,10 +13,12 @@
 #include "image_view.h"
 #include "panels/actions_panel.h"
 #include "panels/actions_tree_model.h"
+#include "panels/actions_tree_params.h"
 #include "selftest_paint_fixture.h"
 #include "tool_options.h"
 #include "tools.h"
 
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
@@ -75,6 +77,9 @@ private slots:
     void multiLayerDuplicateReplays();
     void singlePathMoveStepReplays();
     void multiLayerMoveNeedsEveryLayer();
+    void multiLayerMoveIgnoresTheMaskTarget();
+    void maskDragRecordsOnlyItsLayer();
+    void multiLayerMoveStepListsItsLayers();
     void marqueeRecordsAndReplays();
     void lassoRecordsAndReplays();
     void magicWandRecordsAndReplays();
@@ -93,6 +98,9 @@ private:
     QString setIdFor(const QString& name) const;
     pictura::PictureView* newSquaresDocument(int layers);
     QString recordSquaresDrag(const QString& actionName, Qt::KeyboardModifiers modifiers);
+    QString recordMoveStep(const QString& actionName, QJsonObject layers);
+    // The parameters of an action's step, empty unless it has exactly one.
+    QJsonObject onlyStepParams(const QString& actionId) const;
 
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -654,6 +662,17 @@ QString ActionsToolsTest::recordSquaresDrag(const QString& actionName,
     return view->undo() ? actionId : QString();
 }
 
+QJsonObject ActionsToolsTest::onlyStepParams(const QString& actionId) const
+{
+    QList<QJsonObject> steps;
+    for (const pictura::ActionNodeRow& row : window_->actionsPanel()->engineForTest()->snapshot()) {
+        if (row.kind == pictura::actionKindStep() && row.parentId == actionId) {
+            steps << row.params;
+        }
+    }
+    return steps.size() == 1 ? steps.first() : QJsonObject();
+}
+
 void ActionsToolsTest::multiLayerMoveReplays()
 {
     pictura::PictureView* view = newSquaresDocument(3);
@@ -692,19 +711,26 @@ void ActionsToolsTest::multiLayerDuplicateReplays()
     QCOMPARE(view->history_index(), history + 1);
 }
 
+// Record a (10, 5) Move step with these layer parameters, without a drag.
+QString ActionsToolsTest::recordMoveStep(const QString& actionName, QJsonObject layers)
+{
+    const QString actionId = startRecordingAction(QStringLiteral("Record Set"), actionName);
+    layers.insert(QStringLiteral("dx"), 10);
+    layers.insert(QStringLiteral("dy"), 5);
+    layers.insert(QStringLiteral("duplicate"), false);
+    window_->registry()->recordCommand(QStringLiteral("tool.move"),
+                                       pictura::CommandParams{layers});
+    stopRecording();
+    return actionId;
+}
+
 void ActionsToolsTest::singlePathMoveStepReplays()
 {
     pictura::PictureView* view = newSquaresDocument(3);
     QVERIFY(view);
     const QString actionId =
-        startRecordingAction(QStringLiteral("Record Set"), QStringLiteral("Single Path Move"));
-    window_->registry()->recordCommand(
-        QStringLiteral("tool.move"),
-        pictura::CommandParams{QJsonObject{{QStringLiteral("dx"), 10},
-                                           {QStringLiteral("dy"), 5},
-                                           {QStringLiteral("duplicate"), false},
-                                           {QStringLiteral("layerPath"), QStringLiteral("1")}}});
-    stopRecording();
+        recordMoveStep(QStringLiteral("Single Path Move"),
+                       {{QStringLiteral("layerPath"), QStringLiteral("1")}});
     QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
              QStringList{QStringLiteral("tool.move")});
     pictura::set_layer_target(*view, kLowerPair, kLowerPair.first());
@@ -715,11 +741,15 @@ void ActionsToolsTest::singlePathMoveStepReplays()
 
 void ActionsToolsTest::multiLayerMoveNeedsEveryLayer()
 {
-    QVERIFY(newSquaresDocument(3));
-    const QString actionId = recordSquaresDrag(QStringLiteral("Missing Layer"), Qt::NoModifier);
-    QVERIFY(!actionId.isEmpty());
-    pictura::PictureView* view = newSquaresDocument(1);
+    pictura::PictureView* view = newSquaresDocument(2);
     QVERIFY(view);
+    const QString actionId = recordMoveStep(
+        QStringLiteral("Missing Layer"),
+        {{QStringLiteral("layerPath"), QStringLiteral("1")},
+         {QStringLiteral("layerPaths"),
+          QJsonArray{QStringLiteral("1"), QStringLiteral("2")}}});
+    QVERIFY(!actionId.isEmpty());
+    view->set_active_layer(QStringLiteral("0"));
     const int history = view->history_index();
     pictura::ActionsPanel* panel = window_->actionsPanel();
     panel->playActionForTest(actionId);
@@ -727,8 +757,51 @@ void ActionsToolsTest::multiLayerMoveNeedsEveryLayer()
         panel->advancePlaybackForTest();
     }
     QVERIFY(!panel->lastErrorForTest().isEmpty());
-    QCOMPARE(inkOrigins(view), QStringList{QStringLiteral("4,4")});
+    QCOMPARE(inkOrigins(view), QStringList({QStringLiteral("4,4"), QStringLiteral("20,20")}));
     QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::selected_layer_paths(*view), QStringList{QStringLiteral("0")});
+}
+
+void ActionsToolsTest::multiLayerMoveIgnoresTheMaskTarget()
+{
+    const QString anchor = kLowerPair.first();
+    pictura::PictureView* view = newSquaresDocument(3);
+    QVERIFY(view);
+    const QString actionId = recordSquaresDrag(QStringLiteral("Mask Target"), Qt::NoModifier);
+    QVERIFY(!actionId.isEmpty());
+    view->set_active_layer(anchor);
+    QVERIFY(pictura::layer_mask_add_path(*view, anchor, QStringLiteral("reveal-all")));
+    QVERIFY(pictura::layer_mask_set_linked_path(*view, anchor, false));
+    QVERIFY(pictura::mask_edit_target_set(*view, anchor));
+    playAction(actionId);
+    QCOMPARE(inkOrigins(view), QStringList({QStringLiteral("14,9"), QStringLiteral("30,25"),
+                                            QStringLiteral("36,36")}));
+}
+
+void ActionsToolsTest::maskDragRecordsOnlyItsLayer()
+{
+    const QString anchor = kLowerPair.first();
+    pictura::PictureView* view = newSquaresDocument(3);
+    QVERIFY(view);
+    view->set_active_layer(anchor);
+    QVERIFY(pictura::layer_mask_add_path(*view, anchor, QStringLiteral("reveal-all")));
+    QVERIFY(pictura::layer_mask_set_linked_path(*view, anchor, false));
+    QVERIFY(pictura::mask_edit_target_set(*view, anchor));
+    const QString actionId = recordSquaresDrag(QStringLiteral("Mask Drag"), Qt::NoModifier);
+    const QJsonObject params = onlyStepParams(actionId);
+    QCOMPARE(params.value(QStringLiteral("layerPath")).toString(), anchor);
+    QVERIFY(!params.contains(QStringLiteral("layerPaths")));
+}
+
+void ActionsToolsTest::multiLayerMoveStepListsItsLayers()
+{
+    QVERIFY(newSquaresDocument(3));
+    const QString actionId = recordSquaresDrag(QStringLiteral("Listed Layers"), Qt::NoModifier);
+    const QJsonObject params = onlyStepParams(actionId);
+    const QString key = QStringLiteral("layerPaths");
+    QCOMPARE(pictura::actionParamDisplayName(QStringLiteral("tool.move"), key, params.value(key),
+                                             params),
+             QStringLiteral("layerPaths: 0, 1"));
 }
 
 void ActionsToolsTest::marqueeRecordsAndReplays()

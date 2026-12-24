@@ -168,7 +168,6 @@ public:
         QElapsedTimer pressClock;
         pressClock.start();
         sourcePath_ = layer_selection_anchor(*v);
-        sourcePaths_ = selected_layer_paths(*v);
         const bool prepared = v->begin_move_preview();
         pendingDuplicate_ = alt;
         duplicated_ = false;
@@ -195,6 +194,11 @@ public:
         ImageView* canvas = ctx.canvas();
         snapQuery_ = SnapQuery{};
         snapQuery_.excludeLayers = pictura::move_group_paths(*v);
+        // A drag of the anchor's unlinked mask, or of the anchor alone, stays a
+        // one-layer step whatever else is selected.
+        sourcePaths_ = snapQuery_.excludeLayers == QStringList{sourcePath_}
+            ? QStringList()
+            : selected_layer_paths(*v);
         referenceRects_ = canvas && canvas->smartGuidesEnabled()
             ? smartGuideReferences(*v, snapQuery_.excludeLayers)
             : QList<QRectF>();
@@ -287,8 +291,10 @@ public:
                     params.insert(QStringLiteral("dy"), dy);
                     params.insert(QStringLiteral("duplicate"), duplicated_);
                     params.insert(QStringLiteral("layerPath"), sourcePath_);
-                    params.insert(QStringLiteral("layerPaths"),
-                                  QJsonArray::fromStringList(sourcePaths_));
+                    if (sourcePaths_.size() > 1) {
+                        params.insert(QStringLiteral("layerPaths"),
+                                      QJsonArray::fromStringList(sourcePaths_));
+                    }
                     ctx.recordActionCommand(QStringLiteral("tool.move"), params);
                 }
                 if (edit_refused_for_memory()) {
