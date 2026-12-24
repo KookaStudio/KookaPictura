@@ -195,7 +195,7 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     };
     for (const VpToolInfo& info : kTools) {
         if (info.tool == Marquee || info.tool == Stamp || info.tool == Transform
-            || info.tool == Eyedropper || info.tool == Hand) {
+            || info.tool == Eyedropper) {
             separator();
         }
         if (info.tool == Hand) {

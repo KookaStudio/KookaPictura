@@ -2,7 +2,7 @@
 
 | Scenario | Steps | Expected result | Coverage |
 | --- | --- | --- | --- |
-| vp_controls | Open without planes and inspect the rail, options and help strip. | Nine active tools, disabled Measure, six separators and the plane defaults. | `tst_vanishing_point::opensWithControls` |
+| vp_controls | Open without planes and inspect the rail, options and help strip. | Nine active tools, disabled Measure, five separators and the plane defaults. | `tst_vanishing_point::opensWithControls` |
 | `vp_create` | Click three corners, Backspace, two more, separately Esc after two | One valid plane, Edit Plane selected | `tst_vanishing_point::fourClicksCreateAPlane` |
 | `vp_drag` | Drag a corner, then the inside | Corner follows, move shifts all corners | `tst_vanishing_point::dragReshapesAndMoves` |
 | `vp_tear_off_ui` | Ctrl-drag an edge node, set Angle 45, select the parent | Second plane at 90 then 45, Angle disabled on the parent | `tst_vanishing_point::ctrlDragTearsOffAndAngleTurns` |

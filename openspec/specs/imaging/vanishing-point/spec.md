@@ -294,7 +294,7 @@ The dialog SHALL have:
   zoom%)".
 
 The rail SHALL separate plane tools, Marquee, painting tools, Transform,
-Eyedropper, Measure and navigation with inset rules. The workspace SHALL use
+the shared Eyedropper and Measure group, and navigation with five inset rules. The workspace SHALL use
 the panel surface around the controls and the recessed surface around the image.
 The lower left SHALL have minus and plus buttons, an editable percentage
 and a menu with grouped zoom levels and named views. Preview capture SHALL
