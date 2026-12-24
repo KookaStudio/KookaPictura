@@ -631,6 +631,7 @@ pub(super) fn layout(
     }
 }
 
+// ponytail: Gradient Map and fill layers have read-only Properties pages until their editors exist.
 pub(super) fn note(title: &'static str) -> Option<Layout> {
     Some((
         title,

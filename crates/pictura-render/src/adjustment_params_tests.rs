@@ -585,6 +585,9 @@ fn editable_pages() -> Vec<PageFixture> {
 
 #[test]
 fn schema_covers_every_editable_adjustment() {
+    // Each page header fixes the group menu and dedicated editor. Control rows
+    // give key, label, group, kind (bounds, decimals, unit), initial and reset.
+    let mut expected = include_str!("adjustment_pages.txt").lines();
     for (block, cmyk, count, first, last) in editable_pages() {
         let page = adjustment_editor_in_mode(&block, cmyk).unwrap();
         assert_eq!(page.params.len(), count, "{}", page.title);
@@ -593,8 +596,30 @@ fn schema_covers_every_editable_adjustment() {
             assert_eq!(page.params[0].key, first);
             assert_eq!(page.params[count - 1].key, last);
         }
+        let groups = page.groups.join(",");
+        let header = format!("{} | {groups} | curves={}", page.title, page.curves);
+        assert_eq!(expected.next(), Some(header.as_str()));
         let mut keys = std::collections::HashSet::new();
         for p in &page.params {
+            let kind = match p.kind {
+                ParamKind::Slider {
+                    min,
+                    max,
+                    decimals,
+                    unit,
+                } => {
+                    format!("{min}..{max} decimals={decimals} [{unit}]")
+                }
+                ParamKind::Check => "check".into(),
+                ParamKind::Choice(items) => format!("choice {}", items.join(",")),
+                ParamKind::Color => "color".into(),
+            };
+            let group = p.group.map_or("-", |i| page.groups[i]);
+            let row = format!(
+                "{} | {} | {group} | {kind} | {} | {}",
+                p.key, p.label, p.value, p.default
+            );
+            assert_eq!(expected.next(), Some(row.as_str()), "{}", page.title);
             assert!(keys.insert(&p.key));
             assert!(!p.label.is_empty());
             assert!(p.group.is_none_or(|i| i < page.groups.len()));
@@ -604,6 +629,7 @@ fn schema_covers_every_editable_adjustment() {
             }
         }
     }
+    assert_eq!(expected.next(), None);
 }
 
 // Independent PSD locations in display order. Reading the edited page alone
