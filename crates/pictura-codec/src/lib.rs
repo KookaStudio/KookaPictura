@@ -208,8 +208,9 @@ pub use pictura_filter::{
 };
 pub use pictura_raw::{
     attach_pictura_raw_filter, decode_pictura_raw_settings, encode_pictura_raw_fltr, merge_raw_xmp,
-    pictura_raw_from_text, pictura_raw_from_xmp, pictura_raw_to_text, pictura_raw_to_xmp,
-    raw_settings_key, raw_xmp_has_settings, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
+    pictura_raw_from_text, pictura_raw_from_text_checked, pictura_raw_from_xmp,
+    pictura_raw_to_text, pictura_raw_to_xmp, raw_settings_key, raw_xmp_has_settings,
+    validate_raw_settings, validate_raw_settings_xmp, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
 };
 pub use puppet_warp_filter::{
     decode_puppet_warp_filter, encode_puppet_warp_filter, PuppetWarpFilter, PuppetWarpPin,
@@ -253,9 +254,9 @@ pub use read::{
 };
 pub use save::{
     save_document, save_document_with_jpeg, save_document_with_jpeg_guarded,
-    streams as save_streams, BeforeWrite, JpegEncode, SaveFormat, SaveFormatFacts, SaveKind,
-    SaveOptions, SaveRoute, FLAG_KEEPS_LAYERS, FLAG_NATIVE, FLAG_OFFERS_PROFILE, FLAG_PDF,
-    FLAG_RASTER,
+    streams as save_streams, write_tiff_to, BeforeWrite, JpegEncode, SaveFormat, SaveFormatFacts,
+    SaveKind, SaveOptions, SaveRoute, FLAG_KEEPS_LAYERS, FLAG_NATIVE, FLAG_OFFERS_PROFILE,
+    FLAG_PDF, FLAG_RASTER,
 };
 pub use smart_filter::{
     add_filter_mask, append_smart_filter, attach_smart_filter, clear_smart_filters,
@@ -280,6 +281,7 @@ pub use vector_mask::{
     decode_vector_mask, decode_vector_mask_paths, encode_empty_vector_mask, encode_vector_mask,
     encode_vector_mask_view, encode_vector_mask_with_rule, vector_mask_initial_fill,
 };
+pub use web::write_jpeg_rgb;
 pub use web::{
     embed_web_metadata, encode_act, encode_gif, encode_wbmp, indexed_document_exact_fits,
     pack_indexed, palette_delete, palette_edit, palette_map_transparency, palette_sort, parse_act,

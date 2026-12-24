@@ -2,6 +2,7 @@
 #include "preferences.h"
 
 #include "api/document_api.h"
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
@@ -563,7 +564,7 @@ void PanelHost::wireActionsPanel(const SessionState& state)
         }
         facts.present = true;
         facts.square = view->document_width() == view->document_height();
-        facts.mode = document_api::documentMode(*view);
+        facts.mode = image_mode(*view);
         facts.hasSelection = view->has_selection();
         return facts;
     });

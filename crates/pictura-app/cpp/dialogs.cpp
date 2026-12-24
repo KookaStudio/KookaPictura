@@ -908,15 +908,34 @@ QString getSaveFileName(QWidget* parent, const QString& caption, const QString& 
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
     dialog.setOption(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
-    dialog.setDefaultSuffix(defaultSuffix);
     configureFileDialog(dialog, filters, selectedFilter);
+    const bool resolvePortalSuffix = !defaultSuffix.isEmpty() && usesPortalFileDialog();
+    if (!resolvePortalSuffix) {
+        dialog.setDefaultSuffix(defaultSuffix);
+    }
     if (runFileDialog(dialog, parent) != QDialog::Accepted) {
         return QString();
     }
     if (selectedFilter) {
         *selectedFilter = dialog.selectedNameFilter();
     }
-    return dialog.selectedFiles().value(0);
+    QString path = dialog.selectedFiles().value(0);
+    // A portal may check the raw name before Qt appends a native-dialog suffix.
+    if (resolvePortalSuffix && !path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
+        path += QLatin1Char('.') + defaultSuffix;
+        const QFileInfo target(path);
+        if (confirmOverwrite && target.exists()) {
+            QMessageBox prompt(QMessageBox::Question, caption,
+                QObject::tr("%1 already exists. Do you want to replace it?").arg(target.fileName()),
+                QMessageBox::Yes | QMessageBox::No, parent);
+            prompt.setTextFormat(Qt::PlainText);
+            prompt.setDefaultButton(QMessageBox::No);
+            if (prompt.exec() != QMessageBox::Yes) {
+                return {};
+            }
+        }
+    }
+    return path;
 }
 
 namespace {

@@ -11,6 +11,7 @@ mod imp;
 pub(super) mod import;
 pub(super) mod vector_geometry;
 
+use super::pdf_presentation_bridge::*;
 use super::qobject::PictureView;
 pub use imp::*;
 
@@ -19,6 +20,8 @@ pub mod ffi {
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qstringlist.h");
+        type QStringList = cxx_qt_lib::QStringList;
 
         include!("encode_image.h");
         /// Encode interleaved 8-bit samples (1 gray, 3 RGB, 4 CMYK) as a JPEG at `quality` 0–100; empty on failure.
@@ -36,7 +39,40 @@ pub mod ffi {
     }
 
     #[namespace = "pictura"]
+    struct PdfPresentationConfig {
+        slideshow: bool,
+        advance_seconds: i32,
+        transition: i32,
+    }
+
+    #[namespace = "pictura"]
     extern "Rust" {
+        type PdfPresentationBridge;
+        fn pdf_presentation_start(
+            path: &QString,
+            paths: &QStringList,
+            protected_paths: &QStringList,
+            context: &PictureView,
+            config: &PdfPresentationConfig,
+        ) -> Box<PdfPresentationBridge>;
+        fn pdf_presentation_running(job: &PdfPresentationBridge) -> bool;
+        fn pdf_presentation_progress(job: &PdfPresentationBridge) -> u32;
+        fn pdf_presentation_current(job: &PdfPresentationBridge) -> i32;
+        fn pdf_presentation_source_request(job: &mut PdfPresentationBridge) -> i32;
+        fn pdf_presentation_pending_index(job: &PdfPresentationBridge) -> i32;
+        fn pdf_presentation_estimate_open(
+            job: &mut PdfPresentationBridge,
+            view: &PictureView,
+        ) -> bool;
+        fn pdf_presentation_answer_admission(
+            job: &mut PdfPresentationBridge,
+            admitted: bool,
+        ) -> bool;
+        fn pdf_presentation_load_open(job: &mut PdfPresentationBridge, view: &PictureView) -> bool;
+        fn pdf_presentation_refuse_source(job: &mut PdfPresentationBridge) -> bool;
+        fn pdf_presentation_cancel(job: &PdfPresentationBridge);
+        fn pdf_presentation_finish(job: &mut PdfPresentationBridge) -> bool;
+        fn pdf_presentation_error(job: &PdfPresentationBridge) -> QString;
         /// Write the document to `path` as a Photoshop PDF with the canonical `options` text; on success record the path, clear the modified state, and remember the options. Returns an empty string on success, else the reason.
         fn pdf_save(view: Pin<&mut PictureView>, path: &QString, options: &QString) -> QString;
 

@@ -12,6 +12,7 @@ mod jpx;
 mod linearize;
 mod object;
 mod options;
+mod pages_stream;
 mod photoshop;
 mod photoshop_channels;
 mod photoshop_modes;
@@ -35,6 +36,7 @@ pub use options::{
     Changes, ColorConversion, Compatibility, Compression, Destination, Downsample, Encryption,
     OutputIntent, PdfOptions, Printing, ProfileInclusion, Quality, Security, Standard, FIELDS,
 };
+pub use pages_stream::{PdfPageTransition, PdfPagesStream, PdfPresentationOptions};
 pub use pictura_color::Intent as PdfIntent;
 pub use pictura_color::Profile as PdfProfile;
 pub use presets::{builtin_preset, BUILTIN_PRESETS};

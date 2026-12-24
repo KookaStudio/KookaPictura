@@ -54,6 +54,7 @@ fn anchor_of(step: &ActionStep) -> Anchor {
             StepKind::InsertPath { .. } => "path",
             StepKind::Play { .. } => "play",
             StepKind::Conditional { .. } => "conditional",
+            StepKind::ConditionalModeChange { .. } => "conditionalModeChange",
             StepKind::ToolStroke { .. } => "toolStroke",
             StepKind::Unknown { .. } => "unknown",
         },
@@ -244,6 +245,32 @@ impl Recorder {
         params: &CommandParams,
     ) -> Result<bool, ActionError> {
         let target = self.checked_target(library)?;
+        if command.as_str() == "file.automate.conditional.mode.change" {
+            let source_modes = params
+                .get("source_modes")
+                .cloned()
+                .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
+                .ok_or_else(|| {
+                    ActionError::Invalid("invalid conditional mode source set".into())
+                })?;
+            let target_mode = params
+                .get_str("target_mode")
+                .ok_or_else(|| ActionError::Invalid("missing conditional target mode".into()))?
+                .to_string();
+            let mut step = ActionStep::new(StepKind::ConditionalModeChange {
+                source_modes,
+                target_mode,
+            });
+            step.dialog_options = DialogOptions::NONE;
+            step.display_name = "Conditional Mode Change".into();
+            let anchor = anchor_of(&step);
+            insert(library, target, step)?;
+            if let Some(target) = &mut self.target {
+                target.insert_at += 1;
+                target.anchor = Some(anchor);
+            }
+            return Ok(true);
+        }
         let definition =
             command::definition(command.as_str()).ok_or_else(|| ActionError::Unclassified {
                 command: command.to_string(),

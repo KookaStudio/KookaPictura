@@ -12,6 +12,9 @@ pub struct ActionsEngineRust {
     pub(super) pause_seconds: f64,
     pub(super) platform: Platform,
     pub(super) last_error: String,
+    pub(super) image_processor_job: Option<super::image_processor_ops::ImageProcessorJob>,
+    pub(super) image_processor_open_sources:
+        Vec<crate::cxxqt_object::helpers::image_processor_open_sources::OpenProcessorSource>,
 }
 
 impl Default for ActionsEngineRust {
@@ -26,6 +29,8 @@ impl Default for ActionsEngineRust {
             pause_seconds: 0.0,
             platform: Platform::Linux,
             last_error: String::new(),
+            image_processor_job: None,
+            image_processor_open_sources: Vec::new(),
         }
     }
 }

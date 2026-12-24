@@ -2948,6 +2948,10 @@ GPU-Treiber: %5</translation>
         <translation>Wellen</translation>
     </message>
     <message>
+        <source>Web Photo Gallery</source>
+        <translation>Web-Fotogalerie</translation>
+    </message>
+    <message>
         <source>Wind</source>
         <translation>Wind</translation>
     </message>

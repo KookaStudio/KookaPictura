@@ -32,6 +32,7 @@ const MAX_BITMAP_ENCODED_BYTES: usize = 180 * 1024 * 1024;
 
 const EVENT_INSERT_PATH: &str = "pictura.insertPath";
 const EVENT_CONDITIONAL: &str = "pictura.conditional";
+const EVENT_CONDITIONAL_MODE: &str = "pictura.conditionalModeChange";
 const EVENT_TOOL_STROKE: &str = "pictura.toolStroke";
 const EVENT_MENU_ITEM: &str = "pictura.menuItem";
 const EVENT_PLAY: &str = "Ply ";
@@ -252,6 +253,7 @@ fn decode_kind(
                         .unwrap_or_else(|| text.to_string()),
                 },
                 EVENT_CONDITIONAL => decode_conditional(params, descriptor),
+                EVENT_CONDITIONAL_MODE => decode_conditional_mode(params, descriptor),
                 EVENT_TOOL_STROKE => decode_tool_stroke(params, descriptor),
                 EVENT_MENU_ITEM => StepKind::MenuItem {
                     command: CommandId::new(
@@ -322,6 +324,26 @@ fn decode_kind(
             }
         }
     }
+}
+
+fn decode_conditional_mode(
+    params: &CommandParams,
+    descriptor: Option<&ActionDescriptor>,
+) -> StepKind {
+    let source_modes = params
+        .get("source_modes")
+        .cloned()
+        .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok());
+    let target_mode = params.get_str("target_mode");
+    if params.get("v").and_then(Value::as_u64) == Some(1) {
+        if let (Some(source_modes), Some(target_mode)) = (source_modes, target_mode) {
+            return StepKind::ConditionalModeChange {
+                source_modes,
+                target_mode: target_mode.to_owned(),
+            };
+        }
+    }
+    unknown(&EventKey::text(EVENT_CONDITIONAL_MODE), descriptor)
 }
 
 fn decode_conditional(params: &CommandParams, descriptor: Option<&ActionDescriptor>) -> StepKind {
@@ -462,6 +484,18 @@ fn encode_step_kind(step: &ActionStep) -> (RawEventId, Option<ActionDescriptor>)
                     "condition": condition,
                     "then": then_action,
                     "else": else_action,
+                }))],
+            )),
+        ),
+        StepKind::ConditionalModeChange {
+            source_modes,
+            target_mode,
+        } => (
+            RawEventId::Text(EVENT_CONDITIONAL_MODE.as_bytes().to_vec()),
+            Some(descriptor(
+                EVENT_CONDITIONAL_MODE,
+                vec![json_item(&json!({
+                    "v": 1, "source_modes": source_modes, "target_mode": target_mode,
                 }))],
             )),
         ),

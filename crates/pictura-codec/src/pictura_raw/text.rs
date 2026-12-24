@@ -84,6 +84,52 @@ fn value_bytes(value: &DescValue) -> Vec<u8> {
     }
 }
 
+/// Parse processor-supplied settings without silently discarding fields.
+pub fn pictura_raw_from_text_checked(text: &str) -> Result<PicturaRawSettings, String> {
+    use std::collections::HashSet;
+    if text.len() > 1024 * 1024 {
+        return Err("Raw settings text is too large.".into());
+    }
+    if text.is_empty() {
+        return Ok(PicturaRawSettings::default());
+    }
+    let mut keys = HashSet::new();
+    for pair in split_escaped(text, b';') {
+        let eq = find_unescaped(pair, b'=').ok_or("Malformed Raw settings pair.")?;
+        let key = unescape(&pair[..eq]);
+        if !keys.insert(key.clone()) {
+            return Err("Duplicate Raw settings key.".into());
+        }
+        let value = &pair[eq + 1..];
+        match key.as_slice() {
+            b"CMod" | b"CamP" | b"CP_D" | b"WBal" | b"Sett" => {}
+            b"CtoG" if matches!(value, "0" | "1") => {}
+            b"CtoG" => return Err("Malformed Raw boolean value.".into()),
+            b"Crv " | b"CrvR" | b"CrvG" | b"CrvB" => {
+                if value.is_empty() || value.split(',').any(|part| part.parse::<i32>().is_err()) {
+                    return Err("Malformed Raw curve value.".into());
+                }
+            }
+            _ if value.parse::<f64>().is_ok_and(f64::is_finite) => {}
+            _ => return Err("Malformed Raw numeric value.".into()),
+        }
+    }
+    let settings = pictura_raw_from_text(text);
+    let represented: HashSet<Vec<u8>> = encode_items(&settings)
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    if keys != represented {
+        return Err("Unrecognized or unrepresentable Raw settings key.".into());
+    }
+    super::xmp::validate_raw_settings(&settings)?;
+    Ok(settings)
+}
+
+#[cfg(test)]
+#[path = "checked_text_tests.rs"]
+mod checked_tests;
+
 /// Rebuild a value for `key`. Only the non-numeric encodings need naming: every
 /// other key is a number.
 fn parse_value(key: &[u8], raw: &str) -> DescValue {

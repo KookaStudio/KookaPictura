@@ -139,7 +139,15 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_save_format_options
     tst_jpeg2000_options
     tst_save_format_catalog
+    tst_automate_generators
+    tst_pdf_presentation
+    tst_web_photo_gallery
+    tst_photomerge
+    tst_picture_package
+    tst_image_processor
     tst_batch_dialog
+    tst_conditional_mode_change
+    tst_crop_straighten_photos
     tst_batch_run
     tst_save_format_dialogs
     tst_save_gif_copy

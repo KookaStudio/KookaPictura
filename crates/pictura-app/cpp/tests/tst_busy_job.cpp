@@ -48,6 +48,7 @@ private slots:
     void slowJobShowsTheProgressWindow();
     void escCancelsTheJob();
     void aNegativeProgressShowsABusyBar();
+    void ownerDestructionAbandonsJobUi();
 };
 
 // [lop_quick_job]
@@ -173,4 +174,19 @@ void BusyJobTest::aNegativeProgressShowsABusyBar()
 #include "qt_test_support.h"
 
 PICTURA_QT_TEST_MAIN(BusyJobTest)
+void BusyJobTest::ownerDestructionAbandonsJobUi()
+{
+    auto* owner = new QWidget;
+    bool finalized = false;
+    QTimer::singleShot(0, owner, &QObject::deleteLater);
+    const bool finished = pictura::runCancellableJob(
+        owner, QStringLiteral("Process"), QStringLiteral("Working…"),
+        [] { return true; }, [] { return true; }, [] { return -1; }, [] {},
+        [&] { finalized = true; return true; });
+    QVERIFY(!finished);
+    QVERIFY(!finalized);
+    QVERIFY(jobWindow() == nullptr);
+    QVERIFY(QApplication::overrideCursor() == nullptr);
+}
+
 #include "tst_busy_job.moc"

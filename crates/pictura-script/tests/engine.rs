@@ -1349,3 +1349,6 @@ fn rejected_duplicate_rename_leaves_bytes_unchanged() {
     assert_eq!(library, before);
     assert_eq!(library.save_bytes(), before_bytes);
 }
+
+#[path = "engine/conditional_mode.rs"]
+mod conditional_mode;

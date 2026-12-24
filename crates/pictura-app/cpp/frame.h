@@ -440,8 +440,8 @@ public:
     void wireColorManagementMenu();
     void applyColorSettings(PictureView* view);
     bool confirmProfileForOpen(PictureView* view, const QString& path);
-    // Help > Developer > Design System…: the in-app storybook over the real
-    // widgets (modeless; the single instance is reused).
+    void showImageProcessor();
+    // Help > Developer > Design System…: reuse the modeless widget storybook.
     void showDesignSystemDialog();
     // Help > System Info: collect a snapshot and show/refresh the report.
     void showSystemInfo();

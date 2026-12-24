@@ -2,7 +2,10 @@
 //! and the GIF and WBMP encoders (`pictura_codec::web`). Free functions (their
 //! own bridge). JPEG, PNG-8, and PNG-24 are written by the dialog through Qt.
 
+mod gallery;
 mod imp;
+
+use gallery::*;
 
 use super::qobject::PictureView;
 use imp::*;
@@ -80,7 +83,23 @@ pub mod ffi {
         history_xmp: Vec<u8>,
     }
 
+    #[namespace = "pictura"]
+    struct GalleryConfig {
+        title: String,
+        subtitle: String,
+        folder: String,
+        destination: String,
+        list_style: bool,
+        htm: bool,
+        dimensions: bool,
+        large: u32,
+        thumbnail: u32,
+        quality: u8,
+    }
+
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qstringlist.h");
+        type QStringList = cxx_qt_lib::QStringList;
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
 
@@ -91,6 +110,13 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        type GalleryJob;
+        fn gallery_start(config: &GalleryConfig, files: &QStringList) -> Box<GalleryJob>;
+        fn gallery_running(job: &GalleryJob) -> bool;
+        fn gallery_cancel(job: &GalleryJob);
+        fn gallery_progress(job: &GalleryJob) -> u32;
+        fn gallery_finish(job: &mut GalleryJob) -> QString;
+
         /// The flattened document as sRGB RGBA8888, `document_width` x `document_height`; empty without a document.
         fn web_flattened(view: &PictureView) -> Vec<u8>;
 

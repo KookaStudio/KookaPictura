@@ -356,7 +356,12 @@ static EXTRA: &[CommandDefinition] = &[
 static NON_RECORDABLE: &[&str] = &[
     "file.exit",
     "file.automate.batch",
-    "file.scripts.browse", "file.scripts.script.events.manager",
+    "file.automate.contact.sheet.ii",
+    "file.automate.pdf.presentation",
+    "file.automate.photomerge",
+    "file.automate.picture.package",
+    "file.automate.web.photo.gallery",
+    "file.scripts.browse", "file.scripts.image.processor", "file.scripts.script.events.manager",
     "file.saveCopy",
     "edit.undo", "edit.redo", "edit.stepForward", "edit.stepBackward",
     "edit.purge.undo", "edit.purge.histories", "edit.purge.clipboard", "edit.purge.all",

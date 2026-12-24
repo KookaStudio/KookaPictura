@@ -2948,6 +2948,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Aalto</translation>
     </message>
     <message>
+        <source>Web Photo Gallery</source>
+        <translation>Verkkokuvagalleria</translation>
+    </message>
+    <message>
         <source>Wind</source>
         <translation>Tuuli</translation>
     </message>

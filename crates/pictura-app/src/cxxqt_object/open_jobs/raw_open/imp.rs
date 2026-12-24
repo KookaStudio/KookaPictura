@@ -84,6 +84,10 @@ pub(in crate::cxxqt_object) struct PendingRaw {
     pub(in crate::cxxqt_object) info: RawPhotoInfo,
     /// A Save Image running while the dialog is open (#402).
     pub(super) dng_job: Option<super::save_dng::DngJob>,
+    pub(super) processor_reservations: Option<(
+        pictura_core::memory::Reservation<'static>,
+        pictura_core::memory::Reservation<'static>,
+    )>,
 }
 
 /// The size the develop produces: the default crop, turned by the
@@ -169,27 +173,37 @@ pub(super) fn decode_pending(
     stores: &RawStores,
     progress: &dyn Fn(u8, &str),
 ) -> Result<PendingRaw, String> {
-    let bytes = safe_io::read_capped(path, safe_io::import_file_limit())
-        .ok_or_else(|| "the file could not be read".to_string())?;
+    let bytes = safe_io::read_regular_capped(Path::new(path), safe_io::import_file_limit())
+        .map_err(|error| format!("the file could not be read: {error}"))?;
+    decode_pending_from_bytes(path, &bytes, budget, stores, progress)
+}
+
+pub(super) fn decode_pending_from_bytes(
+    path: &str,
+    bytes: &[u8],
+    budget: &ImageBudget,
+    stores: &RawStores,
+    progress: &dyn Fn(u8, &str),
+) -> Result<PendingRaw, String> {
     progress(25, "Decoding raw data");
-    let source = pictura_codec::decode_raw_source(&bytes, budget).map_err(reason)?;
+    let source = pictura_codec::decode_raw_source(bytes, budget).map_err(reason)?;
     progress(85, "Preparing preview");
     let preview = pictura_codec::downscale_camera(&source.camera, PREVIEW_EDGE);
     let preview_look = scaled_look(&source.look, &source.camera, &preview);
-    let key = pictura_codec::raw_settings_key(&bytes);
-    let is_dng = pictura_codec::sniff_raw(&bytes) == Some(pictura_codec::RawFormat::Dng);
+    let key = pictura_codec::raw_settings_key(bytes);
+    let is_dng = pictura_codec::sniff_raw(bytes) == Some(pictura_codec::RawFormat::Dng);
     let record = if is_dng && stores.ignore_dng_sidecar {
-        pictura_codec::raw_xmp(&bytes)
+        pictura_codec::raw_xmp(bytes)
             .filter(|packet| pictura_codec::raw_xmp_has_settings(packet))
             .or_else(|| store::read_database(Path::new(path), &key, stores))
     } else {
-        store::read_record(Path::new(path), &key, stores).or_else(|| pictura_codec::raw_xmp(&bytes))
+        store::read_record(Path::new(path), &key, stores).or_else(|| pictura_codec::raw_xmp(bytes))
     };
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);
     let info = RawPhotoInfo {
         skipped_opcodes: source.skipped_opcodes.clone(),
-        ..raw_photo_info(path, &bytes, width, height)
+        ..raw_photo_info(path, bytes, width, height)
     };
     Ok(PendingRaw {
         path: path.to_string(),
@@ -202,6 +216,7 @@ pub(super) fn decode_pending(
         record,
         info,
         dng_job: None,
+        processor_reservations: None,
     })
 }
 

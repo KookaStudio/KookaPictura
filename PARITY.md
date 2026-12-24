@@ -396,13 +396,13 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-01 | Actions panel and engine | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/actions_panel.cpp | none | — | #301 |
 | P-AUT-02 | Action recording and playback | Y | Y | Y | Complete | in-scope | crates/pictura-script/src | none | App-native events; not Adobe-interoperable | #301 |
 | P-AUT-03 | File > Automate > Batch | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/batch_runner.cpp; crates/pictura-app/cpp/panels/files_panel.cpp | none | Bridge source reads the Files panel selection or current folder; the Import source remains | #1406 |
-| P-AUT-04 | Image Processor | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-05 | Conditional Mode Change | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-06 | PDF Presentation | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-07 | Contact Sheet II | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-08 | Picture Package | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-09 | Photomerge | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
-| P-AUT-10 | Web Photo Gallery | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
+| P-AUT-04 | Image Processor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/image_processor_run.cpp | none | Bounded folder and plain Open Files sources, three output formats, transient first-Raw settings and scratch rotation actions; broader modes and action commands remain | #619 |
+| P-AUT-05 | Conditional Mode Change | Y | Y | Y | Partial | in-scope | crates/pictura-script/src/player.rs; crates/pictura-app/cpp/frame_commands.cpp | none | Pictura-native conditional actions; Duotone and Adobe event interchange remain | #619 |
+| P-AUT-06 | PDF Presentation | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/pdf_presentation_run.cpp | none | Multipage PDF and full-screen presentations with source duplication, sorting, reordering, page timing and standard transitions from PNG/JPEG and simple open documents. Looping, page backgrounds, metadata captions and broader sources remain | #619 |
+| P-AUT-07 | Contact Sheet II | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/contact_sheet_run.cpp | none | Bounded PNG/JPEG folder sources, grid, captions and layered or flattened pages; Bridge remains | #619 |
+| P-AUT-08 | Picture Package | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/picture_package.cpp | none | Pictura layouts and PNG/JPEG files; Adobe presets, active document and Bridge sources remain | #619 |
+| P-AUT-09 | Photomerge | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/photomerge_dialog.cpp | none | Approximate projections, overlap alignment and layered masks for PNG/JPEG; Adobe algorithm parity unverified | #619 |
+| P-AUT-10 | Web Photo Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/web_photo_gallery.cpp | none | Original Grid and List styles, local HTML and JPEG outputs; Adobe templates and full metadata preservation remain | #619 |
 | P-AUT-11 | Create Droplet | Y | Y | Y | Missing | in-scope | — | none | No droplet format or launcher | #617 |
 | P-AUT-12 | Scripting host and DOM | Y | Y | Y | Partial | in-scope | crates/pictura-script/src/script_host.rs; crates/pictura-app/cpp/script_host.cpp | manual:portable helper and DOM smoke | Isolated QuickJS for Browse and installed scripts, active-layer DOM edits, Hide Action Manager operation, and approved Open/New notifiers; broader API and JSX compatibility remain | #620 |
 | P-AUT-13 | Script console, sandbox, and security prompt | Y | Y | Y | Missing | in-scope | — | none | No script console | #621 |
@@ -416,6 +416,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-21 | Share for Review | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud service | non-goal:feasibility:76 |
 | P-AUT-22 | UXP plug-ins | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe ecosystem | non-goal:feasibility:76 |
 | P-AUT-23 | Merge To HDR Pro | Y | Y | Y | Partial | in-scope | crates/pictura-core/src/hdr_merge.rs; crates/pictura-app/cpp/merge_to_hdr_dialog.cpp | none | Approximate CPU merge with full-screen zoomable pyramid preview, source toggles, editable tone curves, and 32-bit float output; native-depth inputs, persisted white point, and Adobe settings interchange remain | #558 |
+| P-AUT-24 | Crop and Straighten Photos | Y | Y | Y | Partial | in-scope | crates/pictura-ops/src/scan.rs | none | Approximate split and straightening for flat scans with separated, contrasting photos | #619 |
 
 ### Shell, panels & preferences
 
@@ -504,7 +505,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 ## Largest remaining gaps
 
 - **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Unconfirmed and native precision limits remain recorded in the OpenSpec availability audit.
-- **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and additional scripting APIs remain; P-AUT-04 through P-AUT-13.
+- **Automation (AUTO-4, #619; AUTO-5, #620):** Broader source, action and interoperability coverage for the Automate commands remains, along with droplets and the scripting host; P-AUT-04 through P-AUT-13 and P-AUT-24.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.
 - **Extended-only (non-goal:feasibility:72):** 3D layers, the 3D panel, 3D file import, and the ten 3D tools are missing; P-LAY-40, P-PAN-26, and the P-TOOL 3D rows.
 
@@ -527,6 +528,8 @@ the current checkout, use the generated report above.
 | 2026-12-02 | e7acb5b1d | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
 | 2026-12-02 | 504822bec | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | 4ad7fd0f2 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | 966d30b24 | 225/353 (63.7%) | 226/370 (61.1%) | 28.0 | 230/379 (60.7%) |
+| 2026-12-02 | 774ae16de | 225/353 (63.7%) | 226/370 (61.1%) | 28.0 | 230/379 (60.7%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |

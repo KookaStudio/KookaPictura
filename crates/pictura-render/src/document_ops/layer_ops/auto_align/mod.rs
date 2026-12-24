@@ -13,6 +13,7 @@ mod estimate;
 mod features;
 mod image;
 mod lens;
+pub mod photomerge;
 mod projection;
 #[cfg(test)]
 mod tests;

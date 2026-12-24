@@ -110,6 +110,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("file.automate.pdf.presentation", NONE),
     ("file.automate.photomerge", NONE),
     ("file.automate.picture.package", NONE),
+    ("file.automate.web.photo.gallery", NONE),
     ("file.scripts.export.layers.to.files", DOC),
     ("file.scripts.image.processor", NONE),
     ("file.scripts.layer.comps.to.files", DOC),

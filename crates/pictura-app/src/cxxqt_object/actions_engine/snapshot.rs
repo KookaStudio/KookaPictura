@@ -132,6 +132,7 @@ fn step_kind(step: &pictura_script::ActionStep) -> &'static str {
         StepKind::InsertPath { .. } => "path",
         StepKind::Play { .. } => "play",
         StepKind::Conditional { .. } => "conditional",
+        StepKind::ConditionalModeChange { .. } => "conditionalModeChange",
         StepKind::ToolStroke { .. } => "toolStroke",
         StepKind::Unknown { .. } => "unknown",
     }
@@ -195,6 +196,15 @@ fn step_path(step: &pictura_script::ActionStep) -> String {
 fn step_params(step: &pictura_script::ActionStep) -> String {
     match step.kind() {
         StepKind::Command { params, .. } | StepKind::MenuItem { params, .. } => params.to_json(),
+        StepKind::ConditionalModeChange {
+            source_modes,
+            target_mode,
+        } => {
+            let mut params = pictura_script::CommandParams::new();
+            params.set("source_modes", source_modes.clone());
+            params.set("target_mode", target_mode.clone());
+            params.to_json()
+        }
         StepKind::ToolStroke { stroke } => {
             // The tree shows settings only; the full sample array stays in the
             // step and travels through play_next.

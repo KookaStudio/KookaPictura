@@ -180,6 +180,7 @@ void ActionsPanel::advancePlayback()
     }
     advancingPlayback_ = true;
     const auto done = qScopeGuard([this] { advancingPlayback_ = false; });
+    updateDocumentFacts();
     const ActionNodeRow step = engine_->playbackNext();
     if (step.stepKind == QLatin1String("finished")
         || (step.id.isEmpty() && step.commandId.isEmpty() && step.stepKind.isEmpty())) {

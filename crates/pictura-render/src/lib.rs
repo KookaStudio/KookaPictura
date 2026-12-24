@@ -34,6 +34,8 @@ mod canvas_damage;
 pub mod cold_profile;
 pub use canvas_damage::CanvasDamage;
 mod composite;
+mod contact_sheet;
+pub use contact_sheet::{SheetGrid, SheetRect};
 mod composite_blend;
 mod composite_channels;
 mod composite_clipping;

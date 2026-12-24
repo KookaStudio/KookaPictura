@@ -4,6 +4,7 @@
 
 mod imp;
 mod preview_detail;
+mod processor;
 mod save_dng;
 #[cfg(test)]
 mod save_dng_tests;
@@ -24,6 +25,11 @@ pub use preview_detail::{
     raw_preview_detail_crop, raw_preview_detail_new, raw_preview_detail_prepare,
     raw_preview_dimensions, RawPreviewDetail,
 };
+#[allow(unused_imports)]
+pub(in crate::cxxqt_object) use processor::{
+    decode_for_processor, load_bounded_processor_raw, BoundedRawSource,
+};
+pub use processor::{image_processor_raw_preview_start, image_processor_raw_validate};
 pub use save_dng::{
     raw_dng_default_path, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
     raw_save_dng_running, raw_save_dng_start,

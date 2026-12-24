@@ -164,3 +164,6 @@ mod tests {
         assert_eq!(big, vec![0x82, 0x2c]);
     }
 }
+
+mod jpeg;
+pub use jpeg::write_jpeg_rgb;

@@ -149,14 +149,18 @@ void MenuRegistrar::wireImageModeMenu()
             if (mode == QLatin1String("bitmap")) {
                 applied = applyBitmap(*view, params.values);
             } else if (mode == QLatin1String("indexed")) {
+                const bool defaults = params.values.value(QStringLiteral("conditional_mode_defaults")).toBool();
+                const QByteArray forced = QByteArray::fromHex(
+                    params.values.value(QStringLiteral("forced_rgb")).toString().toLatin1());
+                const int palette = defaults
+                    ? (indexed_exact_available_with_options(*view, true, QByteArray{}) ? 0 : 2)
+                    : params.values.value(QStringLiteral("palette")).toInt(4);
                 applied = convert_to_indexed_with_options(
-                    *view, params.values.value(QStringLiteral("palette")).toInt(4),
+                    *view, palette,
                     params.values.value(QStringLiteral("colors")).toInt(256),
-                    params.values.value(QStringLiteral("dither")).toInt(),
-                    params.values.value(QStringLiteral("amount")).toInt(),
-                    params.values.value(QStringLiteral("transparency")).toBool(),
-                    QByteArray::fromHex(
-                        params.values.value(QStringLiteral("forced_rgb")).toString().toLatin1()));
+                    params.values.value(QStringLiteral("dither")).toInt(defaults ? 1 : 0),
+                    params.values.value(QStringLiteral("amount")).toInt(defaults ? 75 : 0),
+                    params.values.value(QStringLiteral("transparency")).toBool(defaults), forced);
             } else {
                 if (mode != QLatin1String("multichannel")
                     && params.values.value(QStringLiteral("flatten")).toBool()

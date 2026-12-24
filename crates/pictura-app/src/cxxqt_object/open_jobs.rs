@@ -14,8 +14,13 @@
 pub(super) mod compatibility;
 mod hdr_merge;
 mod imp;
+mod picture_package;
+mod picture_package_layout;
 mod raw_open;
+use raw_open::{image_processor_raw_preview_start, image_processor_raw_validate};
+pub(in crate::cxxqt_object) use raw_open::{load_bounded_processor_raw, BoundedRawSource};
 
+use super::contact_sheet_bridge::*;
 use super::pdf_export::import::ffi::ImportTarget;
 use super::qobject::PictureView;
 pub use super::stack_files::load_files_into_stack;
@@ -25,6 +30,7 @@ pub use compatibility::{
 };
 pub use hdr_merge::*;
 pub use imp::*;
+use picture_package::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint,
@@ -37,6 +43,50 @@ pub use raw_open::{
 
 #[cxx_qt::bridge]
 pub mod ffi {
+    #[namespace = "pictura"]
+    struct ContactSheetConfig {
+        width: u32,
+        height: u32,
+        ppi: f64,
+        columns: u32,
+        rows: u32,
+        horizontal_gap: f64,
+        vertical_gap: f64,
+        caption_height: f64,
+        down_first: bool,
+        rotate: bool,
+        captions: bool,
+        font: String,
+        font_size: f64,
+        mode: i32,
+        flatten: bool,
+    }
+
+    #[namespace = "pictura"]
+    struct PackageConfig {
+        layout: String,
+        source: String,
+        folder: String,
+        label_text: String,
+        font: String,
+        ppi: u32,
+        font_size: u32,
+        label_mode: u8,
+        mode: u8,
+        rotate: bool,
+        flatten: bool,
+    }
+
+    #[namespace = "pictura"]
+    struct PackageLayoutInfo {
+        name: String,
+        text: String,
+        width: u32,
+        height: u32,
+        regions: Vec<u32>,
+        error: String,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
@@ -58,6 +108,43 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        type ContactSheetBridge;
+        fn contact_sheet_start(
+            view: &PictureView,
+            paths: &QStringList,
+            config: &ContactSheetConfig,
+        ) -> Box<ContactSheetBridge>;
+        fn contact_sheet_running(job: &ContactSheetBridge) -> bool;
+        fn contact_sheet_progress(job: &ContactSheetBridge) -> u32;
+        fn contact_sheet_admission_request(job: &ContactSheetBridge) -> i32;
+        fn contact_sheet_answer_admission(job: &ContactSheetBridge, admitted: bool) -> bool;
+        fn contact_sheet_cancel(job: &ContactSheetBridge);
+        fn contact_sheet_finish(job: &mut ContactSheetBridge) -> bool;
+        fn contact_sheet_error(job: &ContactSheetBridge) -> QString;
+        fn contact_sheet_page_count(job: &ContactSheetBridge) -> u32;
+        fn contact_sheet_install(
+            job: &mut ContactSheetBridge,
+            index: u32,
+            view: Pin<&mut PictureView>,
+        ) -> bool;
+
+        type PackageJob;
+        fn package_builtin_layout(index: u8) -> PackageLayoutInfo;
+        fn package_check_layout(text: &QString) -> PackageLayoutInfo;
+        fn package_load_layout(path: &QString) -> PackageLayoutInfo;
+        fn package_start(
+            view: &PictureView,
+            config: &PackageConfig,
+            assigned: &QStringList,
+        ) -> Box<PackageJob>;
+        fn package_running(job: &PackageJob) -> bool;
+        fn package_cancel(job: &PackageJob);
+        fn package_cancelled(job: &PackageJob) -> bool;
+        fn package_progress(job: &PackageJob) -> u32;
+        fn package_finish(job: &mut PackageJob) -> QString;
+        fn package_page_count(job: &PackageJob) -> u32;
+        fn package_install(job: &mut PackageJob, index: u32, view: Pin<&mut PictureView>) -> bool;
+
         type HdrBracket;
         type HdrResult;
         type RawPreviewDetail;
@@ -165,6 +252,15 @@ pub mod ffi {
             store: i32,
             ignore_dng_sidecar: bool,
         );
+
+        /// Decode a bounded Camera Raw preview for transient Image Processor settings.
+        fn image_processor_raw_preview_start(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            store: i32,
+        );
+        /// Validate settings accepted from the kept Image Processor Raw preview.
+        fn image_processor_raw_validate(view: &PictureView, settings: &QString) -> QString;
 
         /// Start developing the kept source with `settings` (Pictura Raw text)
         /// on a worker; `open_finished` reports `"ok"` with the document

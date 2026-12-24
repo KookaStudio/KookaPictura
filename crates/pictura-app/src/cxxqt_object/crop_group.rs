@@ -25,6 +25,21 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        type ScanPhotos;
+        /// Negative test hooks -2/-3 force detector or second-output memory refusal; -1 is normal.
+        fn scan_photos_prepare(
+            view: &PictureView,
+            selected_only: bool,
+            fail_after: i32,
+        ) -> Box<ScanPhotos>;
+        fn scan_photos_error(result: &ScanPhotos) -> QString;
+        fn scan_photos_count(result: &ScanPhotos) -> u32;
+        fn scan_photos_install(
+            result: &ScanPhotos,
+            index: u32,
+            target: Pin<&mut PictureView>,
+        ) -> bool;
+
         /// Perspective-crop to `quad` (8 values: TL, TR, BR, BL x/y in document pixels): warp every layer so the quad becomes the canvas, drop the selection, recomposite, and record one "Perspective Crop" state. False, changing nothing, without a document, on a refusal, or for a degenerate quad.
         fn perspective_crop_commit(view: Pin<&mut PictureView>, quad: &[f64]) -> bool;
 
