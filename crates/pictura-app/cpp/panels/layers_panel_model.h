@@ -744,13 +744,13 @@ public:
     {
         pathForIndex_ = std::move(resolver);
     }
-    void setDropHandler(std::function<bool(const QString&, const QString&, int)> handler)
+    void setDropHandler(std::function<bool(const QString&, const QString&, int, bool)> handler)
     {
         dropHandler_ = std::move(handler);
     }
     // Dry-run predicate consulted before a drop is highlighted or committed.
     // Returns true when the (dragged, target, mode) move is acceptable.
-    void setDropValidator(std::function<bool(const QString&, const QString&, int)> validator)
+    void setDropValidator(std::function<bool(const QString&, const QString&, int, bool)> validator)
     {
         dropValidator_ = std::move(validator);
     }
@@ -1005,13 +1005,15 @@ protected:
         const QStringList dragged =
             QString::fromUtf8(event->mimeData()->data(kLayerMimeType))
                 .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-        if (!dragged.isEmpty() && dropValidator_(dragged.first(), target, mode)) {
+        const bool copy = layerDropCopies(event->modifiers(), dragged);
+        if (!dragged.isEmpty() && dropValidator_(dragged.first(), target, mode, copy)) {
             const QModelIndex index = indexAt(pos);
             dropRect_ = index.isValid() ? visualRect(index)
                                         : QRect(0, pos.y(), viewport()->width(), 1);
             dropMode_ = mode;
             viewport()->update();
-            event->acceptProposedAction();
+            event->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
+            event->accept();
         } else {
             clearDropIndicator();
             event->ignore();
@@ -1050,12 +1052,14 @@ protected:
                 .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         // ponytail: only the current row is dragged; a multi-row drag would need
         // path re-sequencing as each move shifts the survivors.
-        if (dragged.isEmpty() || (dropValidator_ && !dropValidator_(dragged.first(), target, mode))) {
+        const bool copy = layerDropCopies(event->modifiers(), dragged);
+        if (dragged.isEmpty()
+            || (dropValidator_ && !dropValidator_(dragged.first(), target, mode, copy))) {
             event->ignore();
             return;
         }
-        dropHandler_(dragged.first(), target, mode);
-        event->setDropAction(Qt::MoveAction);
+        dropHandler_(dragged.first(), target, mode, copy);
+        event->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
         event->accept();
     }
 
@@ -1064,6 +1068,13 @@ public:
     static Qt::DropAction effectDropAction(Qt::KeyboardModifiers modifiers)
     {
         return modifiers.testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction;
+    }
+
+    // `Alt` at the drop copies a layer row; a Smart Filter row only reorders.
+    static bool layerDropCopies(Qt::KeyboardModifiers modifiers, const QStringList& dragged)
+    {
+        return modifiers.testFlag(Qt::AltModifier) && !dragged.isEmpty()
+            && !dragged.first().contains(QLatin1String("/@sf/"));
     }
 
     // The owning layer of the row under `pos` when it takes the effect drag in
@@ -1155,8 +1166,8 @@ private:
     QString pressedSyntheticText_;
     QPoint pressPos_;
     std::function<Qt::DropAction(QDrag*)> dragRunner_;
-    std::function<bool(const QString&, const QString&, int)> dropHandler_;
-    std::function<bool(const QString&, const QString&, int)> dropValidator_;
+    std::function<bool(const QString&, const QString&, int, bool)> dropHandler_;
+    std::function<bool(const QString&, const QString&, int, bool)> dropValidator_;
     std::function<bool(const QString&, const QString&, bool)> effectDropValidator_;
     std::function<bool(const QString&, const QString&, bool)> effectDropHandler_;
     const void* dragSource_ = nullptr;

@@ -797,11 +797,13 @@ free	expansion_paths	expansion_paths	api/layers_bridge.h	pictura_app/src/cxxqt_o
 free	expansion_set	expansion_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	image_auto_configured	image_auto_configured	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	layer_can_convert_smart_object_to_layers	layer_can_convert_smart_object_to_layers	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
+free	layer_can_duplicate_to	layer_can_duplicate_to	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/layers_surface.cxxqt.h
 free	layer_can_new_smart_object_via_copy	layer_can_new_smart_object_via_copy	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
 free	layer_can_reset_smart_object_transform	layer_can_reset_smart_object_transform	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
 free	layer_can_set_smart_object_stack_mode	layer_can_set_smart_object_stack_mode	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/smart_object_actions.cxxqt.h
 free	layer_channel_names	layer_channel_names	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	layer_defringe	layer_defringe	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/matting.cxxqt.h
+free	layer_duplicate_to	layer_duplicate_to	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/layers_surface.cxxqt.h
 free	layer_effects_can_drop	layer_effects_can_drop	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_effects_drop	layer_effects_drop	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_fill_color	layer_fill_color	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h

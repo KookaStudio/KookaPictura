@@ -269,6 +269,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_smart_filter_apply
     tst_layers_effects
     tst_layers_effect_drag
+    tst_alt_drag_duplicate
     tst_smart_object_actions
     tst_vector_smart_object
     tst_vector_paste

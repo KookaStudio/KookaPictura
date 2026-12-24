@@ -220,8 +220,10 @@ public:
     bool layerRowDragSupportedForTest() const;
     bool dropIndicatorShownForTest() const;
     int dragMoveModeAtForTest(const QString& source, const QString& hover, bool above);
-    bool dropAtForTest(const QString& source, const QString& hover, bool above);
-    bool dropIntoForTest(const QString& source, const QString& hover);
+    bool dropAtForTest(const QString& source, const QString& hover, bool above,
+                       Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+    bool dropIntoForTest(const QString& source, const QString& hover,
+                         Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     // Drop the effect drag of `dragged` (a `/@fx` path) on the centre of the
     // row at `hover`, `Alt` held when `alt`. True when the tree accepted it.
     bool dropEffectForTest(const QString& dragged, const QString& hover, bool alt);
@@ -562,9 +564,9 @@ private:
     void populateSmartFiltersGroupMenu(QMenu& menu, const QString& path);
     void populateSmartFilterMenu(QMenu& menu, const QString& path);
     // A row drop: a Smart Filter row reorders its object's chain; any other
-    // row moves the layer (layers_panel_menu.cpp).
-    bool canDropRow(const QString& dragged, const QString& target, int mode) const;
-    bool dropRow(const QString& dragged, const QString& target, int mode);
+    // row moves the layer, or copies it when `copy` (layers_panel_menu.cpp).
+    bool canDropRow(const QString& dragged, const QString& target, int mode, bool copy) const;
+    bool dropRow(const QString& dragged, const QString& target, int mode, bool copy);
     // Effect drags (#692): whether the layer at `target` takes the dragged
     // `/@fx` path, and the drop itself (one history state).
     bool canDropEffect(const QString& dragged, const QString& target, bool copy) const;

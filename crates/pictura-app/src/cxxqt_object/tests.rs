@@ -656,7 +656,7 @@ fn duplicate_move_target_duplicates_and_repoints_the_active_layer() {
     ]);
     let mut target = LayerTarget::only("1");
     let new_path = duplicate_move_target(&mut doc, &mut target).expect("duplicate");
-    assert_eq!(new_path, "2");
+    assert_eq!(new_path, ["2"]);
     assert_eq!(doc.layers.len(), 3, "one layer is added");
     assert_eq!(doc.layers[2].name, "top copy");
     assert_eq!(target.single(), Some("2"), "the copy becomes active");
@@ -719,7 +719,10 @@ fn move_duplicate_records_one_state_and_undo_restores_the_layer_count() {
 
     // The commit: translate the clone, then the bridge's one move capture.
     assert!(pictura_render::translate_layer_path(
-        &mut doc, &new_path, 2, 2
+        &mut doc,
+        &new_path[0],
+        2,
+        2
     ));
     history.capture(
         Snapshot {

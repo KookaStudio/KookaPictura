@@ -283,6 +283,17 @@ fn match_key(layer: &Layer) -> (u8, [u8; 4], BlendMode) {
     (class, adjustment, layer.blend)
 }
 
+/// The copy a duplicate command inserts for `layer`.
+fn copy_of(layer: &Layer) -> Layer {
+    let mut copy = layer.clone();
+    copy.name = format!("{} copy", copy.name);
+    super::create::clear_copied_layer_identity(&mut copy);
+    if copy.background {
+        release_background(&mut copy);
+    }
+    copy
+}
+
 pub fn duplicate_paths(doc: &mut Document, paths: &[&str]) -> Vec<String> {
     let selected = selected_paths(doc, paths, true);
     let wanted: std::collections::HashSet<&str> =
@@ -298,15 +309,7 @@ pub fn duplicate_paths(doc: &mut Document, paths: &[&str]) -> Vec<String> {
     // copy cannot hide a source that comes later.
     let sources: Vec<(Vec<usize>, Layer)> = ordered
         .into_iter()
-        .filter_map(|(segments, path)| {
-            let mut copy = resolve_path(doc, &path)?.clone();
-            copy.name = format!("{} copy", copy.name);
-            super::create::clear_copied_layer_identity(&mut copy);
-            if copy.background {
-                release_background(&mut copy);
-            }
-            Some((segments, copy))
-        })
+        .filter_map(|(segments, path)| Some((segments, copy_of(resolve_path(doc, &path)?))))
         .collect();
     let mut created: Vec<Vec<usize>> = Vec::new();
     for (segments, copy) in sources {
@@ -484,6 +487,22 @@ pub fn move_path(doc: &mut Document, path: &str, delta: i32) -> bool {
     doc.layers.move_node(&segments, parent, insertion).is_ok()
 }
 
+/// The container and insertion index (`None` = append) a drop on `target`
+/// names: 0 above it, 1 below it, 2 into the group; an empty target is the root.
+fn drop_slot(doc: &Document, target: &str, mode: i32) -> Option<(Vec<usize>, Option<usize>)> {
+    if target.is_empty() {
+        return Some((Vec::new(), None));
+    }
+    let segments = parse_path(target)?;
+    if mode == 2 {
+        return resolve_path(doc, target)
+            .is_some_and(|layer| layer.is_group())
+            .then_some((segments, None));
+    }
+    let (last, parent) = segments.split_last()?;
+    Some((parent.to_vec(), Some(last + usize::from(mode == 0))))
+}
+
 /// Resolve where a `move_path_to` candidate would land: the destination parent
 /// container and the insertion index (`None` = append). `None` means the move is
 /// refused. `move_path_to` (mutation) and `can_move_path_to` (dry run) both
@@ -505,20 +524,7 @@ fn move_path_to_dest(
     if !target.is_empty() && (target == path || target.starts_with(&format!("{path}/"))) {
         return None;
     }
-    let (dest_parent, dest_index) = if target.is_empty() {
-        (Vec::new(), None)
-    } else {
-        let tgt = parse_path(target)?;
-        if mode == 2 {
-            if !resolve_path(doc, target).is_some_and(|layer| layer.is_group()) {
-                return None;
-            }
-            (tgt, None)
-        } else {
-            let (last, parent) = tgt.split_last()?;
-            (parent.to_vec(), Some(last + usize::from(mode == 0)))
-        }
-    };
+    let (dest_parent, dest_index) = drop_slot(doc, target, mode)?;
     let src_parent = &src[..src.len() - 1];
     // A same-container move from a node already below the Background is
     // malformed; refuse it rather than jumping a sibling. Moving the node out
@@ -586,6 +592,49 @@ pub fn move_path_to_result(
         .move_node(&src, &dest_parent, dest_index.unwrap_or(usize::MAX))
         .ok()?;
     Some(format_segments(&moved))
+}
+
+/// Where [`duplicate_path_to`] would insert the copy. The source stays where it
+/// is, so its own locks never refuse; only the destination can.
+fn duplicate_path_to_dest(
+    doc: &Document,
+    path: &str,
+    target: &str,
+    mode: i32,
+) -> Option<(Vec<usize>, usize)> {
+    let src = parse_path(path)?;
+    resolve_path(doc, path)?;
+    let (parent, index) = drop_slot(doc, target, mode)?;
+    if parent.starts_with(&src) {
+        return None;
+    }
+    if parent != src[..src.len() - 1] && parent_nesting_locked(doc, &parent) {
+        return None;
+    }
+    let container = container_of(doc, &parent)?;
+    let index = index.unwrap_or(container.len());
+    (index >= background_floor(container) && index <= container.len()).then_some((parent, index))
+}
+
+/// Dry-run form of [`duplicate_path_to`]; never mutates the document.
+pub fn can_duplicate_path_to(doc: &Document, path: &str, target: &str, mode: i32) -> bool {
+    duplicate_path_to_dest(doc, path, target, mode).is_some()
+}
+
+/// Insert a copy of the node at `path` where a drop on `target` with `mode`
+/// lands (see [`drop_slot`]), leaving the source in place. Returns the copy's
+/// path, `None` when the drop is refused.
+pub fn duplicate_path_to(
+    doc: &mut Document,
+    path: &str,
+    target: &str,
+    mode: i32,
+) -> Option<String> {
+    let (mut parent, index) = duplicate_path_to_dest(doc, path, target, mode)?;
+    let copy = copy_of(resolve_path(doc, path)?);
+    doc.layers.insert(&parent, index, copy).ok()?;
+    parent.push(index);
+    Some(format_segments(&parent))
 }
 
 /// Where [`arrange_path`] moves the node within its own container. `Front` is
