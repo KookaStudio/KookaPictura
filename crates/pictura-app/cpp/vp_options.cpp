@@ -1,6 +1,7 @@
 #include "vp_options.h"
 #include <QtCore/QCoreApplication>
 #include "vp_dialog.h"
+#include "theme.h"
 
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
@@ -71,6 +72,7 @@ VpOptionsBar::VpOptionsBar(QWidget* parent) : QStackedWidget(parent)
     gridSize_->setToolTip(QCoreApplication::translate("PicturaUi", "Grid Size: the spacing of the active plane's grid."));
     angle_ = field(planesPage_, planes, QStringLiteral("Angle:"), QStringLiteral("vpAngle"), 0, 360,
                    0, QStringLiteral("°"));
+    for (auto* box : {gridSize_, angle_}) { box->setFixedWidth(Theme::scaled(92)); }
     angle_->setToolTip(QCoreApplication::translate("PicturaUi", "Angle: a related plane's angle to the plane it tore off."));
     planes->addStretch(1);
 

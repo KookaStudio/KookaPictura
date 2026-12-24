@@ -4,6 +4,7 @@
 #include "dialogs.h"
 #include "frame.h"
 #include "icons.h"
+#include "theme.h"
 #include "vp_canvas.h"
 #include "vp_options.h"
 
@@ -12,11 +13,14 @@
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QKeySequence>
 #include <QtGui/QScreen>
 #include <QtGui/QShortcut>
 #include <QtWidgets/QButtonGroup>
+#include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
@@ -87,6 +91,22 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     : QDialog(parent), view_(view), documentName_(documentName)
 {
     setObjectName(QStringLiteral("vpDialog"));
+    QPalette chrome = palette();
+    chrome.setColor(QPalette::Window, Theme::panelColor());
+    setPalette(chrome);
+    const QColor rule = Theme::shade(Theme::panelColor(), -1);
+    setStyleSheet(QStringLiteral(
+        "QFrame#vpToolRule { background: %1; border: 0; }"
+        "QFrame#vpInfo { border: 1px solid %1; }"
+        "QToolButton#vpMenuButton::menu-indicator, QToolButton#vpZoomDrop::menu-indicator "
+        "{ image: none; width: 0; }"
+        "QToolButton#vpZoomOut, QToolButton#vpZoomIn { border: 1px solid %3; padding: 0; border-radius: 0; }"
+        "QLineEdit#vpZoom, QToolButton#vpZoomDrop { background: %2; border-radius: 0; padding: 0; min-height: 0; }"
+        "QToolButton#vpZoomDrop:hover, QToolButton#vpZoomIn:hover, QToolButton#vpZoomOut:hover "
+        "{ background: %4; }")
+        .arg(rule.name(), Theme::tokenColor(QStringLiteral("surface-recessed")).name(),
+             Theme::tokenColor(QStringLiteral("border-input")).name(),
+             Theme::tokenColor(QStringLiteral("surface-control-hover")).name()));
     openingSettings_ = !initial.isEmpty();
     if (view_ && !openingSettings_) {
         opening_ = vp_begin_start(*view_);
@@ -103,7 +123,8 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     // The menu button and the tool options.
     auto* menuButton = new QToolButton(this);
     menuButton->setObjectName(QStringLiteral("vpMenuButton"));
-    menuButton->setText(QStringLiteral("≡"));
+    menuButton->setIcon(icon(QStringLiteral("panel.menu")));
+    menuButton->setIconSize(QSize(Theme::scaled(16), Theme::scaled(16)));
     menuButton->setToolTip(QCoreApplication::translate("PicturaUi", "Vanishing Point settings and commands"));
     menuButton->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(menuButton);
@@ -129,34 +150,67 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 
     auto* options = new QHBoxLayout;
+    options->setContentsMargins(Theme::scaled(6), 0, Theme::scaled(6), 0);
     options->addWidget(menuButton);
     options->addSpacing(8);
     options->addWidget(options_, 1);
     options->addWidget(ok);
     options->addWidget(cancel);
 
-    help_ = new QLabel(this);
+    auto* infoStrip = new QFrame(this);
+    infoStrip->setObjectName(QStringLiteral("vpInfo"));
+    auto* infoLayout = new QHBoxLayout(infoStrip);
+    infoLayout->setContentsMargins(Theme::scaled(5), Theme::scaled(3), Theme::scaled(5), Theme::scaled(3));
+    auto* infoIcon = new QLabel(infoStrip);
+    infoIcon->setPixmap(icon(QStringLiteral("window.panels.info")).pixmap(Theme::scaled(20)));
+    infoLayout->addWidget(infoIcon);
+    help_ = new QLabel(infoStrip);
+    help_->setWordWrap(true);
+    infoLayout->addWidget(help_, 1);
     help_->setObjectName(QStringLiteral("vpHelp"));
 
     // The tool column.
     tools_ = new QButtonGroup(this);
     tools_->setExclusive(true);
-    auto* column = new QVBoxLayout;
-    column->setSpacing(2);
+    auto* rail = new QWidget(this);
+    rail->setObjectName(QStringLiteral("vpToolRail"));
+    auto* column = new QVBoxLayout(rail);
+    column->setSpacing(Theme::scaled(2));
+    column->setContentsMargins(Theme::scaled(5), 0, Theme::scaled(5), 0);
+    const int size = Theme::scaled(20);
+    const auto slot = [rail, column, size](const QString& name) {
+        auto* button = new QToolButton(rail);
+        button->setAutoRaise(true);
+        button->setFixedSize(Theme::scaled(32), Theme::scaled(28));
+        button->setIcon(icon(name));
+        button->setIconSize(QSize(size, size));
+        column->addWidget(button);
+        return button;
+    };
+    const auto separator = [rail, column] {
+        auto* line = new QFrame(rail);
+        line->setObjectName(QStringLiteral("vpToolRule"));
+        line->setFixedHeight(1);
+        column->addWidget(line);
+    };
     for (const VpToolInfo& info : kTools) {
-        if (info.tool == Hand) {
-            column->addSpacing(6); // CS6 rules the column before the view tools
+        if (info.tool == Marquee || info.tool == Stamp || info.tool == Transform
+            || info.tool == Eyedropper || info.tool == Hand) {
+            separator();
         }
-        auto* button = new QToolButton(this);
+        if (info.tool == Hand) {
+            auto* measure = slot(QStringLiteral("tool.ruler"));
+            measure->setObjectName(QStringLiteral("vpMeasure"));
+            measure->setToolTip(tr("Measure Tool (Extended only, unavailable)"));
+            measure->setEnabled(false);
+            separator();
+        }
+        auto* button = slot(QString::fromLatin1(info.icon));
         button->setObjectName(QStringLiteral("vpTool%1").arg(int(info.tool)));
         button->setCheckable(true);
-        button->setAutoRaise(true);
-        button->setIcon(icon(QString::fromLatin1(info.icon)));
-        button->setIconSize(QSize(20, 20));
         button->setToolTip(QStringLiteral("%1 (%2)").arg(QString::fromLatin1(info.name),
                                                          QKeySequence(info.key).toString()));
         tools_->addButton(button, info.tool);
-        column->addWidget(button);
         auto* shortcut = new QShortcut(QKeySequence(info.key), this);
         connect(shortcut, &QShortcut::activated, this, [this, tool = info.tool] { selectTool(tool); });
     }
@@ -170,33 +224,17 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     });
     connect(showEdges_, &QAction::toggled, canvas_, &VpCanvas::setShowEdges);
 
-    auto* zoomOut = new QToolButton(this);
-    zoomOut->setText(QStringLiteral("−"));
-    auto* zoomIn = new QToolButton(this);
-    zoomIn->setText(QStringLiteral("+"));
-    zoomLabel_ = new QLabel(this);
-    zoomLabel_->setObjectName(QStringLiteral("vpZoom"));
-    zoomLabel_->setMinimumWidth(56);
-    zoomLabel_->setAlignment(Qt::AlignCenter);
-    connect(zoomOut, &QToolButton::clicked, this, [this] { canvas_->zoomBy(0.5); });
-    connect(zoomIn, &QToolButton::clicked, this, [this] { canvas_->zoomBy(2.0); });
-    addZoomShortcuts(this, zoomIn, zoomOut);
-    auto* zoomRow = new QHBoxLayout;
-    zoomRow->addWidget(zoomOut);
-    zoomRow->addWidget(zoomLabel_);
-    zoomRow->addWidget(zoomIn);
-    zoomRow->addStretch(1);
-
     auto* centre = new QVBoxLayout;
+    centre->setSpacing(Theme::scaled(3));
+    centre->addLayout(options);
+    centre->addWidget(infoStrip);
     centre->addWidget(canvas_, 1);
-    centre->addLayout(zoomRow);
-    auto* body = new QHBoxLayout;
-    body->addLayout(column);
-    body->addLayout(centre, 1);
-    auto* outer = new QVBoxLayout(this);
-    outer->addLayout(options);
-    outer->addWidget(help_);
-    outer->addLayout(body, 1);
+    centre->addLayout(makeZoomRow());
+    auto* outer = new QHBoxLayout(this);
+    outer->setContentsMargins(0, Theme::scaled(3), Theme::scaled(3), Theme::scaled(2));
+    outer->setSpacing(0);
+    outer->addWidget(rail);
+    outer->addLayout(centre, 1);
 
     // The dialog's own undo and redo, pixels included.
     auto shortcut = [this](const QKeySequence& keys, std::function<void()> run) {
@@ -410,11 +448,91 @@ void VanishingPointDialog::syncOptions()
     angle->setEnabled(active && vp_angle_editable());
 }
 
+QHBoxLayout* VanishingPointDialog::makeZoomRow()
+{
+    auto* row = new QHBoxLayout;
+    row->setSpacing(0);
+    const int height = Theme::scaled(19);
+    auto* zoomOut = new QToolButton(this);
+    zoomOut->setObjectName(QStringLiteral("vpZoomOut"));
+    zoomOut->setText(QStringLiteral("−"));
+    zoomOut->setToolTip(tr("Zoom Out"));
+    auto* zoomIn = new QToolButton(this);
+    zoomIn->setObjectName(QStringLiteral("vpZoomIn"));
+    zoomIn->setText(QStringLiteral("+"));
+    zoomIn->setToolTip(tr("Zoom In"));
+    for (auto* button : {zoomOut, zoomIn}) {
+        button->setFixedSize(height, height);
+        row->addWidget(button);
+        row->addSpacing(Theme::scaled(2));
+    }
+    connect(zoomOut, &QToolButton::clicked, this, [this] { canvas_->zoomBy(0.5); });
+    connect(zoomIn, &QToolButton::clicked, this, [this] { canvas_->zoomBy(2.0); });
+    addZoomShortcuts(this, zoomIn, zoomOut);
+
+    zoomLabel_ = new QLineEdit(this);
+    zoomLabel_->setObjectName(QStringLiteral("vpZoom"));
+    zoomLabel_->setAccessibleName(tr("Zoom percentage"));
+    zoomLabel_->setFixedSize(Theme::scaled(68), height);
+    zoomLabel_->setAlignment(Qt::AlignCenter);
+    zoomLabel_->installEventFilter(this);
+    connect(zoomLabel_, &QLineEdit::editingFinished, this, [this] {
+        if (!zoomLabel_->isModified()) { return; }
+        QString value = zoomLabel_->text().trimmed();
+        if (value.endsWith(QLatin1Char('%'))) { value.chop(1); }
+        bool ok = false;
+        const double percent = value.toDouble(&ok);
+        if (ok && std::isfinite(percent) && percent > 0) { canvas_->setZoom(percent / 100.0); }
+        updateZoomLabel();
+    });
+    row->addWidget(zoomLabel_);
+
+    auto* drop = new QToolButton(this);
+    drop->setObjectName(QStringLiteral("vpZoomDrop"));
+    drop->setToolTip(tr("Zoom presets"));
+    drop->setFixedSize(height, height);
+    drop->setIcon(icon(QStringLiteral("chevron.down")));
+    drop->setIconSize(QSize(Theme::scaled(12), Theme::scaled(12)));
+    drop->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(drop);
+    menu->setObjectName(QStringLiteral("vpZoomMenu"));
+    constexpr double levels[] = {0.0625, 0.125, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 0,
+                                 1, 0, 2, 3, 4, 6, 8, 10, 12, 16, 0};
+    for (double level : levels) {
+        if (level == 0) {
+            menu->addSeparator();
+        } else {
+            menu->addAction(QStringLiteral("%1%").arg(static_cast<int>(level * 100)), this,
+                            [this, level] { canvas_->setZoom(level); });
+        }
+    }
+    menu->addAction(tr("Actual Pixels"), this, [this] { canvas_->setZoom(1.0); });
+    menu->addAction(tr("Fit in View"), this, [this] { canvas_->fitInView(); });
+    menu->addAction(tr("Fit on Screen"), this, [this] { canvas_->fitInView(false); });
+    drop->setMenu(menu);
+    row->addWidget(drop);
+    row->addStretch(1);
+    return row;
+}
+
+bool VanishingPointDialog::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == zoomLabel_ && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent*>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape) {
+            if (key == Qt::Key_Escape) { updateZoomLabel(); }
+            canvas_->setFocus();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
 void VanishingPointDialog::updateZoomLabel()
 {
     const double percent = canvas_->zoom() * 100.0;
-    const QString text = percent >= 10.0 ? QString::number(std::lround(percent))
-                                         : QString::number(percent, 'f', 2);
+    const int decimals = percent == std::round(percent) ? 0 : (percent < 10.0 ? 2 : 1);
+    const QString text = QString::number(percent, 'f', decimals);
     zoomLabel_->setText(text + QLatin1Char('%'));
     setWindowTitle(QStringLiteral("Vanishing Point (%1 @ %2%)").arg(documentName_, text));
 }

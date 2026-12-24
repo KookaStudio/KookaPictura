@@ -494,6 +494,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Vanishing Point Marquee, Stamp, Brush, Transform, Eyedropper and Paste
       (#349): floating selections in perspective with Feather, Opacity and
       Heal, cloning and painting that foreshorten with the planes
+- [x] Vanishing Point workspace (#945) with grouped tools, editable zoom and fit presets
 - [x] Vanishing Point planes saved in PSD, PSB, TIFF and JPEG (#918), in a
       project-owned image resource; reopening restores them
 - [x] NTSC Colors (#345)

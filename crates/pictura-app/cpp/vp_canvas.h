@@ -61,7 +61,7 @@ public:
     // Zoom about the widget centre, clamped to 6.25%–1600%.
     void setZoom(double zoom);
     void zoomBy(double factor);
-    void fitInView();
+    void fitInView(bool capAtActualPixels = true);
 
     QPointF toDocument(const QPointF& widget) const;
     QPointF toWidget(const QPointF& document) const;

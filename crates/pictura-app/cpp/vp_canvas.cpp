@@ -1,5 +1,6 @@
 #include "vp_canvas.h"
 #include "icons.h"
+#include "theme.h"
 #include "filter_workspace_profile.h"
 
 #include <QtCore/QTimer>
@@ -49,17 +50,29 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
+    QPalette surround = palette();
+    surround.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-recessed")));
+    setPalette(surround);
     setMinimumSize(320, 240);
     auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, [this] {
-        if (!previewActive_ || floatEditPending_) { return; }
+    timer->setObjectName(QStringLiteral("vpPreviewTimer"));
+    constexpr int frameInterval = 16;
+    connect(timer, &QTimer::timeout, this, [this, timer] {
+        if (!previewActive_ || floatEditPending_) {
+            if (timer->interval() != frameInterval) { timer->setInterval(frameInterval); }
+            return;
+        }
         advancePlanes();
+        bool capturing;
         if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
             const FilterWorkspaceStage profile("vp-preview-capture", 1);
-            vp_preview_poll();
+            capturing = vp_preview_poll();
         } else {
-            vp_preview_poll();
+            capturing = vp_preview_poll();
         }
+        // Yield to input between copy batches without waiting a whole display frame.
+        const int interval = capturing ? 1 : frameInterval;
+        if (timer->interval() != interval) { timer->setInterval(interval); }
         const auto publishFrame = [this](QImage frame) {
             if (!vp_preview_present()) {
                 VpPreviewMerge::retireImage(std::move(frame));
@@ -107,7 +120,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
             if (notice) { notice(tr("Preview unavailable")); }
         }
     });
-    timer->start(16);
+    timer->start(frameInterval);
     updateCursor();
 }
 
@@ -282,13 +295,14 @@ void VpCanvas::zoomBy(double factor)
     setZoom(zoom_ * factor);
 }
 
-void VpCanvas::fitInView()
+void VpCanvas::fitInView(bool capAtActualPixels)
 {
     if (docWidth_ <= 0 || docHeight_ <= 0) {
         return;
     }
-    const double fit = std::min({(width() - 2 * kMargin) / docWidth_,
-                                 (height() - 2 * kMargin) / docHeight_, 1.0});
+    double fit = std::min((width() - 2 * kMargin) / docWidth_,
+                          (height() - 2 * kMargin) / docHeight_);
+    if (capAtActualPixels) { fit = std::min(fit, 1.0); }
     zoom_ = std::clamp(fit, kMinZoom, kMaxZoom);
     offset_ = QPointF((width() - docWidth_ * zoom_) / 2.0, (height() - docHeight_ * zoom_) / 2.0);
     viewChanged();
@@ -325,7 +339,7 @@ QColor VpCanvas::validityColor(int validity)
 void VpCanvas::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(0xa8, 0xa8, 0xa8));
+    painter.fillRect(rect(), palette().color(QPalette::Window));
     if (docWidth_ <= 0) {
         return;
     }
