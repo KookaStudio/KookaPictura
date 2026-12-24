@@ -370,7 +370,9 @@ void SmartFilterPreviewsTest::galleryReadyProxyAppliesOrderedStack()
     QVERIFY(!view->canvas_display_image(2, 0, 0, 400, 300).isNull());
     QTRY_VERIFY(!pictura::filter_gallery_ready_display_crop(*view, 0, 0, 1600, 1200).isNull());
     const auto render = [view](const QStringList& kinds, const QList<double>& values) {
-        if (!pictura::filter_gallery_preview_start(*view, kinds, values, 0, 0, 1600, 1200, 0.25)) {
+        // Below a quarter scale the exact render is refused whatever the host's
+        // memory allows, so the ready pixels always answer.
+        if (!pictura::filter_gallery_preview_start(*view, kinds, values, 0, 0, 1600, 1200, 0.24)) {
             return QImage();
         }
         QImage image;
