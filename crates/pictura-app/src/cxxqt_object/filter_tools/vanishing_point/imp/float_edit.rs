@@ -58,7 +58,8 @@ pub(in super::super) fn vp_float_edit_start(
     }
     let mut session = active.take().expect("checked VP session");
     drop(active);
-    session.preview.cancel();
+    // A no-op Alt press may produce no dirty rect. The next dirty request
+    // supersedes the current snapshot when the float actually changes.
     let hold = workspace_preview_hold(view);
     slot.start(Box::new(move |job| {
         let _profile = pictura_core::job::profile::worker("vp-float-edit", job);
