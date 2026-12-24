@@ -133,6 +133,9 @@ pub mod ffi {
         ) -> bool;
         fn filter_gallery_preview_busy(view: &PictureView) -> bool;
         fn filter_gallery_preview_poll(view: Pin<&mut PictureView>) -> QImage;
+        /// Whether the last polled Gallery preview covers the whole document
+        /// from ready display pixels instead of the requested region.
+        fn filter_gallery_preview_approximate(view: &PictureView) -> bool;
         fn filter_gallery_preview_cancel(view: Pin<&mut PictureView>);
         fn filter_gallery_sample_start(
             view: Pin<&mut PictureView>,

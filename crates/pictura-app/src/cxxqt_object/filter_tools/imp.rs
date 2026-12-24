@@ -3,7 +3,8 @@ use super::*;
 use super::super::filter_map::filter_from_kind_params;
 use super::super::helpers::{active_layer_visible, active_pixel_layer};
 use super::super::helpers_composite::{
-    buffer_to_image, buffer_to_rgba_bytes, layer_buffer, premultiplied_display_image,
+    buffer_to_image, buffer_to_rgba_bytes, layer_buffer, level_display_image,
+    premultiplied_display_image,
 };
 use super::super::impl_filters::{
     apply_filter_active, apply_filter_active_region, apply_op_active_region, cancel_filter_preview,
@@ -546,6 +547,40 @@ pub(super) fn filter_gallery_preview(
     filtered
         .or_else(|| proxy.render("", &[], false).ok())
         .map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
+}
+
+pub(super) fn filter_gallery_ready_display_crop(
+    view: &PictureView,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+) -> QImage {
+    let rust = view.rust();
+    if !smart_apply::on_smart_object(rust) {
+        return QImage::default();
+    }
+    let rect = PsdRect {
+        top: y,
+        left: x,
+        bottom: y.saturating_add(h.max(0)),
+        right: x.saturating_add(w.max(0)),
+    };
+    rust.ready_gallery_crop(rect)
+        .map_or_else(QImage::default, |(crop, _)| level_display_image(&crop))
+}
+
+pub(super) fn filter_smart_source_release(mut view: Pin<&mut PictureView>) {
+    view.as_mut().rust_mut().filter_jobs.smart_sources = Default::default();
+}
+
+pub(super) fn filter_smart_source_force_cold_for_test(
+    mut view: Pin<&mut PictureView>,
+    enable: bool,
+) {
+    let mut rust = view.as_mut().rust_mut();
+    rust.filter_jobs.smart_sources = Default::default();
+    rust.filter_jobs.force_cold_for_test = enable;
 }
 
 pub(super) fn filter_thumbnail(

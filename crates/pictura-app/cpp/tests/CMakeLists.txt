@@ -276,6 +276,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_auto_blend
     tst_layers_smart_filters
     tst_smart_filter_apply
+    tst_smart_filter_previews
     tst_layers_effects
     tst_layers_effect_drag
     tst_alt_drag_duplicate

@@ -789,3 +789,88 @@ fn staged_awa_step_keeps_constraint_records_instead_of_session_id() {
     slots[6] = f64::from(u32::MAX);
     assert!(single_step("adaptive-wide-angle", &slots).is_none());
 }
+
+/// What a preview worker renders for the captured state.
+fn worker_preview(
+    rust: &PictureViewRust,
+    steps: &[FilterStep],
+    gallery: bool,
+) -> Option<pictura_core::PixelBuffer> {
+    let (input, source) = super::super::smart_proxy::SmartProxyInput::capture(rust)?;
+    super::super::smart_proxy::render_smart_proxy(
+        &input,
+        &source,
+        steps,
+        gallery,
+        preview_rect(),
+        1.0,
+        usize::MAX,
+    )
+}
+
+#[test]
+fn cold_gallery_preview_matches_warm() {
+    let mut rust = two_filter_state();
+    let before = filters(&rust);
+    let revision = rust.session.content_revision;
+    let steps = preview_steps("gaussian-blur", &[3.0]);
+    let expected = chain_preview(&rust, &steps, true);
+    rust.filter_jobs.force_cold_for_test = true;
+    assert!(
+        super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 1.0)
+            .is_none(),
+        "a synchronous preview decoded on its caller's thread"
+    );
+    let shown = worker_preview(&rust, &steps, true).expect("decoded on the worker");
+    assert_eq!(shown.data, expected.data);
+    assert_eq!(filters(&rust), before);
+    assert_eq!(rust.session.content_revision, revision);
+    assert!(rust.session.live.filter_preview().is_none());
+}
+
+#[test]
+fn cold_gallery_uses_live_preview_baseline() {
+    let mut rust = two_filter_state();
+    let original = filters(&rust);
+    let preview = preview_steps("gaussian-blur", &[3.0]);
+    let expected = chain_preview(&rust, &preview, true);
+    let temporary = preview_steps("blur", &[]);
+    assert!(smart_preview(&mut rust, &temporary, false).is_some());
+    let temporary_filters = filters(&rust);
+    assert_ne!(temporary_filters, original);
+    // The live plane gets its first identity after the baseline was captured.
+    let _ = rust.session.doc.as_ref().unwrap().layers[0]
+        .smart_object()
+        .unwrap()
+        .payload_identity();
+    rust.filter_jobs.force_cold_for_test = true;
+    for _ in 0..2 {
+        let shown = worker_preview(&rust, &preview, true).expect("cold preview");
+        assert_eq!(shown.data, expected.data);
+    }
+    assert_eq!(filters(&rust), temporary_filters);
+    assert!(cancel_filter_preview(&mut rust).is_some());
+    assert_eq!(filters(&rust), original);
+}
+
+#[test]
+fn cold_shear_uses_latest_candidate() {
+    let mut rust = two_filter_state();
+    let mut values = catalogue::descriptor("shear").unwrap().defaults();
+    values[2] = 0.5;
+    let initial = preview_steps("shear", &values);
+    values[2] = -0.5;
+    values[4] = -0.5;
+    let current = preview_steps("shear", &values);
+    let previous = chain_preview(&rust, &initial, false);
+    let expected = chain_preview(&rust, &current, false);
+    assert_ne!(previous.data, expected.data);
+    let before = filters(&rust);
+    rust.filter_jobs.force_cold_for_test = true;
+    let first = worker_preview(&rust, &initial, false).expect("cold preview");
+    assert_eq!(first.data, previous.data);
+    let second = worker_preview(&rust, &current, false).expect("retained source");
+    assert_eq!(second.data, expected.data);
+    assert_eq!(filters(&rust), before);
+    assert!(rust.session.live.filter_preview().is_none());
+}

@@ -22,10 +22,11 @@ mod blocks;
 #[cfg(any(feature = "gpu", test))]
 pub(crate) use blocks::merged_over;
 mod embedded;
+use embedded::ready_source_key_allowed;
 pub use embedded::smart_object_thumbnail_source;
 pub(crate) use embedded::{
-    decoded_embedded_source, embedded_source, ready_edited_placement, unfiltered_smart_source,
-    warm_edited_filters, warm_edited_source,
+    decoded_embedded_source, embedded_source, embedded_source_if_ready, ready_edited_placement,
+    unfiltered_smart_source, warm_edited_filters, warm_edited_source,
 };
 pub(crate) mod key;
 mod moved;
@@ -502,21 +503,34 @@ fn set_embedded_nesting(embedded: &mut Document, nesting: u8) {
 
 /// The decoded document's stored merged source, or its composited layers.
 pub(super) fn merged_source(embedded: &Document) -> Option<PixelBuffer> {
-    let comp = embedded.composite.buffer();
-    let usable = comp.width > 0
-        && comp.height > 0
-        && comp.channels >= 1
-        && comp.data.len() == comp.width as usize * comp.height as usize * comp.channels as usize;
-    if embedded.composite.merged_output() && usable {
-        // ponytail: depth-1 Bitmap extras stay packed, not 8-bit alpha.
-        let merged = embedded.source.mode() != Some(pictura_core::ColorMode::Bitmap);
-        if merged {
-            with_merged_alpha(comp, &embedded.channels)
-        } else {
-            Some(comp.clone())
-        }
+    if has_stored_merge(embedded) {
+        stored_merged_source(embedded)
     } else {
         Some(crate::composite_rgba(embedded))
+    }
+}
+
+fn has_stored_merge(embedded: &Document) -> bool {
+    let comp = embedded.composite.buffer();
+    embedded.composite.merged_output()
+        && comp.width > 0
+        && comp.height > 0
+        && comp.channels >= 1
+        && comp.data.len() == comp.width as usize * comp.height as usize * comp.channels as usize
+}
+
+/// The stored merged pixels alone: `None` without usable ones, and when the
+/// current job is cancelled.
+pub(crate) fn stored_merged_source(embedded: &Document) -> Option<PixelBuffer> {
+    if !has_stored_merge(embedded) {
+        return None;
+    }
+    let comp = embedded.composite.buffer();
+    // ponytail: depth-1 Bitmap extras stay packed, not 8-bit alpha.
+    if embedded.source.mode() == Some(pictura_core::ColorMode::Bitmap) {
+        Some(comp.clone())
+    } else {
+        with_merged_alpha(comp, &embedded.channels)
     }
 }
 
@@ -748,6 +762,9 @@ fn ready_buffer(key: Key) -> Option<Arc<PixelBuffer>> {
 
 /// A ready cached chain only. A miss or in-flight build never starts work.
 pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<CachedBuffer> {
+    if !ready_source_key_allowed(layer.smart_object()?) {
+        return None;
+    }
     let (rect, _, hash) = filtered_source_key(layer, doc)?;
     let buffer = ready_buffer(Key::new(Kind::Filtered, hash))?;
     Some(CachedBuffer {
@@ -756,13 +773,6 @@ pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<
         content: hash,
         retain: true,
     })
-}
-
-pub(crate) fn embedded_source_if_ready(
-    so: &SmartObject,
-    doc: &Document,
-) -> Option<Arc<PixelBuffer>> {
-    ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so, doc)))
 }
 
 pub(crate) fn source_budget() -> usize {

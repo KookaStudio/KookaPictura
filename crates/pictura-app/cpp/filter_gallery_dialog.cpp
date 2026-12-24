@@ -92,6 +92,7 @@ const int kPreviewMargin = 16;
 const double kPreviewPanMargin = 0.25;
 // The thumbnails' source: the picture with its shorter side reduced to this.
 const int kThumbnailSourceSide = 160;
+const int kThumbnailMaxSide = 512;
 
 const FilterCommandSpec* specFor(const QString& kind)
 {
@@ -115,20 +116,30 @@ public:
     using QWidget::QWidget;
 
     QImage image;
+    bool baked = false;
     QRectF target;
-    bool unavailable = false;
+    QString status;
 
 protected:
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        if (unavailable) {
-            painter.drawText(visibleRegion().boundingRect(), Qt::AlignCenter,
-                             QCoreApplication::translate("PicturaUi", "Preview unavailable"));
-        } else {
+        if (!image.isNull()) {
             painter.drawImage(target, image);
         }
+        if (status.isEmpty()) {
+            return;
+        }
+        QRect label = visibleRegion().boundingRect();
+        if (!image.isNull()) {
+            const int height = fontMetrics().boundingRect(
+                label, Qt::TextWordWrap, status).height() + 12;
+            label.setTop(qMax(label.top(), label.bottom() - height));
+            painter.fillRect(label, palette().window());
+        }
+        painter.setPen(palette().windowText().color());
+        painter.drawText(label, Qt::AlignCenter | Qt::TextWordWrap, status);
     }
 };
 
@@ -179,16 +190,6 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
 {
     setObjectName(QStringLiteral("filterGallery"));
     setWindowTitle(QStringLiteral("Filter Gallery"));
-    if (view_) {
-        // Sampled once, from a reduced copy; every filter's thumbnail renders
-        // from the same bytes.
-        const QSize doc = documentSize();
-        thumbnailScale_ = doc.isEmpty()
-                              ? 1.0
-                              : std::max(double(kThumbnailSize.width()) / doc.width(),
-                                         double(kThumbnailSize.height()) / doc.height());
-    }
-
     previewTimer_ = new QTimer(this);
     previewTimer_->setSingleShot(true);
     previewTimer_->setInterval(kPreviewDelayMs);
@@ -202,6 +203,17 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
     thumbnailPollTimer_ = new QTimer(this);
     thumbnailPollTimer_->setInterval(30);
     connect(thumbnailPollTimer_, &QTimer::timeout, this, &FilterGalleryDialog::pollThumbnail);
+
+    thumbnailTimer_ = new QTimer(this);
+    thumbnailTimer_->setSingleShot(true);
+    connect(thumbnailTimer_, &QTimer::timeout, this, &FilterGalleryDialog::renderNextThumbnail);
+    connect(this, &QDialog::finished, this, [this] {
+        finished_ = true;
+        stopPreviewWork();
+        if (view_) {
+            filter_smart_source_release(*view_);
+        }
+    });
 
     auto* body = new QHBoxLayout(this);
     body->setSpacing(8);
@@ -323,12 +335,19 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
 
     resize(parent ? parent->size() * 0.9 : QSize(1200, 800));
     if (view_) {
-        const QSize doc = documentSize();
-        const double scale = std::min(1.0, double(kThumbnailSourceSide)
-                                      / std::max(1, std::min(doc.width(), doc.height())));
-        if (filter_gallery_sample_start(*view_, 0, 0, doc.width(), doc.height(), scale)) {
-            samplePollTimer_->start();
-        }
+        connect(view_, &PictureView::pyramid_settled, this, [this] {
+            if (thumbnailSample_.isNull()) { scheduleThumbnail(); }
+            // A running worker captured its display pixels before this.
+            settledDuringPreview_ = previewPollTimer_->isActive();
+            if (previewWaitingForDisplay_) { schedulePreview(); }
+        });
+        connect(view_, &PictureView::changed, this, &FilterGalleryDialog::previewSourceChanged);
+        connect(view_, &PictureView::regionDamaged, this, &FilterGalleryDialog::previewSourceChanged);
+        connect(view_, &PictureView::regionBlitted, this, &FilterGalleryDialog::previewSourceChanged);
+        connect(view_, &PictureView::sessionCancelled, this,
+                &FilterGalleryDialog::previewSourceChanged);
+        connect(view_, &QObject::destroyed, this, &FilterGalleryDialog::previewSourceChanged);
+        scheduleThumbnail();
     }
 }
 
@@ -613,60 +632,96 @@ void FilterGalleryDialog::selectEffect(int index)
 
 FilterGalleryDialog::~FilterGalleryDialog()
 {
-    if (view_) {
-        filter_gallery_preview_cancel(*view_);
-        filter_gallery_sample_cancel(*view_);
-    }
+    stopPreviewWork();
+    if (view_) { filter_smart_source_release(*view_); }
 }
 
 void FilterGalleryDialog::schedulePreview()
 {
     if (view_) { filter_gallery_preview_cancel(*view_); }
     previewPollTimer_->stop();
+    previewWaitingForDisplay_ = settledDuringPreview_ = false;
     previewDirty_ = true;
-    previewTimer_->start();
+    if (!finished_ && !committing_) {
+        previewTimer_->start();
+    }
+}
+
+void FilterGalleryDialog::previewSourceChanged()
+{
+    previewWaitingForDisplay_ = false;
+    previewCanvas_->image = {};
+    previewCanvas_->baked = false;
+    previewCanvas_->status.clear();
+    previewCanvas_->update();
+
+    thumbnailTimer_->stop();
+    samplePollTimer_->stop();
+    thumbnailPollTimer_->stop();
+    if (view_) { filter_gallery_sample_cancel(*view_); }
+    thumbnailDelayedRetry_ = false;
+    thumbnailSample_ = {};
+    thumbnailRgba_.clear();
+    for (int i = 0; i < nextThumbnail_; ++i) {
+        thumbnails_.at(i)->setIcon(QIcon());
+    }
+    nextThumbnail_ = 0;
+    scheduleThumbnail();
+    schedulePreview();
 }
 
 // A scrollbar change reuses the cached copy while the pane stays inside it, so
 // a pan moves already-filtered pixels; only leaving the cache re-filters.
 void FilterGalleryDialog::previewScrolled()
 {
+    // The status label stays put in the pane while the picture moves under it.
+    if (!previewCanvas_->status.isEmpty()) { previewCanvas_->update(); }
     if (!previewDirty_ && previewCoversNeeded()) {
         return;
     }
     schedulePreview();
 }
 
+void FilterGalleryDialog::visibleStack(QStringList* kinds, QList<double>* params) const
+{
+    for (const Effect& effect : effects_) {
+        if (effect.visible) {
+            kinds->append(effect.kind);
+            params->append(effect.values);
+        }
+    }
+}
+
 void FilterGalleryDialog::runPreview()
 {
+    previewWaitingForDisplay_ = false;
     if (!hasOriginalDocument()) {
+        previewCanvas_->baked = false;
+        previewCanvas_->image = {};
+        previewCanvas_->status = QCoreApplication::translate("PicturaUi", "Preview unavailable");
+        layoutPreview();
         return;
     }
     QStringList kinds;
     QList<double> params;
-    for (const Effect& effect : effects_) {
-        if (effect.visible) {
-            kinds.append(effect.kind);
-            params.append(effect.values);
-        }
-    }
-    // Filter the pane plus its filter-context and pan margins on a copy reduced
-    // to about one pixel per device pixel; the document is untouched until OK
-    // filters the layer at full resolution.
+    visibleStack(&kinds, &params);
+    // Include the pane's filter context and pan margins. OK still runs the
+    // filter at document resolution.
     const QRect region = paddedRegion();
     if (region.isEmpty()) {
         return;
     }
-    const double scale = previewScale();
+    pendingPreviewRegion_ = region;
+    pendingPreviewScale_ = previewScale();
     if (!filter_gallery_preview_start(*view_, kinds, params, region.x(), region.y(),
-                                      region.width(), region.height(), scale)) {
-        previewCanvas_->image = QImage();
-        previewCanvas_->unavailable = true;
-        previewCanvas_->update();
+                                      region.width(), region.height(), pendingPreviewScale_)) {
+        showUnavailablePreview();
         return;
     }
-    pendingPreviewRegion_ = region;
-    pendingPreviewScale_ = scale;
+    if (previewCanvas_->image.isNull()) {
+        previewCanvas_->status = QCoreApplication::translate("DocumentCommand", "Working…");
+        previewCanvas_->update();
+    }
     previewPollTimer_->start();
     pollPreview();
 }
@@ -677,16 +732,55 @@ void FilterGalleryDialog::pollPreview()
     const QImage image = filter_gallery_preview_poll(*view_);
     if (filter_gallery_preview_busy(*view_)) { return; }
     previewPollTimer_->stop();
-    previewCanvas_->image = image;
-    previewCanvas_->unavailable = image.isNull();
     if (image.isNull()) {
-        previewCanvas_->update();
+        showUnavailablePreview();
         return;
     }
-    previewRegion_ = pendingPreviewRegion_;
+    const bool approximate = filter_gallery_preview_approximate(*view_);
+    previewCanvas_->image = image;
+    previewCanvas_->baked = false;
+    previewCanvas_->status = approximate
+        ? QCoreApplication::translate("PicturaUi", "Approximate preview") : QString();
+    previewRegion_ = approximate ? QRect(QPoint(), documentSize()) : pendingPreviewRegion_;
     previewScale_ = pendingPreviewScale_;
     previewDirty_ = false;
+    if (thumbnailSample_.isNull()) {
+        scheduleThumbnail();
+    }
     layoutPreview();
+}
+
+// No candidate: show the current picture when its pixels are ready, saying so.
+void FilterGalleryDialog::showUnavailablePreview()
+{
+    const QRect region = pendingPreviewRegion_;
+    previewCanvas_->image = filter_gallery_ready_display_crop(
+        *view_, region.x(), region.y(), region.width(), region.height());
+    previewCanvas_->baked = !previewCanvas_->image.isNull();
+    previewCanvas_->status = previewCanvas_->baked
+        ? QCoreApplication::translate("PicturaUi", "Preview unavailable — showing the current image")
+        : QCoreApplication::translate("PicturaUi", "Preview unavailable");
+    previewRegion_ = region;
+    previewScale_ = pendingPreviewScale_;
+    previewWaitingForDisplay_ = true;
+    if (previewCanvas_->baked && thumbnailSample_.isNull()) {
+        scheduleThumbnail();
+    }
+    layoutPreview();
+    if (settledDuringPreview_) { schedulePreview(); }
+}
+
+void FilterGalleryDialog::stopPreviewWork()
+{
+    previewTimer_->stop();
+    previewPollTimer_->stop();
+    samplePollTimer_->stop();
+    thumbnailTimer_->stop();
+    thumbnailPollTimer_->stop();
+    if (view_) {
+        filter_gallery_preview_cancel(*view_);
+        filter_gallery_sample_cancel(*view_);
+    }
 }
 
 // The document rect under the pane's viewport, clipped to the document.
@@ -740,7 +834,7 @@ QRect FilterGalleryDialog::paddedRegion() const
 
 bool FilterGalleryDialog::previewCoversNeeded() const
 {
-    if (!previewCanvas_ || previewCanvas_->image.isNull()) {
+    if (!previewCanvas_ || previewCanvas_->image.isNull() || previewCanvas_->baked) {
         return false;
     }
     const QRect needed = neededRegion();
@@ -775,7 +869,17 @@ QSize FilterGalleryDialog::documentSize() const
 
 QImage FilterGalleryDialog::previewImage() const
 {
-    return previewCanvas_->image;
+    return previewCanvas_->baked ? QImage() : previewCanvas_->image;
+}
+
+QImage FilterGalleryDialog::bakedPreviewImage() const
+{
+    return previewCanvas_->baked ? previewCanvas_->image : QImage();
+}
+
+QString FilterGalleryDialog::previewStatus() const
+{
+    return previewCanvas_->status;
 }
 
 double FilterGalleryDialog::fitZoom() const
@@ -853,6 +957,11 @@ void FilterGalleryDialog::stepZoom(bool zoomIn, const QPointF& anchor)
 void FilterGalleryDialog::showEvent(QShowEvent* event)
 {
     QDialog::showEvent(event);
+    if (finished_) {
+        finished_ = false;
+        committing_ = false;
+        previewSourceChanged();
+    }
     // CS6 opens at 100 %, or smaller when the picture does not fit.
     setZoom(fitZoom());
 }
@@ -924,18 +1033,76 @@ bool FilterGalleryDialog::eventFilter(QObject* watched, QEvent* event)
     return QDialog::eventFilter(watched, event);
 }
 
+void FilterGalleryDialog::scheduleThumbnail()
+{
+    if (!finished_ && !committing_ && view_ && nextThumbnail_ < thumbnails_.size()
+        && !thumbnailTimer_->isActive() && !samplePollTimer_->isActive()
+        && !thumbnailPollTimer_->isActive()) {
+        thumbnailTimer_->start(0);
+    }
+}
+
+// Every filter's thumbnail renders from one reduced copy of the picture.
+void FilterGalleryDialog::startSample()
+{
+    if (!view_ || !view_->has_document()) {
+        return;
+    }
+    const QSize doc(view_->document_width(), view_->document_height());
+    if (doc.isEmpty()) {
+        return;
+    }
+    thumbnailScale_ = std::max(double(kThumbnailSize.width()) / doc.width(),
+                               double(kThumbnailSize.height()) / doc.height());
+    const QSize sample = kThumbnailSize / thumbnailScale_;
+    thumbnailCenter_ = QRect(QPoint((doc.width() - sample.width()) / 2,
+                                    (doc.height() - sample.height()) / 2), sample);
+    const double fullScale =
+        std::min(1.0, double(kThumbnailSourceSide) / std::min(doc.width(), doc.height()));
+    // Keep an extreme-aspect document from allocating a long thin thumbnail proxy.
+    const QRect region = fullScale * std::max(doc.width(), doc.height()) <= kThumbnailMaxSide
+        ? QRect(QPoint(), doc) : thumbnailCenter_;
+    const double scale =
+        std::min(1.0, double(kThumbnailSourceSide) / std::min(region.width(), region.height()));
+    if (filter_gallery_sample_start(*view_, region.x(), region.y(), region.width(),
+                                    region.height(), scale)) {
+        samplePollTimer_->start();
+    } else {
+        useSample({});
+    }
+}
+
 void FilterGalleryDialog::pollSample()
 {
-    if (committing_) { samplePollTimer_->stop(); return; }
-    if (!hasOriginalDocument()) { samplePollTimer_->stop(); return; }
+    if (committing_ || !view_ || !view_->has_document()) { samplePollTimer_->stop(); return; }
     const QImage image = filter_gallery_sample_poll(*view_);
     if (filter_gallery_sample_busy(*view_)) { return; }
     samplePollTimer_->stop();
-    thumbnailSample_ = thumbnailSample(image);
+    useSample(image);
+}
+
+void FilterGalleryDialog::useSample(QImage seed)
+{
+    if (seed.isNull()) {
+        seed = filter_gallery_ready_display_crop(*view_, thumbnailCenter_.x(), thumbnailCenter_.y(),
+                                                 thumbnailCenter_.width(),
+                                                 thumbnailCenter_.height());
+    }
+    thumbnailSample_ = thumbnailSample(seed);
+    if (thumbnailSample_.isNull()) {
+        // Synchronous canvas paints do not emit pyramid_settled.
+        if (!thumbnailDelayedRetry_) {
+            thumbnailDelayedRetry_ = true;
+            thumbnailTimer_->start(kPreviewDelayMs);
+        }
+        return;
+    }
+    thumbnailRgba_.clear();
     for (int y = 0; y < thumbnailSample_.height(); ++y) {
         thumbnailRgba_.append(reinterpret_cast<const char*>(thumbnailSample_.constScanLine(y)),
                               thumbnailSample_.width() * 4);
     }
+    if (previewWaitingForDisplay_) { schedulePreview(); }
     renderNextThumbnail();
 }
 
@@ -947,12 +1114,17 @@ void FilterGalleryDialog::queueThumbnailForTest()
 
 void FilterGalleryDialog::renderNextThumbnail()
 {
-    if (committing_) { return; }
-    if (view_ && filter_gallery_thumbnail_busy(*view_)) {
-        QTimer::singleShot(30, this, &FilterGalleryDialog::renderNextThumbnail);
+    if (finished_ || committing_ || !view_ || nextThumbnail_ >= thumbnails_.size()) {
         return;
     }
-    if (nextThumbnail_ >= thumbnails_.size() || thumbnailSample_.isNull()) {
+    if (thumbnailSample_.isNull()) {
+        if (!samplePollTimer_->isActive()) {
+            startSample();
+        }
+        return;
+    }
+    if (filter_gallery_thumbnail_busy(*view_)) {
+        thumbnailTimer_->start(30);
         return;
     }
     QToolButton* thumb = thumbnails_.at(nextThumbnail_++);
@@ -962,11 +1134,11 @@ void FilterGalleryDialog::renderNextThumbnail()
         values = {4, 8, 25, 1, double(paperColor_.red()), double(paperColor_.green()),
                   double(paperColor_.blue())};
     }
-    if (!view_ || !filter_gallery_thumbnail_start(*view_, thumbnailRgba_, thumbnailSample_.width(),
-                                                  thumbnailSample_.height(), kind,
-                                                  values, thumbnailScale_)) {
+    if (!filter_gallery_thumbnail_start(*view_, thumbnailRgba_, thumbnailSample_.width(),
+                                        thumbnailSample_.height(), kind, values,
+                                        thumbnailScale_)) {
         thumb->setIcon(QPixmap::fromImage(thumbnailSample_));
-        QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
+        scheduleThumbnail();
         return;
     }
     thumbnailPollTimer_->start();
@@ -974,39 +1146,26 @@ void FilterGalleryDialog::renderNextThumbnail()
 
 void FilterGalleryDialog::pollThumbnail()
 {
-    if (committing_) { thumbnailPollTimer_->stop(); return; }
-    if (!view_) { thumbnailPollTimer_->stop(); return; }
+    if (committing_ || !view_) { thumbnailPollTimer_->stop(); return; }
     if (filter_gallery_thumbnail_busy(*view_)) { return; }
     thumbnailPollTimer_->stop();
     const QImage filtered = filter_gallery_thumbnail_poll(*view_);
     if (nextThumbnail_ > 0 && nextThumbnail_ <= thumbnails_.size()) {
         thumbnails_.at(nextThumbnail_ - 1)->setIcon(QPixmap::fromImage(filtered.isNull() ? thumbnailSample_ : filtered));
     }
-    QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
+    scheduleThumbnail();
 }
 
 FilterGalleryDialog::CommitResult FilterGalleryDialog::commit()
 {
     committing_ = true;
-    previewTimer_->stop();
-    previewPollTimer_->stop();
-    samplePollTimer_->stop();
-    thumbnailPollTimer_->stop();
+    stopPreviewWork();
     if (!hasOriginalDocument()) {
         return CommitResult::Refused;
     }
-    if (view_) {
-        filter_gallery_preview_cancel(*view_);
-        filter_gallery_sample_cancel(*view_);
-    }
     QStringList kinds;
     QList<double> params;
-    for (const Effect& effect : effects_) {
-        if (effect.visible) {
-            kinds.append(effect.kind);
-            params.append(effect.values);
-        }
-    }
+    visibleStack(&kinds, &params);
     lastStack() = effects_;
     if (kinds.isEmpty()) {
         return CommitResult::NothingVisible;

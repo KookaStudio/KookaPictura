@@ -22,6 +22,7 @@
 //! tiles runs through [`PictureViewRust::drop_file_preview`] first.
 
 mod backdrop;
+mod gallery_fallback;
 mod level_snapshot;
 pub(super) mod quick_compare;
 mod rebuild;

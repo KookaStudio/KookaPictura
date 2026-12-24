@@ -33,6 +33,7 @@ use picture_frame_icons::*;
 mod canvas_proxy;
 mod depth_gate;
 pub(super) mod displace_maps;
+mod gallery_ready;
 mod imp;
 pub(super) mod jobs;
 pub(super) mod lens_blur_depths;
@@ -41,6 +42,7 @@ mod lens_profiles;
 pub(super) mod liquify;
 pub(super) mod smart_apply;
 mod smart_proxy;
+mod smart_source_cache;
 pub(super) mod vanishing_point;
 mod vanishing_point_file;
 mod vanishing_point_retouch;
@@ -249,6 +251,20 @@ pub mod ffi {
             h: i32,
             scale: f64,
         ) -> QImage;
+
+        /// Copy current display pixels without synthesizing or queuing tiles.
+        fn filter_gallery_ready_display_crop(
+            view: &PictureView,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+        ) -> QImage;
+
+        /// Drop the decoded source kept for a dialog's Smart Object previews.
+        /// Call it when the dialog closes, not between control changes.
+        fn filter_smart_source_release(view: Pin<&mut PictureView>);
+        fn filter_smart_source_force_cold_for_test(view: Pin<&mut PictureView>, enable: bool);
 
         /// `kind` with `params` applied to a `width`×`height` straight-alpha
         /// RGBA8888 image, for a gallery thumbnail. `scale` is the image's

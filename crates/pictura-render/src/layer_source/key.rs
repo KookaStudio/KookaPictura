@@ -196,7 +196,7 @@ pub(super) fn embedded_key_for_host(so: &SmartObject, host: Option<u64>) -> u64 
 /// What of the host document an embedded source's render depends on: in a
 /// CMYK source document, its image resources, which carry the CMYK profile the
 /// source is mapped through (#1964).
-pub(super) fn host_key(doc: &Document) -> Option<u64> {
+pub(crate) fn host_key(doc: &Document) -> Option<u64> {
     (doc.source.mode() == Some(pictura_core::ColorMode::Cmyk)).then(|| doc.image_resources.ident())
 }
 

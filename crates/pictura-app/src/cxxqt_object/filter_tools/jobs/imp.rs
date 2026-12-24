@@ -31,6 +31,11 @@ pub(in crate::cxxqt_object) struct FilterJobs {
     gallery: Option<gallery::GalleryJob>,
     gallery_sample: Option<gallery::GalleryJob>,
     commit: Option<CommitJob>,
+    /// Decoded sources the open dialog's Smart Object previews share.
+    pub(in crate::cxxqt_object::filter_tools) smart_sources:
+        super::super::smart_source_cache::SmartSourceCache,
+    /// Test seam: treat the render cache as cold.
+    pub(in crate::cxxqt_object::filter_tools) force_cold_for_test: bool,
     pub(in crate::cxxqt_object) commit_status: OpStatus,
     panic_for_test: i32,
     #[cfg(test)]
@@ -829,6 +834,7 @@ impl FilterJobs {
 
     pub(in crate::cxxqt_object) fn cancel_all(&mut self) {
         self.cancel_preview();
+        self.smart_sources = Default::default();
         if let Some(worker) = self.retiring_preview.take() {
             retirement::enqueue(move || {
                 let _ = worker.join();

@@ -16,6 +16,25 @@ pub(crate) fn embedded_source(so: &SmartObject, doc: &Document) -> Option<Arc<Pi
     })
 }
 
+/// The cached embedded source. A miss or in-flight build never starts work.
+pub(crate) fn embedded_source_if_ready(
+    so: &SmartObject,
+    doc: &Document,
+) -> Option<Arc<PixelBuffer>> {
+    if !ready_source_key_allowed(so) {
+        return None;
+    }
+    ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so, doc)))
+}
+
+pub(super) fn ready_source_key_allowed(so: &SmartObject) -> bool {
+    // Hashing an unstamped tiled payload would materialize it on the caller's thread.
+    so.payload_digest != 0
+        || !so
+            .payload_plane()
+            .is_some_and(pictura_core::Plane::is_tiled)
+}
+
 /// The embedded source as decoded, before any host-document mapping: what
 /// Place records CMYK encodings from. Not cached.
 pub(crate) fn decoded_embedded_source(so: &SmartObject) -> Option<PixelBuffer> {
