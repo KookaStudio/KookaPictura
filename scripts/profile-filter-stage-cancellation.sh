@@ -29,7 +29,7 @@ run_case() {
             "$driver" --suite "$suite" "$case_name" -maxwarnings 0 >"$log" 2>&1
         status=$?
         printf '%s\n' "$status" >"$log.exit"
-        if ((status != 0)) || ! rg -q "filter cancellation $stage completed_work" "$log"; then
+        if ((status != 0)) || ! grep -qF "filter cancellation $stage completed_work" "$log"; then
             printf 'Unverified stage %s sample %s. See %s\n' "$name" "$sample" "$log" >&2
             failed=1
         fi

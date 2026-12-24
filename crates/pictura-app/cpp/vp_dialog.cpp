@@ -357,7 +357,10 @@ bool VanishingPointDialog::applyPasteResult(int result, bool refresh)
 bool VanishingPointDialog::beginFloatEdit(FloatEdit edit, const QPointF& point,
                                            Qt::KeyboardModifiers mods)
 {
-    if (!sessionReady() || !view_) { return false; }
+    // A queued Alt-click can require another composite before replay finishes.
+    const bool continuing = edit == FloatEdit::Marquee && floatEdit_ == FloatEdit::Marquee;
+    if ((!sessionReady() && !continuing) || !view_) { return false; }
+    canvas_->finishDrag();
     auto action = VpFloatEdit::Drop;
     switch (edit) {
     case FloatEdit::Deselect: action = VpFloatEdit::Deselect; break;

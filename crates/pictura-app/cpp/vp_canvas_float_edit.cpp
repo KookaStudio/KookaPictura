@@ -1,6 +1,7 @@
 #include "vp_canvas.h"
 
 #include <QtCore/QTimer>
+#include <QtGui/QMouseEvent>
 
 #include <utility>
 
@@ -31,38 +32,72 @@ bool VpCanvas::deferFloatGesture(Mode mode, const QPointF& point, Qt::KeyboardMo
 void VpCanvas::completeFloatEdit(bool gestureStarted)
 {
     floatEditPending_ = false;
+    floatMarqueePending_ = floatPress_ && floatPress_->mode == Mode::Marquee;
+    const bool stroke = floatPress_ && floatPress_->mode != Mode::Marquee;
     if (floatPress_) {
         const FloatPress press = *std::exchange(floatPress_, std::nullopt);
-        if (press.mode != Mode::Marquee) {
+        dragMode_ = press.mode;
+        if (stroke) {
             gestureStarted = beginToolGesture(press.mode, press.point, press.modifiers);
         }
         if (gestureStarted) {
             drag_ = Drag::Tool;
-            dragMode_ = press.mode;
         }
     }
-    refreshAll();
+    refreshAll(!stroke);
     replayingFloatInput_ = true;
     replayFloatInput();
 }
 
+void VpCanvas::queueFloatPress(QMouseEvent* event, bool doubleClick)
+{
+    if (event->button() != Qt::LeftButton || (!floatPress_ && !replayingFloatInput_)
+        || acceptsFloatInput()) { return; }
+    const Mode mode = floatPress_ ? floatPress_->mode : dragMode_;
+    const auto kind = doubleClick && mode == Mode::Marquee ? FloatInput::SelectPlane : FloatInput::Press;
+    floatInput_.append(FloatInput{kind, toDocument(event->position()), event->modifiers()});
+}
+
 bool VpCanvas::acceptsFloatInput() const
 {
-    const bool active = floatPress_.has_value() || (replayingFloatInput_ && drag_ == Drag::Tool);
-    return active && (floatInput_.isEmpty() || !floatInput_.constLast().released);
+    if (!floatInput_.isEmpty()) {
+        const auto last = floatInput_.constLast().kind;
+        return last == FloatInput::Press || last == FloatInput::Move;
+    }
+    return floatPress_.has_value() || (replayingFloatInput_ && drag_ == Drag::Tool);
 }
 
 void VpCanvas::replayFloatInput()
 {
     if (!replayingFloatInput_) { return; }
-    if (drag_ != Drag::Tool) {
-        floatInput_.clear();
-    } else if (!floatInput_.isEmpty()) {
+    if (!floatInput_.isEmpty()) {
         const FloatInput input = floatInput_.takeFirst();
-        if (input.released) {
-            releaseToolGesture();
-        } else {
-            moveToolGesture(input.point, input.shift);
+        switch (input.kind) {
+        case FloatInput::SelectPlane:
+            vp_select_plane(input.point.x(), input.point.y());
+            changed();
+            break;
+        case FloatInput::Press:
+            if (deferFloatGesture(dragMode_, input.point, input.modifiers)) {
+                if (floatEditPending_) {
+                    replayingFloatInput_ = false;
+                    return;
+                }
+            } else {
+                if (beginToolGesture(dragMode_, input.point, input.modifiers)) {
+                    drag_ = Drag::Tool;
+                }
+                changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+            }
+            break;
+        case FloatInput::Release:
+            if (drag_ == Drag::Tool) { releaseToolGesture(); }
+            break;
+        case FloatInput::Move:
+            if (drag_ == Drag::Tool) {
+                moveToolGesture(input.point, input.modifiers.testFlag(Qt::ShiftModifier));
+            }
+            break;
         }
     }
     if (!floatInput_.isEmpty()) {

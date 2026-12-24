@@ -147,6 +147,7 @@ void VpCanvas::cancelPreview()
 {
     previewActive_ = false;
     floatEditPending_ = false;
+    floatMarqueePending_ = false;
     replayingFloatInput_ = false;
     deferredZoomRelease_ = false;
     floatPress_.reset();
@@ -249,6 +250,7 @@ void VpCanvas::advancePlanes()
         floatCorners_ = std::move(pendingFloatCorners_);
         planesPending_ = false;
         planeInputBlocked_ = false;
+        floatMarqueePending_ = false;
         flushPendingDelete();
         update();
     }
@@ -256,6 +258,7 @@ void VpCanvas::advancePlanes()
 
 void VpCanvas::setMode(Mode mode)
 {
+    if (mode != mode_) { floatMarqueePending_ = false; }
     mode_ = mode;
     if (mode != Mode::CreatePlane) {
         cancelPending();
@@ -528,7 +531,10 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 
 void VpCanvas::mousePressEvent(QMouseEvent* event)
 {
-    if (floatEditPending_ || replayingFloatInput_) { return; }
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, false);
+        return;
+    }
     setFocus(Qt::MouseFocusReason);
     const QPointF pos = event->position();
     const Mode mode = event->button() == Qt::MiddleButton ? Mode::Hand : effectiveMode();
@@ -542,7 +548,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
-    if (planesPending_ && mode != Mode::Zoom &&
+    if (planesPending_ && mode != Mode::Zoom && !(floatMarqueePending_ && mode == Mode::Marquee) &&
         (planeInputBlocked_ || (mode != Mode::Brush && mode != Mode::Stamp))) { return; }
     const QPointF doc = toDocument(pos);
     switch (mode) {
@@ -599,7 +605,14 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
 
 void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (planesPending_ || floatEditPending_ || replayingFloatInput_) { return; }
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, true);
+        return;
+    }
+    if (planesPending_ && !(floatMarqueePending_ && effectiveMode() == Mode::Marquee)) {
+        if (effectiveMode() == Mode::Brush || effectiveMode() == Mode::Stamp) { mousePressEvent(event); }
+        return;
+    }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
         FilterWorkspaceStage profile("vp-select-plane");
@@ -620,7 +633,7 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     if (floatEditPending_ || replayingFloatInput_) {
         if (event->buttons().testFlag(Qt::LeftButton) && acceptsFloatInput()) {
-            floatInput_.append(FloatInput{doc, shift, false});
+            floatInput_.append(FloatInput{FloatInput::Move, doc, event->modifiers()});
         }
         return;
     }
@@ -651,10 +664,15 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
     if (floatEditPending_ || replayingFloatInput_) {
         if (event->button() == Qt::LeftButton && acceptsFloatInput()) {
-            floatInput_.append(FloatInput{{}, false, true});
+            floatInput_.append(FloatInput{FloatInput::Release, {}, {}});
         }
         return;
     }
+    finishDrag();
+}
+
+void VpCanvas::finishDrag()
+{
     if (drag_ == Drag::Plane) {
         vp_drag_end();
         changed();

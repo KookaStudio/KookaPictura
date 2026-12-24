@@ -142,6 +142,9 @@ private slots:
     void stagedFloatImplicitEdits_data();
     void stagedFloatImplicitEdits();
     void stagedFloatInputResetsAtRelease();
+    void stagedFloatShortcutEndsDrag();
+    void stagedFloatFollowUp();
+    void stagedFloatNoOpKeepsPreview();
     void stagedFloatCancelAndStaleResults();
 
 private:

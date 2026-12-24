@@ -109,7 +109,14 @@ void VanishingPointRetouchTest::stagedFloatImplicitEdits()
 
     QTRY_VERIFY_WITH_TIMEOUT(pictura::filter_preview_checkpoint_reached(*view), 10000);
     QVERIFY(!dialog->sessionReady());
+    if (brush || stamp) { canvas->pausePreviewTakeForTest(true); }
     pictura::filter_preview_hold_for_test(*view, false);
+    if (brush || stamp) {
+        QTRY_VERIFY_WITH_TIMEOUT(dialog->sessionReady(), 10000);
+        QVERIFY(canvas->previewPending());
+        QVERIFY(!canvas->planeInputBlockedForTest());
+        canvas->pausePreviewTakeForTest(false);
+    }
     QTRY_VERIFY_WITH_TIMEOUT(dialog->sessionReady() && !canvas->planesPendingForTest()
                                  && !canvas->previewPending(), 10000);
     watchdog.stop();
@@ -253,4 +260,102 @@ void VanishingPointRetouchTest::stagedFloatCancelAndStaleResults()
         replacement.reject();
         QVERIFY(window_->closeActiveDocument(false));
     }
+}
+
+void VanishingPointRetouchTest::stagedFloatShortcutEndsDrag()
+{
+    for (auto button : {Qt::LeftButton, Qt::MiddleButton}) {
+        auto dialog = showDialog();
+        QVERIFY(dialog);
+        prepareFloatingSelection(*dialog);
+        auto* canvas = dialog->canvas();
+        const QPointF start = canvas->toWidget(QPointF(200, 150));
+        const QPointF end = canvas->toWidget(QPointF(230, 160));
+        sendMouse(canvas, QEvent::MouseButtonPress, start, button, button);
+        sendMouse(canvas, QEvent::MouseMove, end, Qt::NoButton, button);
+        QTest::keyClick(dialog.get(), Qt::Key_D, Qt::ControlModifier);
+        sendMouse(canvas, QEvent::MouseButtonRelease, end, button, Qt::NoButton);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog->sessionReady() && !canvas->planesPendingForTest(), 10000);
+        QVERIFY(!pictura::vp_has_float());
+        QTest::keyClick(dialog.get(), Qt::Key_Z, Qt::ControlModifier);
+        QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_has_float() && !canvas->planesPendingForTest(), 10000);
+        const auto before = pictura::vp_float_corners();
+        QCOMPARE(before.size(), size_t(8));
+        const QPointF origin = canvas->toWidget(QPointF());
+        sendMouse(canvas, QEvent::MouseMove, start + QPointF(50, 25), Qt::NoButton, Qt::NoButton);
+        QCOMPARE(canvas->toWidget(QPointF()), origin);
+        const auto after = pictura::vp_float_corners();
+        QCOMPARE(after.size(), before.size());
+        QCOMPARE(after[0], before[0]);
+        if (button == Qt::LeftButton) {
+            QTest::keyClick(dialog.get(), Qt::Key_Z, Qt::ControlModifier);
+            const auto initial = pictura::vp_float_corners();
+            QCOMPARE(initial.size(), size_t(8));
+            QVERIFY(initial[0] < before[0]);
+        }
+        dialog->reject();
+        QVERIFY(window_->closeActiveDocument(false));
+    }
+}
+
+void VanishingPointRetouchTest::stagedFloatFollowUp()
+{
+    for (bool doubleClick : {false, true}) {
+        auto dialog = showDialog();
+        QVERIFY(dialog);
+        prepareFloatingSelection(*dialog);
+        auto* canvas = dialog->canvas();
+        const QPointF pos = canvas->toWidget(QPointF(130, 100));
+        click(canvas, QPointF(130, 100));
+        QVERIFY(!dialog->sessionReady());
+        if (doubleClick) {
+            sendMouse(canvas, QEvent::MouseButtonDblClick, pos, Qt::LeftButton, Qt::LeftButton);
+            sendMouse(canvas, QEvent::MouseButtonRelease, pos, Qt::LeftButton, Qt::NoButton);
+        } else {
+            drag(canvas, QPointF(130, 100), QPointF(160, 120));
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(dialog->sessionReady() && !canvas->planesPendingForTest(), 10000);
+        QVERIFY(pictura::vp_has_marquee());
+        const auto outline = pictura::vp_marquee_outline();
+        QVERIFY(outline.size() >= 8);
+        double left = outline[0];
+        for (size_t i = 2; i < outline.size(); i += 2) { left = qMin(left, outline[i]); }
+        QCOMPARE(qRound(left), doubleClick ? 100 : 130);
+        dialog->reject();
+        QVERIFY(window_->closeActiveDocument(false));
+    }
+}
+
+void VanishingPointRetouchTest::stagedFloatNoOpKeepsPreview()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    auto* canvas = dialog->canvas();
+    auto* view = window_->activeView();
+    QVERIFY(view);
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest(), 10000);
+    const double corners[] = {420, 60, 620, 60, 620, 240, 420, 240};
+    QCOMPARE(pictura::vp_create(rust::Slice<const double>(corners, 8)), 0);
+    clipColour(40, 30, Qt::red);
+    QVERIFY(dialog->paste());
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest(), 10000);
+    PreviewHold hold{pictura::vp_preview_hold_for_test()};
+    pictura::vp_set_marquee_options(0, 80, 0, false);
+    canvas->refreshAll();
+    QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_preview_hold_reached_for_test(hold.id), 10000);
+    // Exercise the worker directly while the outstanding preview blocks plane input.
+    QVERIFY(pictura::vp_float_edit_start(*view, pictura::VpFloatEdit::MarqueePress,
+                                         520, 150, true, false));
+    canvas->suspendFloatEdit();
+    int result = -2;
+    QTRY_VERIFY_WITH_TIMEOUT(result != -2 || (result = pictura::vp_float_edit_poll(*view)) != -2, 10000);
+    QCOMPARE(result, 1);
+    pictura::vp_gesture_release();
+    canvas->completeFloatEdit(false);
+    pictura::vp_preview_hold_release_for_test(hold.id);
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->previewPending() && !canvas->planesPendingForTest(), 10000);
+    hold.watchdog.stop();
+    QVERIFY(!hold.watchdog.fired());
+    dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
 }
