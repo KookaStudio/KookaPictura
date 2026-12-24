@@ -2,9 +2,11 @@
 #include "api/engine_bridge.h"
 #include "dialogs.h"
 
+#include <QtCore/QAbstractItemModel>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
 #include <QtCore/QFileInfo>
+#include <QtCore/QSignalBlocker>
 #include <QtCore/QVariant>
 #include <QtGui/QFontMetricsF>
 #include <QtWidgets/QCheckBox>
@@ -20,6 +22,7 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 #include <algorithm>
@@ -46,34 +49,64 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
     setWindowTitle(tr("PDF Presentation"));
     setWindowModality(Qt::WindowModal);
     auto* layout = new QVBoxLayout(this);
-    auto* row = new QHBoxLayout;
-    files_ = new QListWidget(this);
+    auto* content = new QHBoxLayout;
+    layout->addLayout(content, 1);
+
+    auto* sourceGroup = new QGroupBox(tr("Source Files"), this);
+    sourceGroup->setObjectName(QStringLiteral("presentationSourceGroup"));
+    auto* sourceLayout = new QVBoxLayout(sourceGroup);
+    auto* open = new QCheckBox(tr("Add Open Files"), sourceGroup);
+    open->setObjectName(QStringLiteral("presentationAddOpen"));
+    open->setEnabled(!openDocuments_.isEmpty());
+    sourceLayout->addWidget(open);
+
+    auto* sourceRow = new QHBoxLayout;
+    files_ = new QListWidget(sourceGroup);
     files_->setObjectName(QStringLiteral("presentationSources"));
+    files_->setAccessibleName(tr("Source Files"));
     files_->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    row->addWidget(files_, 1);
+    files_->setDragDropMode(QAbstractItemView::InternalMove);
+    files_->setDefaultDropAction(Qt::MoveAction);
+    files_->setDropIndicatorShown(true);
+    sourceRow->addWidget(files_, 1);
     auto* buttons = new QVBoxLayout;
-    auto makeButton = [this, buttons](const QString& label, const QString& name) {
-        auto* button = new QPushButton(label, this);
-        button->setObjectName(name);
-        buttons->addWidget(button);
+    auto makeButton = [sourceGroup](QBoxLayout* placement, const QString& label, const char* name) {
+        auto* button = new QPushButton(label, sourceGroup);
+        button->setObjectName(QString::fromLatin1(name));
+        placement->addWidget(button);
         return button;
     };
-    auto* browse = makeButton(tr("Browse…"), QStringLiteral("presentationBrowse"));
-    auto* open = makeButton(tr("Add Open Files"), QStringLiteral("presentationAddOpen"));
-    auto* remove = makeButton(tr("Remove"), QStringLiteral("presentationRemove"));
-    auto* up = makeButton(tr("Move Up"), QStringLiteral("presentationUp"));
-    auto* down = makeButton(tr("Move Down"), QStringLiteral("presentationDown"));
+    auto* browse = makeButton(buttons, tr("Browse…"), "presentationBrowse");
+    auto* duplicate = makeButton(buttons, tr("Duplicate"), "presentationDuplicate");
+    auto* remove = makeButton(buttons, tr("Remove"), "presentationRemove");
+    auto* sort = makeButton(buttons, tr("Sort by Name"), "presentationSort");
     buttons->addStretch();
-    row->addLayout(buttons);
-    layout->addLayout(row);
-    auto* outputForm = new QFormLayout;
-    output_ = new QComboBox(this);
-    output_->setObjectName(QStringLiteral("presentationOutput"));
-    output_->addItems({tr("Multi-Page Document"), tr("Presentation")});
-    outputForm->addRow(tr("Output"), output_);
-    layout->addLayout(outputForm);
+    sourceRow->addLayout(buttons);
+    sourceLayout->addLayout(sourceRow, 1);
+
+    auto* reorder = new QHBoxLayout;
+    auto* up = makeButton(reorder, tr("Move Up"), "presentationUp");
+    auto* down = makeButton(reorder, tr("Move Down"), "presentationDown");
+    reorder->addStretch();
+    sourceLayout->addLayout(reorder);
+    content->addWidget(sourceGroup, 1);
+
+    auto* optionsColumn = new QVBoxLayout;
+    content->addLayout(optionsColumn);
+    auto* outputGroup = new QGroupBox(tr("Output Options"), this);
+    outputGroup->setObjectName(QStringLiteral("presentationOutputGroup"));
+    auto* outputLayout = new QVBoxLayout(outputGroup);
+    auto* documentMode = new QRadioButton(tr("Multi-Page Document"), outputGroup);
+    documentMode->setObjectName(QStringLiteral("presentationDocumentMode"));
+    documentMode->setChecked(true);
+    presentationMode_ = new QRadioButton(tr("Presentation"), outputGroup);
+    presentationMode_->setObjectName(QStringLiteral("presentationSlideshowMode"));
+    outputLayout->addWidget(documentMode);
+    outputLayout->addWidget(presentationMode_);
+    optionsColumn->addWidget(outputGroup);
 
     auto* presentation = new QGroupBox(tr("Presentation Options"), this);
+    presentation->setObjectName(QStringLiteral("presentationPlaybackGroup"));
     auto* presentationForm = new QFormLayout(presentation);
     timedAdvance_ = new QCheckBox(tr("Advance Every"), presentation);
     timedAdvance_->setObjectName(QStringLiteral("presentationTimedAdvance"));
@@ -89,16 +122,36 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
     transition_->addItems({tr("None"), tr("Dissolve"), tr("Wipe Left to Right"),
                            tr("Vertical Blinds"), tr("Box In")});
     presentationForm->addRow(tr("Transition"), transition_);
-    layout->addWidget(presentation);
+    optionsColumn->addWidget(presentation);
+    optionsColumn->addStretch();
 
     presentation->setEnabled(false);
     advanceSeconds_->setEnabled(false);
-    connect(output_, &QComboBox::currentIndexChanged, presentation,
-            [presentation](int index) { presentation->setEnabled(index == 1); });
+    connect(presentationMode_, &QRadioButton::toggled, presentation, &QWidget::setEnabled);
     connect(timedAdvance_, &QCheckBox::toggled, advanceSeconds_, &QWidget::setEnabled);
 
-    auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    auto* actions = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
     layout->addWidget(actions);
+    auto* save = actions->button(QDialogButtonBox::Save);
+    save->setDefault(true);
+    const auto updateActions = [this, duplicate, remove, sort, up, down, save] {
+        const auto selected = files_->selectedItems();
+        const int row = selected.size() == 1 ? files_->row(selected.first()) : -1;
+        const int count = files_->count();
+        duplicate->setEnabled(!selected.isEmpty());
+        remove->setEnabled(!selected.isEmpty());
+        sort->setEnabled(count > 1);
+        up->setEnabled(row > 0);
+        down->setEnabled(row >= 0 && row + 1 < count);
+        save->setEnabled(count > 0);
+    };
+    connect(files_, &QListWidget::itemSelectionChanged, this, updateActions);
+    connect(files_->model(), &QAbstractItemModel::rowsInserted, this, updateActions);
+    connect(files_->model(), &QAbstractItemModel::rowsRemoved, this, updateActions);
+    connect(files_->model(), &QAbstractItemModel::rowsMoved, this, updateActions);
+    connect(files_->model(), &QAbstractItemModel::layoutChanged, this, updateActions);
+    updateActions();
+
     connect(browse, &QPushButton::clicked, this, [this] {
         QStringList patterns;
         for (const QString& suffix : generatorSourceSuffixes()) {
@@ -109,8 +162,39 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
         if (!paths.isEmpty()) startFolder_ = QFileInfo(paths.first()).absolutePath();
         addFiles(paths);
     });
-    connect(open, &QPushButton::clicked, this, &PdfPresentationDialog::addOpenDocuments);
-    connect(remove, &QPushButton::clicked, this, [this] { qDeleteAll(files_->selectedItems()); });
+    const auto isOpenSource = [this](const QListWidgetItem* item) {
+        return entries_.at(item->data(Qt::UserRole).toInt()).path.isEmpty();
+    };
+    connect(open, &QCheckBox::toggled, this, [this, isOpenSource](bool checked) {
+        if (checked) {
+            for (const auto& source : openDocuments_) {
+                appendSource(source);
+            }
+        } else {
+            for (int row = files_->count() - 1; row >= 0; --row) {
+                if (isOpenSource(files_->item(row))) {
+                    delete files_->takeItem(row);
+                }
+            }
+        }
+    });
+    connect(duplicate, &QPushButton::clicked, this, [this] {
+        for (int row = files_->count() - 1; row >= 0; --row) {
+            const auto* item = files_->item(row);
+            if (item->isSelected()) {
+                files_->insertItem(row + 1, item->clone());
+            }
+        }
+    });
+    connect(remove, &QPushButton::clicked, this, [this, open, isOpenSource] {
+        qDeleteAll(files_->selectedItems());
+        for (int row = 0; row < files_->count(); ++row) {
+            if (isOpenSource(files_->item(row))) return;
+        }
+        const QSignalBlocker block(open);
+        open->setChecked(false);
+    });
+    connect(sort, &QPushButton::clicked, this, [this] { files_->sortItems(); });
     connect(up, &QPushButton::clicked, this, [this] { moveSelected(-1); });
     connect(down, &QPushButton::clicked, this, [this] { moveSelected(1); });
     connect(actions, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -125,28 +209,25 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
 
 PdfPresentationConfig PdfPresentationDialog::presentationOptions() const
 {
-    if (output_->currentIndex() != 1) return {};
+    if (!presentationMode_->isChecked()) return {};
     return {true, timedAdvance_->isChecked() ? advanceSeconds_->value() : 0,
             transition_->currentIndex()};
 }
 
 void PdfPresentationDialog::appendSource(const PresentationSource& source)
 {
-    auto* item = new QListWidgetItem(source.label, files_);
+    auto* item = new QListWidgetItem(source.label);
+    item->setFlags(item->flags() & ~Qt::ItemIsDropEnabled);
     item->setData(Qt::UserRole, static_cast<int>(entries_.size()));
     entries_.append(source);
     item->setToolTip(source.path);
+    files_->addItem(item);
 }
 
 void PdfPresentationDialog::addFiles(const QStringList& paths)
 {
     for (const auto& path : paths)
         if (QFileInfo(path).isFile()) appendSource({QFileInfo(path).fileName(), path, nullptr});
-}
-
-void PdfPresentationDialog::addOpenDocuments()
-{
-    for (const auto& source : openDocuments_) appendSource(source);
 }
 
 QList<PresentationSource> PdfPresentationDialog::sources() const
@@ -161,12 +242,12 @@ QList<PresentationSource> PdfPresentationDialog::sources() const
 
 void PdfPresentationDialog::moveSelected(int delta)
 {
-    const int row = files_->currentRow();
+    const auto selected = files_->selectedItems();
+    if (selected.size() != 1) return;
+    const int row = files_->row(selected.first());
     const int target = row + delta;
     if (row < 0 || target < 0 || target >= files_->count()) return;
-    auto* item = files_->takeItem(row);
-    files_->insertItem(target, item);
-    files_->setCurrentItem(item);
+    files_->model()->moveRow({}, row, {}, target + (delta > 0 ? 1 : 0));
 }
 
 QStringList contactSheetFiles(const QString& folder, QString* error)

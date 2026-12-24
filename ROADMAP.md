@@ -886,9 +886,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       Pictura-native action events, and Crop and Straighten Photos handles flat
       scans with separated, contrasting photos. PDF Presentation, Contact Sheet
       II, Picture Package, Photomerge, and Web Photo Gallery have bounded
-      JPEG/PNG workflows. PDF Presentation offers full-screen display, timed
-      page advance and standard transitions. Loop After Last Page and Contact
-      Sheet Bridge input remain open. Picture Package uses Pictura layouts, Gallery uses
+      JPEG/PNG workflows. PDF Presentation offers source duplication, name sorting,
+      drag ordering, full-screen display, timed page advance and standard transitions.
+      PDF slideshow looping, page backgrounds and metadata captions remain open,
+      as does Contact Sheet Bridge input. Picture Package uses Pictura layouts, Gallery uses
       original styles, and Photomerge uses approximate alignment and projections.
       Image Processor writes JPEG, PSD and TIFF from eligible folder sources
       or plain open documents and can reuse the first Raw settings for one run.

@@ -13,6 +13,7 @@
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QItemSelectionModel>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -22,6 +23,7 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QListWidget>
@@ -34,6 +36,7 @@ class AutomateGeneratorsTest : public QObject {
 private slots:
     void dialogModality();
     void contactSheetMenuWithoutDocument();
+    void presentationLayoutAndSaveState();
     void presentationOrderAndDuplicates();
     void presentationIncludesLiveDocuments();
     void presentationBrowseUsesSupportedFormats();
@@ -95,38 +98,125 @@ void AutomateGeneratorsTest::contactSheetMenuWithoutDocument()
     QVERIFY(frame->closeDocument(0, false));
 }
 
+void AutomateGeneratorsTest::presentationLayoutAndSaveState()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("source.png"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    pictura::PdfPresentationDialog dialog({}, dir.path());
+    dialog.show();
+    auto* sources = dialog.findChild<QGroupBox*>(QStringLiteral("presentationSourceGroup"));
+    auto* output = dialog.findChild<QGroupBox*>(QStringLiteral("presentationOutputGroup"));
+    auto* playback = dialog.findChild<QGroupBox*>(QStringLiteral("presentationPlaybackGroup"));
+    auto* list = dialog.findChild<QListWidget*>(QStringLiteral("presentationSources"));
+    auto* open = dialog.findChild<QCheckBox*>(QStringLiteral("presentationAddOpen"));
+    auto* duplicate = dialog.findChild<QPushButton*>(QStringLiteral("presentationDuplicate"));
+    auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("presentationRemove"));
+    auto* actions = dialog.findChild<QDialogButtonBox*>();
+    QVERIFY(sources && output && playback && list && open && duplicate && remove && actions);
+    QVERIFY(sources->isAncestorOf(list));
+    if (dialog.isRightToLeft()) {
+        QVERIFY(sources->geometry().left() > output->geometry().right());
+    } else {
+        QVERIFY(sources->geometry().right() < output->geometry().left());
+    }
+    QVERIFY(output->geometry().bottom() < playback->geometry().top());
+    auto* save = actions->button(QDialogButtonBox::Save);
+    QVERIFY(save && actions->button(QDialogButtonBox::Cancel));
+    QVERIFY(!save->isEnabled());
+    QVERIFY(!open->isEnabled());
+    QVERIFY(!duplicate->isEnabled());
+    QVERIFY(!remove->isEnabled());
+
+    dialog.addFiles({path});
+    QVERIFY(save->isEnabled());
+    list->setCurrentRow(0);
+    QVERIFY(duplicate->isEnabled());
+    QVERIFY(remove->isEnabled());
+    remove->click();
+    QVERIFY(!save->isEnabled());
+}
+
 void AutomateGeneratorsTest::presentationOrderAndDuplicates()
 {
     QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     const QString a = dir.filePath(QStringLiteral("a.png"));
     const QString b = dir.filePath(QStringLiteral("b.png"));
     QFile af(a), bf(b);
     QVERIFY(af.open(QIODevice::WriteOnly)); af.close();
     QVERIFY(bf.open(QIODevice::WriteOnly)); bf.close();
     pictura::PdfPresentationDialog dialog({}, dir.path());
-    dialog.addFiles({a, b, b});
+    dialog.addFiles({b, a});
     auto* list = dialog.findChild<QListWidget*>(QStringLiteral("presentationSources"));
+    auto* duplicate = dialog.findChild<QPushButton*>(QStringLiteral("presentationDuplicate"));
+    auto* sort = dialog.findChild<QPushButton*>(QStringLiteral("presentationSort"));
+    auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("presentationRemove"));
     auto* up = dialog.findChild<QPushButton*>(QStringLiteral("presentationUp"));
-    QVERIFY(list); QVERIFY(up);
-    list->setCurrentRow(1); up->click();
-    const auto sources = dialog.sources();
-    QCOMPARE(sources.size(), 3);
-    QCOMPARE(sources[0].path, b); QCOMPARE(sources[1].path, a); QCOMPARE(sources[2].path, b);
+    auto* down = dialog.findChild<QPushButton*>(QStringLiteral("presentationDown"));
+    QVERIFY(list && duplicate && sort && remove && up && down);
+    const auto paths = [&] {
+        QStringList result;
+        for (const auto& source : dialog.sources()) result.append(source.path);
+        return result;
+    };
+
+    list->setCurrentRow(0, QItemSelectionModel::ClearAndSelect);
+    duplicate->click();
+    QCOMPARE(paths(), (QStringList{b, b, a}));
+    sort->click();
+    QCOMPARE(paths(), (QStringList{a, b, b}));
+    QCOMPARE(list->dragDropMode(), QAbstractItemView::InternalMove);
+    QVERIFY(list->model()->moveRow({}, 1, {}, 0));
+    QCOMPARE(paths(), (QStringList{b, a, b}));
+
+    list->setCurrentRow(0, QItemSelectionModel::ClearAndSelect);
+    down->click();
+    QCOMPARE(paths(), (QStringList{a, b, b}));
+    list->setCurrentRow(1, QItemSelectionModel::ClearAndSelect);
+    up->click();
+    QCOMPARE(paths(), (QStringList{b, a, b}));
+    list->setCurrentRow(2, QItemSelectionModel::ClearAndSelect);
+    QCOMPARE(list->selectedItems().size(), 1);
+    QCOMPARE(list->selectedItems().first(), list->item(2));
+    remove->click();
+    QCOMPARE(paths(), (QStringList{b, a}));
 }
 
 void AutomateGeneratorsTest::presentationIncludesLiveDocuments()
 {
-    auto* view = new pictura::PictureView;
-    pictura::PdfPresentationDialog dialog({{QStringLiteral("Untitled"), {}, view}}, {});
-    dialog.addOpenDocuments(); dialog.addOpenDocuments();
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("disk.png"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    auto view = std::make_unique<pictura::PictureView>();
+    pictura::PdfPresentationDialog dialog({{QStringLiteral("Untitled"), {}, view.get()}}, {});
+    dialog.addFiles({path});
+    auto* open = dialog.findChild<QCheckBox*>(QStringLiteral("presentationAddOpen"));
+    auto* list = dialog.findChild<QListWidget*>(QStringLiteral("presentationSources"));
+    auto* duplicate = dialog.findChild<QPushButton*>(QStringLiteral("presentationDuplicate"));
+    QVERIFY(open && list && duplicate);
+    QVERIFY(open->isEnabled() && !open->isChecked());
+    open->click();
+    list->setCurrentRow(1);
+    duplicate->click();
     const auto sources = dialog.sources();
-    QCOMPARE(sources.size(), 2);
-    QCOMPARE(sources[0].view.data(), view);
-    QVERIFY(sources[0].path.isEmpty());
-    QCOMPARE(sources[1].view.data(), view);
-    delete view;
-    QVERIFY(dialog.sources()[0].view.isNull());
+    QCOMPARE(sources.size(), 3);
+    QCOMPARE(sources[0].path, path);
+    QVERIFY(sources[1].path.isEmpty());
+    QCOMPARE(sources[1].view.data(), view.get());
+    QCOMPARE(sources[2].view.data(), view.get());
+    view.reset();
+    QVERIFY(dialog.sources()[1].view.isNull());
+
+    open->click();
+    QVERIFY(!open->isChecked());
+    QCOMPARE(dialog.sources().size(), 1);
+    QCOMPARE(dialog.sources()[0].path, path);
 }
 
 void AutomateGeneratorsTest::presentationBrowseUsesSupportedFormats()

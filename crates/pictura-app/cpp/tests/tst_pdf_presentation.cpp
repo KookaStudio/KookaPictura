@@ -19,6 +19,7 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSpinBox>
 #include <QtCore/QTimer>
 
@@ -149,18 +150,21 @@ void PdfPresentationTest::reorderAndDuplicate()
 void PdfPresentationTest::presentationControls()
 {
     pictura::PdfPresentationDialog dialog({}, {});
-    auto* output = dialog.findChild<QComboBox*>(QStringLiteral("presentationOutput"));
+    auto* document = dialog.findChild<QRadioButton*>(QStringLiteral("presentationDocumentMode"));
+    auto* slideshow = dialog.findChild<QRadioButton*>(QStringLiteral("presentationSlideshowMode"));
     auto* advance = dialog.findChild<QCheckBox*>(QStringLiteral("presentationTimedAdvance"));
     auto* seconds = dialog.findChild<QSpinBox*>(QStringLiteral("presentationAdvanceSeconds"));
     auto* transition = dialog.findChild<QComboBox*>(QStringLiteral("presentationTransition"));
-    QVERIFY(output && advance && seconds && transition);
-    QCOMPARE(output->currentIndex(), 0);
+    QVERIFY(document && slideshow && advance && seconds && transition);
+    QVERIFY(document->isChecked());
+    QVERIFY(!slideshow->isChecked());
     QVERIFY(!advance->isEnabled());
     QVERIFY(!seconds->isEnabled());
     QVERIFY(!transition->isEnabled());
     QVERIFY(!dialog.presentationOptions().slideshow);
 
-    output->setCurrentIndex(1);
+    slideshow->click();
+    QVERIFY(!document->isChecked());
     QVERIFY(dialog.presentationOptions().slideshow);
     QVERIFY(advance->isEnabled());
     QVERIFY(!advance->isChecked());
@@ -175,7 +179,8 @@ void PdfPresentationTest::presentationControls()
     advance->setChecked(true);
     QVERIFY(seconds->isEnabled());
     QCOMPARE(dialog.presentationOptions().advance_seconds, 5);
-    output->setCurrentIndex(0);
+    document->click();
+    QVERIFY(!slideshow->isChecked());
     QVERIFY(!advance->isEnabled());
     QVERIFY(!seconds->isEnabled());
     QVERIFY(!transition->isEnabled());
@@ -192,12 +197,12 @@ void PdfPresentationTest::presentationSavesSelectedFields()
     QVERIFY(!source.isEmpty());
     pictura::PdfPresentationDialog dialog({}, {});
     dialog.addFiles({source, source});
-    auto* output = dialog.findChild<QComboBox*>(QStringLiteral("presentationOutput"));
+    auto* slideshow = dialog.findChild<QRadioButton*>(QStringLiteral("presentationSlideshowMode"));
     auto* advance = dialog.findChild<QCheckBox*>(QStringLiteral("presentationTimedAdvance"));
     auto* seconds = dialog.findChild<QSpinBox*>(QStringLiteral("presentationAdvanceSeconds"));
     auto* transition = dialog.findChild<QComboBox*>(QStringLiteral("presentationTransition"));
-    QVERIFY(output && advance && seconds && transition);
-    output->setCurrentIndex(1);
+    QVERIFY(slideshow && advance && seconds && transition);
+    slideshow->click();
     advance->setChecked(true);
     seconds->setValue(7);
     transition->setCurrentIndex(2);

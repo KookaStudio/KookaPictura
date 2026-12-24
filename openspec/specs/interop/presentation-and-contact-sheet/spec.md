@@ -30,6 +30,22 @@ The PDF Presentation dialog SHALL accept chosen files and open documents within 
 - **WHEN** it is added to a presentation and exported
 - **THEN** the page reflects its current composite and the document remains unchanged
 
+### Requirement: PDF Presentation dialog controls
+
+The PDF Presentation dialog SHALL place Source Files beside Output Options and Presentation Options. Output Options SHALL offer exclusive Multi-Page Document and Presentation radio choices. The dialog SHALL expose Save and Cancel and SHALL disable Save while its source list is empty.
+
+#### Scenario: PDF Presentation layout and Save availability [pdf_layout_save]
+- **WHEN** the dialog opens and the user adds or removes sources
+- **THEN** the source group appears beside the two options groups, the two modes are exclusive, and Save is available while source rows exist
+
+#### Scenario: Edit presentation source order [pdf_layout_edit_sources]
+- **WHEN** the user duplicates or removes selected rows, sorts by name, or reorders the rows by dragging or using the move buttons
+- **THEN** the export source list reflects the visible row order and retains the remaining duplicate rows
+
+#### Scenario: Toggle open presentation sources [pdf_layout_open_files]
+- **WHEN** the user checks and clears Add Open Files with both disk files and open views available
+- **THEN** checking adds the open views as live sources, and clearing removes those rows, including their duplicates, while retaining disk sources
+
 ### Requirement: Practical PDF source limits
 The application SHALL accept PNG and JPEG files no larger than 32 MiB and RGB or grayscale 8-bit open documents with at most one plain pixel layer. Each source SHALL be no larger than 8192 pixels per side or 16,000,000 pixels in total. The PDF job SHALL reserve the checked practical per-page working-set estimate before loading or snapshotting, retain that reservation until the page is released, and enforce the project codec budget and decoded dimensions. These limits are a practical working-set policy and do not assert a formal bound on third-party allocations.
 

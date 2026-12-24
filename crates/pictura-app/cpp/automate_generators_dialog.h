@@ -13,6 +13,7 @@ class QDoubleSpinBox;
 class QFontComboBox;
 class QLineEdit;
 class QListWidget;
+class QRadioButton;
 class QSpinBox;
 
 namespace pictura {
@@ -33,7 +34,6 @@ public:
     QList<PresentationSource> sources() const;
     PdfPresentationConfig presentationOptions() const;
     void addFiles(const QStringList& paths);
-    void addOpenDocuments();
 
 private:
     void appendSource(const PresentationSource& source);
@@ -42,7 +42,7 @@ private:
     QList<PresentationSource> entries_;
     QString startFolder_;
     QListWidget* files_ = nullptr;
-    QComboBox* output_ = nullptr;
+    QRadioButton* presentationMode_ = nullptr;
     QCheckBox* timedAdvance_ = nullptr;
     QSpinBox* advanceSeconds_ = nullptr;
     QComboBox* transition_ = nullptr;
