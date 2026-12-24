@@ -867,7 +867,17 @@ void MenuRegistrar::wireToolCommands()
             return false;
         }
         const QString path = params.values.value(QStringLiteral("layerPath")).toString();
-        if (!path.isEmpty()) {
+        const QStringList paths =
+            params.values.value(QStringLiteral("layerPaths")).toVariant().toStringList();
+        if (paths.size() > 1) {
+            if (std::any_of(paths.begin(), paths.end(), [view](const QString& layer) {
+                    return layer_kind_path(*view, layer).isEmpty();
+                })) {
+                return false;
+            }
+            set_layer_target(*view, paths, path);
+            mask_edit_target_set(*view, QString());
+        } else if (!path.isEmpty()) {
             view->set_active_layer(path);
         }
         if (!view->begin_move_preview()) {
