@@ -54,13 +54,7 @@ pub fn set_save_options(
     rust.save_transient_options = None;
     rust.save_options = Some(settings);
     let raster = match SaveKind::from_code(kind) {
-        Some(SaveKind::Jpeg) => SaveRasterOptions {
-            quality: save_jpeg_quality_percent(o.jpeg_quality),
-            optimized: o.jpeg_format != 0,
-            progressive: o.jpeg_format == 2,
-            matte: o.jpeg_matte,
-            ..Default::default()
-        },
+        Some(SaveKind::Jpeg) => jpeg_raster_settings(&o),
         Some(SaveKind::Gif) => {
             rust.save_gif_options = Some(SaveGifOptions {
                 palette: o.gif_palette,
@@ -177,21 +171,14 @@ impl SaveGifOptions {
     }
 }
 
-pub fn set_save_raster_options(
-    mut view: Pin<&mut PictureView>,
-    quality: i32,
-    compression: i32,
-    optimized: bool,
-    progressive: bool,
-    matte: i32,
-) {
-    view.as_mut().rust_mut().save_raster_options = Some(SaveRasterOptions {
-        quality,
-        compression,
-        optimized,
-        progressive,
-        matte,
-    });
+fn jpeg_raster_settings(o: &SaveFormatOptions) -> SaveRasterOptions {
+    SaveRasterOptions {
+        quality: save_jpeg_quality_percent(o.jpeg_quality),
+        optimized: o.jpeg_format != 0,
+        progressive: o.jpeg_format == 2,
+        matte: o.jpeg_matte,
+        ..Default::default()
+    }
 }
 
 pub fn raster_preview_bytes(
@@ -350,6 +337,26 @@ mod tests {
         fields.avif_speed = -3;
         let o = settings(&fields);
         assert_eq!((o.quality, o.speed), (100, 0));
+    }
+
+    #[test]
+    fn jpeg_raster_options() {
+        for (jpeg_format, optimized, progressive) in
+            [(0, false, false), (1, true, false), (2, true, true)]
+        {
+            let fields = SaveFormatOptions {
+                jpeg_format,
+                jpeg_matte: 0xCC3300,
+                jpeg_quality: 6,
+                ..default_save_options()
+            };
+            let raster = jpeg_raster_settings(&fields);
+            assert_eq!(raster.optimized, optimized);
+            assert_eq!(raster.progressive, progressive);
+            assert_eq!(raster.matte, 0xCC3300);
+            assert_eq!(raster.quality, 81);
+        }
+        assert_eq!(jpeg_raster_settings(&default_save_options()).matte, -1);
     }
 
     #[test]

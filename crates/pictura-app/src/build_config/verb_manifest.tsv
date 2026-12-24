@@ -398,7 +398,6 @@ free	set_open_policy_override	set_open_policy_override	api/engine_bridge.h	pictu
 free	set_picker_choice	set_picker_choice	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_embed_profile	set_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_options	set_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
-free	set_save_raster_options	set_save_raster_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	srgb_to_lab	srgb_to_lab	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	start_relink_source	start_relink_source	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	start_vector_edit	start_vector_edit	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h

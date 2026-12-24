@@ -462,9 +462,16 @@ void SaveFormatOptionsTest::jpegQualityChangesSize()
     QVERIFY(view);
     const QString high = path("quality-high.jpg");
     const QString low = path("quality-low.jpg");
-    pictura::set_save_raster_options(*view, 100, -1, false, false, -1);
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegQuality = 12;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(high));
-    pictura::set_save_raster_options(*view, 5, -1, false, false, -1);
+    jpeg.jpegQuality = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(low));
     QVERIFY2(fileSize(low) < fileSize(high), "a lower quality is a smaller file");
     closeActive();
@@ -487,10 +494,13 @@ void SaveFormatOptionsTest::jpegFormatOption()
     QVERIFY(view);
     const QString baseline = path("baseline.jpg");
     const QString progressive = path("progressive.jpg");
-    pictura::set_save_raster_options(*view, 80, -1, false, false, -1);
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegFormat = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(baseline));
     QCOMPARE(jpegFrameMarker(baseline), 0xC0);
-    pictura::set_save_raster_options(*view, 80, -1, true, true, -1);
+    jpeg.jpegFormat = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(progressive));
     QCOMPARE(jpegFrameMarker(progressive), 0xC2);
     closeActive();
@@ -501,7 +511,9 @@ void SaveFormatOptionsTest::jpegMatte()
     pictura::PictureView* view = newView(QStringLiteral("transparent"));
     QVERIFY(view);
     const QString file = path("matte.jpg");
-    pictura::set_save_raster_options(*view, 90, -1, false, false, 0xCC3300);
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegMatte = 0xCC3300;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(file));
     const QImage image(file);
     QVERIFY(!image.isNull());
@@ -518,9 +530,12 @@ void SaveFormatOptionsTest::pngCompressionChangesSize()
     QVERIFY(view);
     const QString stored = path("stored.png");
     const QString packed = path("packed.png");
-    pictura::set_save_raster_options(*view, -1, 0, false, false, -1);
+    auto png = pictura::default_save_options();
+    png.pngCompression = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Png), png, {});
     QVERIFY(view->save(stored));
-    pictura::set_save_raster_options(*view, -1, 100, false, false, -1);
+    png.pngCompression = 100;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Png), png, {});
     QVERIFY(view->save(packed));
     QVERIFY2(fileSize(packed) < fileSize(stored), "compression shrinks the file");
     closeActive();
@@ -532,13 +547,15 @@ void SaveFormatOptionsTest::tiffCompressionTag()
     QVERIFY(view);
     const QString none = path("none.tif");
     const QString lzw = path("lzw.tif");
-    pictura::set_save_raster_options(*view, -1, 0, false, false, -1);
+    auto tiff = pictura::default_save_options();
+    tiff.tiffCompression = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(none));
     QCOMPARE(readTiffCompressionTag(none), 1);
-    pictura::set_save_raster_options(*view, -1, 1, false, false, -1);
+    tiff.tiffCompression = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(lzw));
     QCOMPARE(readTiffCompressionTag(lzw), 5);
-    auto tiff = pictura::default_save_options();
     tiff.tiffCompression = 4;
     tiff.tiffTransparency = false;
     pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
@@ -553,7 +570,10 @@ void SaveFormatOptionsTest::tiffTransparencyOffFlattens()
     pictura::PictureView* view = newView(QStringLiteral("transparent"));
     QVERIFY(view);
     const QString file = path("opaque.tif");
-    pictura::set_save_raster_options(*view, -1, 1, false, false, 0xFFFFFF);
+    auto tiff = pictura::default_save_options();
+    tiff.tiffCompression = 2;
+    tiff.tiffTransparency = false;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(file));
     // CI's Qt package has no TIFF image plugin; assert the written tags here.
     // The codec test checks the flattened pixel itself.

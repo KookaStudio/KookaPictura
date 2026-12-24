@@ -21,9 +21,12 @@ pub mod ffi {
         quality: i32,
         #[cxx_name = "targetKiB"]
         target_kib: i32,
+        /// 0 automatic, 1 reversible 5/3, 2 irreversible 9/7.
         wavelet: i32,
+        /// 0 automatic, 1 whole image, otherwise the tile edge in pixels.
         #[cxx_name = "tileSize"]
         tile_size: i32,
+        /// 0 automatic, 1 RLCP, 2 RPCL, 3 PCRL, 4 CPRL, 5 LRCP.
         progression: i32,
         xmp: bool,
         exif: bool,
@@ -33,17 +36,21 @@ pub mod ffi {
     #[namespace = "pictura"]
     #[derive(Clone, Copy)]
     struct SaveFormatOptions {
+        /// Save As quality from 0 to 12.
         #[cxx_name = "jpegQuality"]
         jpeg_quality: i32,
+        /// 0 baseline, 1 optimized baseline, 2 progressive.
         #[cxx_name = "jpegFormat"]
         jpeg_format: i32,
         #[cxx_name = "jpegScans"]
         jpeg_scans: i32,
+        /// Packed 0xRRGGBB, or -1 for no matte.
         #[cxx_name = "jpegMatte"]
         jpeg_matte: i32,
         #[cxx_name = "jpegPreview"]
         jpeg_preview: bool,
         jpeg2000: Jpeg2000Options,
+        /// 0 fastest through 100 smallest.
         #[cxx_name = "pngCompression"]
         png_compression: i32,
         #[cxx_name = "pngInterlace"]
@@ -56,16 +63,21 @@ pub mod ffi {
         bmp_rle: bool,
         #[cxx_name = "bmpFlip"]
         bmp_flip: bool,
+        /// 0 X1R5G5B5, 1 A1R5G5B5, 2 R5G6B5.
         #[cxx_name = "bmpAdvanced"]
         bmp_advanced: i32,
+        /// 0 none, 1 RLE, 2 LZW, 3 ZIP, 4 JPEG.
         #[cxx_name = "tiffCompression"]
         tiff_compression: i32,
         #[cxx_name = "tiffJpegQuality"]
         tiff_jpeg_quality: i32,
+        /// 0 interleaved, 1 per channel.
         #[cxx_name = "tiffPixelOrder"]
         tiff_pixel_order: i32,
+        /// 0 IBM PC, 1 Macintosh.
         #[cxx_name = "tiffByteOrder"]
         tiff_byte_order: i32,
+        /// 0 RLE, 1 ZIP, 2 discard.
         #[cxx_name = "tiffLayerCompression"]
         tiff_layer_compression: i32,
         #[cxx_name = "tiffPyramid"]
@@ -74,16 +86,20 @@ pub mod ffi {
         tiff_transparency: bool,
         #[cxx_name = "gifRowOrder"]
         gif_row_order: i32,
+        /// 0 exact, 1 web, 2 local perceptual, 3 local selective, 4 local adaptive.
         #[cxx_name = "gifPalette"]
         gif_palette: i32,
         #[cxx_name = "gifColors"]
         gif_colors: i32,
+        /// 0 none, 1 diffusion, 2 pattern, 3 noise.
         #[cxx_name = "gifDither"]
         gif_dither: i32,
         #[cxx_name = "gifAmount"]
         gif_amount: i32,
+        /// 0 none, 1 TIFF 1-bit, 2 TIFF 8-bit.
         #[cxx_name = "epsPreview"]
         eps_preview: i32,
+        /// 0 ASCII, 1 ASCII85, 2 binary, 3 JPEG.
         #[cxx_name = "epsEncoding"]
         eps_encoding: i32,
         #[cxx_name = "epsJpegQuality"]
@@ -106,6 +122,7 @@ pub mod ffi {
         dcs_preview: i32,
         #[cxx_name = "rawHeader"]
         raw_header: i32,
+        /// 0 interleaved, 1 non-interleaved.
         #[cxx_name = "rawInterleave"]
         raw_interleave: i32,
         #[cxx_name = "tgaDepth"]
@@ -116,6 +133,7 @@ pub mod ffi {
         cineon_bits: i32,
         #[cxx_name = "pictResolution"]
         pict_resolution: i32,
+        /// 0 none, 1 low, 2 medium, 3 high, 4 maximum JPEG quality.
         #[cxx_name = "pictCompression"]
         pict_compression: i32,
         #[cxx_name = "avifQuality"]
@@ -222,16 +240,6 @@ pub mod ffi {
         /// changes the document, its path, dirty flag, or history; false
         /// without writing on refusal.
         fn export_webp(view: &PictureView, path: &QString, quality: i32, lossless: bool) -> bool;
-
-        /// Store the format options the next raster save of this document uses.
-        fn set_save_raster_options(
-            view: Pin<&mut PictureView>,
-            quality: i32,
-            compression: i32,
-            optimized: bool,
-            progressive: bool,
-            matte: i32,
-        );
 
         fn default_save_options() -> SaveFormatOptions;
         fn normalize_save_options(options: SaveFormatOptions) -> SaveFormatOptions;
