@@ -110,7 +110,8 @@ public:
     DocWindow* windowOfCanvas(const ImageView* canvas) const;
 
     // Document lifecycle.
-    int addDocument(PictureView* view, const QString& path, bool asTab = false);
+    int addDocument(PictureView* view, const QString& path, bool asTab = false,
+                    const QString& displayName = {});
     int addLoadingDocument(PictureView* view, const QString& path, const QString& displayName,
                            quint64 token, const QString& recentPath, OpenKind kind);
     void finishLoadingDocument(int index);

@@ -78,6 +78,11 @@ void MenuRegistrar::wirePanelMenuCommands()
             panels_->layersPanel()->createGroupAtAnchor();
         }
     });
+    commands_->setHandler(command_ids::PanelLayersNewGroupFromLayers, [this]() {
+        if (panels_->layersPanel()) {
+            panels_->layersPanel()->openGroupFromLayersDialog();
+        }
+    });
     commands_->setHandler(command_ids::PanelChannelsDuplicateChannel, [this]() {
         if (runtime_.openDuplicateChannelDialog) {
             runtime_.openDuplicateChannelDialog();
@@ -234,6 +239,10 @@ void MenuRegistrar::wirePanelMenuCommands()
             return activeView() && activeView()->has_document();
         });
     }
+    commands_->setEnabledProvider(command_ids::PanelLayersNewGroupFromLayers, [this]() {
+        return activeView() && activeView()->has_document() && panels_ && panels_->layersPanel()
+            && !selectedLayerPaths().isEmpty();
+    });
     commands_->setEnabledProvider(command_ids::PanelLayersMoveUp, [this]() {
         return panels_ && panels_->layersPanel() && panels_->layersPanel()->canMoveCurrent(1);
     });

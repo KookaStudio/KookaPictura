@@ -15,6 +15,8 @@ mod paste_paths;
 pub use paste_paths::*;
 mod relink;
 pub use relink::*;
+mod linked_refresh;
+pub use linked_refresh::*;
 
 pub(super) fn error_text(error: &RasterError) -> QString {
     let kind = match error {

@@ -3027,6 +3027,54 @@ Näytönohjaimen ajuri: %5</translation>
         <source>Files</source>
         <translation>Tiedostot</translation>
     </message>
+    <message>
+        <source>Convert to Linked…</source>
+        <translation>Muunna linkitetyksi…</translation>
+    </message>
+    <message>
+        <source>Embed All Linked</source>
+        <translation>Upota kaikki linkitetyt</translation>
+    </message>
+    <message>
+        <source>Embed Linked</source>
+        <translation>Upota linkitetty</translation>
+    </message>
+    <message>
+        <source>Inspect Linked Source…</source>
+        <translation>Tarkista linkitetty lähde…</translation>
+    </message>
+    <message>
+        <source>New Group from Layers…</source>
+        <translation>Uusi ryhmä tasoista…</translation>
+    </message>
+    <message>
+        <source>New Group…</source>
+        <translation>Uusi ryhmä…</translation>
+    </message>
+    <message>
+        <source>New Layer…</source>
+        <translation>Uusi taso…</translation>
+    </message>
+    <message>
+        <source>Relink to File…</source>
+        <translation>Linkitä tiedostoon uudelleen…</translation>
+    </message>
+    <message>
+        <source>Relink to Library Graphic…</source>
+        <translation>Linkitä kirjastografiikkaan uudelleen…</translation>
+    </message>
+    <message>
+        <source>Reveal in File Manager</source>
+        <translation>Näytä tiedostonhallinnassa</translation>
+    </message>
+    <message>
+        <source>Update All Modified Content</source>
+        <translation>Päivitä kaikki muuttunut sisältö</translation>
+    </message>
+    <message>
+        <source>Update Modified Content</source>
+        <translation>Päivitä muuttunut sisältö</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>

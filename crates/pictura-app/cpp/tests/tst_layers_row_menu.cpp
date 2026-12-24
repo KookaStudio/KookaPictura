@@ -490,7 +490,8 @@ void LayersRowMenuTest::plainPixelOmitsSmartRows()
     const QString path = makeLayer(QStringLiteral("Plain"));
     const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
     for (const char* row : {"Reset Transform", "Convert to Layers", "New Smart Object via Copy",
-                            "Edit Contents", "Replace Contents…", "Export Contents…"}) {
+                            "Edit Contents", "Replace Contents…", "Export Contents…",
+                            "Relink to Library Graphic…"}) {
         QVERIFY2(!texts.contains(QString::fromUtf8(row)), row);
     }
 }

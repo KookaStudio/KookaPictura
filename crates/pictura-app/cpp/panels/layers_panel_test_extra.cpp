@@ -44,6 +44,8 @@ bool LayersPanel::performRowActionForTest(const QString& id, const QString& path
         {QStringLiteral("moveUp"), command_ids::PanelLayersMoveUp},
         {QStringLiteral("moveDown"), command_ids::PanelLayersMoveDown},
         {QStringLiteral("convertToSmartObject"), command_ids::LayerSmartObjectConvertTo},
+        {QStringLiteral("convertToLinked"), command_ids::LayerSmartObjectConvertToLinked},
+        {QStringLiteral("inspectLinkedSource"), command_ids::LayerSmartObjectInspectLink},
         {QStringLiteral("editContents"), command_ids::LayerSmartObjectEditContents},
         {QStringLiteral("deleteLayerMask"), command_ids::LayerMaskDelete},
         {QStringLiteral("clearLayerStyle"), command_ids::LayerStyleClearLayerStyle},

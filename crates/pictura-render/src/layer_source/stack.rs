@@ -11,47 +11,91 @@ use super::{decode_payload, merged_source, MAX_EMBED_NESTING};
 const FRAME_BUDGET: usize = 32 * 1024 * 1024;
 /// The band never exceeds this many rows.
 const MAX_BAND_ROWS: u32 = 256;
-/// The frame-count cache is tiny; cap it so a long session cannot grow it.
-const MAX_FRAME_COUNT_ENTRIES: usize = 256;
+/// Keep source facts in their own small cache, independent of pixel pressure.
+const MAX_SOURCE_INFO_ENTRIES: usize = 256;
 
-fn frame_counts() -> &'static Mutex<HashMap<u64, Option<usize>>> {
-    static COUNTS: OnceLock<Mutex<HashMap<u64, Option<usize>>>> = OnceLock::new();
-    COUNTS.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Clone, Copy)]
+pub(crate) struct EmbeddedSourceInfo {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    visible_frames: usize,
 }
 
-pub(super) fn purge_frame_counts() {
-    frame_counts()
+impl EmbeddedSourceInfo {
+    fn from_document(doc: &Document) -> Self {
+        Self {
+            width: doc.width,
+            height: doc.height,
+            visible_frames: doc.layers.iter().filter(|layer| layer.visible).count(),
+        }
+    }
+}
+
+fn source_infos() -> &'static Mutex<HashMap<u64, Option<EmbeddedSourceInfo>>> {
+    static INFO: OnceLock<Mutex<HashMap<u64, Option<EmbeddedSourceInfo>>>> = OnceLock::new();
+    INFO.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub(super) fn purge_source_infos() {
+    source_infos()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
 }
 
-/// How many visible top-level frames the embedded payload holds, or `None`
-/// when the object is not embedded, has an empty or unreadable payload, or is
-/// nested past [`MAX_EMBED_NESTING`]. Cached by payload identity so the menu's
-/// enablement checks do not decode the whole source on every refresh.
-pub(crate) fn stack_frame_count(so: &SmartObject) -> Option<usize> {
-    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
-        return None;
+fn remember_source_info(key: u64, info: Option<EmbeddedSourceInfo>) {
+    let mut infos = source_infos().lock().unwrap_or_else(|e| e.into_inner());
+    if infos.len() >= MAX_SOURCE_INFO_ENTRIES && !infos.contains_key(&key) {
+        infos.clear();
     }
-    so.payload().filter(|payload| !payload.is_empty())?;
-    let key = so.payload_digest();
-    let cached = frame_counts()
+    infos.insert(key, info);
+}
+
+pub(crate) fn remember_valid_source(so: &SmartObject, doc: &Document) {
+    if let Some(key) = so.payload_identity() {
+        remember_source_info(key, Some(EmbeddedSourceInfo::from_document(doc)));
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static SOURCE_INFO_DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn source_info_decodes() -> usize {
+    SOURCE_INFO_DECODES.with(std::cell::Cell::get)
+}
+
+/// Validate the payload once for the command providers and retain dimensions
+/// and visible frame count. Only the compact result survives each decode.
+pub(crate) fn embedded_source_info(so: &SmartObject) -> Option<EmbeddedSourceInfo> {
+    let key = so.payload_identity()?;
+    let cached = source_infos()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(&key)
         .copied();
-    if let Some(count) = cached {
-        return count;
+    if let Some(info) = cached {
+        return info;
     }
-    let count = decode_payload(so)
-        .map(|embedded| embedded.layers.iter().filter(|layer| layer.visible).count());
-    let mut counts = frame_counts().lock().unwrap_or_else(|e| e.into_inner());
-    if counts.len() >= MAX_FRAME_COUNT_ENTRIES {
-        counts.clear();
+    let bytes = so.payload().filter(|payload| !payload.is_empty())?;
+    let _span = crate::metrics::phase("embedded_source_info", true);
+    #[cfg(test)]
+    SOURCE_INFO_DECODES.with(|count| count.set(count.get() + 1));
+    let info = pictura_codec::read_psd(bytes)
+        .ok()
+        .as_ref()
+        .map(EmbeddedSourceInfo::from_document);
+    remember_source_info(key, info);
+    info
+}
+
+pub(crate) fn stack_frame_count(so: &SmartObject) -> Option<usize> {
+    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
+        return None;
     }
-    counts.insert(key, count);
-    count
+    embedded_source_info(so).map(|info| info.visible_frames)
 }
 
 /// The reduced stack source when the object carries a mode and has at least two
@@ -59,12 +103,19 @@ pub(crate) fn stack_frame_count(so: &SmartObject) -> Option<usize> {
 /// result under a key that includes the active mode.
 pub(super) fn stack_or_merged(so: &SmartObject) -> Option<PixelBuffer> {
     let embedded = decode_payload(so)?;
-    if let Some(mode) = so.stack_mode {
-        if let Some(buffer) = reduce_document(&embedded, mode) {
+    stack_or_merged_document(&embedded, so.stack_mode)
+}
+
+pub(super) fn stack_or_merged_document(
+    embedded: &Document,
+    mode: Option<StackMode>,
+) -> Option<PixelBuffer> {
+    if let Some(mode) = mode {
+        if let Some(buffer) = reduce_document(embedded, mode) {
             return Some(buffer);
         }
     }
-    merged_source(&embedded)
+    merged_source(embedded)
 }
 
 fn reduce_document(doc: &Document, mode: StackMode) -> Option<PixelBuffer> {

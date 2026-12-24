@@ -200,16 +200,18 @@ pub fn can_replace_smart_object_contents(doc: &Document, path: &str) -> bool {
 /// adjustment data, and its `smart_object` has a non-empty payload; every other
 /// target returns `None`. Pure read: never mutates the document.
 pub fn smart_object_source_bytes(doc: &Document, path: &str) -> Option<Vec<u8>> {
-    resolve_path(doc, path).and_then(|layer| {
-        if layer.is_group() || layer.has_adjustment_content() {
-            return None;
-        }
-        layer
-            .smart_object()
-            .and_then(|so| so.payload())
-            .filter(|p| !p.is_empty())
-            .map(<[u8]>::to_vec)
-    })
+    embedded_source_object(doc, path)?
+        .payload()
+        .filter(|payload| !payload.is_empty())
+        .map(<[u8]>::to_vec)
+}
+
+fn embedded_source_object<'a>(doc: &'a Document, path: &str) -> Option<&'a SmartObject> {
+    let layer = resolve_path(doc, path)?;
+    if layer.is_group() || layer.has_adjustment_content() {
+        return None;
+    }
+    layer.smart_object()
 }
 
 /// Whether `path` resolves to a smart-object layer whose embedded payload
@@ -228,7 +230,7 @@ pub fn can_edit_smart_object_contents(doc: &Document, path: &str) -> bool {
                     if object.vector_placement.is_some() {
                         pictura_codec::sniff_vector(bytes) == Some(pictura_codec::VectorKind::Pdf)
                     } else {
-                        pictura_codec::read_psd(bytes).is_ok()
+                        crate::layer_source::embedded_source_info(object).is_some()
                     }
                 })
             })
@@ -248,9 +250,42 @@ pub fn replace_smart_object_contents(
     filename: &str,
     bytes: &[u8],
 ) -> bool {
-    if !can_replace_smart_object_contents(doc, path) || pictura_codec::read_psd(bytes).is_err() {
+    if !can_replace_smart_object_contents(doc, path) {
         return false;
     }
+    let Ok(source) = pictura_codec::read_psd(bytes) else {
+        return false;
+    };
+    install_embedded_source(doc, path, filename, bytes.to_vec());
+    if let Some(object) = embedded_source_object(doc, path) {
+        crate::layer_source::remember_valid_source(object, &source);
+    }
+    true
+}
+
+/// Apply an editor's saved source on the document worker and prepare its
+/// cached pixels for the parent composite.
+pub fn apply_embedded_editor_source(
+    doc: &mut Document,
+    path: &str,
+    filename: &str,
+    bytes: Vec<u8>,
+) -> bool {
+    if !can_replace_smart_object_contents(doc, path) {
+        return false;
+    }
+    let Ok(source) = pictura_codec::read_psd(&bytes) else {
+        return false;
+    };
+    install_embedded_source(doc, path, filename, bytes);
+    let layer = resolve_path(doc, path).expect("source target was validated");
+    let object = layer.smart_object().expect("embedded source was installed");
+    crate::layer_source::warm_edited_source(object, doc, layer.rect, source);
+    crate::layer_source::warm_edited_filters(layer, doc);
+    true
+}
+
+fn install_embedded_source(doc: &mut Document, path: &str, filename: &str, bytes: Vec<u8>) {
     let old_uuid = resolve_path(doc, path)
         .and_then(|layer| layer.smart_object())
         .map(|so| so.uuid.clone())
@@ -263,7 +298,7 @@ pub fn replace_smart_object_contents(
                 .extra_blocks
                 .retain(|block| !matches!(&block.key, b"SoLd" | b"SoLE" | b"plLd" | b"PlLd"));
             let so = parts.smart_object.as_mut().expect("checked");
-            so.set_payload(bytes.to_vec());
+            so.set_payload(bytes);
             so.filename = filename.to_string();
             so.filetype = *b"8BPB";
             so.creator = *b"8BIM";
@@ -275,7 +310,6 @@ pub fn replace_smart_object_contents(
     }
     remove_link_if_unreferenced(doc, &old_uuid);
     record_source_cmyk_at(doc, path);
-    true
 }
 
 /// In a CMYK source document, record the CMYK numbers of each colour the
@@ -449,10 +483,15 @@ pub fn can_rasterize_smart_object(doc: &Document, path: &str) -> bool {
 /// Whether a smart-object layer's embedded source can materialize into pixels,
 /// without cloning or mutating the document. The caller handles the raster-proxy
 /// case (a channel id `0`) separately.
-pub fn can_materialize_smart_source(doc: &Document, layer: &Layer) -> bool {
-    layer
-        .smart_object()
-        .is_some_and(|so| crate::render_smart_source(so, doc, layer.rect, layer.rect).is_some())
+pub fn can_materialize_smart_source(_doc: &Document, layer: &Layer) -> bool {
+    layer.rect.width() > 0
+        && layer.rect.height() > 0
+        && layer.smart_object().is_some_and(|source| {
+            source.kind == SmartObjectKind::Embedded
+                && source.nesting < crate::layer_source::MAX_EMBED_NESTING
+                && crate::layer_source::embedded_source_info(source)
+                    .is_some_and(|info| info.width > 0 && info.height > 0)
+        })
 }
 
 /// Rasterize the smart-object layer at `path` back into a plain pixel layer.
@@ -520,14 +559,19 @@ pub fn rasterize_smart_object(doc: &mut Document, path: &str) -> bool {
 /// Decode the embedded source of the smart-object layer at `path`, or `None`
 /// for any ineligible target or an unparseable payload.
 fn embedded_source_doc(doc: &Document, path: &str) -> Option<Document> {
-    let bytes = smart_object_source_bytes(doc, path)?;
-    pictura_codec::read_psd(&bytes).ok()
+    let object = embedded_source_object(doc, path)?;
+    let bytes = object.payload().filter(|payload| !payload.is_empty())?;
+    let source = pictura_codec::read_psd(bytes).ok()?;
+    crate::layer_source::remember_valid_source(object, &source);
+    Some(source)
 }
 
 /// Whether `path` resolves to a smart-object layer whose embedded source parses
 /// as a PSD/PSB document with a positive size, so it can be reset.
 pub fn can_reset_smart_object_transform(doc: &Document, path: &str) -> bool {
-    embedded_source_doc(doc, path).is_some_and(|src| src.width > 0 && src.height > 0)
+    embedded_source_object(doc, path)
+        .and_then(crate::layer_source::embedded_source_info)
+        .is_some_and(|src| src.width > 0 && src.height > 0)
 }
 
 /// Restore the smart object at `path` to the embedded source's native transform.
@@ -565,7 +609,7 @@ pub fn reset_smart_object_transform(doc: &mut Document, path: &str) -> bool {
 /// Whether `path` resolves to a smart-object layer whose embedded source parses
 /// as a PSD/PSB document with a positive size, so it can be unpacked.
 pub fn can_convert_smart_object_to_layers(doc: &Document, path: &str) -> bool {
-    embedded_source_doc(doc, path).is_some_and(|src| src.width > 0 && src.height > 0)
+    can_reset_smart_object_transform(doc, path)
 }
 
 /// Replace the smart-object layer at `path` with the layers of its embedded

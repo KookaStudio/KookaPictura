@@ -10,7 +10,7 @@ use pictura_core::{Document, Layer, SmartObject, SmartObjectKind};
 use std::path::Path;
 
 mod fixture;
-pub use fixture::relink_fixture_for_test;
+pub use fixture::{linked_source_fixture_for_test, relink_fixture_for_test};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Family {
@@ -73,7 +73,27 @@ fn supported_source(doc: &Document, id: &str) -> Option<(Family, PlacedSource)> 
     Some((family, source))
 }
 
+pub(super) fn supports_source(doc: &Document, id: &str) -> bool {
+    supported_source(doc, id).is_some()
+}
+
+pub(super) fn editable_source_extension(doc: &Document, id: &str, extension: &str) -> bool {
+    let Some((family, _)) = supported_source(doc, id) else {
+        return false;
+    };
+    match family {
+        Family::Photoshop => matches!(extension, "psd" | "psb"),
+        Family::Png => extension == "png",
+        Family::Jpeg => matches!(extension, "jpg" | "jpeg" | "jpe"),
+        Family::Tiff => matches!(extension, "tif" | "tiff"),
+        Family::Pdf | Family::Illustrator => false,
+    }
+}
+
 pub fn relink_source_id(view: &PictureView, path: &QString) -> QString {
+    if view.rust().session.read_only() {
+        return QString::default();
+    }
     let id = (|| {
         let doc = view.rust().session.doc.as_ref()?;
         let layer = pictura_render::resolve_path(doc, &path.to_string())?;
@@ -98,18 +118,27 @@ pub fn start_relink_source(
     view: Pin<&mut PictureView>,
     id: &QString,
     file: &QString,
+    full_path: &QString,
     relative: &QString,
     timestamp: &[u8],
 ) -> bool {
+    if view.rust().session.read_only() {
+        return false;
+    }
     let id = id.to_string();
     let file = file.to_string();
+    let full_path = full_path.to_string();
+    if super::linked_refresh::local_path(&full_path).as_deref() != Some(Path::new(&file)) {
+        return false;
+    }
     let relative = relative.to_string();
     let timestamp = timestamp.try_into().ok();
     view.start_source_job("Relink to File", move |doc| {
         let bytes = safe_io::read_capped(&file, safe_io::import_file_limit())?;
         let filename = Path::new(&file).file_name()?.to_str()?;
-        let full_path = format!("file://{file}");
-        apply_relink(doc, &id, &full_path, &relative, filename, timestamp, &bytes)
+        apply_relink(
+            doc, &id, &full_path, &relative, filename, timestamp, &bytes, false,
+        )
     })
 }
 
@@ -144,7 +173,7 @@ fn raster_replacement(bytes: &[u8], family: Family) -> Option<([u8; 4], Raster)>
     ))
 }
 
-fn apply_relink(
+pub(super) fn apply_relink(
     doc: &mut Document,
     id: &str,
     full_path: &str,
@@ -152,6 +181,7 @@ fn apply_relink(
     filename: &str,
     timestamp: Option<[u8; 16]>,
     bytes: &[u8],
+    refresh: bool,
 ) -> Option<Outcome> {
     let (family, expected) = supported_source(doc, id)?;
     let (filetype, raster, mut pdf) = if matches!(family, Family::Pdf | Family::Illustrator) {
@@ -168,7 +198,12 @@ fn apply_relink(
         }
         (filetype, Some(raster), None)
     };
-    let extra = pictura_codec::repair_external_link(
+    let update = if refresh {
+        pictura_codec::refresh_external_link
+    } else {
+        pictura_codec::repair_external_link
+    };
+    let extra = update(
         &doc.layer_section_extra,
         id,
         doc.is_psb,

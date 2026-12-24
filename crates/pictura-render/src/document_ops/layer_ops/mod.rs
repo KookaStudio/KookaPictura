@@ -185,7 +185,7 @@ pub use shape_style::{
     shape_stroke, ShapeAttributes, ShapeFill, ShapeStroke, ShapeStrokeFill,
 };
 pub use smart_object::{
-    can_convert_smart_object_to_layers, can_convert_to_smart_object,
+    apply_embedded_editor_source, can_convert_smart_object_to_layers, can_convert_to_smart_object,
     can_edit_smart_object_contents, can_materialize_smart_source, can_new_smart_object_via_copy,
     can_rasterize_smart_object, can_replace_smart_object_contents,
     can_reset_smart_object_transform, can_transform_smart_object_rect, convert_for_smart_filters,

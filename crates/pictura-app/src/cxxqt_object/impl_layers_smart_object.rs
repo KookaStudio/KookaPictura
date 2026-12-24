@@ -6,6 +6,7 @@
 //! records nothing.
 
 use super::helpers::{decode_import, safe_io};
+use super::impl_core::save_jobs::ffi::SmartObjectEditorRevision;
 use super::impl_core::Outcome;
 use super::open_jobs::convert_placed_rgba;
 use super::qobject;
@@ -139,13 +140,14 @@ impl qobject::PictureView {
             .apply_smart_object_source(path, file_path, "Edit Contents")
     }
 
-    /// Whether `path` resolves to a smart-object layer whose embedded payload
-    /// parses as a PSD/PSB document, i.e. it can be opened as an in-app editor.
-    /// Read-only; mutates nothing.
+    /// Whether Edit Contents can open an embedded or supported local linked source.
+    /// The linked check reads only the document record.
     pub fn layer_can_edit_smart_object_contents(&self, path: &QString) -> bool {
-        self.rust().session.doc.as_ref().is_some_and(|doc| {
-            pictura_render::can_edit_smart_object_contents(doc, &path.to_string())
-        })
+        !self.rust().session.read_only()
+            && (!super::pdf_export::import::linked_source_editor_path(self, path).is_empty()
+                || self.rust().session.doc.as_ref().is_some_and(|doc| {
+                    pictura_render::can_edit_smart_object_contents(doc, &path.to_string())
+                }))
     }
 
     /// Shared body of Replace Contents and Edit Contents: read `file_path`,
@@ -283,6 +285,128 @@ impl qobject::PictureView {
 /// succeeds.
 pub(crate) fn write_source_to_path(dest: &str, bytes: &[u8]) -> bool {
     super::helpers::safe_io::write_atomically(dest, bytes, false).is_ok()
+}
+
+pub(in crate::cxxqt_object) fn write_embedded_editor_psb(
+    view: &qobject::PictureView,
+    path: &QString,
+    file: &QString,
+) -> bool {
+    let rust = view.rust();
+    let Some(doc) = rust.session.doc.as_ref() else {
+        return false;
+    };
+    let path = path.to_string();
+    let Some(layer) = pictura_render::resolve_path(doc, &path) else {
+        return false;
+    };
+    let Some(bytes) = layer.smart_object().and_then(|object| object.payload()) else {
+        return false;
+    };
+    let file = file.to_string();
+    if bytes.starts_with(b"8BPS\0\x02") {
+        return write_source_to_path(&file, bytes);
+    }
+    let Ok(source) = pictura_codec::read_psd(bytes) else {
+        return false;
+    };
+    // The writer uses the source container to translate preserved PSD tag
+    // framing while streaming a version-2 PSB to the temporary file.
+    safe_io::write_atomically_with(&file, false, |out| {
+        pictura_codec::write_psd_to(out, &source, true, None).map_err(std::io::Error::other)
+    })
+    .is_ok()
+}
+
+fn embedded_identity(doc: &Document, path: &str) -> Option<u64> {
+    pictura_render::can_replace_smart_object_contents(doc, path)
+        .then(|| pictura_render::resolve_path(doc, path).map(|layer| layer.content_identity()))
+        .flatten()
+}
+
+pub(in crate::cxxqt_object) fn embedded_source_identity(
+    view: &qobject::PictureView,
+    path: &QString,
+) -> u64 {
+    let rust = view.rust();
+    if rust.session.read_only() {
+        return 0;
+    }
+    rust.session
+        .doc
+        .as_ref()
+        .and_then(|doc| embedded_identity(doc, &path.to_string()))
+        .unwrap_or_default()
+}
+
+pub(in crate::cxxqt_object) fn start_embedded_source_update(
+    view: Pin<&mut qobject::PictureView>,
+    path: &QString,
+    file: &QString,
+    expected: u64,
+) -> bool {
+    if expected == 0 || embedded_source_identity(view.as_ref().get_ref(), path) != expected {
+        return false;
+    }
+    let path = path.to_string();
+    let file = file.to_string();
+    view.start_job(
+        "Edit Contents",
+        move |doc| {
+            if embedded_identity(doc, &path)? != expected {
+                return None;
+            }
+            let before = pictura_render::damage::influence(doc, &path);
+            let name = std::path::Path::new(&file).file_name()?.to_str()?;
+            let bytes = std::fs::read(&file).ok()?;
+            if !pictura_render::apply_embedded_editor_source(doc, &path, name, bytes) {
+                return None;
+            }
+            Some(Outcome {
+                rect: pictura_render::damage::union(
+                    before,
+                    pictura_render::damage::influence(doc, &path),
+                ),
+                count: 1,
+                ..Default::default()
+            })
+        },
+        |_, outcome| Edit::Structural {
+            damage: outcome.rect.map(|rect| vec![rect]),
+        },
+    )
+}
+
+pub(in crate::cxxqt_object) fn smart_object_editor_revision(
+    view: &qobject::PictureView,
+) -> SmartObjectEditorRevision {
+    let rust = view.rust();
+    let session = &rust.session;
+    SmartObjectEditorRevision {
+        generation: session.document_generation,
+        content: session.content_revision,
+        metadata: session.persisted_metadata_revision,
+        print: session.print_revision,
+        history: session.history.current_id().unwrap_or_default(),
+    }
+}
+
+pub(in crate::cxxqt_object) fn acknowledge_smart_object_editor_save(
+    view: Pin<&mut qobject::PictureView>,
+    expected: &SmartObjectEditorRevision,
+) -> bool {
+    if smart_object_editor_revision(view.as_ref().get_ref()) != *expected {
+        return false;
+    }
+    let mut rust = view.rust_mut();
+    rust.session.saved_print_revision = rust.session.print_revision;
+    rust.session.save_publication_uncertain = false;
+    rust.session.mark_saved();
+    true
+}
+
+pub(in crate::cxxqt_object) fn detach_smart_object_editor(view: Pin<&mut qobject::PictureView>) {
+    view.rust_mut().path = None;
 }
 
 /// Place `file` into `doc` as a topmost embedded smart object fitted to the
