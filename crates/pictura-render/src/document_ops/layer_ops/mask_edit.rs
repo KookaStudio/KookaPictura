@@ -60,7 +60,14 @@ fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Pla
     let (width, height) = super::mask_domain::dimensions(rect)?;
     let mut out = Plane::filled_cancellable(width, height, 1, outside, cancelled)?;
     if let Some(hit) = mask.rect.intersect(rect) {
-        copy_filter_mask_region(&mask.data, mask.rect, &mut out, rect, hit)?;
+        copy_filter_mask_region(
+            &mask.data,
+            mask.rect,
+            &mut out,
+            rect,
+            hit,
+            "mask-target-convert",
+        )?;
     }
     Some(out)
 }
@@ -71,6 +78,7 @@ fn copy_filter_mask_region(
     target: &mut Plane<u8>,
     target_rect: PsdRect,
     region: PsdRect,
+    stage: &'static str,
 ) -> Option<()> {
     let source_width = source_rect.width() as usize;
     let target_width = target_rect.width() as usize;
@@ -97,6 +105,9 @@ fn copy_filter_mask_region(
                 target_width,
                 row.as_ref(),
             );
+        }
+        if let Some(job) = &job {
+            pictura_core::job::profile::checkpoint(job, stage, (y - region.top + 1) as u64);
         }
     }
     (!cancelled()).then_some(())
@@ -280,7 +291,8 @@ fn write_filter_mask_back(
     let job = pictura_core::job::current();
     let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
     if data.tile_cancellable(width, height, cancelled) != Some(true)
-        || copy_filter_mask_region(source, canvas, &mut data, rect, region).is_none()
+        || copy_filter_mask_region(source, canvas, &mut data, rect, region, "mask-target-write")
+            .is_none()
     {
         return false;
     }
