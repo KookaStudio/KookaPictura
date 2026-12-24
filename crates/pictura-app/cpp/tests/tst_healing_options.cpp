@@ -3,9 +3,12 @@
 #include <optional>
 
 #include "api/document_bridge.h"
+#include "icons.h"
 #include "image_view.h"
 #include "options_bar.h"
 #include "panels/brush_preset_picker.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
 #include "qt_test_support.h"
 #include "selftest_paint_fixture.h"
 #include "tools.h"
@@ -15,10 +18,12 @@
 #include <QtGui/QMouseEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
@@ -43,10 +48,13 @@ private slots:
     void brushCursor();
     void rightClickBrushPopup();
     void sampleThenPaint();
+    void liveSampledRepair();
+    void longRepairKeepsEarlyPatches();
     void unsupportedDepth();
     void patternSource();
     void patternFailure();
     void cloneSourcePrecedence();
+    void cloneSourcePresentation();
     void sourceLifetime();
     void sourceSlotsKeepTheirDocuments();
     void sourceCompatibility();
@@ -131,15 +139,18 @@ void HealingOptionsTest::controls()
     auto* source = heal->findChild<QWidget*>(QStringLiteral("optionsHealingSource"));
     auto* sampled = heal->findChild<QToolButton*>(QStringLiteral("optionsHealingSourceSampled"));
     auto* patternSource = heal->findChild<QToolButton*>(QStringLiteral("optionsHealingSourcePattern"));
-    auto* pattern = heal->findChild<QComboBox*>(QStringLiteral("optionsHealingPattern"));
+    auto* pattern = heal->findChild<QWidget*>(QStringLiteral("optionsHealingPattern"));
     auto* aligned = heal->findChild<QCheckBox*>(QStringLiteral("optionsHealingAligned"));
     auto* legacy = heal->findChild<QCheckBox*>(QStringLiteral("optionsHealingUseLegacy"));
     auto* sampleLabel = heal->findChild<QLabel*>(QStringLiteral("optionsHealingSampleLabel"));
     auto* sample = heal->findChild<QComboBox*>(QStringLiteral("optionsHealingSample"));
-    auto* ignore = heal->findChild<QCheckBox*>(QStringLiteral("optionsHealingIgnoreAdjustments"));
+    auto* ignore = heal->findChild<QToolButton*>(QStringLiteral("optionsHealingIgnoreAdjustments"));
+    auto* angle = heal->findChild<QSpinBox*>(QStringLiteral("optionsHealingAngle"));
+    auto* pressure = heal->findChild<QToolButton*>(QStringLiteral("optionsHealingPressureSize"));
+    auto* diffusion = heal->findChild<QSpinBox*>(QStringLiteral("optionsHealingDiffusion"));
     QVERIFY(healTool && healTool->menu());
     QVERIFY(tip && sourceIcon && mode && source && sampled && patternSource && pattern && aligned
-            && legacy && sampleLabel && sample && ignore);
+            && legacy && sampleLabel && sample && ignore && angle && pressure && diffusion);
     QVERIFY(heal->findChild<QLabel*>(QStringLiteral("optionsHealingModeLabel")));
     QVERIFY(heal->findChild<QLabel*>(QStringLiteral("optionsHealingSourceLabel")));
     QVERIFY(layoutOrder(heal, healTool) < layoutOrder(heal, tip));
@@ -151,8 +162,16 @@ void HealingOptionsTest::controls()
     QVERIFY(layoutOrder(heal, aligned) < layoutOrder(heal, legacy));
     QVERIFY(layoutOrder(heal, legacy) < layoutOrder(heal, sample));
     QVERIFY(layoutOrder(heal, sample) < layoutOrder(heal, ignore));
+    QVERIFY(layoutOrder(heal, ignore) < layoutOrder(heal, angle));
+    QVERIFY(layoutOrder(heal, angle) < layoutOrder(heal, pressure));
+    QVERIFY(layoutOrder(heal, pressure) < layoutOrder(heal, diffusion));
     QVERIFY(!sourceIcon->icon().isNull());
     QVERIFY(!sourceIcon->toolTip().isEmpty());
+    QVERIFY(!ignore->icon().isNull());
+    QVERIFY(!pressure->icon().isNull());
+    QVERIFY(!diffusion->isEnabled());
+    QCOMPARE(diffusion->minimum(), 1);
+    QCOMPARE(diffusion->maximum(), 7);
     QVERIFY(sampled->isChecked() && !patternSource->isChecked());
     QVERIFY(!pattern->isEnabled());
     QVERIFY(aligned->isChecked());
@@ -181,6 +200,23 @@ void HealingOptionsTest::controls()
     mode->setCurrentIndex(2);
     aligned->setChecked(false);
     legacy->setChecked(false);
+    QVERIFY(diffusion->isEnabled());
+    diffusion->setValue(7);
+    QCOMPARE(healing->get().diffusion, 7);
+    legacy->setChecked(true);
+    QVERIFY(!diffusion->isEnabled());
+    legacy->setChecked(false);
+    QCOMPARE(diffusion->value(), 7);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush);
+    QVERIFY(paint);
+    angle->setValue(35);
+    QCOMPARE(paint->tipAngle(), 35);
+    paint->setTipAngle(-20);
+    QCOMPARE(angle->value(), -20);
+    pressure->setChecked(true);
+    QVERIFY(paint->pressureSize());
+    paint->setPressureSize(false);
+    QVERIFY(!pressure->isChecked());
     QCOMPARE(healing->get().mode, 2);
     QVERIFY(!healing->get().aligned);
     QVERIFY(!healing->get().useLegacy);
@@ -291,8 +327,22 @@ void HealingOptionsTest::rightClickBrushPopup()
         QCOMPARE(paint->tipAngle(), -25);
         roundness->setValue(70);
         QCOMPARE(paint->roundness(), 70);
-        pressure->setCurrentIndex(1);
-        QVERIFY(paint->pressureSize());
+        pressure->setCurrentIndex(pressure->findText(QStringLiteral("Pen Pressure")));
+        if (tool == pictura::ToolId::HealingBrush) {
+            const auto* healing = f.tools->optionsFor<pictura::HealingGroup>(tool);
+            QVERIFY(healing);
+            QCOMPARE(healing->get().sizeInput, int(pictura::HealingOptions::PenPressure));
+            const int dial = pressure->findText(QStringLiteral("Dial"));
+            const int wheel = pressure->findText(QStringLiteral("Stylus Wheel"));
+            QVERIFY(dial >= 0 && wheel >= 0);
+            QVERIFY(!(pressure->model()->flags(pressure->model()->index(dial, 0)) & Qt::ItemIsEnabled));
+            pressure->setCurrentIndex(wheel);
+            QCOMPARE(healing->get().sizeInput, int(pictura::HealingOptions::StylusWheel));
+            QVERIFY(warning->isVisible() == !f.tools->hasTabletWheel());
+            pressure->setCurrentIndex(pressure->findText(QStringLiteral("Pen Pressure")));
+        } else {
+            QVERIFY(paint->pressureSize());
+        }
         QVERIFY(warning->isVisible() == !f.tools->hasTabletPressure());
         if (!f.tools->hasTabletPressure()) {
             QVERIFY(!warning->toolTip().isEmpty());
@@ -321,6 +371,80 @@ void HealingOptionsTest::rightClickBrushPopup()
                             Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(f.canvas, &release);
     }
+}
+
+void HealingOptionsTest::liveSampledRepair()
+{
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QImage image(128, 128, QImage::Format_RGB32);
+    image.fill(Qt::gray);
+    for (int y = 8; y < 48; ++y) {
+        for (int x = 8; x < 48; ++x) {
+            image.setPixel(x, y, (x / 4 + y / 4) % 2 ? qRgb(48, 48, 48) : qRgb(224, 224, 224));
+        }
+    }
+    paint_fixture::Fixture f(*frame, image, QStringLiteral("healing_live_sample"));
+    QVERIFY(f.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush);
+    QVERIFY(paint);
+    paint->setSize(16);
+    paint->setHardness(100);
+    paint->setSpacing(25);
+    const int history = f.view->history_index();
+    const QRgb original = f.view->sample_argb(90, 90);
+    f.drag({QPointF(24, 24)}, Qt::AltModifier);
+    f.canvas->mousePressed(QPointF(90, 90), Qt::LeftButton, Qt::NoModifier);
+    const QImage first = f.canvas->healingPreviewForTest(QPoint(90, 90));
+    QVERIFY(!first.isNull());
+    bool texture = false;
+    for (int y = 0; y < first.height(); ++y)
+        for (int x = 0; x < first.width(); ++x)
+            texture |= qAlpha(first.pixel(x, y)) && first.pixel(x, y) != original;
+    QVERIFY(texture);
+    f.canvas->mouseMoved(QPointF(102, 90));
+    const QImage next = f.canvas->healingPreviewForTest(QPoint(90, 90));
+    QVERIFY(!next.isNull() && next != first);
+    QCOMPARE(f.view->history_index(), history);
+    QCOMPARE(f.view->sample_argb(90, 90), original);
+    QVERIFY(f.tools->handleEscape());
+    f.canvas->mouseReleased(QPointF(102, 90));
+    QVERIFY(f.canvas->healingPreviewForTest(QPoint(90, 90)).isNull());
+    QCOMPARE(f.view->history_index(), history);
+    f.canvas->mousePressed(QPointF(90, 90), Qt::LeftButton, Qt::NoModifier);
+    QVERIFY(!f.canvas->healingPreviewForTest(QPoint(90, 90)).isNull());
+    frame->setActiveTool(pictura::ToolId::Move);
+    QVERIFY(f.canvas->healingPreviewForTest(QPoint(90, 90)).isNull());
+    QCOMPARE(f.view->history_index(), history);
+    QCOMPARE(f.view->sample_argb(90, 90), original);
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    f.drag({QPointF(24, 24)}, Qt::AltModifier);
+    f.drag({QPointF(90, 90), QPointF(102, 90)});
+    QVERIFY(f.canvas->healingPreviewForTest(QPoint(90, 90)).isNull());
+    QVERIFY(f.committedOnce(history, "Healing Brush"));
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(90, 90), original);
+}
+
+void HealingOptionsTest::longRepairKeepsEarlyPatches()
+{
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QImage image(600, 128, QImage::Format_RGB32);
+    image.fill(Qt::gray);
+    paint_fixture::Fixture f(*frame, image, QStringLiteral("healing_long_stroke"));
+    QVERIFY(f.ok());
+    QImage patch(8, 8, QImage::Format_RGB32);
+    patch.fill(Qt::red);
+    for (int x = 0; x < 550; ++x) {
+        f.canvas->appendHealingPreview(QRect(x, 12, 8, 8), patch);
+    }
+    QVERIFY(!f.canvas->healingPreviewForTest(QPoint(0, 12)).isNull());
+    QVERIFY(!f.canvas->healingPreviewForTest(QPoint(556, 12)).isNull());
+    QVERIFY(f.canvas->healingPreviewForTest(QPoint(0, 20)).isNull());
+    f.canvas->clearHealingPreview();
+    QVERIFY(f.canvas->healingPreviewForTest(QPoint(0, 12)).isNull());
 }
 
 void HealingOptionsTest::sampleThenPaint()
@@ -382,11 +506,33 @@ void HealingOptionsTest::patternSource()
     QVERIFY(f.ok());
     frame->setActiveTool(pictura::ToolId::HealingBrush);
     auto* source = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingSourcePattern"));
-    auto* pattern = frame->findChild<QComboBox*>(QStringLiteral("optionsHealingPattern"));
+    auto* pattern = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingPatternSwatch"));
     QVERIFY(source && pattern);
+    frame->show();
     source->click();
-    QVERIFY(pattern->count() > 0);
-    pattern->setCurrentIndex(0);
+    pattern->click();
+    auto* popup = frame->findChild<QDialog*>(QStringLiteral("healingPatternPopup"));
+    QVERIFY(popup && popup->isVisible());
+    auto* tiles = popup->findChild<QListWidget*>(QStringLiteral("healingBuiltinPatterns"));
+    auto* grip = popup->findChild<QSizeGrip*>(QStringLiteral("healingPatternResizeGrip"));
+    QVERIFY(tiles && tiles->count() > 0 && grip && grip->isVisible());
+    const QSize initial = popup->size();
+    popup->resize(initial + QSize(40, 30));
+    QCOMPARE(popup->size(), initial + QSize(40, 30));
+    const auto* tile = tiles->item(0);
+    QVERIFY(tile->text().isEmpty());
+    QVERIFY(!tile->icon().isNull());
+    QVERIFY(!tile->data(Qt::AccessibleTextRole).toString().isEmpty());
+    QCOMPARE(tile->data(Qt::AccessibleTextRole).toString(), tile->toolTip());
+    const int expected = tile->data(Qt::UserRole).toInt();
+    QCoreApplication::processEvents();
+    QTest::mouseClick(tiles->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      tiles->visualItemRect(tile).center());
+    QVERIFY(!popup->isVisible());
+    const auto* healing = f.tools->optionsFor<pictura::HealingGroup>(pictura::ToolId::HealingBrush);
+    QVERIFY(healing);
+    QCOMPARE(healing->get().pattern, expected);
+    QVERIFY(healing->get().patternPreset.isEmpty());
     const int before = f.view->history_index();
     QList<QRgb> original;
     for (int y = 24; y < 36; ++y)
@@ -418,10 +564,14 @@ void HealingOptionsTest::patternFailure()
     QVERIFY(f.ok());
     frame->setActiveTool(pictura::ToolId::HealingBrush);
     auto* source = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingSourcePattern"));
-    auto* pattern = frame->findChild<QComboBox*>(QStringLiteral("optionsHealingPattern"));
-    QVERIFY(source && pattern);
+    QVERIFY(source);
     source->click();
-    pattern->setCurrentIndex(-1);
+    auto* healing = f.tools->optionsFor<pictura::HealingGroup>(pictura::ToolId::HealingBrush);
+    QVERIFY(healing);
+    auto options = healing->get();
+    options.pattern = -1;
+    options.patternPreset.clear();
+    healing->set(options);
     const int before = f.view->history_index();
     const QRgb pixel = f.view->sample_argb(30, 30);
     QSignalSpy refused(f.tools, &pictura::ToolController::pixelEditRefused);
@@ -440,11 +590,72 @@ void HealingOptionsTest::cloneSourcePrecedence()
     paint_fixture::Fixture f(*frame, image, QStringLiteral("healing_clone_source"));
     QVERIFY(f.ok());
     frame->setActiveTool(pictura::ToolId::HealingBrush);
+    frame->show();
+    QCoreApplication::processEvents();
+    auto* sourceSlots = f.tools->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp);
+    QVERIFY(sourceSlots);
     const int before = f.view->history_index();
-    f.drag({QPointF(10, 10)}, Qt::AltModifier);
+    const QColor foreground = f.tools->foreground();
+    const auto sample = f.canvas->imageToWidget(QPointF(10, 10)).toPoint();
+    QTest::keyPress(f.canvas, Qt::Key_Alt);
+    QCOMPARE(f.canvas->cursor().shape(), pictura::cursor(Qt::CrossCursor).shape());
+    QTest::mouseClick(f.canvas, Qt::LeftButton, Qt::AltModifier, sample);
+    QTest::keyRelease(f.canvas, Qt::Key_Alt);
     QCOMPARE(f.view->history_index(), before);
+    QCOMPARE(f.tools->foreground(), foreground);
+    QVERIFY(sourceSlots->active().healingView() == f.view);
+    QCOMPARE(sourceSlots->active().source, QPoint(10, 10));
+
+    auto* pattern = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingSourcePattern"));
+    auto* sampled = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingSourceSampled"));
+    QVERIFY(pattern && sampled);
+    pattern->click();
+    QTest::mouseClick(f.canvas, Qt::LeftButton, Qt::AltModifier,
+                      f.canvas->imageToWidget(QPointF(20, 20)).toPoint());
+    QCOMPARE(sourceSlots->active().source, QPoint(10, 10));
+    QCOMPARE(f.view->history_index(), before);
+    QCOMPARE(f.tools->foreground(), foreground);
+    sampled->click();
     f.drag({QPointF(40, 30)});
     QVERIFY(f.committedOnce(before, "Healing Brush"));
+}
+
+void HealingOptionsTest::cloneSourcePresentation()
+{
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QImage seed(64, 64, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    paint_fixture::Fixture f(*frame, seed, QStringLiteral("healing_clone_presentation"));
+    QVERIFY(f.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    frame->resize(1200, 760);
+    frame->show();
+
+    const QString name = QStringLiteral("cloneSourcePanel");
+    auto* button = frame->findChild<QToolButton*>(QStringLiteral("optionsHealingSourceIcon"));
+    auto* column = frame->columnForPanel(name);
+    auto* panel = frame->findChild<QWidget*>(name);
+    QVERIFY(button && column && panel);
+    auto* group = column->groupForPanel(name);
+    QVERIFY(group);
+    column->setRailMode(false);
+    group->setCollapsedToIcons(false);
+    column->showPanel(name, false);
+    button->click();
+    QVERIFY(column->isPanelVisible(name));
+    QCOMPARE(group->currentPanelName(), name);
+    button->click();
+    QVERIFY(column->isPanelVisible(name));
+    QCOMPARE(frame->findChildren<QWidget*>(name).size(), 1);
+
+    column->setRailMode(true);
+    button->click();
+    QVERIFY(column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->iconFlyoutGroupForTest(), group);
+    QVERIFY(group->isAncestorOf(panel));
+    button->click();
+    QVERIFY(!column->iconFlyoutVisibleForTest());
 }
 
 void HealingOptionsTest::sourceLifetime()

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QHash>
 #include <QtCore/QLineF>
 #include <QtCore/QList>
 #include <QtCore/QPair>
@@ -14,6 +15,7 @@
 #include <QtGui/QImage>
 #include <QtGui/QPainterPath>
 #include <QtGui/QPolygonF>
+#include <QtGui/QRegion>
 #include <QtGui/QTransform>
 #include <QtWidgets/QWidget>
 
@@ -103,14 +105,11 @@ public:
     void setPuppetWarpPreview(QList<QPair<QRect, QImage>> patches, QImage maskOverlay = {});
     void setPuppetWarpOverlay(PuppetWarpOverlay overlay);
     void clearPuppetWarpPresentation();
-    QImage puppetWarpPreviewForTest() const
-    {
-        return puppetWarpPreview_.isEmpty() ? QImage() : puppetWarpPreview_.first().second;
-    }
-    QRect puppetWarpPreviewAreaForTest() const
-    {
-        return puppetWarpPreview_.isEmpty() ? QRect() : puppetWarpPreview_.first().first;
-    }
+    QImage puppetWarpPreviewForTest() const;
+    QRect puppetWarpPreviewAreaForTest() const;
+    void appendHealingPreview(const QRect& rect, const QImage& image);
+    void clearHealingPreview();
+    QImage healingPreviewForTest(QPoint point) const;
     qsizetype puppetWarpPinCountForTest() const { return puppetWarpOverlay_.pins.size(); }
 
     // The rubylith overlay of a layer mask: `overlay`, a reduced image of the
@@ -234,13 +233,7 @@ public:
     // starting a pan. Default true.
     void setPanEnabled(bool enabled);
     // Start a left-button pan from `widgetPos`, as a pan-enabled press does.
-    void beginPan(const QPointF& widgetPos)
-    {
-        panning_ = true;
-        userAdjusted_ = true;
-        pendingSettle_ = false;
-        last_ = widgetPos;
-    }
+    void beginPan(const QPointF& widgetPos);
     bool panEnabled() const { return panEnabled_; }
 
     // View > Free Pan: when true (default) the canvas may pan off-centre even
@@ -270,6 +263,7 @@ public:
     void setFlickPanning(FlickPanningMode mode, bool gpuAvailable);
     // Whether a pan drag is in progress (middle-button, Hand, or Space).
     bool isPanning() const { return panning_; }
+    bool panHidesBrush() const;
 
     void setOverlayPolygon(const QPolygonF& polygon);
     void clearOverlay();
@@ -757,6 +751,7 @@ signals:
     // A Hand drag (the Hand tool or the Space form) panned the canvas by
     // `delta`, with `mods` held; the frame fans it out for Scroll All Windows.
     void handPanned(const QPointF& delta, Qt::KeyboardModifiers mods);
+    void panFeedbackChanged(std::optional<QPointF> widgetPos = std::nullopt);
     void mousePressed(const QPointF& imagePos, int button, int modifiers);
     void pointerGestureFocusLost();
     void mouseDoubleClicked(const QPointF& imagePos, int modifiers, bool* handled);
@@ -768,7 +763,7 @@ signals:
     // A tablet event's pressure (0..1), before Qt's synthesized mouse event
     // drives the stroke. A mouse press reports 1.0.
     void pointerPressure(double pressure);
-    void pointerTabletPressureAvailable(bool available);
+    void pointerTabletSizeInputsAvailable(bool pressure, bool wheel);
     // A tablet event's tilt (degrees) and rotation (degrees); a mouse reports
     // zero.
     void pointerPose(double tiltX, double tiltY, double rotation, double wheel);
@@ -878,10 +873,11 @@ private:
     bool measureTraditional_ = false;
     std::function<double()> measurePpi_;
     void paintFilterPreview(QPainter& painter);
-    void paintPuppetWarpPreview(QPainter& painter, const QPoint& checkerOrigin,
+    void paintCompositePreviews(QPainter& painter, const QPoint& checkerOrigin,
                                 const QPixmap& checkerTile);
     void paintPuppetWarpOverlay(QPainter& painter);
     QList<QPair<QRect, QImage>> puppetWarpPreview_;
+    QHash<QPoint, QPair<QRegion, QImage>> healingPreview_;
     PuppetWarpOverlay puppetWarpOverlay_;
     QImage puppetWarpMaskOverlay_;
     QImage filterPreview_;

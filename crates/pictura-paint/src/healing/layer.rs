@@ -43,50 +43,14 @@ pub fn heal_layer(
         return Err(HealError::Locked);
     }
     let rect = layer.rect;
-    let (w, h) = (rect.width(), rect.height());
-    let len = (w.max(0) * h.max(0)) as usize;
-    let plane = |id: i16| {
-        layer
-            .channels()
-            .iter()
-            .position(|c| c.id == id && c.data.len() == len)
-    };
-    let (Some(r), Some(g), Some(b)) = (plane(0), plane(1), plane(2)) else {
-        return Err(HealError::NoRasterLayer);
-    };
-    let alpha = plane(-1);
+    let w = rect.width();
+    let ([r, g, b], alpha) = rgb_planes(layer)?;
     let keep_alpha = layer_transparency_locked(layer);
     let Some(window) = window.unwrap_or(rect).intersect(rect) else {
         return Ok(None);
     };
     let (ww, wh) = (window.width() as usize, window.height() as usize);
-    let xs = (window.left - rect.left) as usize..(window.right - rect.left) as usize;
-    let ys = (window.top - rect.top) as usize..(window.bottom - rect.top) as usize;
-    let mut planes = vec![vec![0u8; ww * wh]; if alpha.is_some() { 4 } else { 3 }];
-    for (plane, buf) in [r, g, b].into_iter().zip(planes.iter_mut()) {
-        layer.channels()[plane]
-            .data
-            .read_rect_into(xs.clone(), ys.clone(), w as usize, buf);
-    }
-    if let (Some(a), Some(buf)) = (alpha, planes.get_mut(3)) {
-        layer.channels()[a]
-            .data
-            .read_rect_into(xs.clone(), ys.clone(), w as usize, buf);
-    }
-    let mut data = vec![[0u8; 4]; ww * wh];
-    for (i, px) in data.iter_mut().enumerate() {
-        *px = [
-            planes[0][i],
-            planes[1][i],
-            planes[2][i],
-            planes.get(3).map_or(255, |a| a[i]),
-        ];
-    }
-    let mut img = RgbaImage {
-        width: ww as i32,
-        height: wh as i32,
-        data,
-    };
+    let mut img = read_window(layer, window, [r, g, b], alpha);
     let local = PsdRect {
         top: region.top - window.top,
         left: region.left - window.left,
@@ -246,4 +210,61 @@ pub(super) fn heal_layer_channels(
         *doc = output;
     }
     Ok(dirty)
+}
+
+pub(super) fn rgb_planes(
+    layer: &pictura_core::Layer,
+) -> Result<([usize; 3], Option<usize>), HealError> {
+    let rect = layer.rect;
+    let (w, h) = (rect.width(), rect.height());
+    let len = (w.max(0) * h.max(0)) as usize;
+    let plane = |id: i16| {
+        layer
+            .channels()
+            .iter()
+            .position(|c| c.id == id && c.data.len() == len)
+    };
+    let (Some(r), Some(g), Some(b)) = (plane(0), plane(1), plane(2)) else {
+        return Err(HealError::NoRasterLayer);
+    };
+    let alpha = plane(-1);
+    Ok(([r, g, b], alpha))
+}
+
+pub(super) fn read_window(
+    layer: &pictura_core::Layer,
+    window: PsdRect,
+    [r, g, b]: [usize; 3],
+    alpha: Option<usize>,
+) -> RgbaImage {
+    let rect = layer.rect;
+    let w = rect.width();
+    let (ww, wh) = (window.width() as usize, window.height() as usize);
+    let xs = (window.left - rect.left) as usize..(window.right - rect.left) as usize;
+    let ys = (window.top - rect.top) as usize..(window.bottom - rect.top) as usize;
+    let mut planes = vec![vec![0u8; ww * wh]; if alpha.is_some() { 4 } else { 3 }];
+    for (plane, buf) in [r, g, b].into_iter().zip(planes.iter_mut()) {
+        layer.channels()[plane]
+            .data
+            .read_rect_into(xs.clone(), ys.clone(), w as usize, buf);
+    }
+    if let (Some(a), Some(buf)) = (alpha, planes.get_mut(3)) {
+        layer.channels()[a]
+            .data
+            .read_rect_into(xs.clone(), ys.clone(), w as usize, buf);
+    }
+    let mut data = vec![[0u8; 4]; ww * wh];
+    for (i, px) in data.iter_mut().enumerate() {
+        *px = [
+            planes[0][i],
+            planes[1][i],
+            planes[2][i],
+            planes.get(3).map_or(255, |a| a[i]),
+        ];
+    }
+    RgbaImage {
+        width: ww as i32,
+        height: wh as i32,
+        data,
+    }
 }

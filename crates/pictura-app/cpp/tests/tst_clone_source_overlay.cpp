@@ -5,6 +5,8 @@
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "theme.h"
+#include "icons.h"
+#include "preferences.h"
 #include "selftest_paint_fixture.h"
 #include "qt_test_support.h"
 #include "api/paint_bridge.h"
@@ -18,6 +20,7 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <utility>
 
@@ -31,6 +34,10 @@ private slots:
     void slotsKeepSources();
     void flipAndOffset();
     void controlsAndSlots();
+    void defaultSamplePreview();
+    void altSamplingCrosshair();
+    void panHidesSourcePreview();
+    void crossDocumentHealingPreview();
     void previewMapping();
     void nonAlignedMapping();
     void healingTransformedSampling();
@@ -137,17 +144,18 @@ void CloneSourceOverlayTest::controlsAndSlots()
     QVERIFY(show->isEnabled() && hide->isEnabled() && clip->isEnabled() && invert->isEnabled());
     const int before = f.view->history_index();
     const auto pixel = f.view->sample_argb(4, 4);
-    show->setChecked(true);
-    hide->setChecked(true);
-    clip->setChecked(true);
+    QVERIFY(show->isChecked() && hide->isChecked() && clip->isChecked());
+    show->setChecked(false);
+    hide->setChecked(false);
+    clip->setChecked(false);
     invert->setChecked(true);
     editOpacity(opacity, 37);
     mode->setCurrentIndex(3);
     sourceSlots->setSlot(1);
-    QVERIFY(!show->isChecked());
+    QVERIFY(show->isChecked() && hide->isChecked() && clip->isChecked() && !invert->isChecked());
     QCOMPARE(opacity->value(), 100.0);
     sourceSlots->setSlot(0);
-    QVERIFY(show->isChecked() && hide->isChecked() && clip->isChecked() && invert->isChecked());
+    QVERIFY(!show->isChecked() && !hide->isChecked() && !clip->isChecked() && invert->isChecked());
     QCOMPARE(opacity->value(), 37.0);
     QCOMPARE(mode->currentIndex(), 3);
     QCOMPARE(f.view->history_index(), before);
@@ -196,17 +204,25 @@ struct OverlayFixture {
         sourceSlots->setActive(pictura::CloneSource{});
         f.drag({QPointF(12, 20)}, Qt::AltModifier);
         show->setChecked(true);
+        clip->setChecked(false);
+        hide->setChecked(false);
         move(QPointF(40, 20));
     }
-    void move(QPointF p) { f.canvas->mouseMoved(p); QApplication::processEvents(); }
+    void move(QPointF p)
+    {
+        f.canvas->pointerModifiersChanged(Qt::NoModifier);
+        f.canvas->mouseMoved(p);
+        QApplication::processEvents();
+    }
     QColor pixel(QPointF p) const
     {
         if (!QTest::qWaitFor([this] { return !f.tools->cloneOverlayPendingForTest(); }, 10000)) {
             QTest::qFail("Clone overlay preview did not finish", __FILE__, __LINE__);
             return {};
         }
-        const QPoint where = f.canvas->imageToWidget(p).toPoint();
-        return f.canvas->grab().toImage().pixelColor(where);
+        const QPixmap grab = f.canvas->grab();
+        const QPoint where = (f.canvas->imageToWidget(p) * grab.devicePixelRatio()).toPoint();
+        return grab.toImage().pixelColor(where);
     }
 };
 }
@@ -487,7 +503,7 @@ void CloneSourceOverlayTest::styledControlWiring()
     t.hide->setChecked(true); t.clip->setChecked(true); t.invert->setChecked(true);
     editOpacity(t.opacity, 37); t.mode->setCurrentIndex(3);
     slot2->click();
-    QVERIFY(!t.show->isChecked());
+    QVERIFY(t.show->isChecked() && t.hide->isChecked() && t.clip->isChecked() && !t.invert->isChecked());
     slot1->click();
     QVERIFY(t.show->isChecked() && t.hide->isChecked() && t.clip->isChecked() && t.invert->isChecked());
     QCOMPARE(t.opacity->value(), 37.0);
@@ -499,6 +515,245 @@ void CloneSourceOverlayTest::styledControlWiring()
     auto* frame = field("cloneSourceFrame");
     auto* lock = t.panel->findChild<QCheckBox*>(QStringLiteral("cloneSourceLockFrame"));
     QVERIFY(frame && lock && !frame->isEnabled() && !lock->isEnabled());
+}
+
+void CloneSourceOverlayTest::defaultSamplePreview()
+{
+    for (auto tool : {pictura::ToolId::CloneStamp, pictura::ToolId::HealingBrush}) {
+        OverlayFixture t;
+        QVERIFY(t.ready());
+        t.frame->setActiveTool(tool);
+        t.sourceSlots->setSlot(0);
+        t.sourceSlots->setActive(pictura::CloneSource{});
+        auto* paint = t.f.tools->optionsFor<pictura::PaintOptions>(tool);
+        QVERIFY(paint);
+        paint->setSize(20);
+        paint->setRoundness(100);
+        auto* canvas = t.f.canvas;
+        const QPointF target(40, 20);
+        const QPointF inside(42, 20);
+        // The source is red at both probes. The corner is inside the tip's
+        // bounding box but outside its circle. The second probe is well beyond it.
+        const QPointF corner(49, 29);
+        const QPointF distant(42, 42);
+        const QColor base(60, 120, 180);
+        const QColor donor(200, 80, 40);
+        const int history = t.f.view->history_index();
+        QVERIFY(t.show->isChecked() && t.clip->isChecked() && t.hide->isChecked());
+        t.move(target);
+        QCOMPARE(t.pixel(inside), base);
+        auto sample = [&] {
+            // QTest clicks at integer widget coordinates. At 3x, rounding
+            // cannot move the click into an adjacent document pixel.
+            canvas->setZoom(3.0, canvas->imageToWidget(target));
+            QApplication::processEvents();
+            QTest::keyPress(canvas, Qt::Key_Alt);
+            QTest::mouseClick(canvas, Qt::LeftButton, Qt::AltModifier,
+                              canvas->imageToWidget(QPointF(12, 20)).toPoint());
+            QTest::keyRelease(canvas, Qt::Key_Alt);
+        };
+        sample();
+        QVERIFY(t.sourceSlots->active().hasSource);
+        QCOMPARE(t.sourceSlots->active().source, QPoint(12, 20));
+        for (double zoom : {1.0, 3.0}) {
+            canvas->setZoom(zoom, canvas->imageToWidget(target));
+            QApplication::processEvents();
+            // The offscreen cursor may already be at this screen position from
+            // the preceding window. Deliver a move to this canvas explicitly.
+            const QPointF pos = canvas->imageToWidget(target);
+            QMouseEvent move(QEvent::MouseMove, pos, canvas->mapToGlobal(pos),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(canvas, &move);
+            QVERIFY(canvas->hasBrushOutline());
+            QCOMPARE(canvas->brushOutlineImagePos(), target);
+            QCOMPARE(t.pixel(inside), donor);
+            QCOMPARE(t.pixel(corner), base);
+            QCOMPARE(t.pixel(distant), base);
+            t.show->click();
+            QCOMPARE(t.pixel(inside), base);
+            t.show->click();
+            QVERIFY(t.clip->isChecked());
+            QCOMPARE(t.pixel(inside), donor);
+            QCOMPARE(t.pixel(corner), base);
+            QCOMPARE(t.pixel(distant), base);
+            t.clip->click();
+            QCOMPARE(t.pixel(corner), donor);
+            QCOMPARE(t.pixel(distant), donor);
+            t.clip->click();
+            QCOMPARE(t.pixel(corner), base);
+            QCOMPARE(t.pixel(distant), base);
+        }
+        t.sourceSlots->setSlot(1);
+        QCOMPARE(t.pixel(inside), base);
+        t.sourceSlots->setSlot(0);
+        QCOMPARE(t.pixel(inside), donor);
+        if (tool == pictura::ToolId::HealingBrush) {
+            auto* group = t.f.tools->optionsFor<pictura::HealingGroup>(tool);
+            auto settings = group->get();
+            settings.source = 1;
+            group->set(settings);
+            QCOMPARE(t.pixel(inside), base);
+            settings.source = 0;
+            group->set(settings);
+            QCOMPARE(t.pixel(inside), donor);
+        }
+        t.show->setChecked(false);
+        sample();
+        t.move(target);
+        QCOMPARE(t.pixel(inside), base);
+        QVERIFY(!t.show->isChecked());
+        QCOMPARE(t.f.view->history_index(), history);
+        QCOMPARE(t.f.view->sample_argb(42, 20), base.rgba());
+    }
+}
+
+void CloneSourceOverlayTest::altSamplingCrosshair()
+{
+    for (auto tool : {pictura::ToolId::CloneStamp, pictura::ToolId::HealingBrush}) {
+        OverlayFixture t;
+        QVERIFY(t.ready());
+        t.arm(tool);
+        t.clip->setChecked(true);
+        t.f.tools->optionsFor<pictura::PaintOptions>(tool)->setSize(20);
+        auto* canvas = t.f.canvas;
+        const QPointF inside(42, 20);
+        const QColor base(60, 120, 180);
+        const QColor donor(200, 80, 40);
+        const int history = t.f.view->history_index();
+        for (QWidget* receiver : {static_cast<QWidget*>(canvas), static_cast<QWidget*>(t.frame.get())}) {
+            QVERIFY(canvas->hasBrushOutline());
+            QCOMPARE(t.pixel(inside), donor);
+            QTest::keyPress(receiver, Qt::Key_Alt);
+            QCOMPARE(canvas->cursor().shape(), pictura::cursor(Qt::CrossCursor).shape());
+            QVERIFY(!canvas->hasBrushOutline());
+            QCOMPARE(t.pixel(inside), base);
+            QTest::keyRelease(receiver, Qt::Key_Alt);
+            QCOMPARE(canvas->cursor().shape(), Qt::BlankCursor);
+            QVERIFY(canvas->hasBrushOutline());
+            QCOMPARE(t.pixel(inside), donor);
+        }
+        QTest::keyPress(canvas, Qt::Key_Alt);
+        QTest::mouseClick(canvas, Qt::LeftButton, Qt::AltModifier,
+                          canvas->imageToWidget(QPointF(12, 20)).toPoint());
+        QVERIFY(!canvas->hasBrushOutline());
+        QCOMPARE(canvas->cursor().shape(), pictura::cursor(Qt::CrossCursor).shape());
+        QTest::keyRelease(canvas, Qt::Key_Alt);
+        QVERIFY(canvas->hasBrushOutline());
+        t.move(QPointF(40, 20));
+        QCOMPARE(t.pixel(inside), donor);
+        QTest::keyPress(canvas, Qt::Key_Alt);
+        QEvent deactivate(QEvent::WindowDeactivate);
+        QApplication::sendEvent(canvas, &deactivate);
+        QTest::keyRelease(canvas, Qt::Key_Alt);
+        QVERIFY(!canvas->hasBrushOutline());
+        QCOMPARE(t.pixel(inside), base);
+        QCOMPARE(t.f.view->history_index(), history);
+    }
+}
+
+void CloneSourceOverlayTest::panHidesSourcePreview()
+{
+    for (auto tool : {pictura::ToolId::CloneStamp, pictura::ToolId::HealingBrush}) {
+        OverlayFixture t;
+        QVERIFY(t.ready());
+        t.arm(tool);
+        t.clip->setChecked(true);
+        t.f.tools->optionsFor<pictura::PaintOptions>(tool)->setSize(20);
+        auto* canvas = t.f.canvas;
+        canvas->setFreePan(true);
+        canvas->setSnapToWorkspace(false);
+        canvas->setFlickPanning(pictura::FlickPanningMode::Off, false);
+        const QPointF target(40, 20);
+        const QPointF probe(42, 20);
+        const QColor base(60, 120, 180);
+        const QColor donor(200, 80, 40);
+        const int history = t.f.view->history_index();
+        canvas->setZoom(3.0, canvas->imageToWidget(target));
+        QApplication::processEvents();
+        auto pointer = [canvas](QEvent::Type type, QPointF pos, Qt::MouseButton button,
+                                Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            const auto change = type == QEvent::MouseMove ? Qt::NoButton : button;
+            const auto held = type == QEvent::MouseButtonRelease ? Qt::NoButton : button;
+            QMouseEvent event(type, pos, canvas->mapToGlobal(pos), change, held, mods);
+            QApplication::sendEvent(canvas, &event);
+        };
+        for (auto button : {Qt::LeftButton, Qt::MiddleButton}) {
+            t.move(target);
+            QCOMPARE(t.pixel(probe), donor);
+            if (button == Qt::LeftButton) {
+                QTest::keyPress(t.frame.get(), Qt::Key_Space);
+                QVERIFY(canvas->spacePanForTest());
+                QCOMPARE(t.pixel(probe), base);
+            }
+            const auto start = canvas->imageToWidget(target);
+            const auto offset = canvas->offset();
+            pointer(QEvent::MouseButtonPress, start, button);
+            QVERIFY(canvas->isPanning());
+            QCOMPARE(t.pixel(probe), base);
+            pointer(QEvent::MouseMove, start + QPointF(24, 12), button);
+            QVERIFY(canvas->offset() != offset);
+            t.show->click();
+            t.show->click();
+            QVERIFY(!t.f.tools->cloneOverlayPendingForTest());
+            QCOMPARE(t.pixel(probe), base);
+            // The final release can be newer than the last delivered move.
+            const QPointF destination(40, 36);
+            pointer(QEvent::MouseButtonRelease, canvas->imageToWidget(destination), button);
+            QVERIFY(!canvas->isPanning());
+            if (button == Qt::LeftButton) {
+                QCOMPARE(t.pixel(QPointF(42, 36)), base);
+                QTest::keyRelease(t.frame.get(), Qt::Key_Space);
+            }
+            QCOMPARE(canvas->brushOutlineImagePos(), destination);
+            QCOMPARE(t.pixel(QPointF(42, 36)), donor);
+            QCOMPARE(t.pixel(probe), base);
+        }
+        t.move(target);
+        auto pos = canvas->imageToWidget(target);
+        pointer(QEvent::MouseButtonPress, pos, Qt::MiddleButton);
+        QTest::keyPress(canvas, Qt::Key_Alt);
+        pointer(QEvent::MouseButtonRelease, pos, Qt::MiddleButton, Qt::AltModifier);
+        QCOMPARE(t.pixel(probe), base);
+        QTest::keyRelease(canvas, Qt::Key_Alt);
+        QCOMPARE(t.pixel(probe), donor);
+        for (auto type : {QEvent::Leave, QEvent::WindowDeactivate}) {
+            t.move(target);
+            QCOMPARE(t.pixel(probe), donor);
+            pointer(QEvent::MouseButtonPress, pos, Qt::MiddleButton);
+            QEvent cancel(type);
+            QApplication::sendEvent(canvas, &cancel);
+            pointer(QEvent::MouseButtonRelease, pos, Qt::MiddleButton);
+            QCOMPARE(t.pixel(probe), base);
+        }
+        QCOMPARE(t.f.view->history_index(), history);
+    }
+}
+
+void CloneSourceOverlayTest::crossDocumentHealingPreview()
+{
+    OverlayFixture t;
+    QVERIFY(t.ready());
+    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
+    t.f.drag({QPointF(12, 20)}, Qt::AltModifier);
+    t.f.canvas->modifierKeyChanged(Qt::NoModifier);
+    QImage plain(64, 64, QImage::Format_RGB32);
+    plain.fill(Qt::white);
+    paint_fixture::Fixture target(*t.frame, plain, QStringLiteral("clone_overlay_target"));
+    QVERIFY(target.ok());
+    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
+    target.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush)->setSize(16);
+    QApplication::processEvents();
+    const int history = target.view->history_index();
+    target.canvas->mouseMoved(QPointF(40, 20));
+    auto pixel = [&] {
+        const QPixmap grab = target.canvas->grab();
+        const QPointF where = target.canvas->imageToWidget(QPointF(42, 20));
+        return grab.toImage().pixelColor((where * grab.devicePixelRatio()).toPoint());
+    };
+    QTRY_COMPARE(pixel(), QColor(200, 80, 40));
+    QVERIFY(t.frame->closeDocument(t.f.doc, false));
+    QTRY_COMPARE(pixel(), QColor(Qt::white));
+    QCOMPARE(target.view->history_index(), history);
 }
 
 void CloneSourceOverlayTest::previewMapping()
@@ -657,10 +912,7 @@ void CloneSourceOverlayTest::rotatedBrushClipping()
         const QColor acrossUnclipped = t.pixel(across);
         t.clip->setChecked(true);
         QCOMPARE(t.pixel(along), alongUnclipped);
-        if (tool == pictura::ToolId::CloneStamp)
-            QVERIFY(t.pixel(across) != acrossUnclipped);
-        else
-            QCOMPARE(t.pixel(across), acrossUnclipped);
+        QVERIFY(t.pixel(across) != acrossUnclipped);
     }
 }
 
@@ -736,6 +988,8 @@ void CloneSourceOverlayTest::sourceStaysSnapshot()
     t.f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush)->setSize(6);
     t.f.drag({QPointF(12, 20)}, Qt::AltModifier);
     t.show->setChecked(true);
+    t.hide->setChecked(false);
+    t.clip->setChecked(false);
     t.move(QPointF(16, 20));
     const QColor before = t.pixel(QPointF(20, 20));
     t.f.canvas->mousePressed(QPointF(16, 20), Qt::LeftButton, 0);

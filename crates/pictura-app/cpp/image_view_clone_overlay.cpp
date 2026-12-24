@@ -6,22 +6,30 @@ namespace pictura {
 
 void ImageView::setCloneOverlay(const CloneOverlay& overlay)
 {
+    const auto footprint = [this](const CloneOverlay& tip) {
+        if (tip.source.isNull()) return QRect();
+        if (!tip.clipped) return rect();
+        const qreal radius = tip.brushSize / 2.0;
+        const QRectF box(tip.pointer - QPointF(radius, radius), QSizeF(tip.brushSize, tip.brushSize));
+        return viewRotation().mapRect(imageToUnrotated().mapRect(box))
+            .toAlignedRect().adjusted(-2, -2, 2, 2);
+    };
+    const QRegion damage = QRegion(footprint(cloneOverlay_)) + footprint(overlay);
     cloneOverlay_ = overlay;
-    update();
+    update(damage);
 }
 
 void ImageView::clearCloneOverlay()
 {
     if (!cloneOverlay_.source.isNull()) {
-        cloneOverlay_ = {};
-        update();
+        setCloneOverlay({});
     }
 }
 
 void ImageView::paintCloneOverlay(QPainter& painter)
 {
     const auto& overlay = cloneOverlay_;
-    if (overlay.source.isNull() || overlay.opacity <= 0) return;
+    if (overlay.source.isNull() || overlay.opacity <= 0 || panHidesBrush()) return;
     painter.save();
     if (overlay.clipped) {
         QPainterPath shape;

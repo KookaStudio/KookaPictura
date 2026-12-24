@@ -93,11 +93,18 @@ void ToolController::bindCanvas(ImageView* canvas)
         }
     });
     tabletPressureAvailable_ = false;
+    tabletWheelAvailable_ = false;
     pressure_ = 1.0;
     eraserWheel_ = 1.0;
     connect(canvas_, &ImageView::pointerPressure, this, &ToolController::setPressure);
-    connect(canvas_, &ImageView::pointerTabletPressureAvailable, this,
-            &ToolController::setTabletPressureAvailable);
+    connect(canvas_, &ImageView::pointerTabletSizeInputsAvailable, this,
+            [this](bool pressure, bool wheel) {
+        if (tabletPressureAvailable_ != pressure || tabletWheelAvailable_ != wheel) {
+            tabletPressureAvailable_ = pressure;
+            tabletWheelAvailable_ = wheel;
+            emit tabletSizeInputChanged();
+        }
+    });
     connect(canvas_, &ImageView::pointerPose, this, &ToolController::setPointerPose);
     connect(canvas_, &ImageView::pointerEraserWheel, this, [this](double wheel) { eraserWheel_ = wheel; });
     connect(canvas_, &ImageView::pointerModifiersChanged, this, [this](int modifiers) {
@@ -119,6 +126,8 @@ void ToolController::bindCanvas(ImageView* canvas)
         }
         outlinePointerInside_ = false;
         outlineModifiers_ = Qt::NoModifier;
+        clonePointerValid_ = false;
+        clearCloneOverlaySource();
         if (canvas_) canvas_->clearBrushOutline();
         refreshCursor(outlineModifiers_);
     });
@@ -142,12 +151,34 @@ void ToolController::bindCanvas(ImageView* canvas)
         clonePointer_ = p; clonePointerValid_ = true; refreshCloneOverlay();
     });
     connect(canvas_, &ImageView::mouseReleased, this, [this](const QPointF& p) {
-        clonePointer_ = p; clonePointerValid_ = true; refreshCloneOverlay();
+        // A release after leave or deactivation must not revive the donor.
+        if (!clonePointerValid_) return;
+        clonePointer_ = p;
+        refreshCloneOverlay();
+    });
+    connect(canvas_, &ImageView::panFeedbackChanged, this, [this](std::optional<QPointF> pos) {
+        if (active_ != ToolId::CloneStamp && active_ != ToolId::HealingBrush) return;
+        if (pos && clonePointerValid_) {
+            outlinePointerWidgetPos_ = *pos;
+            outlinePointerInside_ = canvas_->rect().contains(pos->toPoint());
+            clonePointerValid_ = outlinePointerInside_;
+        }
+        if (!canvas_->panHidesBrush() && clonePointerValid_) {
+            clonePointer_ = canvas_->widgetToImage(outlinePointerWidgetPos_);
+            refreshBrushOutline();
+            refreshCursor(outlineModifiers_);
+        }
+        refreshCloneOverlay();
     });
     connect(canvas_, &ImageView::mouseLeft, this, [this] {
         clonePointerValid_ = false; refreshCloneOverlay();
     });
-    connect(canvas_, &ImageView::viewChanged, this, [this] { refreshCloneOverlay(); });
+    connect(canvas_, &ImageView::viewChanged, this, [this] {
+        if (clonePointerValid_ && outlinePointerInside_) {
+            clonePointer_ = canvas_->widgetToImage(outlinePointerWidgetPos_);
+        }
+        refreshCloneOverlay();
+    });
     connect(canvas_, &ImageView::transformCommitRequested, this,
             &ToolController::commitFreeTransform);
     connect(canvas_, &ImageView::transformCancelRequested, this,
@@ -201,15 +232,28 @@ bool ToolController::applyBrushShortcut(int key, quint32 nativeScanCode, bool sh
     return true;
 }
 
+void ToolController::refreshModifierCursor(Qt::KeyboardModifiers mods)
+{
+    // Alt may reach the frame directly or bubble up after a canvas key event.
+    if (cloneSamplingOwnsPointer(mods) != cloneSamplingOwnsPointer(outlineModifiers_)) {
+        outlineModifiers_ = mods;
+        refreshBrushOutline();
+        refreshCloneOverlay();
+    }
+    refreshCursor(mods);
+}
+
 void ToolController::handleModifiers(int modifiers)
 {
     emit modifiersChanged(modifiers);
-    outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    const auto mods = Qt::KeyboardModifiers(modifiers);
     if (puppetWarpActive()) {
+        outlineModifiers_ = mods;
         puppetWarp_->modifiers(outlineModifiers_);
         return;
     }
-    refreshCursor(outlineModifiers_);
+    refreshModifierCursor(mods);
+    outlineModifiers_ = mods;
     if (outlinePointerInside_ && canvas_) updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
     if (transformSessionActive()) {
         PictureView* v = view();

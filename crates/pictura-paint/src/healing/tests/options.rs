@@ -1,6 +1,59 @@
 use super::*;
 
 #[test]
+fn healing_tip_configuration_changes_coverage() {
+    let doc = layer_doc(64, 64, BASE);
+    let mut stroke = HealStroke::begin(&doc, "0", 20, 100).unwrap();
+    stroke.configure_tip(200, 90, 20, 0);
+    let bounds = stroke.dab_scaled(20.5, 24.5, 0.5).unwrap();
+    assert!(bounds.height() >= 7);
+    assert!(bounds.width() <= 3);
+    assert!(stroke.dab_scaled(40.5, 24.5, 0.5).is_none());
+    assert!(stroke.dab_scaled(61.5, 24.5, 0.5).is_some());
+}
+
+#[test]
+fn healing_diffusion_smooths_the_repair() {
+    let repair = |diffusion| {
+        let mut doc = layer_doc(48, 48, [128, 128, 128, 255]);
+        let donor = RgbaImage {
+            width: 48,
+            height: 48,
+            data: (0..48 * 48)
+                .map(|index| {
+                    let value = if (index / 48 + index % 48) % 2 == 0 {
+                        180
+                    } else {
+                        76
+                    };
+                    [value, value, value, 255]
+                })
+                .collect(),
+        };
+        let mut stroke = HealStroke::begin(&doc, "0", 12, 100).unwrap();
+        stroke.configure_tip(25, 0, 100, diffusion);
+        stroke.set_source_surface(donor);
+        stroke.dab(24.5, 24.5);
+        stroke
+            .commit(
+                &mut doc,
+                HealMode::ContentAware,
+                Some((0, 0)),
+                Transfer::Full,
+            )
+            .unwrap()
+            .expect("a populated gesture commits");
+        let a = channel(&doc, 0, 0, 24, 24);
+        let b = channel(&doc, 0, 0, 25, 24);
+        assert_eq!(channel(&doc, 0, -1, 24, 24), 255);
+        a.abs_diff(b)
+    };
+    let low = repair(1);
+    assert!(low > 60);
+    assert!(repair(7) < low / 2);
+}
+
+#[test]
 fn healing_transforms_explicit_donor() {
     use crate::stamp::SourceTransform;
 
@@ -403,4 +456,92 @@ fn healing_refuses_normalized_native_and_retained_native_layers() {
     let before = doc.layers[0].source_channels.clone();
     assert!(HealStroke::begin(&doc, "0", 8, 100).is_err());
     assert_eq!(doc.layers[0].source_channels, before);
+}
+
+#[test]
+fn distant_healing_matches_contiguous_window() {
+    use crate::stamp::SourceTransform;
+
+    let mut doc = layer_doc(384, 256, BASE);
+    for y in 0..96 {
+        for x in 0..96 {
+            doc.layers[0].channels_mut()[0].data[y * 384 + x] = ((17 * x + 23 * y) % 256) as u8;
+        }
+    }
+    let repair = |whole_selection: bool, transform: SourceTransform| {
+        let mut copy = doc.clone();
+        let mut stroke = HealStroke::begin(&copy, "0", 22, 75).unwrap();
+        if whole_selection {
+            // A selection needs a contiguous boundary, even when every pixel is selected.
+            stroke.set_selection(
+                pictura_core::Coverage::for_canvas(&vec![255; 384 * 256].into(), 384, 256).unwrap(),
+            );
+        }
+        stroke.dab(310.5, 202.5);
+        stroke.dab(326.5, 211.5);
+        stroke
+            .commit_transformed(
+                &mut copy,
+                HealMode::default(),
+                Some((-260, -156)),
+                Transfer::Full,
+                Some(((310.5, 202.5), transform)),
+            )
+            .unwrap()
+            .expect("nonempty repair");
+        copy
+    };
+    for transform in [
+        SourceTransform::default(),
+        SourceTransform {
+            scale_x: -1.0,
+            scale_y: 1.0,
+            angle_deg: 90.0,
+        },
+    ] {
+        let actual = repair(false, transform);
+        let reference = repair(true, transform);
+        assert_ne!(actual.layers[0].channels(), doc.layers[0].channels());
+        assert_eq!(actual.layers[0].channels(), reference.layers[0].channels());
+    }
+}
+
+#[test]
+fn healing_solver_matches_serial_sweeps() {
+    // Include a clipped edge, irregular holes, and both sides of the serial cutoff.
+    for (w, h) in [(19, 13), (149, 53)] {
+        let source: Vec<[f32; 4]> = (0..w * h)
+            .map(|i| std::array::from_fn(|c| ((i * 13 + c * 71) % 256) as f32))
+            .collect();
+        let mask: Vec<bool> = (0..w * h).map(|i| i % 7 != 2).collect();
+        let start = vec![[97.0, 112.0, 138.0, 255.0]; w * h];
+        for src in [None, Some(source.as_slice())] {
+            let omega = if src.is_some() { POISSON_OMEGA } else { 1.0 };
+            let mut expected = start.clone();
+            let mut actual = start.clone();
+            relax(&mut actual, &mask, w, h, 12, src, omega);
+            for _ in 0..12 {
+                for parity in 0..2 {
+                    for (i, &covered) in mask.iter().enumerate() {
+                        let (x, y) = (i % w, i / w);
+                        if !covered || (x + y) % 2 != parity {
+                            continue;
+                        }
+                        for c in 0..4 {
+                            let mut count = 0.0;
+                            let mut sum = 0.0;
+                            for j in neighbours(i, x, y, w, h).into_iter().flatten() {
+                                sum += expected[j][c] + src.map_or(0.0, |s| s[i][c] - s[j][c]);
+                                count += 1.0;
+                            }
+                            let before = expected[i][c];
+                            expected[i][c] =
+                                (before + omega * (sum / count - before)).clamp(0.0, 255.0);
+                        }
+                    }
+                }
+            }
+            assert_eq!(actual, expected);
+        }
+    }
 }

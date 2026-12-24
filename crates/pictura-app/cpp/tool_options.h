@@ -325,9 +325,9 @@ struct CloneSource {
     double angle = 0.0;
     bool flipH = false;
     bool flipV = false;
-    bool overlayShow = false;
-    bool overlayAutoHide = false;
-    bool overlayClipped = false;
+    bool overlayShow = true;
+    bool overlayAutoHide = true;
+    bool overlayClipped = true;
     int overlayOpacity = 100;
     int overlayMode = 0;
     bool overlayInvert = false;
@@ -352,8 +352,6 @@ struct HealingOptions {
     int spotType = 0;
     int spotMode = 0;
     bool spotSampleAll = false;
-    // Kept for the bar's Use Legacy toggle. The current healing solver is the
-    // legacy solver, so these persist the user's choice without changing output.
     bool spotUseLegacy = true;
     int mode = 0;
     int source = 0;
@@ -363,6 +361,9 @@ struct HealingOptions {
     bool ignoreAdjustments = false;
     bool aligned = true;
     bool useLegacy = true;
+    int diffusion = 5;
+    enum SizeInput { Off, PenPressure, StylusWheel, Dial };
+    int sizeInput = Off;
 };
 
 // The Patch tool: Content-Aware rebuilds the selection in place and ignores
@@ -491,6 +492,8 @@ inline HealingOptions clampOptions(HealingOptions options)
     options.source = std::clamp(options.source, 0, 1);
     options.pattern = std::max(options.pattern, -1);
     options.sample = std::clamp(options.sample, 0, 2);
+    options.diffusion = std::clamp(options.diffusion, 1, 7);
+    options.sizeInput = std::clamp(options.sizeInput, int(HealingOptions::Off), int(HealingOptions::Dial));
     return options;
 }
 

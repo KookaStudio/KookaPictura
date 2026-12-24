@@ -1,5 +1,5 @@
 //! The healing gesture: accumulate a brush-stroke coverage mask over a layer,
-//! then run the heal once on release. The mask is what [`heal_region`] and
+//! then solve the complete repair on release. The mask is what [`heal_region`] and
 //! [`clone_region`] take, so a spot click and a dragged repair share one path.
 //!
 //! [`heal_region`]: super::heal_region
@@ -48,11 +48,20 @@ impl HealBlendMode {
     }
 }
 
+struct Repair {
+    mode: HealMode,
+    source: Option<(i32, i32)>,
+    transfer: Transfer,
+    transform: Option<((f32, f32), SourceTransform)>,
+    sweeps: usize,
+}
+
 /// A live healing gesture over one pixel layer.
 pub struct HealStroke {
     coverage: Vec<f32>,
     selection: Option<pictura_core::Coverage>,
     blend_mode: HealBlendMode,
+    diffusion: u8,
     source_surface: Option<Arc<RgbaImage>>,
     source_repeats: bool,
     rect: PsdRect,
@@ -61,6 +70,7 @@ pub struct HealStroke {
     cfg: StrokeConfig,
     placer: DabPlacer,
     dirty: Option<PsdRect>,
+    pending_preview: Option<PsdRect>,
     painted: bool,
 }
 
@@ -111,6 +121,7 @@ impl HealStroke {
             coverage: vec![0.0; len],
             selection: None,
             blend_mode: HealBlendMode::Normal,
+            diffusion: 0,
             source_surface: None,
             source_repeats: false,
             rect,
@@ -124,6 +135,7 @@ impl HealStroke {
             placer: DabPlacer::new(SpacingMode::Fixed(25), cfg.diameter as f32),
             cfg,
             dirty: None,
+            pending_preview: None,
             painted: false,
         })
     }
@@ -145,6 +157,14 @@ impl HealStroke {
         self.blend_mode = mode;
     }
 
+    pub fn configure_tip(&mut self, spacing: u16, angle: i32, roundness: u8, diffusion: u8) {
+        self.cfg.angle_deg = angle.clamp(-180, 180);
+        self.cfg.roundness = roundness.min(100);
+        self.cfg.spacing = SpacingMode::Fixed(spacing.clamp(1, 1000));
+        self.placer = DabPlacer::new(self.cfg.spacing, self.cfg.diameter as f32);
+        self.diffusion = diffusion.min(7);
+    }
+
     pub fn layer_rect(&self) -> PsdRect {
         self.rect
     }
@@ -156,6 +176,17 @@ impl HealStroke {
     /// Add a dab at document-space `(x, y)`. Returns the document rectangle the
     /// mask grew by (for a preview), or `None` when nothing changed.
     pub fn dab(&mut self, x: f32, y: f32) -> Option<PsdRect> {
+        self.dab_scaled(x, y, 1.0)
+    }
+
+    pub fn dab_scaled(&mut self, x: f32, y: f32, scale: f32) -> Option<PsdRect> {
+        let diameter = (self.cfg.diameter as f32 * scale.clamp(0.0, 1.0))
+            .round()
+            .max(1.0) as u32;
+        let cfg = StrokeConfig {
+            diameter,
+            ..self.cfg
+        };
         let reach = self.cfg.diameter as f32 * 0.5 + 12.0;
         let wanted = PsdRect {
             left: (x - reach).floor() as i32,
@@ -215,7 +246,7 @@ impl HealStroke {
         if dabs.is_empty() {
             return None;
         }
-        let radius = self.cfg.diameter as f32 * 0.5;
+        let radius = cfg.diameter as f32 * 0.5;
         let mut changed: Option<PsdRect> = None;
         for (cx, cy) in dabs {
             let x0 = ((cx - radius).floor() as i32).max(0);
@@ -224,12 +255,11 @@ impl HealStroke {
             let y1 = ((cy + radius).ceil() as i32).min(h - 1);
             for py in y0..=y1 {
                 for px in x0..=x1 {
-                    let tip =
-                        tip_coverage(&self.cfg, (px as f32 + 0.5) - cx, (py as f32 + 0.5) - cy)
-                            * self.selection.as_ref().map_or(1.0, |selection| {
-                                f32::from(selection.sample(px + self.rect.left, py + self.rect.top))
-                                    / 255.0
-                            });
+                    let tip = tip_coverage(&cfg, (px as f32 + 0.5) - cx, (py as f32 + 0.5) - cy)
+                        * self.selection.as_ref().map_or(1.0, |selection| {
+                            f32::from(selection.sample(px + self.rect.left, py + self.rect.top))
+                                / 255.0
+                        });
                     if tip <= 0.0 {
                         continue;
                     }
@@ -249,7 +279,9 @@ impl HealStroke {
             }
         }
         self.dirty = union(self.dirty, changed);
-        changed.map(|r| offset(r, self.rect))
+        let changed = changed.map(|r| offset(r, self.rect));
+        self.pending_preview = union(self.pending_preview, changed);
+        changed
     }
 
     /// Run the heal against `doc` on release. `source` is the clone offset for
@@ -274,13 +306,89 @@ impl HealStroke {
         transfer: Transfer,
         transform: Option<((f32, f32), SourceTransform)>,
     ) -> Result<Option<StrokeOutcome>, HealError> {
-        if !self.painted {
-            return Ok(None);
+        let outcome = self.finish(doc, mode, source, transfer, transform)?;
+        if let Some(result) = &outcome {
+            *doc = result.document.clone();
         }
-        let dirty = self.dirty.expect("painted implies dirty");
-        let region = offset(dirty, self.rect);
+        Ok(outcome)
+    }
+
+    /// Return the repaired document for an owner that installs the result itself.
+    pub fn finish(
+        self,
+        doc: &Document,
+        mode: HealMode,
+        source: Option<(i32, i32)>,
+        transfer: Transfer,
+        transform: Option<((f32, f32), SourceTransform)>,
+    ) -> Result<Option<StrokeOutcome>, HealError> {
+        let Some(dirty) = self.dirty else {
+            return Ok(None);
+        };
+        let request = Repair {
+            mode,
+            source,
+            transfer,
+            transform,
+            sweeps: super::RELAX_SWEEPS,
+        };
+        self.solve(doc, offset(dirty, self.rect), request)
+    }
+
+    /// Build a temporary repair over the newest dabs without touching history or the source.
+    pub fn preview(
+        &mut self,
+        doc: &Document,
+        source: (i32, i32),
+        anchor: (f32, f32),
+        transform: SourceTransform,
+        point: (i32, i32),
+    ) -> Option<StrokeOutcome> {
+        let changed = self.pending_preview.take()?;
+        let dirty = offset(self.dirty?, self.rect);
+        // Keep the per-event solve local even for a long stroke or a large pointer jump.
+        let focus = PsdRect {
+            left: point.0 - 72,
+            top: point.1 - 72,
+            right: point.0 + 72,
+            bottom: point.1 + 72,
+        };
+        let area = changed.grow(8).intersect(dirty)?.intersect(focus)?;
+        let request = Repair {
+            mode: HealMode::default(),
+            source: Some(source),
+            transfer: Transfer::Full,
+            transform: Some((anchor, transform)),
+            sweeps: 12,
+        };
+        self.solve(doc, area, request).ok().flatten()
+    }
+
+    fn solve(
+        &self,
+        doc: &Document,
+        region: PsdRect,
+        request: Repair,
+    ) -> Result<Option<StrokeOutcome>, HealError> {
+        let Repair {
+            mode,
+            source,
+            transfer,
+            transform,
+            sweeps,
+        } = request;
+        let dirty = PsdRect {
+            left: region.left - self.rect.left,
+            top: region.top - self.rect.top,
+            right: region.right - self.rect.left,
+            bottom: region.bottom - self.rect.top,
+        };
         let coverage = slice(&self.coverage, self.rect, dirty);
+        let mut donor = None;
         let window = match source {
+            Some(_) if self.source_surface.is_some() && self.selection.is_none() => {
+                region.grow(BORDER)
+            }
             Some((dx, dy)) => {
                 let source = if let Some((anchor, t)) = transform {
                     let mut left = i32::MAX;
@@ -312,7 +420,17 @@ impl HealStroke {
                 } else {
                     clamped_shift(region, dx, dy, self.rect)
                 };
-                region.union(source).grow(BORDER)
+                // Keep the solver boundary local. Only the donor reads need the offset.
+                if doc.mode == pictura_core::ColorMode::Rgb
+                    && self.selection.is_none()
+                    && transform.is_some()
+                    && (dx, dy) != (0, 0)
+                {
+                    donor = Some(source);
+                    region.grow(BORDER)
+                } else {
+                    region.union(source).grow(BORDER)
+                }
             }
             None => match mode {
                 HealMode::ProximityMatch => proximity::search_window(region),
@@ -320,8 +438,8 @@ impl HealStroke {
                 HealMode::ContentAware => region.grow(BORDER),
             },
         };
-        let path = self.path;
-        let indices = parse_layer_path(&path).ok_or(HealError::NoRasterLayer)?;
+        let path = self.path.as_str();
+        let indices = parse_layer_path(path).ok_or(HealError::NoRasterLayer)?;
         let mut staged = doc.clone();
         let target = layer_at_mut(&mut staged, &indices).ok_or(HealError::NoRasterLayer)?;
         if let Some(grow_to) = healing_growth_rect(target.rect, region, self.canvas) {
@@ -330,18 +448,48 @@ impl HealStroke {
         }
         let actual_window = window.intersect(target.rect).unwrap_or(target.rect);
         let blend_mode = self.blend_mode;
-        let source_surface = self.source_surface;
+        let diffusion = self.diffusion;
+        let separate = if let (Some(rect), Some((dx, dy)), Some((anchor, t))) = (
+            donor.and_then(|r| r.intersect(target.rect)),
+            source,
+            transform,
+        ) {
+            let (rgb, alpha) = super::layer::rgb_planes(target)?;
+            let pixels = super::layer::read_window(target, rect, rgb, alpha);
+            Some(StampSource::transformed(
+                pixels,
+                (
+                    dx + actual_window.left - rect.left,
+                    dy + actual_window.top - rect.top,
+                ),
+                (
+                    anchor.0 - actual_window.left as f32,
+                    anchor.1 - actual_window.top as f32,
+                ),
+                t,
+            ))
+        } else {
+            None
+        };
+        let source_surface = self.source_surface.as_ref();
         let source_repeats = self.source_repeats;
-        let selection = self.selection;
+        let selection = self.selection.as_ref();
         let changed = heal_layer_channels(
             &mut staged,
-            &path,
+            path,
             region,
             &coverage,
             Some(window),
             move |img, local, cov| {
+                if let (Some(sample), HealBlendMode::Normal) = (&separate, blend_mode) {
+                    let repaired = clone_region_sampled(img, sample, local, cov, transfer, sweeps)?;
+                    if diffusion > 1 {
+                        diffuse_repair(img, local, cov, diffusion);
+                    }
+                    return Some(repaired);
+                }
                 let original = img.clone();
-                if let Some(selection) = selection.as_ref() {
+                if let Some(selection) = selection {
                     if !extend_selection_boundary(img, selection, actual_window) {
                         return None;
                     }
@@ -356,8 +504,11 @@ impl HealStroke {
                 } else {
                     cov
                 };
-                let changed = match (source, source_surface.as_ref()) {
-                    (Some((dx, dy)), Some(surface)) => {
+                let changed = match (source, source_surface, separate.as_ref()) {
+                    (_, _, Some(sample)) => {
+                        clone_region_sampled(img, sample, local, solve_cov, transfer, sweeps)
+                    }
+                    (Some((dx, dy)), Some(surface), None) => {
                         let mut working = img.clone();
                         if !source_repeats {
                             for y in 0..working.height {
@@ -395,6 +546,7 @@ impl HealStroke {
                                     local,
                                     solve_cov,
                                     transfer,
+                                    sweeps,
                                 )
                             }
                             _ => clone_region_from(
@@ -428,7 +580,7 @@ impl HealStroke {
                         }
                         changed
                     }
-                    (Some(offset), None) => match transform {
+                    (Some(offset), None, None) => match transform {
                         Some((anchor, t)) if offset != (0, 0) || !t.is_identity() => {
                             clone_region_transformed(
                                 img,
@@ -448,7 +600,7 @@ impl HealStroke {
                         ),
                         _ => clone_region(img, local, solve_cov, offset, transfer),
                     },
-                    (None, Some(surface)) => {
+                    (None, Some(surface), None) => {
                         let mut composite = img.clone();
                         for y in 0..composite.height {
                             for x in 0..composite.width {
@@ -459,7 +611,7 @@ impl HealStroke {
                                 }
                             }
                         }
-                        if let Some(selection) = selection.as_ref() {
+                        if let Some(selection) = selection {
                             if !extend_selection_boundary(&mut composite, selection, actual_window)
                             {
                                 return None;
@@ -499,7 +651,7 @@ impl HealStroke {
                         }
                         changed
                     }
-                    (None, None) => {
+                    (None, None, None) => {
                         if blend_mode == HealBlendMode::Normal {
                             heal_region(img, local, solve_cov, mode)
                         } else {
@@ -515,6 +667,9 @@ impl HealStroke {
                     }
                 };
                 if let Some(dirty) = changed {
+                    if diffusion > 1 {
+                        diffuse_repair(img, local, cov, diffusion);
+                    }
                     if blend_mode != HealBlendMode::Normal {
                         blend_result(
                             img,
@@ -526,7 +681,7 @@ impl HealStroke {
                             source.is_none().then_some((mode, solve_cov)),
                         );
                     }
-                    if let Some(selection) = selection.as_ref() {
+                    if let Some(selection) = selection {
                         for y in dirty.top..dirty.bottom {
                             for x in dirty.left..dirty.right {
                                 if selection.sample(x + actual_window.left, y + actual_window.top)
@@ -541,13 +696,51 @@ impl HealStroke {
                 changed
             },
         )?;
-        if changed.is_some() {
-            *doc = staged;
-        }
         Ok(changed.map(|dirty| StrokeOutcome {
-            document: doc.clone(),
+            document: staged,
             dirty,
         }))
+    }
+}
+
+// Smooth the repair within its brush coverage, preserving its alpha.
+fn diffuse_repair(image: &mut RgbaImage, region: PsdRect, coverage: &[f32], diffusion: u8) {
+    let source = &*image;
+    let pixels: Vec<_> = (region.top..region.bottom)
+        .flat_map(|y| (region.left..region.right).map(move |x| source.get(x, y)))
+        .collect();
+    let width = region.width() as usize;
+    let height = region.height() as usize;
+    let strength = f32::from(diffusion - 1) / 6.0;
+    for y in 0..height {
+        for x in 0..width {
+            let at = y * width + x;
+            if coverage[at] <= 0.0 {
+                continue;
+            }
+            let mut weight = 0.0;
+            let mut average = [0.0; 3];
+            for dy in y.saturating_sub(1)..=(y + 1).min(height - 1) {
+                for dx in x.saturating_sub(1)..=(x + 1).min(width - 1) {
+                    let nearby = dy * width + dx;
+                    let pixel = pixels[nearby];
+                    let sample_weight = coverage[nearby] * f32::from(pixel[3]);
+                    for (sum, component) in average.iter_mut().zip(pixel) {
+                        *sum += f32::from(component) * sample_weight;
+                    }
+                    weight += sample_weight;
+                }
+            }
+            if weight > 0.0 {
+                let mut pixel = pixels[at];
+                let mix = strength * coverage[at];
+                for i in 0..3 {
+                    let original = f32::from(pixel[i]);
+                    pixel[i] = (original + mix * (average[i] / weight - original)).round() as u8;
+                }
+                image.set(region.left + x as i32, region.top + y as i32, pixel);
+            }
+        }
     }
 }
 

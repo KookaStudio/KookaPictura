@@ -155,7 +155,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-16 | Note | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-17 | Count (Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-18 | Spot Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | RGB/gray options and 8-bit native active-layer healing; retained native layers, native composite/mode, cross-mode and large-source sampling remain (#538) | TOOL-14 |
-| P-TOOL-19 | Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | RGB/gray options and 8-bit native active-layer healing; retained native layers, native composite/mode, cross-mode and large-source sampling remain (#538) | TOOL-14 |
+| P-TOOL-19 | Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Live sampled preview, RGB/gray options and 8-bit native active-layer healing; retained native layers, native composite/mode, cross-mode and large-source sampling remain (#538) | TOOL-14 |
 | P-TOOL-20 | Patch | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-21 | Content-Aware Move | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-22 | Red Eye | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -436,7 +436,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-11 | Properties panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Fill-layer presets (#1521) and icon artwork remain | #1521 |
 | P-PAN-13 | Brush panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
-| P-PAN-14 | Clone Source panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; crates/pictura-app/cpp/tool_clone_overlay.cpp | none | Overlay controls implemented with approximate blend math; source movement and shortcuts remain | #486 |
+| P-PAN-14 | Clone Source panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; crates/pictura-app/cpp/tool_clone_overlay.cpp | none | Clipped sample previews enabled by default with approximate blend math; source movement and shortcuts remain | #486 |
 | P-PAN-15 | Character panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
 | P-PAN-16 | Paragraph panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #518 |
 | P-PAN-17 | Glyphs panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |

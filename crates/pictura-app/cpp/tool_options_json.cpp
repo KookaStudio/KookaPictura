@@ -185,6 +185,8 @@ template <typename F> void fields(HealingOptions& o, F&& f)
     f("ignoreAdjustments", o.ignoreAdjustments);
     f("aligned", o.aligned);
     f("useLegacy", o.useLegacy);
+    f("diffusion", o.diffusion);
+    f("sizeInput", o.sizeInput);
 }
 
 template <typename F> void fields(PatchOptions& o, F&& f)

@@ -5,19 +5,31 @@
 
 #include "icons.h"
 #include "panels/brush_preset_picker.h"
+#include "preset_manager.h"
 #include "preset_store.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QAction>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QIcon>
+#include <QtGui/QScreen>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QSizeGrip>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QVBoxLayout>
+
+#include <utility>
 
 namespace pictura {
 
@@ -26,6 +38,157 @@ namespace {
 QString uiText(const char* text)
 {
     return QCoreApplication::translate("PicturaUi", text);
+}
+
+QIcon presetPatternIcon(const PresetRow& row)
+{
+    const int index = row.values.value(QStringLiteral("index")).toInt(-1);
+    return index >= 0 ? patternIcon(index) : QIcon(QPixmap::fromImage(row.preview));
+}
+
+QWidget* patternChooser(QWidget* parent, HealingGroup* healing)
+{
+    auto* control = new QWidget(parent);
+    control->setObjectName(QStringLiteral("optionsHealingPattern"));
+    auto* row = new QHBoxLayout(control);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(1);
+
+    auto* swatch = new QToolButton(control);
+    swatch->setObjectName(QStringLiteral("optionsHealingPatternSwatch"));
+    swatch->setIconSize(QSize(22, 22));
+    swatch->setToolTip(uiText("Choose a healing pattern"));
+    swatch->setAccessibleName(swatch->toolTip());
+    row->addWidget(swatch);
+
+    auto* arrow = new QToolButton(control);
+    arrow->setArrowType(Qt::DownArrow);
+    arrow->setToolTip(swatch->toolTip());
+    arrow->setAccessibleName(swatch->toolTip());
+    row->addWidget(arrow);
+
+    auto* popup = new QDialog(control, Qt::Popup);
+    popup->setObjectName(QStringLiteral("healingPatternPopup"));
+    popup->setAccessibleName(uiText("Healing patterns"));
+    popup->setMinimumSize(200, 150);
+    popup->resize(282, 244);
+    auto* layout = new QVBoxLayout(popup);
+
+    auto* menuButton = new QToolButton(popup);
+    menuButton->setIcon(icon(QStringLiteral("crop.cog")));
+    menuButton->setToolTip(uiText("Pattern library options"));
+    menuButton->setAccessibleName(menuButton->toolTip());
+    auto* menu = new QMenu(menuButton);
+    auto* manage = menu->addAction(uiText("Manage Patterns…"));
+    QObject::connect(manage, &QAction::triggered, popup, [popup, parent] {
+        popup->hide();
+        openPresetManager(parent->window(), PresetType::Patterns);
+    });
+    menuButton->setMenu(menu);
+    menuButton->setPopupMode(QToolButton::InstantPopup);
+    layout->addWidget(menuButton, 0, Qt::AlignRight);
+
+    const auto section = [popup, layout](const QString& name, const QString& id) {
+        auto* heading = new QToolButton(popup);
+        heading->setText(name);
+        heading->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        heading->setArrowType(Qt::DownArrow);
+        heading->setCheckable(true);
+        heading->setChecked(true);
+        heading->setAutoRaise(true);
+        layout->addWidget(heading, 0, Qt::AlignLeft);
+
+        auto* list = new QListWidget(popup);
+        list->setObjectName(id);
+        list->setAccessibleName(name);
+        list->setViewMode(QListView::IconMode);
+        list->setIconSize(QSize(32, 32));
+        list->setGridSize(QSize(38, 38));
+        list->setUniformItemSizes(true);
+        list->setResizeMode(QListView::Adjust);
+        list->setMovement(QListView::Static);
+        layout->addWidget(list, 1);
+        QObject::connect(heading, &QToolButton::toggled, list, [heading, list](bool expanded) {
+            heading->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+            list->setVisible(expanded);
+        });
+        return std::pair{heading, list};
+    };
+    const auto builtins = section(uiText("Built-in Patterns"), QStringLiteral("healingBuiltinPatterns"));
+    const auto custom = section(uiText("Custom Patterns"), QStringLiteral("healingCustomPatterns"));
+    auto* builtinHeader = builtins.first;
+    auto* importedHeader = custom.first;
+    auto* builtin = builtins.second;
+    auto* imported = custom.second;
+
+    auto* grip = new QSizeGrip(popup);
+    grip->setObjectName(QStringLiteral("healingPatternResizeGrip"));
+    layout->addWidget(grip, 0, Qt::AlignBottom | Qt::AlignRight);
+
+    auto& store = PresetStore::current();
+    const auto rebuild = [=, &store] {
+        builtin->clear();
+        imported->clear();
+        swatch->setIcon(QIcon());
+        const HealingOptions selection = healing ? healing->get() : HealingOptions{};
+        for (const auto& pattern : store.rows(PresetType::Patterns)) {
+            const int index = pattern.values.value(QStringLiteral("index")).toInt(-1);
+            QListWidget* list = index < 0 ? imported : builtin;
+            auto* item = new QListWidgetItem(presetPatternIcon(pattern), QString(), list);
+            item->setData(Qt::UserRole, index);
+            if (index < 0) {
+                item->setData(Qt::UserRole + 1, pattern.native);
+            }
+            item->setData(Qt::AccessibleTextRole, pattern.name);
+            item->setToolTip(pattern.name);
+            const bool selected = index < 0 ? selection.patternPreset == pattern.native
+                : selection.patternPreset.isEmpty() && selection.pattern == index;
+            if (selected) {
+                list->setCurrentItem(item);
+                swatch->setIcon(item->icon());
+            }
+        }
+        builtinHeader->setVisible(builtin->count() > 0);
+        builtin->setVisible(builtin->count() > 0 && builtinHeader->isChecked());
+        importedHeader->setVisible(imported->count() > 0);
+        imported->setVisible(imported->count() > 0 && importedHeader->isChecked());
+    };
+    QObject::connect(&store, &PresetStore::changed, popup, [rebuild](int kind) {
+        if (kind == int(PresetType::Patterns)) {
+            rebuild();
+        }
+    });
+    rebuild();
+
+    const auto choose = [popup, swatch, healing](QListWidgetItem* item) {
+        if (!healing || !item) {
+            return;
+        }
+        HealingOptions options = healing->get();
+        options.pattern = item->data(Qt::UserRole).toInt();
+        options.patternPreset = item->data(Qt::UserRole + 1).toByteArray();
+        swatch->setIcon(item->icon());
+        healing->set(options);
+        popup->hide();
+    };
+    for (QListWidget* list : {builtin, imported}) {
+        QObject::connect(list, &QListWidget::itemClicked, popup, choose);
+        QObject::connect(list, &QListWidget::itemActivated, popup, choose);
+    }
+    const auto open = [swatch, popup, rebuild] {
+        rebuild();
+        QPoint pos = swatch->mapToGlobal(QPoint(0, swatch->height()));
+        if (const auto* screen = QGuiApplication::screenAt(pos)) {
+            const QRect room = screen->availableGeometry();
+            pos.setX(qMax(room.left(), qMin(pos.x(), room.right() - popup->width() + 1)));
+            pos.setY(qMax(room.top(), qMin(pos.y(), room.bottom() - popup->height() + 1)));
+        }
+        popup->move(pos);
+        popup->show();
+    };
+    QObject::connect(swatch, &QToolButton::clicked, popup, open);
+    QObject::connect(arrow, &QToolButton::clicked, popup, open);
+    return control;
 }
 
 } // namespace
@@ -50,13 +213,13 @@ QWidget* OptionsBar::buildHealingPage(ToolId id)
     if (!spot) {
         auto* sourceIcon = new QToolButton(page);
         sourceIcon->setObjectName(QStringLiteral("optionsHealingSourceIcon"));
-        sourceIcon->setIcon(icon(QStringLiteral("window.panels.cloneSource")));
+        sourceIcon->setIcon(icon(QStringLiteral("options.cloneSource")));
         sourceIcon->setIconSize(QSize(18, 18));
         sourceIcon->setAutoRaise(true);
         sourceIcon->setToolTip(uiText("Toggle the Clone Source panel"));
         layout->addWidget(sourceIcon);
         connect(sourceIcon, &QToolButton::clicked, this,
-                [this] { emit panelToggleRequested(QStringLiteral("cloneSourcePanel")); });
+                [this] { emit panelPresentationToggleRequested(QStringLiteral("cloneSourcePanel")); });
     }
 
     auto* modeLabel = new QLabel(uiText("Mode:"), page);
@@ -146,34 +309,7 @@ QWidget* OptionsBar::buildHealingPage(ToolId id)
         (initialSource == 1 ? patternSource : sampled)->setChecked(true);
         layout->addWidget(sourceWidget);
 
-        auto* pattern = new QComboBox(page);
-        pattern->setObjectName(QStringLiteral("optionsHealingPattern"));
-        pattern->setToolTip(uiText("Healing pattern"));
-        pattern->setIconSize(QSize(20, 20));
-        auto& store = PresetStore::current();
-        auto rebuild = [pattern, this, &store] {
-            const QSignalBlocker block(pattern);
-            pattern->clear();
-            const auto selection = healing_ ? healing_->get() : HealingOptions{};
-            int current = -1;
-            for (const auto& item : store.rows(PresetType::Patterns)) {
-                const int index = item.values.value(QStringLiteral("index")).toInt(-1);
-                if ((index >= 0 && selection.patternPreset.isEmpty() && index == selection.pattern)
-                    || (index < 0 && selection.patternPreset == item.native)) current = pattern->count();
-                pattern->addItem(index >= 0 ? patternIcon(index) : QIcon(QPixmap::fromImage(item.preview)), item.name, index);
-                if (index < 0) pattern->setItemData(pattern->count() - 1, item.native, Qt::UserRole + 1);
-            }
-            pattern->setCurrentIndex(current);
-        };
-        if (healing_) rebuild();
-        connect(&store, &PresetStore::changed, this, [rebuild](int kind) {
-            if (kind == int(PresetType::Patterns)) rebuild();
-        });
-        connect(pattern, &QComboBox::currentIndexChanged, this, [update, pattern](int i) {
-            const int index = i < 0 ? -1 : pattern->itemData(i).toInt();
-            const auto data = i < 0 ? QByteArray() : pattern->itemData(i, Qt::UserRole + 1).toByteArray();
-            update([index, data](HealingOptions& o) { o.pattern = index; o.patternPreset = data; });
-        });
+        QWidget* pattern = patternChooser(page, healing_);
         pattern->setEnabled(initialSource == 1);
         connect(sourceGroup, &QButtonGroup::idClicked, this, [update, pattern](int i) {
             pattern->setEnabled(i == 1);
@@ -212,8 +348,12 @@ QWidget* OptionsBar::buildHealingPage(ToolId id)
         for (const char* name : {"Current Layer", "Current And Below", "All Layers"})
             sample->addItem(uiText(name));
         if (healing_) sample->setCurrentIndex(healing_->get().sample);
-        auto* ignore = new QCheckBox(uiText("Ignore Adjustment Layers"), page);
+        auto* ignore = new QToolButton(page);
         ignore->setObjectName(QStringLiteral("optionsHealingIgnoreAdjustments"));
+        ignore->setIcon(icon(QStringLiteral("options.ignoreAdjustments")));
+        ignore->setAutoRaise(true);
+        ignore->setCheckable(true);
+        ignore->setAccessibleName(uiText("Ignore Adjustment Layers"));
         ignore->setToolTip(uiText("Exclude adjustment layers when sampling All Layers"));
         if (healing_) ignore->setChecked(healing_->get().ignoreAdjustments);
         ignore->setEnabled(sample->currentIndex() == 2);
@@ -221,11 +361,70 @@ QWidget* OptionsBar::buildHealingPage(ToolId id)
             ignore->setEnabled(i == 2);
             update([i](HealingOptions& o) { o.sample = i; });
         });
-        connect(ignore, &QCheckBox::toggled, this, [update](bool on) {
+        connect(ignore, &QToolButton::toggled, this, [update](bool on) {
             update([on](HealingOptions& o) { o.ignoreAdjustments = on; });
         });
         layout->addWidget(sample);
         layout->addWidget(ignore);
+
+        auto* angle = new QSpinBox(page);
+        angle->setObjectName(QStringLiteral("optionsHealingAngle"));
+        angle->setRange(-180, 180);
+        angle->setSuffix(QStringLiteral("°"));
+        angle->setToolTip(uiText("Brush angle"));
+        angle->setAccessibleName(angle->toolTip());
+        angle->setValue(paint_ ? paint_->tipAngle() : 0);
+        auto* angleIcon = new QLabel(page);
+        angleIcon->setPixmap(icon(QStringLiteral("options.brushAngle")).pixmap(16, 16));
+        angleIcon->setBuddy(angle);
+        angleIcon->setToolTip(angle->toolTip());
+        layout->addWidget(angleIcon);
+        layout->addWidget(angle);
+        connect(angle, &QSpinBox::valueChanged, page, [this](int value) {
+            if (paint_) {
+                paint_->setTipAngle(value);
+            }
+        });
+
+        auto* sizePressure = new QToolButton(page);
+        sizePressure->setObjectName(QStringLiteral("optionsHealingPressureSize"));
+        sizePressure->setIcon(icon(QStringLiteral("options.pressureSize")));
+        sizePressure->setToolTip(uiText("Always use pen pressure for size"));
+        sizePressure->setAccessibleName(sizePressure->toolTip());
+        sizePressure->setCheckable(true);
+        sizePressure->setAutoRaise(true);
+        sizePressure->setChecked(paint_ && paint_->pressureSize());
+        layout->addWidget(sizePressure);
+        connect(sizePressure, &QToolButton::toggled, page, [this](bool on) {
+            if (paint_) {
+                paint_->setPressureSize(on);
+            }
+        });
+        if (controller_) {
+            connect(controller_, &ToolController::brushTipChanged, angle, [this, angle] {
+                const QSignalBlocker block(angle);
+                angle->setValue(paint_->tipAngle());
+            });
+            connect(controller_, &ToolController::paintSettingsChanged, sizePressure, [this, sizePressure] {
+                const QSignalBlocker block(sizePressure);
+                sizePressure->setChecked(paint_->pressureSize());
+            });
+        }
+
+        auto* diffusionLabel = new QLabel(uiText("Diffusion:"), page);
+        auto* diffusion = new QSpinBox(page);
+        diffusion->setObjectName(QStringLiteral("optionsHealingDiffusion"));
+        diffusion->setRange(1, 7);
+        diffusion->setToolTip(uiText("Smooth the healed texture"));
+        diffusionLabel->setBuddy(diffusion);
+        diffusion->setValue(healing_ ? healing_->get().diffusion : 5);
+        diffusion->setEnabled(!legacy->isChecked());
+        connect(legacy, &QCheckBox::toggled, diffusion, &QSpinBox::setDisabled);
+        connect(diffusion, &QSpinBox::valueChanged, page, [update](int value) {
+            update([value](HealingOptions& o) { o.diffusion = value; });
+        });
+        layout->addWidget(diffusionLabel);
+        layout->addWidget(diffusion);
     }
 
     layout->addStretch(1);

@@ -861,7 +861,7 @@ void PanelHost::setPanelVisible(const QString& objectName, bool visible)
 void PanelHost::togglePanelPresentation(const QString& objectName)
 {
     if (PanelColumn* owner = columnForPanel(objectName)) {
-        owner->togglePanelPresentation(objectName);
+        owner->togglePanelPresentation(objectName, objectName == QLatin1String("cloneSourcePanel"));
     }
 }
 

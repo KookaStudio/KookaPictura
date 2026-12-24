@@ -545,21 +545,7 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     controls->addWidget(sizePressureWarning_, 3, 2);
     controls->addWidget(toleranceLabel_, 4, 0);
     controls->addWidget(toleranceControl_, 4, 1);
-    pressureControlLabel_ = new QLabel(tr("Size Control:"), tipControls_);
-    pressureControl_ = new QComboBox(tipControls_);
-    pressureControl_->setObjectName(QStringLiteral("brushPickerSizePressure"));
-    pressureControl_->addItem(tr("Off"), 0);
-    pressureControl_->addItem(tr("Pen Pressure"), 1);
-    pressureControl_->setToolTip(tr("Use pen pressure to control brush size"));
-    pressureControlLabel_->setBuddy(pressureControl_);
-    controls->addWidget(pressureControlLabel_, 5, 0);
-    controls->addWidget(pressureControl_, 5, 1);
-    pressureWarning_ = new QLabel(tipControls_);
-    pressureWarning_->setObjectName(QStringLiteral("brushPickerPressureWarning"));
-    pressureWarning_->setPixmap(icon(QStringLiteral("layercomps.warning")).pixmap(16, 16));
-    pressureWarning_->setToolTip(
-        tr("Tablet pressure is unavailable; Pen Pressure falls back to the full brush size."));
-    controls->addWidget(pressureWarning_, 5, 2);
+    buildHealingSizeInput(controls);
     outer->addWidget(tipControls_);
     connect(sizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
         if (updating_) {
@@ -591,16 +577,6 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
             group->set(options);
         }
     });
-    connect(pressureControl_, &QComboBox::currentIndexChanged, this, [this](int index) {
-        if (!updating_ && paint_) {
-            paint_->setPressureSize(index == 1);
-        }
-        if (pressureWarning_) {
-            pressureWarning_->setVisible(isHealingTool(controller_) && index == 1
-                                         && controller_ && !controller_->hasTabletPressure());
-        }
-    });
-
     current_ = new QLabel(this);
     current_->setObjectName(QStringLiteral("brushPickerCurrent"));
     current_->setProperty("picturaUserLabel", true);
@@ -1021,22 +997,6 @@ void BrushPresetPicker::appendDefaultBrushes()
     }
 }
 
-void BrushPresetPicker::updateSizePressureWarning()
-{
-    if (!sizePressureWarning_) {
-        return;
-    }
-    const bool pressureMode = sizeControl_ && sizeControl_->currentIndex() != 0;
-    const bool unsupported = pressureMode && controller_ && !controller_->hasTabletPressure();
-    const QPixmap warning = icon(QStringLiteral("layercomps.warning")).pixmap(QSize(16, 16));
-    if (!warning.isNull()) {
-        sizePressureWarning_->setPixmap(warning);
-    } else {
-        sizePressureWarning_->setText(QStringLiteral("!"));
-    }
-    sizePressureWarning_->setVisible(unsupported);
-}
-
 void BrushPresetPicker::sync()
 {
     if (!paint_) {
@@ -1049,8 +1009,6 @@ void BrushPresetPicker::sync()
     tipControls_->setVisible(eraser || mixer || healing);
     sizeControlLabel_->setVisible(eraser || mixer);
     sizeControl_->setVisible(eraser || mixer);
-    pressureControlLabel_->setVisible(healing);
-    pressureControl_->setVisible(healing);
     spacingSlider_->setVisible(eraser || healing);
     toleranceLabel_->setVisible(eraser);
     toleranceControl_->setVisible(eraser);
@@ -1072,17 +1030,7 @@ void BrushPresetPicker::sync()
         const int control = paint_->dynamics().sizeControl;
         sizeControl_->setCurrentIndex(control == 2 ? 1 : control == 4 ? 2 : 0);
     }
-    if (healing) {
-        const int pressure = paint_->pressureSize() ? 1 : 0;
-        if (pressureControl_->currentIndex() != pressure) {
-            const QSignalBlocker block(pressureControl_);
-            pressureControl_->setCurrentIndex(pressure);
-        }
-        pressureWarning_->setVisible(pressure == 1 && controller_
-                                     && !controller_->hasTabletPressure());
-    } else {
-        pressureWarning_->setVisible(false);
-    }
+    syncHealingSizeInput(healing);
     const int size = paint_->size();
     size_->setValue(size);
     // Several positions share a size in the lower half; keep the one dragged to.

@@ -65,6 +65,13 @@ bool ToolController::handleEscape()
         refreshBrushOutline();
         return true;
     }
+    if (active_ == ToolId::HealingBrush && dragging_ && !movingSelection_) {
+        registry_.forTool(active_)->onDeactivate(*this);
+        dragging_ = false;
+        ignoreReleaseUntilPress();
+        refreshCloneOverlay();
+        return true;
+    }
     if (isSingleLineMarquee(active_)) {
         return cancelSingleLineMarquee();
     }

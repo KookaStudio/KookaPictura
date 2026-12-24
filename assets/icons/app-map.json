@@ -500,13 +500,25 @@
       "glyph": "airbrushmode",
       "asset": "icons/options.airbrush.svg"
     },
+    "options.brushAngle": {
+      "glyph": "hudangle",
+      "asset": "icon-library/glyphs/hudangle.svg"
+    },
     "options.brushSettings": {
       "glyph": "brushpanel",
       "asset": "icon-library/glyphs/brushpanel.svg"
     },
+    "options.cloneSource": {
+      "glyph": "clonesourcepanel",
+      "asset": "icon-library/glyphs/clonesourcepanel.svg"
+    },
     "options.dynamicText": {
       "glyph": "app-options-dynamictext",
       "asset": "icons/options.dynamicText.svg"
+    },
+    "options.ignoreAdjustments": {
+      "glyph": "ignoreadjustments",
+      "asset": "icon-library/glyphs/ignoreadjustments.svg"
     },
     "options.mixerClean": {
       "glyph": "cleanpaintwidget",
