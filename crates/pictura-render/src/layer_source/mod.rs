@@ -601,21 +601,9 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     let buffer = cached_buffer(Kind::Filtered, hash, || {
         let job = pictura_core::job::current();
         let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
-        let (offset, base) = if source_rect != rect {
-            if cancelled() {
-                return None;
-            }
-            (
-                0,
-                Arc::new(crate::smart_source::render_smart_source(
-                    so,
-                    doc,
-                    layer.rect,
-                    source_rect,
-                )?),
-            )
-        } else {
-            let mut prefix = None;
+        let mut prefix = None;
+        // Cached prefixes are cropped to the canvas before publication.
+        if source_rect == rect {
             for count in (1..so.smart_filters.len()).rev() {
                 if cancelled() {
                     return None;
@@ -628,15 +616,19 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
                     break;
                 }
             }
-            match prefix {
-                Some((count, buffer)) => (count, buffer),
-                None => (
-                    0,
-                    Arc::new(crate::smart_source::render_smart_source(
-                        so, doc, layer.rect, rect,
-                    )?),
-                ),
-            }
+        }
+        let (offset, base) = match prefix {
+            Some((count, buffer)) => (count, buffer),
+            None if cancelled() => return None,
+            None => (
+                0,
+                Arc::new(crate::smart_source::render_smart_source(
+                    so,
+                    doc,
+                    layer.rect,
+                    source_rect,
+                )?),
+            ),
         };
         #[cfg(test)]
         FILTER_BUILDS.with(|count| count.set(count.get() + 1));
