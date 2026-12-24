@@ -240,9 +240,8 @@ public:
     // Undo/Redo command enabled state.
     void notifyToolSessionChanged() override;
 
-    // An in-place document replacement or history restore cancelled the live
-    // session; every handler drops its local press/gesture state.
     void onSessionCancelled();
+    void onHistoryRestored();
 
     // The tool's handler; null for an unimplemented row. The options UI uses
     // this to reach the handler's family options port.
@@ -271,6 +270,7 @@ public:
     // the no-arg overload; the offscreen self-test drives this one to check the
     // transient Alt eyedropper without a platform keyboard state.
     void refreshCursor(Qt::KeyboardModifiers mods);
+    void refreshModifierCursor(Qt::KeyboardModifiers mods);
     QString cursorIdForModifiersForTest(ToolId id, int mods) const;
 
     // Restore persisted crop options without re-emitting the save signal (used
@@ -323,6 +323,7 @@ public:
     void setBackground(const QColor& color, bool reflected = false);
     double pressure() const override { return pressure_; }
     bool hasTabletPressure() const override { return tabletPressureAvailable_; }
+    bool hasTabletWheel() const { return tabletWheelAvailable_; }
     void setTabletPressureAvailable(bool available) { tabletPressureAvailable_ = available; }
     double tiltX() const override { return tiltX_; }
     double tiltY() const override { return tiltY_; }
@@ -664,6 +665,8 @@ signals:
     void mixerReservoirChanged(const QColor& color);
     // Hardness or a Brush Tip Shape field changed (size has brushSizeChanged).
     void brushTipChanged();
+    void healingOptionsChanged();
+    void tabletSizeInputChanged();
     // Opacity, Flow, Mode, or Airbrush changed (a preset applying its defaults,
     // or `Shift+Alt+P`); the options bar and the Brush panel re-read them.
     void paintSettingsChanged();
@@ -731,7 +734,9 @@ private:
     QElapsedTimer mixerDigitTime_;
     int mixerFirstDigit_ = -1;
     Qt::KeyboardModifiers mixerDigitModifiers_ = Qt::NoModifier;
+    void resetToolSession(bool historyRestored);
     void applyToolPolicy();
+    void clearCloneOverlaySource();
     void refreshCloneOverlay();
     static bool isSelectionTool(ToolId id);
     // The selection tools that also offer a canvas menu (the seven ids; the
@@ -767,6 +772,7 @@ private:
     // Re-apply the brush outline at the live pointer, for the changes that
     // leave it stale: the Eraser's Mode, the canvas zoom, the brush size.
     void refreshBrushOutline();
+    bool cloneSamplingOwnsPointer(Qt::KeyboardModifiers mods) const;
     // The image position the pinned picker preview draws at: the retained
     // pointer position, or the canvas centre when none was recorded.
     QPointF brushPreviewImagePos() const;
@@ -811,6 +817,9 @@ private:
     ImageView* canvas_ = nullptr;
     QPointF clonePointer_;
     bool clonePointerValid_ = false;
+    QPointer<PictureView> cloneOverlaySource_;
+    QMetaObject::Connection cloneOverlayClosed_;
+    QMetaObject::Connection cloneOverlayChanged_;
     QTimer* cloneOverlayTimer_ = nullptr;
     QImage cloneOverlayImage_;
     QImage cloneOverlayInverted_;
@@ -864,6 +873,7 @@ private:
     QColor background_{Qt::white};
     double pressure_ = 1.0;
     bool tabletPressureAvailable_ = false;
+    bool tabletWheelAvailable_ = false;
     double tiltX_ = 0.0;
     double tiltY_ = 0.0;
     double rotation_ = 0.0;

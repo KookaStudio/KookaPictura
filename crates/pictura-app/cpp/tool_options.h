@@ -3,6 +3,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
@@ -14,6 +15,8 @@
 #include <utility>
 
 namespace pictura {
+
+class PictureView;
 
 // How a selection edit combines with the existing selection (and the shape
 // tools' mode buttons).
@@ -311,6 +314,8 @@ struct TypeOptions {
 struct CloneSource {
     bool hasSource = false;
     bool healingSourceValid = false;
+    QPointer<PictureView> sourceView;
+    quint64 sourceGeneration = 0;
     QPoint source;
     bool hasOffset = false;
     QPoint offset;
@@ -320,12 +325,14 @@ struct CloneSource {
     double angle = 0.0;
     bool flipH = false;
     bool flipV = false;
-    bool overlayShow = false;
-    bool overlayAutoHide = false;
-    bool overlayClipped = false;
+    bool overlayShow = true;
+    bool overlayAutoHide = true;
+    bool overlayClipped = true;
     int overlayOpacity = 100;
     int overlayMode = 0;
     bool overlayInvert = false;
+
+    PictureView* healingView() const;
 };
 
 // The Move tool options: Auto-Select on/off and 0 Group / 1 Layer, Show
@@ -343,7 +350,20 @@ struct MoveOptions {
 // strokes).
 struct HealingOptions {
     int spotType = 0;
+    int spotMode = 0;
+    bool spotSampleAll = false;
+    bool spotUseLegacy = true;
+    int mode = 0;
+    int source = 0;
+    int pattern = 0;
+    QByteArray patternPreset;
+    int sample = 0;
+    bool ignoreAdjustments = false;
     bool aligned = true;
+    bool useLegacy = true;
+    int diffusion = 5;
+    enum SizeInput { Off, PenPressure, StylusWheel, Dial };
+    int sizeInput = Off;
 };
 
 // The Patch tool: Content-Aware rebuilds the selection in place and ignores
@@ -467,6 +487,13 @@ inline RedEyeOptions clampOptions(RedEyeOptions options)
 inline HealingOptions clampOptions(HealingOptions options)
 {
     options.spotType = std::clamp(options.spotType, 0, 2);
+    options.spotMode = std::clamp(options.spotMode, 0, 7);
+    options.mode = std::clamp(options.mode, 0, 7);
+    options.source = std::clamp(options.source, 0, 1);
+    options.pattern = std::max(options.pattern, -1);
+    options.sample = std::clamp(options.sample, 0, 2);
+    options.diffusion = std::clamp(options.diffusion, 1, 7);
+    options.sizeInput = std::clamp(options.sizeInput, int(HealingOptions::Off), int(HealingOptions::Dial));
     return options;
 }
 
@@ -892,11 +919,8 @@ public:
         }
     }
 
-    void invalidateHealingSources()
-    {
-        for (auto& slot : slots_) slot.healingSourceValid = false;
-        if (changed) changed();
-    }
+    void setSample(PictureView& view, const QPoint& point);
+    void invalidateHealingSources(const PictureView& view);
 
     std::function<void()> changed;
 

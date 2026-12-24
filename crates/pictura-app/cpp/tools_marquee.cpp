@@ -37,6 +37,14 @@ bool ToolController::temporaryEyedropperOwnsPointer(Qt::KeyboardModifiers mods) 
         && !canvas_->spacePanForTest() && !transformSessionActive() && !sliceEditingBlocked());
 }
 
+bool ToolController::cloneSamplingOwnsPointer(Qt::KeyboardModifiers mods) const
+{
+    return mods.testFlag(Qt::AltModifier) && !dragging_
+        && (active_ == ToolId::CloneStamp
+            || (active_ == ToolId::HealingBrush
+                && optionsFor<HealingGroup>(ToolId::HealingBrush)->get().source == 0));
+}
+
 void ToolController::refreshCursor()
 {
     refreshCursor(QGuiApplication::queryKeyboardModifiers());
@@ -95,9 +103,7 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
     if (isBrushTool(active_)) {
         // The transient Alt eyedropper wins over the blank paint cursor and the
         // invisible/locked refusal (tool-framework cursor precedence).
-        // On the Clone Stamp, Alt sets the source point instead; on the
-        // Eraser it erases to history, so the paint cursor stays.
-        if (mods.testFlag(Qt::AltModifier) && active_ == ToolId::CloneStamp) {
+        if (cloneSamplingOwnsPointer(mods)) {
             return canvas_->setCursor(pictura::cursor(Qt::CrossCursor));
         }
         if (temporaryEyedropperOwnsPointer(mods)) {
@@ -226,7 +232,8 @@ void ToolController::updateBrushOutline(const QPointF& imagePos)
         return;
     }
     if (transformSessionActive() || puppetWarpActive() || !isBrushTool(active_)
-        || temporaryEyedropperOwnsPointer(outlineModifiers_)) {
+        || temporaryEyedropperOwnsPointer(outlineModifiers_)
+        || cloneSamplingOwnsPointer(outlineModifiers_)) {
         canvas_->clearBrushOutline();
         return;
     }

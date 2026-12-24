@@ -42,7 +42,7 @@ pub use content_move::{move_layer, MoveOptions};
 pub use layer::{heal_layer, HealError};
 pub use patch::{patch_layer, PatchOptions};
 pub use red_eye::{red_eye_layer, RED_EYE_DEFAULT_DARKEN, RED_EYE_DEFAULT_PUPIL};
-pub use stroke::HealStroke;
+pub use stroke::{HealBlendMode, HealStroke};
 
 use pictura_core::PsdRect;
 use rayon::prelude::*;
@@ -310,11 +310,22 @@ fn heal_region_adapted(
     mode: HealMode,
     adaptation: Adaptation,
 ) -> Option<PsdRect> {
+    heal_region_with_write_strength(img, region, coverage, mode, adaptation, false)
+}
+
+fn heal_region_with_write_strength(
+    img: &mut RgbaImage,
+    region: PsdRect,
+    coverage: &[f32],
+    mode: HealMode,
+    adaptation: Adaptation,
+    full_strength: bool,
+) -> Option<PsdRect> {
     let margin = match mode {
         HealMode::ContentAware => 0,
         HealMode::ProximityMatch | HealMode::CreateTexture => proximity::margin(region, coverage),
     };
-    let work = Work::new(img.rect(), region, coverage, margin)?;
+    let mut work = Work::new(img.rect(), region, coverage, margin)?;
     let rgba = work.read(img, (0, 0));
     let filled = match mode {
         HealMode::ProximityMatch => {
@@ -336,6 +347,13 @@ fn heal_region_adapted(
             synthesis::content_aware_fill(&rgba, &work.hole, work.w, work.h, adaptation)
         }
     };
+    if full_strength {
+        for weight in &mut work.weight {
+            if *weight > 0.0 {
+                *weight = 1.0;
+            }
+        }
+    }
     work.write_back(img, &rgba, &filled);
     region.grow(margin).intersect(img.rect())
 }
@@ -377,9 +395,20 @@ pub(crate) fn clone_region_transformed(
     transform: crate::stamp::SourceTransform,
     transfer: Transfer,
 ) -> Option<PsdRect> {
+    let source = crate::stamp::StampSource::transformed(img.clone(), offset, anchor, transform);
+    clone_region_sampled(img, &source, region, coverage, transfer, RELAX_SWEEPS)
+}
+
+fn clone_region_sampled(
+    img: &mut RgbaImage,
+    source: &crate::stamp::StampSource,
+    region: PsdRect,
+    coverage: &[f32],
+    transfer: Transfer,
+    sweeps: usize,
+) -> Option<PsdRect> {
     let work = Work::new(img.rect(), region, coverage, 0)?;
     let dest = work.read(img, (0, 0));
-    let source = crate::stamp::StampSource::transformed(img.clone(), offset, anchor, transform);
     let mut src = Vec::with_capacity(work.w * work.h);
     for y in work.rect.top..work.rect.bottom {
         for x in work.rect.left..work.rect.right {
@@ -387,6 +416,41 @@ pub(crate) fn clone_region_transformed(
             src.push(pixel.unwrap_or_else(|| img.get(x, y)).map(f32::from));
         }
     }
+    let mut out = poisson_sweeps(&dest, &src, &work.hole, work.w, work.h, sweeps);
+    if transfer == Transfer::TextureOnly {
+        keep_destination_colour(&mut out, &dest, &work.hole);
+    }
+    work.write_back(img, &dest, &out);
+    region.intersect(img.rect())
+}
+
+fn clone_region_from(
+    img: &mut RgbaImage,
+    source_img: &RgbaImage,
+    region: PsdRect,
+    coverage: &[f32],
+    source_offset: (i32, i32),
+    transfer: Transfer,
+    repeat: bool,
+) -> Option<PsdRect> {
+    if source_img.width <= 0 || source_img.height <= 0 {
+        return None;
+    }
+    let work = Work::new(img.rect(), region, coverage, 0)?;
+    let dest = work.read(img, (0, 0));
+    let src = if repeat {
+        let mut src = Vec::with_capacity(work.w * work.h);
+        for y in work.rect.top..work.rect.bottom {
+            for x in work.rect.left..work.rect.right {
+                let sx = (x + source_offset.0).rem_euclid(source_img.width);
+                let sy = (y + source_offset.1).rem_euclid(source_img.height);
+                src.push(source_img.get(sx, sy).map(f32::from));
+            }
+        }
+        src
+    } else {
+        work.read(source_img, source_offset)
+    };
     let mut out = poisson_fill(&dest, &src, &work.hole, work.w, work.h);
     if transfer == Transfer::TextureOnly {
         keep_destination_colour(&mut out, &dest, &work.hole);
@@ -405,13 +469,24 @@ fn poisson_fill(
     w: usize,
     h: usize,
 ) -> Vec<[f32; 4]> {
+    poisson_sweeps(dest, src, hole, w, h, RELAX_SWEEPS)
+}
+
+fn poisson_sweeps(
+    dest: &[[f32; 4]],
+    src: &[[f32; 4]],
+    hole: &[bool],
+    w: usize,
+    h: usize,
+    sweeps: usize,
+) -> Vec<[f32; 4]> {
     let mut out = dest.to_vec();
     for i in 0..out.len() {
         if hole[i] {
             out[i] = src[i];
         }
     }
-    relax(&mut out, hole, w, h, RELAX_SWEEPS, Some(src), POISSON_OMEGA);
+    relax(&mut out, hole, w, h, sweeps, Some(src), POISSON_OMEGA);
     out
 }
 
@@ -496,65 +571,92 @@ fn relax(
     src: Option<&[[f32; 4]]>,
     omega: f32,
 ) {
+    type SweepRow<'a, 'b> = ((usize, &'a mut [[f32; 4]]), &'b [Vec<usize>; 2]);
+
     // The hole can be a small part of a long stroke's bounding box, so keep the
     // covered columns per row and touch only those cells.
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new(); h];
+    let mut rows = vec![[Vec::new(), Vec::new()]; h];
+    let mut cells = 0;
     for (y, row) in rows.iter_mut().enumerate() {
         for x in 0..w {
             if hole[y * w + x] {
-                row.push(x);
+                row[(x + y) % 2].push(x);
+                cells += 1;
             }
         }
     }
+    // A small live patch is cheaper without two Rayon barriers per sweep.
+    // A complete stroke can keep several workers busy even for a 52 px brush.
+    let serial = cells < 1536 || (sweeps < RELAX_SWEEPS && cells < 4096);
     for _ in 0..sweeps {
         let mut sweep_change = 0.0f32;
         for parity in 0..2 {
             let base = SharedPtr(out.as_ptr());
-            let changed = out
-                .par_chunks_mut(w)
-                .enumerate()
-                .zip(rows.par_iter())
-                .map(|((y, row), xs)| {
-                    let mut local = 0.0f32;
-                    for &x in xs {
-                        if (x + y) % 2 != parity {
+            let update = |((y, row), columns): SweepRow<'_, '_>| {
+                let mut local = 0.0f32;
+                for &x in &columns[parity] {
+                    let i = y * w + x;
+                    let was = row[x];
+                    let sample = |j| {
+                        // SAFETY: all callers use in-bounds four-neighbours of
+                        // the opposite parity. This pass never writes them.
+                        let neighbour = unsafe { base.read(j) };
+                        match src {
+                            Some(src) => {
+                                std::array::from_fn(|c| neighbour[c] + (src[i][c] - src[j][c]))
+                            }
+                            None => neighbour,
+                        }
+                    };
+                    let mean = if x > 0 && x + 1 < w && y > 0 && y + 1 < h {
+                        // Keep the original accumulation order and expose four
+                        // independent channel operations to the vectorizer.
+                        let left = sample(i - 1);
+                        let right = sample(i + 1);
+                        let up = sample(i - w);
+                        let down = sample(i + w);
+                        std::array::from_fn(|c| (left[c] + right[c] + up[c] + down[c]) * 0.25)
+                    } else {
+                        let mut sum = [0.0f32; 4];
+                        let mut count = 0.0;
+                        for j in neighbours(i, x, y, w, h).into_iter().flatten() {
+                            let pixel = sample(j);
+                            for c in 0..4 {
+                                sum[c] += pixel[c];
+                            }
+                            count += 1.0;
+                        }
+                        if count == 0.0 {
                             continue;
                         }
-                        let i = y * w + x;
-                        let mut acc = [0.0f32; 4];
-                        let mut n = 0.0f32;
-                        for j in neighbours(i, x, y, w, h).into_iter().flatten() {
-                            // SAFETY: a same-colour cell's 4-neighbours are all
-                            // the other colour, which this pass never writes, so
-                            // no other thread can touch `j` while it is read.
-                            let neighbour = unsafe { base.read(j) };
-                            for c in 0..4 {
-                                acc[c] += match src {
-                                    Some(src) => neighbour[c] + (src[i][c] - src[j][c]),
-                                    None => neighbour[c],
-                                };
-                            }
-                            n += 1.0;
-                        }
-                        if n > 0.0 {
-                            let was = row[x];
-                            let mut delta = 0.0f32;
-                            row[x] = std::array::from_fn(|c| {
-                                let value =
-                                    (was[c] + omega * (acc[c] / n - was[c])).clamp(0.0, 255.0);
-                                delta = delta.max((value - was[c]).abs());
-                                value
-                            });
-                            local = local.max(delta);
-                        }
+                        sum.map(|v| v / count)
+                    };
+                    let next = std::array::from_fn(|c| {
+                        (was[c] + omega * (mean[c] - was[c])).clamp(0.0, 255.0)
+                    });
+                    row[x] = next;
+                    for c in 0..4 {
+                        local = local.max((next[c] - was[c]).abs());
                     }
-                    local
-                })
-                .reduce(|| 0.0, f32::max);
+                }
+                local
+            };
+            let changed = if serial {
+                out.chunks_mut(w)
+                    .enumerate()
+                    .zip(&rows)
+                    .map(update)
+                    .fold(0.0, f32::max)
+            } else {
+                out.par_chunks_mut(w)
+                    .enumerate()
+                    .zip(rows.par_iter())
+                    .with_min_len(2)
+                    .map(update)
+                    .reduce(|| 0.0, f32::max)
+            };
             sweep_change = sweep_change.max(changed);
         }
-        // A converged solve stops short instead of spending the remaining
-        // sweeps on sub-hundredth channel changes.
         if sweep_change < CONVERGED {
             break;
         }

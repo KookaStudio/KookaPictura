@@ -10,6 +10,7 @@
 
 #include "tool_options.h"
 
+class QGridLayout;
 class QLabel;
 class QComboBox;
 class QHideEvent;
@@ -97,6 +98,8 @@ private:
     void deleteBrush();
     void appendDefaultBrushes();
     void updateSizePressureWarning();
+    void buildHealingSizeInput(QGridLayout* layout);
+    void syncHealingSizeInput(bool healing);
     // Place the overlay with its top-left at `globalTopLeft`, clamped to the
     // parent rect (the overlay is an in-window child, not a top-level window).
     void moveWithinParent(const QPoint& globalTopLeft);
@@ -118,6 +121,11 @@ private:
     QLabel* toleranceLabel_ = nullptr;
     QComboBox* toleranceControl_ = nullptr;
     QLabel* sizePressureWarning_ = nullptr;
+    QLabel* sizeControlLabel_ = nullptr;
+    QSlider* spacingSlider_ = nullptr;
+    QLabel* pressureControlLabel_ = nullptr;
+    QComboBox* pressureControl_ = nullptr;
+    QLabel* pressureWarning_ = nullptr;
     QLabel* current_ = nullptr;
     QListWidget* grid_ = nullptr;
     QLineEdit* search_ = nullptr;

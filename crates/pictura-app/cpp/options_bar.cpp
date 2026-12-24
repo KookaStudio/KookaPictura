@@ -683,55 +683,6 @@ void OptionsBar::addMagneticFields(QHBoxLayout* layout, QWidget* page, Selection
     layout->addWidget(pressure);
 }
 
-// The healing tools' bars. Spot Healing picks its Type; Healing Brush toggles
-// Aligned. The brush tip is shared with the paint tools through the same
-// controller fields.
-// ponytail: no Mode, Source (Pattern), or Sample (All Layers) controls yet.
-QWidget* OptionsBar::buildHealingPage(ToolId id)
-{
-    auto* page = new QWidget(stack_);
-    auto* layout = new QHBoxLayout(page);
-    layout->setContentsMargins(4, 2, 4, 2);
-    layout->addWidget(toolButton(id, page));
-
-    addBrushTipFields(layout, page);
-
-    if (id == ToolId::SpotHealingBrush) {
-        layout->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Type"), page));
-        auto* combo = new QComboBox(page);
-        combo->setObjectName(QStringLiteral("optionsSpotHealingType"));
-        combo->addItem(QCoreApplication::translate("PicturaUi", "Proximity Match"));
-        combo->addItem(QCoreApplication::translate("PicturaUi", "Create Texture"));
-        combo->addItem(QCoreApplication::translate("PicturaUi", "Content-Aware"));
-        if (controller_) {
-            combo->setCurrentIndex(healing_->get().spotType);
-            connect(combo, &QComboBox::currentIndexChanged, this,
-                    [this](int index) {
-                        HealingOptions o = healing_->get();
-                        o.spotType = index;
-                        healing_->set(o);
-                    });
-        }
-        layout->addWidget(combo);
-    } else {
-        auto* check = new QCheckBox(QCoreApplication::translate("PicturaUi", "Aligned"), page);
-        check->setObjectName(QStringLiteral("optionsHealingAligned"));
-        if (controller_) {
-            check->setChecked(healing_->get().aligned);
-            connect(check, &QCheckBox::toggled, this,
-                    [this](bool on) {
-                        HealingOptions o = healing_->get();
-                        o.aligned = on;
-                        healing_->set(o);
-                    });
-        }
-        layout->addWidget(check);
-    }
-
-    layout->addStretch(1);
-    return page;
-}
-
 // The Count (Extended) options bar: the running total, the count-group dropdown
 // with its eye / new / delete controls, Clear, the group colour swatch, and the
 // marker and label sizes.

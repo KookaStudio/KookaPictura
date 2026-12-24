@@ -146,6 +146,7 @@ void ImageView::setSpacePan(bool on)
     } else {
         panning_ = false;
     }
+    emit panFeedbackChanged();
     update();
 }
 
@@ -704,9 +705,9 @@ void ImageView::paintEvent(QPaintEvent* event)
             moveAbove_);
         painter.restore();
     }
-    paintCloneOverlay(painter);
     paintFilterPreview(painter);
-    paintPuppetWarpPreview(painter, docDevice.topLeft(), transparencyTile());
+    paintCompositePreviews(painter, docDevice.topLeft(), transparencyTile());
+    paintCloneOverlay(painter);
     paintMaskOverlay(painter);
     paintRefinePreview(painter);
     if (!overview) quickCompare_->paintBefore(painter, docDevice, transparencyTile());
@@ -897,10 +898,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         return;
     }
     if (event->button() == Qt::MiddleButton) {
-        panning_ = true;
-        userAdjusted_ = true;
-        pendingSettle_ = false;
-        last_ = event->position();
+        beginPan(event->position());
         setCursor(pictura::cursor(Qt::ClosedHandCursor));
         update();
     } else if (event->button() == Qt::LeftButton
@@ -916,7 +914,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         // A real mouse has no pressure; a mouse event synthesized from a
         // tablet keeps the pressure its tablet event just reported.
         if (!tabletActive_ && event->source() != Qt::MouseEventSynthesizedByQt) {
-            emit pointerTabletPressureAvailable(false);
+            emit pointerTabletSizeInputsAvailable(false, false);
             emit pointerPressure(1.0);
             emit pointerEraserWheel(1.0);
         }
@@ -953,31 +951,26 @@ void ImageView::mouseDoubleClickEvent(QMouseEvent* event)
 void ImageView::tabletEvent(QTabletEvent* event)
 {
     const FrameViewportTiming timing(*this);
+    const auto capabilities = event->pointingDevice()->capabilities();
+    const bool hasPressure = capabilities.testFlag(QInputDevice::Capability::Pressure);
+    const bool hasWheel = capabilities.testFlag(QInputDevice::Capability::TangentialPressure);
+    emit pointerTabletSizeInputsAvailable(hasPressure, hasWheel);
     switch (event->type()) {
     case QEvent::TabletPress:
         tabletActive_ = true;
-        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
-        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
-                                 ? event->pressure() : 1.0);
+        emit pointerPressure(hasPressure ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
-        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
-                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
+        emit pointerEraserWheel(hasWheel ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         break;
     case QEvent::TabletMove:
-        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
-        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
-                                 ? event->pressure() : 1.0);
+        emit pointerPressure(hasPressure ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
-        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
-                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
+        emit pointerEraserWheel(hasWheel ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         break;
     case QEvent::TabletRelease:
-        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
-        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
-                                 ? event->pressure() : 1.0);
+        emit pointerPressure(hasPressure ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
-        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
-                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
+        emit pointerEraserWheel(hasWheel ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         tabletActive_ = false;
         break;
     default:
@@ -990,7 +983,7 @@ void ImageView::mouseMoveEvent(QMouseEvent* event)
 {
     const FrameViewportTiming timing(*this);
     if (!tabletActive_ && event->source() != Qt::MouseEventSynthesizedByQt) {
-        emit pointerTabletPressureAvailable(false);
+        emit pointerTabletSizeInputsAvailable(false, false);
         emit pointerPressure(1.0);
         emit pointerEraserWheel(1.0);
     }
@@ -1013,15 +1006,16 @@ void ImageView::mouseMoveEvent(QMouseEvent* event)
         const QTransform unturn = QTransform().rotate(-rotation_);
         const QPointF delta = unturn.map(event->position() - last_);
         sampleFlick(*event);
+        emit panFeedbackChanged(event->position());
         applyPanDelta(delta);
         last_ = event->position();
         if ((buttons & Qt::LeftButton) && (spacePan_ || panEnabled_ || birdHandPan_)) {
             emit handPanned(delta, event->modifiers());
         }
-    } else if (!(spacePan_ && buttons == Qt::NoButton)) {
-        // While Space is held with no button down, the hover path is muted so a
-        // tool cursor update cannot clobber the hand cursor; a button-held drag
-        // still gets its moves.
+    } else if (spacePan_ && buttons == Qt::NoButton) {
+        // Track the position for key-up without clobbering the hand cursor.
+        emit panFeedbackChanged(event->position());
+    } else {
         if (pressTrace_.armed && pressTrace_.firstMoveNs < 0) {
             pressTrace_.firstMoveNs = pressTrace_.clock.nsecsElapsed();
             pressTrace_.firstMoveHwMs = event->timestamp();
@@ -1049,13 +1043,14 @@ void ImageView::mouseReleaseEvent(QMouseEvent* event)
     }
     const bool birdHandRelease = birdHandPan_ && event->button() == Qt::LeftButton;
     if (birdHandRelease) birdHandPan_ = false;
-    if (event->button() == Qt::MiddleButton || event->button() == Qt::LeftButton) {
-        const bool wasPanning = panning_;
+    const bool endedPan = panning_
+        && (event->button() == Qt::MiddleButton || event->button() == Qt::LeftButton);
+    if (endedPan) {
         panning_ = false;
-        if (wasPanning && event->button() == Qt::LeftButton) {
+        if (event->button() == Qt::LeftButton) {
             startFlick(*event);
         }
-        if (wasPanning && spacePan_ && event->button() == Qt::LeftButton) {
+        if (spacePan_ && event->button() == Qt::LeftButton) {
             setCursor(pictura::cursor(Qt::OpenHandCursor));
         }
     }
@@ -1066,6 +1061,10 @@ void ImageView::mouseReleaseEvent(QMouseEvent* event)
         } else {
             setCursor(pictura::cursor(Qt::ArrowCursor));
         }
+    }
+    if (endedPan) {
+        emit pointerModifiersChanged(int(event->modifiers()));
+        emit panFeedbackChanged(event->position());
     }
     if (birdHandRelease) return event->accept();
     nonLeftReleaseWhileLeftHeld_ = event->button() != Qt::LeftButton

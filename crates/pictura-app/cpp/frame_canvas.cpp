@@ -243,7 +243,7 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
     });
     connect(view, &PictureView::historyRestored, this, [this, view]() {
         if (tools_ && view == activeView()) {
-            tools_->onSessionCancelled();
+            tools_->onHistoryRestored();
             // The cancellation handlers clear path overlays along with the tool's
             // gesture. Rebuild the active path tool's outline from the restored state.
             if (pathToolActive()) {

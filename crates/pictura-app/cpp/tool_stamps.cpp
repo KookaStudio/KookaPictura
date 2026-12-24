@@ -185,12 +185,7 @@ public:
 protected:
     void onAltPress(ToolServices& ctx, const QPointF& imagePos) override
     {
-        CloneSource slot = clone_->active();
-        slot.source = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
-        slot.hasSource = true;
-        slot.healingSourceValid = true;
-        slot.hasOffset = false;
-        clone_->setActive(slot);
+        clone_->setSample(*ctx.view(), QPoint(qRound(imagePos.x()), qRound(imagePos.y())));
     }
 
     bool begin(ToolServices& ctx, PictureView& v, const QPointF& imagePos) override

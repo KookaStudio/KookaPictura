@@ -1,0 +1,5 @@
+- [x] Set and test session defaults.
+- [x] Route overlay requests to the correct source document and invalidate stale results.
+- [x] Exercise visible canvas pixels, hidden states and cross-document sampling.
+- [x] Synchronize sampling cursor, brush outline and source preview on modifier changes and focus loss.
+- [x] Suppress sampled feedback through Space and middle-button navigation and restore at the current pointer.

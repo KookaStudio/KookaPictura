@@ -103,7 +103,7 @@ ToolController::ToolController(QObject* parent)
     : QObject(parent)
 {
     cloneOverlayTimer_ = new QTimer(this);
-    cloneOverlayTimer_->setInterval(16);
+    cloneOverlayTimer_->setInterval(4);
     connect(cloneOverlayTimer_, &QTimer::timeout, this, &ToolController::refreshCloneOverlay);
     // The family option groups. Each handler holds the shared_ptr for its
     // family; the raw pointers below are the controller's non-owning references
@@ -212,7 +212,12 @@ ToolController::ToolController(QObject* parent)
     // `Shift+Alt+P` flips a stamp's Airbrush flag outside its options bar, which
     // then re-reads the toggle.
     stamp->changed = [this]() { emit stampOptionsChanged(); refreshCloneOverlay(); };
-    healing->changed = [this]() { refreshCloneOverlay(); };
+    healing->changed = [this]() {
+        emit healingOptionsChanged();
+        refreshCursor(outlineModifiers_);
+        refreshBrushOutline();
+        refreshCloneOverlay();
+    };
     // The Eraser's Block mode draws a square cursor instead of the brush-size
     // circle, so a Mode change re-applies the outline.
     eraser->changed = [this]() { refreshBrushOutline(); };
@@ -423,12 +428,28 @@ void ToolController::notifyToolSessionChanged()
 
 void ToolController::onSessionCancelled()
 {
+    resetToolSession(false);
+}
+
+void ToolController::onHistoryRestored()
+{
+    resetToolSession(true);
+}
+
+void ToolController::resetToolSession(bool historyRestored)
+{
     cancelHudColorPicker();
     discardPuppetWarp();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
     resetTransformUi();
-    registry_.forEach([this](ToolHandler& handler) { handler.onSessionCancelled(*this); });
+    registry_.forEach([this, historyRestored](ToolHandler& handler) {
+        if (historyRestored) {
+            handler.onHistoryRestored(*this);
+        } else {
+            handler.onSessionCancelled(*this);
+        }
+    });
     setGestureReadout({});
     refreshCursor(outlineModifiers_);
     refreshBrushOutline();
@@ -593,11 +614,7 @@ void ToolController::unbindCanvas()
     cancelSingleLineMarquee();
     canvas_->cancelHandNavigation();
     disconnect(canvas_, nullptr, this, nullptr);
-    cloneOverlayTimer_->stop();
-    if (boundView_) clone_overlay_cancel(*boundView_);
-    cloneOverlayImage_ = {};
-    cloneOverlayInverted_ = {};
-    cloneOverlayImageId_ = 0;
+    clearCloneOverlaySource();
     // A floating or tiled canvas stays visible once it is no longer active; it
     // must not keep the blank cursor a brush ring stood in for.
     canvas_->setCursor(pictura::cursor(Qt::ArrowCursor));
@@ -811,6 +828,10 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
     if (active_ == ToolId::Hand && canvas_ && canvas_->panEnabled()) {
         canvas_->beginPan(canvas_->imageToWidget(imagePos));
         return;
+    }
+    if (cloneSamplingOwnsPointer(mods)) {
+        if (canvas_) canvas_->clearBrushOutline();
+        refreshCursor(mods);
     }
     if (temporaryEyedropperOwnsPointer(mods)) {
         temporarySampling_ = true;

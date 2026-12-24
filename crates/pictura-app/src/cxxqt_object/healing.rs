@@ -18,6 +18,8 @@ use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
         include!("pictura_app/src/cxxqt_object.cxxqt.h");
         #[namespace = "pictura"]
         type PictureView = super::PictureView;
@@ -29,6 +31,44 @@ pub mod ffi {
         /// `hardness`. False without a lone active raster layer or when its
         /// pixels are locked.
         fn healing_begin(view: Pin<&mut PictureView>, diameter: i32, hardness: i32) -> bool;
+
+        fn healing_configure_tip(
+            view: Pin<&mut PictureView>,
+            spacing: i32,
+            angle: i32,
+            roundness: i32,
+            diffusion: i32,
+        );
+        fn healing_dab_scaled(view: Pin<&mut PictureView>, x: f64, y: f64, scale: f64) -> bool;
+
+        fn healing_preview(
+            view: Pin<&mut PictureView>,
+            source_x: i32,
+            source_y: i32,
+            anchor_x: f64,
+            anchor_y: f64,
+            scale_x: f64,
+            scale_y: f64,
+            angle: f64,
+            x: &mut i32,
+            y: &mut i32,
+        ) -> QImage;
+
+        fn healing_set_blend(view: Pin<&mut PictureView>, mode: i32) -> bool;
+        fn healing_set_pattern(view: Pin<&mut PictureView>, pattern: i32, preset: &[u8]) -> bool;
+        /// Whether a composite or cross-document donor can be sampled.
+        fn healing_source_supported(view: &PictureView) -> bool;
+        fn healing_set_source_current(
+            view: Pin<&mut PictureView>,
+            sampling: i32,
+            ignore_adjustments: bool,
+        ) -> bool;
+        fn healing_set_source(
+            view: Pin<&mut PictureView>,
+            source: &PictureView,
+            sampling: i32,
+            ignore_adjustments: bool,
+        ) -> bool;
 
         /// Add a dab at document-space `(x, y)`. False while no gesture is
         /// active.

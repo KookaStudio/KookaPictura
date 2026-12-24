@@ -507,7 +507,7 @@ void PanelColumn::ensureFlyout()
     flyout_->onHidden = [this]() { restoreFlyoutGroup(); };
 }
 
-void PanelColumn::togglePanelPresentation(const QString& objectName)
+void PanelColumn::togglePanelPresentation(const QString& objectName, bool keepDocked)
 {
     PanelGroup* group = resolveFlyoutGroup(objectName);
     if (!group) {
@@ -529,7 +529,7 @@ void PanelColumn::togglePanelPresentation(const QString& objectName)
         }
         revealPanelContent(objectName);
         group->setMinimized(false);
-    } else if (showPanel(objectName, !activeTab) && !activeTab) {
+    } else if ((!keepDocked || !activeTab) && showPanel(objectName, !activeTab) && !activeTab) {
         group->setMinimized(false);
     }
 }

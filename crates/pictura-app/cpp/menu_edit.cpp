@@ -1044,10 +1044,15 @@ void MenuRegistrar::wireToolCommands()
                            params.values.value(QStringLiteral("hardness")).toInt(50))) {
             return false;
         }
+        healing_configure_tip(*view, params.values.value(QStringLiteral("spacing")).toInt(25),
+                              params.values.value(QStringLiteral("tipAngle")).toInt(0),
+                              params.values.value(QStringLiteral("roundness")).toInt(100),
+                              params.values.value(QStringLiteral("diffusion")).toInt(0));
         const QJsonArray points = params.values.value(QStringLiteral("points")).toArray();
         for (const QJsonValue& value : points) {
             const QJsonArray point = value.toArray();
-            healing_dab(*view, point.at(0).toDouble(), point.at(1).toDouble());
+            const double scale = point.size() > 2 ? point.at(2).toDouble(1.0) : 1.0;
+            healing_dab_scaled(*view, point.at(0).toDouble(), point.at(1).toDouble(), scale);
         }
         const bool applied = healing_commit_transformed(
             *view, params.values.value(QStringLiteral("offsetX")).toInt(),

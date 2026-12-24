@@ -241,11 +241,26 @@ void ImageView::advanceFlick()
     }
 }
 
+void ImageView::beginPan(const QPointF& widgetPos)
+{
+    panning_ = true;
+    userAdjusted_ = true;
+    pendingSettle_ = false;
+    last_ = widgetPos;
+    emit panFeedbackChanged(widgetPos);
+}
+
+bool ImageView::panHidesBrush() const
+{
+    return spacePan_ || panning_ || (flickTimer_ && flickTimer_->isActive());
+}
+
 void ImageView::stopFlick()
 {
     flickSample_.reset();
-    if (flickTimer_) {
+    if (flickTimer_ && flickTimer_->isActive()) {
         flickTimer_->stop();
+        emit panFeedbackChanged();
     }
 }
 
@@ -273,6 +288,7 @@ bool ImageView::event(QEvent* event)
     switch (event->type()) {
     case QEvent::FocusOut:
     case QEvent::WindowDeactivate:
+        panning_ = false;
         cancelHandNavigation();
         emit pointerGestureFocusLost();
         break;

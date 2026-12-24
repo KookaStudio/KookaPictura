@@ -85,7 +85,7 @@ void PicturaMainWindow::keyPressEvent(QKeyEvent* event)
         }
     }
     if (const auto modifier = cursorModifier(event->key()); tools_ && modifier != Qt::NoModifier) {
-        tools_->refreshCursor(event->modifiers() | modifier);
+        tools_->refreshModifierCursor(event->modifiers() | modifier);
     }
     if (tools_ && tools_->puppetWarpActive()) {
         // Puppet Warp's canvas and options own their editing keys. Keep
@@ -197,7 +197,7 @@ void PicturaMainWindow::keyReleaseEvent(QKeyEvent* event)
         }
     }
     if (const auto modifier = cursorModifier(event->key()); tools_ && modifier != Qt::NoModifier) {
-        tools_->refreshCursor(event->modifiers() & ~Qt::KeyboardModifiers(modifier));
+        tools_->refreshModifierCursor(event->modifiers() & ~Qt::KeyboardModifiers(modifier));
     }
     QMainWindow::keyReleaseEvent(event);
 }

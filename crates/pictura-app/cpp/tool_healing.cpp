@@ -1,12 +1,13 @@
 // Healing tools: Spot Healing Brush and Healing Brush. Both accumulate a
 // coverage mask over the active layer while the pointer is down and run the
-// heal once, on release, so the region is rebuilt from the pixels around it
-// (Spot) or from an offset source (Healing). Ported from photorust's healing
+// final heal on release. The sampled brush previews temporary repairs from
+// an offset source while dragging. Ported from photorust's healing
 // tool handling onto the cxx-qt bridge in `cxxqt_object/healing.rs`.
 
 #include "tool_handler.h"
 
 #include "tools.h"
+#include "image_view.h"
 
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
@@ -20,6 +21,39 @@
 #include <memory>
 
 namespace pictura {
+
+PictureView* CloneSource::healingView() const
+{
+    PictureView* view = sourceView.data();
+    return healingSourceValid && view && view->document_generation() == sourceGeneration
+        ? view : nullptr;
+}
+
+void CloneSourceOptions::setSample(PictureView& view, const QPoint& point)
+{
+    CloneSource source = active();
+    source.source = point;
+    source.hasSource = true;
+    source.healingSourceValid = true;
+    source.sourceView = &view;
+    source.sourceGeneration = view.document_generation();
+    source.hasOffset = false;
+    setActive(source);
+}
+
+void CloneSourceOptions::invalidateHealingSources(const PictureView& view)
+{
+    bool invalidated = false;
+    for (auto& slot : slots_) {
+        if (slot.healingSourceValid && slot.sourceView.data() == &view) {
+            slot.healingSourceValid = false;
+            invalidated = true;
+        }
+    }
+    if (invalidated && changed) {
+        changed();
+    }
+}
 
 namespace {
 
@@ -42,7 +76,7 @@ void refuseHeal(ToolServices& ctx, PictureView* v)
     } else if (v->active_layer_path().isEmpty()) {
         ctx.refused(QObject::tr("Could not heal: select a single layer first."));
     } else {
-        ctx.refused(QObject::tr("Could not heal: select a single pixel layer first."));
+        ctx.refused(QObject::tr("Could not heal: select a supported pixel layer and document mode."));
     }
 }
 
@@ -65,9 +99,24 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
+        if (v->document_depth_bits() != 8) {
+            ctx.refused(QObject::tr("Healing brushes are unavailable at this bit depth."));
+            return true;
+        }
         points_.clear();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
+            return true;
+        }
+        const HealingOptions options = healing_->get();
+        if (options.spotSampleAll && !healing_set_source_current(*v, 2, false)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("Sample All Layers is unavailable for this document mode or for sources exceeding 4,194,304 pixels."));
+            return true;
+        }
+        if (!healing_set_blend(*v, options.spotMode)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("This healing blend mode is unavailable for the document mode."));
             return true;
         }
         ctx.setDragging(true);
@@ -127,6 +176,13 @@ public:
         points_.clear();
     }
 
+    // The healing brushes share the canvas brush picker on right-click.
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        ctx.requestBrushPicker(globalPos);
+    }
+
 private:
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
@@ -156,36 +212,70 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
+        if (v->document_depth_bits() != 8) {
+            ctx.refused(QObject::tr("Healing brushes are unavailable at this bit depth."));
+            return true;
+        }
+        const HealingOptions options = healing_->get();
         if (mods.testFlag(Qt::AltModifier)) {
-            CloneSource slot = clone_->active();
-            slot.source = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
-            slot.hasSource = true;
-            slot.healingSourceValid = true;
-            slot.hasOffset = false;
-            clone_->setActive(slot);
+            if (options.source == 0) {
+                clone_->setSample(*v, QPoint(qRound(imagePos.x()), qRound(imagePos.y())));
+            }
             return true;
         }
         CloneSource slot = clone_->active();
-        if (!slot.hasSource || !slot.healingSourceValid) {
-            ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
-            return true;
-        }
-        if (!healing_->get().aligned || !slot.hasOffset) {
-            slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
-            slot.offset = slot.source - slot.anchor;
-            slot.hasOffset = true;
-            clone_->setActive(slot);
+        PictureView* sourceView = slot.healingView();
+        if (options.source == 0) {
+            if (!slot.hasSource || !sourceView) {
+                ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
+                return true;
+            }
+            if (!options.aligned || !slot.hasOffset) {
+                slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
+                slot.offset = slot.source - slot.anchor;
+                slot.hasOffset = true;
+                clone_->setActive(slot);
+            }
         }
         strokeSource_ = slot;
-        points_.clear();
+        strokePoints_ = QJsonArray();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
             return true;
         }
+        const int diffusion = options.useLegacy ? 0 : options.diffusion;
+        strokeTip_ = {{QStringLiteral("size"), paint_->size()},
+                      {QStringLiteral("hardness"), paint_->hardness()},
+                      {QStringLiteral("spacing"), paint_->spacing()},
+                      {QStringLiteral("tipAngle"), paint_->angle()},
+                      {QStringLiteral("roundness"), paint_->roundness()},
+                      {QStringLiteral("diffusion"), diffusion}};
+        healing_configure_tip(*v, paint_->spacing(), paint_->angle(), paint_->roundness(), diffusion);
+        sizeInput_ = paint_->pressureSize() ? int(HealingOptions::PenPressure) : options.sizeInput;
+        bool sourceReady = true;
+        if (options.source == 1) {
+            sourceReady = healing_set_pattern(*v, options.pattern,
+                {reinterpret_cast<const std::uint8_t*>(options.patternPreset.constData()),
+                 size_t(options.patternPreset.size())});
+        } else if (sourceView != v) {
+            sourceReady = healing_set_source(*v, *sourceView, options.sample, options.ignoreAdjustments);
+        } else if (options.sample != 0) {
+            sourceReady = healing_set_source_current(*v, options.sample, options.ignoreAdjustments);
+        }
+        if (!sourceReady) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("The selected healing source is unavailable for this document, has unsupported depth, or exceeds 4,194,304 pixels."));
+            return true;
+        }
+        strokePattern_ = options.source == 1;
+        if (!healing_set_blend(*v, options.mode)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("This healing blend mode is unavailable for the document mode."));
+            return true;
+        }
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
-        healing_dab(*v, imagePos.x(), imagePos.y());
-        points_ << imagePos;
+        applyDab(*v, imagePos, ctx);
         return true;
     }
 
@@ -195,8 +285,7 @@ public:
             return;
         }
         if (PictureView* v = ctx.view()) {
-            healing_dab(*v, imagePos.x(), imagePos.y());
-            points_ << imagePos;
+            applyDab(*v, imagePos, ctx);
         }
     }
 
@@ -206,22 +295,25 @@ public:
             return;
         }
         ctx.setDragging(false);
+        if (ctx.canvas()) {
+            ctx.canvas()->clearHealingPreview();
+        }
         PictureView* v = ctx.view();
         if (!v) {
             return;
         }
-        // ponytail: Sampled source only; Pattern is not wired yet.
         const CloneSource& slot = strokeSource_;
         const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
         const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
-        if (!healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
-                                        slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
-                                        sx, sy, slot.angle)) {
+        const bool committed = strokePattern_
+            ? healing_commit(*v, 0, true, 0, 0, false)
+            : healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
+                                         slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
+                                         sx, sy, slot.angle);
+        if (!committed) {
             healing_cancel(*v);
-        } else {
-            QJsonObject params;
-            params.insert(QStringLiteral("size"), paint_->size());
-            params.insert(QStringLiteral("hardness"), paint_->hardness());
+        } else if (!strokePattern_ && slot.healingView() == v) {
+            QJsonObject params = strokeTip_;
             params.insert(QStringLiteral("offsetX"), slot.offset.x());
             params.insert(QStringLiteral("offsetY"), slot.offset.y());
             params.insert(QStringLiteral("anchorX"), slot.anchor.x() + 0.5);
@@ -229,35 +321,81 @@ public:
             params.insert(QStringLiteral("scaleX"), sx);
             params.insert(QStringLiteral("scaleY"), sy);
             params.insert(QStringLiteral("angle"), slot.angle);
-            params.insert(QStringLiteral("points"), pointArray(points_));
+            params.insert(QStringLiteral("points"), strokePoints_);
             ctx.recordActionCommand(QStringLiteral("tool.healing"), params);
         }
-        points_.clear();
+        strokePoints_ = QJsonArray();
     }
 
     void onDeactivate(ToolServices& ctx) override
     {
+        if (ctx.canvas()) {
+            ctx.canvas()->clearHealingPreview();
+        }
         if (PictureView* v = ctx.view()) {
             healing_cancel(*v);
         }
-        points_.clear();
+        strokePoints_ = QJsonArray();
+    }
+
+    void onHistoryRestored(ToolServices& ctx) override
+    {
+        onDeactivate(ctx);
     }
 
     void onSessionCancelled(ToolServices& ctx) override
     {
+        onDeactivate(ctx);
         if (PictureView* v = ctx.view()) {
-            healing_cancel(*v);
+            clone_->invalidateHealingSources(*v);
         }
-        points_.clear();
-        clone_->invalidateHealingSources();
+    }
+
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        ctx.requestBrushPicker(globalPos);
     }
 
 private:
+    void applyDab(PictureView& view, const QPointF& point, const ToolServices& ctx)
+    {
+        const double scale = diameterScale(ctx);
+        healing_dab_scaled(view, point.x(), point.y(), scale);
+        strokePoints_.append(QJsonArray{point.x(), point.y(), scale});
+        if (strokePattern_ || !ctx.canvas()) {
+            return;
+        }
+        const CloneSource& slot = strokeSource_;
+        const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
+        const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
+        int x = qRound(point.x());
+        int y = qRound(point.y());
+        const QImage patch = healing_preview(view, slot.offset.x(), slot.offset.y(),
+                                              slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
+                                              sx, sy, slot.angle, x, y);
+        if (!patch.isNull()) {
+            ctx.canvas()->appendHealingPreview(QRect(QPoint(x, y), patch.size()), patch);
+        }
+    }
+
+    double diameterScale(const ToolServices& ctx) const
+    {
+        switch (sizeInput_) {
+        case HealingOptions::PenPressure: return ctx.pressure();
+        case HealingOptions::StylusWheel: return ctx.backgroundEraserWheel();
+        default: return 1.0;
+        }
+    }
+
     CloneSource strokeSource_;
+    int sizeInput_ = HealingOptions::Off;
+    bool strokePattern_ = false;
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
     std::shared_ptr<CloneSourceOptions> clone_;
-    QPolygonF points_;
+    QJsonObject strokeTip_;
+    QJsonArray strokePoints_;
 };
 
 } // namespace

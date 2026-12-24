@@ -122,7 +122,20 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("overlayShow"), 1},
                      {QStringLiteral("overlayOrientation"), 2}}},
         {"healing",
-         QJsonObject{{QStringLiteral("spotType"), 1}, {QStringLiteral("aligned"), false}}},
+         QJsonObject{{QStringLiteral("spotType"), 1},
+                     {QStringLiteral("spotMode"), 2},
+                     {QStringLiteral("spotSampleAll"), true},
+                     {QStringLiteral("spotUseLegacy"), false},
+                     {QStringLiteral("mode"), 3},
+                     {QStringLiteral("source"), 1},
+                     {QStringLiteral("pattern"), 5},
+                     {QStringLiteral("patternPreset"), QStringLiteral("AQID")},
+                     {QStringLiteral("sample"), 2},
+                     {QStringLiteral("ignoreAdjustments"), true},
+                     {QStringLiteral("aligned"), false},
+                     {QStringLiteral("useLegacy"), false},
+                     {QStringLiteral("diffusion"), 6},
+                     {QStringLiteral("sizeInput"), 2}}},
         {"patch",
          QJsonObject{{QStringLiteral("contentAware"), true},
                      {QStringLiteral("destination"), true},
@@ -1183,6 +1196,10 @@ void ToolOptionsPersistenceTest::outOfRangeEntriesClamp_data()
     add(QStringLiteral("selection"), QStringLiteral("combineMode"), 9, 3);
     add(QStringLiteral("selection"), QStringLiteral("marqueeStyle"), 9, 2);
     add(QStringLiteral("healing"), QStringLiteral("spotType"), 9, 2);
+    add(QStringLiteral("healing"), QStringLiteral("diffusion"), 0, 1);
+    add(QStringLiteral("healing"), QStringLiteral("diffusion"), 8, 7);
+    add(QStringLiteral("healing"), QStringLiteral("sizeInput"), -1, 0);
+    add(QStringLiteral("healing"), QStringLiteral("sizeInput"), 4, 3);
     add(QStringLiteral("contentAwareMove"), QStringLiteral("adaptation"), 9, 4);
     add(QStringLiteral("redEye"), QStringLiteral("pupil"), 200, 100);
     add(QStringLiteral("redEye"), QStringLiteral("darken"), -5, 0);

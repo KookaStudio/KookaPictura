@@ -753,11 +753,25 @@ void EyedropperTest::temporaryOutlineReserved()
     auto* t = window_->findChild<pictura::ToolController*>();
     auto* c = window_->imageView();
     window_->show();
-    for (auto id : {pictura::ToolId::CloneStamp, pictura::ToolId::Eraser, pictura::ToolId::MixerBrush}) {
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    c->modifierKeyChanged(int(Qt::NoModifier));
+    for (auto id : {pictura::ToolId::CloneStamp, pictura::ToolId::HealingBrush}) {
+        t->setActiveTool(id);
+        c->mouseMoved(QPointF(3, 10));
+        QVERIFY(c->hasBrushOutline());
+        c->modifierKeyChanged(int(Qt::AltModifier));
+        QVERIFY(!c->hasBrushOutline());
+        QCOMPARE(c->cursor().shape(), pictura::cursor(Qt::CrossCursor).shape());
+        c->modifierKeyChanged(int(Qt::NoModifier));
+        QVERIFY(c->hasBrushOutline());
+        QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+    }
+    for (auto id : {pictura::ToolId::Eraser, pictura::ToolId::MixerBrush}) {
         t->setActiveTool(id);
         c->mouseMoved(QPointF(3, 10));
         c->modifierKeyChanged(int(Qt::AltModifier));
         QVERIFY(c->hasBrushOutline());
+        c->modifierKeyChanged(int(Qt::NoModifier));
     }
     t->setActiveTool(pictura::ToolId::Brush);
     c->mousePressed(QPointF(3, 10), Qt::LeftButton, 0);

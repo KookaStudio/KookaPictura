@@ -1,0 +1,3 @@
+- [x] Bound sampled solving and preserve the original result.
+- [x] Present live repair patches and clear them on cancellation and release.
+- [x] Add engine and GUI regressions.
