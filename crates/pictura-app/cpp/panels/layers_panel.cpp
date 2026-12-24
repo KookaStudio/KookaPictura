@@ -259,11 +259,11 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
         return QStringList{path};
     });
     tree_->setPathResolver([this](const QModelIndex& index) { return pathForProxyIndex(index); });
-    tree_->setDropHandler([this](const QString& dragged, const QString& target, int mode) {
-        return dropRow(dragged, target, mode);
+    tree_->setDropHandler([this](const QString& dragged, const QString& target, int mode, bool copy) {
+        return dropRow(dragged, target, mode, copy);
     });
-    tree_->setDropValidator([this](const QString& dragged, const QString& target, int mode) {
-        return canDropRow(dragged, target, mode);
+    tree_->setDropValidator([this](const QString& dragged, const QString& target, int mode, bool copy) {
+        return canDropRow(dragged, target, mode, copy);
     });
     tree_->setEffectDropHandlers(
         [this](const QString& d, const QString& t, bool copy) { return canDropEffect(d, t, copy); },

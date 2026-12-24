@@ -202,6 +202,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Fill inside the blend for the eight special modes, approximate (#1835)
 - [x] Label colour swatches in the New Layer Color drop-down (#1835)
 - [x] Shape kind filter in the Layers panel (#1735)
+- [x] Alt-drag duplicates layers on the canvas and in the Layers panel (#312)
 - [x] Shape layer naming `<Tool> N` (#588).
   `crates/pictura-render/src/document_ops/layer_ops/shape_layer.rs`
 - [x] **Export Layers To Files — core** (#587)

@@ -89,7 +89,8 @@ bool sameSmartFilterList(const QString& dragged, const QString& target)
 
 } // namespace
 
-bool LayersPanel::canDropRow(const QString& dragged, const QString& target, int mode) const
+bool LayersPanel::canDropRow(const QString& dragged, const QString& target, int mode,
+                             bool copy) const
 {
     if (!view_) {
         return false;
@@ -99,16 +100,18 @@ bool LayersPanel::canDropRow(const QString& dragged, const QString& target, int 
             && smartFilterDropIndex(smartFilterIndex(dragged), smartFilterIndex(target), mode)
                    != smartFilterIndex(dragged);
     }
-    return view_->can_move_layer_to(dragged, target, mode);
+    return copy ? layer_can_duplicate_to(*view_, dragged, target, mode)
+                : view_->can_move_layer_to(dragged, target, mode);
 }
 
-bool LayersPanel::dropRow(const QString& dragged, const QString& target, int mode)
+bool LayersPanel::dropRow(const QString& dragged, const QString& target, int mode, bool copy)
 {
     if (!view_) {
         return false;
     }
     if (!dragged.contains(QStringLiteral("/@sf/"))) {
-        return view_->move_layer_to(dragged, target, mode);
+        return copy ? layer_duplicate_to(*view_, dragged, target, mode)
+                    : view_->move_layer_to(dragged, target, mode);
     }
     if (!sameSmartFilterList(dragged, target)) {
         return false;

@@ -17,6 +17,7 @@ use super::blend_preview::BlendPreview;
 use super::preview::{backdrop_patch, single_layer_move_image};
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::helpers::memory_gate;
+use crate::cxxqt_object::impl_layers_select::remap_after_insert;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QImage;
@@ -131,8 +132,8 @@ impl qobject::PictureView {
 
     /// Begin a duplicate drag. With a selection active this is the Alt
     /// selection-content case: the selected pixels are prepared as the live
-    /// move-preview layer, no document change. Otherwise the active pixel layer
-    /// is cloned, made active, and previewed.
+    /// move-preview layer, no document change. Otherwise every selected movable
+    /// layer is cloned, and the clones are selected and previewed.
     pub fn begin_move_duplicate(mut self: Pin<&mut Self>) -> bool {
         if !self.rust().quick_mask_content_allowed() {
             return false;
@@ -147,19 +148,25 @@ impl qobject::PictureView {
             .doc
             .snapshot()
             .map(|doc| (doc, self.rust().layer_target.clone()));
-        let new_path = {
+        let copies = {
             let mut guard = self.as_mut().rust_mut();
             let rust = &mut *guard;
             let (doc, layer_target) = (&mut rust.session.doc, &mut rust.layer_target);
             let doc = doc.as_mut();
             let duplicate = doc.and_then(|d| duplicate_move_target(d, layer_target));
-            let Some(new_path) = duplicate else {
+            let Some(copies) = duplicate else {
                 return false;
             };
-            new_path
+            // Link sets are keyed by path, and this insert is not a structural
+            // edit: remap them here, lowest copy first, or a copy takes a linked
+            // original's path and the commit moves that original.
+            for path in copies.iter().rev() {
+                rust.session.link_sets = remap_after_insert(&rust.session.link_sets, path);
+            }
+            copies
         };
         self.as_mut().recomposite();
-        let begun = self.as_mut().compute_move_preview(vec![new_path]);
+        let begun = self.as_mut().compute_move_preview(copies);
         if begun {
             self.as_mut().rust_mut().session.quick_mask.move_origin = baseline;
         }

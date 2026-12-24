@@ -137,7 +137,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 
 | ID | Feature | S | E | CC | Status | Scope | Evidence | Check | Notes | Tracking |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P-TOOL-01 | Move | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_move.cpp | none | — | — |
+| P-TOOL-01 | Move | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_move.cpp | automated:tst_alt_drag_duplicate::altDragDuplicatesTheSelection | Alt-drag duplicates every selected layer (#312) | — |
 | P-TOOL-02 | Rectangular Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-03 | Elliptical Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-04 | Lasso | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -423,7 +423,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 
 | ID | Feature | S | E | CC | Status | Scope | Evidence | Check | Notes | Tracking |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P-PAN-01 | Layers panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/layers_panel.cpp | none | Numeric Opacity and Fill shortcuts (#523) and a Shape kind filter (#1735) | — |
+| P-PAN-01 | Layers panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/layers_panel.cpp | automated:tst_alt_drag_duplicate::altDropCopiesTheRow | Numeric Opacity and Fill shortcuts (#523), a Shape kind filter (#1735), and Alt-drag duplication of rows (#312) | — |
 | P-PAN-02 | History panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-03 | Channels panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Spot channels, Split/Merge, and Panel Options remain | #513 |
 | P-PAN-04 | Paths panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels; crates/pictura-select/src/trace_path.rs; crates/pictura-codec/src/raster_metadata/mod.rs | automated:pictura-codec::psd_tools_reads_the_paths_in_tiff | Make Work Path (approximate Bézier fit), Clipping Path (PSD, EPS and TIFF), the panel menu, Panel Options thumbnail size, and the Fill/Stroke Path and Subpath dialogs (every CS6 stroke tool; approximate Simulate Pressure) ship | — |

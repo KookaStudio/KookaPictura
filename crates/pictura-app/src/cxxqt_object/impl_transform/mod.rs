@@ -314,17 +314,22 @@ pub(super) fn movable_layer<'a>(doc: &'a Document, path: &str) -> Option<&'a pic
     })
 }
 
-/// Duplicate the active movable layer, repointing `active` at the copy's path.
+/// Duplicate every selected movable layer, retargeting the selection at the
+/// copies. Returns their paths in panel order, `None` when nothing is movable.
 pub(super) fn duplicate_move_target(
     doc: &mut Document,
     target: &mut LayerTarget,
-) -> Option<String> {
-    let path = target.single()?.to_string();
-    let layer = movable_layer(doc, &path)?;
-    if !layer.visible || layer_move_locked(layer) {
-        return None;
-    }
-    let new_path = pictura_render::duplicate_paths(doc, &[path.as_str()]).pop()?;
-    target.select_only(&new_path);
-    Some(new_path)
+) -> Option<Vec<String>> {
+    let sources: Vec<&str> = target
+        .selected()
+        .iter()
+        .map(String::as_str)
+        .filter(|path| {
+            movable_layer(doc, path).is_some_and(|layer| layer.visible && !layer_move_locked(layer))
+        })
+        .collect();
+    let created = pictura_render::duplicate_paths(doc, &sources);
+    let anchor = created.last()?.clone();
+    target.select(created.iter().cloned(), Some(anchor), Some(doc));
+    Some(created)
 }

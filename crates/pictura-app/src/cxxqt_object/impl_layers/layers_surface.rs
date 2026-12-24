@@ -1,6 +1,6 @@
 //! Layers-panel surface bridge: the CS6 Panel Options that gate duplicate
 //! naming and default fill masks, the `Layer > Lock All Layers In Group…`
-//! batch, and whether a selection can be deleted.
+//! batch, whether a selection can be deleted, and the Alt-drop copy of a row.
 //!
 //! Free functions over a [`PictureView`] (their own bridge, so the
 //! `PictureView` declaration list in `cxxqt_object.rs` stays at its size
@@ -49,5 +49,23 @@ pub mod ffi {
         /// selection, the Background, fully-locked layers, and the document's
         /// last layer, all of which Delete Layer refuses.
         fn layers_can_delete(view: &PictureView, paths: &QStringList) -> bool;
+
+        /// Copy node `path` next to (or into) `target`: 0 above, 1 below, 2
+        /// into a group. The copy becomes the target layer; one "Duplicate
+        /// Layer" state. False, with no state, when the drop is refused.
+        fn layer_duplicate_to(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            target: &QString,
+            mode: i32,
+        ) -> bool;
+
+        /// Dry-run of [`layer_duplicate_to`]; no history.
+        fn layer_can_duplicate_to(
+            view: &PictureView,
+            path: &QString,
+            target: &QString,
+            mode: i32,
+        ) -> bool;
     }
 }

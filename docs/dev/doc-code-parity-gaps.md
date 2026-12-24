@@ -331,7 +331,7 @@ Two entries this list used to carry are corrected here:
 `#102`/`#103`/`#104`/`#309` crop · `#113` linked smart objects · `#166` smart
 filters · `#167`/`#183` filter bundles · `#172` Quick Mask · `#262` pattern fill layers · `#263` Edit Adjustment row ·
 `#264` Blend-If UI ·
-`#306` canvas right-click menus · `#312` Alt-drag duplicate · `#313` picker
+`#306` canvas right-click menus · `#313` picker
 eyedropper · `#319` Color panel · `#344`/`#345`/`#346`/`#347`/`#349`/`#350`/`#351`
 filters & watermark · `#367` Help menu · `#392`/`#396`–`#402`
 Pictura Raw · `#436`/`#437`/`#438` mask/channel click · `#448` slider recomposite

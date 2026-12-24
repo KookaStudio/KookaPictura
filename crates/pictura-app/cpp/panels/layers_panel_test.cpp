@@ -866,7 +866,8 @@ int LayersPanel::dragMoveModeAtForTest(const QString& source, const QString& hov
     return tree_->dropModeAtForTest(pos);
 }
 
-bool LayersPanel::dropAtForTest(const QString& source, const QString& hover, bool above)
+bool LayersPanel::dropAtForTest(const QString& source, const QString& hover, bool above,
+                                Qt::KeyboardModifiers modifiers)
 {
     if (!tree_) {
         return false;
@@ -880,16 +881,17 @@ bool LayersPanel::dropAtForTest(const QString& source, const QString& hover, boo
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
     mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
-    QDragEnterEvent enter(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &enter);
-    QDragMoveEvent move(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragMoveEvent move(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &move);
-    QDropEvent drop(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDropEvent drop(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &drop);
     return drop.isAccepted();
 }
 
-bool LayersPanel::dropIntoForTest(const QString& source, const QString& hover)
+bool LayersPanel::dropIntoForTest(const QString& source, const QString& hover,
+                                  Qt::KeyboardModifiers modifiers)
 {
     if (!tree_) {
         return false;
@@ -902,11 +904,11 @@ bool LayersPanel::dropIntoForTest(const QString& source, const QString& hover)
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
     mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
-    QDragEnterEvent enter(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &enter);
-    QDragMoveEvent move(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragMoveEvent move(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &move);
-    QDropEvent drop(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDropEvent drop(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &drop);
     return drop.isAccepted();
 }
