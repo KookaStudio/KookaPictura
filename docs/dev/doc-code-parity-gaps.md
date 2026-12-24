@@ -209,7 +209,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 | FILT-6 | `artistic-filters.md` | Colored Pencil document-background paper wiring | PARTIAL | `crates/pictura-filters/src/catalogue/build/paint.rs` (Colored Pencil arm) | #597 |
 | FILT-7 | `adaptive-wide-angle.md` | Adaptive Wide Angle Panorama correction (needs Photomerge, #619); Auto, Smart Filter re-edit, rotation handles, Save/Load Constraints and Detail constraints shipped in #891 | PARTIAL | `pictura-filters/src/distort/adaptive_wide_angle/`, `awa_dialog.cpp` | #1698 |
 | FILT-9 | `lens-correction.md` | Lens Correction Save/Load Settings, Set Lens Default, and Alt-drag fringe isolation | MISSING | `lens_correction_panels.cpp` (Settings menu) | #933 |
-| FILT-11 | `filters-overview.md` | Filter Gallery canvas and Shear below-input previews over an existing Smart Filter chain | PARTIAL | `crates/pictura-app/src/cxxqt_object/filter_tools/imp.rs:492`; `crates/pictura-app/cpp/filter_preview_dialog.cpp:566` | #1003 |
+| FILT-11 | `filters-overview.md` | Filter Gallery and Shear preview an existing Smart Filter chain within a memory budget, including an undecoded embedded PSD/PSB with a stored merge. Remaining: beyond that budget Shear shows "Preview unavailable", and Gallery shows a labelled approximation (sole visible opaque Smart Object only), the labelled current image, or "Preview unavailable" | PARTIAL | `crates/pictura-app/src/cxxqt_object/filter_tools/smart_proxy.rs`; `crates/pictura-app/src/cxxqt_object/filter_tools/gallery_ready.rs`; `crates/pictura-app/cpp/tests/tst_smart_filter_previews.cpp` | #1003 |
 
 De-Interlace (`#344`) and NTSC Colors (`#345`) shipped and are no longer gaps.
 Embed/Read Watermark (`#350`/`#351`) shipped as an in-tree approximation
@@ -398,8 +398,10 @@ Pictura Raw · `#436`/`#437`/`#438` mask/channel click · `#448` slider recompos
 - **Corrections from the `#1358` roadmap sweep.** Five rows the tree had moved
   past are now `SHIPPED`: `LAY-6` (#584), `LAY-8` (#586), `LAY-10` (#588),
   `TOOL-5` (#529), and `FILT-2` (#593). `PAN-15` is narrowed to the remaining
-  `00`/`Shift+00` opacity shortcut, and `FILT-11` records the Filter Gallery and
-  Shear previews that still ignore an existing Smart Filter chain (#1003).
+  `00`/`Shift+00` opacity shortcut, and `FILT-11` was added for
+  the Filter Gallery and Shear previews over an existing Smart Filter chain
+  (#1003). Those previews now include the chain within a memory budget; the row
+  records what remains.
 - **Corrections from the `#1522` tracker sweep.** Seven rows are now `SHIPPED`
   (`TOOL-23` #547, `WF-13` #637, `WF-15` #639, `WF-16` #640, `XC-1` #641,
   `XC-5` #645, `XC-9` #649). `WF-14` records the shipped interop work and the
