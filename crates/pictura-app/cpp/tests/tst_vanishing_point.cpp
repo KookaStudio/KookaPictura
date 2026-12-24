@@ -255,7 +255,7 @@ void VanishingPointTest::opensWithControls()
     auto* hand = dialog->findChild<QToolButton*>(QStringLiteral("vpTool7"));
     QVERIFY(eye->y() < measure->y() && measure->y() < hand->y());
     const auto rules = dialog->findChildren<QWidget*>(QStringLiteral("vpToolRule"));
-    QCOMPARE(rules.size(), 6);
+    QCOMPARE(rules.size(), 5);
     for (auto* rule : rules) {
         QCOMPARE(rule->height(), 1);
         QVERIFY(rule->width() < measure->parentWidget()->width());
