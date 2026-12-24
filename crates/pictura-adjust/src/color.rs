@@ -487,6 +487,8 @@ pub(crate) fn selective_color(
     if p.ranges.iter().all(|r| *r == SelectiveRange::default()) {
         return Ok(());
     }
+    // ponytail: libpsd's integer CMYK conversion rounds 16-bit and float
+    // inputs to bytes. Higher precision would require a float CMYK kernel.
     pixels.map_255(|rgb| {
         let [r, g, b] = rgb.map(|v| v.round() as i32);
         let (nr, ng, nb) = selective_color_pixel(p, r, g, b);

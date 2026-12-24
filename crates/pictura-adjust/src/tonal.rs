@@ -284,11 +284,24 @@ fn sample_opacity(stops: &[OpacityStop], pos: f64) -> f64 {
 
 pub(crate) fn gradient_map(p: &GradientMapParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     let lut = gradient_lut(p)?;
-    let divisor = 255.0 / pixels.scale();
-    pixels.map_scaled(|rgb| {
-        let [r, g, b] = rgb.map(|v| v * divisor);
+    // ponytail: even at 16/32 bits, the 256-entry LUT quantizes luma and
+    // mapped colors to bytes. Only the opacity blend retains native precision.
+    // Blending in unit space can move byte ties below the midpoint.
+    let eight_bit = pixels.depth() == BitDepth::Eight;
+    let scale = if eight_bit { 255.0 } else { 1.0 };
+    let divisor = 255.0 / scale;
+    pixels.map(|rgb| {
+        let [r, g, b] = rgb.map(|v| v * 255.0);
         let (c, a) = lut[luma(r, g, b).round().clamp(0.0, 255.0) as usize];
-        [0, 1, 2].map(|i| rgb[i] + (c[i] as f64 / divisor - rgb[i]) * a)
+        [0, 1, 2].map(|i| {
+            let orig = rgb[i] * scale;
+            let blended = orig + (c[i] as f64 / divisor - orig) * a;
+            if eight_bit {
+                blended.round() / scale
+            } else {
+                blended
+            }
+        })
     });
     Ok(())
 }

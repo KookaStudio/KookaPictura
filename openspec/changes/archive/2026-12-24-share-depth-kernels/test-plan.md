@@ -13,3 +13,4 @@ These regressions exercise existing native-depth requirements. This refactor add
 | The ImageMagick oracle is unmoved | Compare Invert and Desaturate with ImageMagick | Existing tolerances hold | `pictura-adjust::invert_matches_imagemagick`, `pictura-adjust::desaturate_matches_imagemagick` |
 | A 16-bit ColorLookup keeps precision | Apply an inverted cube to 16-bit data | Output retains low bits | `pictura-adjust::depth16_color_lookup_keeps_precision` |
 | Half-step Color Lookup | Map black to 128.5/255 using a constant cube through each byte API | Both stores round to 129 in f32 | `pictura-adjust::lookup_rounds_byte_ties_in_f32` |
+| Gradient Map half-opacity rounding | Map (0, 0, 30) through a black-to-white gradient at 50 percent opacity | Both byte APIs produce (2, 2, 17) and preserve alpha, while float retains the fraction | `pictura-adjust::gradient_map_half_opacity_rounds_by_depth` |

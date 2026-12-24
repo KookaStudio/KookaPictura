@@ -39,7 +39,7 @@ impl Pixels<'_> {
         }
     }
 
-    // Gradient and shadow arithmetic historically uses byte values for
+    // Shadows/Highlights historically uses byte values for
     // PixelBuffer and unit values for Samples, even for Samples::U8.
     pub(crate) fn scale(&self) -> f64 {
         match self {
