@@ -502,7 +502,7 @@
     },
     "options.brushAngle": {
       "glyph": "hudangle",
-      "asset": "icon-library/glyphs/hudangle.svg"
+      "asset": "icons/options.brushAngle.svg"
     },
     "options.brushSettings": {
       "glyph": "brushpanel",
@@ -510,7 +510,7 @@
     },
     "options.cloneSource": {
       "glyph": "clonesourcepanel",
-      "asset": "icon-library/glyphs/clonesourcepanel.svg"
+      "asset": "icons/options.cloneSource.svg"
     },
     "options.dynamicText": {
       "glyph": "app-options-dynamictext",
@@ -518,7 +518,7 @@
     },
     "options.ignoreAdjustments": {
       "glyph": "ignoreadjustments",
-      "asset": "icon-library/glyphs/ignoreadjustments.svg"
+      "asset": "icons/options.ignoreAdjustments.svg"
     },
     "options.mixerClean": {
       "glyph": "cleanpaintwidget",

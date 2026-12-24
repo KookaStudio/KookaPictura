@@ -571,6 +571,8 @@ fn relax(
     src: Option<&[[f32; 4]]>,
     omega: f32,
 ) {
+    type SweepRow<'a, 'b> = ((usize, &'a mut [[f32; 4]]), &'b [Vec<usize>; 2]);
+
     // The hole can be a small part of a long stroke's bounding box, so keep the
     // covered columns per row and touch only those cells.
     let mut rows = vec![[Vec::new(), Vec::new()]; h];
@@ -590,7 +592,7 @@ fn relax(
         let mut sweep_change = 0.0f32;
         for parity in 0..2 {
             let base = SharedPtr(out.as_ptr());
-            let update = |((y, row), columns): ((usize, &mut [[f32; 4]]), &[Vec<usize>; 2])| {
+            let update = |((y, row), columns): SweepRow<'_, '_>| {
                 let mut local = 0.0f32;
                 for &x in &columns[parity] {
                     let i = y * w + x;
