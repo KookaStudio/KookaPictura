@@ -425,8 +425,9 @@ pub(super) fn vp_preview_capture_pending_for_test() -> bool {
     with_session(false, |session| session.preview_builder.is_some())
 }
 
-pub(super) fn vp_preview_poll() {
-    with_session((), |session| {
+/// Return whether another capture batch is needed before the worker can start.
+pub(super) fn vp_preview_poll() -> bool {
+    with_session(false, |session| {
         if let Some(frame) = session.preview.poll() {
             if session.editor.snapshot_is_current(frame.stamp) {
                 if let Some(stale) = session.preview_ready.replace(frame) {
@@ -440,7 +441,8 @@ pub(super) fn vp_preview_poll() {
                 }
             }
         }
-        for _ in 0..16 {
+        // Cap each event-loop turn at 512 KiB, retaining per-chunk revision checks.
+        for _ in 0..128 {
             let Some(builder) = session.preview_builder.as_mut() else {
                 break;
             };
@@ -465,7 +467,8 @@ pub(super) fn vp_preview_poll() {
                 }
             }
         }
-    });
+        session.preview_builder.is_some()
+    })
 }
 
 pub(super) fn vp_preview_busy() -> bool {

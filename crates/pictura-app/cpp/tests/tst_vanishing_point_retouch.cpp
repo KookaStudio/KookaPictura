@@ -127,6 +127,7 @@ private slots:
     void okAppliesAStrokeAsOneState();
     void stampAndEyedropperWork();
     void bracketsChangeDiameter();
+    void largePreviewProgressesInBatches();
     void previewWorkerKeepsEditsAndCoalesces();
     void previewCloseCancelsAndReaps();
     void previewRejectsStaleSnapshot();
@@ -404,6 +405,33 @@ void VanishingPointRetouchTest::planePresentationBatchesAndCoalesces()
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest(), 10000);
     QCOMPARE(canvas->displayedPlaneCountForTest(), 18);
     dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointRetouchTest::largePreviewProgressesInBatches()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("vp-large"), 1024, 1024, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    int captureTurns = 0;
+    bool shortIntervals = true;
+    VanishingPointDialog dialog(window_->activeView(), QStringLiteral("vp-large"));
+    auto* canvas = dialog.canvas();
+    auto* timer = canvas->findChild<QTimer*>(QStringLiteral("vpPreviewTimer"));
+    QVERIFY(timer);
+    connect(timer, &QTimer::timeout, &dialog, [&] {
+        if (pictura::vp_preview_capture_pending_for_test()) {
+            ++captureTurns;
+            shortIntervals &= timer->interval() > 0 && timer->interval() < 16;
+        }
+    });
+    dialog.show();
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->previewPending() && !canvas->previewImage().isNull(), 10000);
+    QVERIFY(captureTurns > 0 && captureTurns <= 8);
+    QVERIFY(shortIntervals);
+    QCOMPARE(timer->interval(), 16);
+    QCOMPARE(canvas->previewImage().size(), QSize(1024, 1024));
+    QCOMPARE(at(canvas->previewImage(), 1023, 1023), QColor(Qt::white));
+    dialog.reject();
     QVERIFY(window_->closeActiveDocument(false));
 }
 
@@ -715,16 +743,6 @@ constexpr double kProfileRoot[] = {1200, 700, 4200, 700, 4200, 3300, 1200, 3300}
 
 bool waitForProfileSetupFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
 {
-    // At native cadence, copying 96 MB in 64 KiB steps every 16 ms takes about 23 s.
-    // Advance capture only while setting up a fixture. Timed stages use the native event cadence.
-    QTimer captureTimer;
-    captureTimer.setTimerType(Qt::PreciseTimer);
-    QObject::connect(&captureTimer, &QTimer::timeout, &captureTimer, [&dialog] {
-        if (dialog.sessionReady() && pictura::vp_preview_capture_pending_for_test()) {
-            pictura::vp_preview_poll();
-        }
-    });
-    captureTimer.start(2);
     return QTest::qWaitFor([&] {
         return dialog.sessionReady() && !canvas.previewPending() && !canvas.planesPendingForTest()
                && !canvas.previewImage().isNull() && !pictura::vp_preview_busy();

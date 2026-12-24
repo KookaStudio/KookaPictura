@@ -72,7 +72,7 @@ pub mod ffi {
         fn vp_preview_hold_stopped_for_test(id: u64) -> bool;
         fn vp_preview_hold_release_for_test(id: u64);
         fn vp_preview_request(x: i32, y: i32, w: i32, h: i32) -> bool;
-        fn vp_preview_poll();
+        fn vp_preview_poll() -> bool;
         fn vp_preview_capture_pending_for_test() -> bool;
         fn vp_preview_busy() -> bool;
         fn vp_preview_failed() -> bool;
