@@ -101,7 +101,7 @@ Filter Gallery SHALL keep its catalog thumbnails independent of main candidate a
 #### Scenario: Oversized Gallery responds to the selected effect and its controls [gallery-interactive-proxy]
 
 - **WHEN** the sole visible document-sized opaque Smart Object with Gaussian Blur opens Filter > Filter Gallery at 21.9% on a 1600×1200 document, and the user selects Cutout and changes its options
-- **THEN** both changes update the main viewport pixels, panning and zooming within the approximation keep filter positions anchored, the preview is labelled approximate, and cancelling leaves the document and history unchanged
+- **THEN** both changes update the main viewport pixels, panning and zooming within the approximation keep filter positions anchored, one label fixed to the bottom of the pane marks the preview approximate while the picture pans, and cancelling leaves the document and history unchanged
 
 #### Scenario: Approximate preview uses the ordered visible stack within budget [gallery-proxy-stack]
 

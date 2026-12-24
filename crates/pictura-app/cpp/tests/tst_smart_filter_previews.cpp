@@ -6,6 +6,8 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QPaintEvent>
+#include <QtGui/QRegion>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
@@ -232,6 +234,21 @@ void SmartFilterPreviewsTest::galleryMenuShowsBakedCropAndThumbnails()
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
 }
 
+// Collects what a widget repaints while installed as its event filter.
+class PaintedRegion : public QObject {
+public:
+    QRegion region;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Paint) {
+            region += static_cast<QPaintEvent*>(event)->region();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
 static bool openGalleryProxyFixture(pictura::PicturaMainWindow& window,
                                     const QString& file, const QSize& size)
 {
@@ -319,7 +336,15 @@ void SmartFilterPreviewsTest::galleryMenuUpdatesLargeProxy()
         const QRect patch(112, 40, 40, 40);
         QVERIFY(pane->viewport()->rect().contains(patch));
         const QImage beforePan = pane->viewport()->grab(patch).toImage();
+        // The status label keeps its place in the pane, so a pan has to repaint
+        // it: scrolled pixels alone would carry a second copy along. A grab
+        // repaints everything, so look at what the pan itself painted.
+        QCoreApplication::processEvents(); // paint the jump to the left edge first
+        PaintedRegion panned;
+        pane->widget()->installEventFilter(&panned);
         bar->setValue(96);
+        QTRY_VERIFY(panned.region.contains(pane->widget()->visibleRegion().boundingRect().center()));
+        pane->widget()->removeEventFilter(&panned);
         // Check the retained pixels after a debounce interval. A cache hit emits no refresh signal.
         QTest::qWait(250);
         QCOMPARE(pane->viewport()->grab(patch.translated(-96, 0)).toImage(), beforePan);

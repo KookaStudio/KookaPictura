@@ -674,6 +674,8 @@ void FilterGalleryDialog::previewSourceChanged()
 // a pan moves already-filtered pixels; only leaving the cache re-filters.
 void FilterGalleryDialog::previewScrolled()
 {
+    // The status label stays put in the pane while the picture moves under it.
+    if (!previewCanvas_->status.isEmpty()) { previewCanvas_->update(); }
     if (!previewDirty_ && previewCoversNeeded()) {
         return;
     }
