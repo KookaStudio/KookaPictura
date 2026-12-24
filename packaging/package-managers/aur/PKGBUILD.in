@@ -39,9 +39,10 @@ package() {
             *) mkdir -p "$pkgdir$prefix/share" && cp -a "$dir" "$pkgdir$prefix/share/" ;;
         esac
     done
-    # The bundle's marker says appimage; without it the updater offers the
-    # release page instead of replacing an AppImage that is not there.
-    rm -f "$pkgdir$prefix/share/kooka-pictura/package-method"
+    # The bundle's marker says appimage; the updater must point at the AUR
+    # instead of replacing an AppImage that is not there.
+    install -d "$pkgdir$prefix/share/kooka-pictura"
+    echo aur > "$pkgdir$prefix/share/kooka-pictura/package-method"
     ln -s "$prefix/bin/pictura" "$pkgdir/usr/bin/pictura"
     # --appimage-extract leaves directories 0700 and some files world-writable,
     # and cp -a keeps both; normalize so any user can run the installed bundle.

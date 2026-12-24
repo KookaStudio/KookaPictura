@@ -13,6 +13,7 @@ enum class PackageMethod {
     Snap,
     Deb,
     Rpm,
+    Aur,
     WindowsSetup,
     WindowsPortable,
     MacDmg,

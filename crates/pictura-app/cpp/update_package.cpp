@@ -60,6 +60,9 @@ PackageMethod packageMethodFromMarker(const QString& marker)
     if (value == QStringLiteral("rpm")) {
         return PackageMethod::Rpm;
     }
+    if (value == QStringLiteral("aur")) {
+        return PackageMethod::Aur;
+    }
     if (value == QStringLiteral("windows-setup")) {
         return PackageMethod::WindowsSetup;
     }
@@ -200,6 +203,8 @@ QString packageMethodName(PackageMethod method)
         return QStringLiteral("deb package");
     case PackageMethod::Rpm:
         return QStringLiteral("rpm package");
+    case PackageMethod::Aur:
+        return QStringLiteral("AUR package");
     case PackageMethod::WindowsSetup:
         return QStringLiteral("Windows installer");
     case PackageMethod::WindowsPortable:
@@ -222,7 +227,8 @@ bool packageMethodSelfUpdates(PackageMethod method)
 bool packageMethodUsesPackageManager(PackageMethod method)
 {
     return method == PackageMethod::Flatpak || method == PackageMethod::Snap
-        || method == PackageMethod::Deb || method == PackageMethod::Rpm;
+        || method == PackageMethod::Deb || method == PackageMethod::Rpm
+        || method == PackageMethod::Aur;
 }
 
 QString packageAssetSuffix(PackageMethod method, const QString& architecture)
@@ -282,6 +288,9 @@ QString packageUpdateCommand(PackageMethod method, const QString& version,
         return QStringLiteral("flatpak update io.github.KookaStudio.KookaPictura");
     case PackageMethod::Snap:
         return QStringLiteral("snap refresh kooka-pictura");
+    case PackageMethod::Aur:
+        // The AUR has no official client; yay is the most common helper.
+        return QStringLiteral("yay -S kooka-pictura-bin");
     case PackageMethod::Deb:
     case PackageMethod::Rpm: {
         const QString suffix = packageAssetSuffix(method, architecture);

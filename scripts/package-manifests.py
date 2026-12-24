@@ -289,7 +289,8 @@ def test_aur_package() -> None:
     assert "--appimage-extract" in text
     assert 'prefix=/opt/kooka-pictura' in text
     assert 'ln -s "$prefix/bin/pictura" "$pkgdir/usr/bin/pictura"' in text
-    assert 'rm -f "$pkgdir$prefix/share/kooka-pictura/package-method"' in text
+    assert 'echo aur > "$pkgdir$prefix/share/kooka-pictura/package-method"' in text
+    assert 'QStringLiteral("aur")' in UPDATER.read_text(encoding="utf-8"), "updater must know the marker"
     marker = (ROOT / ".github" / "actions" / "linux-bundle" / "action.yml").read_text(encoding="utf-8")
     assert "AppDir/usr/share/kooka-pictura/package-method" in marker, "marker path moved"
     assert fields["depends"] == ["fontconfig", "freetype2", "gmp", "libglvnd", "libx11", "libxcb"]
@@ -328,7 +329,7 @@ def test_aur_package_modes() -> None:
     opt = pkg / "opt" / "kooka-pictura"
     assert (opt / "bin" / "pictura").is_file()
     assert (opt / "share" / "doc" / "libfoo" / "copyright").is_file(), "doc must stay private"
-    assert not (opt / "share" / "kooka-pictura" / "package-method").exists()
+    assert (opt / "share" / "kooka-pictura" / "package-method").read_text() == "aur\n"
     for rel in ("applications/pictura.desktop", "icons/hicolor/512x512/apps/pictura.png",
                 "metainfo/pictura.metainfo.xml"):
         assert (pkg / "usr" / "share" / rel).is_file(), rel

@@ -43,7 +43,7 @@ unreplaced `@TOKEN@` placeholder.
 - **THEN** it names `kooka-pictura-bin` version `0.5.0`, has an x86_64 and an
   aarch64 source with each AppImage's SHA-256, its `package()` installs the
   extracted bundle under `/opt/kooka-pictura` with `/usr/bin/pictura` as a
-  symlink and removes the bundle's package-method marker, and the `.SRCINFO`
+  symlink and sets the package-method marker to `aur`, and the `.SRCINFO`
   fields, including the host-library `depends`, equal the PKGBUILD's
 
 #### Scenario: The AUR package installs files any user can run [pmm_aur_modes]

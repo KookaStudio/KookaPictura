@@ -73,7 +73,7 @@ when the release version is strictly newer than the running version.
 ### Requirement: The application detects how it was installed
 
 The application SHALL classify the running build as one of AppImage, Flatpak,
-Snap, deb, rpm, Windows setup, Windows portable, macOS app, or development.
+Snap, deb, rpm, AUR, Windows setup, Windows portable, macOS app, or development.
 Detection MUST use the sandbox environment markers, the package's own
 `package-method` marker, the executable location, the Windows install marker,
 the macOS bundle location, and the distribution package database in that order.
@@ -88,7 +88,7 @@ System Info.
 #### Scenario: The package's marker identifies it [au_detect_package_marker]
 
 - **WHEN** the package's `package-method` file says `deb`, `rpm`, `appimage`,
-  `flatpak`, `snap`, `windows-setup`, `windows-portable`, or `macos-dmg`
+  `flatpak`, `snap`, `aur`, `windows-setup`, `windows-portable`, or `macos-dmg`
 - **THEN** the detector returns the matching method, even when the executable
   was moved from its usual install path
 
@@ -342,3 +342,15 @@ offer the release page instead.
 - **WHEN** the method is deb or rpm on an architecture with no package, such
   as `riscv64`
 - **THEN** the command is empty
+
+### Requirement: AUR builds never self-update
+
+For an AUR build, the application MUST NOT download or replace the installed
+files. It SHALL show the command that updates the AUR package and SHALL offer
+the release page.
+
+#### Scenario: An AUR build checks [au_aur_hint]
+
+- **WHEN** the detected method is AUR and an update is available
+- **THEN** the UI shows `yay -S kooka-pictura-bin`, offers the release page, and
+  selects no release asset

@@ -164,6 +164,7 @@ private slots:
     void failureOffersRetry();
     void flatpakShowsUpdateCommand();
     void snapShowsUpdateCommand();
+    void aurShowsUpdateCommand();
     void debRpmShowsUpdateNow();
     void preferencesDefaultOn();
     void togglePersists();
@@ -324,6 +325,21 @@ void UpdatePreferencesTest::snapShowsUpdateCommand()
 
     QVERIFY(banner.commandText().contains(QStringLiteral("snap refresh")));
     QCOMPARE(banner.updateButton()->text(), QStringLiteral("Update now"));
+    QVERIFY(banner.releasePageButton()->isVisible());
+}
+
+void UpdatePreferencesTest::aurShowsUpdateCommand()
+{
+    QWidget host;
+    host.resize(900, 300);
+    host.show();
+    UpdateBanner banner(&host);
+    banner.showUpdate(
+        QStringLiteral("0.3.0"), QStringLiteral("0.4.0"), false,
+        pictura::packageUpdateCommand(pictura::PackageMethod::Aur, QStringLiteral("0.4.0"),
+                                      QStringLiteral("x86_64")));
+
+    QCOMPARE(banner.commandText(), QStringLiteral("yay -S kooka-pictura-bin"));
     QVERIFY(banner.releasePageButton()->isVisible());
 }
 
