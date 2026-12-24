@@ -202,8 +202,6 @@ bool OptionsBar::hasCustomShapeSize(const QByteArray& preset)
     return shape_custom_size(bytes).size() == 2;
 }
 
-} // namespace
-
 OptionsBar::PathOperationsMenu OptionsBar::buildPathOperationsMenu(
     QWidget* page, const QString& buttonName, const QString& actionPrefix,
     const QString& mergeActionName, std::function<int()> current,
