@@ -536,11 +536,11 @@ free	fade_mode_allowed	fade_mode_allowed	api/filters_bridge.h	pictura_app/src/cx
 free	fade_name	fade_name	api/filters_bridge.h	pictura_app/src/cxxqt_object/fade.cxxqt.h
 free	fade_opacity	fade_opacity	api/filters_bridge.h	pictura_app/src/cxxqt_object/fade.cxxqt.h
 free	fade_preview	fade_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/fade.cxxqt.h
-free	filter_canvas_proxy	filter_canvas_proxy	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
-free	filter_canvas_proxy_release	filter_canvas_proxy_release	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_cancel_profile_arm_for_test	filter_cancel_profile_arm_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_cancel_profile_clear_for_test	filter_cancel_profile_clear_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_cancel_profile_sample_for_test	filter_cancel_profile_sample_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
+free	filter_canvas_proxy	filter_canvas_proxy	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_canvas_proxy_release	filter_canvas_proxy_release	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_commit_cancel	filter_commit_cancel	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_commit_checkpoint_reached_by_id_for_test	filter_commit_checkpoint_reached_by_id_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_commit_finish	filter_commit_finish	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
