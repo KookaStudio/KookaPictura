@@ -73,7 +73,7 @@ pub(super) fn layer_mask_add_path(
     if changed > 0 {
         // A freshly added mask becomes the edit target, as CS6 selects its
         // thumbnail so the brush, fill, and filters write coverage at once.
-        view.as_mut().rust_mut().mask_edit_target = Some(path);
+        view.as_mut().rust_mut().layers.set_edit_target(Some(path));
     }
     changed > 0
 }
@@ -216,7 +216,7 @@ fn mask_target_present(doc: &pictura_core::Document, path: &str) -> bool {
 pub(super) fn mask_edit_target_set(mut view: Pin<&mut PictureView>, path: &QString) -> bool {
     let path = path.to_string();
     if path.is_empty() {
-        view.as_mut().rust_mut().mask_edit_target = None;
+        view.as_mut().rust_mut().layers.set_edit_target(None);
         return true;
     }
     let resolves = view
@@ -228,12 +228,12 @@ pub(super) fn mask_edit_target_set(mut view: Pin<&mut PictureView>, path: &QStri
     if !resolves {
         return false;
     }
-    view.as_mut().rust_mut().mask_edit_target = Some(path);
+    view.as_mut().rust_mut().layers.set_edit_target(Some(path));
     true
 }
 
 pub(super) fn mask_edit_target_get(mut view: Pin<&mut PictureView>) -> QString {
-    let Some(path) = view.rust().mask_edit_target.clone() else {
+    let Some(path) = view.rust().layers.edit_target().clone() else {
         return QString::default();
     };
     let resolves = view
@@ -243,7 +243,7 @@ pub(super) fn mask_edit_target_get(mut view: Pin<&mut PictureView>) -> QString {
         .as_ref()
         .is_some_and(|doc| mask_target_present(doc, &path));
     if !resolves {
-        view.as_mut().rust_mut().mask_edit_target = None;
+        view.as_mut().rust_mut().layers.set_edit_target(None);
         return QString::default();
     }
     QString::from(path)
@@ -251,7 +251,7 @@ pub(super) fn mask_edit_target_get(mut view: Pin<&mut PictureView>) -> QString {
 
 pub(super) fn mask_solo_set(mut view: Pin<&mut PictureView>, path: &QString) -> bool {
     let path = path.to_string();
-    if path.is_empty() && view.rust().mask_solo.is_none() {
+    if path.is_empty() && view.rust().layers.solo().is_none() {
         return false;
     }
     if !path.is_empty() {
@@ -267,7 +267,7 @@ pub(super) fn mask_solo_set(mut view: Pin<&mut PictureView>, path: &QString) -> 
     }
     {
         let mut rust = view.as_mut().rust_mut();
-        rust.mask_solo = (!path.is_empty()).then_some(path);
+        rust.layers.set_solo((!path.is_empty()).then_some(path));
         rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
         rust.frame_revision = rust.frame_revision.wrapping_add(1);
     }
@@ -277,7 +277,7 @@ pub(super) fn mask_solo_set(mut view: Pin<&mut PictureView>, path: &QString) -> 
 }
 
 pub(super) fn mask_solo_get(mut view: Pin<&mut PictureView>) -> QString {
-    let Some(path) = view.rust().mask_solo.clone() else {
+    let Some(path) = view.rust().layers.solo().clone() else {
         return QString::default();
     };
     let resolves = view
@@ -288,7 +288,7 @@ pub(super) fn mask_solo_get(mut view: Pin<&mut PictureView>) -> QString {
         .is_some_and(|doc| mask_target_present(doc, &path));
     if !resolves {
         let mut rust = view.as_mut().rust_mut();
-        rust.mask_solo = None;
+        rust.layers.set_solo(None);
         rust.drop_mask_solo_source();
         return QString::default();
     }

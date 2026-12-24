@@ -139,16 +139,17 @@ fn proxy_render(
         rust.session.document_generation,
     );
     if rust
-        .canvas_proxy
+        .filters
+        .proxy()
         .as_ref()
         .is_none_or(|cached| cached.key != key)
     {
-        rust.canvas_proxy = None;
+        rust.filters.set_proxy(None);
         let (source, selection) = pre_preview_sources(rust)?;
         let proxy = pictura_render::FilterProxy::new(&source, selection.as_ref(), region, scale)?;
-        rust.canvas_proxy = Some(CanvasProxy { key, proxy });
+        rust.filters.set_proxy(Some(CanvasProxy { key, proxy }));
     }
-    let proxy = &rust.canvas_proxy.as_ref()?.proxy;
+    let proxy = &rust.filters.proxy().as_ref()?.proxy;
     let rendered = proxy.render(&path, filters, rust.gpu_compute).ok()?;
     let doc = rust.session.doc.as_ref()?;
     Some(pictura_codec::buffer_to_srgb(doc, &rendered).into_owned())
@@ -301,7 +302,8 @@ mod tests {
         assert_eq!((shown.width, shown.height), (32, 32));
         assert_eq!(red(&rust), before, "the document is untouched");
         let unfiltered = rust
-            .canvas_proxy
+            .filters
+            .proxy()
             .as_ref()
             .unwrap()
             .proxy
@@ -515,7 +517,7 @@ mod tests {
             extra: Vec::new().into(),
             ..Default::default()
         });
-        rust.mask_edit_target = Some("0".to_string());
+        rust.layers.set_edit_target(Some("0".to_string()));
         let blur = Filter::GaussianBlur { radius: 2.0 };
         assert!(canvas_proxy_buffer(&mut rust, &blur, rect(0, 0, 128, 128), 0.5).is_none());
     }

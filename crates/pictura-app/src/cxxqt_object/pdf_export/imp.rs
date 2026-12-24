@@ -43,7 +43,7 @@ pub(super) fn save_view(
             options.compression = Compression::Zip;
         }
     }
-    let proof_state = view.rust().proof;
+    let proof_state = view.rust().proofing.setup();
     let proof_icc = crate::cxxqt_object::proofing::proof_device_icc(proof_state.device);
     let proof_components =
         crate::cxxqt_object::proofing::proof_device_components(proof_state.device);
@@ -217,7 +217,7 @@ pub fn pdf_open(mut view: Pin<&mut PictureView>, path: &QString, password: &QStr
     } else {
         typed
     };
-    let policy = view.rust().color_policy;
+    let policy = view.rust().colors.color_policy();
     let gpu_compute = view.rust().gpu_compute;
     match super::super::open_jobs::decode_pdf(&path, &password, policy, gpu_compute) {
         super::super::open_jobs::PdfOpen::Ok(opened) => {

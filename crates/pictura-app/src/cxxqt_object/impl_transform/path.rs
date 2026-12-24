@@ -97,7 +97,7 @@ fn selection(
             bounds: [left, top, right, bottom],
             components,
             anchors,
-            active: rust.active_path,
+            active: rust.paths.active(),
             layer,
             generation: rust.session.document_generation,
         },
@@ -228,7 +228,7 @@ pub(super) fn commit(mut view: Pin<&mut PictureView>) -> bool {
         !rust.session.read_only()
             && editable
             && rust.session.document_generation == target.generation
-            && rust.active_path == target.active
+            && rust.paths.active() == target.active
             && paths::layer_target(rust) == target.layer
     };
     if !valid

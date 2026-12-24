@@ -207,7 +207,7 @@ fn retained_eight_bit_and_linked_mask_targets() {
     };
     assert_eq!(color.data[0], 40);
     assert_eq!(mask.unwrap().data[0], 255);
-    rust.mask_edit_target = Some("0".to_string());
+    rust.layers.set_edit_target(Some("0".to_string()));
     let (binding, layer) = target::target(&rust).unwrap();
     assert_eq!(binding.mask_default, Some(255));
     let (mask, _, _) =
@@ -357,7 +357,7 @@ fn vector_mask_target_and_commit() {
     });
     doc.layers = LayerStack::from_layers(vec![layer]);
     let mut rust = rust_with(doc);
-    rust.active_path = ActivePath::VectorMask;
+    rust.paths.set_active(ActivePath::VectorMask);
     let (binding, layer) = target::target(&rust).unwrap();
     assert_eq!(binding.kind, TargetKind::VectorMask);
     let (pixels, _, vector) =
@@ -405,7 +405,7 @@ fn target_rejects_non_pixel_masks_and_linked_sets() {
     let mut doc = Document::new(20, 20, ColorMode::Rgb, BitDepth::Eight);
     doc.layers = LayerStack::from_layers(vec![adjustment]);
     let mut rust = rust_with(doc);
-    rust.active_path = ActivePath::VectorMask;
+    rust.paths.set_active(ActivePath::VectorMask);
     assert!(target::target(&rust).is_none(), "adjustment layer mask");
 
     let mut doc = Document::new(20, 20, ColorMode::Rgb, BitDepth::Eight);
@@ -413,7 +413,7 @@ fn target_rejects_non_pixel_masks_and_linked_sets() {
     layer.vector_mask = Some(VectorMask::default());
     doc.layers = LayerStack::from_layers(vec![layer]);
     let mut rust = rust_with(doc);
-    rust.active_path = ActivePath::VectorMask;
+    rust.paths.set_active(ActivePath::VectorMask);
     rust.session.link_sets.insert("0".to_string(), 1);
     assert!(target::target(&rust).is_none(), "linked layer set");
 }

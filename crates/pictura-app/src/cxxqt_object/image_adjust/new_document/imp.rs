@@ -99,8 +99,8 @@ pub(crate) fn create_document(
     let rgb = [(fill >> 16) as u8, (fill >> 8) as u8, fill as u8];
     let finished = {
         let mut rust = view.as_mut().rust_mut();
-        let profile = pictura_codec::Profile::from_icc(&rust.working_cmyk).ok();
-        let options = rust.conversion_options;
+        let profile = pictura_codec::Profile::from_icc(rust.colors.working_cmyk()).ok();
+        let options = rust.colors.conversion_options();
         let Some(doc) = rust.session.doc.as_mut() else {
             return false;
         };

@@ -204,7 +204,7 @@ impl qobject::PictureView {
         {
             let mut rust = self.as_mut().rust_mut();
             rust.session.live.set_transform(session);
-            rust.transform_controls = false;
+            rust.movement.controls = false;
         }
         if was_lifted {
             self.as_mut().recomposite();
@@ -252,29 +252,29 @@ impl qobject::PictureView {
                     rust.gpu_compute,
                 )
             });
-        rust.move_base = Some(preview.base);
-        rust.move_base_origin = preview.base_origin;
-        rust.move_view = None;
-        rust.move_view_pixels = Default::default();
-        rust.move_layer = Some(preview.image);
-        rust.transform_preview_level = preview.level;
-        rust.move_x = preview.x;
-        rust.move_y = preview.y;
-        rust.move_above = above_image;
-        rust.move_above_origin = above_origin;
-        rust.move_above_scale = above_scale;
-        rust.move_above_presented = None;
-        rust.move_opacity = preview.opacity;
-        rust.move_prepared_revision = rust.session.content_revision;
-        rust.move_prepared_layer = String::new();
-        rust.move_prepared_union = None;
+        rust.movement.base = Some(preview.base);
+        rust.movement.base_origin = preview.base_origin;
+        rust.movement.view = None;
+        rust.movement.view_pixels = Default::default();
+        rust.movement.layer = Some(preview.image);
+        rust.movement.level = preview.level;
+        rust.movement.x = preview.x;
+        rust.movement.y = preview.y;
+        rust.movement.above = above_image;
+        rust.movement.above_origin = above_origin;
+        rust.movement.above_scale = above_scale;
+        rust.movement.above_presented = None;
+        rust.movement.opacity = preview.opacity;
+        rust.movement.prepared_revision = rust.session.content_revision;
+        rust.movement.prepared_layer = String::new();
+        rust.movement.prepared_union = None;
         true
     }
 
     /// Clear the session; a lifted selection's pixels go back where they were.
     pub fn cancel_transform(mut self: Pin<&mut Self>) {
-        if self.rust().pending_vector_place.is_some() {
-            drop(self.as_mut().rust_mut().deferred_transform.take());
+        if self.rust().placement.pending().is_some() {
+            drop(self.as_mut().rust_mut().deferred.take_transform());
         }
         self.as_mut().finish_transform(VectorPlaceResult::Cancelled);
     }
@@ -307,7 +307,7 @@ impl qobject::PictureView {
             return super::content_aware::content_aware_commit(self);
         }
         memory_gate::clear();
-        self.as_mut().rust_mut().transform_controls = false;
+        self.as_mut().rust_mut().movement.controls = false;
         if self.rust().selection_transform_live() {
             return self.as_mut().commit_selection_transform();
         }
@@ -532,7 +532,7 @@ impl qobject::PictureView {
     /// its copy separately; this keeps the Rust side from handing a stale
     /// preview to a later undo or move.
     pub fn clear_transform_preview(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().clear_preview_overlay();
+        self.as_mut().rust_mut().movement.clear_overlay();
     }
 }
 
@@ -564,8 +564,8 @@ impl PictureViewRust {
         // goes with it, so a refusal below cannot leave it on the canvas.
         let outgoing = self.session.live.take_transform();
         if outgoing.is_some() {
-            self.transform_controls = false;
-            self.clear_preview_overlay();
+            self.movement.controls = false;
+            self.movement.clear_overlay();
         }
         if let Some(session) = &outgoing {
             for (member, rect) in &session.untrimmed {
@@ -668,7 +668,7 @@ impl PictureViewRust {
                 pictura_render::resolve_path(doc, member).is_some_and(|layer| layer.is_type())
             })
         });
-        let history_label = if self.pending_vector_place.is_some() {
+        let history_label = if self.placement.pending().is_some() {
             "Place"
         } else {
             "Free Transform"

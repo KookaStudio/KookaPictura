@@ -102,7 +102,7 @@ pub(super) fn recovery_open_chain(mut view: Pin<&mut PictureView>, manifest: &QS
             return 3;
         }
     };
-    let policy = view.rust().color_policy;
+    let policy = view.rust().colors.color_policy();
     let gpu = view.rust().gpu_compute;
     let Some(mut opened) = open_jobs::decode_psd(
         &restore.checkpoint.to_string_lossy(),

@@ -49,11 +49,11 @@ fn set_type_layer(mut view: Pin<&mut PictureView>, target: &str, next: &TypeSpec
     }
     let after = pictura_render::damage::content_influence(doc, target);
     let damage = pictura_render::damage::union(before, after);
-    let damage = match rust.path_drag_damage.take() {
+    let damage = match rust.paths.take_drag_damage() {
         None => damage,
         Some(pending) => pictura_render::damage::union(pending, damage),
     };
-    rust.path_drag_damage = Some(damage);
+    rust.paths.set_drag_damage(Some(damage));
     true
 }
 

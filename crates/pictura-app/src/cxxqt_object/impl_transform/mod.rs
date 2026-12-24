@@ -333,3 +333,183 @@ pub(super) fn duplicate_move_target(
     target.select(created.iter().cloned(), Some(anchor), Some(doc));
     Some(created)
 }
+
+pub(super) struct MoveSession {
+    base: Option<QImage>,
+    /// Where a preview's backdrop patch sits; `None` for a whole-document base.
+    base_origin: Option<(i32, i32)>,
+    /// The view a Move preview was built from; `None` for a full-resolution
+    /// preview. Its images are then at the view's level, not 1:1.
+    view: Option<MoveView>,
+    /// A non-Normal layer's blend preview inputs (#832); `None` for a Normal
+    /// or view preview.
+    blend: Option<BlendPreview>,
+    /// The view preview's images as pixels, for a lazy commit's stand-in tiles.
+    view_pixels: MoveViewPixels,
+    layer: Option<QImage>,
+    x: i32,
+    y: i32,
+    /// The layers above a moving group over transparency, drawn back over the
+    /// moving image so a Move preview keeps the document's stacking order
+    /// (#1250); `None` when the moving group is topmost. `above_scale` is
+    /// document pixels per image pixel.
+    above: Option<QImage>,
+    above_origin: Option<(i32, i32)>,
+    above_scale: i32,
+    /// The presented level and rect `above` was built for; a pan or zoom
+    /// makes its coverage stale.
+    above_presented: Option<(i32, PsdRect)>,
+    /// Where a single pixel layer's moving image sits inside the layer's rect:
+    /// the image covers only the layer's content (#1207), so a cached preview
+    /// is placed at the moved rect plus this offset.
+    layer_offset: (i32, i32),
+    opacity: i32,
+    prepared_revision: u64,
+    /// The move-group key (its paths joined by `\n`) the move-preview base was
+    /// built from; empty when no whole-layer preview is prepared.
+    prepared_layer: String,
+    /// The move group's union rect when the moving image is a rendered group.
+    /// A rendered group is composited at the layers' positions and clipped to
+    /// the canvas, so a move makes the cached image stale; the cache is reused
+    /// only while this rect is unchanged.
+    prepared_union: Option<(i32, i32, i32, i32)>,
+    preview_cache_hit: bool,
+    /// A Move drag is down. A landing composite must not clear its preview.
+    drag_active: bool,
+    mask_move_baseline: Option<(String, pictura_core::Layer)>,
+    /// Whether the live transform belongs to the Move tool's per-gesture
+    /// controls box. Such a session is never modal and does not lock edits.
+    controls: bool,
+    /// The level a transform session's preview images were built at:
+    /// `2^level` document pixels a preview pixel (#1297).
+    level: u32,
+    /// A layered RGB Move left its display tiles stale: the drag preview stays
+    /// until the presented tiles rebuild from the moved layers.
+    lazy_pending: bool,
+}
+
+impl Default for MoveSession {
+    fn default() -> Self {
+        Self {
+            base: None,
+            base_origin: None,
+            view: None,
+            blend: None,
+            view_pixels: Default::default(),
+            layer: None,
+            x: 0,
+            y: 0,
+            above: None,
+            above_origin: None,
+            above_scale: 1,
+            above_presented: None,
+            layer_offset: (0, 0),
+            opacity: 0,
+            prepared_revision: 0,
+            prepared_layer: String::new(),
+            prepared_union: None,
+            preview_cache_hit: false,
+            drag_active: false,
+            mask_move_baseline: None,
+            controls: false,
+            level: 0,
+            lazy_pending: false,
+        }
+    }
+}
+
+impl MoveSession {
+    pub(super) fn reset_for_document(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(super) fn clear_overlay(&mut self) {
+        *self = Self {
+            controls: self.controls,
+            lazy_pending: self.lazy_pending,
+            ..Self::default()
+        };
+    }
+
+    pub(super) fn controls(&self) -> bool {
+        self.controls
+    }
+    pub(super) fn end_controls(&mut self) {
+        self.controls = false;
+    }
+    pub(super) fn dragging(&self) -> bool {
+        self.drag_active
+    }
+    pub(super) fn lazy_pending(&self) -> bool {
+        self.lazy_pending
+    }
+    pub(super) fn set_lazy_pending(&mut self, value: bool) {
+        self.lazy_pending = value;
+    }
+    pub(super) fn view(&self) -> Option<MoveView> {
+        self.view
+    }
+    pub(super) fn pixels(&self) -> &MoveViewPixels {
+        &self.view_pixels
+    }
+    pub(super) fn base_origin(&self) -> Option<(i32, i32)> {
+        self.base_origin
+    }
+    pub(super) fn opacity(&self) -> i32 {
+        self.opacity
+    }
+
+    pub(super) fn preview_duplicate(
+        &mut self,
+        base: QImage,
+        layer: QImage,
+        opacity: i32,
+        revision: u64,
+    ) {
+        self.base = Some(base);
+        self.base_origin = None;
+        self.view = None;
+        self.view_pixels = Default::default();
+        self.layer = Some(layer);
+        self.x = 0;
+        self.y = 0;
+        self.layer_offset = (0, 0);
+        self.opacity = opacity;
+        self.prepared_revision = revision;
+        // The empty sentinel excludes the selection from whole-layer cache hits.
+        self.prepared_layer.clear();
+        self.prepared_union = None;
+        self.preview_cache_hit = false;
+    }
+}
+#[cfg(test)]
+impl MoveSession {
+    pub(super) fn seed_base(&mut self, origin: (i32, i32), key: &str) {
+        self.base_origin = Some(origin);
+        self.prepared_layer = key.to_owned();
+    }
+    pub(super) fn seed_above(&mut self, level: i32, rect: PsdRect) {
+        self.above = Some(QImage::default());
+        self.above_origin = Some((1, 2));
+        self.above_scale = 1 << level;
+        self.above_presented = Some((level, rect));
+        self.level = 2;
+    }
+    pub(super) fn seed_controls(&mut self, layer: pictura_core::Layer) {
+        self.controls = true;
+        self.drag_active = true;
+        self.mask_move_baseline = Some(("0".into(), layer));
+    }
+    pub(super) fn assert_cleared(&self) {
+        assert!(self.above.is_none());
+        assert!(self.above_origin.is_none());
+        assert_eq!(self.above_scale, 1);
+        assert!(self.above_presented.is_none());
+        assert_eq!(self.level, 0);
+        assert!(!self.controls);
+        assert!(!self.drag_active);
+        assert!(self.base_origin.is_none());
+        assert!(self.prepared_layer.is_empty());
+        assert!(self.mask_move_baseline.is_none());
+    }
+}

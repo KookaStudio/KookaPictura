@@ -115,8 +115,10 @@ pub(super) fn image_variations_preview(
 ) -> bool {
     let values: Vec<f64> = values.iter().copied().collect();
     let Some(p) = parse_values(&values) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Variations settings are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Variations settings are malformed".to_string()));
         return false;
     };
     let section = (w > 0 && h > 0).then_some(PsdRect {
@@ -131,8 +133,10 @@ pub(super) fn image_variations_preview(
 pub(super) fn image_variations_apply(mut view: Pin<&mut PictureView>, values: &QList_f64) -> bool {
     let values: Vec<f64> = values.iter().copied().collect();
     let Some(p) = parse_values(&values) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Variations settings are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Variations settings are malformed".to_string()));
         return false;
     };
     run(view, p, None, Some("Variations"))

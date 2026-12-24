@@ -1059,7 +1059,10 @@ pub(super) fn shape_copy_attributes(mut view: Pin<&mut PictureView>, path: &QStr
     };
     match attributes {
         Some(attributes) => {
-            view.as_mut().rust_mut().shape_attributes = Some(attributes);
+            view.as_mut()
+                .rust_mut()
+                .preferences
+                .set_shape_attributes(Some(attributes));
             true
         }
         None => false,
@@ -1068,7 +1071,7 @@ pub(super) fn shape_copy_attributes(mut view: Pin<&mut PictureView>, path: &QStr
 
 /// Paste the clipboard onto the shape layer at `path`; one state when changed.
 pub(super) fn shape_paste_attributes(mut view: Pin<&mut PictureView>, path: &QString) -> bool {
-    let Some(attributes) = view.rust().shape_attributes.clone() else {
+    let Some(attributes) = view.rust().preferences.shape_attributes().clone() else {
         return false;
     };
     let path = path.to_string();
@@ -1098,7 +1101,7 @@ pub(super) fn shape_paste_attributes(mut view: Pin<&mut PictureView>, path: &QSt
 }
 
 pub(super) fn shape_can_paste_attributes(view: &PictureView) -> bool {
-    view.rust().shape_attributes.is_some()
+    view.rust().preferences.shape_attributes().is_some()
 }
 
 /// Rasterize the shape layer at `path`; one "Rasterize Shape" state when it

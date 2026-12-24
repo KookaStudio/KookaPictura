@@ -51,7 +51,8 @@ impl SmartProxyInput {
         }
         let path = rust.layer_target.single()?;
         let editing = rust
-            .smart_filter_edit
+            .filters
+            .editing()
             .as_ref()
             .filter(|(p, _)| p == path)
             .map(|(_, i)| *i);

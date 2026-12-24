@@ -79,7 +79,7 @@ impl PictureViewRust {
         if orig_rect.width() <= 0 || orig_rect.height() <= 0 {
             return false;
         }
-        self.transform_controls = false;
+        self.movement.controls = false;
         self.session.live.set_transform(TransformSession::new(
             TransformTarget::Selection,
             String::new(),

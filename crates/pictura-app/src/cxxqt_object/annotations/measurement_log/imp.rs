@@ -116,7 +116,7 @@ fn input(rust: &PictureViewRust, source: Source) -> Option<Input> {
     match source {
         Source::Selection => rust.selection_mask_bounds().map(Input::Selection),
         Source::Ruler => {
-            let ruler = rust.ruler?;
+            let ruler = rust.tools.ruler()?;
             let measured = ruler.measure();
             (measured.distance.is_finite() && measured.distance > 0.0).then_some(Input::Ruler {
                 length: measured.distance,

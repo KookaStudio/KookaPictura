@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(sel, reference(&[(FIRST, CombineMode::New)]));
         assert_eq!(rust.selection_mask_bounds(), sel.bounds());
         assert_eq!(
-            rust.selection_bounds_computes.get(),
+            rust.selection_cache.bounds_computes(),
             0,
             "New seeds the bounds"
         );
@@ -320,7 +320,7 @@ mod tests {
         );
         assert_eq!(rust.selection_mask_bounds(), added.bounds());
         assert_eq!(
-            rust.selection_bounds_computes.get(),
+            rust.selection_cache.bounds_computes(),
             0,
             "Add seeds the union"
         );
@@ -334,7 +334,11 @@ mod tests {
         ];
         assert_eq!(cut, reference(&steps));
         assert_eq!(rust.selection_mask_bounds(), cut.bounds());
-        assert_eq!(rust.selection_bounds_computes.get(), 1, "Subtract rescans");
+        assert_eq!(
+            rust.selection_cache.bounds_computes(),
+            1,
+            "Subtract rescans"
+        );
 
         commit(&mut rust, SECOND, CombineMode::Intersect, 0.0);
         let mut both = cut.clone();
@@ -350,7 +354,7 @@ mod tests {
         assert_eq!(sel, Selection::polygon(W, H, SECOND).feather(6.0));
         assert_eq!(rust.selection_mask_bounds(), sel.bounds());
         assert_eq!(
-            rust.selection_bounds_computes.get(),
+            rust.selection_cache.bounds_computes(),
             1,
             "a feather is not tight"
         );
@@ -366,6 +370,6 @@ mod tests {
             0.0,
         );
         assert_eq!(rust.selection_mask_bounds(), None);
-        assert_eq!(rust.selection_bounds_computes.get(), 0);
+        assert_eq!(rust.selection_cache.bounds_computes(), 0);
     }
 }

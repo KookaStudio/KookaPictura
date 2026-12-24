@@ -119,9 +119,12 @@ fn wrong_arity_is_refused_without_mutation() {
     assert!(apply_filter_active(&mut rust, "bogus", &[], false).is_none());
     assert_eq!(red(&rust), before, "refusal must not mutate the layer");
     assert!(rust.session.live.filter_preview().is_none());
-    assert!(rust.last_filter.is_none());
+    assert!(rust.filters.last().is_none());
     assert!(
-        rust.filter_error.as_deref().is_some_and(|e| !e.is_empty()),
+        rust.filters
+            .error()
+            .as_deref()
+            .is_some_and(|e| !e.is_empty()),
         "a refusal leaves a reason"
     );
 }
@@ -130,9 +133,9 @@ fn wrong_arity_is_refused_without_mutation() {
 fn success_clears_the_refusal_reason() {
     let mut rust = state();
     assert!(apply_filter_active(&mut rust, "bogus", &[], false).is_none());
-    assert!(rust.filter_error.is_some());
+    assert!(rust.filters.error().is_some());
     assert!(apply_filter_active(&mut rust, "gaussian-blur", &[2.0], false).is_some());
-    assert!(rust.filter_error.is_none(), "success clears the reason");
+    assert!(rust.filters.error().is_none(), "success clears the reason");
 }
 
 #[test]
@@ -157,7 +160,7 @@ fn non_pixel_active_layer_is_refused() {
     rust.select_only_layer("1");
     assert!(apply_filter_active(&mut rust, "gaussian-blur", &[2.0], true).is_none());
     assert_eq!(red(&rust), pixel_before, "pixel layer untouched");
-    assert!(rust.last_filter.is_none());
+    assert!(rust.filters.last().is_none());
 }
 
 #[test]
@@ -198,7 +201,7 @@ fn preview_re_filters_the_original_not_the_last_preview() {
         rust.session.live.filter_preview().is_some(),
         "preview state established"
     );
-    assert!(rust.last_filter.is_none(), "preview commits nothing");
+    assert!(rust.filters.last().is_none(), "preview commits nothing");
     let after_two = red(&rust);
     // A second, different radius must equal filtering the original once.
     assert!(apply_filter_active(&mut rust, "gaussian-blur", &[6.0], false).is_some());
@@ -220,7 +223,7 @@ fn cancel_restores_bit_identical() {
     assert!(region.is_some());
     assert_eq!(red(&rust), original, "cancel is bit-identical");
     assert!(rust.session.live.filter_preview().is_none());
-    assert!(rust.last_filter.is_none());
+    assert!(rust.filters.last().is_none());
 }
 
 #[test]
@@ -233,7 +236,7 @@ fn commit_clears_preview_and_records_last_filter() {
         "commit closes the preview"
     );
     assert_eq!(
-        rust.last_filter,
+        rust.filters.last().clone(),
         Some(("gaussian-blur".to_string(), vec![3.0]))
     );
     // Committing after a preview must equal a single fresh apply.
@@ -486,7 +489,7 @@ fn step_mask_state() -> PictureViewRust {
         extra: Vec::new().into(),
         ..Default::default()
     });
-    rust.mask_edit_target = Some("0".to_string());
+    rust.layers.set_edit_target(Some("0".to_string()));
     rust
 }
 
@@ -561,7 +564,7 @@ fn step_filter_mask_state() -> PictureViewRust {
                 .into(),
         });
     });
-    rust.mask_edit_target = Some("0/@sf".to_string());
+    rust.layers.set_edit_target(Some("0/@sf".to_string()));
     rust
 }
 
@@ -600,7 +603,7 @@ fn a_filter_previews_and_commits_on_the_filter_mask() {
 #[test]
 fn a_mask_filter_needs_the_target() {
     let mut rust = step_mask_state();
-    rust.mask_edit_target = None;
+    rust.layers.set_edit_target(None);
     let original = mask_coverage(&rust);
     apply_filter_active(&mut rust, "gaussian-blur", &[2.0], true).expect("layer filter");
     assert_eq!(mask_coverage(&rust), original, "the mask is untouched");

@@ -424,7 +424,7 @@ fn edit_fill_with_scope(
         return false;
     }
     let mode_name = mode.to_string();
-    if let Some(index) = view.rust().active_channel {
+    if let Some(index) = view.rust().layers.channel() {
         let valid = view
             .rust()
             .session
@@ -493,7 +493,7 @@ fn edit_fill_channel(
     if mode != "normal" {
         return false;
     }
-    let Some(index) = view.rust().active_channel else {
+    let Some(index) = view.rust().layers.channel() else {
         return false;
     };
     let rgba = rgba_from_argb(foreground);

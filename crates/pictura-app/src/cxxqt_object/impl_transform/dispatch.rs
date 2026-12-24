@@ -264,7 +264,9 @@ impl qobject::PictureView {
             return false;
         }
         if let Some(path) = super::mask_move::target(self.rust()) {
-            if self.rust().mask_move_baseline.is_none() && !self.as_mut().begin_mask_move(path) {
+            if self.rust().movement.mask_move_baseline.is_none()
+                && !self.as_mut().begin_mask_move(path)
+            {
                 return false;
             }
             return self.render_mask_move_preview(dx, dy);

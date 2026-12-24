@@ -76,7 +76,7 @@ impl PictureViewRust {
         if self.session.read_only() {
             return (self.session.compatibility.image(level, rect), Vec::new());
         }
-        if let Some(state) = self.color_range_preview.as_ref() {
+        if let Some(state) = self.tools.color_range().as_ref() {
             if state.active() {
                 return self.color_range_crop(level, rect, state);
             }
@@ -102,7 +102,7 @@ impl PictureViewRust {
             let gamut_mask = self.canvas_gamut_mask(&data);
             self.proof_rgba(&mut data);
             if let Some(mask) = gamut_mask {
-                self.gamut_warning.apply(&mut data, &mask);
+                self.proofing.warning().apply(&mut data, &mask);
             }
         }
         (

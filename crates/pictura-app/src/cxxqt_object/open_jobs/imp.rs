@@ -116,24 +116,20 @@ pub(in crate::cxxqt_object) fn apply_opened(rust: &mut PictureViewRust, opened: 
         opened.target,
         opened.pdf_password,
     );
-    rust.jpeg2000_native_current = jpeg2000
-        && rust.session.doc.as_ref().is_some_and(|doc| {
-            (doc.source.depth() == Some(BitDepth::Sixteen) && doc.source.planes().is_some())
-                || doc.source.jpeg2000_indexed().is_some()
-        });
-    if rust.jpeg2000_native_current {
-        rust.jpeg2000_native_history_ids
-            .extend(rust.session.history.current_id());
-    }
-    rust.hdr_merged_current = rust.session.doc.as_ref().is_some_and(|doc| {
-        pictura_render::supports_hdr_scene(doc)
-            && doc.composite.merged_output()
-            && doc.source.planes().is_some()
-    });
-    if rust.hdr_merged_current {
-        rust.hdr_merged_history_ids
-            .extend(rust.session.history.current_id());
-    }
+    rust.native_pixels.set_jpeg2000(
+        jpeg2000
+            && rust.session.doc.as_ref().is_some_and(|doc| {
+                (doc.source.depth() == Some(BitDepth::Sixteen) && doc.source.planes().is_some())
+                    || doc.source.jpeg2000_indexed().is_some()
+            }),
+    );
+    rust.native_pixels
+        .set_merged(rust.session.doc.as_ref().is_some_and(|doc| {
+            pictura_render::supports_hdr_scene(doc)
+                && doc.composite.merged_output()
+                && doc.source.planes().is_some()
+        }));
+    rust.native_pixels.record(rust.session.history.current_id());
     // After the replace, whose display reset drops any preview.
     *rust.tiles.preview.get_mut() = opened.preview;
     rust.session.set_compatibility(opened.compatibility);
@@ -786,9 +782,7 @@ impl PictureViewRust {
     /// Start an open request and return its id. A result from an earlier
     /// request is stale and must not install.
     pub(in crate::cxxqt_object) fn begin_open_request(&mut self) -> u64 {
-        self.open_cancelled = false;
-        self.open_request = self.open_request.wrapping_add(1);
-        self.open_request
+        self.opening.begin()
     }
 }
 
@@ -799,7 +793,7 @@ pub(super) fn apply_if_current(
     request: u64,
     result: Option<OpenedDocument>,
 ) -> bool {
-    if rust.open_cancelled || request != rust.open_request {
+    if rust.opening.cancelled() || request != rust.opening.request() {
         return false;
     }
     if let Some(opened) = result {
@@ -875,14 +869,14 @@ fn start_with_status(
     work: impl FnOnce(&dyn Fn(u8, &str)) -> (OpenResult, Option<(ErrorCode, bool)>) + Send + 'static,
 ) {
     let request = view.as_mut().rust_mut().begin_open_request();
-    let delay_ms = view.rust().open_delay_for_test;
+    let delay_ms = view.rust().injection.open_delay();
     let qt_thread = view.as_ref().get_ref().qt_thread();
     let progress_thread = qt_thread.clone();
     let progress = move |percent: u8, phase: &str| {
         let phase = phase.to_string();
         progress_thread
             .queue(move |view| {
-                if !view.rust().open_cancelled && view.rust().open_request == request {
+                if !view.rust().opening.cancelled() && view.rust().opening.request() == request {
                     view.open_progress(i32::from(percent), QString::from(phase.as_str()));
                 }
             })
@@ -914,7 +908,7 @@ pub fn open_psd_start(mut view: Pin<&mut PictureView>, path: &QString, panic_for
     let path = path.to_string();
     let (options, gpu) = {
         let mut rust = view.as_mut().rust_mut();
-        let answer = rust.open_policy_override.take();
+        let answer = rust.colors.take_override();
         (view_open_options(&rust, answer), rust.gpu_compute)
     };
     let budget = open_budget();
@@ -942,7 +936,7 @@ pub fn open_image_start(mut view: Pin<&mut PictureView>, path: &QString) {
     let path = path.to_string();
     let (options, gpu) = {
         let mut rust = view.as_mut().rust_mut();
-        let answer = rust.open_policy_override.take();
+        let answer = rust.colors.take_override();
         (view_open_options(&rust, answer), rust.gpu_compute)
     };
     start(&mut view, move |progress| {
@@ -970,7 +964,7 @@ pub fn open_pdf_start(mut view: Pin<&mut PictureView>, path: &QString, password:
     let options = view_open_options(view.rust(), None);
     let gpu = view.rust().gpu_compute;
     let request = view.as_mut().rust_mut().begin_open_request();
-    let delay_ms = view.rust().open_delay_for_test;
+    let delay_ms = view.rust().injection.open_delay();
     let qt_thread = view.as_ref().get_ref().qt_thread();
     let detected = qt_thread.clone();
     let progress_thread = qt_thread.clone();
@@ -978,7 +972,7 @@ pub fn open_pdf_start(mut view: Pin<&mut PictureView>, path: &QString, password:
         let phase = phase.to_string();
         progress_thread
             .queue(move |view| {
-                if !view.rust().open_cancelled {
+                if !view.rust().opening.cancelled() {
                     view.open_progress(i32::from(percent), QString::from(phase.as_str()));
                 }
             })
@@ -992,7 +986,7 @@ pub fn open_pdf_start(mut view: Pin<&mut PictureView>, path: &QString, password:
             pictura_codec::pdf::EditingPsd::Psd(psd) => {
                 detected
                     .queue(|view| {
-                        if !view.rust().open_cancelled {
+                        if !view.rust().opening.cancelled() {
                             view.open_detected();
                         }
                     })
@@ -1117,11 +1111,11 @@ pub fn open_eps_start(mut view: Pin<&mut PictureView>, path: &QString, target: &
 }
 
 pub fn open_cancel(mut view: Pin<&mut PictureView>) {
-    view.as_mut().rust_mut().open_cancelled = true;
+    view.as_mut().rust_mut().opening.set_cancelled(true);
 }
 
 pub fn open_set_delay(mut view: Pin<&mut PictureView>, ms: u64) {
-    view.as_mut().rust_mut().open_delay_for_test = ms;
+    view.as_mut().rust_mut().injection.set_open_delay(ms);
 }
 
 #[cfg(test)]

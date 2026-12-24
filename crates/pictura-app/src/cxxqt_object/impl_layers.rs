@@ -135,7 +135,7 @@ impl qobject::PictureView {
     }
 
     pub fn set_layer_visible(mut self: Pin<&mut Self>, i: i32, visible: bool) {
-        let record = self.rust().history_visibility_undoable;
+        let record = self.rust().preferences.history_visibility_undoable();
         let apply = |rust: &mut PictureViewRust| {
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
@@ -363,7 +363,7 @@ impl qobject::PictureView {
     }
 
     pub fn duplicate_layer(mut self: Pin<&mut Self>, index: i32) -> i32 {
-        let add_copy = self.rust().add_copy;
+        let add_copy = self.rust().preferences.add_copy();
         let mut created = -1;
         self.as_mut().edit("Duplicate Layer", |rust| {
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -779,7 +779,7 @@ impl qobject::PictureView {
     pub fn set_layers_visible(mut self: Pin<&mut Self>, paths: &QStringList, visible: bool) -> i32 {
         let owned = list_of_strings(paths);
         let refs = as_str_slice(&owned);
-        let record = self.rust().history_visibility_undoable;
+        let record = self.rust().preferences.history_visibility_undoable();
         let mut changed = 0;
         let apply = |rust: &mut PictureViewRust| {
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -873,7 +873,7 @@ impl qobject::PictureView {
         let label = label.to_string();
         let owned = list_of_strings(paths);
         let refs = as_str_slice(&owned);
-        let record = self.rust().history_visibility_undoable;
+        let record = self.rust().preferences.history_visibility_undoable();
         let mut changed = 0;
         let apply = |rust: &mut PictureViewRust| {
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -898,7 +898,7 @@ impl qobject::PictureView {
     }
 
     pub fn duplicate_layers(mut self: Pin<&mut Self>, paths: &QStringList) -> QStringList {
-        let add_copy = self.rust().add_copy;
+        let add_copy = self.rust().preferences.add_copy();
         let owned = list_of_strings(paths);
         let refs = as_str_slice(&owned);
         let mut created: Vec<String> = Vec::new();

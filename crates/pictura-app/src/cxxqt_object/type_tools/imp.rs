@@ -753,7 +753,7 @@ pub(super) fn replace(
 /// A preview skips the commit path's check for these, so reach answers for both.
 fn display_is_owned(view: &PictureView) -> bool {
     let rust = view.rust();
-    rust.has_active_session() || rust.session.pending_previews.any() || rust.mask_solo.is_some()
+    rust.has_active_session() || rust.session.pending_previews.any() || rust.layers.solo().is_some()
 }
 
 /// What hiding, showing or adding the layer at `path` can touch; `None` means

@@ -29,7 +29,7 @@ pub(super) fn apply_filter_params(
         .or_else(|| native_target_refusal(view.rust()))
     {
         eprintln!("pictura: filter '{kind_s}' refused: {reason}");
-        view.as_mut().rust_mut().filter_error = Some(reason);
+        view.as_mut().rust_mut().filters.set_error(Some(reason));
         return false;
     }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
@@ -48,7 +48,7 @@ pub(super) fn apply_filter_params(
         apply_filter_active(&mut rust, &kind_s, &params_v, true)
     };
     let Some(region) = region else {
-        let reason = view.rust().filter_error.clone().unwrap_or_default();
+        let reason = view.rust().filters.error().clone().unwrap_or_default();
         eprintln!("pictura: filter '{kind_s}' refused: {reason}");
         return false;
     };
@@ -187,12 +187,13 @@ pub(super) fn filter_preview_cancel(mut view: Pin<&mut PictureView>) -> bool {
 }
 
 pub(super) fn filter_has_last(view: Pin<&mut PictureView>) -> bool {
-    view.rust().last_filter.is_some()
+    view.rust().filters.last().is_some()
 }
 
 pub(super) fn filter_last_kind(view: Pin<&mut PictureView>) -> QString {
     view.rust()
-        .last_filter
+        .filters
+        .last()
         .as_ref()
         .map(|(kind, _)| QString::from(kind.as_str()))
         .unwrap_or_default()
@@ -200,7 +201,8 @@ pub(super) fn filter_last_kind(view: Pin<&mut PictureView>) -> QString {
 
 pub(super) fn filter_last_params(view: Pin<&mut PictureView>) -> QList<f64> {
     view.rust()
-        .last_filter
+        .filters
+        .last()
         .as_ref()
         .map(|(_, params)| params.iter().copied().collect())
         .unwrap_or_default()
@@ -370,7 +372,8 @@ pub(super) fn filter_picture_frame_uses_lines(frame: i32) -> bool {
 
 pub(super) fn filter_last_error(view: Pin<&mut PictureView>) -> QString {
     view.rust()
-        .filter_error
+        .filters
+        .error()
         .as_deref()
         .map(QString::from)
         .unwrap_or_default()
@@ -390,7 +393,7 @@ pub(super) fn run_stack(
     if let Some(reason) = native_target_refusal(view.rust())
         .or_else(|| depth_refusal("cutout", view.rust().session.doc.as_ref()))
     {
-        view.as_mut().rust_mut().filter_error = Some(reason);
+        view.as_mut().rust_mut().filters.set_error(Some(reason));
         return false;
     }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
@@ -408,8 +411,9 @@ pub(super) fn run_stack(
         return applied;
     }
     let Some(filters) = resolve_stack(kinds, &params_v) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the gallery stack has an unknown filter or wrong parameters".to_string());
+        view.as_mut().rust_mut().filters.set_error(Some(
+            "the gallery stack has an unknown filter or wrong parameters".to_string(),
+        ));
         return false;
     };
     if commit && filters.is_empty() {
@@ -617,7 +621,7 @@ pub(super) fn filter_thumbnail(
 pub(super) fn photo_info(view: &PictureView) -> QStringList {
     let rust = view.rust();
     let mut rows: Vec<(String, String)> = Vec::new();
-    if let Some(pending) = rust.pending_raw.as_ref() {
+    if let Some(pending) = rust.opening.raw().as_ref() {
         rows = pending.info.rows(format_ppi(pending.info.ppi));
     } else if let Some(doc) = rust.session.doc.as_ref() {
         let name = rust
@@ -853,7 +857,7 @@ pub(super) fn filter_canvas_proxy(
 }
 
 pub(super) fn filter_canvas_proxy_release(mut view: Pin<&mut PictureView>) {
-    view.as_mut().rust_mut().canvas_proxy = None;
+    view.as_mut().rust_mut().filters.set_proxy(None);
 }
 
 pub(super) fn filter_kind_positional(kind: &QString) -> bool {

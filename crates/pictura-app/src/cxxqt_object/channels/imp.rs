@@ -225,13 +225,16 @@ pub(super) fn channels_new_alpha_with_options(
         Edit::Meta
     });
     if index >= 0 {
-        view.as_mut().rust_mut().active_channel = Some(index as usize);
+        view.as_mut()
+            .rust_mut()
+            .layers
+            .set_channel(Some(index as usize));
     }
     index
 }
 
 pub(super) fn channels_active_index(view: &PictureView) -> i32 {
-    let Some(index) = view.rust().active_channel else {
+    let Some(index) = view.rust().layers.channel() else {
         return -1;
     };
     let valid = view
@@ -266,12 +269,12 @@ pub(super) fn channels_select(mut view: Pin<&mut PictureView>, name: &QString) -
     if view.rust().session.doc.is_none() {
         return false;
     }
-    view.as_mut().rust_mut().active_channel = index;
+    view.as_mut().rust_mut().layers.set_channel(index);
     true
 }
 
 pub(super) fn channels_duplicate_active(mut view: Pin<&mut PictureView>, name: &QString) -> bool {
-    let Some(index) = view.rust().active_channel else {
+    let Some(index) = view.rust().layers.channel() else {
         return false;
     };
     let Some(doc) = view.rust().session.doc.as_ref() else {
@@ -295,13 +298,13 @@ pub(super) fn channels_duplicate_active(mut view: Pin<&mut PictureView>, name: &
             .doc
             .as_ref()
             .map(|doc| doc.channels.len().saturating_sub(1));
-        view.as_mut().rust_mut().active_channel = new_index;
+        view.as_mut().rust_mut().layers.set_channel(new_index);
     }
     changed
 }
 
 pub(super) fn channels_translate_active(mut view: Pin<&mut PictureView>, dx: i32, dy: i32) -> bool {
-    let Some(index) = view.rust().active_channel else {
+    let Some(index) = view.rust().layers.channel() else {
         return false;
     };
     let outcome = view.as_mut().edit("Transform Channel", |rust| {

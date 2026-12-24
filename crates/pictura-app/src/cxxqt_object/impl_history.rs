@@ -97,16 +97,8 @@ impl PictureViewRust {
         let cancelled = self.cancel_active_sessions_report_only();
         let t = Instant::now();
         let restored = self.session.restore(&mut self.layer_target, step, legacy)?;
-        self.jpeg2000_native_current = self
-            .session
-            .history
-            .current_id()
-            .is_some_and(|id| self.jpeg2000_native_history_ids.contains(&id));
-        self.hdr_merged_current = self
-            .session
-            .history
-            .current_id()
-            .is_some_and(|id| self.hdr_merged_history_ids.contains(&id));
+        self.native_pixels
+            .restore(self.session.history.current_id());
         if self.session.recheck_compatibility_on_restore {
             let access = self.session.doc.as_ref().map(|doc| {
                 super::open_jobs::compatibility::native_access(
@@ -190,7 +182,7 @@ impl qobject::PictureView {
         }
         memory_gate::clear();
         self.as_mut().settle_pending_composite();
-        if self.rust().pending_vector_place.is_some() {
+        if self.rust().placement.pending().is_some() {
             self.as_mut().cancel_transform();
         }
         if !self.rust().can_undo() || !self.rust().restore_fits() {
@@ -215,7 +207,7 @@ impl qobject::PictureView {
         }
         memory_gate::clear();
         self.as_mut().settle_pending_composite();
-        if self.rust().pending_vector_place.is_some() {
+        if self.rust().placement.pending().is_some() {
             self.as_mut().cancel_transform();
         }
         if !self.rust().can_redo() || !self.rust().restore_fits() {
@@ -388,11 +380,11 @@ impl qobject::PictureView {
             rust.invalidate_quick_mask();
         }
         rust.set_layer_target(target);
-        rust.mask_edit_target = None;
-        rust.active_path = super::paths::ActivePath::Work;
-        rust.path_on_layer = false;
-        rust.ruler = None;
-        rust.canvas_proxy = None;
+        rust.layers.set_edit_target(None);
+        rust.paths.set_active(super::paths::ActivePath::Work);
+        rust.paths.set_on_layer(false);
+        rust.tools.set_ruler(None);
+        rust.filters.set_proxy(None);
         // A named snapshot's composite is exact (see `named_snapshot`), so the
         // restore presents it instead of compositing the layers again.
         let exact = rust

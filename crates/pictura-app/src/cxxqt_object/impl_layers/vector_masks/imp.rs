@@ -28,7 +28,7 @@ pub(super) fn vector_mask_disabled_path(view: &PictureView, path: &QString) -> b
 pub(super) fn current_path(view: &PictureView) -> Option<Vec<Subpath>> {
     let rust = view.rust();
     let doc = rust.session.doc.as_ref()?;
-    let path = match active_in(doc, rust.active_path) {
+    let path = match active_in(doc, rust.paths.active()) {
         ActivePath::Work => &doc.work_path,
         ActivePath::Saved(i) => &doc.saved_paths[i].path,
         ActivePath::None | ActivePath::VectorMask => return None,

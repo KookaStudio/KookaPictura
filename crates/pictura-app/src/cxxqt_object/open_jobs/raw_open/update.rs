@@ -271,13 +271,14 @@ pub(super) fn update_source(
 
 pub fn raw_source_is_dng(view: &PictureView) -> bool {
     view.rust()
-        .pending_raw
+        .opening
+        .raw()
         .as_ref()
         .is_some_and(|pending| pending.is_dng)
 }
 
 pub fn raw_can_export_settings(view: &PictureView) -> bool {
-    view.rust().pending_raw.as_ref().is_some_and(|pending| {
+    view.rust().opening.raw().as_ref().is_some_and(|pending| {
         let stores = RawStores::for_user(StoreKind::Database, false);
         store::read_database(Path::new(&pending.path), &pending.key, &stores)
             .as_deref()
@@ -301,7 +302,7 @@ pub fn raw_start_settings_update(
         _ => return false,
     };
     let mut rust = view.as_mut().rust_mut();
-    let Some(pending) = rust.pending_raw.as_mut() else {
+    let Some(pending) = rust.opening.raw_mut() else {
         return false;
     };
     if pending.dng_job.is_some() || (!pending.is_dng && action != 1) {

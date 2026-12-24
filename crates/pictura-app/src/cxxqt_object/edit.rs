@@ -273,7 +273,7 @@ impl PictureViewRust {
         }
         self.non_preview_revision = self.non_preview_revision.wrapping_add(1);
         let pending = self.session.pending_previews.any();
-        let force_full = self.has_active_session() || pending || self.mask_solo.is_some();
+        let force_full = self.has_active_session() || pending || self.layers.solo().is_some();
         let edit = match edit {
             // A live gesture or a pending preview leaves the stored composite
             // stale and needs the full rebuild to end it.
@@ -297,8 +297,8 @@ impl PictureViewRust {
             edit,
             Edit::Regions { .. } | Edit::Full | Edit::Structural { .. } | Edit::Record
         ) {
-            self.hdr_merged_current = false;
-            self.jpeg2000_native_current = false;
+            self.native_pixels.set_merged(false);
+            self.native_pixels.set_jpeg2000(false);
         }
         let hint = if pending {
             None
@@ -315,7 +315,7 @@ impl PictureViewRust {
             self.refresh_for(&edit)
         };
         if leave_tiles {
-            self.lazy_move_pending = true;
+            self.movement.set_lazy_pending(true);
         }
         if matches!(edit, Edit::Structural { .. } | Edit::Inserted) {
             self.session.link_sets = link_remap.unwrap_or_default();
@@ -334,14 +334,7 @@ impl PictureViewRust {
                     self.session
                         .capture_move_without_bookkeeping(&target, label, hint.as_deref());
                 }
-                if self.jpeg2000_native_current {
-                    self.jpeg2000_native_history_ids
-                        .extend(self.session.history.current_id());
-                }
-                if self.hdr_merged_current {
-                    self.hdr_merged_history_ids
-                        .extend(self.session.history.current_id());
-                }
+                self.native_pixels.record(self.session.history.current_id());
                 metrics::record_phase("history_capture", t.elapsed());
             }
             metrics::end_edit();
@@ -402,7 +395,7 @@ impl PictureViewRust {
                 // The composite and the pyramid stay valid. A soloed mask's
                 // source is found by path, which the insertion may have
                 // shifted, so only that is re-resolved.
-                if self.mask_solo.is_some() {
+                if self.layers.solo().is_some() {
                     self.rebuild_mask_solo_source();
                     self.frame_revision = self.frame_revision.wrapping_add(1);
                 }
@@ -461,7 +454,7 @@ impl qobject::PictureView {
             return Edit::None;
         }
         self.as_mut().settle_pending_composite();
-        if self.rust().pending_vector_place.is_some() {
+        if self.rust().placement.pending().is_some() {
             self.as_mut().cancel_transform();
         }
         let edit = {
@@ -493,7 +486,7 @@ impl qobject::PictureView {
     ) -> Edit {
         self.as_mut().take_over_lazy_move();
         self.as_mut().settle_pending_composite();
-        if self.rust().pending_vector_place.is_some() {
+        if self.rust().placement.pending().is_some() {
             self.as_mut().cancel_transform();
         }
         let edit = {
@@ -511,7 +504,7 @@ impl qobject::PictureView {
             .as_mut()
             .rust_mut()
             .apply_edit_move(label, edit.clone());
-        if let Some(job) = self.as_mut().rust_mut().pending_move_job.take() {
+        if let Some(job) = self.as_mut().rust_mut().deferred.take_move() {
             self.as_mut().build_move_composite(job);
         }
         self.as_mut().request_lazy_move_tiles();
@@ -545,11 +538,11 @@ impl qobject::PictureView {
             .as_mut()
             .rust_mut()
             .apply_transform(label, edit.clone(), defer);
-        if let Some(job) = self.as_mut().rust_mut().pending_move_job.take() {
+        if let Some(job) = self.as_mut().rust_mut().deferred.take_move() {
             self.as_mut().build_move_composite(job);
         }
         self.as_mut().request_lazy_move_tiles();
-        if self.rust().lazy_move_pending {
+        if self.rust().movement.lazy_pending() {
             let presented = self.rust().presented_rect;
             let rects = match &edit {
                 Edit::Regions { rects, .. } => rects.clone(),
@@ -562,7 +555,7 @@ impl qobject::PictureView {
             // preview until the commit reports; once the stale tiles show the
             // result, that preview only hides it.
             if self.as_mut().rust_mut().paint_reduced_stand_in(&rects) {
-                self.as_mut().rust_mut().lazy_move_pending = false;
+                self.as_mut().rust_mut().movement.set_lazy_pending(false);
             }
         }
         let outcome = presentation.declaration.clone().unwrap_or(edit);
@@ -575,7 +568,7 @@ impl qobject::PictureView {
     /// just released, exposing tiles that are still stale. The new commit's
     /// own request covers every stale presented tile.
     fn take_over_lazy_move(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().lazy_move_pending = false;
+        self.as_mut().rust_mut().movement.set_lazy_pending(false);
     }
 
     /// Present a live edit without capturing history and return its outcome.

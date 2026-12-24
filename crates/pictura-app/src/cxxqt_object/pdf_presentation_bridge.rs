@@ -77,7 +77,7 @@ pub(super) fn pdf_presentation_start(
         path.to_string(),
         sources,
         protected,
-        context.rust().color_policy,
+        context.rust().colors.color_policy(),
         presentation,
     );
     Box::new(PdfPresentationBridge {

@@ -380,20 +380,9 @@ impl qobject::PictureView {
             return false;
         };
         let mut rust = self.as_mut().rust_mut();
-        rust.move_base = Some(base);
-        rust.move_base_origin = None;
-        rust.move_view = None;
-        rust.move_view_pixels = Default::default();
-        rust.move_layer = Some(layer);
-        rust.move_x = 0;
-        rust.move_y = 0;
-        rust.move_layer_offset = (0, 0);
-        rust.move_opacity = opacity;
-        rust.move_prepared_revision = rust.session.content_revision;
-        // The empty sentinel keeps the whole-layer cache from reusing this base.
-        rust.move_prepared_layer = String::new();
-        rust.move_prepared_union = None;
-        rust.move_preview_cache_hit = false;
+        let revision = rust.session.content_revision;
+        rust.movement
+            .preview_duplicate(base, layer, opacity, revision);
         true
     }
 
@@ -991,49 +980,12 @@ impl qobject::PictureView {
 
     /// How many times the committed outline has been traced, for the cache test.
     pub fn selection_contour_compute_count(&self) -> u64 {
-        self.rust().selection_contour_computes.get()
+        self.rust().selection_cache.contour_computes()
     }
 
     /// How many times the selection bounds have been scanned, for the cache test.
     pub fn selection_bounds_compute_count(&self) -> u64 {
-        self.rust().selection_bounds_computes.get()
-    }
-}
-
-impl super::state::PictureViewRust {
-    /// The encoded committed outline, cached by the selection revision.
-    /// View-only: never recorded or saved.
-    pub(super) fn selection_contour_extents(&self) -> Vec<i32> {
-        let Some(sel) = self.session.selection.as_ref() else {
-            self.selection_contour_cache.borrow_mut().take();
-            return Vec::new();
-        };
-        let revision = self.session.selection_revision;
-        {
-            let cache = self.selection_contour_cache.borrow();
-            if let Some((cached, extents)) = cache.as_ref() {
-                if *cached == revision {
-                    return extents.clone();
-                }
-            }
-        }
-        // The bounds hold every covered pixel, so the outline lies inside them.
-        let loops = self
-            .selection_mask_bounds()
-            .map(|bounds| pictura_select::contour_within(sel, 128, bounds))
-            .unwrap_or_default();
-        let mut out = Vec::new();
-        for poly in &loops {
-            out.push(poly.len() as i32);
-            for p in poly {
-                out.push(p[0]);
-                out.push(p[1]);
-            }
-        }
-        self.selection_contour_computes
-            .set(self.selection_contour_computes.get() + 1);
-        *self.selection_contour_cache.borrow_mut() = Some((revision, out.clone()));
-        out
+        self.rust().selection_cache.bounds_computes()
     }
 }
 

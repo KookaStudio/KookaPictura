@@ -11,6 +11,44 @@ use pictura_core::PsdRect;
 use super::document_session::SelectionMoveState;
 use super::state::PictureViewRust;
 
+impl super::state::PictureViewRust {
+    /// The encoded committed outline, cached by the selection revision.
+    /// View-only: never recorded or saved.
+    pub(super) fn selection_contour_extents(&self) -> Vec<i32> {
+        let Some(sel) = self.session.selection.as_ref() else {
+            self.selection_cache.contour_cache.borrow_mut().take();
+            return Vec::new();
+        };
+        let revision = self.session.selection_revision;
+        {
+            let cache = self.selection_cache.contour_cache.borrow();
+            if let Some((cached, extents)) = cache.as_ref() {
+                if *cached == revision {
+                    return extents.clone();
+                }
+            }
+        }
+        // The bounds hold every covered pixel, so the outline lies inside them.
+        let loops = self
+            .selection_mask_bounds()
+            .map(|bounds| pictura_select::contour_within(sel, 128, bounds))
+            .unwrap_or_default();
+        let mut out = Vec::new();
+        for poly in &loops {
+            out.push(poly.len() as i32);
+            for p in poly {
+                out.push(p[0]);
+                out.push(p[1]);
+            }
+        }
+        self.selection_cache
+            .contour_computes
+            .set(self.selection_cache.contour_computes.get() + 1);
+        *self.selection_cache.contour_cache.borrow_mut() = Some((revision, out.clone()));
+        out
+    }
+}
+
 impl PictureViewRust {
     /// Capture the current selection as the drag origin. False without one.
     pub(super) fn begin_selection_move(&mut self) -> bool {
@@ -93,15 +131,16 @@ impl PictureViewRust {
     pub(super) fn selection_mask_bounds(&self) -> Option<PsdRect> {
         let sel = self.session.selection.as_ref()?;
         let key = (sel.data.ident(), sel.width);
-        if let Some((cached, bounds)) = self.selection_bounds_cache.get() {
+        if let Some((cached, bounds)) = self.selection_cache.bounds_cache.get() {
             if cached == key {
                 return bounds;
             }
         }
         let bounds = sel.bounds();
-        self.selection_bounds_computes
-            .set(self.selection_bounds_computes.get() + 1);
-        self.selection_bounds_cache.set(Some((key, bounds)));
+        self.selection_cache
+            .bounds_computes
+            .set(self.selection_cache.bounds_computes.get() + 1);
+        self.selection_cache.bounds_cache.set(Some((key, bounds)));
         bounds
     }
 
@@ -109,7 +148,8 @@ impl PictureViewRust {
     /// them, so [`Self::selection_mask_bounds`] need not scan the mask.
     pub(super) fn seed_selection_mask_bounds(&self, bounds: Option<PsdRect>) {
         if let Some(sel) = self.session.selection.as_ref() {
-            self.selection_bounds_cache
+            self.selection_cache
+                .bounds_cache
                 .set(Some(((sel.data.ident(), sel.width), bounds)));
         }
     }
@@ -120,7 +160,7 @@ impl PictureViewRust {
             return 0;
         };
         let key = sel.data.ident();
-        if let Some((cached, count)) = self.selection_count_cache.get() {
+        if let Some((cached, count)) = self.selection_cache.count_cache.get() {
             if cached == key {
                 return count;
             }
@@ -151,7 +191,7 @@ impl PictureViewRust {
             });
             count
         }) as i32;
-        self.selection_count_cache.set(Some((key, count)));
+        self.selection_cache.count_cache.set(Some((key, count)));
         count
     }
 
@@ -173,6 +213,47 @@ impl PictureViewRust {
         sel.data
             .sample(y as usize * sel.width as usize + x as usize)
             .unwrap_or(0)
+    }
+}
+
+use super::state::MaskKey;
+use std::cell::{Cell, RefCell};
+
+#[derive(Default)]
+pub(super) struct SelectionState {
+    /// The encoded committed selection outline and the selection revision it
+    /// was built for. `None` until the outline is first requested.
+    contour_cache: RefCell<Option<(u64, Vec<i32>)>>,
+    /// How many times the committed outline has been traced, for the cache test.
+    contour_computes: Cell<u64>,
+    /// The selection mask's own bounds by [`MaskKey`]: every write to the mask
+    /// drops its ident.
+    bounds_cache: Cell<Option<(MaskKey, Option<PsdRect>)>>,
+    /// How many times the bounds were scanned, for the cache test.
+    bounds_computes: Cell<u64>,
+    /// The selected-pixel count, keyed by the mask's `Plane::ident`.
+    count_cache: Cell<Option<(u64, i32)>>,
+}
+
+impl SelectionState {
+    pub(super) fn reset_for_document(&mut self) {
+        self.count_cache.set(None);
+        self.bounds_cache.set(None);
+        self.contour_cache.get_mut().take();
+    }
+    pub(super) fn bounds_computes(&self) -> u64 {
+        self.bounds_computes.get()
+    }
+    pub(super) fn contour_computes(&self) -> u64 {
+        self.contour_computes.get()
+    }
+    #[cfg(test)]
+    pub(super) fn has_count(&self) -> bool {
+        self.count_cache.get().is_some()
+    }
+    #[cfg(test)]
+    pub(super) fn has_contour(&self) -> bool {
+        self.contour_cache.borrow().is_some()
     }
 }
 
@@ -329,7 +410,7 @@ mod tests {
             assert_eq!(rust.selection_bounds(), Some(first));
             assert_eq!(rust.selection_pixel_count(), 64);
         }
-        assert_eq!(rust.selection_bounds_computes.get(), 1, "read once");
+        assert_eq!(rust.selection_cache.bounds_computes.get(), 1, "read once");
 
         rust.session
             .set_selection(Some(rect_selection(32, 32, 1, 2, 5, 9)));
@@ -341,7 +422,7 @@ mod tests {
         };
         assert_eq!(rust.selection_bounds(), Some(replaced));
         assert_eq!(rust.selection_pixel_count(), 28);
-        assert_eq!(rust.selection_bounds_computes.get(), 2);
+        assert_eq!(rust.selection_cache.bounds_computes.get(), 2);
 
         let written = rust.session.selection.as_mut().expect("selection");
         written.data.write_rect_from(0..1, 0..1, 32, &[255]);
@@ -356,7 +437,7 @@ mod tests {
             "an in-place write rescans"
         );
         assert_eq!(rust.selection_pixel_count(), 29);
-        assert_eq!(rust.selection_bounds_computes.get(), 3);
+        assert_eq!(rust.selection_cache.bounds_computes.get(), 3);
 
         assert!(rust.begin_selection_move());
         assert!(rust.preview_selection_move(3, 2));
@@ -370,7 +451,7 @@ mod tests {
             }),
             "the preview offsets the cached bounds"
         );
-        assert_eq!(rust.selection_bounds_computes.get(), 3);
+        assert_eq!(rust.selection_cache.bounds_computes.get(), 3);
         assert!(rust.cancel_selection_move());
 
         rust.session.set_selection(None);

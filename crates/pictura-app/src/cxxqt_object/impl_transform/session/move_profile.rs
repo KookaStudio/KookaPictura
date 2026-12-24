@@ -248,7 +248,7 @@ fn move_gesture_profile() {
     println!("commit deferred: {}", view.move_composite_pending());
     drop(applied);
 
-    if let Some(job) = view.pending_move_job.take() {
+    if let Some(job) = view.deferred.take_move() {
         let t = Instant::now();
         let regions = composite_regions(&job.doc, &job.rects, job.gpu_compute);
         ms("worker composite", t);

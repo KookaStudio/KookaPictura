@@ -32,8 +32,9 @@ pub(in crate::cxxqt_object) fn update_layer_selection(
     }
     let rust = &mut *view.as_mut().rust_mut();
     if changes_anchor {
-        rust.active_path = crate::cxxqt_object::paths::ActivePath::None;
-        rust.layer_path_editing = None;
+        rust.paths
+            .set_active(crate::cxxqt_object::paths::ActivePath::None);
+        rust.paths.set_editing(None);
     }
     rust.set_layer_target(target.clone());
     rust.session.history.set_current_target(&target);
@@ -141,12 +142,13 @@ pub(super) fn expansion_set(mut view: Pin<&mut PictureView>, paths: &QStringList
         .filter(|path| seen.insert(path.clone()))
         .collect();
     let rust = &mut *view.as_mut().rust_mut();
-    rust.expanded_groups = paths;
+    rust.layers.set_expanded(paths);
 }
 
 pub(super) fn expansion_paths(view: &PictureView) -> QStringList {
     view.rust()
-        .expanded_groups
+        .layers
+        .expanded()
         .iter()
         .map(|path| QString::from(path.as_str()))
         .collect()

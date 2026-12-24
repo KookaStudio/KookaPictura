@@ -161,11 +161,11 @@ pub fn set_color_settings(
 }
 
 pub fn cmyk_policy(view: &PictureView) -> i32 {
-    view.rust().cmyk_policy.to_code()
+    view.rust().colors.cmyk_policy().to_code()
 }
 
 pub fn render_intent(view: &PictureView) -> i32 {
-    match view.rust().conversion_options.intent {
+    match view.rust().colors.conversion_options().intent {
         Intent::Perceptual => 0,
         Intent::Saturation => 2,
         Intent::AbsoluteColorimetric => 3,
@@ -174,27 +174,33 @@ pub fn render_intent(view: &PictureView) -> i32 {
 }
 
 pub fn black_point_compensation(view: &PictureView) -> bool {
-    view.rust().conversion_options.black_point_compensation
+    view.rust()
+        .colors
+        .conversion_options()
+        .black_point_compensation
 }
 
 pub fn use_dither(view: &PictureView) -> bool {
-    view.rust().conversion_options.dither
+    view.rust().colors.conversion_options().dither
 }
 
 pub fn ask_mismatch_open(view: &PictureView) -> bool {
-    view.rust().ask_mismatch_open
+    view.rust().colors.ask_mismatch_open()
 }
 
 pub fn ask_missing_open(view: &PictureView) -> bool {
-    view.rust().ask_missing_open
+    view.rust().colors.ask_missing_open()
 }
 
 pub fn set_picker_choice(mut view: Pin<&mut PictureView>, choice: i32) {
-    view.as_mut().rust_mut().picker_choice = if choice == 1 { 1 } else { 0 };
+    view.as_mut()
+        .rust_mut()
+        .colors
+        .set_picker_choice(if choice == 1 { 1 } else { 0 });
 }
 
 pub fn picker_choice(view: &PictureView) -> i32 {
-    view.rust().picker_choice
+    view.rust().colors.picker_choice()
 }
 
 pub(super) fn convert_preview(
@@ -399,7 +405,7 @@ pub fn document_profile_name(view: &PictureView) -> QString {
     };
     // An untagged Grayscale document is shown in the working Gray.
     let untagged = if doc.mode == ColorMode::Grayscale {
-        pictura_codec::profile_description(&view.rust().working_gray)
+        pictura_codec::profile_description(view.rust().colors.working_gray())
     } else {
         None
     };
@@ -419,14 +425,14 @@ pub fn builtin_profile_icc(index: i32) -> Vec<u8> {
 }
 
 pub fn save_embed_profile(view: &PictureView) -> i32 {
-    match view.rust().save_embed_profile {
+    match view.rust().save.embed_profile() {
         Some(on) => i32::from(on),
         None => -1,
     }
 }
 
 pub fn set_save_embed_profile(mut view: Pin<&mut PictureView>, on: bool) {
-    view.as_mut().rust_mut().save_embed_profile = Some(on);
+    view.as_mut().rust_mut().save.set_embed_profile(on);
 }
 
 pub fn default_save_embed_profile(view: &PictureView, native: bool) -> bool {
@@ -466,7 +472,10 @@ pub(in crate::cxxqt_object) fn save_embed_default(rust: &PictureViewRust, native
 }
 
 pub fn set_open_policy_override(mut view: Pin<&mut PictureView>, code: i32) {
-    view.as_mut().rust_mut().open_policy_override = Policy::from_code(code);
+    view.as_mut()
+        .rust_mut()
+        .colors
+        .set_open_policy_override(Policy::from_code(code));
 }
 
 pub fn picker_closest_rgb(r: i32, g: i32, b: i32) -> u32 {

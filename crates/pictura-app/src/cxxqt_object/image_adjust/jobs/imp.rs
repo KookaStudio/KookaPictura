@@ -200,12 +200,13 @@ pub(in crate::cxxqt_object) fn preview_start(
     rust: &mut PictureViewRust,
     adjustment: Adjustment,
 ) -> bool {
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if crate::cxxqt_object::helpers::mask_editing(rust) {
         return false;
     }
     if !rust.slot_allows(SessionKind::FilterPreview) {
-        rust.filter_error = Some("another session is live".to_string());
+        rust.filters
+            .set_error(Some("another session is live".to_string()));
         return false;
     }
     let Some(path) = pixel_filter_target(rust) else {
@@ -407,12 +408,13 @@ pub(super) fn image_adjust_apply_start(
 ) -> bool {
     {
         let mut rust = view.as_mut().rust_mut();
-        rust.filter_error = None;
+        rust.filters.set_error(None);
         rust.filter_jobs.commit_status = pictura_error::ErrorCode::Ok.status();
     }
     let Some(adjustment) = decode(block) else {
         let mut rust = view.as_mut().rust_mut();
-        rust.filter_error = Some("invalid adjustment settings".to_owned());
+        rust.filters
+            .set_error(Some("invalid adjustment settings".to_owned()));
         rust.filter_jobs.commit_status = pictura_error::ErrorCode::InvalidArg.status();
         return false;
     };

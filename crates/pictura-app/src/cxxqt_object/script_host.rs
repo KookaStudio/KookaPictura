@@ -38,11 +38,11 @@ fn busy(rust: &PictureViewRust) -> bool {
         || rust.has_active_session()
         || rust.session.pending_previews.any()
         || rust.display_preview.is_some()
-        || rust.pending_vector_place.is_some()
+        || rust.placement.pending().is_some()
         || rust.document_job_pending()
         || rust.transform_pending()
         || rust.move_composite_pending()
-        || rust.lazy_move_pending
+        || rust.movement.lazy_pending()
 }
 
 pub(crate) fn script_publish(

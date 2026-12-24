@@ -10,12 +10,12 @@ pub(in crate::cxxqt_object) fn view_open_options(
 ) -> pictura_codec::OpenOptions {
     let policy = |stored: Policy| answer.unwrap_or(stored);
     pictura_codec::OpenOptions {
-        policy: policy(rust.color_policy),
-        cmyk_policy: Some(policy(rust.cmyk_policy)),
-        gray_policy: Some(policy(rust.gray_policy)),
-        working_cmyk: Some(rust.working_cmyk.clone()),
-        working_gray: Some(rust.working_gray.clone()),
-        conversion: rust.conversion_options,
+        policy: policy(rust.colors.color_policy()),
+        cmyk_policy: Some(policy(rust.colors.cmyk_policy())),
+        gray_policy: Some(policy(rust.colors.gray_policy())),
+        working_cmyk: Some(rust.colors.working_cmyk().clone()),
+        working_gray: Some(rust.colors.working_gray().clone()),
+        conversion: rust.colors.conversion_options(),
         skip_layered_merged: true,
         source: None,
     }

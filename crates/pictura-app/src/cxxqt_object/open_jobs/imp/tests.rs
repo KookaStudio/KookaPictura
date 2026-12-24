@@ -247,13 +247,13 @@ fn cancelled_open_result_is_dropped() {
         decode_psd(path.to_str().unwrap(), Policy::Preserve, false, &|_, _| {}).expect("decode");
     let mut rust = PictureViewRust::default();
     let request = rust.begin_open_request();
-    rust.open_cancelled = true;
+    rust.opening.set_cancelled(true);
     assert!(!apply_if_current(&mut rust, request, Some(opened)));
     assert!(rust.session.doc.is_none());
 
     let opened =
         decode_psd(path.to_str().unwrap(), Policy::Preserve, false, &|_, _| {}).expect("decode");
-    rust.open_cancelled = false;
+    rust.opening.set_cancelled(false);
     assert!(apply_if_current(&mut rust, request, Some(opened)));
     assert!(rust.session.doc.is_some());
     std::fs::remove_file(path).ok();

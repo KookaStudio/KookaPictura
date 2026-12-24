@@ -44,9 +44,7 @@ pub(super) fn reset_refresh_calls() {
     REFRESH_CALLS.with(|calls| calls.set(0));
 }
 
-pub(super) use deferred_composite::{
-    CompositeJob, DeferredComposite, DeferredTransform, TransformSpec,
-};
+pub(super) use deferred_composite::{DeferredJobs, TransformSpec};
 
 mod deferred_composite;
 mod display;
@@ -758,11 +756,12 @@ impl qobject::PictureView {
         }
         let anchor = rust.layer_target.anchor().map(str::to_string);
         let target_base = rust
-            .mask_edit_target
+            .layers
+            .edit_target()
             .as_deref()
             .map(super::helpers::mask_target_base);
         if target_base != anchor.as_deref() {
-            rust.mask_edit_target = None;
+            rust.layers.set_edit_target(None);
         }
         let target = rust.layer_target.clone();
         rust.session.history.set_current_target(&target);
@@ -792,12 +791,15 @@ impl qobject::PictureView {
     /// clears the scope so Auto-Select is unscoped.
     pub fn isolation_set(mut self: Pin<&mut Self>, paths: &QStringList, active: bool) {
         let set = paths.iter().map(|path| path.to_string()).collect();
-        self.as_mut().rust_mut().isolation = active.then_some(set);
+        self.as_mut()
+            .rust_mut()
+            .layers
+            .set_isolation(active.then_some(set));
     }
 
     /// Whether the Layers panel's Selected filter is isolating a set.
     pub fn isolation_active(&self) -> bool {
-        self.rust().isolation.is_some()
+        self.rust().layers.isolation().is_some()
     }
 
     pub fn set_gpu_compute(mut self: Pin<&mut Self>, enabled: bool) {
@@ -811,12 +813,12 @@ impl qobject::PictureView {
 
     pub fn set_color_policy(mut self: Pin<&mut Self>, code: i32) {
         if let Some(policy) = pictura_codec::Policy::from_code(code) {
-            self.as_mut().rust_mut().color_policy = policy;
+            self.as_mut().rust_mut().colors.set_color_policy(policy);
         }
     }
 
     pub fn color_policy(&self) -> i32 {
-        self.rust().color_policy.to_code()
+        self.rust().colors.color_policy().to_code()
     }
 
     pub fn gpu_available(&self) -> bool {

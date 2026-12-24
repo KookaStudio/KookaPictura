@@ -80,7 +80,7 @@ pub(super) fn content_aware_active(view: &PictureView) -> bool {
 pub(super) fn content_aware_can_begin(view: &PictureView, path: &QString) -> bool {
     let rust = view.rust();
     if rust.session.live.transform().is_some()
-        || rust.mask_edit_target.is_some()
+        || rust.layers.edit_target().is_some()
         || !rust.slot_allows(super::super::document_session::SessionKind::Transform)
         || rust.layer_target.single().is_none()
     {
@@ -345,10 +345,10 @@ pub(super) fn content_aware_poll(mut view: Pin<&mut PictureView>) -> bool {
     if let Some((doc, rgba, rect)) = result {
         let image = super::super::helpers_composite::rgba_image(rgba, rect.width(), rect.height());
         let mut rust = view.as_mut().rust_mut();
-        rust.move_layer = Some(image);
-        rust.move_x = rect.left;
-        rust.move_y = rect.top;
-        rust.transform_preview_level = 0;
+        rust.movement.layer = Some(image);
+        rust.movement.x = rect.left;
+        rust.movement.y = rect.top;
+        rust.movement.level = 0;
         if let Some(state) = rust
             .session
             .live

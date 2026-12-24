@@ -211,8 +211,10 @@ pub(super) fn image_match_color_preview(
     let target_v: Vec<f64> = target.into_iter().copied().collect();
     let source_v: Vec<f64> = source.into_iter().copied().collect();
     let (Some(target), Some(source)) = (parse_stats(&target_v), parse_stats(&source_v)) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Match Color statistics are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Match Color statistics are malformed".to_string()));
         return false;
     };
     // The transfer is pointwise and the statistics cover the whole layer, so
@@ -246,8 +248,10 @@ pub(super) fn image_match_color_apply(
     let target_v: Vec<f64> = target.into_iter().copied().collect();
     let source_v: Vec<f64> = source.into_iter().copied().collect();
     let (Some(target), Some(source)) = (parse_stats(&target_v), parse_stats(&source_v)) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Match Color statistics are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Match Color statistics are malformed".to_string()));
         return false;
     };
     run(

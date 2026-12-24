@@ -336,7 +336,7 @@ pub(super) fn move_layer(view: &mut PictureViewRust, side: u32) {
 }
 
 fn settle_move(view: &mut PictureViewRust) {
-    if let Some(job) = view.pending_move_job.take() {
+    if let Some(job) = view.deferred.take_move() {
         let regions = composite_regions(&job.doc, &job.rects, false);
         assert!(view.land_move_composite(job.generation, regions).is_some());
     } else {

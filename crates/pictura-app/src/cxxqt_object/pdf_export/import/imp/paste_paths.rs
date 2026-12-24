@@ -82,9 +82,9 @@ pub fn paste_pdf_work_path(mut view: Pin<&mut PictureView>, bytes: &[u8]) -> boo
         }
         work.finish_editing();
         doc.work_path = work;
-        rust.active_path = ActivePath::Work;
-        rust.path_on_layer = false;
-        rust.layer_path_editing = None;
+        rust.paths.set_active(ActivePath::Work);
+        rust.paths.set_on_layer(false);
+        rust.paths.set_editing(None);
         pasted = true;
         Edit::Meta
     });

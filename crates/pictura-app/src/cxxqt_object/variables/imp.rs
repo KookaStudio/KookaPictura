@@ -200,7 +200,7 @@ fn blocked(rust: &PictureViewRust) -> bool {
     rust.has_active_session()
         || rust.session.pending_previews.any()
         || rust.display_preview_active()
-        || rust.mask_solo.is_some()
+        || rust.layers.solo().is_some()
 }
 
 pub(in crate::cxxqt_object) fn variables_available(view: &PictureView, group: &QString) -> bool {
@@ -228,7 +228,8 @@ fn stamp(rust: &PictureViewRust) -> (u64, u64, Option<u64>) {
 
 fn draft(rust: &PictureViewRust, use_draft: bool) -> Option<&Document> {
     if use_draft {
-        rust.variables_dialog
+        rust.variables
+            .dialog
             .as_ref()
             .filter(|edit| edit.stamp == stamp(rust))
             .map(|edit| &edit.draft)
@@ -433,11 +434,11 @@ fn source_dir(rust: &PictureViewRust) -> Option<&Path> {
 
 fn execute(mut view: Pin<&mut PictureView>, action: &str, input: &Json) -> Result<String, String> {
     if action == "cancel" {
-        view.as_mut().rust_mut().variables_dialog = None;
+        view.as_mut().rust_mut().variables.dialog = None;
         return Ok(String::new());
     }
     if action == "exportEnd" {
-        view.as_mut().rust_mut().variable_export = None;
+        view.as_mut().rust_mut().variables.export = None;
         return Ok(String::new());
     }
     if view.rust().session.read_only() {
@@ -454,13 +455,14 @@ fn execute(mut view: Pin<&mut PictureView>, action: &str, input: &Json) -> Resul
                 draft,
                 stamp: stamp(rust),
             };
-            view.as_mut().rust_mut().variables_dialog = Some(Box::new(session));
+            view.as_mut().rust_mut().variables.dialog = Some(Box::new(session));
         }
         "commit" => {
             let session = view
                 .as_mut()
                 .rust_mut()
-                .variables_dialog
+                .variables
+                .dialog
                 .take()
                 .ok_or("No open Variables dialog")?;
             if session.stamp != stamp(view.rust()) {
@@ -524,11 +526,11 @@ fn execute(mut view: Pin<&mut PictureView>, action: &str, input: &Json) -> Resul
                 batch,
                 source_dir: source_dir(rust).map(Path::to_owned),
             };
-            view.as_mut().rust_mut().variable_export = Some(Box::new(session));
+            view.as_mut().rust_mut().variables.export = Some(Box::new(session));
         }
         "exportStep" => {
             let mut rust = view.as_mut().rust_mut();
-            let session = rust.variable_export.as_mut().ok_or("No active export")?;
+            let session = rust.variables.export.as_mut().ok_or("No active export")?;
             let folder = session.source_dir.as_deref();
             session.batch.step(|file| load_replacement(file, folder));
             let batch = &session.batch;
@@ -539,7 +541,8 @@ fn execute(mut view: Pin<&mut PictureView>, action: &str, input: &Json) -> Resul
             let actual = stamp(view.rust());
             let mut rust = view.as_mut().rust_mut();
             let session = rust
-                .variables_dialog
+                .variables
+                .dialog
                 .as_mut()
                 .filter(|edit| edit.stamp == actual)
                 .ok_or("No current Variables dialog")?;
@@ -600,4 +603,10 @@ pub(in crate::cxxqt_object) fn variables_preview(view: &PictureView, payload: &Q
         result.extend_from_slice(error.as_bytes());
         result
     })
+}
+
+#[derive(Default)]
+pub(in crate::cxxqt_object) struct VariableJobs {
+    dialog: Option<Box<VariableSession>>,
+    export: Option<Box<ExportSession>>,
 }

@@ -432,17 +432,17 @@ pub fn open_raw_start(
 ) {
     let path = path.to_string();
     let stores = RawStores::for_user(StoreKind::from_index(store), ignore_dng_sidecar);
-    view.as_mut().rust_mut().pending_raw = None;
+    view.as_mut().rust_mut().opening.set_raw(None);
     let (budget, _) = open_budget();
     let request = view.as_mut().rust_mut().begin_open_request();
-    let delay_ms = view.rust().open_delay_for_test;
+    let delay_ms = view.rust().injection.open_delay();
     let qt_thread = view.as_ref().get_ref().qt_thread();
     let progress_thread = qt_thread.clone();
     let progress = move |percent: u8, phase: &str| {
         let phase = phase.to_string();
         progress_thread
             .queue(move |view| {
-                if !view.rust().open_cancelled {
+                if !view.rust().opening.cancelled() {
                     view.open_progress(i32::from(percent), QString::from(phase.as_str()));
                 }
             })
@@ -456,12 +456,12 @@ pub fn open_raw_start(
             .queue(move |mut view| {
                 let status = {
                     let mut rust = view.as_mut().rust_mut();
-                    if rust.open_cancelled || request != rust.open_request {
+                    if rust.opening.cancelled() || request != rust.opening.request() {
                         return;
                     }
                     match decoded {
                         Ok(pending) => {
-                            rust.pending_raw = Some(Box::new(pending));
+                            rust.opening.set_raw(Some(Box::new(pending)));
                             "raw".to_string()
                         }
                         Err(reason) => format!("error:{reason}"),
@@ -480,7 +480,7 @@ pub fn open_raw_start(
 
 pub fn open_raw_develop_start(mut view: Pin<&mut PictureView>, settings: &QString) {
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());
-    let pending = view.as_mut().rust_mut().pending_raw.take();
+    let pending = view.as_mut().rust_mut().opening.take_raw();
     let gpu = view.rust().gpu_compute;
     start(&mut view, move |progress| {
         let Some(pending) = pending else {
@@ -499,7 +499,7 @@ pub fn open_raw_develop_start(mut view: Pin<&mut PictureView>, settings: &QStrin
 
 pub fn raw_save_settings(view: &PictureView, settings: &QString, store: i32) -> QString {
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());
-    let Some(pending) = view.rust().pending_raw.as_ref() else {
+    let Some(pending) = view.rust().opening.raw().as_ref() else {
         return QString::from("error:the raw file is no longer loaded");
     };
     if pending.is_dng {
@@ -516,21 +516,22 @@ pub fn raw_save_settings(view: &PictureView, settings: &QString, store: i32) -> 
 }
 
 pub fn raw_seed_settings(view: &PictureView) -> QString {
-    match view.rust().pending_raw.as_ref() {
+    match view.rust().opening.raw().as_ref() {
         Some(pending) => QString::from(pictura_codec::pictura_raw_to_text(&pending.seed)),
         None => QString::default(),
     }
 }
 
 pub fn raw_as_shot_temperature(view: &PictureView) -> i32 {
-    view.rust().pending_raw.as_ref().map_or(0, |pending| {
+    view.rust().opening.raw().as_ref().map_or(0, |pending| {
         pending.source.as_shot.temperature.round() as i32
     })
 }
 
 pub fn raw_as_shot_tint(view: &PictureView) -> i32 {
     view.rust()
-        .pending_raw
+        .opening
+        .raw()
         .as_ref()
         .map_or(0, |pending| pending.source.as_shot.tint.round() as i32)
 }
@@ -538,7 +539,7 @@ pub fn raw_as_shot_tint(view: &PictureView) -> i32 {
 pub fn raw_preview(view: &PictureView, settings: &QString, max_dim: i32) -> QImage {
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());
     let rust = view.rust();
-    let Some(pending) = rust.pending_raw.as_ref() else {
+    let Some(pending) = rust.opening.raw().as_ref() else {
         return QImage::default();
     };
     match preview_rgba(pending, &settings, max_dim.max(1) as usize) {

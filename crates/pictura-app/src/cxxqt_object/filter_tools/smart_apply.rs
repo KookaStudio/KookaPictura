@@ -127,13 +127,14 @@ pub(in crate::cxxqt_object) fn stack_steps(
 /// The record for `steps`, or `None` with `filter_error` set.
 fn record(rust: &mut PictureViewRust, steps: &[FilterStep], gallery: bool) -> Option<SmartFilter> {
     if let Some(reason) = steps.iter().find_map(|s| smart_refusal(&s.kind, rust)) {
-        rust.filter_error = Some(reason);
+        rust.filters.set_error(Some(reason));
         return None;
     }
     let record = pictura_render::smart_filter_record(steps, gallery);
     if record.is_none() {
-        rust.filter_error =
-            Some("the filter is not recognised or its parameters are wrong".to_string());
+        rust.filters.set_error(Some(
+            "the filter is not recognised or its parameters are wrong".to_string(),
+        ));
     }
     record
 }
@@ -162,13 +163,16 @@ pub(in crate::cxxqt_object) fn clear_selection_after_smart_filter(rust: &mut Pic
 /// The target path, or `None` with `filter_error` set: a linked or legacy
 /// object, a pending transform, or a preview open elsewhere.
 fn target(rust: &mut PictureViewRust) -> Option<String> {
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if rust.modal_transform_blocks_edit() {
-        rust.filter_error = Some("a transform is pending".to_string());
+        rust.filters
+            .set_error(Some("a transform is pending".to_string()));
         return None;
     }
     let Some(path) = smart_filter_target(rust) else {
-        rust.filter_error = Some("the smart object is not directly editable".to_string());
+        rust.filters.set_error(Some(
+            "the smart object is not directly editable".to_string(),
+        ));
         return None;
     };
     if rust
@@ -178,7 +182,9 @@ fn target(rust: &mut PictureViewRust) -> Option<String> {
         .is_some_and(|p| p.layer_path != path)
         || rust.session.live.mask_filter_preview().is_some()
     {
-        rust.filter_error = Some("another layer has an open preview; cancel it first".to_string());
+        rust.filters.set_error(Some(
+            "another layer has an open preview; cancel it first".to_string(),
+        ));
         return None;
     }
     Some(path)
@@ -199,7 +205,8 @@ fn restore_preview(rust: &mut PictureViewRust, path: &str) -> Option<PsdRect> {
 
 /// The index of the Smart Filter being re-edited on `path`, if any.
 fn edit_index(rust: &PictureViewRust, path: &str) -> Option<usize> {
-    rust.smart_filter_edit
+    rust.filters
+        .editing()
         .as_ref()
         .filter(|(p, _)| p == path)
         .map(|(_, i)| *i)
@@ -262,14 +269,14 @@ pub(in crate::cxxqt_object) fn edit_begin(
             .and_then(|so| so.smart_filters.get(index))
             .is_some_and(|filter| matches!(edit_kind(filter), 3..=5));
     if editable {
-        rust.smart_filter_edit = Some((path.to_string(), index));
+        rust.filters.set_editing(Some((path.to_string(), index)));
     }
     editable
 }
 
 /// End a re-edit started by [`edit_begin`].
 pub(in crate::cxxqt_object) fn edit_end(rust: &mut PictureViewRust) {
-    rust.smart_filter_edit = None;
+    rust.filters.set_editing(None);
 }
 
 /// Preview `steps` as a Smart Filter on top of the active Smart Object's
@@ -292,7 +299,8 @@ pub(in crate::cxxqt_object) fn prepare_preview(
     gallery: bool,
 ) -> Option<SmartPreviewPlan> {
     if !rust.slot_allows(super::super::document_session::SessionKind::FilterPreview) {
-        rust.filter_error = Some("another session is live".to_string());
+        rust.filters
+            .set_error(Some("another session is live".to_string()));
         return None;
     }
     let path = target(rust)?;
@@ -483,7 +491,8 @@ pub(in crate::cxxqt_object) fn smart_commit(
     if applied {
         clear_selection_after_smart_filter(rust);
     } else {
-        rust.filter_error = Some("the smart filter could not be applied".to_string());
+        rust.filters
+            .set_error(Some("the smart filter could not be applied".to_string()));
     }
     applied
 }
@@ -499,12 +508,13 @@ pub(in crate::cxxqt_object) fn commit_kind(
         return None;
     }
     let Some(step) = single_step(kind, params) else {
-        rust.filter_error = Some(UNKEPT.to_string());
+        rust.filters.set_error(Some(UNKEPT.to_string()));
         return Some(false);
     };
     let applied = smart_commit(rust, &[step], false);
     if applied {
-        rust.last_filter = Some((kind.to_string(), params.to_vec()));
+        rust.filters
+            .set_last(Some((kind.to_string(), params.to_vec())));
     }
     Some(applied)
 }
@@ -596,7 +606,9 @@ fn adjustment_step_on_smart_object(
     }
     let step = adjustment_step(adjustment);
     if step.is_none() {
-        rust.filter_error = Some("Rasterize the Smart Object to apply the adjustment".to_string());
+        rust.filters.set_error(Some(
+            "Rasterize the Smart Object to apply the adjustment".to_string(),
+        ));
     }
     Some(step)
 }
@@ -614,8 +626,9 @@ pub(in crate::cxxqt_object) fn route_stack(
         return None;
     }
     let Some(steps) = stack_steps(kinds, params) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the gallery stack has an unknown filter or wrong parameters".to_string());
+        view.as_mut().rust_mut().filters.set_error(Some(
+            "the gallery stack has an unknown filter or wrong parameters".to_string(),
+        ));
         return Some(false);
     };
     if commit {
@@ -653,7 +666,7 @@ pub(in crate::cxxqt_object) fn preview_kind(
         return None;
     }
     let Some(step) = single_step(kind, params) else {
-        rust.filter_error = Some(UNKEPT.to_string());
+        rust.filters.set_error(Some(UNKEPT.to_string()));
         return Some(None);
     };
     Some(smart_preview(rust, &[step], false))

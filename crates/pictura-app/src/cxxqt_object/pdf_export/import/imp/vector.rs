@@ -149,7 +149,7 @@ pub fn place_prepared_pdf(
             let Some(doc) = rust.session.doc.snapshot() else {
                 return QString::default();
             };
-            if rust.pending_vector_place.is_some() {
+            if rust.placement.pending().is_some() {
                 return QString::default();
             }
             let before = PendingVectorPlace {
@@ -161,8 +161,7 @@ pub fn place_prepared_pdf(
             if matches!(insert(&mut rust), Edit::None) {
                 return QString::default();
             }
-            rust.pending_vector_place = Some(before);
-            rust.vector_place_result = VectorPlaceResult::Pending;
+            rust.placement.begin(before);
         }
         view.as_mut().recomposite();
     } else {
@@ -172,7 +171,7 @@ pub fn place_prepared_pdf(
 }
 
 pub fn vector_place_result(view: &PictureView) -> VectorPlaceResult {
-    view.rust().vector_place_result
+    view.rust().placement.result()
 }
 
 impl PictureView {
@@ -180,17 +179,20 @@ impl PictureView {
         mut self: Pin<&mut Self>,
         result: VectorPlaceResult,
     ) -> bool {
-        let Some(before) = self.as_mut().rust_mut().pending_vector_place.take() else {
+        let Some(before) = self.as_mut().rust_mut().placement.take() else {
             return false;
         };
         let session = &self.rust().session;
         if session.document_generation != before.generation
             || session.history.current_id() != before.history_id
         {
-            self.as_mut().rust_mut().vector_place_result = VectorPlaceResult::Refused;
+            self.as_mut()
+                .rust_mut()
+                .placement
+                .set_result(VectorPlaceResult::Refused);
             return false;
         }
-        self.as_mut().rust_mut().vector_place_result = result;
+        self.as_mut().rust_mut().placement.set_result(result);
         if result == VectorPlaceResult::Committed {
             self.as_mut()
                 .commit_transform_edit("Place", true, |_| Edit::Structural { damage: None });

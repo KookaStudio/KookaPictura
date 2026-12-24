@@ -204,9 +204,9 @@ pub fn package_start(
     let from_view = view.rust();
     let settings = Settings::new(
         config,
-        from_view.working_cmyk.clone(),
-        from_view.working_gray.clone(),
-        from_view.conversion_options,
+        from_view.colors.working_cmyk().clone(),
+        from_view.colors.working_gray().clone(),
+        from_view.colors.conversion_options(),
     );
     let mut job = PackageJob {
         cancelled,

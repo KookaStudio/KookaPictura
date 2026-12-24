@@ -98,7 +98,8 @@ fn pixel_target_refuses_smart_object() {
     let mut rust = smart_state();
     assert!(pixel_filter_target(&mut rust).is_none());
     assert!(rust
-        .filter_error
+        .filters
+        .error()
         .as_deref()
         .is_some_and(|e| e.contains("smart object")));
 
@@ -118,7 +119,8 @@ fn pixel_target_refuses_smart_object() {
     let mut excluded = smart_state();
     assert_eq!(commit_kind(&mut excluded, "liquify", &[]), Some(false));
     assert!(excluded
-        .filter_error
+        .filters
+        .error()
         .as_deref()
         .is_some_and(|e| e.starts_with("Rasterize the Smart Object")));
 }
@@ -127,7 +129,7 @@ fn pixel_target_refuses_smart_object() {
 fn last_filter_appends() {
     let mut rust = smart_state();
     assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[2.0]), Some(true));
-    let (kind, params) = rust.last_filter.clone().expect("last filter");
+    let (kind, params) = rust.filters.last().clone().expect("last filter");
     assert_eq!(commit_kind(&mut rust, &kind, &params), Some(true));
     assert_eq!(filters(&rust).len(), 2);
 }

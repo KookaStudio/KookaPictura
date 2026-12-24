@@ -156,7 +156,7 @@ fn a_refused_commit_keeps_the_document_and_history() {
         "Filter".into(),
         None
     ));
-    assert!(rust.filter_error.is_some());
+    assert!(rust.filters.error().is_some());
     assert!(rust.filter_jobs.commit.is_none());
     assert_eq!(red(&rust), before);
     assert_eq!(rust.session.history.count(), 1);
@@ -645,7 +645,7 @@ fn masked() -> PictureViewRust {
         ..Default::default()
     };
     rust.session.doc.as_mut().unwrap().layers[0].mask = Some(mask);
-    rust.mask_edit_target = Some("0".into());
+    rust.layers.set_edit_target(Some("0".into()));
     rust
 }
 
@@ -689,7 +689,7 @@ fn smart_filter_mask_worker_previews_reverts_and_commits() {
         record,
         Some(mask)
     ));
-    rust.mask_edit_target = Some("0/@sf".into());
+    rust.layers.set_edit_target(Some("0/@sf".into()));
 
     let before = coverage(&rust);
     let history = rust.session.history.count();

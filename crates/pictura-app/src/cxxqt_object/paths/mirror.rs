@@ -17,21 +17,22 @@ pub(super) fn path_set_mirror(mut view: Pin<&mut PictureView>, axis: i32, at: f6
         2 => Some(MirrorAxis::Horizontal(at)),
         _ => None,
     };
-    view.as_mut().rust_mut().path_mirror = axis
-        .filter(|_| at.is_finite())
-        .map(|axis| (axis, tolerance.max(0.0)));
+    view.as_mut().rust_mut().paths.set_mirror(
+        axis.filter(|_| at.is_finite())
+            .map(|axis| (axis, tolerance.max(0.0))),
+    );
 }
 
 /// Remember that a press started subpath `sp`, so ending it mirrors it when
 /// the mirror is on now.
 pub(super) fn note_started(mut view: Pin<&mut PictureView>, sp: usize) {
     let mut rust = view.as_mut().rust_mut();
-    rust.mirrored_subpath = rust.path_mirror.is_some().then_some(sp);
+    rust.paths.start_subpath(sp);
 }
 
 /// Forget the started subpath: a resumed subpath is never mirrored again.
 pub(super) fn forget_started(mut view: Pin<&mut PictureView>) {
-    view.as_mut().rust_mut().mirrored_subpath = None;
+    view.as_mut().rust_mut().paths.set_mirrored_subpath(None);
 }
 
 /// The mirror owed to the subpath being drawn: `None` unless that subpath was
@@ -40,8 +41,8 @@ pub(super) fn forget_started(mut view: Pin<&mut PictureView>) {
 pub(super) fn owed_mirror(view: &PictureView) -> Option<MirrorTarget> {
     let editing = path(view).and_then(|p| p.editing_subpath())?;
     let rust = view.rust();
-    let (axis, tolerance) = rust.path_mirror?;
-    (rust.mirrored_subpath == Some(editing)).then_some((editing, axis, tolerance))
+    let (axis, tolerance) = rust.paths.mirror()?;
+    (rust.paths.mirrored_subpath() == Some(editing)).then_some((editing, axis, tolerance))
 }
 
 pub(super) fn path_mirror_owed(view: &PictureView) -> bool {
@@ -51,7 +52,7 @@ pub(super) fn path_mirror_owed(view: &PictureView) -> bool {
 /// Add `target`'s reflection, the subpath having ended. No history: the
 /// caller records.
 pub(super) fn apply_mirror(mut view: Pin<&mut PictureView>, target: Option<MirrorTarget>) -> bool {
-    view.as_mut().rust_mut().mirrored_subpath = None;
+    view.as_mut().rust_mut().paths.set_mirrored_subpath(None);
     let Some((sp, axis, tolerance)) = target else {
         return false;
     };
@@ -61,7 +62,7 @@ pub(super) fn apply_mirror(mut view: Pin<&mut PictureView>, target: Option<Mirro
 /// Mirror the newest subpath, a whole Freeform or Magnetic trace, when the
 /// mirror is on. No history: the caller records.
 pub(super) fn mirror_newest(view: Pin<&mut PictureView>) -> bool {
-    let Some((axis, tolerance)) = view.rust().path_mirror else {
+    let Some((axis, tolerance)) = view.rust().paths.mirror() else {
         return false;
     };
     edit(view, |p| {

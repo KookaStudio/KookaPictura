@@ -133,7 +133,7 @@ pub fn load_files_into_stack(
     align: bool,
     smart_object: bool,
 ) -> QStringList {
-    let policy = view.rust().color_policy;
+    let policy = view.rust().colors.color_policy();
     let mut images = Vec::new();
     let mut failed = Vec::new();
     for path in super::helpers::list_of_strings(paths) {

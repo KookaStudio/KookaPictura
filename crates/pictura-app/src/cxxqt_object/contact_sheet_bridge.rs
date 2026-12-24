@@ -103,14 +103,14 @@ pub(super) fn contact_sheet_start(
             .then(|| (config.font.clone(), config.font_size)),
         mode: mode.expect("checked mode"),
         flatten: config.flatten,
-        working_cmyk: rust.working_cmyk.clone(),
-        working_gray: rust.working_gray.clone(),
-        conversion: rust.conversion_options,
+        working_cmyk: rust.colors.working_cmyk().clone(),
+        working_gray: rust.colors.working_gray().clone(),
+        conversion: rust.colors.conversion_options(),
     };
     let worker = ContactSheetWorker::start(
         paths,
         settings,
-        rust.color_policy,
+        rust.colors.color_policy(),
         Some(reservation.clone()),
     );
     Box::new(ContactSheetBridge {

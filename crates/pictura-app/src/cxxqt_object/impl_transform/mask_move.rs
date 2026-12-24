@@ -26,12 +26,12 @@ impl qobject::PictureView {
         let Some(layer) = pictura_render::resolve_path(doc, &path).cloned() else {
             return false;
         };
-        self.as_mut().rust_mut().mask_move_baseline = Some((path, layer));
+        self.as_mut().rust_mut().movement.mask_move_baseline = Some((path, layer));
         if !self.as_mut().render_mask_move_preview(0, 0) {
-            self.as_mut().rust_mut().mask_move_baseline = None;
+            self.as_mut().rust_mut().movement.mask_move_baseline = None;
             return false;
         }
-        self.as_mut().rust_mut().move_drag_active = true;
+        self.as_mut().rust_mut().movement.drag_active = true;
         true
     }
 
@@ -40,7 +40,7 @@ impl qobject::PictureView {
             return false;
         };
         let rust = self.rust();
-        let Some((path, original)) = rust.mask_move_baseline.as_ref() else {
+        let Some((path, original)) = rust.movement.mask_move_baseline.as_ref() else {
             return false;
         };
         let Some(doc) = rust.session.doc.as_ref() else {
@@ -62,7 +62,7 @@ impl qobject::PictureView {
         {
             return false;
         }
-        let image = if rust.mask_solo.as_deref() == Some(path.as_str()) {
+        let image = if rust.layers.solo().as_deref() == Some(path.as_str()) {
             let Some(mask) = pictura_render::resolve_path(&candidate, path)
                 .and_then(|layer| layer.mask.as_ref())
             else {
@@ -82,20 +82,20 @@ impl qobject::PictureView {
             candidate.height as i32,
         );
         let mut state = self.as_mut().rust_mut();
-        state.move_base = Some(base);
-        state.move_base_origin = None;
-        state.move_view = None;
-        state.move_view_pixels = Default::default();
-        state.move_layer = Some(image);
-        state.move_x = origin_x;
-        state.move_y = origin_y;
-        state.move_opacity = 255;
-        state.move_preview_cache_hit = false;
+        state.movement.base = Some(base);
+        state.movement.base_origin = None;
+        state.movement.view = None;
+        state.movement.view_pixels = Default::default();
+        state.movement.layer = Some(image);
+        state.movement.x = origin_x;
+        state.movement.y = origin_y;
+        state.movement.opacity = 255;
+        state.movement.preview_cache_hit = false;
         true
     }
 
     pub(super) fn end_mask_move(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().mask_move_baseline = None;
+        self.as_mut().rust_mut().movement.mask_move_baseline = None;
     }
 
     pub(super) fn commit_mask_move(

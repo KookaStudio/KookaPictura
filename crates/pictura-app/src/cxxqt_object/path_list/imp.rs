@@ -60,7 +60,7 @@ pub(super) fn paths_active(view: &PictureView) -> i32 {
     let Some(doc) = rust.session.doc.as_ref() else {
         return -2;
     };
-    match active_in(doc, rust.active_path) {
+    match active_in(doc, rust.paths.active()) {
         ActivePath::None => -2,
         ActivePath::Work if doc.work_path.is_empty() => -2,
         ActivePath::Work => -1,
@@ -102,9 +102,9 @@ pub(super) fn paths_set_active(mut view: Pin<&mut PictureView>, i: i32) -> bool 
         if rust.session.doc.is_none() {
             return false;
         }
-        rust.path_on_layer = false;
-        rust.active_path = active;
-        rust.layer_path_editing = None;
+        rust.paths.set_on_layer(false);
+        rust.paths.set_active(active);
+        rust.paths.set_editing(None);
         // Switching rows ends any drawing session, so the Pen starts a new
         // component rather than extending the last one.
         if let Some(doc) = rust.session.doc.as_mut() {
@@ -191,7 +191,7 @@ pub(super) fn push_saved(
         };
         doc.saved_paths.push(NamedPath { name, path });
         let index = doc.saved_paths.len() - 1;
-        rust.active_path = ActivePath::Saved(index);
+        rust.paths.set_active(ActivePath::Saved(index));
         index
     };
     commit(view, label);
@@ -255,7 +255,7 @@ pub(super) fn paths_duplicate(mut view: Pin<&mut PictureView>, i: i32, name: &QS
         };
         copy.path.finish_editing();
         doc.saved_paths.insert(i + 1, copy);
-        rust.active_path = ActivePath::Saved(i + 1);
+        rust.paths.set_active(ActivePath::Saved(i + 1));
         i + 1
     };
     commit(view, "Duplicate Path");
@@ -283,7 +283,7 @@ pub(super) fn paths_delete(mut view: Pin<&mut PictureView>, i: i32) -> bool {
             }
             None => doc.work_path = VectorPath::default(),
         }
-        rust.active_path = ActivePath::None;
+        rust.paths.set_active(ActivePath::None);
     }
     commit(view, "Delete Path");
     true
@@ -472,9 +472,9 @@ pub(super) fn paths_make_work_path(mut view: Pin<&mut PictureView>, tolerance: f
             return false;
         };
         doc.work_path = traced;
-        rust.active_path = ActivePath::Work;
-        rust.path_on_layer = false;
-        rust.layer_path_editing = None;
+        rust.paths.set_active(ActivePath::Work);
+        rust.paths.set_on_layer(false);
+        rust.paths.set_editing(None);
         // CS6 drops the selection; Select > Reselect brings it back.
         if let Some(previous) = rust.session.take_selection() {
             rust.session.deselected_selection = Some(previous);

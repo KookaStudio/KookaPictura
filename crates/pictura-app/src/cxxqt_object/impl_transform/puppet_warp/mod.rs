@@ -559,7 +559,7 @@ pub fn puppet_warp_workspace_preview(
         prepare_workspace_preview(view, session)?;
         let doc = &session.preview.as_ref()?.doc;
         let solo_path = if view.rust().mask_solo_active() {
-            view.rust().mask_solo.as_deref()
+            view.rust().layers.solo().as_deref()
         } else {
             None
         };
@@ -579,10 +579,14 @@ pub fn puppet_warp_workspace_mask_overlay(
             return None;
         }
         let rust = view.rust();
-        let path = rust.mask_overlay.as_deref()?;
+        let path = rust.layers.overlay().as_deref()?;
         let doc = &session.preview.as_ref()?.doc;
-        let (width, height, rgba) =
-            overlay_rgba(doc, path, rust.mask_display, max_side.max(1) as u32)?;
+        let (width, height, rgba) = overlay_rgba(
+            doc,
+            path,
+            rust.mask_display.options(),
+            max_side.max(1) as u32,
+        )?;
         Some(rgba_image(rgba, width as i32, height as i32))
     };
     make().unwrap_or_default()

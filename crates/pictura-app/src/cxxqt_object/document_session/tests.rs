@@ -568,15 +568,15 @@ fn a_session_runs_without_a_qobject() {
 fn replacement_clears_outgoing_state() {
     let mut view = view();
     view.session.deselected_selection = Some(Selection::none(8, 8));
-    view.mask_edit_target = Some("0".into());
-    view.mask_solo = Some("0".into());
-    view.mask_overlay = Some("0".into());
-    view.isolation = Some(vec!["0".into()]);
-    view.ruler = Some(pictura_core::Ruler {
+    view.layers.set_edit_target(Some("0".into()));
+    view.layers.set_solo(Some("0".into()));
+    view.layers.set_overlay(Some("0".into()));
+    view.layers.set_isolation(Some(vec!["0".into()]));
+    view.tools.set_ruler(Some(pictura_core::Ruler {
         a: (0.0, 0.0),
         b: (1.0, 1.0),
         protractor: None,
-    });
+    }));
     view.session
         .doc
         .as_mut()
@@ -586,14 +586,29 @@ fn replacement_clears_outgoing_state() {
             name: "Saved".into(),
             path: Default::default(),
         });
-    view.active_path = crate::cxxqt_object::paths::ActivePath::Saved(0);
+    view.paths
+        .set_active(crate::cxxqt_object::paths::ActivePath::Saved(0));
     view.session.pending_previews.opacity_changed = true;
     view.session.pending_previews.fill_changed = true;
     view.session.pending_previews.mask_refine = Some("Mask Feather");
     view.session.pdf_options = Some("options".into());
     view.session.pdf_password = Some("secret".into());
-    view.save_options = Some(Default::default());
-    view.save_transient_options = Some(Default::default());
+    let options = crate::cxxqt_object::save_format::default_save_options();
+    let controls = crate::cxxqt_object::export::ffi::SaveControls::default();
+    for kind in [pictura_codec::SaveKind::Jpeg, pictura_codec::SaveKind::Gif] {
+        view.save.stage(kind.code(), &options, &controls);
+    }
+    let once = crate::cxxqt_object::export::ffi::SaveControls {
+        save_once: true,
+        ..controls
+    };
+    view.save
+        .stage(pictura_codec::SaveKind::Jp2.code(), &options, &once);
+    view.save.set_embed_profile(false);
+    assert!(view.save.raster().is_some());
+    assert!(view.save.gif().is_some());
+    assert!(view.save.has_transient());
+    assert!(view.save.options().is_some());
     view.replace_document(
         Some(doc()),
         History::default(),
@@ -601,13 +616,13 @@ fn replacement_clears_outgoing_state() {
         None,
     );
     assert!(view.session.deselected_selection.is_none());
-    assert!(view.mask_edit_target.is_none());
-    assert!(view.mask_solo.is_none());
-    assert!(view.mask_overlay.is_none());
-    assert!(view.isolation.is_none());
-    assert!(view.ruler.is_none());
+    assert!(view.layers.edit_target().is_none());
+    assert!(view.layers.solo().is_none());
+    assert!(view.layers.overlay().is_none());
+    assert!(view.layers.isolation().is_none());
+    assert!(view.tools.ruler().is_none());
     assert!(matches!(
-        view.active_path,
+        view.paths.active(),
         crate::cxxqt_object::paths::ActivePath::Work
     ));
     assert!(!view.session.pending_previews.opacity_changed);
@@ -615,12 +630,69 @@ fn replacement_clears_outgoing_state() {
     assert!(view.session.pending_previews.mask_refine.is_none());
     assert!(view.session.pdf_options.is_none());
     assert!(view.session.pdf_password.is_none());
-    assert!(view.save_transient_options.is_none());
+    assert!(!view.save.has_transient());
+    assert!(view.save.embed_profile().is_none());
+    assert!(view.save.raster().is_none());
     assert!(
-        view.save_options.is_none(),
+        view.save.gif().is_none(),
+        "GIF choices belong to the outgoing document"
+    );
+    assert!(
+        view.save.options().is_none(),
         "the Save As kind must not leak"
     );
     assert_eq!(view.session.document_generation, 1);
+}
+
+#[test]
+fn replacement_preserves_filter_and_clears_preview_caches() {
+    let mut view = view();
+    let filter = ("blur".to_string(), vec![2.0]);
+    view.filters.set_last(Some(filter.clone()));
+    view.movement.seed_base((3, 5), "");
+    view.placement
+        .begin(crate::cxxqt_object::state::PendingVectorPlace {
+            doc: doc(),
+            target: view.layer_target.clone(),
+            generation: view.session.document_generation,
+            history_id: view.session.history.current_id(),
+        });
+    view.session.set_selection(Some(Selection::none(8, 8)));
+    view.selection_pixel_count();
+    assert!(view.selection_cache.has_count());
+    view.replace_document(
+        Some(doc()),
+        History::default(),
+        LayerTarget::default(),
+        None,
+    );
+    assert_eq!(view.filters.last().as_ref(), Some(&filter));
+    assert!(view.movement.base_origin().is_none());
+    assert!(!view.selection_cache.has_count());
+    assert!(view.placement.pending().is_none());
+    assert!(
+        view.placement.result()
+            == crate::cxxqt_object::pdf_export::import::ffi::VectorPlaceResult::Refused
+    );
+}
+
+#[test]
+fn native_pixels_follow_history_across_revert_and_replacement() {
+    let mut view = view();
+    view.native_pixels.set_jpeg2000(true);
+    view.native_pixels.record(Some(7));
+    view.native_pixels.set_jpeg2000(false);
+    view.clear_document_scoped_state();
+    view.native_pixels.restore(Some(7));
+    assert!(view.native_pixels.jpeg2000());
+    view.replace_document(
+        Some(doc()),
+        History::default(),
+        LayerTarget::default(),
+        None,
+    );
+    view.native_pixels.restore(Some(7));
+    assert!(!view.native_pixels.jpeg2000());
 }
 
 #[test]
@@ -884,7 +956,7 @@ fn ungroup_target_selects_the_children() {
 fn document_scoped_state_is_cleared_with_the_document() {
     let mut view = view();
     view.session.solo_snapshot = Some(std::collections::HashMap::from([("0".to_string(), true)]));
-    view.expanded_groups = vec!["0".to_string()];
+    view.layers.set_expanded(vec!["0".to_string()]);
     view.replace_document(
         Some(doc()),
         History::default(),
@@ -892,7 +964,7 @@ fn document_scoped_state_is_cleared_with_the_document() {
         None,
     );
     assert!(view.session.solo_snapshot.is_none());
-    assert!(view.expanded_groups.is_empty());
+    assert!(view.layers.expanded().is_empty());
 }
 
 fn record_fade(view: &mut PictureViewRust) {
@@ -981,14 +1053,11 @@ fn replacement_clears_edit_state() {
         bottom: 2,
         right: 2,
     };
-    view.path_drag_damage = Some(Some(rect));
-    view.move_above = Some(cxx_qt_lib::QImage::default());
-    view.move_above_origin = Some((1, 2));
-    view.move_above_scale = 2;
-    view.move_above_presented = Some((1, rect));
-    view.transform_preview_level = 2;
-    view.smart_filter_edit = Some(("0".into(), 0));
-    view.warp_text_original = Some(("0".into(), pixel_layer("px", 8, 8, (1, 2, 3))));
+    view.paths.set_drag_damage(Some(Some(rect)));
+    view.movement.seed_above(1, rect);
+    view.filters.set_editing(Some(("0".into(), 0)));
+    view.tools
+        .set_warp(Some(("0".into(), pixel_layer("px", 8, 8, (1, 2, 3)))));
 
     view.replace_document(
         Some(doc()),
@@ -998,14 +1067,10 @@ fn replacement_clears_edit_state() {
     );
 
     assert_edit_state_clear(&view);
-    assert!(view.path_drag_damage.is_none());
-    assert!(view.move_above.is_none());
-    assert!(view.move_above_origin.is_none());
-    assert_eq!(view.move_above_scale, 1);
-    assert!(view.move_above_presented.is_none());
-    assert_eq!(view.transform_preview_level, 0);
-    assert!(view.smart_filter_edit.is_none());
-    assert!(view.warp_text_original.is_none());
+    assert!(view.paths.drag_damage().is_none());
+    view.movement.assert_cleared();
+    assert!(view.filters.editing().is_none());
+    assert!(view.tools.warp().is_none());
 }
 
 /// A replaced document leaves no preview field behind, including the base
@@ -1013,9 +1078,16 @@ fn replacement_clears_edit_state() {
 #[test]
 fn a_replaced_document_clears_the_preview_fields() {
     let mut view = view();
-    view.move_base_origin = Some((3, 4));
-    view.move_prepared_layer = "0\n1".to_string();
-    view.transform_preview_level = 2;
+    view.movement.seed_base((3, 4), "0\n1");
+    view.movement.seed_above(
+        1,
+        PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 2,
+            right: 2,
+        },
+    );
 
     view.replace_document(
         Some(doc()),
@@ -1024,15 +1096,7 @@ fn a_replaced_document_clears_the_preview_fields() {
         None,
     );
 
-    assert!(
-        view.move_base_origin.is_none(),
-        "the base origin follows the outgoing document"
-    );
-    assert!(
-        view.move_prepared_layer.is_empty(),
-        "the prepared-group key names the outgoing layers"
-    );
-    assert_eq!(view.transform_preview_level, 0, "the preview level is back");
+    view.movement.assert_cleared();
 }
 
 /// Cancelling a Move controls gesture through the document session must clear
@@ -1045,48 +1109,21 @@ fn a_cancelled_controls_gesture_clears_the_above_layer() {
         .prepare_transform("0", TransformMode::Free)
         .expect("the layer transforms");
     view.session.live.set_transform(session);
-    view.transform_controls = true;
     let rect = PsdRect {
         top: 0,
         left: 0,
         bottom: 2,
         right: 2,
     };
-    view.move_above = Some(cxx_qt_lib::QImage::default());
-    view.move_above_origin = Some((1, 2));
-    view.move_above_scale = 4;
-    view.move_above_presented = Some((2, rect));
-    view.move_drag_active = true;
-    view.move_base_origin = Some((3, 4));
+    view.movement.seed_above(2, rect);
+    view.movement.seed_base((3, 4), "");
     let original = view.session.doc.as_ref().expect("document").layers[0].clone();
-    view.mask_move_baseline = Some(("0".to_string(), original));
+    view.movement.seed_controls(original);
 
     let _ = view.cancel_active_sessions();
 
     assert!(!view.has_active_session(), "the gesture is gone");
-    assert!(
-        !view.transform_controls,
-        "the session's controls flag goes with it"
-    );
-    assert!(view.move_above.is_none(), "the above-layer image is stale");
-    assert!(view.move_above_origin.is_none(), "its origin is stale");
-    assert_eq!(view.move_above_scale, 1, "the overlay scale is back");
-    assert!(
-        view.move_above_presented.is_none(),
-        "the presented key named the outgoing view"
-    );
-    assert!(
-        !view.move_drag_active,
-        "a landing composite must not be told a drag owns the canvas"
-    );
-    assert!(
-        view.move_base_origin.is_none(),
-        "the base origin goes with the rest"
-    );
-    assert!(
-        view.mask_move_baseline.is_none(),
-        "the mask-move baseline named the outgoing layer"
-    );
+    view.movement.assert_cleared();
 }
 
 /// A session carries the pre-trim layer extent, so cancelling it restores the

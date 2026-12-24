@@ -41,9 +41,9 @@ fn fixture(paths: &[Subpath]) -> (PictureViewRust, String) {
     let target = crate::layer_target::LayerTarget::for_opened(&doc, Some(key.clone()));
     let mut rust = PictureViewRust {
         session: DocumentSession::with_document(doc),
-        path_on_layer: true,
         ..Default::default()
     };
+    rust.paths.set_on_layer(true);
     rust.set_layer_target(target);
     (rust, key)
 }

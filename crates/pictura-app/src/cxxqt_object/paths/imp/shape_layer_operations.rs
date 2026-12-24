@@ -18,8 +18,8 @@ pub(super) fn area_operation(operation: i32) -> Option<PathAreaOperation> {
 
 fn layer_selection(doc: &Document, rust: &PictureViewRust) -> bool {
     rust.layer_target.selected().len() >= 2
-        && rust.mask_edit_target.is_none()
-        && active_in(doc, rust.active_path) == ActivePath::None
+        && rust.layers.edit_target().is_none()
+        && active_in(doc, rust.paths.active()) == ActivePath::None
 }
 
 fn eligible_layers<'a>(

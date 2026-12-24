@@ -72,11 +72,12 @@ pub(super) fn set_warp(mut view: Pin<&mut PictureView>, path: &QString, warp: Te
         return false;
     }
     if rust
-        .warp_text_original
+        .tools
+        .warp()
         .as_ref()
         .is_none_or(|(stashed, _)| *stashed != path)
     {
-        rust.warp_text_original = original.map(|layer| (path, layer));
+        rust.tools.set_warp(original.map(|layer| (path, layer)));
     }
     true
 }
@@ -108,7 +109,7 @@ pub(super) fn type_warp_preview(
 }
 
 pub(super) fn type_warp_cancel(mut view: Pin<&mut PictureView>) -> bool {
-    let Some((path, layer)) = view.as_mut().rust_mut().warp_text_original.take() else {
+    let Some((path, layer)) = view.as_mut().rust_mut().tools.take_warp() else {
         return false;
     };
     let before = content_reach(&view, &path);
@@ -140,7 +141,7 @@ pub(super) fn type_warp_commit(
     let path_string = path.to_string();
     let before = content_reach(&view, &path_string);
     let committed = set_warp(view.as_mut(), path, warp_of(style, bend, h, v, vertical));
-    view.as_mut().rust_mut().warp_text_original = None;
+    view.as_mut().rust_mut().tools.set_warp(None);
     if committed {
         let after = content_reach(&view, &path_string);
         let edit = content_edit(&view, joined(before, after));

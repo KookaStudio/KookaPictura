@@ -180,7 +180,7 @@ impl PictureViewRust {
 
     /// The soloed mask coverage, for a layer mask or a Smart Filter mask.
     pub(in crate::cxxqt_object) fn solo_mask(&self) -> Option<LayerMask> {
-        let path = self.mask_solo.as_ref()?;
+        let path = self.layers.solo().as_ref()?;
         let doc = self.session.doc.as_ref()?;
         pictura_render::mask_coverage_layer(doc, path)
     }
@@ -342,7 +342,7 @@ impl PictureViewRust {
             self.painting(),
             self.tiles.preview.borrow().as_ref(),
             self.hdr_preview_options(),
-            self.hdr_merged_current && !self.display_preview_active(),
+            self.native_pixels.merged() && !self.display_preview_active(),
             &mut local,
             keys,
             None,
@@ -470,11 +470,11 @@ impl PictureViewRust {
     /// Repair a soloed mask's tiles over `clipped` from the mask plane, or mark
     /// them stale when the region is large on a large document.
     pub(crate) fn sync_mask_solo_region(&mut self, clipped: PsdRect) {
-        if self.mask_solo.is_none() {
+        if self.layers.solo().is_none() {
             return;
         }
         let Some(mask) = self.solo_mask() else {
-            self.mask_solo = None;
+            self.layers.set_solo(None);
             self.drop_mask_solo_source();
             return;
         };
@@ -506,15 +506,15 @@ impl PictureViewRust {
     /// The solo target changed or a restore replaced masks: present the mask
     /// afresh, or end the mode when its mask is gone.
     pub(crate) fn rebuild_mask_solo_source(&mut self) {
-        if self.mask_solo.is_some() && self.solo_mask().is_none() {
-            self.mask_solo = None;
+        if self.layers.solo().is_some() && self.solo_mask().is_none() {
+            self.layers.set_solo(None);
         }
         self.invalidate_mask_tiles();
     }
 
     /// Bring a soloed mask up to a restore that changed masks.
     pub(in crate::cxxqt_object) fn refresh_mask_solo(&mut self) {
-        if self.mask_solo.is_some() {
+        if self.layers.solo().is_some() {
             self.rebuild_mask_solo_source();
             self.frame_revision = self.frame_revision.wrapping_add(1);
         }
@@ -797,7 +797,7 @@ impl qobject::PictureView {
     /// there is nothing to wait for; the flag clears quietly and the committing
     /// caller reports the Move itself.
     pub(in crate::cxxqt_object) fn request_lazy_move_tiles(mut self: Pin<&mut Self>) {
-        if !self.rust().lazy_move_pending {
+        if !self.rust().movement.lazy_pending() {
             return;
         }
         let pending = if self.rust().presented_level_rect().is_some() {
@@ -806,7 +806,7 @@ impl qobject::PictureView {
             Vec::new()
         };
         if pending.is_empty() {
-            self.as_mut().rust_mut().lazy_move_pending = false;
+            self.as_mut().rust_mut().movement.set_lazy_pending(false);
         } else {
             self.request_tiles(pending);
         }
@@ -814,7 +814,7 @@ impl qobject::PictureView {
 
     /// End a lazy Move once the presented tiles are current.
     fn finish_lazy_move_if_ready(mut self: Pin<&mut Self>) {
-        if !self.rust().lazy_move_pending
+        if !self.rust().movement.lazy_pending()
             || !self.rust().tiles.wanted.borrow().is_empty()
             || self.rust().tiles.in_flight.get()
         {
@@ -826,10 +826,10 @@ impl qobject::PictureView {
     }
 
     pub(in crate::cxxqt_object) fn finish_lazy_move(mut self: Pin<&mut Self>) {
-        if !self.rust().lazy_move_pending {
+        if !self.rust().movement.lazy_pending() {
             return;
         }
-        self.as_mut().rust_mut().lazy_move_pending = false;
+        self.as_mut().rust_mut().movement.set_lazy_pending(false);
         self.as_mut().move_committed();
     }
 
@@ -875,7 +875,7 @@ impl qobject::PictureView {
             painting: rust.painting(),
             preview: rust.tiles.preview.borrow().clone(),
             hdr: rust.hdr_preview_options(),
-            hdr_merged: rust.hdr_merged_current && !rust.display_preview_active(),
+            hdr_merged: rust.native_pixels.merged() && !rust.display_preview_active(),
             ticket,
             local,
             keys,
@@ -958,7 +958,7 @@ impl PictureViewRust {
     // ponytail: layers above the moved one are not drawn back over the stand-in,
     // and the moving image keeps Normal blending; the rebuild corrects both.
     pub(in crate::cxxqt_object) fn bake_move_stand_in(&mut self, dx: i32, dy: i32) {
-        let Some(view) = self.move_view else {
+        let Some(view) = self.movement.view() else {
             return;
         };
         if self.presented_level != view.level as i32
@@ -976,11 +976,13 @@ impl PictureViewRust {
             bottom: y + pixels.height as i32,
         };
         let cache = self.tiles.cache.get_mut();
-        if let (Some(base), Some((bx, by))) = (&self.move_view_pixels.base, self.move_base_origin) {
+        if let (Some(base), Some((bx, by))) =
+            (&self.movement.pixels().base, self.movement.base_origin())
+        {
             let rect = at(bx.div_euclid(scale), by.div_euclid(scale), base);
             cache.paint_stand_in(TileSource::Composite, level, rect, base, 255, false);
         }
-        if let Some(layer) = &self.move_view_pixels.layer {
+        if let Some(layer) = &self.movement.pixels().layer {
             let place = |origin: i32, delta: i32| {
                 ((origin + delta) as f64 / f64::from(scale)).round() as i32
             };
@@ -989,7 +991,7 @@ impl PictureViewRust {
                 place(view.region.top, dy),
                 layer,
             );
-            let opacity = self.move_opacity.clamp(0, 255) as u8;
+            let opacity = self.movement.opacity().clamp(0, 255) as u8;
             cache.paint_stand_in(TileSource::Composite, level, rect, layer, opacity, true);
         }
         self.canvas_revision = self.canvas_revision.wrapping_add(1);
@@ -1135,7 +1137,7 @@ impl PictureViewRust {
                 painting: self.painting(),
                 preview: self.tiles.preview.borrow().clone(),
                 hdr: self.hdr_preview_options(),
-                hdr_merged: self.hdr_merged_current && !self.display_preview_active(),
+                hdr_merged: self.native_pixels.merged() && !self.display_preview_active(),
                 ticket: cache.ticket(),
                 local: cache.snapshot(below),
                 keys: keys.to_vec(),
