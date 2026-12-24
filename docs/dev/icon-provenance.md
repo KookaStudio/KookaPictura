@@ -133,8 +133,11 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `measurementLog.export` | `measureexport` | `icons/measurementLog.export.svg` | sol-study | MIT |
 | `measurementLog.selectAll` | `measureall` | `icons/measurementLog.selectAll.svg` | sol-study | MIT |
 | `options.airbrush` | `airbrushmode` | `icons/options.airbrush.svg` | sol-study | MIT |
+| `options.brushAngle` | `hudangle` | `icons/options.brushAngle.svg` | sol-study | MIT |
 | `options.brushSettings` | `brushpanel` | `icon-library/glyphs/brushpanel.svg` | sol-study | MIT |
+| `options.cloneSource` | `clonesourcepanel` | `icons/options.cloneSource.svg` | sol-study | MIT |
 | `options.dynamicText` | `app-options-dynamictext` | `icons/options.dynamicText.svg` | original | MIT |
+| `options.ignoreAdjustments` | `ignoreadjustments` | `icons/options.ignoreAdjustments.svg` | sol-study | MIT |
 | `options.mixerClean` | `cleanpaintwidget` | `icon-library/glyphs/cleanpaintwidget.svg` | sol-study | MIT |
 | `options.mixerLoad` | `loadpaintwidget` | `icons/options.mixerLoad.svg` | sol-study | MIT |
 | `options.pressureOpacity` | `toolpenpressureopacity` | `icons/options.pressureOpacity.svg` | sol-study | MIT |
