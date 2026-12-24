@@ -357,8 +357,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # Cold dependency setup and the build can fill 30 minutes before CTest starts.
-    timeout-minutes: 45
+    # Allow time for the cold build and the full CTest suite.
+    timeout-minutes: 60
     steps:
       - *checkout
       - *toolchain
