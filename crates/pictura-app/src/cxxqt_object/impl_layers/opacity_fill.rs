@@ -366,7 +366,7 @@ mod tests {
             data: Some(vec![96u8; 16].into()),
             ..Default::default()
         });
-        solo.mask_solo = Some("0".to_string());
+        solo.layers.set_solo(Some("0".to_string()));
         solo.rebuild_mask_solo_source();
         exact_fallback(&mut solo);
 

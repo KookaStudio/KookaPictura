@@ -41,7 +41,7 @@ fn variation_commit_appends_a_smart_filter() {
         "the source is untouched"
     );
     assert!(
-        rust.last_filter.is_none(),
+        rust.filters.last().is_none(),
         "Last Filter repeats filters only"
     );
 }

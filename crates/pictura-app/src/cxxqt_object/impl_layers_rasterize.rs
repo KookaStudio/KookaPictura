@@ -39,7 +39,7 @@ impl qobject::PictureView {
             rgba as u8,
             (rgba >> 24) as u8,
         ];
-        let use_mask = self.rust().use_default_masks;
+        let use_mask = self.rust().preferences.use_default_masks();
         let anchor = self.rust().layer_target.anchor().unwrap_or("").to_string();
         let mut created = String::new();
         self.as_mut().edit("Color Fill", |rust| {
@@ -62,7 +62,7 @@ impl qobject::PictureView {
     /// stack. Records one "Gradient Fill" state on success. Returns the new
     /// path, or empty without a document.
     pub fn add_gradient_fill(mut self: Pin<&mut Self>) -> QString {
-        let use_mask = self.rust().use_default_masks;
+        let use_mask = self.rust().preferences.use_default_masks();
         let anchor = self.rust().layer_target.anchor().unwrap_or("").to_string();
         let mut created = String::new();
         self.as_mut().edit("Gradient Fill", |rust| {

@@ -75,7 +75,7 @@ fn a_no_op_effect_is_not_recorded() {
 #[test]
 fn a_mask_target_is_not_captured() {
     let mut rust = view((20, 40, 60), ColorMode::Rgb);
-    rust.mask_edit_target = Some("0".to_string());
+    rust.layers.set_edit_target(Some("0".to_string()));
     assert!(capture(&rust).is_none());
 }
 

@@ -224,12 +224,13 @@ impl qobject::PictureView {
         let native = false;
         let embed = {
             let rust = self.rust();
-            rust.save_embed_profile
+            rust.save
+                .embed_profile()
                 .unwrap_or_else(|| super::super::color_management::save_embed_default(rust, native))
         };
-        let dirty = self.rust().session.dirty && !self.rust().hdr_merged_current;
+        let dirty = self.rust().session.dirty && !self.rust().native_pixels.merged();
         let gpu_compute = self.rust().gpu_compute;
-        let options = self.rust().save_raster_options.unwrap_or_default();
+        let options = self.rust().save.raster().unwrap_or_default();
         let keeps_working = format == "JPG";
         let (rgba, width, height, metadata, history, omitted) = {
             let mut rust = self.as_mut().rust_mut();
@@ -320,31 +321,15 @@ impl qobject::PictureView {
         path: &str,
         commit: bool,
     ) -> bool {
-        let matches_transient =
-            self.rust()
-                .save_transient_options
-                .as_ref()
-                .is_some_and(|settings| {
-                    settings.kind == kind.code()
-                        && if commit {
-                            settings.save_once
-                        } else {
-                            settings.copy_only
-                        }
-                });
-        let pending = if matches_transient {
-            self.as_mut().rust_mut().save_transient_options.take()
-        } else {
-            None
-        };
+        let pending = self.as_mut().rust_mut().save.take_matching(kind, commit);
         let transient_embed_profile = pending
             .as_ref()
             .and_then(|settings| settings.transient_embed_profile);
-        let settings = pending.or_else(|| self.rust().save_options.clone());
+        let settings = pending.or_else(|| self.rust().save.options().clone());
         let mut options = match settings {
             Some(settings) if settings.kind == kind.code() => settings.options,
             _ => {
-                let old = self.rust().save_raster_options.unwrap_or_default();
+                let old = self.rust().save.raster().unwrap_or_default();
                 let mut options = pictura_codec::SaveOptions::default().with_defaults();
                 options.png_compression = (old.compression.clamp(0, 100) / 11) as u8;
                 match old.compression {
@@ -366,17 +351,18 @@ impl qobject::PictureView {
         ) {
             let rust = self.rust();
             transient_embed_profile
-                .or(rust.save_embed_profile)
+                .or(rust.save.embed_profile())
                 .unwrap_or_else(|| super::super::color_management::save_embed_default(rust, false))
         } else {
             false
         };
-        let native_current = self.rust().jpeg2000_native_current
+        let native_current = self.rust().native_pixels.jpeg2000()
             && matches!(
                 kind,
                 pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k
             );
-        let dirty = self.rust().session.dirty && !self.rust().hdr_merged_current && !native_current;
+        let dirty =
+            self.rust().session.dirty && !self.rust().native_pixels.merged() && !native_current;
         let mut rust = self.as_mut().rust_mut();
         let Some(doc_ref) = rust.session.doc.as_ref() else {
             return false;
@@ -617,8 +603,8 @@ pub(in crate::cxxqt_object) fn save_composite(
 /// sRGB composite is quantized with the remembered palette settings.
 pub(in crate::cxxqt_object) fn write_gif(rust: &mut PictureViewRust, path: &str) -> bool {
     let gpu_compute = rust.gpu_compute;
-    let dirty = rust.session.dirty && !rust.hdr_merged_current;
-    let options = rust.save_gif_options.unwrap_or_default();
+    let dirty = rust.session.dirty && !rust.native_pixels.merged();
+    let options = rust.save.gif().unwrap_or_default();
     let unreadable_before = pictura_core::memory::eviction::unreadable_reads();
     let bytes = {
         let session = &mut rust.session;

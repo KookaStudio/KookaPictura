@@ -109,12 +109,14 @@ pub(super) fn commit_start(
     last_filter: Option<(String, Vec<f64>)>,
 ) -> bool {
     rust.filter_jobs.commit_status = ErrorCode::InvalidArg.status();
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if rust.filter_jobs.commit.is_some()
         || rust.layer_target.is_empty()
         || !rust.slot_allows(SessionKind::FilterPreview)
     {
-        rust.filter_error = Some("a filter cannot be applied in the current session".into());
+        rust.filters.set_error(Some(
+            "a filter cannot be applied in the current session".into(),
+        ));
         return false;
     }
     let Some(baseline) = preview_baseline(rust).cloned() else {
@@ -127,14 +129,15 @@ pub(super) fn commit_start(
     if !super::super::super::super::helpers::memory_gate::admit_resident(bytes.saturating_mul(4))
         .admitted()
     {
-        rust.filter_error = Some("not enough memory to filter the Quick Mask".into());
+        rust.filters
+            .set_error(Some("not enough memory to filter the Quick Mask".into()));
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
         return false;
     }
     let Some(closed) = start_filter_retirement(rust) else {
         return false;
     };
-    rust.canvas_proxy = None;
+    rust.filters.set_proxy(None);
     let state = source_state(rust);
     let source = take_matching_preview(rust, &filters, &state);
     let source_state = commit_source_state(rust);
@@ -240,7 +243,8 @@ pub(super) fn commit_start(
         token.cancel();
         rust.filter_jobs.restore_retiring_preview(retiring);
         rust.filter_jobs.restore_retiring_preview(pending);
-        rust.filter_error = Some("could not start the filter worker".into());
+        rust.filters
+            .set_error(Some("could not start the filter worker".into()));
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
         return false;
     };

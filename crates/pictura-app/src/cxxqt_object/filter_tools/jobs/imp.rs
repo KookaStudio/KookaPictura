@@ -267,8 +267,8 @@ fn filter_mask_layer(
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))
 }
 
-/// Start a commit of `filters` on a worker; `false` with `filter_error` set
-/// when refused.
+/// Start a commit of `filters` on a worker. On refusal, return `false` and
+/// record the reason in the filter session.
 pub(in crate::cxxqt_object) fn commit_start(
     rust: &mut PictureViewRust,
     filters: Vec<Filter>,
@@ -278,8 +278,8 @@ pub(in crate::cxxqt_object) fn commit_start(
     commit_op_start(rust, ActiveOp::Filters(filters), label, last_filter)
 }
 
-/// Start a commit of `op` on a worker; `false` with `filter_error` set when
-/// refused.
+/// Start a commit of `op` on a worker. On refusal, return `false` and
+/// record the reason in the filter session.
 pub(in crate::cxxqt_object) fn commit_op_start(
     rust: &mut PictureViewRust,
     op: ActiveOp,
@@ -287,13 +287,15 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     last_filter: Option<(String, Vec<f64>)>,
 ) -> bool {
     rust.filter_jobs.commit_status = ErrorCode::InvalidArg.status();
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if rust.modal_transform_blocks_edit() {
-        rust.filter_error = Some("a transform is pending".to_string());
+        rust.filters
+            .set_error(Some("a transform is pending".to_string()));
         return false;
     }
     if rust.filter_jobs.commit.is_some() {
-        rust.filter_error = Some("a filter is already being applied".to_string());
+        rust.filters
+            .set_error(Some("a filter is already being applied".to_string()));
         return false;
     }
     let Some(closed) = start_filter_retirement(rust) else {
@@ -326,7 +328,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     if mask_target {
         let _ = cancel_filter_preview(rust);
     }
-    rust.canvas_proxy = None;
+    rust.filters.set_proxy(None);
     let source_state = commit_source_state(rust);
     let mut preview = rust.filter_jobs.preview.take();
     let source = if let (ActiveOp::Filters(filters), Some(preview)) = (&op, preview.as_mut()) {
@@ -441,7 +443,8 @@ pub(in crate::cxxqt_object) fn commit_op_start(
         rust.filter_jobs.restore_retiring_preview(retiring);
         rust.filter_jobs.restore_retiring_preview(pending);
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
-        rust.filter_error = Some("could not start the filter worker".to_string());
+        rust.filters
+            .set_error(Some("could not start the filter worker".to_string()));
         return false;
     };
     rust.filter_jobs.commit_status = ErrorCode::Ok.status();
@@ -670,7 +673,7 @@ pub(super) fn filter_commit_start_inner(
     if let Some(reason) = super::super::depth_refusal(&kind, view.rust().session.doc.as_ref())
         .or_else(|| super::super::native_target_refusal(view.rust()))
     {
-        view.as_mut().rust_mut().filter_error = Some(reason);
+        view.as_mut().rust_mut().filters.set_error(Some(reason));
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
@@ -681,7 +684,10 @@ pub(super) fn filter_commit_start_inner(
         && super::super::smart_apply::on_smart_object(view.rust())
     {
         let Some(step) = super::super::smart_apply::single_step(&kind, &params) else {
-            view.as_mut().rust_mut().filter_error = Some(super::super::smart_apply::UNKEPT.into());
+            view.as_mut()
+                .rust_mut()
+                .filters
+                .set_error(Some(super::super::smart_apply::UNKEPT.into()));
             return false;
         };
         let mut rust = view.as_mut().rust_mut();
@@ -696,9 +702,9 @@ pub(super) fn filter_commit_start_inner(
     let params = super::super::super::filter_map::commit_params(&kind, &params);
     let params = super::super::lens_blur_depths::commit_slots(&kind, view.rust(), &params);
     let Some(filter) = filter_from_kind_params(&kind, &params) else {
-        view.as_mut().rust_mut().filter_error = Some(format!(
+        view.as_mut().rust_mut().filters.set_error(Some(format!(
             "filter '{kind}' is not recognised or its parameters are wrong"
-        ));
+        )));
         return false;
     };
     let vanishing_planes = match &filter {
@@ -706,8 +712,9 @@ pub(super) fn filter_commit_start_inner(
             match super::super::vanishing_point::take_pending_planes(&view, edit) {
                 Ok(planes) => planes,
                 Err(()) => {
-                    view.as_mut().rust_mut().filter_error =
-                        Some("the Vanishing Point source changed before apply".into());
+                    view.as_mut().rust_mut().filters.set_error(Some(
+                        "the Vanishing Point source changed before apply".into(),
+                    ));
                     return false;
                 }
             }
@@ -749,7 +756,7 @@ pub(super) fn filter_stack_commit_start_inner(
     if let Some(reason) = super::super::native_target_refusal(view.rust())
         .or_else(|| super::super::depth_refusal("cutout", view.rust().session.doc.as_ref()))
     {
-        view.as_mut().rust_mut().filter_error = Some(reason);
+        view.as_mut().rust_mut().filters.set_error(Some(reason));
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
@@ -761,8 +768,9 @@ pub(super) fn filter_stack_commit_start_inner(
         && super::super::smart_apply::on_smart_object(view.rust())
     {
         let Some(steps) = super::super::smart_apply::stack_steps(&kind_list, &params) else {
-            view.as_mut().rust_mut().filter_error =
-                Some("the gallery stack has an unknown filter or wrong parameters".into());
+            view.as_mut().rust_mut().filters.set_error(Some(
+                "the gallery stack has an unknown filter or wrong parameters".into(),
+            ));
             return false;
         };
         let mut rust = view.as_mut().rust_mut();
@@ -773,8 +781,9 @@ pub(super) fn filter_stack_commit_start_inner(
             commit_filters(view, filters, label.to_string(), None)
         }
         _ => {
-            view.as_mut().rust_mut().filter_error =
-                Some("the gallery stack has an unknown filter or wrong parameters".to_string());
+            view.as_mut().rust_mut().filters.set_error(Some(
+                "the gallery stack has an unknown filter or wrong parameters".to_string(),
+            ));
             false
         }
     }
@@ -785,7 +794,8 @@ fn start_filter_retirement(rust: &mut PictureViewRust) -> Option<Arc<retirement:
     if retire.ensure_ready() {
         Some(retire)
     } else {
-        rust.filter_error = Some("could not start filter worker cleanup".into());
+        rust.filters
+            .set_error(Some("could not start filter worker cleanup".into()));
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
         None
     }
@@ -878,7 +888,7 @@ pub(super) use gui_test_support::{
 /// Wait for the started commit and swap its document and history in, patching
 /// level 0 for a bounded refresh. The presenter owns the rebuild, dirty,
 /// revision, and notification. `Ok(None)` when no commit was running; `Err`
-/// (with `filter_error` set) when the worker refused.
+/// with the reason in `rust.filters.error()` when the worker refused.
 pub(in crate::cxxqt_object) fn commit_finish(
     rust: &mut PictureViewRust,
 ) -> Result<Option<Presentation>, ()> {
@@ -923,7 +933,7 @@ pub(in crate::cxxqt_object) fn commit_finish(
         Err(error) => {
             quick_mask::restore_preview_if_unchanged(rust, job.quick_state.as_ref());
             rust.filter_jobs.commit_status = error.code().status();
-            rust.filter_error = Some(error.detail().to_owned());
+            rust.filters.set_error(Some(error.detail().to_owned()));
             return Err(());
         }
     };
@@ -970,7 +980,7 @@ pub(in crate::cxxqt_object) fn commit_finish(
         .and_then(|(kind, params)| crate::history_log::filter_detail(kind, params));
     rust.session.history_log.edit(&job.label, detail.as_deref());
     if job.last_filter.is_some() {
-        rust.last_filter = job.last_filter;
+        rust.filters.set_last(job.last_filter);
     }
     super::super::super::fade::clear(rust);
     if let Some(snapshot) = fade {

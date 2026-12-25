@@ -76,7 +76,7 @@ fn build_gamut_check(rust: &PictureViewRust) -> Option<GamutCheck> {
         .as_ref()
         .and_then(|icc| Profile::from_icc(&icc[..]).ok())
         .unwrap_or_else(Profile::srgb);
-    let setup = super::super::proofing::setup(&rust.proof);
+    let setup = super::super::proofing::setup(&rust.proofing.setup());
     GamutCheck::new(&source, &setup).ok()
 }
 
@@ -361,18 +361,13 @@ pub(super) fn color_range_preview_set(
             gamut,
         }
     };
-    view.as_mut().rust_mut().color_range_preview = Some(state);
+    view.as_mut().rust_mut().tools.set_color_range(Some(state));
     view.as_mut().changed();
     true
 }
 
 pub(super) fn color_range_preview_clear(mut view: Pin<&mut PictureView>) -> bool {
-    let had = view
-        .as_mut()
-        .rust_mut()
-        .color_range_preview
-        .take()
-        .is_some();
+    let had = view.as_mut().rust_mut().tools.take_color_range().is_some();
     if had {
         view.as_mut().changed();
     }

@@ -115,7 +115,7 @@ fn structural_restore_profile() {
         data: Some(vec![128u8; 2048 * 2048].into()),
         ..LayerMask::default()
     });
-    solo.mask_solo = Some("0".into());
+    solo.layers.set_solo(Some("0".into()));
     solo.rebuild_mask_solo_source();
     let t = Instant::now();
     solo.reset_pyramid();
@@ -206,7 +206,7 @@ fn solo_mask_profile() {
         ..Default::default()
     };
     view.composite_into_doc();
-    view.mask_solo = Some("0".into());
+    view.layers.set_solo(Some("0".into()));
     view.rebuild_mask_solo_source();
     let t = Instant::now();
     view.reset_pyramid();

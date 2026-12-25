@@ -60,7 +60,7 @@ impl qobject::PictureView {
                 .doc
                 .as_ref()
                 .and_then(|doc| move_group_union(doc, &paths));
-            let moved = union != self.rust().move_prepared_union;
+            let moved = union != self.rust().movement.prepared_union;
             let offset = if moved {
                 self.rust().cached_move_offset(&paths)
             } else {
@@ -73,10 +73,10 @@ impl qobject::PictureView {
             // translate it (#1250).
             let whole = {
                 let rust = self.rust();
-                rust.move_base_origin.is_none()
+                rust.movement.base_origin.is_none()
                     || rust.session.doc.as_ref().is_some_and(|doc| {
-                        rust.move_base_origin == Some((0, 0))
-                            && rust.move_base.as_ref().is_some_and(|base| {
+                        rust.movement.base_origin == Some((0, 0))
+                            && rust.movement.base.as_ref().is_some_and(|base| {
                                 base.width() == doc.width as i32
                                     && base.height() == doc.height as i32
                             })
@@ -91,8 +91,8 @@ impl qobject::PictureView {
                     if moved {
                         // A commit trims a pixel layer to its content; a type
                         // layer keeps its box, so its ink offset is recomputed.
-                        rust.move_layer_offset = offset;
-                        rust.move_prepared_union = union;
+                        rust.movement.layer_offset = offset;
+                        rust.movement.prepared_union = union;
                     }
                     let (x, y, opacity) = rust
                         .session
@@ -100,12 +100,12 @@ impl qobject::PictureView {
                         .as_ref()
                         .and_then(|doc| move_origin_opacity(doc, &paths))
                         .unwrap_or((0, 0, 0));
-                    let (ox, oy) = rust.move_layer_offset;
-                    rust.move_x = x + ox;
-                    rust.move_y = y + oy;
-                    rust.move_opacity = opacity;
-                    rust.move_preview_cache_hit = true;
-                    rust.move_drag_active = true;
+                    let (ox, oy) = rust.movement.layer_offset;
+                    rust.movement.x = x + ox;
+                    rust.movement.y = y + oy;
+                    rust.movement.opacity = opacity;
+                    rust.movement.preview_cache_hit = true;
+                    rust.movement.drag_active = true;
                 }
                 return true;
             }
@@ -116,16 +116,16 @@ impl qobject::PictureView {
             && self.as_mut().rust_mut().compute_view_move_preview(&paths)
         {
             let mut rust = self.as_mut().rust_mut();
-            rust.move_preview_cache_hit = false;
-            rust.move_drag_active = true;
+            rust.movement.preview_cache_hit = false;
+            rust.movement.drag_active = true;
             return true;
         }
         self.as_mut().settle_pending_composite();
         let computed = self.as_mut().compute_move_preview(paths);
         {
             let mut rust = self.as_mut().rust_mut();
-            rust.move_preview_cache_hit = false;
-            rust.move_drag_active = computed;
+            rust.movement.preview_cache_hit = false;
+            rust.movement.drag_active = computed;
         }
         computed
     }
@@ -191,7 +191,7 @@ impl qobject::PictureView {
     }
 
     pub fn move_preview_cache_hit(&self) -> bool {
-        self.rust().move_preview_cache_hit
+        self.rust().movement.preview_cache_hit
     }
 
     /// The paths the Move tool acts on: every selected layer plus every movable
@@ -250,8 +250,8 @@ impl qobject::PictureView {
             Some((base, origin)) => (base, Some(origin)),
             None => (build_move_preview_base(doc, paths, gpu_compute), None),
         };
-        rust.move_base = Some(base);
-        rust.move_base_origin = origin;
+        rust.movement.base = Some(base);
+        rust.movement.base_origin = origin;
         true
     }
 
@@ -281,7 +281,7 @@ impl qobject::PictureView {
                 return false;
             }
         }
-        if paths.len() > 1 && move_group_union(doc, paths) != rust.move_prepared_union {
+        if paths.len() > 1 && move_group_union(doc, paths) != rust.movement.prepared_union {
             return false;
         }
         let shape = paths.iter().any(|path| {
@@ -292,11 +292,11 @@ impl qobject::PictureView {
         // drags makes it stale even when the base is still valid.
         let presented = (rust.presented_level, rust.presented_rect);
         !shape
-            && rust.move_view.is_none()
-            && rust.move_base.is_some()
-            && (rust.move_above.is_none() || rust.move_above_presented == Some(presented))
-            && rust.move_prepared_revision == rust.session.content_revision
-            && rust.move_prepared_layer == move_group_key(paths)
+            && rust.movement.view.is_none()
+            && rust.movement.base.is_some()
+            && (rust.movement.above.is_none() || rust.movement.above_presented == Some(presented))
+            && rust.movement.prepared_revision == rust.session.content_revision
+            && rust.movement.prepared_layer == move_group_key(paths)
     }
 
     /// Store a non-Normal layer's blend preview: the cached hidden backdrop and
@@ -345,29 +345,29 @@ impl qobject::PictureView {
             return false;
         };
         let union = move_group_union(doc, paths);
-        rust.move_base = Some(base);
-        rust.move_base_origin = origin;
-        rust.move_view = None;
-        rust.move_view_pixels = Default::default();
-        rust.move_layer = Some(image);
-        rust.move_x = x;
-        rust.move_y = y;
-        rust.move_layer_offset = (0, 0);
+        rust.movement.base = Some(base);
+        rust.movement.base_origin = origin;
+        rust.movement.view = None;
+        rust.movement.view_pixels = Default::default();
+        rust.movement.layer = Some(image);
+        rust.movement.x = x;
+        rust.movement.y = y;
+        rust.movement.layer_offset = (0, 0);
         // The blend and opacity are baked into the image; C++ draws it with
         // source composition, replacing the backdrop it already contains.
-        rust.move_opacity = 255;
-        rust.move_blend = Some(blend);
+        rust.movement.opacity = 255;
+        rust.movement.blend = Some(blend);
         let (above_image, above_origin, above_scale) = match above {
             Some((image, origin)) => (Some(image), Some(origin), 1i32 << presented.0.clamp(0, 16)),
             None => (None, None, 1),
         };
-        rust.move_above = above_image;
-        rust.move_above_origin = above_origin;
-        rust.move_above_scale = above_scale;
-        rust.move_above_presented = above_origin.map(|_| presented);
-        rust.move_prepared_revision = rust.session.content_revision;
-        rust.move_prepared_layer = move_group_key(paths);
-        rust.move_prepared_union = union;
+        rust.movement.above = above_image;
+        rust.movement.above_origin = above_origin;
+        rust.movement.above_scale = above_scale;
+        rust.movement.above_presented = above_origin.map(|_| presented);
+        rust.movement.prepared_revision = rust.session.content_revision;
+        rust.movement.prepared_layer = move_group_key(paths);
+        rust.movement.prepared_union = union;
         true
     }
 
@@ -419,55 +419,55 @@ impl qobject::PictureView {
             Some((base, origin)) => (base, Some(origin)),
             None => (build_move_preview_base(doc, &paths, gpu_compute), None),
         };
-        rust.move_base = Some(base);
-        rust.move_base_origin = origin;
-        rust.move_view = None;
-        rust.move_view_pixels = Default::default();
-        rust.move_layer = Some(layer_image);
-        rust.move_x = x;
-        rust.move_y = y;
-        rust.move_layer_offset = offset;
-        rust.move_opacity = opacity;
-        rust.move_blend = None;
+        rust.movement.base = Some(base);
+        rust.movement.base_origin = origin;
+        rust.movement.view = None;
+        rust.movement.view_pixels = Default::default();
+        rust.movement.layer = Some(layer_image);
+        rust.movement.x = x;
+        rust.movement.y = y;
+        rust.movement.layer_offset = offset;
+        rust.movement.opacity = opacity;
+        rust.movement.blend = None;
         let (above_image, above_origin, above_scale) = match above {
             Some((image, origin)) => (Some(image), Some(origin), 1i32 << presented.0.clamp(0, 16)),
             None => (None, None, 1),
         };
-        rust.move_above = above_image;
-        rust.move_above_origin = above_origin;
-        rust.move_above_scale = above_scale;
-        rust.move_above_presented = above_origin.map(|_| presented);
-        rust.move_prepared_revision = rust.session.content_revision;
-        rust.move_prepared_layer = move_group_key(&paths);
-        rust.move_prepared_union = move_group_union(doc, &paths);
+        rust.movement.above = above_image;
+        rust.movement.above_origin = above_origin;
+        rust.movement.above_scale = above_scale;
+        rust.movement.above_presented = above_origin.map(|_| presented);
+        rust.movement.prepared_revision = rust.session.content_revision;
+        rust.movement.prepared_layer = move_group_key(&paths);
+        rust.movement.prepared_union = move_group_union(doc, &paths);
         true
     }
 
     pub fn move_preview_base(&self) -> QImage {
-        self.rust().move_base.clone().unwrap_or_default()
+        self.rust().movement.base.clone().unwrap_or_default()
     }
 
     /// The layers above the moving group over transparency, drawn back over the
     /// moving image so the preview keeps the stacking order (#1250); null when
     /// the group is topmost.
     pub fn move_preview_above(&self) -> QImage {
-        self.rust().move_above.clone().unwrap_or_default()
+        self.rust().movement.above.clone().unwrap_or_default()
     }
 
     pub fn move_preview_layer(&self) -> QImage {
-        self.rust().move_layer.clone().unwrap_or_default()
+        self.rust().movement.layer.clone().unwrap_or_default()
     }
 
     pub fn move_preview_x(&self) -> i32 {
-        self.rust().move_x
+        self.rust().movement.x
     }
 
     pub fn move_preview_y(&self) -> i32 {
-        self.rust().move_y
+        self.rust().movement.y
     }
 
     pub fn move_preview_opacity(&self) -> i32 {
-        self.rust().move_opacity
+        self.rust().movement.opacity
     }
 
     /// Rebuild a view preview's moving image when a drag of `(dx, dy)` has
@@ -478,27 +478,28 @@ impl qobject::PictureView {
         dx: i32,
         dy: i32,
     ) -> bool {
-        if self.rust().mask_move_baseline.is_some() {
+        if self.rust().movement.mask_move_baseline.is_some() {
             return self.render_mask_move_preview(dx, dy);
         }
         let mut guard = self.as_mut().rust_mut();
         let rust = &mut *guard;
-        if let Some(blend) = rust.move_blend.as_mut() {
+        if let Some(blend) = rust.movement.blend.as_mut() {
             let gpu_compute = rust.gpu_compute;
             let Some((image, x, y)) = blend.render(dx, dy, gpu_compute) else {
                 return false;
             };
-            rust.move_layer = Some(image);
-            rust.move_x = x;
-            rust.move_y = y;
-            rust.move_opacity = 255;
+            rust.movement.layer = Some(image);
+            rust.movement.x = x;
+            rust.movement.y = y;
+            rust.movement.opacity = 255;
             return true;
         }
-        let (Some(view), Some(doc)) = (rust.move_view, rust.session.doc.as_ref()) else {
+        let (Some(view), Some(doc)) = (rust.movement.view, rust.session.doc.as_ref()) else {
             return false;
         };
         let paths: Vec<String> = rust
-            .move_prepared_layer
+            .movement
+            .prepared_layer
             .lines()
             .map(str::to_string)
             .collect();
@@ -507,11 +508,11 @@ impl qobject::PictureView {
         else {
             return false;
         };
-        rust.move_layer = Some(buffer_to_image(&pixels));
-        rust.move_view_pixels.layer = Some(pixels);
-        rust.move_x = view.region.left;
-        rust.move_y = view.region.top;
-        rust.move_view = Some(view);
+        rust.movement.layer = Some(buffer_to_image(&pixels));
+        rust.movement.view_pixels.layer = Some(pixels);
+        rust.movement.x = view.region.left;
+        rust.movement.y = view.region.top;
+        rust.movement.view = Some(view);
         true
     }
 
@@ -523,8 +524,8 @@ impl qobject::PictureView {
         // preview and a blend preview are rebuilt on every press
         // (`move_cache_valid`).
         let mut rust = self.as_mut().rust_mut();
-        rust.move_blend = None;
-        rust.move_drag_active = false;
+        rust.movement.blend = None;
+        rust.movement.drag_active = false;
     }
 
     pub fn commit_move(mut self: Pin<&mut Self>, dx: i32, dy: i32) -> bool {
@@ -584,9 +585,9 @@ impl qobject::PictureView {
         }
         self.as_mut()
             .commit_move_edit("Move Layer", |_| Edit::regions(vec![dirty], false));
-        if self.rust().lazy_move_pending {
+        if self.rust().movement.lazy_pending {
             let mut rust = self.as_mut().rust_mut();
-            if rust.move_view.is_some() {
+            if rust.movement.view.is_some() {
                 rust.bake_move_stand_in(dx, dy);
             } else {
                 rust.paint_reduced_stand_in(&[dirty]);
@@ -646,26 +647,26 @@ impl PictureViewRust {
             self.gpu_compute,
         );
         let union = move_group_union(doc, paths);
-        self.move_base = Some(preview.base);
-        self.move_base_origin = Some(preview.base_origin);
-        self.move_layer = Some(preview.layer);
-        self.move_x = preview.view.region.left;
-        self.move_y = preview.view.region.top;
-        self.move_opacity = opacity;
-        self.move_view = Some(preview.view);
-        self.move_view_pixels = preview.pixels;
+        self.movement.base = Some(preview.base);
+        self.movement.base_origin = Some(preview.base_origin);
+        self.movement.layer = Some(preview.layer);
+        self.movement.x = preview.view.region.left;
+        self.movement.y = preview.view.region.top;
+        self.movement.opacity = opacity;
+        self.movement.view = Some(preview.view);
+        self.movement.view_pixels = preview.pixels;
         let (above_image, above_origin) = match above {
             Some((image, origin)) => (Some(image), Some(origin)),
             None => (None, None),
         };
-        self.move_above = above_image;
-        self.move_above_origin = above_origin;
-        self.move_above_scale = 1i32 << self.presented_level.clamp(0, 16);
-        self.move_above_presented =
+        self.movement.above = above_image;
+        self.movement.above_origin = above_origin;
+        self.movement.above_scale = 1i32 << self.presented_level.clamp(0, 16);
+        self.movement.above_presented =
             above_origin.map(|_| (self.presented_level, self.presented_rect));
-        self.move_prepared_revision = self.session.content_revision;
-        self.move_prepared_layer = move_group_key(paths);
-        self.move_prepared_union = union;
+        self.movement.prepared_revision = self.session.content_revision;
+        self.movement.prepared_layer = move_group_key(paths);
+        self.movement.prepared_union = union;
         true
     }
 }

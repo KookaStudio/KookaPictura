@@ -31,7 +31,7 @@ fn apply_component_merge(rust: &mut PictureViewRust) -> Edit {
         return replace_path_layer(rust, &target, candidate);
     }
 
-    let Some(path) = active_path_mut(doc, rust.active_path) else {
+    let Some(path) = active_path_mut(doc, rust.paths.active()) else {
         return Edit::None;
     };
     let Some(merged) =
@@ -114,7 +114,7 @@ pub(in crate::cxxqt_object::paths) fn path_apply_component_operation(
             };
         }
 
-        let Some(path) = active_path_mut(doc, rust.active_path) else {
+        let Some(path) = active_path_mut(doc, rust.paths.active()) else {
             return Edit::None;
         };
         let Some(result) = pictura_select::apply_path_area_operation(
@@ -142,7 +142,7 @@ fn replace_path_layer(rust: &mut PictureViewRust, target: &str, candidate: Layer
         return Edit::None;
     };
     *layer = candidate;
-    rust.layer_path_editing = None;
+    rust.paths.set_editing(None);
     let after = pictura_render::damage::content_influence(doc, target);
     match pictura_render::damage::union(before, after) {
         Some(rect) => Edit::regions(vec![rect], true),

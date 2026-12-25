@@ -40,18 +40,18 @@ pub fn set_color_settings_profiles(
     {
         let mut rust = view.as_mut().rust_mut();
         if let Some(policy) = Policy::from_code(cmyk_policy) {
-            rust.cmyk_policy = policy;
+            rust.colors.set_cmyk_policy(policy);
         }
         if let Some(policy) = Policy::from_code(gray_policy) {
-            rust.gray_policy = policy;
+            rust.colors.set_gray_policy(policy);
         }
         pictura_codec::set_working_spaces(Some(&gray), Some(&spot));
-        rust.working_cmyk = profile.clone();
-        rust.working_gray = gray;
-        rust.working_spot = spot;
-        rust.conversion_options = options;
-        rust.ask_mismatch_open = ask_mismatch;
-        rust.ask_missing_open = ask_missing;
+        rust.colors.set_working_cmyk(profile.clone());
+        rust.colors.set_working_gray(gray);
+        rust.colors.set_working_spot(spot);
+        rust.colors.set_conversion_options(options);
+        rust.colors.set_ask_mismatch_open(ask_mismatch);
+        rust.colors.set_ask_missing_open(ask_missing);
     }
     install_picker(&profile, options);
 }
@@ -72,7 +72,7 @@ pub fn registered_working_spaces() -> QStringList {
 }
 
 pub fn gray_policy(view: &PictureView) -> i32 {
-    view.rust().gray_policy.to_code()
+    view.rust().colors.gray_policy().to_code()
 }
 
 pub fn color_profile_choices(space: i32, include_installed: bool) -> Vec<ColorProfileRow> {

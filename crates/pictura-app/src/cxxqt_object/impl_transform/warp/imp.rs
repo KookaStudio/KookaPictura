@@ -393,7 +393,7 @@ pub(in crate::cxxqt_object::impl_transform) fn refresh_warp_preview(
         let rust = view.rust();
         // The warped image keeps the level the session's base was built at,
         // so base and layer share one scale (#1297).
-        let level = rust.transform_preview_level;
+        let level = rust.movement.level;
         let doc = rust.session.doc.as_ref()?;
         let session = rust.session.live.transform()?;
         let warp = session.warp.as_ref()?;
@@ -431,9 +431,9 @@ pub(in crate::cxxqt_object::impl_transform) fn refresh_warp_preview(
         return false;
     };
     let mut rust = view.as_mut().rust_mut();
-    rust.move_layer = Some(image);
-    rust.move_x = x;
-    rust.move_y = y;
+    rust.movement.layer = Some(image);
+    rust.movement.x = x;
+    rust.movement.y = y;
     true
 }
 
@@ -491,14 +491,14 @@ pub(super) fn transform_leave_warp(mut view: Pin<&mut PictureView>) -> bool {
     let preview = {
         let rust = view.rust();
         // A reduced preview's image covers `2^level` document pixels a pixel.
-        let scale = f64::from(1u32 << rust.transform_preview_level);
-        match (rust.move_layer.as_ref(), rust.session.live.transform()) {
+        let scale = f64::from(1u32 << rust.movement.level);
+        match (rust.movement.layer.as_ref(), rust.session.live.transform()) {
             (Some(layer), Some(session))
                 if session.warp.is_some() && layer.width() > 0 && layer.height() > 0 =>
             {
                 Some((
-                    f64::from(rust.move_x),
-                    f64::from(rust.move_y),
+                    f64::from(rust.movement.x),
+                    f64::from(rust.movement.y),
                     f64::from(layer.width()) * scale,
                     f64::from(layer.height()) * scale,
                 ))

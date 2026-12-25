@@ -100,11 +100,11 @@ impl qobject::PictureView {
     fn take_place_policy(mut self: Pin<&mut Self>, native: bool) -> Policy {
         let mut rust = self.as_mut().rust_mut();
         if native {
-            return rust.color_policy;
+            return rust.colors.color_policy();
         }
-        rust.open_policy_override
-            .take()
-            .unwrap_or(rust.color_policy)
+        rust.colors
+            .take_override()
+            .unwrap_or(rust.colors.color_policy())
     }
 
     /// Whether `path` resolves to a replaceable smart-object layer. Read-only.

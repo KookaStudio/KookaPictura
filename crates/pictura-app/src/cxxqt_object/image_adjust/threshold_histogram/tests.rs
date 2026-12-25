@@ -17,9 +17,9 @@ fn threshold_histogram_weights_editable_masks() {
     let mut rust = PictureViewRust {
         session: DocumentSession::with_document(doc),
         layer_target: LayerTarget::only("0"),
-        mask_edit_target: Some("0".into()),
         ..Default::default()
     };
+    rust.layers.set_edit_target(Some("0".into()));
     rust.session.set_selection(Some(Selection {
         width: 2,
         height: 1,
@@ -68,7 +68,7 @@ fn threshold_histogram_samples_small_selection_on_large_source() {
     expected[155] = 4 * 255;
     assert_eq!(threshold_bins(&rust, ""), expected);
     assert_eq!(threshold_bins(&rust, ""), expected);
-    assert_eq!(rust.selection_bounds_computes.get(), 1);
+    assert_eq!(rust.selection_cache.bounds_computes(), 1);
 
     let full = PsdRect {
         left: 0,

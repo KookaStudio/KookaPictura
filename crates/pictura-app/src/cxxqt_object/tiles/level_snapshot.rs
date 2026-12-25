@@ -76,7 +76,7 @@ impl PictureViewRust {
             painting: self.painting(),
             preview: self.tiles.preview.borrow().clone(),
             hdr: self.hdr_preview_options(),
-            hdr_merged: self.hdr_merged_current && !self.display_preview_active(),
+            hdr_merged: self.native_pixels.merged() && !self.display_preview_active(),
             ticket,
             local,
             keys,

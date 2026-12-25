@@ -13,9 +13,10 @@ pub(super) fn set_layers_panel_options(
     add_mask_by_default: bool,
 ) {
     let mut rust = view.as_mut().rust_mut();
-    rust.add_copy = add_copy;
-    rust.use_default_masks = use_default_masks;
-    rust.add_mask_by_default = add_mask_by_default;
+    rust.preferences.set_add_copy(add_copy);
+    rust.preferences.set_use_default_masks(use_default_masks);
+    rust.preferences
+        .set_add_mask_by_default(add_mask_by_default);
 }
 
 pub(super) fn lock_group_layers_run(mut view: Pin<&mut PictureView>, group_path: &QString) -> i32 {
@@ -53,7 +54,7 @@ pub(super) fn layer_duplicate_to(
     let path = path.to_string();
     let target = target.to_string();
     let edit = view.as_mut().edit("Duplicate Layer", |rust| {
-        let add_copy = rust.add_copy;
+        let add_copy = rust.preferences.add_copy();
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };

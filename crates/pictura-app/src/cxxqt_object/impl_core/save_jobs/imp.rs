@@ -60,7 +60,7 @@ fn save_start_with_compatibility(
     compatibility: Option<bool>,
 ) -> bool {
     super::super::super::helpers::memory_gate::clear();
-    rust.last_native_save = NativeSaveResult {
+    rust.native_save.result = NativeSaveResult {
         code: ErrorCode::InvalidArg.status().raw(),
         ..Default::default()
     };
@@ -72,7 +72,7 @@ fn save_start_with_compatibility(
     {
         return false;
     }
-    if rust.save_job.is_some() {
+    if rust.native_save.job.is_some() {
         return false;
     }
     let suffix = Path::new(path)
@@ -96,8 +96,8 @@ fn save_start_with_compatibility(
     // A document missing tiles lost from scratch is never written (#1217).
     if crate::history::unreadable_tiles(doc_ref) > 0 {
         super::super::super::helpers::memory_gate::refuse_for_scratch();
-        rust.last_native_save.code = ErrorCode::Scratch.status().raw();
-        rust.last_native_save.admission = 2;
+        rust.native_save.result.code = ErrorCode::Scratch.status().raw();
+        rust.native_save.result.admission = 2;
         return false;
     }
     // Held by the worker until its write lands, so other edits see the room
@@ -110,16 +110,17 @@ fn save_start_with_compatibility(
                 SaveAdmission::Memory => (ErrorCode::Host, 1),
                 SaveAdmission::ScratchFull => (ErrorCode::Scratch, 3),
             };
-            rust.last_native_save.code = code.status().raw();
-            rust.last_native_save.admission = admission;
+            rust.native_save.result.code = code.status().raw();
+            rust.native_save.result.admission = admission;
             return false;
         }
     };
-    let fault = std::mem::take(&mut rust.save_fault_for_test);
+    let fault = rust.injection.take_save_fault();
     let embed = rust
-        .save_embed_profile
+        .save
+        .embed_profile()
         .unwrap_or_else(|| save_embed_default(rust, true));
-    let dirty = session.dirty && !rust.hdr_merged_current;
+    let dirty = session.dirty && !rust.native_pixels.merged();
     let planes = store_planes(session.vanishing_planes.as_deref(), doc_ref);
     let start_history = session.history.current_id();
     let start_revision = session.content_revision;
@@ -134,8 +135,8 @@ fn save_start_with_compatibility(
         Err(()) => (None, true),
     };
     let print_resources = session.print_resources.clone();
-    let delay = rust.save_delay_for_test;
-    let sync_failure = rust.save_sync_failure_for_test;
+    let delay = rust.injection.save_delay();
+    let sync_failure = rust.injection.save_sync_failure();
     let psb = format == pictura_codec::SaveFormat::Psb;
     let worker_path = path.to_string();
     let job_path = path.to_string();
@@ -261,10 +262,10 @@ fn save_start_with_compatibility(
             (publication, result)
         });
     let Ok(handle) = handle else {
-        rust.last_native_save.code = ErrorCode::Host.status().raw();
+        rust.native_save.result.code = ErrorCode::Host.status().raw();
         return false;
     };
-    rust.save_job = Some(SaveJob {
+    rust.native_save.job = Some(SaveJob {
         handle,
         progress,
         path: job_path,
@@ -353,13 +354,14 @@ pub(in crate::cxxqt_object) fn prepare_compatibility_save(
 }
 
 pub(in crate::cxxqt_object) fn save_running_rust(rust: &PictureViewRust) -> bool {
-    rust.save_job
+    rust.native_save
+        .job
         .as_ref()
         .is_some_and(|job| !job.handle.is_finished())
 }
 
 fn finish(rust: &mut PictureViewRust) -> NativeSaveResult {
-    let Some(job) = rust.save_job.take() else {
+    let Some(job) = rust.native_save.job.take() else {
         return NativeSaveResult {
             code: ErrorCode::InvalidArg.status().raw(),
             ..Default::default()
@@ -387,11 +389,14 @@ fn finish(rust: &mut PictureViewRust) -> NativeSaveResult {
         admission: 0,
         replaced,
     };
-    rust.last_native_save = result;
+    rust.native_save.result = result;
     if replaced {
         return result;
     }
-    if !job.copy && outcome == SaveOutcome::Saved && rust.history_auto_snapshot_on_save {
+    if !job.copy
+        && outcome == SaveOutcome::Saved
+        && rust.preferences.history_auto_snapshot_on_save()
+    {
         let label = format!("Snapshot {}", rust.session.history.snapshot_count() + 1);
         if let Some(snapshot) = rust.named_snapshot() {
             let target = rust.layer_target.clone();
@@ -442,7 +447,8 @@ pub(in crate::cxxqt_object) fn save_finish_rust(rust: &mut PictureViewRust) -> b
 
 pub(super) fn save_progress(view: &PictureView) -> i32 {
     view.rust()
-        .save_job
+        .native_save
+        .job
         .as_ref()
         .map_or(-1, |job| job.progress.load(Ordering::Relaxed))
 }
@@ -461,15 +467,18 @@ pub(super) fn save_finish_result(mut view: Pin<&mut PictureView>) -> NativeSaveR
 }
 
 pub(super) fn save_last_result(view: &PictureView) -> NativeSaveResult {
-    view.rust().last_native_save
+    view.rust().native_save.result
 }
 
 pub(super) fn save_set_fault_for_test(mut view: Pin<&mut PictureView>, fault: i32) {
-    view.as_mut().rust_mut().save_fault_for_test = fault;
+    view.as_mut().rust_mut().injection.set_save_fault(fault);
 }
 
 pub(super) fn save_set_sync_failure(mut view: Pin<&mut PictureView>, fail: bool) {
-    view.as_mut().rust_mut().save_sync_failure_for_test = fail;
+    view.as_mut()
+        .rust_mut()
+        .injection
+        .set_save_sync_failure(fail);
 }
 
 pub(super) fn save_start(mut view: Pin<&mut PictureView>, path: &QString, format_id: i32) -> bool {
@@ -529,7 +538,13 @@ pub(super) fn save_finish(mut view: Pin<&mut PictureView>) -> bool {
 }
 
 pub(super) fn save_set_delay(mut view: Pin<&mut PictureView>, ms: u64) {
-    view.as_mut().rust_mut().save_delay_for_test = ms;
+    view.as_mut().rust_mut().injection.set_save_delay(ms);
+}
+
+#[derive(Default)]
+pub(in crate::cxxqt_object) struct NativeSaveState {
+    job: Option<SaveJob>,
+    result: NativeSaveResult,
 }
 
 #[cfg(test)]

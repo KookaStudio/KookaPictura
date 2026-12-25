@@ -136,7 +136,8 @@ fn run(
                 false,
             ),
             None => {
-                rust.filter_error = Some("the Apply Image source is unavailable".to_string());
+                rust.filters
+                    .set_error(Some("the Apply Image source is unavailable".to_string()));
                 None
             }
         }

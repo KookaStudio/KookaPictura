@@ -62,7 +62,7 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_ref() else {
                 return false;
             };
-            let mask = if rust.add_mask_by_default {
+            let mask = if rust.preferences.add_mask_by_default() {
                 Some(default_layer_mask(
                     doc,
                     rust.session
@@ -75,7 +75,7 @@ impl qobject::PictureView {
             };
             (
                 rust.layer_target.anchor().unwrap_or("").to_string(),
-                rust.add_mask_by_default,
+                rust.preferences.add_mask_by_default(),
                 mask,
                 pictura_render::document_color_mode(doc) == pictura_core::ColorMode::Cmyk,
             )
@@ -128,7 +128,7 @@ impl qobject::PictureView {
                         .and_then(|doc| pictura_render::resolve_path(doc, &created))
                         .is_some_and(|layer| layer.mask.is_some());
                     if has_mask {
-                        rust.mask_edit_target = Some(created.clone());
+                        rust.layers.set_edit_target(Some(created.clone()));
                     }
                 }
                 // A recomposite is not a structural edit, so clear the solo

@@ -241,7 +241,7 @@ fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
                     pictura_render::LayerMaskKind::RevealAll,
                     None,
                 ));
-                target.mask_edit_target = Some("0".to_string());
+                target.layers.set_edit_target(Some("0".to_string()));
             }
             let config = StrokeConfig {
                 mode,

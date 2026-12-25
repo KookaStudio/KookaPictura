@@ -448,7 +448,7 @@ fn soloed() -> PictureViewRust {
         ..Default::default()
     });
     let mut view = view_of(doc);
-    view.mask_solo = Some("1".to_string());
+    view.layers.set_solo(Some("1".to_string()));
     view.rebuild_mask_solo_source();
     view
 }
@@ -493,7 +493,7 @@ fn solo_mask_restore_presents_visible_tiles() {
     assert_mask_matches(&view);
 
     // Leaving solo presents the restored document view.
-    view.mask_solo = None;
+    view.layers.set_solo(None);
     view.drop_mask_solo_source();
     assert_eq!(view.canvas_source(), TileSource::Composite);
     assert_presented_levels_match(&view);
@@ -619,7 +619,7 @@ fn ending_solo_drops_queued_mask_tiles() {
         ..key
     };
     view.tiles.wanted.get_mut().extend([key, composite]);
-    view.mask_solo = None;
+    view.layers.set_solo(None);
     view.drop_mask_solo_source();
     let wanted = view.tiles.wanted.get_mut();
     assert!(!wanted.contains(&key), "the mask key is dropped");

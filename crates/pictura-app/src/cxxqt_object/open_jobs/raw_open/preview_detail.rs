@@ -108,14 +108,15 @@ impl RawPreviewDetail {
 pub fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail> {
     Box::new(RawPreviewDetail::new(
         view.rust()
-            .pending_raw
+            .opening
+            .raw()
             .as_ref()
             .map(|pending| Arc::clone(&pending.source)),
     ))
 }
 
 pub fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32> {
-    let Some(pending) = view.rust().pending_raw.as_ref() else {
+    let Some(pending) = view.rust().opening.raw().as_ref() else {
         return Vec::new();
     };
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());

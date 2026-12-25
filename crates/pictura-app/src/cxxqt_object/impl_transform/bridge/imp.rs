@@ -190,18 +190,19 @@ pub(super) fn layer_content_bounds_extents(view: &PictureView, path: &QString) -
 
 pub(super) fn move_preview_base_origin(view: &PictureView) -> Vec<i32> {
     view.rust()
-        .move_base_origin
+        .movement
+        .base_origin
         .map_or_else(Vec::new, |(x, y)| vec![x, y])
 }
 
 pub(super) fn move_preview_scale(view: &PictureView) -> i32 {
-    view.rust().move_view.map_or(1, |view| view.scale())
+    view.rust().movement.view.map_or(1, |view| view.scale())
 }
 
 pub(super) fn transform_preview_scale(view: &PictureView) -> i32 {
     let rust = view.rust();
     if rust.session.live.transform().is_some() {
-        1 << rust.transform_preview_level
+        1 << rust.movement.level
     } else {
         1
     }
@@ -212,7 +213,7 @@ pub(super) fn set_transform_preview_pixels_for_test(pixels: i64) {
 }
 
 pub(super) fn move_preview_content_extents(view: &PictureView) -> Vec<i32> {
-    view.rust().move_view.map_or_else(Vec::new, |view| {
+    view.rust().movement.view.map_or_else(Vec::new, |view| {
         let rect = view.content;
         vec![rect.left, rect.top, rect.right, rect.bottom]
     })
@@ -220,16 +221,17 @@ pub(super) fn move_preview_content_extents(view: &PictureView) -> Vec<i32> {
 
 pub(super) fn move_preview_above_origin(view: &PictureView) -> Vec<i32> {
     view.rust()
-        .move_above_origin
+        .movement
+        .above_origin
         .map_or_else(Vec::new, |(x, y)| vec![x, y])
 }
 
 pub(super) fn move_preview_above_scale(view: &PictureView) -> i32 {
-    view.rust().move_above_scale
+    view.rust().movement.above_scale
 }
 
 pub(super) fn move_preview_source_composition(view: &PictureView) -> bool {
-    view.rust().move_blend.is_some()
+    view.rust().movement.blend.is_some()
 }
 
 pub(super) fn move_preview_follow(view: Pin<&mut PictureView>, dx: i32, dy: i32) -> bool {
@@ -341,10 +343,10 @@ pub(super) fn transform_preview_local_matrix_extents(view: &PictureView) -> Vec<
     if session.warp.is_some() {
         return vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
     }
-    if rust.move_layer.is_none() {
+    if rust.movement.layer.is_none() {
         return Vec::new();
     }
-    let (x, y) = (f64::from(rust.move_x), f64::from(rust.move_y));
+    let (x, y) = (f64::from(rust.movement.x), f64::from(rust.movement.y));
     if !quad_driven(session) {
         // The similarity map conjugated into the image's own coordinates:
         // `q_local = A·(p_local + o) + t − o` for the image origin `o`.
@@ -416,11 +418,11 @@ pub(super) fn transform_set_show_pivot(mut view: Pin<&mut PictureView>, on: bool
 }
 
 pub(super) fn transform_set_controls(mut view: Pin<&mut PictureView>, controls: bool) {
-    view.as_mut().rust_mut().transform_controls = controls;
+    view.as_mut().rust_mut().movement.controls = controls;
 }
 
 pub(super) fn transform_controls_session(view: &PictureView) -> bool {
-    view.rust().transform_controls
+    view.rust().movement.controls
 }
 
 pub(super) fn transform_set_width(view: Pin<&mut PictureView>, pct: f64, link: bool) -> bool {

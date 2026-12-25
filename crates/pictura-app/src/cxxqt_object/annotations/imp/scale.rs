@@ -39,7 +39,7 @@ pub(in crate::cxxqt_object::annotations) fn measurement_scale_text(view: &Pictur
 
 pub(in crate::cxxqt_object::annotations) fn calibrated_ruler_length(view: &PictureView) -> f64 {
     custom_scale(view)
-        .zip(view.rust().ruler)
+        .zip(view.rust().tools.ruler())
         .map_or(f64::NAN, |(scale, ruler)| {
             scale.logical_distance(ruler.measure().distance)
         })

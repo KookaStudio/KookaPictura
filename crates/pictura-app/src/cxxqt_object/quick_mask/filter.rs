@@ -42,7 +42,7 @@ impl PictureViewRust {
             ActiveOp::ApplyImage(_) => return None,
         };
         if let Err(error) = result {
-            self.filter_error = Some(error.to_string());
+            self.filters.set_error(Some(error.to_string()));
             return None;
         }
         self.session.quick_mask.coverage = baseline.clone();

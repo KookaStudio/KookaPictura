@@ -129,7 +129,7 @@ pub fn image_processor_raw_preview_start(
     store: i32,
 ) {
     let path = path.to_string();
-    view.as_mut().rust_mut().pending_raw = None;
+    view.as_mut().rust_mut().opening.set_raw(None);
     let request = view.as_mut().rust_mut().begin_open_request();
     let qt_thread = view.as_ref().get_ref().qt_thread();
     std::thread::spawn(move || {
@@ -138,12 +138,12 @@ pub fn image_processor_raw_preview_start(
             .queue(move |mut view| {
                 let status = {
                     let mut rust = view.as_mut().rust_mut();
-                    if rust.open_cancelled || request != rust.open_request {
+                    if rust.opening.cancelled() || request != rust.opening.request() {
                         return;
                     }
                     match decoded {
                         Ok(pending) => {
-                            rust.pending_raw = Some(Box::new(pending));
+                            rust.opening.set_raw(Some(Box::new(pending)));
                             "raw".to_string()
                         }
                         Err(error) => format!("error:{error}"),
@@ -162,7 +162,7 @@ pub fn image_processor_raw_preview_start(
 
 /// Validate exactly the settings accepted from the preview dialog.
 pub fn image_processor_raw_validate(view: &PictureView, settings: &QString) -> QString {
-    if view.rust().pending_raw.is_none() {
+    if view.rust().opening.raw().is_none() {
         return QString::from("The Raw preview is no longer available.");
     }
     match pictura_codec::pictura_raw_from_text_checked(&settings.to_string()) {

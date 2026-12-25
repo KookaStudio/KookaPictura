@@ -87,7 +87,7 @@ fn selection_contour_cache_profile_6000x4000() {
         hit.as_secs_f64() * 1000.0
     );
     assert_eq!(first, second);
-    assert_eq!(rust.selection_contour_computes.get(), 1);
+    assert_eq!(rust.selection_cache.contour_computes(), 1);
 }
 
 /// Print-only 4000² Quick Selection profile: the press path (composite,
@@ -761,7 +761,7 @@ fn large_document_filter_profile() {
             );
         }
     }
-    rust.canvas_proxy = None;
+    rust.filters.set_proxy(None);
 
     // A commit on a worker: how long it runs, and what the UI thread still
     // does when it lands.

@@ -9,7 +9,7 @@ pub(super) fn auto_select_layer(view: &PictureView, x: i32, y: i32, group: bool)
     rust.session
         .doc
         .as_ref()
-        .and_then(|doc| auto_select_path(doc, x, y, group, rust.isolation.as_deref()))
+        .and_then(|doc| auto_select_path(doc, x, y, group, rust.layers.isolation().as_deref()))
         .map(QString::from)
         .unwrap_or_default()
 }
@@ -20,7 +20,7 @@ pub(super) fn layers_under_layer(view: &PictureView, x: i32, y: i32) -> QStringL
         .doc
         .as_ref()
         .map(|doc| {
-            layers_under_point(doc, x, y, rust.isolation.as_deref())
+            layers_under_point(doc, x, y, rust.layers.isolation().as_deref())
                 .into_iter()
                 .map(QString::from)
                 .collect()

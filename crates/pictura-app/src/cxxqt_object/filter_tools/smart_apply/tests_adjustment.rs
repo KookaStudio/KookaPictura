@@ -34,7 +34,7 @@ fn shadow_highlight_commit_appends_a_smart_filter() {
         "the source is untouched"
     );
     assert!(
-        rust.last_filter.is_none(),
+        rust.filters.last().is_none(),
         "Last Filter repeats filters only"
     );
 }
@@ -82,7 +82,7 @@ fn a_pointwise_adjustment_is_refused_on_a_smart_object() {
         commit_adjustment(&mut rust, &Adjustment::Invert),
         Some(false)
     );
-    assert!(rust.filter_error.is_some());
+    assert!(rust.filters.error().is_some());
     assert!(filters(&rust).is_empty());
 }
 

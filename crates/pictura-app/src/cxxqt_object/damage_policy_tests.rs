@@ -396,7 +396,7 @@ fn inserted_edit_with_pending_preview_rebuilds() {
 fn structural_region_edit_with_solo_mask_rebuilds() {
     set_for_this_thread(true);
     let mut view = view(vec![pixel_layer("base", 8, 8, (0, 0, 0))]);
-    view.mask_solo = Some("0".into());
+    view.layers.set_solo(Some("0".into()));
     let before = full_composites();
     view.apply_edit(
         "Delete",

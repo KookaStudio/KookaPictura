@@ -14,7 +14,8 @@ impl PictureViewRust {
             return None;
         }
         Some(
-            self.hdr_preview_draft
+            self.native_pixels
+                .draft()
                 .filter(|(generation, _)| *generation == self.session.document_generation)
                 .map_or_else(|| hdr_preview::get(doc), |(_, options)| options),
         )
@@ -86,7 +87,9 @@ pub fn set_hdr_preview_options(
     }
     {
         let mut rust = view.as_mut().rust_mut();
-        rust.hdr_preview_draft = (mode == 0).then_some((rust.session.document_generation, options));
+        let generation = rust.session.document_generation;
+        rust.native_pixels
+            .set_draft((mode == 0).then_some((generation, options)));
         rust.refresh_hdr_tiles();
     }
     if mode == 1 {
@@ -121,7 +124,7 @@ pub fn hdr_scene_pixel(view: &PictureView, x: i32, y: i32) -> Vec<f64> {
     pictura_render::hdr_scene_region(
         doc,
         rect,
-        view.rust().hdr_merged_current
+        view.rust().native_pixels.merged()
             && !view.rust().has_active_session()
             && !view.rust().display_preview_active(),
     )

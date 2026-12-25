@@ -10,9 +10,10 @@ pub(super) fn commit_start(
     last_filter: Option<(String, Vec<f64>)>,
 ) -> bool {
     rust.filter_jobs.commit_status = ErrorCode::InvalidArg.status();
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if rust.filter_jobs.commit.is_some() {
-        rust.filter_error = Some("a filter is already being applied".into());
+        rust.filters
+            .set_error(Some("a filter is already being applied".into()));
         return false;
     }
     let Some(closed) = start_filter_retirement(rust) else {
@@ -29,7 +30,7 @@ pub(super) fn commit_start(
     if restore_composite {
         let _ = cancel_filter_preview(rust);
     }
-    rust.canvas_proxy = None;
+    rust.filters.set_proxy(None);
     let source_state = commit_source_state(rust);
     let mut preview = rust.filter_jobs.preview.take();
     let source = if let Some(preview) = preview.as_mut() {
@@ -182,7 +183,8 @@ pub(super) fn commit_start(
         token.cancel();
         rust.filter_jobs.restore_retiring_preview(retiring);
         rust.filter_jobs.restore_retiring_preview(pending);
-        rust.filter_error = Some("could not start the filter worker".into());
+        rust.filters
+            .set_error(Some("could not start the filter worker".into()));
         rust.filter_jobs.commit_status = ErrorCode::Host.status();
         return false;
     };

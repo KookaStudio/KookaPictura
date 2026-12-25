@@ -89,7 +89,7 @@ impl PictureViewRust {
         let doc = self.session.doc.as_ref()?;
         if self.has_active_session()
             || self.session.pending_previews.any()
-            || self.mask_solo.is_some()
+            || self.layers.solo().is_some()
         {
             return None;
         }
@@ -115,7 +115,7 @@ impl PictureViewRust {
         };
         self.large_move_area(edit).is_some()
             && !doc.composite_is_authoritative()
-            && self.move_composite_delay_for_test == 0
+            && self.injection.move_composite_delay() == 0
     }
 
     /// Whether a Move commit's composite should leave the GUI thread.
@@ -144,23 +144,23 @@ impl PictureViewRust {
             return false;
         };
         let hint = edit.history_hint().map(<[PsdRect]>::to_vec);
-        let generation = self.composite_generation.wrapping_add(1);
-        self.composite_generation = generation;
+        let generation = self.deferred.composite_generation.wrapping_add(1);
+        self.deferred.composite_generation = generation;
         // The move is committed even though its composite is not current yet.
         self.session.dirty = true;
-        self.deferred_composite = Some(DeferredComposite {
+        self.deferred.composite = Some(DeferredComposite {
             generation,
             label: label.to_string(),
             hint,
             rects: rects.clone(),
             target: self.layer_target.clone(),
         });
-        self.pending_move_job = Some(CompositeJob {
+        self.deferred.pending_move_job = Some(CompositeJob {
             generation,
             doc,
             rects,
             gpu_compute: self.gpu_compute,
-            delay_ms: self.move_composite_delay_for_test,
+            delay_ms: self.injection.move_composite_delay(),
         });
         true
     }
@@ -179,7 +179,7 @@ impl PictureViewRust {
         };
         let progress = JobProgress::new();
         progress.set_stages(spec.paths.len() as u64);
-        let delay = self.transform_delay_for_test;
+        let delay = self.injection.transform_delay();
         let worker = {
             let (progress, apply) = (progress.clone(), spec.apply.clone());
             std::thread::spawn(move || {
@@ -193,7 +193,7 @@ impl PictureViewRust {
                 .map(|_| doc)
             })
         };
-        self.deferred_transform = Some(DeferredTransform {
+        self.deferred.transform = Some(DeferredTransform {
             label: label.to_string(),
             spec,
             lifted,
@@ -206,12 +206,13 @@ impl PictureViewRust {
 
     /// Whether a transform job is in flight or waiting to land.
     pub(in crate::cxxqt_object) fn transform_pending(&self) -> bool {
-        self.deferred_transform.is_some()
+        self.deferred.transform.is_some()
     }
 
     /// Whether a transform job's worker is still running.
     pub(in crate::cxxqt_object) fn transform_commit_running(&self) -> bool {
-        self.deferred_transform
+        self.deferred
+            .transform
             .as_ref()
             .and_then(|job| job.worker.as_ref())
             .is_some_and(|worker| !worker.is_finished())
@@ -221,7 +222,7 @@ impl PictureViewRust {
     /// commit; `None` after a cancel or an engine refusal, which leave the
     /// document and the session as they were.
     pub(in crate::cxxqt_object) fn land_transform(&mut self) -> Option<(String, Edit)> {
-        let mut job = self.deferred_transform.take()?;
+        let mut job = self.deferred.transform.take()?;
         let done = job.worker.take()?.join().ok().flatten()?;
         // Committed: the session ends without restoring a lift's `before`.
         drop(self.session.live.take_transform());
@@ -308,8 +309,8 @@ impl PictureViewRust {
     /// Finish a pending Move composite synchronously, before a reader or
     /// writer runs.
     pub(in crate::cxxqt_object) fn settle_move_composite(&mut self) -> Option<SettledMove> {
-        let pending = self.deferred_composite.take()?;
-        self.pending_move_job = None;
+        let pending = self.deferred.composite.take()?;
+        self.deferred.pending_move_job = None;
         let Some(regions) = self
             .session
             .doc
@@ -329,24 +330,24 @@ impl PictureViewRust {
         generation: u64,
         regions: Vec<RegionComposite>,
     ) -> Option<SettledMove> {
-        if self.deferred_composite.as_ref().map(|d| d.generation) != Some(generation) {
+        if self.deferred.composite.as_ref().map(|d| d.generation) != Some(generation) {
             return None;
         }
         if self.session.doc.is_none() {
             self.cancel_move_composite();
             return None;
         }
-        let pending = self.deferred_composite.take()?;
+        let pending = self.deferred.composite.take()?;
         Some(self.finish_move_composite(pending, regions, true))
     }
 
     /// Drop a pending Move composite or transform: its document is going away.
     pub(in crate::cxxqt_object) fn cancel_move_composite(&mut self) {
-        self.pending_move_job = None;
-        self.deferred_transform = None;
+        self.deferred.pending_move_job = None;
+        self.deferred.transform = None;
         self.drop_document_job();
-        self.lazy_move_pending = false;
-        if self.deferred_composite.take().is_some() {
+        self.movement.set_lazy_pending(false);
+        if self.deferred.composite.take().is_some() {
             metrics::cancel_edit();
         }
     }
@@ -354,7 +355,7 @@ impl PictureViewRust {
     /// Whether a Move preview is still waiting for its composite or display
     /// tiles.
     pub(in crate::cxxqt_object) fn move_composite_pending(&self) -> bool {
-        self.deferred_composite.is_some() || self.lazy_move_pending
+        self.deferred.composite.is_some() || self.movement.lazy_pending()
     }
 
     /// A pending move is an undoable state even though its history entry has
@@ -363,7 +364,7 @@ impl PictureViewRust {
         if self.session.read_only() && !self.session.recheck_compatibility_on_restore {
             return false;
         }
-        let pending = self.deferred_composite.is_some() || self.deferred_transform.is_some();
+        let pending = self.deferred.composite.is_some() || self.deferred.transform.is_some();
         self.session.history.can_undo() || (pending && self.session.history.count() > 0)
     }
 
@@ -371,8 +372,8 @@ impl PictureViewRust {
     /// or transform is pending.
     pub(in crate::cxxqt_object) fn can_redo(&self) -> bool {
         (!self.session.read_only() || self.session.recheck_compatibility_on_restore)
-            && self.deferred_composite.is_none()
-            && self.deferred_transform.is_none()
+            && self.deferred.composite.is_none()
+            && self.deferred.transform.is_none()
             && self.session.history.can_redo()
     }
 }
@@ -431,11 +432,12 @@ impl qobject::PictureView {
     /// Land a finished transform job: one history state and the deferred
     /// composite on success; nothing after a cancel, whose session resumes.
     pub(in crate::cxxqt_object) fn transform_commit_finish(mut self: Pin<&mut Self>) -> bool {
-        let placing = self.rust().pending_vector_place.is_some();
+        let placing = self.rust().placement.pending().is_some();
         if placing
             && self
                 .rust()
-                .deferred_transform
+                .deferred
+                .transform
                 .as_ref()
                 .is_some_and(|job| job.progress.cancelled())
         {
@@ -472,7 +474,7 @@ impl qobject::PictureView {
     /// Finish a pending transform or Move composite before a reader or writer
     /// runs.
     pub(in crate::cxxqt_object) fn settle_pending_composite(mut self: Pin<&mut Self>) {
-        if self.rust().lazy_move_pending {
+        if self.rust().movement.lazy_pending() {
             self.as_mut().finish_lazy_move();
         }
         // A caller that never ran the job window (the API, a test) waits here.
@@ -498,7 +500,7 @@ impl qobject::PictureView {
         }
         // A second drag may have started while this commit was on its worker;
         // its preview owns the canvas now.
-        if !self.rust().move_drag_active {
+        if !self.rust().movement.dragging() {
             self.as_mut().move_committed();
         }
     }
@@ -509,7 +511,10 @@ pub(in crate::cxxqt_object) fn move_composite_pending(view: &PictureView) -> boo
 }
 
 pub(in crate::cxxqt_object) fn move_composite_set_delay(mut view: Pin<&mut PictureView>, ms: u64) {
-    view.as_mut().rust_mut().move_composite_delay_for_test = ms;
+    view.as_mut()
+        .rust_mut()
+        .injection
+        .set_move_composite_delay(ms);
 }
 
 pub(in crate::cxxqt_object) fn transform_pending(view: &PictureView) -> bool {
@@ -522,13 +527,14 @@ pub(in crate::cxxqt_object) fn transform_commit_running(view: &PictureView) -> b
 
 pub(in crate::cxxqt_object) fn transform_commit_progress(view: &PictureView) -> i32 {
     view.rust()
-        .deferred_transform
+        .deferred
+        .transform
         .as_ref()
         .map_or(0, |job| job.progress.permille() as i32)
 }
 
 pub(in crate::cxxqt_object) fn transform_commit_cancel(view: Pin<&mut PictureView>) {
-    if let Some(job) = view.rust().deferred_transform.as_ref() {
+    if let Some(job) = view.rust().deferred.transform.as_ref() {
         job.progress.cancel();
     }
 }
@@ -538,7 +544,26 @@ pub(in crate::cxxqt_object) fn transform_commit_finish(view: Pin<&mut PictureVie
 }
 
 pub(in crate::cxxqt_object) fn transform_set_delay(mut view: Pin<&mut PictureView>, ms: u64) {
-    view.as_mut().rust_mut().transform_delay_for_test = ms;
+    view.as_mut().rust_mut().injection.set_transform_delay(ms);
+}
+
+#[derive(Default)]
+pub(in crate::cxxqt_object) struct DeferredJobs {
+    composite: Option<DeferredComposite>,
+    transform: Option<DeferredTransform>,
+    pending_move_job: Option<CompositeJob>,
+    composite_generation: u64,
+}
+impl DeferredJobs {
+    pub(in crate::cxxqt_object) fn take_move(&mut self) -> Option<CompositeJob> {
+        self.pending_move_job.take()
+    }
+    pub(in crate::cxxqt_object) fn take_transform(&mut self) -> Option<DeferredTransform> {
+        self.transform.take()
+    }
+    pub(in crate::cxxqt_object) fn compositing(&self) -> bool {
+        self.composite.is_some()
+    }
 }
 
 #[cfg(test)]

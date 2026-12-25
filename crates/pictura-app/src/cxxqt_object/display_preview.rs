@@ -100,8 +100,8 @@ impl PictureViewRust {
                 })
                 .collect()
         });
-        let hdr_merged_before = self.hdr_merged_current;
-        self.hdr_merged_current = false;
+        let hdr_merged_before = self.native_pixels.merged();
+        self.native_pixels.set_merged(false);
         self.display_preview = Some(DisplayPreview {
             paths,
             kind,
@@ -122,7 +122,7 @@ impl PictureViewRust {
     /// canvas last reported. `None` when the exact path must run instead.
     pub(super) fn present_display_preview(&mut self) -> Option<PsdRect> {
         if self.has_active_session()
-            || self.mask_solo.is_some()
+            || self.layers.solo().is_some()
             || self.hdr_preview_options().is_some()
         {
             return None;
@@ -198,7 +198,7 @@ impl PictureViewRust {
                 }
             }
         }
-        self.hdr_merged_current = preview.hdr_merged_before;
+        self.native_pixels.set_merged(preview.hdr_merged_before);
         self.reset_pyramid();
         preview.exact_fallback
     }
@@ -242,7 +242,7 @@ pub(super) fn commit_display_preview_core(
     let edit = preview.exact_edit(doc);
     let presented = preview.presented;
     if unchanged {
-        rust.hdr_merged_current = preview.hdr_merged_before;
+        rust.native_pixels.set_merged(preview.hdr_merged_before);
         return Some((
             false,
             Presentation {
@@ -487,10 +487,10 @@ mod tests {
     #[test]
     fn solo_mask_and_live_stroke_fall_back() {
         let mut view = view_of(document());
-        view.mask_solo = Some("0".to_string());
+        view.layers.set_solo(Some("0".to_string()));
         view.begin_display_preview(vec!["0".to_string()], PreviewKind::Opacity);
         assert!(view.present_display_preview().is_none());
-        view.mask_solo = None;
+        view.layers.set_solo(None);
         view.session
             .live
             .set_stroke_session(super::super::document_session::StrokeSession::default());

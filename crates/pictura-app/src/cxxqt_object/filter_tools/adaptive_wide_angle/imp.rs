@@ -561,7 +561,8 @@ pub(super) fn awa_begin(view: &PictureView) -> bool {
     {
         let path = rust.layer_target.single().unwrap_or_default();
         let upto = rust
-            .smart_filter_edit
+            .filters
+            .editing()
             .as_ref()
             .filter(|(p, _)| p == path)
             .map_or(usize::MAX, |(_, i)| *i);

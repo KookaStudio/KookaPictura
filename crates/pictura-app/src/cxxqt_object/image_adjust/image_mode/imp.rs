@@ -296,9 +296,9 @@ pub(super) fn convert_image_mode(view: Pin<&mut PictureView>, mode: &QString) ->
             let (icc, gray_icc, options) = {
                 let rust = view.rust();
                 (
-                    rust.working_cmyk.clone(),
-                    rust.working_gray.clone(),
-                    rust.conversion_options,
+                    rust.colors.working_cmyk().clone(),
+                    rust.colors.working_gray().clone(),
+                    rust.colors.conversion_options(),
                 )
             };
             commit(view, move |doc| {

@@ -692,7 +692,7 @@ fn a_second_start_while_running_is_refused() {
     // Keep the worker provably alive after its encode; an 8×8 document can
     // otherwise finish inside `thread::spawn`'s window and the second start
     // legitimately succeeds.
-    rust.save_delay_for_test = 200;
+    rust.injection.set_save_delay(200);
     let path = path("twice.psd");
     assert!(save_start_rust(&mut rust, &path, -1, false));
     assert!(!save_start_rust(&mut rust, &path, -1, false));
@@ -770,7 +770,7 @@ fn native_save_distinguishes_publication_failures() {
     assert!(!save_finish_rust(&mut rust));
     assert!(!rust.session.save_publication_uncertain);
     assert_eq!(std::fs::read(&target).unwrap(), b"prior snapshot");
-    rust.save_sync_failure_for_test = true;
+    rust.injection.set_save_sync_failure(true);
     assert!(save_start_rust(&mut rust, &target, -1, false));
     wait(&rust);
     assert!(!save_finish_rust(&mut rust));
@@ -847,7 +847,7 @@ fn copy_intent_skips_path_and_dirty() {
 fn native_save_replaced_session_panic() {
     let mut rust = view();
     let target = path("replaced-panic.psd");
-    rust.save_fault_for_test = 4;
+    rust.injection.set_save_fault(4);
     assert!(save_start_rust(&mut rust, &target, -1, false));
     let generation = rust.session.document_generation;
     rust.session = crate::cxxqt_object::document_session::DocumentSession::with_document(
@@ -880,14 +880,14 @@ fn admission_status_is_owned_by_the_save_attempt() {
     assert!(!save_start_rust(&mut rust, &target, -1, false));
     set_cgroup_for_test(-1, 0);
     clear();
-    assert_eq!(rust.last_native_save.code, ErrorCode::Host.status().raw());
-    assert_eq!(rust.last_native_save.admission, 1);
+    assert_eq!(rust.native_save.result.code, ErrorCode::Host.status().raw());
+    assert_eq!(rust.native_save.result.admission, 1);
 }
 
 #[test]
 fn save_finish_adds_snapshot_when_enabled() {
     let mut rust = view();
-    rust.history_auto_snapshot_on_save = true;
+    rust.preferences.set_history_auto_snapshot_on_save(true);
     let target = path("auto-snapshot.psd");
     assert!(save_start_rust(&mut rust, &target, -1, false));
     wait(&rust);
@@ -900,7 +900,7 @@ fn save_finish_adds_snapshot_when_enabled() {
 #[test]
 fn save_copy_does_not_add_snapshot() {
     let mut rust = view();
-    rust.history_auto_snapshot_on_save = true;
+    rust.preferences.set_history_auto_snapshot_on_save(true);
     let target = path("auto-snapshot-copy.psd");
     assert!(save_start_rust(&mut rust, &target, -1, true));
     wait(&rust);

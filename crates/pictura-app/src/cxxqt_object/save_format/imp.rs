@@ -35,7 +35,7 @@ fn save_settings(kind: i32, fields: &SaveFormatOptions, controls: &SaveControls)
 }
 
 pub fn clear_transient_save_options(mut view: Pin<&mut PictureView>) {
-    view.as_mut().rust_mut().save_transient_options = None;
+    view.as_mut().rust_mut().save.transient = None;
 }
 
 pub fn set_save_options(
@@ -44,45 +44,7 @@ pub fn set_save_options(
     options: &SaveFormatOptions,
     controls: &SaveControls,
 ) {
-    let o = normalize_save_options(*options);
-    let settings = save_settings(kind, &o, controls);
-    let mut rust = view.as_mut().rust_mut();
-    if settings.copy_only || settings.save_once {
-        rust.save_transient_options = Some(settings);
-        return;
-    }
-    rust.save_transient_options = None;
-    rust.save_options = Some(settings);
-    let raster = match SaveKind::from_code(kind) {
-        Some(SaveKind::Jpeg) => jpeg_raster_settings(&o),
-        Some(SaveKind::Gif) => {
-            rust.save_gif_options = Some(SaveGifOptions {
-                palette: o.gif_palette,
-                colors: o.gif_colors,
-                dither: o.gif_dither,
-                amount: o.gif_amount,
-                interlaced: o.gif_row_order == 1,
-            });
-            return;
-        }
-        Some(SaveKind::Png) => SaveRasterOptions {
-            compression: o.png_compression,
-            ..Default::default()
-        },
-        Some(SaveKind::Bmp) => SaveRasterOptions::default(),
-        Some(SaveKind::Tiff) => SaveRasterOptions {
-            quality: if o.tiff_compression == 4 {
-                save_jpeg_quality_percent(o.tiff_jpeg_quality)
-            } else {
-                -1
-            },
-            compression: o.tiff_compression,
-            matte: if o.tiff_transparency { -1 } else { 0xFFFFFF },
-            ..Default::default()
-        },
-        _ => return,
-    };
-    rust.save_raster_options = Some(raster);
+    view.as_mut().rust_mut().save.stage(kind, options, controls);
 }
 
 /// The options the Qt-boundary encoder honors for the next raster save. `-1`
@@ -265,6 +227,104 @@ pub fn save_document_format(
     copy: bool,
 ) -> bool {
     view.as_mut().save_as_format(path, format_id, copy)
+}
+
+#[derive(Default)]
+pub(in crate::cxxqt_object) struct SaveState {
+    /// The last Embed Color Profile choice accepted for this document.
+    embed_profile: Option<bool>,
+    /// The raster format options the next save of this document uses, set by the
+    /// per-format options dialog (`save_format.rs`); `None` uses the defaults.
+    raster: Option<SaveRasterOptions>,
+    /// Typed Save As kind and options for the engine writers.
+    options: Option<SaveSettings>,
+    transient: Option<SaveSettings>,
+    /// The GIF palette settings the next GIF save of this document uses.
+    gif: Option<SaveGifOptions>,
+}
+
+impl SaveState {
+    pub(in crate::cxxqt_object) fn reset_for_document(&mut self) {
+        *self = Self::default();
+    }
+    pub(in crate::cxxqt_object) fn stage(
+        &mut self,
+        kind: i32,
+        options: &SaveFormatOptions,
+        controls: &SaveControls,
+    ) {
+        let o = normalize_save_options(*options);
+        let settings = save_settings(kind, &o, controls);
+        if settings.copy_only || settings.save_once {
+            self.transient = Some(settings);
+            return;
+        }
+        self.transient = None;
+        self.options = Some(settings);
+        let raster = match SaveKind::from_code(kind) {
+            Some(SaveKind::Jpeg) => jpeg_raster_settings(&o),
+            Some(SaveKind::Gif) => {
+                self.gif = Some(SaveGifOptions {
+                    palette: o.gif_palette,
+                    colors: o.gif_colors,
+                    dither: o.gif_dither,
+                    amount: o.gif_amount,
+                    interlaced: o.gif_row_order == 1,
+                });
+                return;
+            }
+            Some(SaveKind::Png) => SaveRasterOptions {
+                compression: o.png_compression,
+                ..Default::default()
+            },
+            Some(SaveKind::Bmp) => SaveRasterOptions::default(),
+            Some(SaveKind::Tiff) => SaveRasterOptions {
+                quality: if o.tiff_compression == 4 {
+                    save_jpeg_quality_percent(o.tiff_jpeg_quality)
+                } else {
+                    -1
+                },
+                compression: o.tiff_compression,
+                matte: if o.tiff_transparency { -1 } else { 0xFFFFFF },
+                ..Default::default()
+            },
+            _ => return,
+        };
+        self.raster = Some(raster);
+    }
+    pub(in crate::cxxqt_object) fn take_matching(
+        &mut self,
+        kind: pictura_codec::SaveKind,
+        commit: bool,
+    ) -> Option<SaveSettings> {
+        self.transient.take_if(|settings| {
+            settings.kind == kind.code()
+                && if commit {
+                    settings.save_once
+                } else {
+                    settings.copy_only
+                }
+        })
+    }
+    pub(in crate::cxxqt_object) fn options(&self) -> &Option<SaveSettings> {
+        &self.options
+    }
+    pub(in crate::cxxqt_object) fn embed_profile(&self) -> Option<bool> {
+        self.embed_profile
+    }
+    pub(in crate::cxxqt_object) fn set_embed_profile(&mut self, value: bool) {
+        self.embed_profile = Some(value);
+    }
+    pub(in crate::cxxqt_object) fn raster(&self) -> Option<SaveRasterOptions> {
+        self.raster
+    }
+    pub(in crate::cxxqt_object) fn gif(&self) -> Option<SaveGifOptions> {
+        self.gif
+    }
+    #[cfg(test)]
+    pub(in crate::cxxqt_object) fn has_transient(&self) -> bool {
+        self.transient.is_some()
+    }
 }
 
 #[cfg(test)]

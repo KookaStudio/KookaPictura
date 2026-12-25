@@ -65,40 +65,45 @@ pub(super) fn mask_overlay_toggle(mut view: Pin<&mut PictureView>, path: &QStrin
         .as_ref()
         .is_some_and(|doc| pictura_render::mask_coverage_layer(doc, &path).is_some());
     let mut rust = view.as_mut().rust_mut();
-    let shown = has_mask && rust.mask_overlay.as_deref() != Some(path.as_str());
-    rust.mask_overlay = shown.then_some(path);
-    rust.mask_overlay_revision = rust.mask_overlay_revision.wrapping_add(1);
+    let shown = has_mask && rust.layers.overlay().as_deref() != Some(path.as_str());
+    rust.layers.set_overlay(shown.then_some(path));
+    rust.mask_display.invalidate();
     shown
 }
 
 pub(super) fn mask_overlay_path(view: &PictureView) -> QString {
-    QString::from(view.rust().mask_overlay.as_deref().unwrap_or_default())
+    QString::from(view.rust().layers.overlay().as_deref().unwrap_or_default())
 }
 
 pub(super) fn mask_overlay_revision(view: &PictureView) -> u64 {
-    view.rust().mask_overlay_revision
+    view.rust().mask_display.revision()
 }
 
 pub(super) fn mask_display_color(view: &PictureView) -> u32 {
-    view.rust().mask_display.0
+    view.rust().mask_display.options().0
 }
 
 pub(super) fn mask_display_opacity(view: &PictureView) -> i32 {
-    i32::from(view.rust().mask_display.1)
+    i32::from(view.rust().mask_display.options().1)
 }
 
 pub(super) fn set_mask_display_options(mut view: Pin<&mut PictureView>, argb: u32, opacity: i32) {
     let mut rust = view.as_mut().rust_mut();
-    rust.mask_display = (argb | 0xFF00_0000, opacity.clamp(0, 100) as u8);
-    rust.mask_overlay_revision = rust.mask_overlay_revision.wrapping_add(1);
+    rust.mask_display.configure(argb, opacity);
 }
 
 pub(super) fn mask_overlay_image(view: &PictureView, max_side: i32) -> QImage {
     let rust = view.rust();
-    let (Some(doc), Some(path)) = (rust.session.doc.as_ref(), rust.mask_overlay.as_deref()) else {
+    let (Some(doc), Some(path)) = (rust.session.doc.as_ref(), rust.layers.overlay().as_deref())
+    else {
         return QImage::default();
     };
-    match overlay_rgba(doc, path, rust.mask_display, max_side.max(1) as u32) {
+    match overlay_rgba(
+        doc,
+        path,
+        rust.mask_display.options(),
+        max_side.max(1) as u32,
+    ) {
         Some((w, h, rgba)) => rgba_image(rgba, w as i32, h as i32),
         None => QImage::default(),
     }

@@ -49,9 +49,12 @@ pub(super) fn set_history_options(
     auto_snapshot_on_save: bool,
 ) {
     let mut rust = view.as_mut().rust_mut();
-    rust.history_allow_non_linear = allow_non_linear;
-    rust.history_visibility_undoable = visibility_undoable;
-    rust.history_auto_snapshot_on_save = auto_snapshot_on_save;
+    rust.preferences
+        .set_history_allow_non_linear(allow_non_linear);
+    rust.preferences
+        .set_history_visibility_undoable(visibility_undoable);
+    rust.preferences
+        .set_history_auto_snapshot_on_save(auto_snapshot_on_save);
     rust.session.history.set_non_linear(allow_non_linear);
 }
 

@@ -66,7 +66,7 @@ pub(in crate::cxxqt_object) fn begin_drawing(mut view: Pin<&mut PictureView>) {
         return;
     }
     let mut rust = view.as_mut().rust_mut();
-    let active = rust.active_path;
+    let active = rust.paths.active();
     let Some(doc) = rust.session.doc.as_mut() else {
         return;
     };
@@ -75,7 +75,7 @@ pub(in crate::cxxqt_object) fn begin_drawing(mut view: Pin<&mut PictureView>) {
         ActivePath::None | ActivePath::VectorMask
     ) {
         doc.work_path = VectorPath::default();
-        rust.active_path = ActivePath::Work;
+        rust.paths.set_active(ActivePath::Work);
     }
 }
 
@@ -85,7 +85,7 @@ pub(in crate::cxxqt_object) fn begin_drawing(mut view: Pin<&mut PictureView>) {
 /// target is on (Path Selection, Direct Selection, the shape tools). `None`
 /// edits the active Paths row.
 pub(in crate::cxxqt_object) fn layer_target(rust: &PictureViewRust) -> Option<String> {
-    let path = if rust.path_on_layer && rust.path_selection_focus {
+    let path = if rust.paths.on_layer() && rust.paths.selection_focus() {
         rust.layer_target.anchor()?
     } else {
         rust.layer_target.single()?
@@ -93,9 +93,9 @@ pub(in crate::cxxqt_object) fn layer_target(rust: &PictureViewRust) -> Option<St
     let layer = pictura_render::resolve_path(rust.session.doc.as_ref()?, path)?;
     let shape = pictura_render::is_shape_layer(layer) || layer_type_path(layer).is_some();
     let target = if shape {
-        rust.path_on_layer
+        rust.paths.on_layer()
     } else {
-        rust.active_path == ActivePath::VectorMask && layer.vector_mask.is_some()
+        rust.paths.active() == ActivePath::VectorMask && layer.vector_mask.is_some()
     };
     target.then(|| path.to_string())
 }
@@ -113,7 +113,7 @@ pub(in crate::cxxqt_object) fn path(view: &PictureView) -> Option<VectorPath> {
     let rust = view.rust();
     let doc = rust.session.doc.as_ref()?;
     let Some(target) = layer_target(rust) else {
-        return Some(match active_in(doc, rust.active_path) {
+        return Some(match active_in(doc, rust.paths.active()) {
             ActivePath::None | ActivePath::VectorMask => VectorPath::default(),
             ActivePath::Work => doc.work_path.clone(),
             ActivePath::Saved(i) => doc.saved_paths[i].path.clone(),
@@ -140,7 +140,7 @@ pub(in crate::cxxqt_object) fn path(view: &PictureView) -> Option<VectorPath> {
         path.add_subpath(subpath);
     }
     // The outline is rebuilt from the mask bytes, which keep no Pen session.
-    if let Some((layer, sp)) = &rust.layer_path_editing {
+    if let Some((layer, sp)) = rust.paths.editing() {
         if *layer == target {
             path.set_editing_subpath(Some(*sp));
         }
@@ -181,7 +181,7 @@ pub(super) fn drag_target<T>(
 
 /// Composite what a live drag put off, if anything.
 pub(super) fn flush_path_drag(mut view: Pin<&mut PictureView>) {
-    match view.as_mut().rust_mut().path_drag_damage.take() {
+    match view.as_mut().rust_mut().paths.take_drag_damage() {
         Some(Some(rect)) => {
             view.as_mut().refresh_regions(&[rect]);
             view.as_mut().changed();
@@ -199,7 +199,7 @@ fn edit_target_with<T>(
 ) -> Option<T> {
     let Some(target) = layer_target(view.rust()) else {
         let mut rust = view.rust_mut();
-        let active = rust.active_path;
+        let active = rust.paths.active();
         return rust
             .session
             .doc
@@ -210,8 +210,10 @@ fn edit_target_with<T>(
     let before = path(&view)?;
     let mut after = before.clone();
     let out = edit(&mut after);
-    view.as_mut().rust_mut().layer_path_editing =
-        after.editing_subpath().map(|sp| (target.clone(), sp));
+    view.as_mut()
+        .rust_mut()
+        .paths
+        .set_editing(after.editing_subpath().map(|sp| (target.clone(), sp)));
     if after != before && is_type_target(view.rust(), &target) {
         if !set_type_path(view.as_mut(), &target, &after.subpaths) {
             return None;
@@ -237,12 +239,12 @@ fn edit_target_with<T>(
             let reach_after = pictura_render::damage::content_influence(doc, &target);
             let damage = pictura_render::damage::union(reach_before, reach_after);
             // A step joins whatever an earlier step of the drag put off.
-            match rust.path_drag_damage.take() {
+            match rust.paths.take_drag_damage() {
                 None => damage,
                 Some(pending) => pictura_render::damage::union(pending, damage),
             }
         };
-        view.as_mut().rust_mut().path_drag_damage = Some(damage);
+        view.as_mut().rust_mut().paths.set_drag_damage(Some(damage));
         if !defer {
             flush_path_drag(view.as_mut());
         }
@@ -255,17 +257,17 @@ pub(super) fn path_selection_target_key(view: &PictureView) -> QString {
     QString::from(format!(
         "{}:{:?}:{:?}",
         rust.session.document_generation,
-        rust.active_path,
+        rust.paths.active(),
         layer_target(rust)
     ))
 }
 
 pub(super) fn path_set_selection_focus(mut view: Pin<&mut PictureView>, on: bool) {
-    view.as_mut().rust_mut().path_selection_focus = on;
+    view.as_mut().rust_mut().paths.set_selection_focus(on);
 }
 
 pub(super) fn path_set_layer_target(mut view: Pin<&mut PictureView>, on: bool) {
-    view.as_mut().rust_mut().path_on_layer = on;
+    view.as_mut().rust_mut().paths.set_on_layer(on);
 }
 
 pub(super) fn path_target_is_live_shape(view: &PictureView) -> bool {
@@ -277,7 +279,7 @@ pub(super) fn path_target_is_live_shape(view: &PictureView) -> bool {
 }
 
 pub(super) fn path_layer_target(view: &PictureView) -> bool {
-    view.rust().path_on_layer
+    view.rust().paths.on_layer()
 }
 
 pub(super) fn path_target_name(view: &PictureView) -> String {
@@ -370,7 +372,7 @@ pub(super) fn path_replace_target_outline(mut view: Pin<&mut PictureView>, coord
             if layer_target(rust).is_some() {
                 return Edit::None;
             }
-            let active = rust.active_path;
+            let active = rust.paths.active();
             let Some(path) = rust
                 .session
                 .doc
@@ -519,7 +521,7 @@ pub(super) fn path_close_and_save(mut view: Pin<&mut PictureView>, name: &QStrin
     apply_mirror(view.as_mut(), mirror);
     {
         let mut rust = view.as_mut().rust_mut();
-        if rust.active_path == ActivePath::Work {
+        if rust.paths.active() == ActivePath::Work {
             save_work_copy(&mut rust, &name.to_string());
         }
     }
@@ -544,7 +546,7 @@ pub(super) fn path_finish_and_save(mut view: Pin<&mut PictureView>, name: &QStri
     apply_mirror(view.as_mut(), mirror);
     let saved = {
         let mut rust = view.as_mut().rust_mut();
-        if rust.active_path == ActivePath::Work {
+        if rust.paths.active() == ActivePath::Work {
             save_work_copy(&mut rust, &name.to_string()).map_or(-1, |i| i as i32)
         } else {
             -1
@@ -603,7 +605,7 @@ impl PictureViewRust {
             }
             return;
         }
-        let active = self.active_path;
+        let active = self.paths.active();
         let backup = self.session.doc.as_ref().map(|doc| {
             let path = match active_in(doc, active) {
                 ActivePath::None | ActivePath::Work | ActivePath::VectorMask => {
@@ -791,7 +793,7 @@ pub(super) fn path_add_freeform_and_save(
     }
     {
         let mut rust = view.as_mut().rust_mut();
-        if rust.active_path == ActivePath::Work {
+        if rust.paths.active() == ActivePath::Work {
             save_work_copy(&mut rust, &name.to_string());
         }
     }
@@ -855,7 +857,7 @@ pub(super) fn path_add_magnetic(
     if added && save {
         {
             let mut rust = view.as_mut().rust_mut();
-            if rust.active_path == ActivePath::Work {
+            if rust.paths.active() == ActivePath::Work {
                 save_work_copy(&mut rust, &name.to_string());
             }
         }

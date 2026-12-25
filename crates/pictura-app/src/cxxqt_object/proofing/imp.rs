@@ -105,52 +105,51 @@ pub(super) fn set_proof_setup(
         bpc,
         simulate_paper,
         simulate_black,
-        colors: rust.proof.colors,
+        colors: rust.proofing.proof.colors,
     };
-    if next != rust.proof {
-        rust.proof = next;
-        rust.proof_preview.borrow_mut().take();
-        rust.gamut_check.take();
+    if next != rust.proofing.proof {
+        rust.proofing.proof = next;
+        rust.proofing.invalidate();
         rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
     }
 }
 
 pub(super) fn set_proof_colors(mut view: Pin<&mut PictureView>, on: bool) -> bool {
     let mut rust = view.as_mut().rust_mut();
-    if rust.proof.colors == on {
+    if rust.proofing.proof.colors == on {
         return false;
     }
-    rust.proof.colors = on;
+    rust.proofing.proof.colors = on;
     rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
     true
 }
 
 pub(super) fn proof_setup_name(view: &PictureView) -> QString {
-    QString::from(device_name(view.rust().proof.device))
+    QString::from(device_name(view.rust().proofing.proof.device))
 }
 
 pub(super) fn proof_colors_active(view: &PictureView) -> bool {
-    view.rust().proof.colors
+    view.rust().proofing.proof.colors
 }
 
 pub(super) fn proof_device(view: &PictureView) -> i32 {
-    view.rust().proof.device
+    view.rust().proofing.proof.device
 }
 
 pub(super) fn proof_intent(view: &PictureView) -> i32 {
-    view.rust().proof.intent
+    view.rust().proofing.proof.intent
 }
 
 pub(super) fn proof_bpc(view: &PictureView) -> bool {
-    view.rust().proof.bpc
+    view.rust().proofing.proof.bpc
 }
 
 pub(super) fn proof_simulate_paper(view: &PictureView) -> bool {
-    view.rust().proof.simulate_paper
+    view.rust().proofing.proof.simulate_paper
 }
 
 pub(super) fn proof_simulate_black(view: &PictureView) -> bool {
-    view.rust().proof.simulate_black
+    view.rust().proofing.proof.simulate_black
 }
 
 impl PictureViewRust {
@@ -158,7 +157,7 @@ impl PictureViewRust {
     /// cached lcms2 proofing transform, and premultiply again. The transform is
     /// rebuilt only when the setup changes.
     pub(in crate::cxxqt_object) fn proof_rgba(&self, data: &mut [u8]) {
-        if !self.proof.colors || !data.len().is_multiple_of(4) {
+        if !self.proofing.proof.colors || !data.len().is_multiple_of(4) {
             return;
         }
         for pixel in data.as_chunks_mut::<4>().0 {
@@ -172,15 +171,15 @@ impl PictureViewRust {
             }
         }
         let key = (
-            self.proof.device,
-            self.proof.intent,
-            self.proof.bpc,
-            self.proof.simulate_paper,
-            self.proof.simulate_black,
+            self.proofing.proof.device,
+            self.proofing.proof.intent,
+            self.proofing.proof.bpc,
+            self.proofing.proof.simulate_paper,
+            self.proofing.proof.simulate_black,
         );
-        let mut cache = self.proof_preview.borrow_mut();
+        let mut cache = self.proofing.proof_preview.borrow_mut();
         if cache.as_ref().map(|(cached, _)| *cached) != Some(key) {
-            *cache = ProofPreview::new(&setup(&self.proof))
+            *cache = ProofPreview::new(&setup(&self.proofing.proof))
                 .ok()
                 .map(|preview| (key, preview));
         }
@@ -195,5 +194,34 @@ impl PictureViewRust {
                 }
             }
         }
+    }
+}
+
+#[derive(Default)]
+pub(in crate::cxxqt_object) struct ProofSession {
+    proof: ProofState,
+    proof_preview: crate::cxxqt_object::state::ProofCache,
+    gamut_warning: GamutWarning,
+    gamut_check: std::cell::OnceCell<Option<pictura_color::GamutCheck>>,
+}
+impl ProofSession {
+    pub(in crate::cxxqt_object) fn setup(&self) -> ProofState {
+        self.proof
+    }
+    pub(in crate::cxxqt_object) fn warning(&self) -> GamutWarning {
+        self.gamut_warning
+    }
+    pub(super) fn set_warning(&mut self, warning: GamutWarning) {
+        self.gamut_warning = warning;
+    }
+    pub(super) fn gamut_check(&self) -> &std::cell::OnceCell<Option<pictura_color::GamutCheck>> {
+        &self.gamut_check
+    }
+    fn invalidate(&mut self) {
+        self.proof_preview.get_mut().take();
+        self.gamut_check.take();
+    }
+    pub(in crate::cxxqt_object) fn reset_for_document(&mut self) {
+        self.invalidate();
     }
 }

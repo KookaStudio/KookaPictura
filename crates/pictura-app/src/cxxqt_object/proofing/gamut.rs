@@ -30,23 +30,24 @@ pub(super) fn set_gamut_warning(mut view: Pin<&mut PictureView>, on: bool, rgb: 
         opacity: opacity.min(100),
     };
     let mut rust = view.as_mut().rust_mut();
-    if rust.gamut_warning != warning {
-        rust.gamut_warning = warning;
+    if rust.proofing.warning() != warning {
+        rust.proofing.set_warning(warning);
         rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
     }
 }
 
 impl PictureViewRust {
     pub(in crate::cxxqt_object) fn canvas_gamut_mask(&self, data: &[u8]) -> Option<Vec<bool>> {
-        if !self.gamut_warning.on
-            || self.gamut_warning.opacity == 0
+        if !self.proofing.warning().on
+            || self.proofing.warning().opacity == 0
             || !data.len().is_multiple_of(4)
         {
             return None;
         }
         let check = self
-            .gamut_check
-            .get_or_init(|| GamutCheck::new(&Profile::srgb(), &setup(&self.proof)).ok())
+            .proofing
+            .gamut_check()
+            .get_or_init(|| GamutCheck::new(&Profile::srgb(), &setup(&self.proofing.setup())).ok())
             .as_ref()?;
         let straight: Vec<u8> = data
             .as_chunks::<4>()

@@ -189,6 +189,33 @@ impl PartialEq<Option<Document>> for SessionDocument {
 }
 
 impl DocumentSession {
+    fn reset_for_document(&mut self) {
+        self.quick_mask.active = false;
+        self.quick_mask.coverage = None;
+        self.quick_mask.deselected = None;
+        self.quick_mask.gray = false;
+        self.quick_mask.pending = None;
+        self.quick_mask.move_origin = None;
+        self.set_selection_in_place(None);
+        self.deselected_selection = None;
+        self.quick_selection_snapshot = None;
+        self.live = ActiveSession::Idle;
+        self.set_compatibility(Default::default());
+        self.history_compatibility.clear();
+        self.skipped_xmp_mirror = false;
+        self.recheck_compatibility_on_restore = false;
+        self.pdf_options = None;
+        self.pdf_password = None;
+        if let Some(recovery) = &self.recovery {
+            recovery.retire();
+        }
+        self.vanishing_planes = None;
+        self.persisted_metadata_revision = 0;
+        self.saved_metadata_revision = 0;
+        self.save_publication_uncertain = false;
+        self.clear_edit_state();
+    }
+
     pub(in crate::cxxqt_object) fn read_only(&self) -> bool {
         self.compatibility.access.is_read_only()
     }
@@ -627,14 +654,14 @@ impl PictureViewRust {
                 .live
                 .transform()
                 .is_some_and(|s| s.content_aware.is_some()))
-            && !self.transform_controls
+            && !self.movement.controls()
     }
 
     /// Fill and Stroke refuse any pending transform, lifted or not, matching
     /// the Edit menu lock. A Move controls gesture in progress is not a pending
     /// transform; a released changed gesture is.
     pub(in crate::cxxqt_object) fn modal_transform_blocks_fill(&self) -> bool {
-        self.session.live.transform().is_some() && !self.transform_controls
+        self.session.live.transform().is_some() && !self.movement.controls()
     }
 
     /// Whether a begin of `kind` may take the session slot.
@@ -751,14 +778,12 @@ impl PictureViewRust {
         self.compare_baseline = doc
             .clone()
             .map(crate::cxxqt_object::tiles::quick_compare::Baseline::new);
+        // Revert shares the teardown but keeps the history used by Undo.
+        self.native_pixels.reset_for_document();
         self.session.install(doc, history, pdf_password);
-        self.hdr_merged_current = false;
-        self.jpeg2000_native_current = false;
-        self.jpeg2000_native_history_ids.clear();
-        self.hdr_merged_history_ids.clear();
         self.session
             .history
-            .set_non_linear(self.history_allow_non_linear);
+            .set_non_linear(self.preferences.history_allow_non_linear());
         self.session.vanishing_planes = self
             .session
             .doc
@@ -772,59 +797,19 @@ impl PictureViewRust {
     /// Clear every field that names or belongs to the outgoing document.
     pub(in crate::cxxqt_object) fn clear_document_scoped_state(&mut self) {
         self.cancel_move_composite();
-        self.session.quick_mask.active = false;
-        self.session.quick_mask.coverage = None;
-        self.session.quick_mask.deselected = None;
-        self.session.quick_mask.gray = false;
-        self.session.quick_mask.pending = None;
-        self.session.quick_mask.move_origin = None;
-        self.session.set_selection_in_place(None);
-        self.session.deselected_selection = None;
-        self.session.quick_selection_snapshot = None;
-        self.session.live = ActiveSession::Idle;
+        self.session.reset_for_document();
         self.path = None;
-        self.session.set_compatibility(Default::default());
-        self.session.history_compatibility.clear();
-        self.session.skipped_xmp_mirror = false;
-        self.session.recheck_compatibility_on_restore = false;
-        self.mask_edit_target = None;
-        self.active_channel = None;
-        self.mask_solo = None;
-        self.mask_overlay = None;
+        self.layers.reset_for_document();
         self.layer_target.clear();
-        self.path_on_layer = false;
-        self.active_path = super::super::paths::ActivePath::Work;
-        self.layer_path_editing = None;
-        self.mirrored_subpath = None;
-        self.path_mirror = None;
-        self.session.pdf_options = None;
-        self.session.pdf_password = None;
-        if let Some(recovery) = &self.session.recovery {
-            recovery.retire();
-        }
-        self.session.vanishing_planes = None;
-        self.session.persisted_metadata_revision = 0;
-        self.session.saved_metadata_revision = 0;
-        self.session.save_publication_uncertain = false;
-        self.isolation = None;
-        self.session.clear_edit_state();
-        self.expanded_groups.clear();
-        // The preview overlay has one teardown, so the replacement path cannot
-        // miss a field the other clear paths clear (`move_base_origin` was the
-        // one the hand-maintained list here dropped).
-        self.clear_preview_overlay();
-        self.path_drag_damage = None;
-        self.transform_controls = false;
-        self.ruler = None;
-        self.canvas_proxy = None;
+        self.paths.reset_for_document();
+        self.movement.reset_for_document();
+        self.tools.reset_for_document();
+        self.selection_cache.reset_for_document();
+        self.proofing.reset_for_document();
         self.source_format = "psd".to_string();
-        self.filter_error = None;
-        self.smart_filter_edit = None;
-        self.warp_text_original = None;
-        self.save_embed_profile = None;
-        self.save_raster_options = None;
-        self.save_options = None;
-        self.save_transient_options = None;
+        self.filters.reset_for_document();
+        self.save.reset_for_document();
+        self.placement.reset_for_document();
         self.filter_jobs.cancel_all();
         self.auto_blend.cancel();
         self.auto_align.cancel();
@@ -851,8 +836,8 @@ impl PictureViewRust {
         // set from the controller's own cancel. The controls flag goes too: this
         // route (history restore, Undo/redo, a tool switch, a document swap) does
         // not call the controller's setter.
-        self.clear_preview_overlay();
-        self.transform_controls = false;
+        self.movement.clear_overlay();
+        self.movement.end_controls();
         for (member, rect) in &session.untrimmed {
             if let Some(doc) = self.session.doc.as_mut() {
                 pictura_render::untrim_to(doc, member, *rect);
@@ -890,7 +875,7 @@ impl PictureViewRust {
                             None => return Presentation::none(),
                         },
                     }
-                    self.active_path = active;
+                    self.paths.set_active(active);
                     Presentation::notify()
                 }
                 PathRestore::Layer { target, layer } => {

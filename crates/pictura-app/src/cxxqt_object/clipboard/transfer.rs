@@ -60,8 +60,8 @@ fn conversion(
     pictura_codec::ConversionOptions,
 ) {
     (
-        pictura_codec::Profile::from_icc(&rust.working_cmyk).ok(),
-        rust.conversion_options,
+        pictura_codec::Profile::from_icc(rust.colors.working_cmyk()).ok(),
+        rust.colors.conversion_options(),
     )
 }
 

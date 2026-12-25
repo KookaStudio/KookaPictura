@@ -76,7 +76,8 @@ fn composite(view: &PictureViewRust) -> pictura_core::PixelBuffer {
 }
 
 fn cancel(view: &mut PictureViewRust) {
-    view.deferred_transform
+    view.deferred
+        .transform
         .as_ref()
         .expect("a job")
         .progress
@@ -93,7 +94,8 @@ fn transform_commit_lands_one_history_state() {
     assert!(view.transform_pending());
     wait(&view);
     let progress = view
-        .deferred_transform
+        .deferred
+        .transform
         .as_ref()
         .expect("job")
         .progress
@@ -116,7 +118,7 @@ fn transform_commit_cancel_changes_nothing() {
         view.session.history.index(),
         composite(&view),
     );
-    view.transform_delay_for_test = 30_000;
+    view.injection.set_transform_delay(30_000);
     assert!(view.defer_transform("Free Transform", rotate(&path, false), false, None));
     cancel(&mut view);
     assert!(
@@ -137,7 +139,7 @@ fn transform_commit_cancel_resumes_the_session() {
         .live
         .transform()
         .map(|s| (s.path.clone(), s.orig_rect));
-    view.transform_delay_for_test = 30_000;
+    view.injection.set_transform_delay(30_000);
     assert!(view.defer_transform("Free Transform", rotate(&path, false), false, None));
     cancel(&mut view);
     assert!(view.land_transform().is_none());
@@ -149,7 +151,7 @@ fn transform_commit_cancel_resumes_the_session() {
         .map(|s| (s.path.clone(), s.orig_rect));
     assert_eq!(resumed, quad, "the same session is still active");
     // A second commit of the resumed session lands.
-    view.transform_delay_for_test = 0;
+    view.injection.set_transform_delay(0);
     assert!(view.defer_transform("Free Transform", rotate(&path, false), false, None));
     wait(&view);
     assert!(view.land_transform().is_some());
@@ -169,7 +171,7 @@ fn lifted_transform_commit_runs_as_a_job() {
     };
     assert!(lifted(&view), "the selection was lifted");
     let (count, before) = (view.session.history.count(), composite(&view));
-    view.transform_delay_for_test = 30_000;
+    view.injection.set_transform_delay(30_000);
     assert!(view.defer_transform("Free Transform", rotate(&path, true), true, None));
     cancel(&mut view);
     assert!(view.land_transform().is_none());
@@ -177,7 +179,7 @@ fn lifted_transform_commit_runs_as_a_job() {
     assert!(composite(&view) == before);
     assert!(view.session.selection.is_some());
 
-    view.transform_delay_for_test = 0;
+    view.injection.set_transform_delay(0);
     assert!(view.defer_transform("Free Transform", rotate(&path, true), true, None));
     wait(&view);
     let (label, edit) = view.land_transform().expect("landed");

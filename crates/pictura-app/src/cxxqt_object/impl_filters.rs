@@ -88,7 +88,10 @@ impl qobject::PictureView {
                 .then_some(region)
         };
         if let Some(region) = applied {
-            self.as_mut().rust_mut().last_filter = Some((kind.to_string(), Vec::new()));
+            self.as_mut()
+                .rust_mut()
+                .filters
+                .set_last(Some((kind.to_string(), Vec::new())));
             let outcome = match region {
                 // Creation adds a row, so the panel must refresh even when
                 // the recomposite is limited to the new mask's region.
@@ -124,7 +127,10 @@ impl qobject::PictureView {
         let Some(region) = region else {
             return false;
         };
-        self.as_mut().rust_mut().last_filter = Some((kind.to_string(), Vec::new()));
+        self.as_mut()
+            .rust_mut()
+            .filters
+            .set_last(Some((kind.to_string(), Vec::new())));
         let outcome = match region {
             Some(rect) => Edit::regions(vec![rect], false),
             None => Edit::Full,
@@ -161,21 +167,22 @@ pub(super) fn apply_filter_active_region(
     commit: bool,
     preview_region: Option<pictura_core::PsdRect>,
 ) -> Option<Option<pictura_core::PsdRect>> {
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if !commit {
         if let Some(region) = super::filter_tools::smart_apply::preview_kind(rust, kind, params) {
             return region;
         }
     }
     let Some(filter) = filter_from_kind_params(kind, params) else {
-        rust.filter_error = Some(format!(
+        rust.filters.set_error(Some(format!(
             "filter '{kind}' is not recognised or its parameters are wrong"
-        ));
+        )));
         return None;
     };
     let region = apply_filter_obj_active_region(rust, filter, commit, preview_region)?;
     if commit {
-        rust.last_filter = Some((kind.to_string(), params.to_vec()));
+        rust.filters
+            .set_last(Some((kind.to_string(), params.to_vec())));
     }
     Some(region)
 }
@@ -213,8 +220,8 @@ pub(super) enum ActiveOp {
 /// (re-applied from the pre-preview pixels, restricted to `preview_region`)
 /// or a commit. `ignore_selection` skips the selection confinement, so the
 /// whole layer is adjusted (Match Color's "Ignore Selection When Applying
-/// Adjustment"). Returns the region to refresh; `None` with
-/// `filter_error` set when refused.
+/// Adjustment"). Returns the region to refresh or `None` with the refusal
+/// reason in `rust.filters.error()`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_op_active_region(
     rust: &mut PictureViewRust,
@@ -223,13 +230,15 @@ pub(super) fn apply_op_active_region(
     preview_region: Option<pictura_core::PsdRect>,
     ignore_selection: bool,
 ) -> Option<Option<pictura_core::PsdRect>> {
-    rust.filter_error = None;
+    rust.filters.set_error(None);
     if rust.modal_transform_blocks_edit() {
-        rust.filter_error = Some("a transform is pending".to_string());
+        rust.filters
+            .set_error(Some("a transform is pending".to_string()));
         return None;
     }
     if !commit && !rust.slot_allows(super::document_session::SessionKind::FilterPreview) {
-        rust.filter_error = Some("another session is live".to_string());
+        rust.filters
+            .set_error(Some("another session is live".to_string()));
         return None;
     }
     if matches!(op, ActiveOp::Adjustment(Adjustment::ShadowsHighlights(p)) if p.local.is_some())
@@ -240,7 +249,9 @@ pub(super) fn apply_op_active_region(
             )
         })
     {
-        rust.filter_error = Some("Shadows/Highlights supports 8 and 16 bits per channel".into());
+        rust.filters.set_error(Some(
+            "Shadows/Highlights supports 8 and 16 bits per channel".into(),
+        ));
         return None;
     }
     if rust.session.quick_mask.active {
@@ -270,7 +281,7 @@ pub(super) fn apply_op_active_region(
         ) => match pictura_render::apply_image_native(doc, &path) {
             Ok(native) => native,
             Err(error) => {
-                rust.filter_error = Some(error.to_string());
+                rust.filters.set_error(Some(error.to_string()));
                 return None;
             }
         },
@@ -278,7 +289,7 @@ pub(super) fn apply_op_active_region(
             match pictura_render::adjustment_native_target(doc, &path, adjustment) {
                 Ok(native) => native,
                 Err(error) => {
-                    rust.filter_error = Some(error.to_string());
+                    rust.filters.set_error(Some(error.to_string()));
                     return None;
                 }
             }
@@ -301,13 +312,15 @@ pub(super) fn apply_op_active_region(
         .as_ref()
         .and_then(pictura_render::CmykMix::for_document);
     let Some(doc) = rust.session.doc.as_mut() else {
-        rust.filter_error = Some("there is no document".to_string());
+        rust.filters
+            .set_error(Some("there is no document".to_string()));
         return None;
     };
     let (doc_w, doc_h) = (doc.width, doc.height);
     let mode = pictura_render::document_color_mode(doc).into();
     let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
-        rust.filter_error = Some("the active layer no longer exists".to_string());
+        rust.filters
+            .set_error(Some("the active layer no longer exists".to_string()));
         return None;
     };
     // Re-filter from the pre-preview pixels, never from the previous preview.
@@ -318,7 +331,8 @@ pub(super) fn apply_op_active_region(
         restored
     });
     if layer.is_group() || layer.has_adjustment_content() {
-        rust.filter_error = Some("the active layer cannot take a filter".to_string());
+        rust.filters
+            .set_error(Some("the active layer cannot take a filter".to_string()));
         return None;
     }
     let mut lrect = layer.rect;
@@ -349,7 +363,7 @@ pub(super) fn apply_op_active_region(
             Ok(true) => lrect = layer.rect,
             Ok(false) => {}
             Err(error) => {
-                rust.filter_error = Some(error.to_string());
+                rust.filters.set_error(Some(error.to_string()));
                 return None;
             }
         }
@@ -373,7 +387,7 @@ pub(super) fn apply_op_active_region(
                 Ok(true) => lrect = layer.rect,
                 Ok(false) => {}
                 Err(error) => {
-                    rust.filter_error = Some(error.to_string());
+                    rust.filters.set_error(Some(error.to_string()));
                     return None;
                 }
             }
@@ -445,7 +459,7 @@ pub(super) fn apply_op_active_region(
         if let Some(baseline) = baseline {
             baseline.restore(layer);
         }
-        rust.filter_error = Some(error.to_string());
+        rust.filters.set_error(Some(error.to_string()));
         return None;
     }
     match baseline {
@@ -460,37 +474,46 @@ pub(super) fn apply_op_active_region(
 }
 
 /// The panel path of the active pixel layer a filter may change, or `None`
-/// with `filter_error` set: no document, a hidden or pixel-locked layer, no
-/// single pixel layer, or an open preview on another target.
+/// with the reason in `rust.filters.error()` for a missing document, a hidden
+/// or pixel-locked layer, no single pixel layer, or a conflicting preview.
 pub(super) fn pixel_filter_target(rust: &mut PictureViewRust) -> Option<String> {
     let Some(doc) = rust.session.doc.as_ref() else {
-        rust.filter_error = Some("there is no document".to_string());
+        rust.filters
+            .set_error(Some("there is no document".to_string()));
         return None;
     };
     let active = rust.layer_target.single();
     if !active_layer_visible(doc, active) {
-        rust.filter_error = Some("the active layer is hidden".to_string());
+        rust.filters
+            .set_error(Some("the active layer is hidden".to_string()));
         return None;
     }
     let Some(layer) = active_pixel_layer(doc, active) else {
-        rust.filter_error = Some("select a single pixel layer to filter".to_string());
+        rust.filters
+            .set_error(Some("select a single pixel layer to filter".to_string()));
         return None;
     };
     if layer_pixel_locked(layer) {
-        rust.filter_error = Some("the active layer is pixel-locked".to_string());
+        rust.filters
+            .set_error(Some("the active layer is pixel-locked".to_string()));
         return None;
     }
     // A Smart Object takes Smart Filters only (`filter_tools::smart_apply`).
     if layer.smart_object().is_some() {
-        rust.filter_error = Some("the smart object is not directly editable".to_string());
+        rust.filters.set_error(Some(
+            "the smart object is not directly editable".to_string(),
+        ));
         return None;
     }
     if layer.is_group() || layer.has_adjustment_content() {
-        rust.filter_error = Some("the active layer cannot take a filter".to_string());
+        rust.filters
+            .set_error(Some("the active layer cannot take a filter".to_string()));
         return None;
     }
     let Some(path) = active.map(str::to_string) else {
-        rust.filter_error = Some("the active layer has no filterable target".to_string());
+        rust.filters.set_error(Some(
+            "the active layer has no filterable target".to_string(),
+        ));
         return None;
     };
     // A preview for another layer must not be silently abandoned: refuse so its
@@ -501,11 +524,14 @@ pub(super) fn pixel_filter_target(rust: &mut PictureViewRust) -> Option<String> 
         .filter_preview()
         .is_some_and(|p| p.layer_path != path)
     {
-        rust.filter_error = Some("another layer has an open preview; cancel it first".to_string());
+        rust.filters.set_error(Some(
+            "another layer has an open preview; cancel it first".to_string(),
+        ));
         return None;
     }
     if rust.session.live.mask_filter_preview().is_some() {
-        rust.filter_error = Some("a mask preview is open; cancel it first".to_string());
+        rust.filters
+            .set_error(Some("a mask preview is open; cancel it first".to_string()));
         return None;
     }
     Some(path)
@@ -543,7 +569,9 @@ fn apply_mask_op(
             .mask_filter_preview()
             .is_some_and(|(p, _)| p != path)
     {
-        rust.filter_error = Some("another layer has an open preview; cancel it first".to_string());
+        rust.filters.set_error(Some(
+            "another layer has an open preview; cancel it first".to_string(),
+        ));
         return None;
     }
     let baseline = rust
@@ -561,7 +589,8 @@ fn apply_mask_op(
         let mut source = current.clone();
         *pictura_render::resolve_path_mut(&mut source, base_path)? = original.clone();
         let Some(mask) = pictura_render::mask_document(&source, path) else {
-            rust.filter_error = Some("the active layer has no mask to filter".to_string());
+            rust.filters
+                .set_error(Some("the active layer has no mask to filter".to_string()));
             return None;
         };
         let selection = rust.session.selection.as_ref().map(|s| s.coverage());
@@ -602,7 +631,7 @@ fn apply_mask_op(
         // A failed preview restores the previous mask coverage; a failed commit
         // must not leave a previous successful mask preview live.
         let _ = cancel_filter_preview(rust);
-        rust.filter_error = Some(error.to_string());
+        rust.filters.set_error(Some(error.to_string()));
         return None;
     }
     let doc = rust.session.doc.as_mut()?;
@@ -610,7 +639,8 @@ fn apply_mask_op(
     *pictura_render::resolve_path_mut(&mut candidate, base_path)? = original.clone();
     if !pictura_render::write_mask_back(&mut candidate, path, &mask.document, None) {
         let _ = cancel_filter_preview(rust);
-        rust.filter_error = Some("could not allocate the mask edit".to_string());
+        rust.filters
+            .set_error(Some("could not allocate the mask edit".to_string()));
         return None;
     }
     *pictura_render::resolve_path_mut(doc, base_path)? =

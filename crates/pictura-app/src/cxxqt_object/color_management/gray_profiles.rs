@@ -86,7 +86,7 @@ pub fn convert_profile_id_with_options(
         if let Some(base) = rust.session.live.take_mode_preview() {
             rust.session.doc.set(Some(base));
         }
-        let working = rust.working_gray.clone();
+        let working = rust.colors.working_gray().clone();
         let Some(doc) = rust.session.doc.as_mut() else {
             return false;
         };
@@ -120,7 +120,7 @@ pub fn preview_convert_profile_id(
     let options = options(intent, bpc, dither);
     let converted = {
         let mut rust = view.as_mut().rust_mut();
-        let working = rust.working_gray.clone();
+        let working = rust.colors.working_gray().clone();
         let Some(mut preview) = rust.mode_preview_base() else {
             return false;
         };

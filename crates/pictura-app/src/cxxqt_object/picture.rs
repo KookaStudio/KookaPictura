@@ -470,7 +470,7 @@ fn tiles_are_current(view: &PictureViewRust) -> bool {
     !view.is_painting()
         && !view.has_lifted_transform()
         && !view.display_preview_presented()
-        && view.deferred_composite.is_none()
+        && !view.deferred.compositing()
 }
 
 /// Whether the stored composite is the picture for this document state. Only

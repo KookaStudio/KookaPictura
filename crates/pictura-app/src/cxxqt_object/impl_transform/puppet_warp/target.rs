@@ -150,9 +150,10 @@ pub(super) fn target(rust: &PictureViewRust) -> Option<(Binding, &Layer)> {
     {
         return None;
     }
-    let mask_target = rust.mask_edit_target.as_deref() == Some(path);
-    let vector_target =
-        !mask_target && rust.active_path == ActivePath::VectorMask && layer.vector_mask.is_some();
+    let mask_target = rust.layers.edit_target().as_deref() == Some(path);
+    let vector_target = !mask_target
+        && rust.paths.active() == ActivePath::VectorMask
+        && layer.vector_mask.is_some();
     let mut binding = Binding {
         path: path.to_owned(),
         kind: TargetKind::Color,

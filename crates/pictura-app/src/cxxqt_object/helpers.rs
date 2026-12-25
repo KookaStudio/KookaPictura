@@ -312,7 +312,8 @@ pub(super) fn mask_target_base(path: &str) -> &str {
     }
 }
 pub(super) fn active_mask_target(rust: &super::state::PictureViewRust) -> Option<String> {
-    rust.mask_edit_target
+    rust.layers
+        .edit_target()
         .clone()
         .filter(|path| rust.layer_target.anchor() == Some(mask_target_base(path)))
 }

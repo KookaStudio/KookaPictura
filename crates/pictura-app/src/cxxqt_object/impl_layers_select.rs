@@ -209,13 +209,13 @@ impl qobject::PictureView {
             }
             // Path-keyed view state cannot be remapped reliably after the
             // indices shift; clear it rather than leave it on another layer.
-            rust.mask_edit_target = None;
-            rust.mask_overlay = None;
-            rust.isolation = None;
+            rust.layers.set_edit_target(None);
+            rust.layers.set_overlay(None);
+            rust.layers.set_isolation(None);
             // The removed layers are hidden, but removing a hidden clipping
             // base releases its visible run; the pre-delete influence bounds
             // that change, or falls back to a full recomposite when needed.
-            if rust.mask_solo.is_some() {
+            if rust.layers.solo().is_some() {
                 rust.rebuild_mask_solo_source();
             }
             structural_before(before)

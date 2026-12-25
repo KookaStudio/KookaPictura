@@ -11,7 +11,7 @@ impl PictureViewRust {
         &self,
         rect: PsdRect,
     ) -> Option<(PyramidLevel, f64)> {
-        if self.smart_filter_edit.is_some()
+        if self.filters.editing().is_some()
             || self.has_active_session()
             || self.session.pending_previews.any()
             || self.display_preview_active()

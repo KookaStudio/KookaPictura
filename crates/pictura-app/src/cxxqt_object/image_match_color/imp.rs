@@ -115,7 +115,7 @@ pub(super) fn picture_stats(
     stats.finish()
 }
 
-/// The six statistics doubles, or `None` (with `filter_error` set) when the
+/// The six statistics doubles, or `None` with a filter error when the
 /// dialog handed over a malformed vector — it cannot happen through the
 /// bridge's own stats calls.
 pub(super) fn parse_stats(values: &[f64]) -> Option<MatchColorStats> {
@@ -211,8 +211,10 @@ pub(super) fn image_match_color_preview(
     let target_v: Vec<f64> = target.into_iter().copied().collect();
     let source_v: Vec<f64> = source.into_iter().copied().collect();
     let (Some(target), Some(source)) = (parse_stats(&target_v), parse_stats(&source_v)) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Match Color statistics are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Match Color statistics are malformed".to_string()));
         return false;
     };
     // The transfer is pointwise and the statistics cover the whole layer, so
@@ -246,8 +248,10 @@ pub(super) fn image_match_color_apply(
     let target_v: Vec<f64> = target.into_iter().copied().collect();
     let source_v: Vec<f64> = source.into_iter().copied().collect();
     let (Some(target), Some(source)) = (parse_stats(&target_v), parse_stats(&source_v)) else {
-        view.as_mut().rust_mut().filter_error =
-            Some("the Match Color statistics are malformed".to_string());
+        view.as_mut()
+            .rust_mut()
+            .filters
+            .set_error(Some("the Match Color statistics are malformed".to_string()));
         return false;
     };
     run(

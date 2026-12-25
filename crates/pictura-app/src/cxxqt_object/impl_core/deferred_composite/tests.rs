@@ -39,7 +39,7 @@ fn move_and_defer(
     };
     let edit = Edit::regions(vec![dirty], false);
     assert!(view.defer_move_composite("Move Layer", &edit));
-    let job = view.pending_move_job.take().expect("deferred job");
+    let job = view.deferred.take_move().expect("deferred job");
     let regions = composite_regions(&job.doc, &job.rects, job.gpu_compute);
     (job, regions)
 }
@@ -226,7 +226,7 @@ fn a_layered_large_move_marks_tiles_instead_of_deferring() {
         "a layered RGB document rebuilds its display tiles lazily"
     );
     assert!(!view.should_defer_move(&whole));
-    view.move_composite_delay_for_test = 1;
+    view.injection.set_move_composite_delay(1);
     assert!(
         view.should_defer_move(&whole),
         "the test delay still forces the deferred path"
@@ -290,7 +290,7 @@ fn a_busy_display_does_not_defer() {
     assert!(!view.should_defer_move(&whole));
     view.session.pending_previews.opacity_changed = false;
 
-    view.mask_solo = Some("0".to_string());
+    view.layers.set_solo(Some("0".to_string()));
     assert!(!view.should_defer_move(&whole));
 }
 

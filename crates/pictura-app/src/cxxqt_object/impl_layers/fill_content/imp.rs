@@ -653,7 +653,7 @@ pub(super) fn add_fill_layer(
     let name = name.to_string();
     let blend = decode_blend_key(&blend_key.to_string()).unwrap_or(BlendMode::Normal);
     let opacity = opacity.clamp(0, 255) as u8;
-    let use_mask = view.rust().use_default_masks;
+    let use_mask = view.rust().preferences.use_default_masks();
     let mut created = String::new();
     view.as_mut().edit("New Fill Layer", |rust| {
         let DocumentSession { doc, selection, .. } = &mut rust.session;

@@ -397,7 +397,8 @@ pub(super) fn save_dng(
 
 pub fn raw_dng_default_path(view: &PictureView) -> QString {
     view.rust()
-        .pending_raw
+        .opening
+        .raw()
         .as_ref()
         .map(|pending| {
             QString::from(
@@ -430,7 +431,7 @@ pub fn raw_save_dng_start(
     };
     let (budget, _) = open_budget();
     let mut rust = view.as_mut().rust_mut();
-    let Some(pending) = rust.pending_raw.as_mut() else {
+    let Some(pending) = rust.opening.raw_mut() else {
         return false;
     };
     if pending.dng_job.is_some() {
@@ -442,7 +443,7 @@ pub fn raw_save_dng_start(
 }
 
 fn job(view: &PictureView) -> Option<&DngJob> {
-    view.rust().pending_raw.as_ref()?.dng_job.as_ref()
+    view.rust().opening.raw().as_ref()?.dng_job.as_ref()
 }
 
 pub fn raw_save_dng_running(view: &PictureView) -> bool {
@@ -464,14 +465,14 @@ pub fn raw_save_dng_finish(mut view: Pin<&mut PictureView>) -> QString {
     let job = view
         .as_mut()
         .rust_mut()
-        .pending_raw
-        .as_mut()
+        .opening
+        .raw_mut()
         .and_then(|pending| pending.dng_job.take());
     let status = match job.map(|job| job.handle.join()) {
         None => "error:no save is running".to_string(),
         Some(Ok(Ok(DngOutcome::Written))) => "ok".to_string(),
         Some(Ok(Ok(DngOutcome::Rewritten { key, size, packet }))) => {
-            if let Some(pending) = view.as_mut().rust_mut().pending_raw.as_mut() {
+            if let Some(pending) = view.as_mut().rust_mut().opening.raw_mut() {
                 pending.key = key;
                 pending.info.file_size = size;
                 if packet.is_some() {
