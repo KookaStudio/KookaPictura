@@ -766,6 +766,9 @@ bool PanelColumn::commitDrop()
         return false;
     }
     const DropTarget target = dropTarget_;
+    // A drop can create a column or replace a temporary float. Resolve the
+    // final group by panel name after the transfer has completed.
+    const QString movedPanel = dragIsPanel_ ? dragPanel_ : dragGroup_->currentPanelName();
     PanelGroup* source = dragSourceGroup_;
     bool ok = false;
     setDragDimTarget(nullptr);
@@ -828,6 +831,11 @@ bool PanelColumn::commitDrop()
     // M45 W4: a dynamic column whose last group just left is torn down; every
     // path funnels through the frame's one cleanup entry point.
     maybeRemoveSelf();
+    if (ok && host_) {
+        if (PanelColumn* destination = host_->columnForPanel(movedPanel)) {
+            host_->activatePanelGroup(destination->resolveFlyoutGroup(movedPanel));
+        }
+    }
     return ok;
 }
 

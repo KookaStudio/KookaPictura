@@ -551,10 +551,11 @@ void PanelColumn::revealPanelContent(const QString& objectName)
     const QToolButton* button = flyoutButtonFor(objectName);
     const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
                                  : mapToGlobal(QPoint(width(), 0));
-    openIconFlyout(objectName, anchor);
+    openIconFlyout(objectName, anchor, false);
 }
 
-void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos)
+void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos,
+                                 bool activateGroup)
 {
     // The same icon toggles its flyout closed; another icon in the same column
     // replaces it. A column owns at most one flyout.
@@ -572,7 +573,7 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
         panelVisible_[objectName] = true;
         group->setPanelVisible(objectName, true);
     }
-    if (host_) {
+    if (activateGroup && host_) {
         host_->activatePanelGroup(group);
     }
     // The clicked panel is the group's active tab.

@@ -40,6 +40,7 @@
 #include "workspace_store.h"
 
 #include <QtCore/QRect>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
@@ -63,6 +64,24 @@ namespace {
 // metric.
 constexpr int kWorkspaceMinWidth = 160;
 constexpr int kWorkspaceFrameWidth = 3;
+
+bool isPanelKeyPress(const QKeyEvent* event)
+{
+    // A tab click can leave keyboard focus in another group. Opening the
+    // menu with Alt or F10 must not reactivate that focus owner.
+    switch (event->key()) {
+    case Qt::Key_Shift:
+    case Qt::Key_Control:
+    case Qt::Key_Meta:
+    case Qt::Key_Alt:
+    case Qt::Key_AltGr:
+    case Qt::Key_F10:
+    case Qt::Key_Menu:
+        return false;
+    default:
+        return !event->modifiers().testFlag(Qt::AltModifier);
+    }
+}
 
 } // namespace
 
@@ -149,7 +168,8 @@ bool PanelHost::eventFilter(QObject* watched, QEvent* event)
 {
     // An already-selected tab and controls inside a panel can both receive
     // input without changing the tab index. Hiding a tab can change it silently.
-    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::KeyPress) {
+    if (event->type() == QEvent::MouseButtonPress
+        || (event->type() == QEvent::KeyPress && isPanelKeyPress(static_cast<QKeyEvent*>(event)))) {
         for (auto* widget = qobject_cast<QWidget*>(watched); widget; widget = widget->parentWidget()) {
             if (auto* group = qobject_cast<PanelGroup*>(widget)) {
                 activatePanelGroup(group);

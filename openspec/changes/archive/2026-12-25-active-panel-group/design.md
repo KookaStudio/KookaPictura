@@ -10,7 +10,7 @@ Preserve widget identity, sibling order and layout compatibility. Keep the dedic
 
 ## Decisions
 
-- Track user input in a group and explicit flyout openings at the host, which can resolve groups across columns. A tab index change alone also occurs during hiding and restoration and would overwrite the user's choice.
+- Track mouse presses, panel keystrokes, explicit icon openings and successful drop destinations at the host, which can resolve groups across columns. A tab index change alone also occurs during hiding and restoration and would overwrite the user's choice. Modifier and menu keys can reach an earlier focus owner. A flyout shown by a menu request also leaves the last user activation unchanged.
 - Use a [Qt guarded pointer](https://doc.qt.io/qt-6/qpointer.html) to tolerate destruction. Check current membership before moving because a deferred deletion can leave a detached group alive. Clear activation on workspace rebuild.
 - Reuse the column's tab drop operation to transfer a hidden page. The normal visibility and flyout paths select and reveal it. Existing workspace serialization already records tabs by group and column.
 

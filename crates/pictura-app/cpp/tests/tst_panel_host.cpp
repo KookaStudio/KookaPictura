@@ -143,7 +143,8 @@ void PanelHostTest::buildColumnsToggleAndWorkspace()
 void PanelHostTest::menuPlacement_data()
 {
     QTest::addColumn<QString>("mode");
-    for (const char* mode : {"docked", "fallback", "visible", "rail", "floating", "workspace"}) {
+    for (const char* mode : {"docked", "fallback", "visible", "rail", "floating", "workspace",
+                             "menuKeys", "railFallback", "drop"}) {
         QTest::newRow(mode) << QString::fromLatin1(mode);
     }
 }
@@ -168,7 +169,9 @@ void PanelHostTest::menuPlacement()
     const QString channels = QStringLiteral("channelsPanel");
     const QString color = QStringLiteral("colorPanel");
     const QString swatches = QStringLiteral("swatchesPanel");
-    const auto sourceSpec = panelGroup({layers, channels});
+    const QString brush = QStringLiteral("brushPanel");
+    const auto sourceSpec = mode == "drop" ? panelGroup({brush, layers, channels})
+                                           : panelGroup({layers, channels});
     const auto targetSpec = panelGroup({color, swatches});
     QJsonObject column{{QStringLiteral("side"), QStringLiteral("right")},
                        {QStringLiteral("order"), 0},
@@ -192,9 +195,23 @@ void PanelHostTest::menuPlacement()
     auto* source = origin->groupForPanel(channels);
     auto* target = destination->groupForPanel(color);
     QVERIFY(source && target && source != target);
-    if (mode == "rail") {
+    if (mode == "rail" || mode == "railFallback") {
         destination->setRailMode(true);
-        QVERIFY(destination->openIconFlyoutForTest(color));
+        if (mode == "railFallback") {
+            host.setPanelVisible(swatches, false);
+            host.setPanelVisible(swatches, true);
+            QCOMPARE(destination->iconFlyoutGroupForTest(), target);
+        } else {
+            QVERIFY(destination->openIconFlyoutForTest(color));
+        }
+    } else if (mode == "drop") {
+        auto* bar = source->tabBar();
+        QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, bar->tabRect(0).center());
+        QVERIFY(origin->beginTabDragForTest(brush));
+        auto* targetBar = target->tabBar();
+        QVERIFY(origin->dropForTest(targetBar->mapToGlobal(targetBar->tabRect(0).center())));
+        QVERIFY(target->containsPanel(brush));
+        QVERIFY(source->containsPanel(layers));
     } else if (mode != "fallback") {
         if (mode == "floating") {
             QVERIFY(destination->tearOffForTest(color));
@@ -203,6 +220,10 @@ void PanelHostTest::menuPlacement()
         auto* bar = target->tabBar();
         QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, bar->tabRect(1).center());
         QCOMPARE(target->currentPanelName(), swatches);
+        if (mode == "menuKeys") {
+            QTest::keyClick(source->tabBar(), Qt::Key_Alt);
+            QTest::keyClick(source->tabBar(), Qt::Key_F10);
+        }
     }
 
     if (mode != "visible") {
@@ -211,13 +232,17 @@ void PanelHostTest::menuPlacement()
     }
     host.setPanelVisible(channels, true);
     QVERIFY(host.isPanelVisible(channels));
-    if (mode == "fallback" || mode == "visible") {
+    if (mode == "fallback" || mode == "visible" || mode == "railFallback") {
         QCOMPARE(source->currentPanelName(), channels);
         QVERIFY(!target->containsPanel(channels));
         return;
     }
     QVERIFY(!source->containsPanel(channels));
     QCOMPARE(target->currentPanelName(), channels);
+    if (mode == "drop") {
+        QCOMPARE(target->indexOfPanel(channels), 3);
+        return;
+    }
     QCOMPARE(target->indexOfPanel(color), 0);
     QCOMPARE(target->indexOfPanel(swatches), 1);
     QCOMPARE(target->indexOfPanel(channels), 2);

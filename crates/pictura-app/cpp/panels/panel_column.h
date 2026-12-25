@@ -500,7 +500,8 @@ private:
     void clearIconStrip();
     void updateIconStripLabels();
     void ensureFlyout();
-    void openIconFlyout(const QString& objectName, const QPoint& globalPos);
+    void openIconFlyout(const QString& objectName, const QPoint& globalPos,
+                        bool activateGroup = true);
     void closeIconFlyout();
     // Remove a group from the flyout without restoring it (it is being dragged
     // out into its own overlay).
