@@ -341,7 +341,7 @@ pub(super) fn blend_key(mode: BlendMode) -> String {
 
 // Selection ordering and historical tool inputs accept padded and signed-positive indices.
 pub(super) fn numeric_path(path: &str) -> Option<Vec<usize>> {
-    pictura_render::parse_path(path).or_else(|| path.split('/').map(|s| s.parse().ok()).collect())
+    path.split('/').map(|s| s.parse().ok()).collect()
 }
 
 // A sibling edit only needs the final segment, regardless of how its parent was spelled.
@@ -353,5 +353,9 @@ pub(super) fn leaf_index(path: &str) -> Option<usize> {
 fn numeric_layer_paths_keep_legacy_ordering() {
     assert_eq!(pictura_render::parse_path("1/2"), Some(vec![1, 2]));
     assert_eq!(pictura_render::parse_path("1/02"), None);
+    assert_eq!(pictura_render::parse_path("1/+2"), None);
+    assert_eq!(numeric_path("1/+2"), Some(vec![1, 2]));
+    assert_eq!(numeric_path("1/02"), Some(vec![1, 2]));
+    assert_eq!(numeric_path("1//3"), None);
     assert_eq!(topmost_path(["1/1", "1/02", "1//3"]), Some("1/02"));
 }
