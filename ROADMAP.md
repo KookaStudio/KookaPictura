@@ -808,7 +808,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] **The toolbox, the options bar, and the keyboard-shortcuts editor.**
       `crates/pictura-app/cpp/toolbox.cpp`.
 - [x] The Adjustments panel icon grid (#509)
-- [ ] Refine the Adjustments panel icon artwork (#819)
+- [x] Refine the Adjustments panel icon artwork (#819)
 - [ ] Fill-layer presets in the Adjustments panel (#1521)
 - [x] Measurement Log in Extended (#510): record Ruler, Count and selection
       measurements, manage data-point presets from the dockable footer panel, and export selected TSV rows

@@ -435,7 +435,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-09 | Navigator panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/navigator_panel.cpp | none | Proxy colour, Ctrl-drag zoom area, grab-offset proxy drag, zoom buttons, and typed zoom (#520) | — |
 | P-PAN-10 | Notes panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Author/colour options and annotation round-trip remain | #522 |
 | P-PAN-11 | Properties panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
-| P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Fill-layer presets (#1521) and icon artwork remain | #1521 |
+| P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; assets/icons/adjustments.gradient-map.svg | automated:tst_icon_assets::gradientAdjustmentsRemainDistinct | Fill-layer presets remain (#1521) | #1521 |
 | P-PAN-13 | Brush panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-14 | Clone Source panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; crates/pictura-app/cpp/tool_clone_overlay.cpp | none | Clipped sample previews enabled by default with approximate blend math; source movement and shortcuts remain | #486 |
 | P-PAN-15 | Character panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
