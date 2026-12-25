@@ -1,6 +1,7 @@
-//! Shared with pictura-core, which needs byte luma without the ICC library.
+//! Rec.601 arithmetic shared with the color crate without depending on its ICC library.
 
-pub(super) const WEIGHTS: [u32; 3] = [299, 587, 114];
+const WEIGHTS: [u32; 3] = [299, 587, 114];
+/// Encoded RGB weights in channel order.
 pub const LUMA: [f64; 3] = [
     WEIGHTS[0] as f64 / 1000.0,
     WEIGHTS[1] as f64 / 1000.0,
@@ -17,4 +18,10 @@ pub fn rec601_luma(r: u8, g: u8, b: u8) -> u8 {
     luma(f64::from(r), f64::from(g), f64::from(b))
         .round()
         .clamp(0.0, 255.0) as u8
+}
+
+/// Exact byte luma in thousandths for ranking, accumulating or truncating.
+pub fn luma_milli(r: u8, g: u8, b: u8) -> u32 {
+    let [wr, wg, wb] = WEIGHTS;
+    wr * u32::from(r) + wg * u32::from(g) + wb * u32::from(b)
 }

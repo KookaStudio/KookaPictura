@@ -120,8 +120,7 @@ impl Found<'_> {
         let font = self.font(face, &spec, &pens)?;
         let [r, g, b, _] = spec.rgba();
         let color = if self.doc.mode == ColorMode::Grayscale {
-            let gray =
-                (0.299 * f64::from(r) + 0.587 * f64::from(g) + 0.114 * f64::from(b)).round() as u8;
+            let gray = pictura_color::rec601::rec601_luma(r, g, b);
             [gray; 3]
         } else {
             [r, g, b]

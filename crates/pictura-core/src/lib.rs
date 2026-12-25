@@ -45,6 +45,8 @@ mod pixel_buffer;
 mod plane;
 mod raw_settings;
 mod raw_tools;
+pub mod rec601;
+pub use rec601::rec601_luma;
 mod samples;
 pub mod scratch;
 pub mod shape;
@@ -136,10 +138,6 @@ impl ColorMode {
         }
     }
 }
-
-#[path = "../../pictura-color/src/rec601/byte.rs"]
-mod rec601;
-pub use rec601::rec601_luma;
 
 /// Bits per channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

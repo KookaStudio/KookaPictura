@@ -21,6 +21,9 @@ fn lab_reference_white_round_trips() {
 
 #[test]
 fn cylindrical_models_preserve_rgb() {
+    for h in [-60.0, 300.0, 660.0] {
+        assert_eq!(hsv_to_rgb8(h, 1.0, 1.0), (255, 0, 255));
+    }
     for rgb in [[255, 0, 255], [128; 3], [255, 0, 1], [128, 128, 129]] {
         let [r, g, b] = rgb.map(|c| f64::from(c) / 255.0);
         let (h, s, l) = rgb_to_hsl(r, g, b);

@@ -73,7 +73,7 @@ impl WorkImage {
                     let r = f32::from(channels[0].unwrap_or(color)[at]);
                     let g = f32::from(channels[1].unwrap_or(color)[at]);
                     let b = f32::from(channels[2].unwrap_or(color)[at]);
-                    (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                    pictura_color::rec601::luma_f32(r, g, b) / 255.0
                 } else {
                     f32::from(color[at]) / 255.0
                 };

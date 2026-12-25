@@ -9,6 +9,7 @@ rust-version.workspace = true
 doctest = false
 
 [dependencies]
+pictura-core = { path = "../pictura-core" }
 thiserror.workspace = true
 lcms2 = "6"
 

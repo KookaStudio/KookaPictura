@@ -20,4 +20,4 @@ Adjustment, filter, selection and paint code maintain separate colour conversion
 
 ## Impact
 
-Adjust and filters already consume color. Select and paint gain workspace dependencies on color. Core shares the standalone luma implementation while retaining its byte API. No new third-party packages, UI changes, document changes or golden updates are planned.
+Adjust and filters already consume color. Select, paint and render gain workspace dependencies on color. Color re-exports the shared Rec.601 definitions from core. Codec uses the same coefficients for palette sorting and BT.601 matrices. No new third-party packages, UI changes, document changes or golden updates are planned.

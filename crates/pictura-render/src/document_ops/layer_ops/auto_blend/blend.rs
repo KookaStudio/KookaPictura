@@ -175,7 +175,7 @@ fn to_opponent(planes: &mut [Vec<f32>]) {
         return;
     };
     for ((r, g), b) in r.iter_mut().zip(g.iter_mut()).zip(b.iter_mut()) {
-        let y = 0.299 * *r + 0.587 * *g + 0.114 * *b;
+        let y = pictura_color::rec601::luma_f32(*r, *g, *b);
         (*r, *g, *b) = (y, *r - y, *b - y);
     }
 }
@@ -184,9 +184,10 @@ fn from_opponent(planes: &mut [Vec<f32>]) {
     let [y, cr, cb] = planes else {
         return;
     };
+    let [wr, wg, wb] = pictura_color::rec601::LUMA_F32;
     for ((y, cr), cb) in y.iter_mut().zip(cr.iter_mut()).zip(cb.iter_mut()) {
         let (r, b) = (*y + *cr, *y + *cb);
-        let g = (*y - 0.299 * r - 0.114 * b) / 0.587;
+        let g = (*y - wr * r - wb * b) / wg;
         (*y, *cr, *cb) = (r, g, b);
     }
 }

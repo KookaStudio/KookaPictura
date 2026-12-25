@@ -45,8 +45,8 @@ impl Default for AvifOptions {
 }
 
 /// BT.601 luma weights: the matrix written for lossy colour.
-const KR: f64 = 0.299;
-const KB: f64 = 0.114;
+const KR: f64 = pictura_color::rec601::LUMA[0];
+const KB: f64 = pictura_color::rec601::LUMA[2];
 
 /// One plane set ready for an AV1 encoder: Y and, unless monochrome, U and V
 /// at the chroma size.

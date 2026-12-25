@@ -230,7 +230,10 @@ fn coefficients(matrix: u16) -> Option<(f64, f64)> {
         4 => Some((0.30, 0.11)),
         9 | 10 => Some((0.2627, 0.0593)),
         // 5, 6, unspecified (2) and anything else: BT.601, as libavif does.
-        _ => Some((0.299, 0.114)),
+        _ => {
+            let [kr, _, kb] = pictura_color::rec601::LUMA;
+            Some((kr, kb))
+        }
     }
 }
 

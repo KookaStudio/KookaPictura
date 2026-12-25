@@ -10,7 +10,7 @@
 
 - [x] 2.1 Expose documented white-point-aware Lab conversions in color. Retain D50 wrappers, migrate Match Color to explicit D65, and remove private matrices. Check both reference tests and the existing Little CMS comparison.
 - [x] 2.2 Move HSL and HSV helpers to color, document scales, wire select and paint dependencies and update adjust, HDR toning, Color Range and brush dynamics. Check the cylindrical model tests and existing operation tests.
-- [x] 2.3 Centralize Rec.601 coefficients and document scale and rounding. Migrate matching adjust, filter, photorust, paint and core paths. Check the luma tests and review remaining coefficients for distinct weighting policies.
+- [x] 2.3 Centralize Rec.601 coefficients and document scale and rounding. Migrate matching adjust, filter, photorust, paint, core, render and codec paths. Check the luma tests and review remaining coefficients for distinct weighting policies.
 
 ## 3. Integration
 

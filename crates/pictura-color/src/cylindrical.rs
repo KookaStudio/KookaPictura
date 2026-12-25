@@ -105,12 +105,13 @@ pub fn rgb8_to_hsv([r, g, b]: [u8; 3]) -> (f32, f32, f32) {
     (h, s, max)
 }
 
-/// Hue in [0, 360) degrees and unit saturation and value to nearest RGB bytes.
+/// Hue in degrees (wrapped modulo 360) and unit saturation and value to nearest RGB bytes.
 pub fn hsv_to_rgb8(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
+    let h = h.rem_euclid(360.0);
     let c = v * s;
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
     let m = v - c;
-    let (r, g, b) = match h.rem_euclid(360.0) {
+    let (r, g, b) = match h {
         h if h < 60.0 => (c, x, 0.0),
         h if h < 120.0 => (x, c, 0.0),
         h if h < 180.0 => (0.0, c, x),

@@ -195,5 +195,5 @@ fn eliminate(mut m: Vec<Vec<f64>>) -> Vec<f32> {
 
 /// The luma scale of a colour gain.
 pub(super) fn luma_gain(gain: &[f32; 3]) -> f32 {
-    0.299 * gain[0] + 0.587 * gain[1] + 0.114 * gain[2]
+    pictura_color::rec601::luma_f32(gain[0], gain[1], gain[2])
 }

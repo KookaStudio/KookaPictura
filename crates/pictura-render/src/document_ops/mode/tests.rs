@@ -93,18 +93,18 @@ fn indexed_options(reduction: ColorReduction, dither: Dither) -> PaletteOptions 
 
 #[test]
 fn grayscale_is_rounded_rec601_luma_on_layers_and_composite() {
-    let mut doc = rgb_doc(2, 1, &[[255, 0, 0], [10, 200, 30]]);
+    let mut doc = rgb_doc(3, 1, &[[255, 0, 0], [10, 200, 30], [0, 36, 12]]);
     convert_mode(&mut doc, ColorMode::Grayscale).expect("converts");
     assert_eq!(doc.mode, ColorMode::Grayscale);
     assert_eq!(document_color_mode(&doc), ColorMode::Grayscale);
-    // 0.299 * 255 = 76.2; 0.299*10 + 0.587*200 + 0.114*30 = 123.81.
-    assert_eq!(layer_plane(&doc, 0), vec![76, 124]);
+    // The third sample is exactly 22.5 in integer thousandths and must round up.
+    assert_eq!(layer_plane(&doc, 0), vec![76, 124, 23]);
     assert!(doc.layers[0]
         .channels()
         .iter()
         .all(|c| c.id != 1 && c.id != 2));
     assert_eq!(doc.composite.channels, 1);
-    assert_eq!(doc.composite.data.to_vec(), vec![76, 124]);
+    assert_eq!(doc.composite.data.to_vec(), vec![76, 124, 23]);
     assert_eq!(roundtrip(&doc).mode, ColorMode::Grayscale);
 }
 

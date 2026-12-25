@@ -219,7 +219,7 @@ fn gradient_luma_half_up_bits() -> Vec<u32> {
     for r in 0..256u32 {
         for g in 0..256u32 {
             for b in 0..256u32 {
-                let n = 299 * r + 587 * g + 114 * b;
+                let n = pictura_color::rec601::luma_milli(r as u8, g as u8, b as u8);
                 if n % 1000 != 500 {
                     continue;
                 }
