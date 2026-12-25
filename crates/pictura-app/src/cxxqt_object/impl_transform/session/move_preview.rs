@@ -5,7 +5,7 @@
 //!
 //! A pure move out of `session.rs`, which reached the file-size cap.
 
-use super::super::super::helpers_composite::*;
+use super::super::super::image_view::buffer_to_image;
 use super::super::super::qobject;
 use super::super::super::state::PictureViewRust;
 use super::super::group::move_commit_cost;

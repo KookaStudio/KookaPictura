@@ -1,10 +1,10 @@
 use super::*;
 
 use super::super::filter_tools::smart_apply;
-use super::super::helpers_masks::positioned_coverage_thumbnail;
+use super::super::image_view::masks::positioned_coverage_thumbnail;
 use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline};
 use crate::cxxqt_object::edit::{structural, Edit};
-use crate::cxxqt_object::helpers::layer_has_effects;
+use crate::cxxqt_object::geometry::layer_has_effects;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;

@@ -1,7 +1,9 @@
 use super::*;
 
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::helpers::{active_pixel_layer, layer_has_effects, mask_editing};
+use crate::cxxqt_object::geometry::layer_has_effects;
+use crate::cxxqt_object::hit_testing::mask_editing;
+use crate::cxxqt_object::layer_codec::active_pixel_layer;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;

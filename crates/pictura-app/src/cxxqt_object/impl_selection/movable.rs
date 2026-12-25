@@ -1,6 +1,7 @@
 //! Whether the Move tool's selection drag can move the active target's pixels.
 
-use super::super::helpers::{active_mask_target, active_pixel_layer};
+use super::super::hit_testing::active_mask_target;
+use super::super::layer_codec::active_pixel_layer;
 use super::super::qobject;
 use super::super::state::PictureViewRust;
 use cxx_qt::CxxQtType;

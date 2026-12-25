@@ -2,7 +2,7 @@ use super::*;
 use crate::cxxqt_object::{
     document_session::{SessionKind, StrokeSession},
     edit::Edit,
-    helpers::mask_stroke_config,
+    hit_testing::mask_stroke_config,
     state::PictureViewRust,
 };
 use core::pin::Pin;

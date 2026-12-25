@@ -15,7 +15,7 @@ fn slots(kind: &str) -> usize {
 
 #[test]
 fn engine_only_kinds_are_not_filter_commands() {
-    assert!(crate::cxxqt_object::helpers::filter_from_kind("hdr-toning").is_none());
+    assert!(crate::cxxqt_object::layer_codec::filter_from_kind("hdr-toning").is_none());
 }
 
 #[test]

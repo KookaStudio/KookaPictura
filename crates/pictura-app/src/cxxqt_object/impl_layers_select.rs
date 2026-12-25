@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use super::edit::{structural_before, Edit};
-use super::helpers::*;
+use super::layer_codec::{list_of_strings, numeric_path, select_top_layer};
 use super::qobject;
 use super::state::PictureViewRust;
 use crate::layer_target::LayerTarget;
@@ -19,8 +19,7 @@ use cxx_qt_lib::{QString, QStringList};
 pub(super) fn remap_path_after_delete(path: &str, deleted: &[String]) -> Option<String> {
     let mut old_parent = String::new();
     let mut remapped = Vec::new();
-    for segment in path.split('/') {
-        let index: usize = segment.parse().ok()?;
+    for index in numeric_path(path)? {
         let old_path = if old_parent.is_empty() {
             index.to_string()
         } else {

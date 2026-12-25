@@ -1,7 +1,7 @@
 //! The Move tool's Auto-Select hit-test: which layer a press picks, including
 //! the isolation scope the Layers panel's Selected filter pushes.
 
-use super::helpers_composite::{auto_select_path, layers_under_point};
+use super::hit_testing::{auto_select_path, layers_under_point};
 use super::tests::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, Layer, PsdRect};
 

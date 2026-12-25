@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers_composite::buffer_to_image;
+use super::super::image_view::buffer_to_image;
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
 use super::super::picture::preview_picture_of;
 use crate::cxxqt_object::edit::Edit;

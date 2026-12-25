@@ -9,7 +9,8 @@ use cxx_qt_lib::{QString, QStringList};
 use pictura_core::memory::governor;
 
 use super::ffi::GalleryConfig;
-use crate::cxxqt_object::helpers::{automate_raster::decode_srgb, list_of_strings};
+use crate::cxxqt_object::helpers::automate_raster::decode_srgb;
+use crate::cxxqt_object::layer_codec::list_of_strings;
 
 const MAX_SOURCES: usize = 256;
 const MAX_OUTPUT: u64 = 1024 * 1024 * 1024;

@@ -1,5 +1,5 @@
 use super::histogram::stack_through;
-use crate::cxxqt_object::{helpers::active_mask_target, state::PictureViewRust};
+use crate::cxxqt_object::{hit_testing::active_mask_target, state::PictureViewRust};
 use pictura_core::{rec601_luma, Coverage, Document, Layer, PsdRect};
 use pictura_render::{composite_region, resolve_path};
 use pictura_select::quick_mask::working_value;

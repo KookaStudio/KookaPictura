@@ -60,11 +60,7 @@ pub(in crate::cxxqt_object) fn stack_through(
     path: &str,
     include_self: bool,
 ) -> Option<Document> {
-    let indexes: Vec<usize> = path
-        .split('/')
-        .map(str::parse)
-        .collect::<Result<_, _>>()
-        .ok()?;
+    let indexes: Vec<usize> = crate::cxxqt_object::layer_codec::numeric_path(path)?;
     let (_, ancestors) = indexes.split_last()?;
     let mut scope = doc.layers.as_slice();
     let mut branch = scope;

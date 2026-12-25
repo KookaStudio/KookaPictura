@@ -21,7 +21,7 @@ impl super::super::state::PictureViewRust {
     /// Begin a healing gesture on the active layer. False without a document, a
     /// layer target, or when another session owns the slot.
     pub(in crate::cxxqt_object) fn begin_heal(&mut self, diameter: i32, hardness: i32) -> bool {
-        if crate::cxxqt_object::helpers::mask_editing(self) {
+        if crate::cxxqt_object::hit_testing::mask_editing(self) {
             return false;
         }
         if !self.slot_allows(super::super::document_session::SessionKind::Healing) {
@@ -318,7 +318,7 @@ pub(super) fn healing_preview(
     *x = result.dirty.left;
     *y = result.dirty.top;
     let display = pictura_codec::display_to_srgb(&result.document, &pixels);
-    super::super::helpers_composite::buffer_to_image(&display)
+    super::super::image_view::buffer_to_image(&display)
 }
 
 pub(super) fn healing_commit(

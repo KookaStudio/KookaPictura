@@ -2,7 +2,7 @@ use super::*;
 
 use super::super::super::channels::mode_name;
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::helpers_composite::{buffer_to_rgba_bytes, current_buffer};
+use crate::cxxqt_object::image_view::current_buffer;
 use crate::cxxqt_object::impl_core::{document_engine_error, JobBar, Outcome};
 use crate::cxxqt_object::save_format::SaveGifOptions;
 use crate::cxxqt_object::PictureViewRust;
@@ -11,6 +11,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QByteArray, QString};
 use pictura_codec::{ColorReduction, Dither, PaletteOptions, PatternPixels};
 use pictura_core::{BitDepth, ColorMode, Document};
+use pictura_render::planar::buffer_to_rgba_bytes;
 use pictura_render::{BitmapMethod, HalftoneScreen, HalftoneShape};
 
 pub fn jpeg2000_raw_loss_flags(view: &PictureView) -> u8 {

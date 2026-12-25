@@ -9,7 +9,7 @@ use super::super::super::state::PictureViewRust;
 use super::super::{rendered_move_group, translate_move_group};
 use super::preview::{backdrop_patch, single_layer_move_image};
 use super::view_preview::{above_patch, view_preview};
-use crate::cxxqt_object::helpers_composite::{composite_regions, layer_image};
+use crate::cxxqt_object::image_view::{composite_regions, layer_image};
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
 use std::time::Instant;

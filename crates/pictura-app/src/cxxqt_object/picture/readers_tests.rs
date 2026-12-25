@@ -2,8 +2,8 @@
 //! export, Copy Merged's region, and the reduced-level previews.
 
 use super::*;
-use crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes;
 use crate::cxxqt_object::picture::readers_fixture::{full_picture, layered, rect, view_of};
+use pictura_render::planar::buffer_to_rgba_bytes;
 
 /// Export, Save for Web and the raster save formats encode the same RGBA,
 /// sRGB-converted or not, as the whole composite gives.
@@ -101,7 +101,7 @@ fn preview_image_reads_a_reduced_level() {
         rect(0, 0, lw as i32, lh as i32),
         1,
         &|chunk| {
-            crate::cxxqt_object::helpers_composite::into_rgba_frame(
+            pictura_render::planar::into_rgba_frame(
                 pictura_codec::buffer_to_srgb(doc, &chunk).into_owned(),
             )
         },

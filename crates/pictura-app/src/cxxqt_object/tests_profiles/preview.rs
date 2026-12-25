@@ -2,7 +2,7 @@
 //! preview tick on a 4000² eight-layer document.
 
 use super::super::display_preview::PreviewKind;
-use super::super::helpers;
+use super::super::layer_codec;
 use super::super::tests::pixel_layer;
 use super::super::PictureViewRust;
 use pictura_core::{BitDepth, ColorMode, Document, PsdRect};
@@ -14,7 +14,7 @@ fn preview_ticks(kind: PreviewKind, level: u32, rect: PsdRect) -> (f64, f64, f64
         .map(|i| pixel_layer(&format!("L{i}"), n, n, (30, 60, 90)))
         .collect();
     if kind == PreviewKind::Adjustment {
-        layers.push(helpers::adjustment_layer("curves", None).expect("curves"));
+        layers.push(layer_codec::adjustment_layer("curves", None).expect("curves"));
     }
     doc.layers = pictura_core::LayerStack::from_layers(layers);
     doc.composite

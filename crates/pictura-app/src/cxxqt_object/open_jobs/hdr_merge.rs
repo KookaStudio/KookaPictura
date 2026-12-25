@@ -12,8 +12,9 @@ use pictura_core::memory::{governor, Reservation};
 use pictura_core::{BitDepth, Document, Samples, SourceChannels, SourcePlanes};
 
 use super::PictureView;
-use crate::cxxqt_object::helpers::{decode_import, list_of_strings, safe_io};
-use crate::cxxqt_object::helpers_composite::rgba_image;
+use crate::cxxqt_object::helpers::{decode_import, safe_io};
+use crate::cxxqt_object::image_view::rgba_image;
+use crate::cxxqt_object::layer_codec::list_of_strings;
 use crate::layer_target::LayerTarget;
 
 const MAX_SOURCES: usize = 32;

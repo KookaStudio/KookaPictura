@@ -1,20 +1,18 @@
 use super::*;
 
 use super::super::filter_map::filter_from_kind_params;
-use super::super::helpers::{active_layer_visible, active_pixel_layer};
-use super::super::helpers_composite::{
-    buffer_to_image, buffer_to_rgba_bytes, layer_buffer, level_display_image,
-    premultiplied_display_image,
-};
+use super::super::image_view::{buffer_to_image, level_display_image, premultiplied_display_image};
 use super::super::impl_filters::{
     apply_filter_active, apply_filter_active_region, apply_op_active_region, cancel_filter_preview,
     ActiveOp,
 };
+use super::super::layer_codec::{active_layer_visible, active_pixel_layer};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QByteArray, QImage, QList, QString, QStringList};
 use pictura_core::{layer_pixel_locked, BitDepth, Document, Layer, PixelBuffer, PsdRect};
+use pictura_render::planar::{buffer_to_rgba_bytes, layer_buffer};
 
 pub(super) fn apply_filter_params(
     mut view: Pin<&mut PictureView>,
@@ -216,7 +214,7 @@ pub(super) fn filter_target_ready(view: Pin<&mut PictureView>) -> bool {
     // A mask target routes filters and adjustments to coverage instead of the
     // layer, so a fill/adjustment/group layer is a valid target while its mask
     // is active.
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return true;
     }
     let active = rust.layer_target.single();
@@ -771,11 +769,8 @@ pub(super) fn hidden_layer_rgba(doc: &mut Document, path: &str) -> Option<Vec<u8
                 copied = super::jobs::filter_display_buffer(doc, &band)
                     .ok()
                     .is_some_and(|display| {
-                        super::super::helpers_composite::write_job_rgba_bytes(
-                            &display,
-                            &mut out[start..end],
-                        )
-                        .is_some()
+                        pictura_render::planar::write_job_rgba_bytes(&display, &mut out[start..end])
+                            .is_some()
                     })
                     && super::jobs::check_job("vp-backdrop-band").is_ok();
             });

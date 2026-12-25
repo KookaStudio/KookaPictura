@@ -31,7 +31,7 @@ impl ReadyPreview {
         let kinds_list = QList::<QString>::from(kinds);
         let count = usize::try_from(kinds_list.len()).ok()?;
         if count > MAX_EFFECTS
-            || super::super::helpers::mask_editing(rust)
+            || super::super::hit_testing::mask_editing(rust)
             || rust.modal_transform_blocks_edit()
         {
             return None;

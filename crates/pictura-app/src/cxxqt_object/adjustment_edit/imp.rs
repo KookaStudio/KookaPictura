@@ -57,10 +57,7 @@ fn adjustment_input_document(view: &PictureView, path: &QString) -> Option<pictu
     {
         return None;
     }
-    let indices = path
-        .split('/')
-        .map(|part| part.parse::<usize>().ok())
-        .collect::<Option<Vec<_>>>()?;
+    let indices = pictura_render::parse_path(&path)?;
     let mut prefix = doc.clone();
     let mut root = 0;
     let mut layers = &doc.layers;
@@ -116,7 +113,7 @@ pub(super) fn adjustment_input_image(
     };
     let (pixels, _) =
         pictura_render::composite(pictura_render::CompositeRequest::region(&doc, rect, false));
-    super::super::helpers_composite::buffer_to_image(&pixels)
+    super::super::image_view::buffer_to_image(&pixels)
 }
 
 pub(super) fn adjustment_input_argb(view: &PictureView, path: &QString, x: i32, y: i32) -> u32 {
@@ -134,7 +131,7 @@ pub(super) fn adjustment_input_argb(view: &PictureView, path: &QString, x: i32, 
     };
     let (pixels, _) =
         pictura_render::composite(pictura_render::CompositeRequest::region(&doc, rect, false));
-    super::super::helpers_composite::sample_planar_argb(&pixels, 0, 0)
+    pictura_render::planar::sample_planar_argb(&pixels, 0, 0)
 }
 
 pub(super) fn adjustment_input_histogram(source: &AutoCorrectionSource, channel: i32) -> Vec<u32> {

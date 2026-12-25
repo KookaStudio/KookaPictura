@@ -1,6 +1,8 @@
 use super::edit::Edit;
-use super::helpers::*;
-use super::helpers_composite::*;
+use super::geometry::{feathered, feathered_within};
+use super::hit_testing::active_mask_target;
+use super::image_view::{document_to_image, layer_image};
+use super::layer_codec::{active_layer_visible, active_pixel_layer, combine_mode_from};
 use super::picture::{sample_tiles, tile_source};
 use super::qobject;
 use core::pin::Pin;
@@ -355,7 +357,7 @@ impl qobject::PictureView {
     /// agree. No history. False without a document, selection, editable active
     /// layer, or when the engine refuses (a locked source).
     pub fn begin_selection_duplicate_preview(mut self: Pin<&mut Self>) -> bool {
-        if crate::cxxqt_object::helpers::mask_editing(self.rust()) {
+        if crate::cxxqt_object::hit_testing::mask_editing(self.rust()) {
             return false;
         }
         let prepared = {

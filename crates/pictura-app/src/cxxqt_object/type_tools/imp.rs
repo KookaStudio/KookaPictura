@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers::combine_mode_from;
+use super::super::layer_codec::combine_mode_from;
 use super::super::state::TypeOutlineCache;
 use crate::cxxqt_object::edit::{structural, structural_after, Edit};
 use core::pin::Pin;

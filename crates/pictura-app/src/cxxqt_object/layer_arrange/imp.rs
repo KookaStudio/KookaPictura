@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers::{join_path, list_of_strings};
+use super::super::layer_codec::{join_path, list_of_strings};
 use crate::cxxqt_object::edit::{structural, structural_paths, Edit};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;

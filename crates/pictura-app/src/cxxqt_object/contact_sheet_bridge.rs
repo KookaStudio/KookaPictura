@@ -52,7 +52,7 @@ pub(super) fn contact_sheet_start(
         caption_height: config.caption_height,
         down_first: config.down_first,
     };
-    let paths = super::helpers::list_of_strings(paths);
+    let paths = super::layer_codec::list_of_strings(paths);
     if mode.is_none()
         || paths.is_empty()
         || grid.cell(0).is_none()

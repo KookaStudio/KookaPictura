@@ -1,8 +1,6 @@
 use super::*;
 
-use super::super::helpers_composite::{
-    level_display_image_data, premultiplied_display_image, rgba_image,
-};
+use super::super::image_view::{level_display_image_data, premultiplied_display_image, rgba_image};
 use super::super::picture::{
     preview_display, preview_level, preview_picture, stream_picture, whole,
 };

@@ -2,7 +2,7 @@ use super::*;
 
 use super::super::super::document_session::{FilterPreview, PreviewBaseline, SessionKind};
 use super::super::super::filter_tools::jobs::commit_op_start;
-use super::super::super::helpers::{clamp_region, layer_has_effects};
+use super::super::super::geometry::{clamp_region, layer_has_effects};
 use super::super::super::impl_filters::{cancel_filter_preview, pixel_filter_target, ActiveOp};
 use super::super::super::presentation::{Dirty, Presentation, Rebuild};
 use super::super::super::state::PictureViewRust;
@@ -201,7 +201,7 @@ pub(in crate::cxxqt_object) fn preview_start(
     adjustment: Adjustment,
 ) -> bool {
     rust.filters.set_error(None);
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return false;
     }
     if !rust.slot_allows(SessionKind::FilterPreview) {
@@ -428,7 +428,7 @@ pub(super) fn image_adjust_apply_start(
     {
         return applied;
     }
-    if crate::cxxqt_object::helpers::mask_editing(view.rust()) {
+    if crate::cxxqt_object::hit_testing::mask_editing(view.rust()) {
         let label = label.to_string();
         return super::super::run(view, adjustment, None, Some(label.as_str()));
     }

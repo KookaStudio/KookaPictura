@@ -1,9 +1,9 @@
 use super::*;
 
-use super::super::helpers_composite::buffer_to_rgba_bytes;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_core::Document;
+use pictura_render::planar::buffer_to_rgba_bytes;
 
 pub fn svg_from_view(view: &PictureView) -> QString {
     let rust = view.rust();

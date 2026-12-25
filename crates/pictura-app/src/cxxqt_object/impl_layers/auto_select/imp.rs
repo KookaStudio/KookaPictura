@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::super::helpers_composite::{auto_select_path, layers_under_point};
+use super::super::super::hit_testing::{auto_select_path, layers_under_point};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
 

@@ -6,7 +6,7 @@
 //! and records one "Layer via Copy"/"Layer via Cut" state. An invalid blend key,
 //! a missing document, or a missing selection returns empty and records nothing.
 
-use super::helpers::{as_str_slice, list_of_strings};
+use super::layer_codec::{as_str_slice, list_of_strings};
 use super::qobject;
 use crate::cxxqt_object::edit::{insertion_edit, structural, structural_paths, Edit};
 use core::pin::Pin;

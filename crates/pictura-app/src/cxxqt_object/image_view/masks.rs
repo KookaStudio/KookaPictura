@@ -1,4 +1,4 @@
-use super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
+use super::{aspect_thumbnail_extent, rgba_image};
 use cxx_qt_lib::QImage;
 use pictura_core::{LayerMask, Plane, PsdRect, VectorMask};
 
@@ -11,7 +11,7 @@ const VECTOR_THUMB_HIDDEN: u8 = 0x80;
 /// reveals, grey where it hides, and the path outline stroked over both in a
 /// 1 px black line. An absent, disabled, or all-open mask has no hidden area,
 /// matching the compositor.
-pub(super) fn vector_mask_thumbnail_image(
+pub(in crate::cxxqt_object) fn vector_mask_thumbnail_image(
     mask: &VectorMask,
     doc_width: u32,
     doc_height: u32,
@@ -99,7 +99,7 @@ fn stroke_segment(
 /// aspect ratio at its document position, clipped to the canvas, so a mask
 /// smaller than the canvas shows its exterior coverage and a mask wider than the
 /// canvas is cropped rather than squashed.
-pub(super) fn mask_thumbnail_positioned(
+pub(in crate::cxxqt_object) fn mask_thumbnail_positioned(
     mask: &LayerMask,
     doc_width: u32,
     doc_height: u32,
@@ -119,7 +119,7 @@ pub(super) fn mask_thumbnail_positioned(
     )
 }
 
-pub(super) fn positioned_coverage_thumbnail(
+pub(in crate::cxxqt_object) fn positioned_coverage_thumbnail(
     rect: PsdRect,
     data: Option<&Plane<u8>>,
     outside: u8,
@@ -177,7 +177,10 @@ pub(super) fn positioned_coverage_thumbnail(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        mask_thumbnail_positioned, vector_mask_thumbnail_image, vector_mask_thumbnail_rgba,
+        LayerMask, PsdRect, VectorMask, VECTOR_THUMB_HIDDEN,
+    };
 
     fn mask(rect: PsdRect, value: u8) -> LayerMask {
         let n = (rect.width() * rect.height()) as usize;

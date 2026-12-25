@@ -295,7 +295,7 @@ fn content_aware_launch(mut view: Pin<&mut PictureView>) {
                 }
                 let rect = pictura_render::resolve_path(&doc, &path)?.rect;
                 let pixels = super::session::moving_layer_pixels(&doc, &path, rect, 0, false)?;
-                let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(&pixels);
+                let rgba = pictura_render::planar::buffer_to_rgba_bytes(&pixels);
                 if cancel.load(Ordering::Relaxed)
                     || (lifted && !pictura_render::merge_lifted(&mut doc, &path))
                 {
@@ -343,7 +343,7 @@ pub(super) fn content_aware_poll(mut view: Pin<&mut PictureView>) -> bool {
         return false;
     };
     if let Some((doc, rgba, rect)) = result {
-        let image = super::super::helpers_composite::rgba_image(rgba, rect.width(), rect.height());
+        let image = super::super::image_view::rgba_image(rgba, rect.width(), rect.height());
         let mut rust = view.as_mut().rust_mut();
         rust.movement.layer = Some(image);
         rust.movement.x = rect.left;

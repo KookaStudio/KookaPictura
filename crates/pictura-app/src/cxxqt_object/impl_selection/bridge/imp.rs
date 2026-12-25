@@ -1,7 +1,8 @@
 use super::*;
 
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::helpers::{combine_mode_from, feathered, feathered_within};
+use crate::cxxqt_object::geometry::{feathered, feathered_within};
+use crate::cxxqt_object::layer_codec::combine_mode_from;
 use crate::cxxqt_object::picture::{sample_tiles, tile_source};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -615,9 +616,9 @@ pub(super) fn selection_pattern_valid(view: &PictureView) -> bool {
 }
 
 pub(super) fn selection_pattern_preset(view: &PictureView, name: &QString) -> Vec<u8> {
-    use crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes;
     use crate::cxxqt_object::picture::picture_region;
     use pictura_codec::preset_library::{encode_native, Kind, Library, Payload, Preset};
+    use pictura_render::planar::buffer_to_rgba_bytes;
     let rust = view.rust();
     let Some(doc) = rust.session.doc.as_ref() else {
         return Vec::new();
