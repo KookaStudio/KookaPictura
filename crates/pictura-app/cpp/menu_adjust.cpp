@@ -18,6 +18,7 @@
 #include "adjustment_dialog.h"
 #include "adjustment_layer_create.h"
 #include "panels/channels_panel.h"
+#include "panels/info_panel.h"
 #include "auto_correction_options.h"
 #include "preferences.h"
 #include "panels/properties_panel.h"
@@ -620,7 +621,21 @@ void MenuRegistrar::wireImageAdjustments()
                 }
             }
             MatchColorDialog dialog(view, imageView(), sources, dialogParent());
-            if (runDialog(dialog, dialogParent()) == QDialog::Accepted) {
+            QPointer<InfoPanel> info = panels_ ? panels_->infoPanel() : nullptr;
+            if (info) {
+                connect(&dialog, &MatchColorDialog::previewChanged, info.data(),
+                        [info] { info->refresh(); });
+                info->refresh();
+            }
+            // The armed sampler also lets hover reach the canvas through runDialog.
+            if (tools_) {
+                tools_->setCanvasSampler([info](const QPointF& point, Qt::KeyboardModifiers) {
+                    if (info) info->setCursorPosition(point);
+                });
+            }
+            const int result = runDialog(dialog, dialogParent());
+            if (tools_) tools_->setCanvasSampler({});
+            if (result == QDialog::Accepted) {
                 refresh();
             }
         });

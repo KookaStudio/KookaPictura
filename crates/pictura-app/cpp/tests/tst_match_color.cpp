@@ -5,17 +5,24 @@
 
 #include <QtTest/QtTest>
 
+#include "canvas_ruler.h"
 #include "commands.h"
 #include "frame.h"
+#include "icons.h"
 #include "image_view.h"
 #include "match_color_dialog.h"
+#include "panels/info_panel.h"
+#include "tools.h"
 
 #include "api/view_bridge.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QByteArray>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QMouseEvent>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QSlider>
@@ -30,6 +37,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void rowIsEnabledWithEllipsis();
+    void canvasFeedback();
     void cancelRestoresExactly();
     void neutralizeCommitsOneStateAndUndoRestores();
     void secondDocumentFeedsTheSource();
@@ -102,6 +110,93 @@ void MatchColorTest::rowIsEnabledWithEllipsis()
     QVERIFY(openImage(QColor(100, 150, 200), QStringLiteral("target.png")));
     QVERIFY(action->isEnabled());
     QCOMPARE(action->text(), QStringLiteral("Match Color…"));
+}
+
+void MatchColorTest::canvasFeedback()
+{
+    window_->resize(900, 700);
+    window_->show();
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("feedback.png")));
+    auto* canvas = window_->imageView();
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    auto* info = window_->findChild<pictura::InfoPanel*>();
+    QVERIFY(canvas && tools && info && leaf() && leaf()->isEnabled());
+    canvas->setMeasureUnit(pictura::RulerUnit::Pixels, false);
+    const auto previous = tools->activeTool();
+    tools->setActiveTool(pictura::ToolId::Hand);
+    QVERIFY(canvas->panEnabled());
+    const auto handCursor = canvas->cursor();
+    const auto& eyedropper = pictura::toolInfo(pictura::ToolId::Eyedropper);
+    const int history = view_->history_count();
+    const QRgb original = view_->composite_argb(5, 5);
+    const auto showsRed = [info](QRgb pixel) {
+        return info->colorBlockTextForTest().contains(QStringLiteral("R : %1").arg(qRed(pixel)));
+    };
+
+    for (bool commit : {false, true}) {
+        info->setCursorPosition({-1, -1});
+        bool sampled = false;
+        QTimer driver;
+        connect(&driver, &QTimer::timeout, this, [&] {
+            pictura::MatchColorDialog* dialog = nullptr;
+            for (auto* widget : QApplication::topLevelWidgets()) {
+                if (!widget->isVisible()) continue;
+                dialog = qobject_cast<pictura::MatchColorDialog*>(widget);
+                if (dialog) break;
+            }
+            if (!dialog) return;
+            driver.stop();
+            // Always finish the nested dialog loop, even if an assertion fails.
+            const auto inspect = [&] {
+                QVERIFY(tools->canvasSamplerActive());
+                QCOMPARE(tools->activeTool(), pictura::ToolId::Hand);
+                QVERIFY(!canvas->panEnabled());
+                QVERIFY(canvas->cursor() == pictura::cursor(QStringLiteral("tool.eyedropper"),
+                                                            eyedropper.hotspotX, eyedropper.hotspotY));
+                const QPointF point = canvas->imageToWidget({5.5, 5.5});
+                QMouseEvent move(QEvent::MouseMove, point, canvas->mapToGlobal(point),
+                                 Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(canvas, &move);
+                QCOMPARE(info->positionTextForTest(), QStringLiteral("5, 5"));
+                QVERIFY(showsRed(original));
+                const QPointF sample = canvas->imageToWidget({8.5, 8.5});
+                for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                    const auto held = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
+                    QMouseEvent click(type, sample, canvas->mapToGlobal(sample), Qt::LeftButton,
+                                      held, Qt::NoModifier);
+                    QCoreApplication::sendEvent(canvas, &click);
+                }
+                QCOMPARE(info->positionTextForTest(), QStringLiteral("8, 8"));
+                QCOMPARE(view_->history_count(), history);
+                auto* neutral = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
+                auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorPreview"));
+                QVERIFY(neutral && preview);
+                neutral->setChecked(true);
+                const QRgb adjusted = view_->composite_argb(5, 5);
+                QVERIFY(qRed(adjusted) != qRed(original));
+                QVERIFY(showsRed(adjusted));
+                preview->setChecked(false);
+                QVERIFY(showsRed(original));
+                preview->setChecked(true);
+                QVERIFY(showsRed(adjusted));
+                sampled = true;
+            };
+            inspect();
+            if (commit && sampled) dialog->accept();
+            else dialog->reject();
+        });
+        driver.start(10);
+        leaf()->trigger();
+        QVERIFY(sampled);
+        QVERIFY(!tools->canvasSamplerActive());
+        QCOMPARE(tools->activeTool(), pictura::ToolId::Hand);
+        QVERIFY(canvas->panEnabled());
+        QVERIFY(canvas->cursor() == handCursor);
+        QCOMPARE(view_->history_count(), history + int(commit));
+        QVERIFY(showsRed(view_->composite_argb(5, 5)));
+    }
+    tools->setActiveTool(previous);
+    window_->hide();
 }
 
 void MatchColorTest::cancelRestoresExactly()
