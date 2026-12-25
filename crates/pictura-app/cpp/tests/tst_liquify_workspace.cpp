@@ -586,6 +586,25 @@ void LiquifyWorkspaceTest::altRightDragSizesTheBrush()
           Qt::NoModifier);
     QCOMPARE(size->value(), 1);
     QVERIFY(!pictura::liquify_distorted());
+
+    // A release that never arrives ends the drag at the next event.
+    const auto press = [&] {
+        mouse(canvas, QEvent::MouseButtonPress, at, Qt::RightButton, Qt::RightButton,
+              Qt::AltModifier);
+    };
+    press();
+    mouse(canvas, QEvent::MouseMove, at + QPointF(50, 0), Qt::NoButton, Qt::NoButton,
+          Qt::NoModifier);
+    QCOMPARE(size->value(), 1);
+    size->setValue(100);
+    press();
+    mouse(canvas, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    mouse(canvas, QEvent::MouseMove, at + QPointF(20, 0), Qt::NoButton, Qt::LeftButton,
+          Qt::NoModifier);
+    mouse(canvas, QEvent::MouseButtonRelease, at + QPointF(20, 0), Qt::LeftButton, Qt::NoButton,
+          Qt::NoModifier);
+    QCOMPARE(size->value(), 100);
+    QVERIFY(pictura::liquify_distorted());
     dialog.reject();
 }
 

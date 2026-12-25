@@ -107,6 +107,8 @@ protected:
 private:
     Mode effectiveMode() const;
     void updateCursor();
+    // The right button's release can go to another window.
+    void endLostSizing(const QMouseEvent* event);
     // Ctrl switches to the Zoom tool while it is held.
     void setCtrlHeld(bool held);
     void zoomAbout(double zoom, const QPointF& anchor);

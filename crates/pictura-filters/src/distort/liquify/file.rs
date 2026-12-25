@@ -6,14 +6,13 @@
 
 use std::io::{self, BufReader, BufWriter, ErrorKind, Read, Write};
 
-use super::{LiquifyMesh, Nodes, LIQUIFY_MAX_BRUSH};
+use super::{auto_cell, LiquifyMesh, Nodes, LIQUIFY_MAX_BRUSH};
 
 const MAGIC: [u8; 8] = *b"KPLQMESH";
 const VERSION: u32 = 1;
 const HEADER: usize = 32;
 /// The largest PSB side.
 const MAX_SIDE: u32 = 300_000;
-const MAX_CELL: u32 = 64;
 
 /// Why a mesh file was refused.
 #[derive(Debug)]
@@ -73,7 +72,8 @@ impl LiquifyMesh {
         if version != VERSION
             || !side.contains(&width)
             || !side.contains(&height)
-            || !(1..=MAX_CELL).contains(&cell)
+            // `scaled_to` copies the nodes of a same-sized mesh as they are.
+            || cell != auto_cell(width, height) as u32
             || cols != width.div_ceil(cell) + 2
             || rows != height.div_ceil(cell) + 2
         {

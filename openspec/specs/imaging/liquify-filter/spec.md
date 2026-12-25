@@ -114,7 +114,8 @@ against the file's length before allocating the mesh.
 #### Scenario: A foreign or damaged mesh file is refused [lq_mesh_refused]
 
 - **WHEN** a file without Pictura's signature, with a newer version, truncated,
-  or holding an impossible offset is loaded
+  with a node spacing that does not fit its layer size, or holding an impossible
+  offset is loaded
 - **THEN** the dialog names the reason and the mesh is unchanged
 
 ### Requirement: Liquify builds the freeze mask from existing masks

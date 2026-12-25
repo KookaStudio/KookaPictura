@@ -10,7 +10,7 @@ Little-endian, no padding:
 | 8 | u32 | version, `1` |
 | 12 | u32 | layer width, 1 to 300,000 |
 | 16 | u32 | layer height, 1 to 300,000 |
-| 20 | u32 | cell: layer pixels per node, 1 to 64 |
+| 20 | u32 | cell: layer pixels per node, the value Pictura picks for that layer size (2, 4 or 8) |
 | 24 | u32 | columns, `ceil(width / cell) + 2` |
 | 28 | u32 | rows, `ceil(height / cell) + 2` |
 | 32 | f32 pairs | inverse offset `(dx, dy)` per node, row-major |

@@ -79,6 +79,25 @@ fn a_foreign_or_damaged_mesh_file_is_refused() {
     }
 }
 
+/// `scaled_to` keeps the nodes of a same-sized mesh, so a consistent file with
+/// another node spacing would not fit the session's grid.
+#[test]
+fn a_mesh_file_with_another_node_spacing_is_refused() {
+    let (width, height) = (80u32, 60u32);
+    for cell in [1u32, 4, 8, 64] {
+        let (cols, rows) = (width.div_ceil(cell) + 2, height.div_ceil(cell) + 2);
+        let mut bytes = saved(&LiquifyMesh::new(width, height))[..12].to_vec();
+        for field in [width, height, cell, cols, rows] {
+            bytes.extend(field.to_le_bytes());
+        }
+        bytes.resize(32 + (cols * rows) as usize * 8, 0);
+        assert!(
+            matches!(load(&bytes), Err(LiquifyMeshFileError::Damaged)),
+            "{cell}"
+        );
+    }
+}
+
 #[test]
 fn a_coverage_plane_combines_with_the_freeze_mask() {
     let (w, h) = (40u32, 40u32);

@@ -451,6 +451,7 @@ void LiquifyCanvas::resizeEvent(QResizeEvent* event)
 void LiquifyCanvas::mousePressEvent(QMouseEvent* event)
 {
     setFocus(Qt::MouseFocusReason);
+    endLostSizing(event);
     if (sizing_) {
         return;
     }
@@ -489,8 +490,16 @@ void LiquifyCanvas::mousePressEvent(QMouseEvent* event)
                 (event->modifiers() & Qt::ShiftModifier) && hasLastClick_);
 }
 
+void LiquifyCanvas::endLostSizing(const QMouseEvent* event)
+{
+    if (!(event->buttons() & Qt::RightButton)) {
+        sizing_ = false;
+    }
+}
+
 void LiquifyCanvas::mouseMoveEvent(QMouseEvent* event)
 {
+    endLostSizing(event);
     if (sizing_) {
         // The ring stays where the drag began and its edge follows the pointer.
         const double dragged = (event->position().x() - sizingAnchor_.x()) / zoom_;

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `lq_mesh_roundtrip` | Draw a stroke, Save Mesh, Restore All, Load Mesh. | The preview matches the stroke again. | `tst_liquify_workspace::aSavedMeshLoadsBack`, `pictura-filters::a_mesh_file_round_trips_the_displacement` |
 | `lq_mesh_scaled` | Load a mesh over a layer twice as large. | Offsets double at matching positions. | `pictura-filters::a_mesh_file_scales_to_another_layer` |
-| `lq_mesh_refused` | Load a text file, a newer version, a truncated file, and one with an infinite offset. | Each is refused with its reason; the mesh is unchanged. | `tst_liquify_workspace::aForeignMeshFileIsRefused`, `pictura-filters::a_foreign_or_damaged_mesh_file_is_refused` |
+| `lq_mesh_refused` | Load a text file, a newer version, a truncated file, one with another node spacing, and one with an infinite offset. | Each is refused with its reason; the mesh is unchanged. | `tst_liquify_workspace::aForeignMeshFileIsRefused`, `pictura-filters::a_foreign_or_damaged_mesh_file_is_refused`, `pictura-filters::a_mesh_file_with_another_node_spacing_is_refused` |
 | `lq_mask_combine` | Combine a half-frozen mask with an overlapping plane in all five modes. | Source, union, difference, intersection, symmetric difference. | `pictura-filters::a_coverage_plane_combines_with_the_freeze_mask` |
 | `lq_mask_selection` | Select an ellipse, open Liquify, choose Replace with Selection, turn on Show Mask. | The ellipse is tinted, the corners are not. | `tst_liquify_workspace::aSelectionFreezesItsShape` |
 | `lq_mask_sources` | Open the combine menus on a Background, on a layer with transparency, and after adding a layer mask. | Nothing, then Transparency, then Transparency and Layer Mask. | `tst_liquify_workspace::missingMaskSourcesAreDisabled` |
