@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use pictura_core::{Layer, LayerMask, PsdRect};
 use pictura_filters::DepthMap;
+use pictura_select::Selection;
 
 use super::super::helpers::active_pixel_layer;
 use super::super::state::PictureViewRust;
@@ -88,11 +89,25 @@ pub(in crate::cxxqt_object) fn depth_map(id: u32) -> Option<Arc<DepthMap>> {
         .map(|(_, map)| map.clone())
 }
 
-/// The active layer's depth plane for `source` (1 Transparency, 2 Layer Mask,
-/// 3 Selection), sized to the layer's rectangle. `None` for Source None, an
-/// unavailable source (a layer with no mask, no active selection), no
-/// document, or a non-pixel active layer.
+/// The Source combo's planes.
+pub(super) const TRANSPARENCY: i32 = 1;
+pub(super) const LAYER_MASK: i32 = 2;
+pub(super) const SELECTION: i32 = 3;
+
+/// The active layer's depth plane for `source`, sized to the layer's
+/// rectangle; `None` as [`source_plane`].
 pub(super) fn materialize(rust: &PictureViewRust, source: i32) -> Option<DepthMap> {
+    let plane = source_plane(rust, source)?;
+    let doc = rust.session.doc.as_ref()?;
+    let rect = active_pixel_layer(doc, rust.layer_target.single())?.rect;
+    DepthMap::new(rect.width() as u32, rect.height() as u32, plane)
+}
+
+/// `source` over the active layer's rectangle, one byte per pixel. `None` for
+/// Source None, an unavailable source (a layer with no mask, no active
+/// selection), no document, or a non-pixel active layer. Liquify's mask
+/// sources read the same planes.
+pub(super) fn source_plane(rust: &PictureViewRust, source: i32) -> Option<Vec<u8>> {
     let doc = rust.session.doc.as_ref()?;
     let layer = active_pixel_layer(doc, rust.layer_target.single())?;
     let lrect = layer.rect;
@@ -100,18 +115,19 @@ pub(super) fn materialize(rust: &PictureViewRust, source: i32) -> Option<DepthMa
         return None;
     }
     let (lw, lh) = (lrect.width() as u32, lrect.height() as u32);
-    let plane = match source {
-        1 => transparency_plane(layer, lw, lh),
-        2 => crop_mask(layer.mask.as_ref()?, lrect, lw, lh),
-        3 => {
-            let mask = (rust.session.selection.as_ref()?).coverage();
-            let mut out = vec![0; lw as usize * lh as usize];
-            mask.read_rect(lrect, &mut out);
-            out
-        }
-        _ => return None,
-    };
-    DepthMap::new(lw, lh, plane)
+    match source {
+        TRANSPARENCY => Some(transparency_plane(layer, lw, lh)),
+        LAYER_MASK => Some(crop_mask(layer.mask.as_ref()?, lrect, lw, lh)),
+        SELECTION => Some(selection_plane(rust.session.selection.as_ref()?, lrect)),
+        _ => None,
+    }
+}
+
+/// `selection`'s coverage over `lrect`.
+pub(super) fn selection_plane(selection: &Selection, lrect: PsdRect) -> Vec<u8> {
+    let mut out = vec![0; lrect.width() as usize * lrect.height() as usize];
+    selection.coverage().read_rect(lrect, &mut out);
+    out
 }
 
 /// The layer's transparency channel, or fully opaque when it has none.
@@ -156,7 +172,6 @@ fn crop_mask(mask: &LayerMask, lrect: PsdRect, lw: u32, lh: u32) -> Vec<u8> {
 mod tests {
     use super::*;
     use pictura_core::{BitDepth, Channel, ColorMode, Document, LockFlags};
-    use pictura_select::Selection;
 
     fn state() -> PictureViewRust {
         let mut doc = Document::new(8, 6, ColorMode::Rgb, BitDepth::Eight);

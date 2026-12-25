@@ -8,7 +8,8 @@
 // the picture, draw the mesh through the distortion, and show a backdrop of
 // other layers in front of, behind, or blended with it. Hand drags (or Space)
 // pan, Zoom clicks (Alt: out) zoom, and a right click with Zoom offers CS6's
-// zoom levels.
+// zoom levels. Ctrl is a temporary Zoom tool, and Alt with a right-button drag
+// sizes the brush.
 
 #include <QtCore/QList>
 #include <QtCore/QPointF>
@@ -30,6 +31,10 @@ class LiquifyCanvas : public QWidget {
 public:
     enum class Mode { Brush, Hand, Zoom };
     enum class BackdropMode { InFront, Behind, Blend };
+    struct Guide {
+        bool vertical = false;
+        double position = 0.0; // layer pixels
+    };
 
     explicit LiquifyCanvas(QWidget* parent = nullptr);
 
@@ -50,6 +55,8 @@ public:
     void setMesh(bool show, double spacing, const QColor& color);
     // A null `image` hides the backdrop; it is in the layer's frame.
     void setBackdrop(const QImage& image, BackdropMode mode, double opacity);
+    // The document's guides over the preview; empty hides them.
+    void setGuides(const QList<Guide>& guides, const QColor& color, bool dashed);
     bool meshShown() const { return showMesh_; }
     // The traced mesh in widget coordinates, for tests.
     QPainterPath meshPathForTest();
@@ -74,6 +81,8 @@ public:
     // Asked before each stroke with whether Alt is held, to set the brush.
     std::function<void(bool reverse)> beforeStroke;
     std::function<void()> zoomChanged;
+    // Alt and a right-button drag: the diameter the drag asks for.
+    std::function<void(double size)> brushSizeDragged;
     // The first stylus event, so the Stylus Pressure option can enable.
     std::function<void()> tabletSeen;
 
@@ -98,6 +107,10 @@ protected:
 private:
     Mode effectiveMode() const;
     void updateCursor();
+    // The right button's release can go to another window.
+    void endLostSizing(const QMouseEvent* event);
+    // Ctrl switches to the Zoom tool while it is held.
+    void setCtrlHeld(bool held);
     void zoomAbout(double zoom, const QPointF& anchor);
     void fit(bool capAtActualPixels);
     void viewChanged();
@@ -137,6 +150,9 @@ private:
     QPainterPath meshBuilding_;
     bool meshStartsLine_ = true;
     bool meshReceived_ = false;
+    QList<Guide> guides_;
+    QColor guideColor_;
+    bool guidesDashed_ = false;
     QImage backdrop_;
     BackdropMode backdropMode_ = BackdropMode::InFront;
     double backdropOpacity_ = 0.5;
@@ -156,9 +172,13 @@ private:
     double tabletPressure_ = 1.0;
     bool tabletDown_ = false;
     bool spaceHeld_ = false;
+    bool ctrlHeld_ = false;
 
     bool stroking_ = false;
     bool panning_ = false;
+    bool sizing_ = false;
+    double sizingFrom_ = 0.0;
+    QPointF sizingAnchor_;
     QPointF panAnchor_;
     QPointF panOffset_;
     QPointF lastLayer_;

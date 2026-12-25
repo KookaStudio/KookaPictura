@@ -24,6 +24,7 @@
 #include <QtCore/QStorageInfo>
 #include <QtCore/QTimer>
 #include <QtCore/QXmlStreamReader>
+#include <QtGui/QAction>
 #include <QtGui/QImage>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
@@ -627,6 +628,24 @@ public:
         , blocked_(blocked)
         , dialog_(dialog)
     {
+        // Edit > Undo is application-wide, which made a dialog's own Ctrl+Z
+        // ambiguous, so neither ran. It is blocked here anyway: narrow it.
+        const QList<QAction*> actions = blocked ? blocked->findChildren<QAction*>() : QList<QAction*>();
+        for (QAction* action : actions) {
+            if (action->shortcutContext() == Qt::ApplicationShortcut) {
+                action->setShortcutContext(Qt::WindowShortcut);
+                narrowed_.append(action);
+            }
+        }
+    }
+
+    ~DialogInputBlocker() override
+    {
+        for (const QPointer<QAction>& action : narrowed_) {
+            if (action) {
+                action->setShortcutContext(Qt::ApplicationShortcut);
+            }
+        }
     }
 
 protected:
@@ -751,6 +770,7 @@ private:
 
     QPointer<QWidget> blocked_;
     QPointer<QWidget> dialog_;
+    QList<QPointer<QAction>> narrowed_;
 };
 
 int runFileDialog(QFileDialog& dialog, QWidget* parent)

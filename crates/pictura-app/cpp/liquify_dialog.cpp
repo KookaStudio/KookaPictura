@@ -24,7 +24,9 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -274,6 +276,9 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     canvas_->zoomChanged = [this] { updateZoomLabel(); };
     canvas_->beforeStroke = [this](bool reverse) { pushBrush(reverse); };
     canvas_->tabletSeen = [this] { stylus_->setEnabled(true); };
+    canvas_->brushSizeDragged = [this](double size) {
+        size_->setValue(static_cast<int>(std::lround(size)));
+    };
     auto* undoKey = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Z), this);
     connect(undoKey, &QShortcut::activated, this, &LiquifyDialog::undo);
     auto* redoKey = new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z), this);
@@ -291,6 +296,19 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     connect(loadLast_, &QPushButton::clicked, this, [this] { loadMesh(liquify_last_mesh_id()); });
     auto* loadLastKey = new QShortcut(QKeySequence(Qt::Key_M), this);
     connect(loadLastKey, &QShortcut::activated, loadLast_, &QPushButton::click);
+    meshFiles_ = new QWidget(this);
+    auto* meshFilesRow = new QHBoxLayout(meshFiles_);
+    meshFilesRow->setContentsMargins(0, 0, 0, 0);
+    auto* openMeshButton = new QPushButton(QCoreApplication::translate("PicturaUi", "Load Mesh..."), meshFiles_);
+    openMeshButton->setObjectName(QStringLiteral("liquifyLoadMesh"));
+    openMeshButton->setAutoDefault(false);
+    auto* saveMeshButton = new QPushButton(QCoreApplication::translate("PicturaUi", "Save Mesh..."), meshFiles_);
+    saveMeshButton->setObjectName(QStringLiteral("liquifySaveMesh"));
+    saveMeshButton->setAutoDefault(false);
+    meshFilesRow->addWidget(openMeshButton);
+    meshFilesRow->addWidget(saveMeshButton);
+    connect(openMeshButton, &QPushButton::clicked, this, &LiquifyDialog::openMesh);
+    connect(saveMeshButton, &QPushButton::clicked, this, &LiquifyDialog::saveMesh);
     advanced_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Advanced Mode"), this);
     advanced_->setObjectName(QStringLiteral("liquifyAdvanced"));
 
@@ -310,6 +328,10 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     stylus_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Stylus Pressure"), toolBox);
     stylus_->setEnabled(false);
     toolBox->layout()->addWidget(stylus_);
+    // Not a documented CS6 option; #883 asks for it.
+    pinEdges_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Pin Edges"), toolBox);
+    pinEdges_->setObjectName(QStringLiteral("liquifyPinEdges"));
+    toolBox->layout()->addWidget(pinEdges_);
     connect(stylus_, &QCheckBox::toggled, canvas_, &LiquifyCanvas::setStylusPressure);
     connect(size_, &QSpinBox::valueChanged, canvas_, &LiquifyCanvas::setBrushSize);
     auto* smaller = new QShortcut(QKeySequence(Qt::Key_BracketLeft), this);
@@ -332,7 +354,10 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     });
 
     maskBox_ = new QGroupBox(QCoreApplication::translate("PicturaUi", "Mask Options"), this);
-    auto* maskRow = new QHBoxLayout(maskBox_);
+    auto* maskLayout = new QVBoxLayout(maskBox_);
+    addMaskSources(maskLayout);
+    auto* maskRow = new QHBoxLayout;
+    maskLayout->addLayout(maskRow);
     const struct {
         const char* label;
         const char* name;
@@ -392,6 +417,12 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     showRow->addWidget(showMesh_);
     showRow->addStretch(1);
     spanLayout(showRow);
+    // Not a documented CS6 option; #883 asks for it.
+    showGuides_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Show Guides"), viewBox_);
+    showGuides_->setObjectName(QStringLiteral("liquifyShowGuides"));
+    showGuides_->setEnabled(ready_ && !liquify_guides(*view_).empty());
+    span(showGuides_);
+    connect(showGuides_, &QCheckBox::toggled, this, &LiquifyDialog::guidesChanged);
     meshSize_ = new QComboBox(viewBox_);
     meshSize_->setObjectName(QStringLiteral("liquifyMeshSize"));
     meshSize_->addItems({QStringLiteral("Small"), QStringLiteral("Medium"), QStringLiteral("Large")});
@@ -450,22 +481,35 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     backdropChanged(false);
 
     advancedOnly_ << density_->parentWidget() << rate_->parentWidget()
-                  << jitter_->parentWidget() << reconstruct_ << maskBox_ << viewBox_;
+                  << jitter_->parentWidget() << pinEdges_ << reconstruct_ << meshFiles_
+                  << maskBox_ << viewBox_;
 
     auto* side = new QVBoxLayout;
     side->addWidget(ok);
     side->addWidget(cancel);
     side->addSpacing(10);
     side->addWidget(loadLast_);
+    side->addWidget(meshFiles_);
     side->addWidget(advanced_, 0, Qt::AlignHCenter);
-    side->addWidget(toolBox);
-    side->addWidget(reconstructBox);
-    side->addWidget(maskBox_);
-    side->addWidget(viewBox_);
-    side->addStretch(1);
+    // The options scroll, so a short screen keeps OK and every control in reach.
+    auto* options = new QWidget(this);
+    auto* optionsLayout = new QVBoxLayout(options);
+    optionsLayout->setContentsMargins(0, 0, 0, 0);
+    optionsLayout->addWidget(toolBox);
+    optionsLayout->addWidget(reconstructBox);
+    optionsLayout->addWidget(maskBox_);
+    optionsLayout->addWidget(viewBox_);
+    optionsLayout->addStretch(1);
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("liquifyOptions"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(options);
+    side->addWidget(scroll, 1);
     auto* sideWidget = new QWidget(this);
     sideWidget->setLayout(side);
-    sideWidget->setFixedWidth(300);
+    sideWidget->setFixedWidth(300 + style()->pixelMetric(QStyle::PM_ScrollBarExtent));
 
     auto* outer = new QHBoxLayout(this);
     outer->addLayout(column);
@@ -562,7 +606,9 @@ void LiquifyDialog::setAdvanced(bool on)
         box->setTitle(on ? QStringLiteral("Tool Options") : QStringLiteral("Brush Tool Options"));
     }
     if (!on) {
-        // Basic mode has no View Options, so nothing they add stays on.
+        // Basic mode hides these options, so nothing they add stays on.
+        pinEdges_->setChecked(false);
+        showGuides_->setChecked(false);
         showMask_->setChecked(false);
         showMesh_->setChecked(false);
         showBackdrop_->setChecked(false);
@@ -592,7 +638,7 @@ void LiquifyDialog::pushBrush(bool reverse)
         return;
     }
     liquify_set_brush(current, size_->value(), density_->value(), pressure_->value(),
-                      rate_->value(), jitter_->value(), reverse);
+                      rate_->value(), jitter_->value(), reverse, pinEdges_->isChecked());
 }
 
 void LiquifyDialog::toolChanged()
@@ -667,42 +713,6 @@ void LiquifyDialog::pollBackdrop()
     backdrop_ = image;
     const auto mode = static_cast<LiquifyCanvas::BackdropMode>(backdropMode_->currentIndex());
     canvas_->setBackdrop(backdrop_, mode, backdropOpacity_->value() / 100.0);
-}
-
-void LiquifyDialog::reconstructWithAmount()
-{
-    QDialog prompt(this);
-    prompt.setWindowTitle(QCoreApplication::translate("PicturaUi", "Revert Reconstruction"));
-    auto* amount = new QSpinBox(&prompt);
-    amount->setObjectName(QStringLiteral("liquifyReconstructAmount"));
-    amount->setRange(0, 100);
-    amount->setValue(100);
-    auto* slider = new JumpSlider(Qt::Horizontal, &prompt);
-    slider->setRange(0, 100);
-    slider->setValue(100);
-    connect(slider, &QSlider::valueChanged, amount, &QSpinBox::setValue);
-    connect(amount, &QSpinBox::valueChanged, slider, &QSlider::setValue);
-    auto* ok = new QPushButton(QCoreApplication::translate("PicturaUi", "OK"), &prompt);
-    ok->setDefault(true);
-    auto* cancel = new QPushButton(QCoreApplication::translate("PicturaUi", "Cancel"), &prompt);
-    connect(ok, &QPushButton::clicked, &prompt, &QDialog::accept);
-    connect(cancel, &QPushButton::clicked, &prompt, &QDialog::reject);
-    auto* row = new QHBoxLayout;
-    row->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Amount:"), &prompt));
-    row->addWidget(amount);
-    auto* buttons = new QVBoxLayout;
-    buttons->addWidget(ok);
-    buttons->addWidget(cancel);
-    auto* left = new QVBoxLayout;
-    left->addLayout(row);
-    left->addWidget(slider);
-    auto* layout = new QHBoxLayout(&prompt);
-    layout->addLayout(left);
-    layout->addLayout(buttons);
-    if (runDialog(prompt, this) == QDialog::Accepted) {
-        liquify_reconstruct(amount->value());
-        canvas_->refreshAll();
-    }
 }
 
 void LiquifyDialog::updateZoomLabel()

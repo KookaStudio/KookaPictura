@@ -24,6 +24,7 @@ namespace {
 // CS6's zoom range in the Liquify dialog.
 constexpr double kMinZoom = 0.0625;
 constexpr double kMaxZoom = 16.0;
+constexpr double kMaxBrush = 15000.0;
 // Brush Rate ticks while a held tool stays still.
 constexpr int kHoldIntervalMs = 40;
 // How much ground stays between a panned picture and the frame edge.
@@ -198,6 +199,14 @@ void LiquifyCanvas::setBackdrop(const QImage& image, BackdropMode mode, double o
     backdrop_ = image;
     backdropMode_ = mode;
     backdropOpacity_ = std::clamp(opacity, 0.0, 1.0);
+    update();
+}
+
+void LiquifyCanvas::setGuides(const QList<Guide>& guides, const QColor& color, bool dashed)
+{
+    guides_ = guides;
+    guideColor_ = color;
+    guidesDashed_ = dashed;
     update();
 }
 
@@ -404,6 +413,20 @@ void LiquifyCanvas::paintEvent(QPaintEvent*)
         painter.drawPath(meshPath_);
         painter.restore();
     }
+    if (!guides_.isEmpty()) {
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.setPen(QPen(guideColor_, 0, guidesDashed_ ? Qt::DashLine : Qt::SolidLine));
+        for (const Guide& guide : std::as_const(guides_)) {
+            const QPointF at = toWidget(QPointF(guide.position, guide.position));
+            if (guide.vertical) {
+                const double x = std::floor(at.x()) + 0.5;
+                painter.drawLine(QPointF(x, 0), QPointF(x, height()));
+            } else {
+                const double y = std::floor(at.y()) + 0.5;
+                painter.drawLine(QPointF(0, y), QPointF(width(), y));
+            }
+        }
+    }
     if (effectiveMode() == Mode::Brush && hovering_) {
         const double r = brushSize_ / 2.0 * zoom_;
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -428,6 +451,21 @@ void LiquifyCanvas::resizeEvent(QResizeEvent* event)
 void LiquifyCanvas::mousePressEvent(QMouseEvent* event)
 {
     setFocus(Qt::MouseFocusReason);
+    endLostSizing(event);
+    if (sizing_) {
+        return;
+    }
+    setCtrlHeld(event->modifiers() & Qt::ControlModifier);
+    if (event->button() == Qt::RightButton && (event->modifiers() & Qt::AltModifier) &&
+        effectiveMode() == Mode::Brush && !stroking_) {
+        sizing_ = true;
+        sizingFrom_ = brushSize_;
+        sizingAnchor_ = event->position();
+        hover_ = sizingAnchor_;
+        hovering_ = true;
+        update();
+        return;
+    }
     if (event->button() == Qt::RightButton && effectiveMode() == Mode::Zoom) {
         showZoomMenu(event->globalPosition().toPoint());
         return;
@@ -452,8 +490,25 @@ void LiquifyCanvas::mousePressEvent(QMouseEvent* event)
                 (event->modifiers() & Qt::ShiftModifier) && hasLastClick_);
 }
 
+void LiquifyCanvas::endLostSizing(const QMouseEvent* event)
+{
+    if (!(event->buttons() & Qt::RightButton)) {
+        sizing_ = false;
+    }
+}
+
 void LiquifyCanvas::mouseMoveEvent(QMouseEvent* event)
 {
+    endLostSizing(event);
+    if (sizing_) {
+        // The ring stays where the drag began and its edge follows the pointer.
+        const double dragged = (event->position().x() - sizingAnchor_.x()) / zoom_;
+        if (brushSizeDragged) {
+            brushSizeDragged(std::clamp(sizingFrom_ + 2.0 * dragged, 1.0, kMaxBrush));
+        }
+        return;
+    }
+    setCtrlHeld(event->modifiers() & Qt::ControlModifier);
     const QPointF previous = hover_;
     hover_ = event->position();
     hovering_ = true;
@@ -471,8 +526,14 @@ void LiquifyCanvas::mouseMoveEvent(QMouseEvent* event)
     update(QRectF(hover_ - QPointF(r, r), QSizeF(2 * r, 2 * r)).toAlignedRect());
 }
 
-void LiquifyCanvas::mouseReleaseEvent(QMouseEvent*)
+void LiquifyCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (sizing_) {
+        if (event->button() == Qt::RightButton) {
+            sizing_ = false;
+        }
+        return;
+    }
     if (panning_) {
         panning_ = false;
         updateCursor();
@@ -517,6 +578,9 @@ void LiquifyCanvas::keyPressEvent(QKeyEvent* event)
         update();
         return;
     }
+    if (event->key() == Qt::Key_Control) {
+        setCtrlHeld(true);
+    }
     QWidget::keyPressEvent(event);
 }
 
@@ -527,6 +591,9 @@ void LiquifyCanvas::keyReleaseEvent(QKeyEvent* event)
         updateCursor();
         update();
         return;
+    }
+    if (event->key() == Qt::Key_Control) {
+        setCtrlHeld(false);
     }
     QWidget::keyReleaseEvent(event);
 }
@@ -540,7 +607,17 @@ void LiquifyCanvas::leaveEvent(QEvent* event)
 
 LiquifyCanvas::Mode LiquifyCanvas::effectiveMode() const
 {
-    return spaceHeld_ ? Mode::Hand : mode_;
+    return spaceHeld_ ? Mode::Hand : ctrlHeld_ ? Mode::Zoom : mode_;
+}
+
+void LiquifyCanvas::setCtrlHeld(bool held)
+{
+    if (held == ctrlHeld_ || stroking_ || panning_) {
+        return;
+    }
+    ctrlHeld_ = held;
+    updateCursor();
+    update();
 }
 
 void LiquifyCanvas::updateCursor()
