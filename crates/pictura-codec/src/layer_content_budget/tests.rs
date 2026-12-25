@@ -387,23 +387,238 @@ fn imported_ignored_dom_fields_are_still_budgeted() {
 fn growing_content_vectors_admit_replacement_while_old_storage_is_live() {
     let element = size_of::<[f32; 3]>() as u64;
     let mut refused = budget(8 * element, 12 * element - 1);
-    let mut alloc = super::ContentAlloc::new(Some(&mut refused));
-    let mut points: Vec<[f32; 3]> = alloc.vec(4, "test content vector").unwrap();
+    let mut points: Vec<[f32; 3]> =
+        super::vec_with_capacity(4, &mut refused, "test content vector").unwrap();
     points.extend_from_slice(&[[0.0; 3]; 4]);
-    assert!(alloc
-        .push(&mut points, [1.0; 3], "test content vector")
-        .is_none());
-    resource_error(alloc.finish(Some(points)));
+    resource_error(super::push(
+        &mut points,
+        [1.0; 3],
+        &mut refused,
+        "test content vector",
+    ));
+    assert_eq!(points.len(), 4);
 
     let mut admitted = budget(8 * element, 12 * element);
-    let mut alloc = super::ContentAlloc::new(Some(&mut admitted));
-    let mut points: Vec<[f32; 3]> = alloc.vec(4, "test content vector").unwrap();
+    let mut points: Vec<[f32; 3]> =
+        super::vec_with_capacity(4, &mut admitted, "test content vector").unwrap();
     points.extend_from_slice(&[[0.0; 3]; 4]);
-    alloc
-        .push(&mut points, [1.0; 3], "test content vector")
-        .unwrap();
-    let points = alloc.finish(Some(points)).unwrap().unwrap();
+    super::push(&mut points, [1.0; 3], &mut admitted, "test content vector").unwrap();
     assert_eq!(points.len(), 5);
     assert_eq!(points[4], [1.0; 3]);
     resource_error(admitted.charge("the cumulative claim remains", &[1]));
+}
+
+fn pattern() -> pictura_core::PatternFillParams {
+    pictura_core::PatternFillParams {
+        pattern_id: "tile".into(),
+        scale: 50.0,
+        link_with_layer: false,
+        origin: (1, 2),
+    }
+}
+
+#[test]
+fn admitted_layer_content_matches_compatibility() {
+    use crate::layer_content::*;
+    use pictura_core::{
+        Adjustment, AdjustmentData, BlackWhiteParams, BrightnessContrastParams, ColorLookupKind,
+        ColorLookupParams, FillContent, GradientFillParams, GradientKind, GradientStop, Lut3d,
+        VibranceParams,
+    };
+
+    let mut limit = budget(1 << 20, 1 << 20);
+    let invert = encode_invert();
+    assert_eq!(decode_adjustment(&invert), Some(Adjustment::Invert));
+    assert_eq!(
+        decode_adjustment_within(&invert, &mut limit).unwrap(),
+        Some(Adjustment::Invert)
+    );
+
+    let defaults = |key| AdjustmentData {
+        key,
+        data: crate::write_descriptor(&object(DescValue::Bool(true))).into(),
+    };
+    for (raw, expected) in [
+        (
+            defaults(*b"vibA"),
+            Adjustment::Vibrance(VibranceParams {
+                vibrance: 0,
+                saturation: 0,
+            }),
+        ),
+        (
+            defaults(*b"blwh"),
+            Adjustment::BlackWhite(BlackWhiteParams {
+                red: 40.0,
+                yellow: 60.0,
+                green: 40.0,
+                cyan: 60.0,
+                blue: 20.0,
+                magenta: 80.0,
+                tint: false,
+                tint_color: [0; 3],
+            }),
+        ),
+        (
+            encode_brightness_contrast(12, 3),
+            Adjustment::BrightnessContrast(BrightnessContrastParams {
+                brightness: 12,
+                contrast: 3,
+                use_legacy: false,
+            }),
+        ),
+        (
+            encode_color_lookup(&cube(2, 8), "table"),
+            Adjustment::ColorLookup(ColorLookupParams {
+                kind: ColorLookupKind::ThreeDLut,
+                lookup: Some(Lut3d {
+                    size: 2,
+                    points: vec![[0.25, 0.5, 0.75]; 8],
+                }),
+            }),
+        ),
+    ] {
+        let start = if raw.key == *b"clrL" { 2 } else { 0 };
+        let obj = crate::read_descriptor(&raw.data[start..]).unwrap();
+        assert_eq!(decode_adjustment(&raw).as_ref(), Some(&expected));
+        assert_eq!(
+            decode_adjustment_within(&raw, &mut limit).unwrap().as_ref(),
+            Some(&expected)
+        );
+        assert_eq!(decode_adjustment_from_desc(&raw.key, &obj), Some(expected));
+    }
+
+    let compact = AdjustmentData {
+        key: *b"SoCo",
+        data: vec![1, 2, 3, 4].into(),
+    };
+    assert_eq!(
+        decode_fill(&compact),
+        Some(FillContent::Solid([1, 2, 3, 4]))
+    );
+    assert_eq!(
+        decode_fill_within(&compact, &mut budget(0, 0)).unwrap(),
+        decode_fill(&compact)
+    );
+    let gradient = GradientFillParams {
+        kind: GradientKind::Linear,
+        angle_deg: 45.0,
+        scale: 100.0,
+        reverse: false,
+        stops: vec![
+            GradientStop {
+                location: 0,
+                color: [0; 3],
+            },
+            GradientStop {
+                location: 4096,
+                color: [255; 3],
+            },
+        ],
+    };
+    for (raw, expected) in [
+        (
+            encode_solid_color_fill([1, 2, 3]),
+            FillContent::Solid([1, 2, 3, 255]),
+        ),
+        (
+            encode_pattern_fill(&pattern()),
+            FillContent::Pattern(pattern()),
+        ),
+        (
+            encode_gradient_fill_params(&gradient),
+            FillContent::Gradient(gradient),
+        ),
+    ] {
+        let obj = crate::read_descriptor(&raw.data).unwrap();
+        let mut vector = raw.key.to_vec();
+        vector.extend_from_slice(&raw.data);
+        assert_eq!(decode_fill(&raw).as_ref(), Some(&expected));
+        assert_eq!(
+            decode_fill_within(&raw, &mut limit).unwrap().as_ref(),
+            Some(&expected)
+        );
+        assert_eq!(
+            decode_fill_from_desc(&raw.key, &obj).as_ref(),
+            Some(&expected)
+        );
+        assert_eq!(decode_vector_fill(&vector).as_ref(), Some(&expected));
+        assert_eq!(
+            decode_vector_fill_within(&vector, &mut limit).unwrap(),
+            Some(expected)
+        );
+    }
+}
+
+#[test]
+fn invalid_layer_content_stays_optional() {
+    use crate::layer_content::*;
+    let mut raw = encode_pattern_fill(&pattern());
+    for (key, bytes, cap) in [
+        (*b"????", raw.data.to_vec(), 0),
+        (*b"clrL", vec![0, 2], 1024),
+        (*b"GdFl", vec![0, 0, 0], 1024),
+    ] {
+        raw.key = key;
+        raw.data = bytes.into();
+        let mut limit = budget(cap, cap);
+        assert_eq!(decode_adjustment_within(&raw, &mut limit).unwrap(), None);
+        assert_eq!(decode_adjustment(&raw), None);
+        assert_eq!(decode_fill_within(&raw, &mut limit).unwrap(), None);
+        assert_eq!(decode_fill(&raw), None);
+    }
+    assert_eq!(decode_vector_fill(&[0; 3]), None);
+    assert_eq!(
+        decode_vector_fill_within(&[0; 3], &mut budget(1024, 1024)).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn layer_content_refusal_propagates() {
+    use crate::layer_content::*;
+    let raw = encode_pattern_fill(&pattern());
+    let obj = crate::read_descriptor(&raw.data).unwrap();
+    resource_error(decode_fill_within(&raw, &mut budget(1, 1 << 20)));
+    let error = resource_error(decode_fill_from_desc_within(
+        &raw.key,
+        &obj,
+        &mut budget(1024, 3),
+    ));
+    assert!(error.contains("pattern fill id"));
+
+    // Find the descriptor-only cost without assuming a particular DOM layout.
+    let descriptor_cost = (0..4096)
+        .find(|&total| read_descriptor(&raw.data, &mut budget(4096, total)).is_ok())
+        .expect("the small pattern descriptor fits");
+    let mut vector = raw.key.to_vec();
+    vector.extend_from_slice(&raw.data);
+    let error = resource_error(decode_vector_fill_within(
+        &vector,
+        &mut budget(4096, descriptor_cost),
+    ));
+    assert!(error.contains("pattern fill id"));
+
+    use pictura_core::{GradientMapParams, GradientStop, OpacityStop};
+    let map = GradientMapParams {
+        stops: vec![
+            GradientStop {
+                location: 0,
+                color: [0; 3],
+            },
+            GradientStop {
+                location: 4096,
+                color: [255; 3],
+            },
+        ],
+        reverse: false,
+        transparency: vec![OpacityStop {
+            location: 0,
+            opacity: 50,
+        }],
+    };
+    let raw = encode_gradient_map(&map, false);
+    let colors = (map.stops.len() * size_of::<GradientStop>()) as u64;
+    let error = resource_error(decode_adjustment_within(&raw, &mut budget(1024, colors)));
+    assert!(error.contains("gradient map opacity stops"));
 }

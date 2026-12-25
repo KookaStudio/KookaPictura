@@ -38,7 +38,12 @@ pub fn decode_brit(d: &[u8]) -> Option<Adjustment> {
 
 /// `CgEd`: a version-16 descriptor. A missing `useLegacy` is the normal curve.
 pub fn decode_cged(d: &[u8]) -> Option<Adjustment> {
-    cged_from_desc(&crate::read_descriptor(d).ok()?)
+    super::adjustment_descriptor(
+        b"CgEd",
+        super::Descriptor::Raw(d),
+        &mut crate::budget::DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 pub fn cged_from_desc(obj: &DescValue) -> Option<Adjustment> {

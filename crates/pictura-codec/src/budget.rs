@@ -49,6 +49,15 @@ pub(crate) struct DecodeBudget {
 }
 
 impl DecodeBudget {
+    /// Compatibility decoders have no document quota. Checked sizing still applies.
+    pub(crate) fn unlimited() -> Self {
+        Self {
+            per_allocation: u64::MAX,
+            remaining: u64::MAX,
+            tiled_remaining: u64::MAX,
+        }
+    }
+
     pub(crate) fn new(budget: ImageBudget) -> Self {
         Self {
             per_allocation: budget.max_alloc_bytes,

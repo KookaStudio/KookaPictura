@@ -4,7 +4,8 @@
 //! budget, as `color_balance.rs` is. The layout is psd-tools' `GradientMap`
 //! struct.
 
-use crate::layer_content_budget::ContentAlloc;
+use crate::budget::DecodeBudget;
+use crate::layer_content_budget::{self, ContentError::Malformed, ContentResult};
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, GradientMapParams, GradientStop, OpacityStop};
 
@@ -24,46 +25,54 @@ use super::basic::{be_u16, be_u32};
 /// an inferred scale (fully opaque reads alike as 100 or 255); midpoint bias,
 /// dither, and non-RGB colour models are not modelled.
 pub fn decode_gradient_map(d: &[u8]) -> Option<Adjustment> {
-    decode_gradient_map_using(d, &mut ContentAlloc::new(None))
+    decode_gradient_map_using(d, &mut DecodeBudget::unlimited()).ok()
 }
 
-pub(crate) fn decode_gradient_map_using(d: &[u8], alloc: &mut ContentAlloc) -> Option<Adjustment> {
-    let version = be_u16(d, 0)?;
+pub(crate) fn decode_gradient_map_using(
+    d: &[u8],
+    budget: &mut DecodeBudget,
+) -> ContentResult<Adjustment> {
+    let version = be_u16(d, 0).ok_or(Malformed)?;
     if version != 1 && version != 3 {
-        return None;
+        return Err(Malformed);
     }
-    let reverse = *d.get(2)? != 0;
-    let _dither = *d.get(3)?;
+    let reverse = *d.get(2).ok_or(Malformed)? != 0;
+    let _dither = *d.get(3).ok_or(Malformed)?;
     let mut at = if version == 3 { 8 } else { 4 };
-    let name_chars = be_u32(d, at)? as usize;
+    let name_chars = be_u32(d, at).ok_or(Malformed)? as usize;
     at += 4 + name_chars * 2;
-    let count = be_u16(d, at)?;
+    let count = be_u16(d, at).ok_or(Malformed)?;
     at += 2;
     if count < 2 {
-        return None;
+        return Err(Malformed);
     }
-    let mut stops = alloc.vec(count as usize, "gradient map color stops")?;
+    let mut stops = layer_content_budget::vec_with_capacity(
+        count as usize,
+        budget,
+        "gradient map color stops",
+    )?;
     let mut previous: Option<u16> = None;
     for _ in 0..count {
-        let location = be_u32(d, at)?;
+        let location = be_u32(d, at).ok_or(Malformed)?;
         if location > 4096 {
-            return None;
+            return Err(Malformed);
         }
         let location = location as u16;
         if previous.is_some_and(|p| location <= p) {
-            return None;
+            return Err(Malformed);
         }
         previous = Some(location);
         let color = [
-            (be_u16(d, at + 10)? >> 8) as u8,
-            (be_u16(d, at + 12)? >> 8) as u8,
-            (be_u16(d, at + 14)? >> 8) as u8,
+            (be_u16(d, at + 10).ok_or(Malformed)? >> 8) as u8,
+            (be_u16(d, at + 12).ok_or(Malformed)? >> 8) as u8,
+            (be_u16(d, at + 14).ok_or(Malformed)? >> 8) as u8,
         ];
         stops.push(GradientStop { location, color });
         at += 20;
     }
-    let transparency = decode_opacity_stops(d, at, alloc).unwrap_or_default();
-    Some(Adjustment::GradientMap(GradientMapParams {
+    let transparency =
+        layer_content_budget::optional(decode_opacity_stops(d, at, budget))?.unwrap_or_default();
+    Ok(Adjustment::GradientMap(GradientMapParams {
         stops,
         reverse,
         transparency,
@@ -76,27 +85,33 @@ pub fn gradient_map_dither(d: &[u8]) -> Option<bool> {
     d.get(3).map(|flag| *flag != 0)
 }
 
-fn decode_opacity_stops(d: &[u8], at: usize, alloc: &mut ContentAlloc) -> Option<Vec<OpacityStop>> {
-    let count = be_u16(d, at)? as usize;
-    let mut stops = alloc.vec(count, "gradient map opacity stops")?;
+fn decode_opacity_stops(
+    d: &[u8],
+    at: usize,
+    budget: &mut DecodeBudget,
+) -> ContentResult<Vec<OpacityStop>> {
+    let count = be_u16(d, at).ok_or(Malformed)? as usize;
+    let mut stops =
+        layer_content_budget::vec_with_capacity(count, budget, "gradient map opacity stops")?;
     for i in 0..count {
         let item = at + 2 + i * 10;
-        let location = u16::try_from(be_u32(d, item)?)
+        let location = u16::try_from(be_u32(d, item).ok_or(Malformed)?)
             .ok()
-            .filter(|l| *l <= 4096)?;
-        let opacity = be_u16(d, item + 8)?.min(100) as u8;
+            .filter(|l| *l <= 4096)
+            .ok_or(Malformed)?;
+        let opacity = be_u16(d, item + 8).ok_or(Malformed)?.min(100) as u8;
         if stops
             .last()
             .is_some_and(|s: &OpacityStop| location < s.location)
         {
-            return None;
+            return Err(Malformed);
         }
         stops.push(OpacityStop { location, opacity });
     }
     if stops.iter().all(|s| s.opacity == 100) {
         stops.clear();
     }
-    Some(stops)
+    Ok(stops)
 }
 
 /// `grdm`: the version-1 Gradient Map block. Writes the reverse and dither

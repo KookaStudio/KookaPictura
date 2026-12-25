@@ -12,7 +12,8 @@
 //! to `None` (its leading byte is nonzero); add it if a real `is_map` fixture
 //! appears.
 
-use crate::layer_content_budget::ContentAlloc;
+use crate::budget::DecodeBudget;
+use crate::layer_content_budget::{self, ContentError::Malformed, ContentResult};
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, CurvesParams};
 
@@ -26,65 +27,69 @@ const CHANNEL_BITS: [u16; 4] = [1, 2, 4, 8];
 
 /// Read one channel's `u16` node count and that many `(output, input)` pairs,
 /// returning the model `(input, output)` points. Enforces the shared curve
-/// contract; a violation is `None`.
-fn read_curve(d: &[u8], at: &mut usize, alloc: &mut ContentAlloc) -> Option<Vec<(u8, u8)>> {
-    let count = be_u16(d, *at)?;
+/// contract.
+fn read_curve(d: &[u8], at: &mut usize, budget: &mut DecodeBudget) -> ContentResult<Vec<(u8, u8)>> {
+    let count = be_u16(d, *at).ok_or(Malformed)?;
     if !(2..=14).contains(&count) {
-        return None;
+        return Err(Malformed);
     }
     *at += 2;
-    let mut points = alloc.vec(count as usize, "curve points")?;
+    let mut points =
+        layer_content_budget::vec_with_capacity(count as usize, budget, "curve points")?;
     let mut previous: Option<i16> = None;
     for _ in 0..count {
-        let output = be_i16(d, *at)?;
-        let input = be_i16(d, *at + 2)?;
+        let output = be_i16(d, *at).ok_or(Malformed)?;
+        let input = be_i16(d, *at + 2).ok_or(Malformed)?;
         *at += 4;
         if !(0..=255).contains(&output) || !(0..=255).contains(&input) {
-            return None;
+            return Err(Malformed);
         }
         if previous.is_some_and(|p| input <= p) {
-            return None;
+            return Err(Malformed);
         }
         previous = Some(input);
         points.push((input as u8, output as u8));
     }
-    Some(points)
+    Ok(points)
 }
 
 /// `curv`: version must be `1`, the bitmask nonzero with no bit outside
 /// `0b1111`, and every present channel must satisfy the curve contract;
 /// otherwise `None`, never a panic. Trailing bytes are ignored.
 pub fn decode_curves(d: &[u8]) -> Option<Adjustment> {
-    decode_curves_using(d, &mut ContentAlloc::new(None))
+    decode_curves_using(d, &mut DecodeBudget::unlimited()).ok()
 }
 
-pub(crate) fn decode_curves_using(d: &[u8], alloc: &mut ContentAlloc) -> Option<Adjustment> {
+pub(crate) fn decode_curves_using(
+    d: &[u8],
+    budget: &mut DecodeBudget,
+) -> ContentResult<Adjustment> {
     // A nonzero lead byte is the legacy `is_map` table form, not the version-1
     // node-list block this decoder models.
-    if d.first().copied()? != 0 {
-        return None;
+    if d.first().copied().ok_or(Malformed)? != 0 {
+        return Err(Malformed);
     }
-    if be_u16(d, 1)? != 1 {
-        return None;
+    if be_u16(d, 1).ok_or(Malformed)? != 1 {
+        return Err(Malformed);
     }
-    let bitmask = be_u16(d, 5)?;
+    let bitmask = be_u16(d, 5).ok_or(Malformed)?;
     if bitmask == 0 || bitmask & !0b1111 != 0 {
-        return None;
+        return Err(Malformed);
     }
     let mut at = 7;
     let mut curves: [Option<Vec<(u8, u8)>>; 4] = [None, None, None, None];
     for (slot, bit) in curves.iter_mut().zip(CHANNEL_BITS) {
         if bitmask & bit != 0 {
-            *slot = Some(read_curve(d, &mut at, alloc)?);
+            *slot = Some(read_curve(d, &mut at, budget)?);
         }
     }
     let mut channels = [None, None, None, None, None];
     channels[..4].swap_with_slice(&mut curves);
-    if let Some(tables) = d
-        .get(at..)
-        .and_then(trailer)
-        .and_then(|(_, version, body)| (version == 1).then(|| read_trailer(body, alloc)).flatten())
-    {
+    let tables = match d.get(at..).and_then(trailer) {
+        Some((_, 1, body)) => layer_content_budget::optional(read_trailer(body, budget))?,
+        _ => None,
+    };
+    if let Some(tables) = tables {
         for (channel, table) in channels.iter_mut().zip(tables) {
             if table.is_some() {
                 *channel = table;
@@ -92,11 +97,12 @@ pub(crate) fn decode_curves_using(d: &[u8], alloc: &mut ContentAlloc) -> Option<
         }
     }
     let [rgb, red, green, blue, black] = channels;
-    Some(Adjustment::Curves(CurvesParams {
+    Ok(Adjustment::Curves(CurvesParams {
         points: match rgb {
             Some(points) => points,
             None => {
-                let mut points = alloc.vec(2, "identity curve points")?;
+                let mut points =
+                    layer_content_budget::vec_with_capacity(2, budget, "identity curve points")?;
                 points.extend_from_slice(&[(0, 0), (255, 255)]);
                 points
             }
@@ -121,31 +127,32 @@ fn trailer(data: &[u8]) -> Option<(usize, u8, &[u8])> {
     Some((start, footer[0], &data[start..end]))
 }
 
-fn read_trailer(mut body: &[u8], alloc: &mut ContentAlloc) -> Option<CurveSlots> {
+fn read_trailer(mut body: &[u8], budget: &mut DecodeBudget) -> ContentResult<CurveSlots> {
     let mut tables: CurveSlots = Default::default();
     while !body.is_empty() {
         let channel = usize::from(body[0]);
-        let slot = tables.get_mut(channel)?;
+        let slot = tables.get_mut(channel).ok_or(Malformed)?;
         if slot.is_some() {
-            return None;
+            return Err(Malformed);
         }
-        match *body.get(1)? {
+        match *body.get(1).ok_or(Malformed)? {
             0 if channel == 4 => {
                 let mut at = 2;
-                *slot = Some(read_curve(body, &mut at, alloc)?);
-                body = body.get(at..)?;
+                *slot = Some(read_curve(body, &mut at, budget)?);
+                body = body.get(at..).ok_or(Malformed)?;
             }
             1 => {
-                let values = body.get(2..258)?;
-                let mut table = alloc.vec(256, "dense curve points")?;
+                let values = body.get(2..258).ok_or(Malformed)?;
+                let mut table =
+                    layer_content_budget::vec_with_capacity(256, budget, "dense curve points")?;
                 table.extend(values.iter().enumerate().map(|(x, &y)| (x as u8, y)));
                 *slot = Some(table);
                 body = &body[258..];
             }
-            _ => return None,
+            _ => return Err(Malformed),
         }
     }
-    Some(tables)
+    Ok(tables)
 }
 
 fn legacy_suffix(data: &[u8]) -> Option<&[u8]> {
@@ -159,7 +166,7 @@ fn legacy_suffix(data: &[u8]) -> Option<&[u8]> {
     let suffix = data.get(at..)?;
     let suffix = &suffix[duplicate_end(suffix).unwrap_or(0)..];
     if let Some((start, 1, body)) = trailer(suffix) {
-        if read_trailer(body, &mut ContentAlloc::new(None)).is_some() {
+        if read_trailer(body, &mut DecodeBudget::unlimited()).is_ok() {
             return suffix.get(..start);
         }
     }
@@ -176,9 +183,9 @@ fn duplicate_end(data: &[u8]) -> Option<usize> {
         return None;
     }
     let mut at = 10;
-    let mut alloc = ContentAlloc::new(None);
+    let mut budget = DecodeBudget::unlimited();
     for _ in 0..count {
-        read_curve(data, &mut at, &mut alloc)?;
+        read_curve(data, &mut at, &mut budget).ok()?;
     }
     Some(at)
 }

@@ -1,13 +1,18 @@
 use super::basic::desc_item;
-use crate::layer_content_budget::ContentAlloc;
+use crate::budget::DecodeBudget;
+use crate::layer_content_budget::{self, ContentError::Malformed, ContentResult};
 use crate::DescValue;
 use pictura_core::{
     AdjustmentData, FillContent, GradientFillParams, GradientKind, GradientStop, PatternFillParams,
 };
 
 pub fn decode_gradient_fill(d: &[u8]) -> Option<FillContent> {
-    let obj = crate::read_descriptor(d).ok()?;
-    gradient_params_from_desc(&obj).map(FillContent::Gradient)
+    super::fill_descriptor(
+        b"GdFl",
+        super::Descriptor::Raw(d),
+        &mut DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 /// The gradient fields of an already-read `GdFl`/`GrFl` object. Shared by the
@@ -15,47 +20,53 @@ pub fn decode_gradient_fill(d: &[u8]) -> Option<FillContent> {
 /// float is accepted for the numerics (a `GdFl` carries `doub`, an effect
 /// `GrFl` carries unit floats); a finite `f64` that overflows `f32` rejects.
 pub fn gradient_params_from_desc(obj: &DescValue) -> Option<GradientFillParams> {
-    gradient_params_from_desc_using(obj, &mut ContentAlloc::new(None))
+    gradient_params_from_desc_using(obj, &mut DecodeBudget::unlimited()).ok()
 }
 
 pub(crate) fn gradient_params_from_desc_using(
     obj: &DescValue,
-    alloc: &mut ContentAlloc,
-) -> Option<GradientFillParams> {
+    budget: &mut DecodeBudget,
+) -> ContentResult<GradientFillParams> {
     if !matches!(obj, DescValue::Object { .. }) {
-        return None;
+        return Err(Malformed);
     }
     let angle_deg = match desc_item(obj, b"Angl") {
-        Some(DescValue::Double(v)) if v.is_finite() => as_f32_finite(*v)?,
-        Some(DescValue::UnitFloat { value, .. }) if value.is_finite() => as_f32_finite(*value)?,
-        _ => return None,
+        Some(DescValue::Double(v)) if v.is_finite() => as_f32_finite(*v).ok_or(Malformed)?,
+        Some(DescValue::UnitFloat { value, .. }) if value.is_finite() => {
+            as_f32_finite(*value).ok_or(Malformed)?
+        }
+        _ => return Err(Malformed),
     };
     let kind = match desc_item(obj, b"Type") {
-        Some(DescValue::Enum { kind, value }) if kind.as_slice() == b"GrdT" => decode_kind(value)?,
-        _ => return None,
+        Some(DescValue::Enum { kind, value }) if kind.as_slice() == b"GrdT" => {
+            decode_kind(value).ok_or(Malformed)?
+        }
+        _ => return Err(Malformed),
     };
-    let grad = desc_item(obj, b"Grad")?;
+    let grad = desc_item(obj, b"Grad").ok_or(Malformed)?;
     if !matches!(grad, DescValue::Object { .. }) {
-        return None;
+        return Err(Malformed);
     }
     match desc_item(grad, b"GrdF") {
         Some(DescValue::Enum { kind, value })
             if kind.as_slice() == b"GrdF" && value.as_slice() == b"CstS" => {}
-        _ => return None,
+        _ => return Err(Malformed),
     }
-    let stops = decode_stops(desc_item(grad, b"Clrs")?, alloc)?;
+    let stops = decode_stops(desc_item(grad, b"Clrs").ok_or(Malformed)?, budget)?;
     let reverse = match desc_item(obj, b"Rvrs") {
         Some(DescValue::Bool(b)) => *b,
-        Some(_) => return None,
+        Some(_) => return Err(Malformed),
         None => false,
     };
     let scale = match desc_item(obj, b"Scl ") {
-        Some(DescValue::Double(v)) if v.is_finite() => as_f32_finite(*v)?,
-        Some(DescValue::UnitFloat { value, .. }) if value.is_finite() => as_f32_finite(*value)?,
-        Some(_) => return None,
+        Some(DescValue::Double(v)) if v.is_finite() => as_f32_finite(*v).ok_or(Malformed)?,
+        Some(DescValue::UnitFloat { value, .. }) if value.is_finite() => {
+            as_f32_finite(*value).ok_or(Malformed)?
+        }
+        Some(_) => return Err(Malformed),
         None => 100.0,
     };
-    Some(GradientFillParams {
+    Ok(GradientFillParams {
         stops,
         reverse,
         kind,
@@ -73,8 +84,12 @@ fn as_f32_finite(value: f64) -> Option<f32> {
 /// The decoded `PtFl` descriptor, or `None` when it is not a pattern fill this
 /// crate understands. Never panics; every failure is a no-op.
 pub fn decode_pattern_fill(d: &[u8]) -> Option<FillContent> {
-    let obj = crate::read_descriptor(d).ok()?;
-    Some(FillContent::Pattern(pattern_params_from_desc(&obj)?))
+    super::fill_descriptor(
+        b"PtFl",
+        super::Descriptor::Raw(d),
+        &mut DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 /// The pattern fields of an already-read `PtFl`/`patternFill` object. Shared by
@@ -94,50 +109,52 @@ pub fn pattern_params_from_desc_with_link(
     obj: &DescValue,
     link_override: Option<bool>,
 ) -> Option<PatternFillParams> {
-    pattern_params_from_desc_using(obj, link_override, &mut ContentAlloc::new(None))
+    pattern_params_from_desc_using(obj, link_override, &mut DecodeBudget::unlimited()).ok()
 }
 
 pub(crate) fn pattern_params_from_desc_using(
     obj: &DescValue,
     link_override: Option<bool>,
-    alloc: &mut ContentAlloc,
-) -> Option<PatternFillParams> {
+    budget: &mut DecodeBudget,
+) -> ContentResult<PatternFillParams> {
     if !matches!(obj, DescValue::Object { .. }) {
-        return None;
+        return Err(Malformed);
     }
-    let ptrn = desc_item(obj, b"Ptrn")?;
+    let ptrn = desc_item(obj, b"Ptrn").ok_or(Malformed)?;
     let DescValue::Object { class_id, .. } = ptrn else {
-        return None;
+        return Err(Malformed);
     };
     if class_id.as_slice() != b"Ptrn" {
-        return None;
+        return Err(Malformed);
     }
     let pattern_id = match desc_item(ptrn, b"Idnt") {
-        Some(DescValue::Text(id)) => alloc.string(id.trim_end_matches('\0'), "pattern fill id")?,
-        _ => return None,
+        Some(DescValue::Text(id)) => {
+            layer_content_budget::copy_string(id.trim_end_matches('\0'), budget, "pattern fill id")?
+        }
+        _ => return Err(Malformed),
     };
     let scale = match desc_item(obj, b"Scl ") {
         Some(DescValue::Double(v)) => *v as f32,
         Some(DescValue::UnitFloat { value, .. }) => *value as f32,
-        Some(_) => return None,
+        Some(_) => return Err(Malformed),
         None => 100.0,
     };
     if !scale.is_finite() {
-        return None;
+        return Err(Malformed);
     }
     let link_with_layer = match link_override {
         Some(linked) => linked,
         None => match desc_item(obj, b"Algn") {
             Some(DescValue::Bool(b)) => *b,
-            Some(_) => return None,
+            Some(_) => return Err(Malformed),
             None => true,
         },
     };
-    Some(PatternFillParams {
+    Ok(PatternFillParams {
         pattern_id,
         scale,
         link_with_layer,
-        origin: decode_origin(obj)?,
+        origin: decode_origin(obj).ok_or(Malformed)?,
     })
 }
 
@@ -181,46 +198,47 @@ fn kind_enum(kind: GradientKind) -> &'static [u8] {
     }
 }
 
-fn decode_stops(value: &DescValue, alloc: &mut ContentAlloc) -> Option<Vec<GradientStop>> {
+fn decode_stops(value: &DescValue, budget: &mut DecodeBudget) -> ContentResult<Vec<GradientStop>> {
     let DescValue::List(items) = value else {
-        return None;
+        return Err(Malformed);
     };
     if items.len() < 2 {
-        return None;
+        return Err(Malformed);
     }
-    let mut stops = alloc.vec(items.len(), "gradient fill stops")?;
+    let mut stops =
+        layer_content_budget::vec_with_capacity(items.len(), budget, "gradient fill stops")?;
     let mut previous: Option<u16> = None;
     for item in items {
         if !matches!(item, DescValue::Object { .. }) {
-            return None;
+            return Err(Malformed);
         }
-        let clr = desc_item(item, b"Clr ")?;
+        let clr = desc_item(item, b"Clr ").ok_or(Malformed)?;
         if !matches!(clr, DescValue::Object { .. }) {
-            return None;
+            return Err(Malformed);
         }
         let component = |key: &[u8]| match desc_item(clr, key) {
             Some(DescValue::Double(c)) if c.is_finite() => Some(c.round().clamp(0.0, 255.0) as u8),
             _ => None,
         };
         let color = [
-            component(b"Rd  ")?,
-            component(b"Grn ")?,
-            component(b"Bl  ")?,
+            component(b"Rd  ").ok_or(Malformed)?,
+            component(b"Grn ").ok_or(Malformed)?,
+            component(b"Bl  ").ok_or(Malformed)?,
         ];
         let location = match desc_item(item, b"Lctn") {
             Some(DescValue::Double(v)) if v.is_finite() && (0.0..=4096.0).contains(v) => {
                 v.round() as u16
             }
             Some(DescValue::Long(v)) if (0..=4096).contains(v) => *v as u16,
-            _ => return None,
+            _ => return Err(Malformed),
         };
         if previous.is_some_and(|p| location <= p) {
-            return None;
+            return Err(Malformed);
         }
         previous = Some(location);
         stops.push(GradientStop { location, color });
     }
-    Some(stops)
+    Ok(stops)
 }
 
 /// Build a standard PSD `GdFl` descriptor with only custom stops.

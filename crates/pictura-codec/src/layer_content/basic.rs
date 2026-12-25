@@ -1,5 +1,6 @@
 use crate::adjustment_params::fields as loc;
-use crate::layer_content_budget::ContentAlloc;
+use crate::budget::DecodeBudget;
+use crate::layer_content_budget::{self, ContentError::Malformed, ContentResult};
 use crate::DescValue;
 use pictura_core::{
     Adjustment, BlackWhiteParams, ExposureParams, HueRange, HueSaturationParams, LevelsChannel,
@@ -14,7 +15,7 @@ use pictura_core::{AdjustmentData, FillContent};
 /// forced to 255 (the descriptor has none). Missing key, wrong type,
 /// non-finite value, or a parse error is `None`, never a panic.
 pub fn decode_solid_fill(d: &[u8]) -> Option<FillContent> {
-    let obj = crate::read_descriptor(d).ok()?;
+    let obj = layer_content_budget::read_descriptor(d, &mut DecodeBudget::unlimited()).ok()??;
     solid_fill_from_desc(&obj)
 }
 
@@ -133,21 +134,21 @@ fn levels_record(d: &[u8], k: usize) -> Option<LevelsChannel> {
 /// on. Older Kooka files (which wrote flag 1 unconditionally without the marker)
 /// and Photoshop files with flag 1 and an all-zero triple still read as relative.
 pub fn decode_hue_saturation(d: &[u8]) -> Option<Adjustment> {
-    decode_hue_saturation_using(d, &mut ContentAlloc::new(None))
+    decode_hue_saturation_using(d, &mut DecodeBudget::unlimited()).ok()
 }
 
 pub(crate) fn decode_hue_saturation_using(
     d: &[u8],
-    alloc: &mut ContentAlloc,
-) -> Option<Adjustment> {
-    if be_u16(d, 0)? != 2 {
-        return None;
+    budget: &mut DecodeBudget,
+) -> ContentResult<Adjustment> {
+    if be_u16(d, 0).ok_or(Malformed)? != 2 {
+        return Err(Malformed);
     }
-    let flag = *d.get(loc::COLORIZE_FLAG)? != 0;
-    let marker = *d.get(loc::COLORIZE_MARKER)?;
-    let colorize_hue = loc::COLORIZE[0].read(d)?;
-    let colorize_saturation = loc::COLORIZE[1].read(d)?;
-    let colorize_lightness = loc::COLORIZE[2].read(d)?;
+    let flag = *d.get(loc::COLORIZE_FLAG).ok_or(Malformed)? != 0;
+    let marker = *d.get(loc::COLORIZE_MARKER).ok_or(Malformed)?;
+    let colorize_hue = loc::COLORIZE[0].read(d).ok_or(Malformed)?;
+    let colorize_saturation = loc::COLORIZE[1].read(d).ok_or(Malformed)?;
+    let colorize_lightness = loc::COLORIZE[2].read(d).ok_or(Malformed)?;
     let colorize = flag
         && (marker == HUE2_COLORIZE_MARKER
             || [colorize_hue, colorize_saturation, colorize_lightness] != [0, 0, 0]);
@@ -156,17 +157,17 @@ pub(crate) fn decode_hue_saturation_using(
             || !(0..=100).contains(&colorize_saturation)
             || !(-100..=100).contains(&colorize_lightness))
     {
-        return None;
+        return Err(Malformed);
     }
     let master = loc::hue_settings(0);
-    let hue = master[0].read(d)?;
-    let saturation = master[1].read(d)?;
-    let lightness = master[2].read(d)?;
+    let hue = master[0].read(d).ok_or(Malformed)?;
+    let saturation = master[1].read(d).ok_or(Malformed)?;
+    let lightness = master[2].read(d).ok_or(Malformed)?;
     if !(-180..=180).contains(&hue)
         || !(-100..=100).contains(&saturation)
         || !(-100..=100).contains(&lightness)
     {
-        return None;
+        return Err(Malformed);
     }
     let mut ranges = Vec::new();
     for (k, default) in HUE_RANGE_BANDS.iter().enumerate() {
@@ -177,7 +178,9 @@ pub(crate) fn decode_hue_saturation_using(
         };
         let v = |i: usize| i16::from_be_bytes([record[2 * i], record[2 * i + 1]]);
         let [h, s, l] = loc::hue_settings(k + 1);
-        let (hue, saturation, lightness) = (h.read(d)?, s.read(d)?, l.read(d)?);
+        let hue = h.read(d).ok_or(Malformed)?;
+        let saturation = s.read(d).ok_or(Malformed)?;
+        let lightness = l.read(d).ok_or(Malformed)?;
         let band = if record[..8].iter().all(|&b| b == 0) {
             *default
         } else {
@@ -190,9 +193,9 @@ pub(crate) fn decode_hue_saturation_using(
             || !(-100..=100).contains(&saturation)
             || !(-100..=100).contains(&lightness)
         {
-            return None;
+            return Err(Malformed);
         }
-        alloc.push(
+        layer_content_budget::push(
             &mut ranges,
             HueRange {
                 slot: k as u8,
@@ -204,10 +207,11 @@ pub(crate) fn decode_hue_saturation_using(
                 saturation,
                 lightness,
             },
+            budget,
             "hue adjustment ranges",
         )?;
     }
-    Some(Adjustment::HueSaturation(HueSaturationParams {
+    Ok(Adjustment::HueSaturation(HueSaturationParams {
         hue,
         saturation,
         lightness,
@@ -350,8 +354,12 @@ fn xyz_d50_to_srgb_u8(xyz: [u32; 3]) -> [u8; 3] {
 /// integer keys. Missing keys are 0; wrong types and out-of-range values are
 /// rejected so a corrupt file cannot silently render a different adjustment.
 pub fn decode_vibrance(d: &[u8]) -> Option<Adjustment> {
-    let obj = crate::read_descriptor(d).ok()?;
-    vibrance_from_desc(&obj)
+    super::adjustment_descriptor(
+        b"vibA",
+        super::Descriptor::Raw(d),
+        &mut DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 pub fn vibrance_from_desc(obj: &DescValue) -> Option<Adjustment> {
@@ -412,8 +420,12 @@ pub fn decode_shadows_highlights_local(d: &[u8]) -> Option<Adjustment> {
 /// doubles are 0..1. Missing numeric keys default to the reference's Black & White
 /// defaults; absent `tintColor` is black.
 pub fn decode_black_white(d: &[u8]) -> Option<Adjustment> {
-    let obj = crate::read_descriptor(d).ok()?;
-    black_white_from_desc(&obj)
+    super::adjustment_descriptor(
+        b"blwh",
+        super::Descriptor::Raw(d),
+        &mut DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 pub fn black_white_from_desc(obj: &DescValue) -> Option<Adjustment> {
