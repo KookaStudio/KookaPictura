@@ -18,6 +18,7 @@
 #include "adjustment_dialog.h"
 #include "adjustment_layer_create.h"
 #include "panels/channels_panel.h"
+#include "panels/info_panel.h"
 #include "auto_correction_options.h"
 #include "preferences.h"
 #include "panels/properties_panel.h"
@@ -605,7 +606,12 @@ void MenuRegistrar::wireImageAdjustments()
             commandIdForPath({QStringLiteral("Image"), QStringLiteral("Adjustments"), leaf});
         commands_->setImplemented(id, true);
         commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
-        commands_->setHandler(id, [this]() {
+        // Color Range can rearm its sampler even when its current mode has none.
+        const auto colorDialogOpen = [this] {
+            return !replaceColorDialog_.isNull() || !colorRangeDialog_.isNull();
+        };
+        commands_->setHandler(id, [this, colorDialogOpen]() {
+            if (colorDialogOpen()) return;
             PictureView* view = activeView();
             if (!view || !filter_target_ready(*view)) {
                 if (view) {
@@ -620,11 +626,26 @@ void MenuRegistrar::wireImageAdjustments()
                 }
             }
             MatchColorDialog dialog(view, imageView(), sources, dialogParent());
-            if (runDialog(dialog, dialogParent()) == QDialog::Accepted) {
+            QPointer<InfoPanel> info = panels_ ? panels_->infoPanel() : nullptr;
+            if (info) {
+                connect(&dialog, &MatchColorDialog::previewChanged, info.data(),
+                        [info] { info->refresh(); });
+                info->refresh();
+            }
+            // The armed sampler also lets hover reach the canvas through runDialog.
+            if (tools_) {
+                tools_->setCanvasSampler([info](const QPointF& point, Qt::KeyboardModifiers) {
+                    if (info) info->setCursorPosition(point);
+                });
+            }
+            const int result = runDialog(dialog, dialogParent());
+            if (tools_) tools_->setCanvasSampler({});
+            if (result == QDialog::Accepted) {
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, [this, compositeRgb]() {
+        commands_->setEnabledProvider(id, [this, compositeRgb, colorDialogOpen]() {
+            if (colorDialogOpen()) return false;
             PictureView* view = activeView();
             return view && filter_target_ready(*view) && !filter_target_smart(*view)
                 && adjustment_document_takes(*view, QStringLiteral("match-color"), false)

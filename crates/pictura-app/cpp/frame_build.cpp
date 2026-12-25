@@ -379,8 +379,7 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
         const bool isCanvas = now && (now == canvas || canvas->isAncestorOf(now));
         if (now == nullptr || (wasCanvas && !isCanvas)) {
             canvas->setSpacePan(false);
-            canvas->setPanEnabled(tools_ && !tools_->puppetWarpActive()
-                                  && tools_->activeTool() == ToolId::Hand);
+            canvas->setPanEnabled(tools_ && tools_->handPanEnabled());
             if (tools_) {
                 tools_->refreshCursor();
             }

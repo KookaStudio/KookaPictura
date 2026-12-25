@@ -189,8 +189,7 @@ void PicturaMainWindow::keyReleaseEvent(QKeyEvent* event)
     if (!event->isAutoRepeat() && event->key() == Qt::Key_Space) {
         if (ImageView* canvas = imageView(); canvas && canvas->spacePanForTest()) {
             canvas->setSpacePan(false);
-            canvas->setPanEnabled(tools_ && !tools_->puppetWarpActive()
-                                  && tools_->activeTool() == ToolId::Hand);
+            canvas->setPanEnabled(tools_ && tools_->handPanEnabled());
             if (tools_) {
                 tools_->refreshCursor();
             }

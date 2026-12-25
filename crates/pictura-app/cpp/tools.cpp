@@ -723,13 +723,19 @@ QMenu* ToolController::contextMenuForTest(ImageView* canvas, const QPointF& imag
     return h->buildContextMenu(*this, imagePos);
 }
 
+bool ToolController::handPanEnabled() const
+{
+    return active_ == ToolId::Hand && !canvasBrush_ && !canvasSampler_
+        && !transformSessionActive() && !puppetWarpActive();
+}
+
 void ToolController::applyToolPolicy()
 {
     if (!canvas_) {
         return;
     }
     const bool session = transformSessionActive() || puppetWarpActive();
-    canvas_->setPanEnabled(!session && active_ == ToolId::Hand && !canvasBrush_);
+    canvas_->setPanEnabled(handPanEnabled());
     if (!isBrushTool(active_) && !canvasBrush_) {
         canvas_->clearBrushOutline();
     }
@@ -760,6 +766,10 @@ void ToolController::setCanvasSampler(
     canvasSamplerContinuous_ = continuous;
     // A replaced or disarmed sampler must not leave a press gesture live.
     canvasSampling_ = false;
+    // ImageView handles Hand presses before forwarding input to the sampler.
+    if (canvas_ && active_ == ToolId::Hand) {
+        canvas_->setPanEnabled(handPanEnabled());
+    }
     refreshCursor();
     if (presentationChanged) {
         emit samplerToolPresentationChanged();

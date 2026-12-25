@@ -421,7 +421,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Hue/Saturation Colorize, range-band editing, eyedroppers, and the
       on-image tool (#573)
 - [ ] Gradient Map dither, and the CS6 print-toning presets (#574)
-- [ ] The Match Color on-canvas eyedropper and live Info feedback (#575)
+- [x] The Match Color on-canvas eyedropper and live Info feedback (#575)
 - [x] Adjustment presets for Levels, Curves, Photo Filter, Selective Color and
       Vibrance (#576)
 - [x] The Selective Color composite-channel-only gate and preset whitelist (#577)
