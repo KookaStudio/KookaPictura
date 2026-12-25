@@ -155,6 +155,7 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_save_pdf
     tst_import_pdf
     tst_image_import
+    tst_svg_import
 )
 set(PICTURA_QT_TEST_DRIVER_selection
     tst_selection_api

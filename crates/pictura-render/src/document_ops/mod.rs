@@ -104,7 +104,7 @@ pub use layer_ops::{content_aware_scale, ContentAwareOptions};
 pub use layer_ops::{
     duplicate_is_content_neutral, insertion_is_content_neutral, move_is_content_neutral,
 };
-pub(crate) use layer_ops::{insert_node, map_shape_layer};
+pub(crate) use layer_ops::{empty_group, insert_node, map_shape_layer, raster_layer_from_rgba};
 pub use lens_correction::{apply_lens_correction, lens_correction_slots, smart_source_buffer};
 pub use matting::{defringe, remove_matte, MatteBackground, MattingError};
 pub use mode::{

@@ -93,7 +93,7 @@ pub(super) fn transparent_layer(width: u32, height: u32, name: &str) -> Layer {
 }
 
 /// An empty group with a Normal blend and an empty bounds rectangle.
-pub(super) fn empty_group(name: &str) -> Layer {
+pub(crate) fn empty_group(name: &str) -> Layer {
     pictura_codec::layer_from_parts(pictura_core::LayerParts {
         name: name.to_string(),
         rect: PsdRect {
@@ -448,7 +448,7 @@ pub fn add_raster_layer_from_rgba(
 /// every other working mode gets the RGB planes `0`, `1`, `2`. CMYK and Lab
 /// documents keep RGB working planes on their layers and encode them at save.
 /// Alpha is plane `-1` in both.
-pub(super) fn raster_layer_from_rgba(
+pub(crate) fn raster_layer_from_rgba(
     mode: ColorMode,
     name: &str,
     width: u32,

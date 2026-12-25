@@ -155,6 +155,7 @@ public:
 
     // Generic PDF/EPS import and File > Open As.
     quint64 startImportEpsPath(const QString& path, bool interactive = true);
+    quint64 startImportSvgPath(const QString& path, bool interactive = true);
     void showOpenAsDialog();
     quint64 startOpenAsPath(const QString& path, int formatIndex);
     bool openAsPath(const QString& path, int formatIndex);
@@ -319,6 +320,7 @@ private:
                                        const QString& knownPassword, quint64 token);
     bool runPdfDialog(QDialog& dialog);
     bool runImportDialog(QDialog& dialog);
+    void reportSvgWarnings(quint64 token);
     bool askPdfPassword(const QString& path, bool refused, QString& password);
     void reportImportError(const QString& path, const QString& reason);
     void alertMissingFonts(PictureView* view);
@@ -349,6 +351,8 @@ private:
     // Per-open side data that must outlive the tab's removal.
     QHash<quint64, QString> openSourcePaths_;
     QHash<quint64, QStringList> openWarnings_;
+    // SVG opens whose warnings show in an alert rather than the status bar.
+    QSet<quint64> svgWarningTokens_;
     // A raw open's settings-save fallback or failure, shown with the open's
     // own notice so that notice does not replace it.
     QHash<quint64, QString> rawSaveNotices_;

@@ -59,6 +59,10 @@ rustybuzz = "0.20"
 swash = { version = "0.2.10", features = ["scale", "render"] }
 # Row-parallel CPU composite fallback (canvas-view-performance D10).
 rayon = "1"
+# SVG import (#1511): usvg resolves CSS, `use`, units, and text into absolute
+# paths, and resvg renders what a shape layer cannot hold. Pure Rust under
+# Apache-2.0 OR MIT. `svgz` stays off, since its decompression is unbounded.
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 
 [dev-dependencies]
 pictura-testkit = { path = "../pictura-testkit" }

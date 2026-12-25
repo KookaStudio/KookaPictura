@@ -34,7 +34,7 @@ namespace {
 // accepts (empty: checked by the decoder itself).
 struct OpenAsFormat {
     const char* filter;
-    const char* kind; // "psd", "pdf", "eps", "pict", "avif", or "image"
+    const char* kind; // "psd", "pdf", "eps", "pict", "avif", "svg", or "image"
     QByteArrayList signatures;
 };
 
@@ -45,6 +45,7 @@ const QVector<OpenAsFormat>& openAsFormats()
         {"Large Document Format (*.PSB)", "psd", {QByteArray("8BPS")}},
         {"Generic PDF (*.PDF *.PDP *.AI)", "pdf", {}},
         {"Generic EPS (*.EPS *.EPSF *.PS)", "eps", {}},
+        {"SVG (*.SVG)", "svg", {}},
         {"PNG (*.PNG)", "image", {QByteArray("\x89PNG")}},
         {"JPEG (*.JPG *.JPEG *.JPE)", "image", {QByteArray("\xFF\xD8\xFF")}},
         {"TIFF (*.TIF *.TIFF)",
@@ -294,6 +295,44 @@ quint64 ImportSaveCoordinator::startImportEpsPath(const QString& path, bool inte
     return token;
 }
 
+quint64 ImportSaveCoordinator::startImportSvgPath(const QString& path, bool interactive)
+{
+    const quint64 token = nextOpenToken();
+    beginOpenCursor();
+    cursorTokens_.insert(token);
+    auto* view = new PictureView(dialogParent_);
+    // No document path: the layers are not the SVG's own structure, so Save
+    // never writes over it. The SVG is still the recent entry.
+    documents_.addLoadingDocument(view, QString(), QFileInfo(path).fileName(), token, path,
+                                  OpenKind::Svg);
+    openSourcePaths_.insert(token, path);
+    if (interactive) {
+        svgWarningTokens_.insert(token);
+    }
+    open_svg_start(*view, path);
+    return token;
+}
+
+void ImportSaveCoordinator::reportSvgWarnings(quint64 token)
+{
+    const QStringList warnings = openWarnings_.take(token);
+    const bool interactive = svgWarningTokens_.remove(token);
+    if (warnings.isEmpty()) {
+        return;
+    }
+    if (!interactive) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(warnings.join(QLatin1Char(' ')), 0);
+        }
+        return;
+    }
+    auto* box = new QMessageBox(QMessageBox::Warning, tr("Import SVG"),
+                                warnings.join(QLatin1Char('\n')), QMessageBox::Ok, dialogParent_);
+    box->setObjectName(QStringLiteral("svgImportWarnings"));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
+}
+
 void ImportSaveCoordinator::showOpenAsDialog()
 {
     QString selected = openAsFileFilters().first();
@@ -316,7 +355,8 @@ quint64 ImportSaveCoordinator::startOpenAsPath(const QString& path, int formatIn
     for (const QByteArray& signature : format.signatures) {
         matches = matches || head.startsWith(signature);
     }
-    if (kind == QStringLiteral("pdf") || kind == QStringLiteral("eps")) {
+    if (kind == QStringLiteral("pdf") || kind == QStringLiteral("eps")
+        || kind == QStringLiteral("svg")) {
         matches = QString(vector_sniff(path)) == kind;
     }
     if (kind == QStringLiteral("avif")) {
@@ -341,6 +381,9 @@ quint64 ImportSaveCoordinator::startOpenAsPath(const QString& path, int formatIn
     }
     if (kind == QStringLiteral("eps")) {
         return startImportEpsPath(path);
+    }
+    if (kind == QStringLiteral("svg")) {
+        return startImportSvgPath(path);
     }
     const quint64 token = kind == QStringLiteral("psd") ? startOpenPath(path)
                                                        : startOpenImagePath(path);
