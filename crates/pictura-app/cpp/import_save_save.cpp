@@ -30,7 +30,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
-#include <QtCore/QJsonDocument>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
@@ -62,21 +61,17 @@ auto stageJpeg2000Options(PictureView* view, int formatId, const SaveFormatOptio
 {
     const QPointer<PictureView> target(options ? view : nullptr);
     if (target) {
-        QJsonObject root = saveFormatOptionsToJson(*options);
-        const auto key = QStringLiteral("jpeg2000");
-        QJsonObject transient = root.value(key).toObject();
-        transient.insert(copy ? QStringLiteral("copyOnly") : QStringLiteral("saveOnce"), true);
-        if (embedProfile) transient.insert(QStringLiteral("embedProfile"), *embedProfile);
-        root.insert(key, transient);
-        const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
         const auto kind = saveFormatKindForFilter(saveFormatFilterIndexForId(formatId));
-        pictura::set_save_options(*target, static_cast<int>(kind),
-                                 ::rust::Str(json.constData(), static_cast<size_t>(json.size())));
+        SaveControls controls{};
+        controls.copy_only = copy;
+        controls.save_once = !copy;
+        controls.has_embed_profile = embedProfile.has_value();
+        controls.embed_profile = embedProfile.value_or(false);
+        pictura::set_save_options(*target, static_cast<int>(kind), *options, controls);
     }
     return qScopeGuard([target] {
         if (target) {
-            pictura::set_save_options(*target, 0,
-                ::rust::Str(R"({"jpeg2000":{"copyOnly":true}})"));
+            pictura::clear_transient_save_options(*target);
         }
     });
 }
@@ -810,7 +805,7 @@ bool ImportSaveCoordinator::saveCopyAsWithOptions(const QString& path, SaveForma
     const QPointer<PictureView> target(view);
     const auto targetChanged = [&] { return jpeg2000 && (!target || documents_.activeView() != target.data()); };
     if (!confirmFeatureWarning(path, *view, tr("Save a Copy")) || targetChanged()) return false;
-    SaveFormatOptions jpeg2000Options;
+    auto jpeg2000Options = default_save_options();
     if (jpeg2000 ? !confirmJpeg2000Options(*view, kind, embed, jpeg2000Options)
                  : (!promptSaveFormatOptions(path, hint) || !confirmSaveProfile(path, *view, embed, kind))) {
         return false;
@@ -1027,7 +1022,7 @@ bool ImportSaveCoordinator::saveActiveAsWithOptions(const QString& path, SaveFor
         }
     }
     std::optional<bool> embed;
-    SaveFormatOptions jpeg2000Options;
+    auto jpeg2000Options = default_save_options();
     if (jpeg2000 ? !confirmJpeg2000Options(*view, kind, embed, jpeg2000Options)
                  : (!promptSaveFormatOptions(path, kind) || !confirmSaveProfile(path, *view, embed, kind))) {
         return false;
@@ -1147,35 +1142,7 @@ void ImportSaveCoordinator::applySaveRasterOptions(PictureView& view, SaveFormat
     if (kind == SaveFormatKind::None) {
         return;
     }
-    const QJsonObject root = saveFormatOptionsToJson(options);
-    const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
-    pictura::set_save_options(view, static_cast<int>(kind),
-                              ::rust::Str(json.constData(), static_cast<size_t>(json.size())));
-    switch (kind) {
-    case SaveFormatKind::Jpeg:
-        pictura::set_save_raster_options(view, jpegQualityPercent(options.jpegQuality), -1,
-                                         options.jpegFormat != 0, options.jpegFormat == 2,
-                                         options.jpegMatte);
-        break;
-    case SaveFormatKind::Gif:
-        pictura::set_save_gif_options(view, options.gifPalette, options.gifColors,
-                                      options.gifDither, options.gifAmount,
-                                      options.gifRowOrder == 1);
-        break;
-    case SaveFormatKind::Png:
-        pictura::set_save_raster_options(view, -1, options.pngCompression, false, false, -1);
-        break;
-    case SaveFormatKind::Bmp:
-        pictura::set_save_raster_options(view, -1, -1, false, false, -1);
-        break;
-    case SaveFormatKind::Tiff:
-        pictura::set_save_raster_options(
-            view, options.tiffCompression == 4 ? jpegQualityPercent(options.tiffJpegQuality) : -1,
-            options.tiffCompression, false, false, options.tiffTransparency ? -1 : 0xFFFFFF);
-        break;
-    default:
-        break;
-    }
+    pictura::set_save_options(view, static_cast<int>(kind), options, {});
 }
 
 } // namespace pictura

@@ -1,84 +1,54 @@
 #include "save_format_options.h"
 
-#include "api/engine_bridge.h"
-
+#include <QtCore/QHash>
 #include <QtCore/QJsonValue>
 #include <QtCore/QtGlobal>
 
 namespace pictura {
 
-namespace {
-
-int clamped(int value, int low, int high)
-{
-    return value < low ? low : (value > high ? high : value);
-}
-
-} // namespace
-
 const QVector<SaveFormatRow>& saveFormatRows()
 {
-    static const QVector<SaveFormatRow> rows = {
-        {0, SaveFormatKind::None, QStringLiteral("psd"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop"), QStringLiteral(" (*.PSD)"),
-         QStringLiteral(".psd")},
-        {1, SaveFormatKind::None, QStringLiteral("psb"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop Large Format"), QStringLiteral(" (*.PSB)"),
-         QStringLiteral(".psb")},
-        {2, SaveFormatKind::Png, QStringLiteral("png"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "PNG"), QStringLiteral(" (*.PNG)"),
-         QStringLiteral(".png")},
-        {3, SaveFormatKind::Jpeg, QStringLiteral("jpeg"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "JPEG"), QStringLiteral(" (*.JPG *.JPEG *.JPE)"),
-         QStringLiteral(".jpg")},
-        {4, SaveFormatKind::Tiff, QStringLiteral("tiff"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "TIFF"), QStringLiteral(" (*.TIF *.TIFF)"),
-         QStringLiteral(".tif")},
-        {5, SaveFormatKind::None, QStringLiteral("webp"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "WebP"), QStringLiteral(" (*.WEBP)"),
-         QStringLiteral(".webp")},
-        {6, SaveFormatKind::Bmp, QStringLiteral("bmp"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "BMP"), QStringLiteral(" (*.BMP)"),
-         QStringLiteral(".bmp")},
-        {7, SaveFormatKind::None, QStringLiteral("pdf"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop PDF"), QStringLiteral(" (*.PDF *.PDP)"),
-         QStringLiteral(".pdf")},
-        {8, SaveFormatKind::Gif, QStringLiteral("gif"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "CompuServe GIF"), QStringLiteral(" (*.GIF)"),
-         QStringLiteral(".gif")},
-        {9, SaveFormatKind::Eps, QStringLiteral("eps"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop EPS"), QStringLiteral(" (*.EPS)"),
-         QStringLiteral(".eps")},
-        {10, SaveFormatKind::Dcs, QStringLiteral("dcs"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop DCS"), QStringLiteral(" (*.EPS)"),
-         QStringLiteral(".eps")},
-        {11, SaveFormatKind::Raw, QStringLiteral("raw"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop Raw"), QStringLiteral(" (*.RAW)"),
-         QStringLiteral(".raw")},
-        {12, SaveFormatKind::Tga, QStringLiteral("tga"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Targa"), QStringLiteral(" (*.TGA *.VDA *.ICB *.VST)"),
-         QStringLiteral(".tga")},
-        {13, SaveFormatKind::Cineon, QStringLiteral("cineon"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "Cineon"), QStringLiteral(" (*.CIN)"),
-         QStringLiteral(".cin")},
-        {14, SaveFormatKind::Pict, QStringLiteral("pict"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "PICT File"),
-         QStringLiteral(" (*.PCT *.PIC *.PICT)"), QStringLiteral(".pct")},
-        {15, SaveFormatKind::Pcx, QStringLiteral("pcx"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "PCX"), QStringLiteral(" (*.PCX)"), QStringLiteral(".pcx")},
-        {16, SaveFormatKind::Jp2, QStringLiteral("jp2"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000"), QStringLiteral(" (*.JP2 *.JPF *.JPX *.JPM)"),
-         QStringLiteral(".jp2")},
-        {17, SaveFormatKind::J2k, QStringLiteral("j2k"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000 Codestream"), QStringLiteral(" (*.J2K *.J2C *.JPC)"),
-         QStringLiteral(".j2k")},
-        {18, SaveFormatKind::Avif, QStringLiteral("avif"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "AVIF"), QStringLiteral(" (*.AVIF)"),
-         QStringLiteral(".avif")},
-        {19, SaveFormatKind::Iff, QStringLiteral("iff"),
-         QT_TRANSLATE_NOOP("PicturaFiles", "IFF"),
-         QStringLiteral(" (*.IFF *.LBM *.ILBM)"), QStringLiteral(".iff")},
-    };
+    static const QVector<SaveFormatRow> rows = [] {
+        const QHash<QString, const char*> labels{
+            {QStringLiteral("avif"), QT_TRANSLATE_NOOP("PicturaFiles", "AVIF")},
+            {QStringLiteral("bmp"), QT_TRANSLATE_NOOP("PicturaFiles", "BMP")},
+            {QStringLiteral("cineon"), QT_TRANSLATE_NOOP("PicturaFiles", "Cineon")},
+            {QStringLiteral("dcs"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop DCS")},
+            {QStringLiteral("eps"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop EPS")},
+            {QStringLiteral("gif"), QT_TRANSLATE_NOOP("PicturaFiles", "CompuServe GIF")},
+            {QStringLiteral("iff"), QT_TRANSLATE_NOOP("PicturaFiles", "IFF")},
+            {QStringLiteral("j2k"), QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000 Codestream")},
+            {QStringLiteral("jp2"), QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000")},
+            {QStringLiteral("jpeg"), QT_TRANSLATE_NOOP("PicturaFiles", "JPEG")},
+            {QStringLiteral("pcx"), QT_TRANSLATE_NOOP("PicturaFiles", "PCX")},
+            {QStringLiteral("pdf"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop PDF")},
+            {QStringLiteral("pict"), QT_TRANSLATE_NOOP("PicturaFiles", "PICT File")},
+            {QStringLiteral("png"), QT_TRANSLATE_NOOP("PicturaFiles", "PNG")},
+            {QStringLiteral("psb"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop Large Format")},
+            {QStringLiteral("psd"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop")},
+            {QStringLiteral("raw"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop Raw")},
+            {QStringLiteral("tga"), QT_TRANSLATE_NOOP("PicturaFiles", "Targa")},
+            {QStringLiteral("tiff"), QT_TRANSLATE_NOOP("PicturaFiles", "TIFF")},
+            {QStringLiteral("webp"), QT_TRANSLATE_NOOP("PicturaFiles", "WebP")},
+        };
+        QVector<SaveFormatRow> result;
+        const int count = save_format_count();
+        result.reserve(count);
+        for (int id = 0; id < count; ++id) {
+            const QString name = save_format_name(id);
+            const QString suffix = save_format_canonical(id);
+            QString aliases = save_format_aliases(id);
+            // DCS shares the EPS filter pattern but has no suffix alias of its own.
+            if (aliases.isEmpty()) {
+                aliases = suffix.mid(1);
+            }
+            const QString pattern = QStringLiteral(" (*.%1)").arg(
+                aliases.toUpper().replace(QLatin1Char(' '), QStringLiteral(" *.")));
+            result.append(SaveFormatRow{id, static_cast<SaveFormatKind>(save_format_code(id)),
+                                        name, labels.value(name, ""), pattern, suffix});
+        }
+        return result;
+    }();
     return rows;
 }
 
@@ -178,8 +148,9 @@ QString saveFormatKey(SaveFormatKind kind)
     return QString();
 }
 
-QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& options)
+QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& fields)
 {
+    const auto options = normalize_save_options(fields);
     QJsonObject jpeg;
     jpeg.insert(QStringLiteral("quality"), options.jpegQuality);
     jpeg.insert(QStringLiteral("format"), options.jpegFormat);
@@ -283,36 +254,36 @@ QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& options)
 
 SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
 {
-    SaveFormatOptions options;
+    auto options = default_save_options();
     const QJsonObject jpeg = root.value(QStringLiteral("jpeg")).toObject();
-    options.jpegQuality = clamped(jpeg.value(QStringLiteral("quality")).toInt(options.jpegQuality), 0, 12);
-    options.jpegFormat = clamped(jpeg.value(QStringLiteral("format")).toInt(options.jpegFormat), 0, 2);
-    options.jpegScans = clamped(jpeg.value(QStringLiteral("scans")).toInt(options.jpegScans), 1, 100);
+    options.jpegQuality = jpeg.value(QStringLiteral("quality")).toInt(options.jpegQuality);
+    options.jpegFormat = jpeg.value(QStringLiteral("format")).toInt(options.jpegFormat);
+    options.jpegScans = jpeg.value(QStringLiteral("scans")).toInt(options.jpegScans);
     options.jpegMatte = jpeg.value(QStringLiteral("matte")).toInt(options.jpegMatte);
     options.jpegPreview = jpeg.value(QStringLiteral("preview")).toBool(options.jpegPreview);
 
     const QJsonObject j2k = root.value(QStringLiteral("jpeg2000")).toObject();
     auto& j = options.jpeg2000;
     j.lossless = j2k.value(QStringLiteral("lossless")).toBool(j.lossless);
-    j.quality = clamped(j2k.value(QStringLiteral("quality")).toInt(j.quality), 0, 100);
-    j.targetKiB = clamped(j2k.value(QStringLiteral("targetKiB")).toInt(j.targetKiB), 0, 1048576);
-    j.wavelet = clamped(j2k.value(QStringLiteral("wavelet")).toInt(j.wavelet), 0, 2);
+    j.quality = j2k.value(QStringLiteral("quality")).toInt(j.quality);
+    j.targetKiB = j2k.value(QStringLiteral("targetKiB")).toInt(j.targetKiB);
+    j.wavelet = j2k.value(QStringLiteral("wavelet")).toInt(j.wavelet);
     j.tileSize = j2k.value(QStringLiteral("tileSize")).toInt(j.tileSize);
-    j.progression = clamped(j2k.value(QStringLiteral("progression")).toInt(j.progression), 0, 5);
+    j.progression = j2k.value(QStringLiteral("progression")).toInt(j.progression);
     j.xmp = j2k.value(QStringLiteral("xmp")).toBool(j.xmp);
     j.exif = j2k.value(QStringLiteral("exif")).toBool(j.exif);
     j.transparency = j2k.value(QStringLiteral("transparency")).toBool(j.transparency);
 
     const QJsonObject png = root.value(QStringLiteral("png")).toObject();
-    options.pngCompression = clamped(png.value(QStringLiteral("compression")).toInt(options.pngCompression), 0, 100);
-    options.pngInterlace = clamped(png.value(QStringLiteral("interlace")).toInt(options.pngInterlace), 0, 1);
+    options.pngCompression = png.value(QStringLiteral("compression")).toInt(options.pngCompression);
+    options.pngInterlace = png.value(QStringLiteral("interlace")).toInt(options.pngInterlace);
 
     const QJsonObject bmp = root.value(QStringLiteral("bmp")).toObject();
-    options.bmpFormat = clamped(bmp.value(QStringLiteral("format")).toInt(options.bmpFormat), 0, 1);
-    options.bmpDepth = clamped(bmp.value(QStringLiteral("depth")).toInt(options.bmpDepth), 1, 32);
+    options.bmpFormat = bmp.value(QStringLiteral("format")).toInt(options.bmpFormat);
+    options.bmpDepth = bmp.value(QStringLiteral("depth")).toInt(options.bmpDepth);
     options.bmpRle = bmp.value(QStringLiteral("rle")).toBool(options.bmpRle);
     options.bmpFlip = bmp.value(QStringLiteral("flip")).toBool(options.bmpFlip);
-    options.bmpAdvanced = clamped(bmp.value(QStringLiteral("advanced")).toInt(options.bmpAdvanced), 0, 2);
+    options.bmpAdvanced = bmp.value(QStringLiteral("advanced")).toInt(options.bmpAdvanced);
 
     const QJsonObject tiff = root.value(QStringLiteral("tiff")).toObject();
     int tiffCompression = tiff.value(QStringLiteral("compression")).toInt(options.tiffCompression);
@@ -321,25 +292,25 @@ SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
         // map them before the engine ids took over. 0 was and is None.
         tiffCompression = tiffCompression == 1 ? 2 : (tiffCompression == 5 ? 4 : tiffCompression);
     }
-    options.tiffCompression = clamped(tiffCompression, 0, 4);
-    options.tiffJpegQuality = clamped(tiff.value(QStringLiteral("jpegQuality")).toInt(options.tiffJpegQuality), 0, 12);
-    options.tiffPixelOrder = clamped(tiff.value(QStringLiteral("pixelOrder")).toInt(options.tiffPixelOrder), 0, 1);
-    options.tiffByteOrder = clamped(tiff.value(QStringLiteral("byteOrder")).toInt(options.tiffByteOrder), 0, 1);
-    options.tiffLayerCompression = clamped(tiff.value(QStringLiteral("layerCompression")).toInt(options.tiffLayerCompression), 0, 2);
+    options.tiffCompression = tiffCompression;
+    options.tiffJpegQuality = tiff.value(QStringLiteral("jpegQuality")).toInt(options.tiffJpegQuality);
+    options.tiffPixelOrder = tiff.value(QStringLiteral("pixelOrder")).toInt(options.tiffPixelOrder);
+    options.tiffByteOrder = tiff.value(QStringLiteral("byteOrder")).toInt(options.tiffByteOrder);
+    options.tiffLayerCompression = tiff.value(QStringLiteral("layerCompression")).toInt(options.tiffLayerCompression);
     options.tiffPyramid = tiff.value(QStringLiteral("pyramid")).toBool(options.tiffPyramid);
     options.tiffTransparency = tiff.value(QStringLiteral("transparency")).toBool(options.tiffTransparency);
 
     const QJsonObject gif = root.value(QStringLiteral("gif")).toObject();
-    options.gifRowOrder = clamped(gif.value(QStringLiteral("rowOrder")).toInt(options.gifRowOrder), 0, 1);
-    options.gifPalette = clamped(gif.value(QStringLiteral("palette")).toInt(options.gifPalette), 0, 4);
-    options.gifColors = clamped(gif.value(QStringLiteral("colors")).toInt(options.gifColors), 2, 256);
-    options.gifDither = clamped(gif.value(QStringLiteral("dither")).toInt(options.gifDither), 0, 3);
-    options.gifAmount = clamped(gif.value(QStringLiteral("amount")).toInt(options.gifAmount), 0, 100);
+    options.gifRowOrder = gif.value(QStringLiteral("rowOrder")).toInt(options.gifRowOrder);
+    options.gifPalette = gif.value(QStringLiteral("palette")).toInt(options.gifPalette);
+    options.gifColors = gif.value(QStringLiteral("colors")).toInt(options.gifColors);
+    options.gifDither = gif.value(QStringLiteral("dither")).toInt(options.gifDither);
+    options.gifAmount = gif.value(QStringLiteral("amount")).toInt(options.gifAmount);
 
     const QJsonObject eps = root.value(QStringLiteral("eps")).toObject();
-    options.epsPreview = clamped(eps.value(QStringLiteral("preview")).toInt(options.epsPreview), 0, 2);
-    options.epsEncoding = clamped(eps.value(QStringLiteral("encoding")).toInt(options.epsEncoding), 0, 3);
-    options.epsJpegQuality = clamped(eps.value(QStringLiteral("jpegQuality")).toInt(options.epsJpegQuality), 0, 12);
+    options.epsPreview = eps.value(QStringLiteral("preview")).toInt(options.epsPreview);
+    options.epsEncoding = eps.value(QStringLiteral("encoding")).toInt(options.epsEncoding);
+    options.epsJpegQuality = eps.value(QStringLiteral("jpegQuality")).toInt(options.epsJpegQuality);
     options.epsHalftone = eps.value(QStringLiteral("halftone")).toBool(options.epsHalftone);
     options.epsTransfer = eps.value(QStringLiteral("transfer")).toBool(options.epsTransfer);
     options.epsTransparentWhites = eps.value(QStringLiteral("transparentWhites")).toBool(options.epsTransparentWhites);
@@ -348,39 +319,35 @@ SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
     options.epsInterpolation = eps.value(QStringLiteral("interpolation")).toBool(options.epsInterpolation);
 
     const QJsonObject dcs = root.value(QStringLiteral("dcs")).toObject();
-    options.dcsVersion = clamped(dcs.value(QStringLiteral("version")).toInt(options.dcsVersion), 1, 2);
-    options.dcsPreview = clamped(dcs.value(QStringLiteral("preview")).toInt(options.dcsPreview), 0, 2);
+    options.dcsVersion = dcs.value(QStringLiteral("version")).toInt(options.dcsVersion);
+    options.dcsPreview = dcs.value(QStringLiteral("preview")).toInt(options.dcsPreview);
 
     const QJsonObject raw = root.value(QStringLiteral("raw")).toObject();
     options.rawHeader = raw.value(QStringLiteral("header")).toInt(options.rawHeader);
-    options.rawInterleave = clamped(raw.value(QStringLiteral("interleave")).toInt(options.rawInterleave), 0, 1);
+    options.rawInterleave = raw.value(QStringLiteral("interleave")).toInt(options.rawInterleave);
 
     const QJsonObject tga = root.value(QStringLiteral("tga")).toObject();
-    options.tgaDepth = clamped(tga.value(QStringLiteral("depth")).toInt(options.tgaDepth), 16, 32);
+    options.tgaDepth = tga.value(QStringLiteral("depth")).toInt(options.tgaDepth);
     options.tgaRle = tga.value(QStringLiteral("rle")).toBool(options.tgaRle);
 
     const QJsonObject cineon = root.value(QStringLiteral("cineon")).toObject();
-    options.cineonBits = clamped(cineon.value(QStringLiteral("bits")).toInt(options.cineonBits), 1, 16);
+    options.cineonBits = cineon.value(QStringLiteral("bits")).toInt(options.cineonBits);
 
     const QJsonObject pict = root.value(QStringLiteral("pict")).toObject();
-    options.pictResolution = clamped(pict.value(QStringLiteral("resolution")).toInt(options.pictResolution), 16, 32);
-    if (options.pictResolution != 16) {
-        options.pictResolution = 32;
-    }
-    options.pictCompression = clamped(pict.value(QStringLiteral("compression")).toInt(options.pictCompression), 0, 4);
+    options.pictResolution = pict.value(QStringLiteral("resolution")).toInt(options.pictResolution);
+    options.pictCompression = pict.value(QStringLiteral("compression")).toInt(options.pictCompression);
 
     const QJsonObject avif = root.value(QStringLiteral("avif")).toObject();
-    options.avifQuality = clamped(avif.value(QStringLiteral("quality")).toInt(options.avifQuality), 0, 100);
-    options.avifSpeed = clamped(avif.value(QStringLiteral("speed")).toInt(options.avifSpeed), 0, 10);
+    options.avifQuality = avif.value(QStringLiteral("quality")).toInt(options.avifQuality);
+    options.avifSpeed = avif.value(QStringLiteral("speed")).toInt(options.avifSpeed);
     options.avifLossless = avif.value(QStringLiteral("lossless")).toBool(options.avifLossless);
     options.avifChroma444 = avif.value(QStringLiteral("chroma444")).toBool(options.avifChroma444);
-    return options;
+    return normalize_save_options(options);
 }
 
 int jpegQualityPercent(int quality)
 {
-    static const int kPercent[13] = {60, 64, 68, 72, 75, 78, 81, 84, 86, 89, 92, 95, 98};
-    return kPercent[clamped(quality, 0, 12)];
+    return save_jpeg_quality_percent(quality);
 }
 
 } // namespace pictura

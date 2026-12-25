@@ -18,7 +18,7 @@ class Jpeg2000OptionsDialog : public QDialog {
 public:
     Jpeg2000OptionsDialog(PictureView* view, bool jp2, bool embedProfile,
                           unsigned lossFlags, QWidget* parent = nullptr,
-                          const Jpeg2000Options& options = Jpeg2000Options{});
+                          const Jpeg2000Options& options = default_save_options().jpeg2000);
     bool embedProfile() const;
     const Jpeg2000Options& options() const { return options_; }
     bool isJp2() const { return jp2_; }

@@ -6,7 +6,9 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod schema;
 
 use super::qobject::PictureView;
 
 pub(crate) use imp::*;
+pub(crate) use schema::*;

@@ -47,14 +47,6 @@
 
 namespace {
 
-void setTypedSaveOptions(pictura::PictureView& view, pictura::SaveFormatKind kind,
-                         const QByteArray& json)
-{
-    pictura::set_save_options(view, static_cast<int>(kind),
-                              ::rust::Str(json.constData(),
-                                          static_cast<std::size_t>(json.size())));
-}
-
 // The first JPEG frame marker (0xC0 baseline, 0xC2 progressive), or -1.
 // The first value of the first JPEG quantization table: lower is higher quality.
 int firstQuantValue(const QString& path)
@@ -248,6 +240,7 @@ private slots:
     void initTestCase();
     void formatKindForSuffix();
     void gifSettingsRoundTrip();
+    void schemaBounds();
     void dialogDefaults();
     void unsupportedControlsDisabled();
     void jpegQualityChangesSize();
@@ -354,7 +347,7 @@ void SaveFormatOptionsTest::formatKindForSuffix()
 
 void SaveFormatOptionsTest::gifSettingsRoundTrip()
 {
-    pictura::SaveFormatOptions options;
+    pictura::SaveFormatOptions options = pictura::default_save_options();
     options.gifPalette = 1;
     options.gifColors = 216;
     options.gifDither = 3;
@@ -370,9 +363,40 @@ void SaveFormatOptionsTest::gifSettingsRoundTrip()
     QCOMPARE(pictura::saveFormatKey(pictura::SaveFormatKind::Gif), QStringLiteral("gif"));
 }
 
+void SaveFormatOptionsTest::schemaBounds()
+{
+    const QJsonObject root{
+        {QStringLiteral("tga"), QJsonObject{{QStringLiteral("depth"), -1}}},
+        {QStringLiteral("pict"), QJsonObject{{QStringLiteral("resolution"), 17}}},
+        {QStringLiteral("jpeg2000"), QJsonObject{{QStringLiteral("tileSize"), 32769},
+                                                {QStringLiteral("targetKiB"), 1048577}}},
+    };
+    const auto restored = pictura::saveFormatOptionsFromJson(root);
+    QCOMPARE(restored.tgaDepth, 16);
+    QCOMPARE(restored.pictResolution, 32);
+    QCOMPARE(restored.jpeg2000.tileSize, 32768);
+    QCOMPARE(restored.jpeg2000.targetKiB, 1048576);
+    QCOMPARE(restored.jpegQuality, 10);
+    QCOMPARE(restored.gifColors, 256);
+
+    auto* view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    auto fields = pictura::default_save_options();
+    fields.tgaDepth = 272; // Narrowing before validation would produce 16.
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tga), fields, {});
+    const QString target = path("schema-bounds.tga");
+    QVERIFY(view->save(target));
+    QFile file(target);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray header = file.read(18);
+    QCOMPARE(header.size(), 18);
+    QCOMPARE(quint8(header.at(16)), quint8(32));
+    closeActive();
+}
+
 void SaveFormatOptionsTest::dialogDefaults()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
 
     pictura::JpegOptionsDialog jpeg(defaults, nullptr, Qt::black, Qt::white);
     QCOMPARE(jpeg.quality(), 10);
@@ -405,7 +429,7 @@ void SaveFormatOptionsTest::dialogDefaults()
 
 void SaveFormatOptionsTest::unsupportedControlsDisabled()
 {
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
 
     pictura::JpegOptionsDialog jpeg(defaults, nullptr, Qt::black, Qt::white);
     auto* scans = jpeg.findChild<QSpinBox*>(QStringLiteral("jpegOptionsScans"));
@@ -438,9 +462,16 @@ void SaveFormatOptionsTest::jpegQualityChangesSize()
     QVERIFY(view);
     const QString high = path("quality-high.jpg");
     const QString low = path("quality-low.jpg");
-    pictura::set_save_raster_options(*view, 100, -1, false, false, -1);
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegQuality = 12;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(high));
-    pictura::set_save_raster_options(*view, 5, -1, false, false, -1);
+    jpeg.jpegQuality = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(low));
     QVERIFY2(fileSize(low) < fileSize(high), "a lower quality is a smaller file");
     closeActive();
@@ -463,10 +494,13 @@ void SaveFormatOptionsTest::jpegFormatOption()
     QVERIFY(view);
     const QString baseline = path("baseline.jpg");
     const QString progressive = path("progressive.jpg");
-    pictura::set_save_raster_options(*view, 80, -1, false, false, -1);
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegFormat = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(baseline));
     QCOMPARE(jpegFrameMarker(baseline), 0xC0);
-    pictura::set_save_raster_options(*view, 80, -1, true, true, -1);
+    jpeg.jpegFormat = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(progressive));
     QCOMPARE(jpegFrameMarker(progressive), 0xC2);
     closeActive();
@@ -477,7 +511,9 @@ void SaveFormatOptionsTest::jpegMatte()
     pictura::PictureView* view = newView(QStringLiteral("transparent"));
     QVERIFY(view);
     const QString file = path("matte.jpg");
-    pictura::set_save_raster_options(*view, 90, -1, false, false, 0xCC3300);
+    auto jpeg = pictura::default_save_options();
+    jpeg.jpegMatte = 0xCC3300;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Jpeg), jpeg, {});
     QVERIFY(view->save(file));
     const QImage image(file);
     QVERIFY(!image.isNull());
@@ -494,9 +530,12 @@ void SaveFormatOptionsTest::pngCompressionChangesSize()
     QVERIFY(view);
     const QString stored = path("stored.png");
     const QString packed = path("packed.png");
-    pictura::set_save_raster_options(*view, -1, 0, false, false, -1);
+    auto png = pictura::default_save_options();
+    png.pngCompression = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Png), png, {});
     QVERIFY(view->save(stored));
-    pictura::set_save_raster_options(*view, -1, 100, false, false, -1);
+    png.pngCompression = 100;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Png), png, {});
     QVERIFY(view->save(packed));
     QVERIFY2(fileSize(packed) < fileSize(stored), "compression shrinks the file");
     closeActive();
@@ -508,14 +547,18 @@ void SaveFormatOptionsTest::tiffCompressionTag()
     QVERIFY(view);
     const QString none = path("none.tif");
     const QString lzw = path("lzw.tif");
-    pictura::set_save_raster_options(*view, -1, 0, false, false, -1);
+    auto tiff = pictura::default_save_options();
+    tiff.tiffCompression = 0;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(none));
     QCOMPARE(readTiffCompressionTag(none), 1);
-    pictura::set_save_raster_options(*view, -1, 1, false, false, -1);
+    tiff.tiffCompression = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(lzw));
     QCOMPARE(readTiffCompressionTag(lzw), 5);
-    setTypedSaveOptions(*view, pictura::SaveFormatKind::Tiff,
-                        QByteArrayLiteral("{\"tiff\":{\"compression\":4,\"transparency\":false}}"));
+    tiff.tiffCompression = 4;
+    tiff.tiffTransparency = false;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(path("jpeg.tif")));
     QCOMPARE(readTiffCompressionTag(path("jpeg.tif")), 7);
     QCOMPARE(readTiffTagValue(path("jpeg.tif"), 262), qint64(6));
@@ -527,7 +570,10 @@ void SaveFormatOptionsTest::tiffTransparencyOffFlattens()
     pictura::PictureView* view = newView(QStringLiteral("transparent"));
     QVERIFY(view);
     const QString file = path("opaque.tif");
-    pictura::set_save_raster_options(*view, -1, 1, false, false, 0xFFFFFF);
+    auto tiff = pictura::default_save_options();
+    tiff.tiffCompression = 2;
+    tiff.tiffTransparency = false;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(file));
     // CI's Qt package has no TIFF image plugin; assert the written tags here.
     // The codec test checks the flattened pixel itself.
@@ -621,7 +667,7 @@ void SaveFormatOptionsTest::sizeEstimateFollowsQuality()
 {
     pictura::PictureView* view = newView(QStringLiteral("white"));
     QVERIFY(view);
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::JpegOptionsDialog dialog(defaults, view, Qt::black, Qt::white);
     auto* quality = dialog.findChild<QSpinBox*>(QStringLiteral("jpegOptionsQuality"));
     QVERIFY(quality);
@@ -648,7 +694,7 @@ void SaveFormatOptionsTest::previewDoesNotMutate()
     const bool dirty = pictura::document_api::isDirty(*view);
     const QRgb pixel = view->sample_argb(2, 2);
 
-    const pictura::SaveFormatOptions defaults;
+    const pictura::SaveFormatOptions defaults = pictura::default_save_options();
     pictura::JpegOptionsDialog dialog(defaults, view, Qt::black, Qt::white);
     auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("jpegOptionsPreview"));
     QVERIFY(preview);
@@ -813,8 +859,10 @@ void SaveFormatOptionsTest::tiffPixelByteOrderWrite()
 {
     pictura::PictureView* view = newView(QStringLiteral("white"));
     QVERIFY(view);
-    setTypedSaveOptions(*view, pictura::SaveFormatKind::Tiff,
-                        QByteArrayLiteral("{\"tiff\":{\"pixelOrder\":1,\"byteOrder\":1}}"));
+    auto tiff = pictura::default_save_options();
+    tiff.tiffPixelOrder = 1;
+    tiff.tiffByteOrder = 1;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(path("planar-mm.tif")));
     QFile file(path("planar-mm.tif"));
     QVERIFY(file.open(QIODevice::ReadOnly));
@@ -827,8 +875,9 @@ void SaveFormatOptionsTest::tiffPyramidWrite()
 {
     pictura::PictureView* view = newView(QStringLiteral("white"));
     QVERIFY(view);
-    setTypedSaveOptions(*view, pictura::SaveFormatKind::Tiff,
-                        QByteArrayLiteral("{\"tiff\":{\"pyramid\":true}}"));
+    auto tiff = pictura::default_save_options();
+    tiff.tiffPyramid = true;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(path("pyramid.tif")));
     QVERIFY(readTiffTagValue(path("pyramid.tif"), 330) >= 0);
     closeActive();
@@ -839,12 +888,13 @@ void SaveFormatOptionsTest::tiffLayerCompressionWrite()
     pictura::PictureView* view = newView(QStringLiteral("white"));
     QVERIFY(view);
     QVERIFY(view->duplicate_layer(0) >= 0);
-    setTypedSaveOptions(*view, pictura::SaveFormatKind::Tiff,
-                        QByteArrayLiteral("{\"tiff\":{\"layerCompression\":1}}"));
+    auto tiff = pictura::default_save_options();
+    tiff.tiffLayerCompression = 1;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(path("layers-zip.tif")));
     QVERIFY(readTiffTagValue(path("layers-zip.tif"), 37724) >= 0);
-    setTypedSaveOptions(*view, pictura::SaveFormatKind::Tiff,
-                        QByteArrayLiteral("{\"tiff\":{\"layerCompression\":2}}"));
+    tiff.tiffLayerCompression = 2;
+    pictura::set_save_options(*view, static_cast<int>(pictura::SaveFormatKind::Tiff), tiff, {});
     QVERIFY(view->save(path("layers-flat.tif")));
     QCOMPARE(readTiffTagValue(path("layers-flat.tif"), 37724), qint64(-1));
     closeActive();
