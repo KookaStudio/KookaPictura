@@ -24,7 +24,7 @@
 #include <QtWidgets/QToolButton>
 #include "frame.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "variations_dialog.h"
 #include "session.h"
 #include "preferences.h"
@@ -182,8 +182,8 @@ pictura::LayersPanel* SmartFilterApplyTest::panelOn(pictura::PictureView* view, 
     panel->setView(view);
     panel->refresh();
     QCoreApplication::processEvents();
-    panel->expandForTest(path);
-    panel->expandForTest(path + QStringLiteral("/@sf"));
+    layersTest(*panel).expandForTest(path);
+    layersTest(*panel).expandForTest(path + QStringLiteral("/@sf"));
     QCoreApplication::processEvents();
     return panel;
 }
@@ -221,7 +221,7 @@ void SmartFilterApplyTest::selectionBecomesFilterMask()
     auto* panel = panelOn(view, path);
     QVERIFY(panel);
     const QString group = path + QStringLiteral("/@sf");
-    QVERIFY(!panel->rowThumbnailForTest(group).isNull());
+    QVERIFY(!layersTest(*panel).rowThumbnailForTest(group).isNull());
     const QImage thumbnail = pictura::layer_smart_filter_mask_thumbnail(*view, group, 24);
     QVERIFY(!thumbnail.isNull());
     QCOMPARE(thumbnail.pixelColor(6, 12), QColor(Qt::white));
@@ -239,14 +239,14 @@ void SmartFilterApplyTest::groupShowsSharedMaskThumbnail()
     auto* panel = panelOn(view, path);
     QVERIFY(panel);
     const QString group = path + QStringLiteral("/@sf");
-    const QImage thumbnail = panel->rowThumbnailForTest(group);
+    const QImage thumbnail = layersTest(*panel).rowThumbnailForTest(group);
     QVERIFY(!thumbnail.isNull());
     QCOMPARE(thumbnail.pixelColor(thumbnail.width() / 2, thumbnail.height() / 2),
              QColor(Qt::white));
-    QVERIFY(panel->rowThumbnailForTest(group + QStringLiteral("/0")).isNull());
-    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
-    QVERIFY(panel->rowExistsForTest(group));
-    QVERIFY(panel->rowThumbnailForTest(group).isNull());
+    QVERIFY(layersTest(*panel).rowThumbnailForTest(group + QStringLiteral("/0")).isNull());
+    QVERIFY(layersTest(*panel).triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    QVERIFY(layersTest(*panel).rowExistsForTest(group));
+    QVERIFY(layersTest(*panel).rowThumbnailForTest(group).isNull());
 }
 
 void SmartFilterApplyTest::filterGalleryAddsOneEntry()
@@ -586,7 +586,7 @@ void SmartFilterApplyTest::doubleClickReopensTheFilterDialog()
         }
     });
     poll.start();
-    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
+    QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
     poll.stop();
     QVERIFY2(noticed, "the stacked-filters notice was shown");
     QVERIFY2(opened, "the filter's dialog reopened");
@@ -609,7 +609,7 @@ void SmartFilterApplyTest::dragReordersSmartFilters()
     const QString top = path + QStringLiteral("/@sf/1");
 
     // Gaussian Blur (the bottom row) dragged above Emboss applies last.
-    QVERIFY(panel->dropAtForTest(bottom, top, true));
+    QVERIFY(layersTest(*panel).dropAtForTest(bottom, top, true));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Emboss"));
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 1), QStringLiteral("Gaussian Blur"));
@@ -621,7 +621,7 @@ void SmartFilterApplyTest::dragReordersSmartFilters()
     // A filter row only drops inside its own list.
     panel->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(!panel->dropAtForTest(bottom, QStringLiteral("0"), true));
+    QVERIFY(!layersTest(*panel).dropAtForTest(bottom, QStringLiteral("0"), true));
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Gaussian Blur"));
 }
 
@@ -678,7 +678,7 @@ void SmartFilterApplyTest::coloredPencilMixedGalleryRoundTrip()
         }
     });
     poll.start();
-    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
+    QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
     poll.stop();
     QVERIFY(opened);
     QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0), kinds);
@@ -722,7 +722,7 @@ void SmartFilterApplyTest::coloredPencilEditRetainsColor()
         }
     });
     poll.start();
-    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
+    QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
     poll.stop();
     QVERIFY(opened);
     const auto directEdited = pictura::layer_smart_filter_params(*view, path, 0);
@@ -756,7 +756,7 @@ void SmartFilterApplyTest::coloredPencilEditRetainsColor()
         }
     });
     galleryPoll.start();
-    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/1")));
+    QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/1")));
     galleryPoll.stop();
     QVERIFY(galleryOpened);
     const auto edited = pictura::layer_smart_filter_params(*view, path, 1);
@@ -954,7 +954,7 @@ void SmartFilterApplyTest::doubleClickReopensShadowHighlightDialog()
     QVERIFY(panel);
     double prefilled = -1.0;
     const bool opened = runShadowHighlightDialog(
-        [&] { QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
+        [&] { QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
         [&](pictura::AdjustmentDialog& dialog) {
             if (QDoubleSpinBox* amount = spinFor(dialog, QStringLiteral("shadowAmount"))) {
                 prefilled = amount->value();
@@ -1039,7 +1039,7 @@ void SmartFilterApplyTest::doubleClickReopensVariationDialog()
     QVERIFY(panel);
     QList<double> prefilled;
     const bool opened = runVariationDialog(
-        [&] { QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
+        [&] { QVERIFY(layersTest(*panel).doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
         [&](pictura::VariationsDialog& dialog) {
             prefilled = dialog.valuesForTest();
             if (auto* moreRed =

@@ -29,7 +29,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "panels/layer_row_delegate.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layers_panel_model.h"
 #include "theme.h"
 #include "commands.h"
@@ -236,17 +236,17 @@ void LayersPanelTest::panelChrome()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    QVERIFY2(panel_->headerOrderOkForTest(), "header order");
-    QVERIFY2(panel_->opacityLabelPresentForTest() && panel_->fillLabelPresentForTest(),
+    QVERIFY2(layersTest(*panel_).headerOrderOkForTest(), "header order");
+    QVERIFY2(layersTest(*panel_).opacityLabelPresentForTest() && layersTest(*panel_).fillLabelPresentForTest(),
              "header labels");
-    QVERIFY2(!panel_->hasPanelMenuButtonForTest(), "no panel menu button");
-    QVERIFY2(panel_->filterToggleOnForTest() && panel_->filterToggleHasIconForTest(),
+    QVERIFY2(!layersTest(*panel_).hasPanelMenuButtonForTest(), "no panel menu button");
+    QVERIFY2(layersTest(*panel_).filterToggleOnForTest() && layersTest(*panel_).filterToggleHasIconForTest(),
              "filter lightswitch");
-    panel_->expandForTest(group_);
-    const int eyeGroup = panel_->eyeLeftForTest(group_);
-    const int eyeChild = panel_->eyeLeftForTest(QStringLiteral("1/0"));
+    layersTest(*panel_).expandForTest(group_);
+    const int eyeGroup = layersTest(*panel_).eyeLeftForTest(group_);
+    const int eyeChild = layersTest(*panel_).eyeLeftForTest(QStringLiteral("1/0"));
     QVERIFY2(eyeGroup >= 0 && eyeGroup == eyeChild, "nested eye left-anchored");
-    QVERIFY2(panel_->chevronClickExpandsForTest(group_), "chevron expands group");
+    QVERIFY2(layersTest(*panel_).chevronClickExpandsForTest(group_), "chevron expands group");
     window_->closeDocument(doc, false);
 }
 
@@ -256,10 +256,10 @@ void LayersPanelTest::rowWidgets()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    QVERIFY2(panel_->opacityLabelTextForTest() == QStringLiteral("Opacity"), "opacity label");
-    QVERIFY2(panel_->opacitySuffixPresentForTest(), "percent suffix");
-    QVERIFY2(panel_->lockIconsPresentForTest(), "semantic lock icons");
-    QVERIFY2(panel_->treeDragEnabledForTest(), "tree drag enabled");
+    QVERIFY2(layersTest(*panel_).opacityLabelTextForTest() == QStringLiteral("Opacity"), "opacity label");
+    QVERIFY2(layersTest(*panel_).opacitySuffixPresentForTest(), "percent suffix");
+    QVERIFY2(layersTest(*panel_).lockIconsPresentForTest(), "semantic lock icons");
+    QVERIFY2(layersTest(*panel_).treeDragEnabledForTest(), "tree drag enabled");
     window_->closeDocument(doc, false);
 }
 
@@ -279,15 +279,15 @@ void LayersPanelTest::layerRowSurface()
     const QColor rowSurface = pictura::Theme::shade(canvasBase, 1);
 
     panel_->selectPaths({}, QString());
-    const QImage unselected = panel_->rowImageForTest(a_);
+    const QImage unselected = layersTest(*panel_).rowImageForTest(a_);
     const QColor bg = unselected.pixelColor(unselected.width() - 4, 1);
     QCOMPARE(bg.rgba(), rowSurface.rgba());
     QVERIFY2(bg.rgba() != canvasBase.rgba(), "row surface steps lighter than the list");
 
     // The content column begins kContentPad past the gutter; the name shares
     // that left, and the 4 px name gap (kNameGap) follows the thumbnail.
-    const QRect thumb = panel_->rowThumbRectForTest(a_);
-    const QRect name = panel_->rowNameRectForTest(a_);
+    const QRect thumb = layersTest(*panel_).rowThumbRectForTest(a_);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(a_);
     QCOMPARE(thumb.left(), pictura::LayerRowDelegate::kEyeColumn
                                + pictura::LayerRowDelegate::kContentPad
                                + pictura::LayerRowDelegate::kIndent);
@@ -298,14 +298,14 @@ void LayersPanelTest::layerRowSurface()
     // neutral grey list-selection fill instead. An unselected gutter is one
     // shade lighter than its row; a selected gutter takes the selection fill.
     panel_->selectPaths({a_}, a_);
-    const QImage selected = panel_->rowImageForTest(a_);
+    const QImage selected = layersTest(*panel_).rowImageForTest(a_);
     const QColor expectedSelection = pictura::Theme::shade(canvasBase, 3);
     const QColor selPixel = selected.pixelColor(selected.width() - 4, 1);
     QCOMPARE(selPixel.rgba(), expectedSelection.rgba());
     QVERIFY2(selPixel.rgba() != bg.rgba(), "selection changes the row surface");
     QVERIFY2(selPixel.red() == selPixel.green() && selPixel.green() == selPixel.blue(),
              "selection uses grey, not the palette blue");
-    const QRect eye = panel_->rowEyeRectForTest(a_);
+    const QRect eye = layersTest(*panel_).rowEyeRectForTest(a_);
     const QColor gutterBase = pictura::Theme::shade(canvasBase, 2);
     QCOMPARE(unselected.pixel(eye.left() + 2, eye.top() + 1), gutterBase.rgba());
     QCOMPARE(selected.pixel(eye.left() + 2, eye.top() + 1), expectedSelection.rgba());
@@ -319,14 +319,14 @@ void LayersPanelTest::gutterClickTogglesWithoutSelecting()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    panel_->expandForTest(group_);
+    layersTest(*panel_).expandForTest(group_);
     window_->show();
     QTest::qWait(0);
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
     QWidget* viewport = tree->viewport();
     QVERIFY(viewport != nullptr);
-    const auto rowRect = [&]() -> QRect { return panel_->rowViewportRectForTest(a_); };
+    const auto rowRect = [&]() -> QRect { return layersTest(*panel_).rowViewportRectForTest(a_); };
 
     const int kEyeColumn = pictura::LayerRowDelegate::kEyeColumn;
     QRect vr = rowRect();
@@ -401,7 +401,7 @@ void LayersPanelTest::dragReorder()
     panel_->refresh();
     const int base = view_->history_count();
     const bool dragged =
-        panel_->moveForTest(QStringLiteral("1/0"), QStringLiteral("1/1"), 0);
+        layersTest(*panel_).moveForTest(QStringLiteral("1/0"), QStringLiteral("1/1"), 0);
     QVERIFY2(dragged && view_->history_count() == base + 1, "drag reorder is one undo step");
     window_->closeDocument(doc, false);
 }
@@ -428,21 +428,21 @@ void LayersPanelTest::dropAnywhereOnLayerRowReorders()
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
 
-    QRect row = panel_->rowViewportRectForTest(b);
+    QRect row = layersTest(*panel_).rowViewportRectForTest(b);
     QVERIFY2(row.height() > 8, "layer B row is laid out");
     const int base = view_->history_count();
     const QStringList selectionBefore = panel_->selectedPaths();
     QVERIFY2(dropOnViewport(tree->viewport(), view_, a,
                             QPoint(row.center().x(), row.top() + row.height() / 4)),
              "upper-half drop accepted");
-    QVERIFY(panel_->rootDropEnabledForTest());
+    QVERIFY(layersTest(*panel_).rootDropEnabledForTest());
     QCOMPARE(panel_->selectedPaths(), selectionBefore);
     QCOMPARE(pictura::layers_api::rowAt(*view_, rowOf(QStringLiteral("2"))).name, QStringLiteral("A"));
     QCOMPARE(view_->history_count(), base + 1);
 
     panel_->refresh();
     QCoreApplication::processEvents();
-    row = panel_->rowViewportRectForTest(QStringLiteral("1"));
+    row = layersTest(*panel_).rowViewportRectForTest(QStringLiteral("1"));
     QVERIFY2(dropOnViewport(tree->viewport(), view_, QStringLiteral("2"),
                             QPoint(row.center().x(), row.bottom() - row.height() / 4)),
              "lower-half drop accepted");
@@ -473,7 +473,7 @@ void LayersPanelTest::dropOnGroupRowEdgesPlacesSibling()
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
 
-    QRect row = panel_->rowViewportRectForTest(QStringLiteral("2"));
+    QRect row = layersTest(*panel_).rowViewportRectForTest(QStringLiteral("2"));
     QVERIFY2(row.height() >= 16, "group row is laid out");
     const int base = view_->history_count();
     QVERIFY2(dropOnViewport(tree->viewport(), view_, QStringLiteral("1"),
@@ -485,7 +485,7 @@ void LayersPanelTest::dropOnGroupRowEdgesPlacesSibling()
 
     panel_->refresh();
     QCoreApplication::processEvents();
-    row = panel_->rowViewportRectForTest(QStringLiteral("1"));
+    row = layersTest(*panel_).rowViewportRectForTest(QStringLiteral("1"));
     QVERIFY2(dropOnViewport(tree->viewport(), view_, QStringLiteral("2"),
                             QPoint(row.center().x(), row.bottom() - row.height() / 8)),
              "lower-quarter drop accepted");
@@ -621,7 +621,7 @@ void LayersPanelTest::dropOnDelete()
     panel->refresh();
     const int rows = pictura::layers_api::rowCount(*view);
     const int base = view->history_count();
-    const bool dropped = panel->dropOnStripButtonForTest(
+    const bool dropped = layersTest(*panel).dropOnStripButtonForTest(
         QStringLiteral("layersStripDelete"), {target});
     QVERIFY2(dropped && pictura::layers_api::rowCount(*view) == rows - 1
                  && view->history_count() == base + 1,
@@ -689,13 +689,13 @@ void LayersPanelTest::clippingMasks()
     // Alt-click on the line between the rows clips, and again releases.
     QCoreApplication::processEvents();
     const int beforeAlt = view_->history_count();
-    panel_->altClickBelowRowForTest(fill);
+    layersTest(*panel_).altClickBelowRowForTest(fill);
     QCOMPARE(view_->history_count(), beforeAlt + 1);
     QVERIFY(pictura::layers_api::rowAt(*view_, rowOf(fill)).clipping);
     QCOMPARE(view_->sample_argb(12, 12), white);
     QCoreApplication::processEvents();
     const int beforeAltRelease = view_->history_count();
-    panel_->altClickBelowRowForTest(fill);
+    layersTest(*panel_).altClickBelowRowForTest(fill);
     QCOMPARE(view_->history_count(), beforeAltRelease + 1);
     QVERIFY(!pictura::layers_api::rowAt(*view_, rowOf(fill)).clipping);
 }
@@ -785,28 +785,28 @@ void LayersPanelTest::maskRowIndicators()
     window_->show();
     QTest::qWait(0);
 
-    QVERIFY2(panel_->rowMaskLinkedForTest(layer), "row reports linked");
-    QVERIFY2(!panel_->rowMaskDisabledForTest(layer), "row reports enabled");
+    QVERIFY2(layersTest(*panel_).rowMaskLinkedForTest(layer), "row reports linked");
+    QVERIFY2(!layersTest(*panel_).rowMaskDisabledForTest(layer), "row reports enabled");
 
     // Clicking the link glyph unlinks the mask and the row reflects it.
-    QVERIFY2(panel_->clickLinkGlyphForTest(layer), "link glyph target exists");
+    QVERIFY2(layersTest(*panel_).clickLinkGlyphForTest(layer), "link glyph target exists");
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowMaskLinkedForTest(layer), "glyph click unlinked the mask");
+    QVERIFY2(!layersTest(*panel_).rowMaskLinkedForTest(layer), "glyph click unlinked the mask");
 
     // A linked, disabled mask reports both flags.
     QVERIFY(pictura::layer_mask_set_linked(*view_, true));
     QVERIFY(pictura::layer_mask_set_enabled(*view_, false));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowMaskLinkedForTest(layer), "row reports linked again");
-    QVERIFY2(panel_->rowMaskDisabledForTest(layer), "row reports disabled");
+    QVERIFY2(layersTest(*panel_).rowMaskLinkedForTest(layer), "row reports linked again");
+    QVERIFY2(layersTest(*panel_).rowMaskDisabledForTest(layer), "row reports disabled");
 
     // Shift-clicking the mask thumbnail re-enables the mask.
-    QVERIFY2(panel_->shiftClickMaskThumbnailForTest(layer), "mask thumbnail target exists");
+    QVERIFY2(layersTest(*panel_).shiftClickMaskThumbnailForTest(layer), "mask thumbnail target exists");
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowMaskDisabledForTest(layer), "shift-click re-enabled the mask");
+    QVERIFY2(!layersTest(*panel_).rowMaskDisabledForTest(layer), "shift-click re-enabled the mask");
 
     window_->closeDocument(doc, false);
 }
@@ -835,22 +835,22 @@ void LayersPanelTest::maskEditTargetActivation()
     // Adding a mask selects its thumbnail: the mask becomes the active target,
     // so its brackets follow the mask and the bridge target is set.
     QCOMPARE(view_->active_layer_path(), layer);
-    QVERIFY2(panel_->rowMaskTargetForTest(layer), "adding a mask activates the mask");
-    QCOMPARE(panel_->rowActiveThumbForTest(layer), pictura::ActiveThumbMask);
+    QVERIFY2(layersTest(*panel_).rowMaskTargetForTest(layer), "adding a mask activates the mask");
+    QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbMask);
     QCOMPARE(pictura::mask_edit_target_get(*view_), layer);
 
-    QVERIFY2(panel_->clickLayerThumbnailForTest(layer), "layer thumbnail target exists");
+    QVERIFY2(layersTest(*panel_).clickLayerThumbnailForTest(layer), "layer thumbnail target exists");
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowMaskTargetForTest(layer), "layer click deactivated the mask");
-    QCOMPARE(panel_->rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
+    QVERIFY2(!layersTest(*panel_).rowMaskTargetForTest(layer), "layer click deactivated the mask");
+    QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
     QVERIFY(pictura::mask_edit_target_get(*view_).isEmpty());
 
-    QVERIFY2(panel_->clickMaskThumbnailForTest(layer), "mask thumbnail target exists");
+    QVERIFY2(layersTest(*panel_).clickMaskThumbnailForTest(layer), "mask thumbnail target exists");
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowMaskTargetForTest(layer), "mask click activated the mask");
-    QCOMPARE(panel_->rowActiveThumbForTest(layer), pictura::ActiveThumbMask);
+    QVERIFY2(layersTest(*panel_).rowMaskTargetForTest(layer), "mask click activated the mask");
+    QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbMask);
 
     window_->closeDocument(doc, false);
 }
@@ -883,21 +883,21 @@ void LayersPanelTest::maskRowActionsTargetTheClickedRow()
     window_->show();
     QTest::qWait(0);
 
-    QVERIFY2(panel_->clickLinkGlyphForTest(clicked), "clicked row has a link glyph");
+    QVERIFY2(layersTest(*panel_).clickLinkGlyphForTest(clicked), "clicked row has a link glyph");
     QCoreApplication::processEvents();
     panel_->refresh();
 
     QCOMPARE(view_->active_layer_path(), active);
-    QVERIFY2(!panel_->rowMaskLinkedForTest(clicked), "the clicked row unlinked");
-    QVERIFY2(panel_->rowMaskLinkedForTest(active), "the active row is untouched");
+    QVERIFY2(!layersTest(*panel_).rowMaskLinkedForTest(clicked), "the clicked row unlinked");
+    QVERIFY2(layersTest(*panel_).rowMaskLinkedForTest(active), "the active row is untouched");
 
     // The row-menu mask actions are path-based too: deleting the clicked row's
     // mask leaves the active row's mask alone.
-    QVERIFY2(panel_->performRowActionForTest(QStringLiteral("deleteLayerMask"), clicked),
+    QVERIFY2(layersTest(*panel_).performRowActionForTest(QStringLiteral("deleteLayerMask"), clicked),
              "delete the clicked row's mask");
     panel_->refresh();
-    QVERIFY2(!panel_->rowHasMaskForTest(clicked), "the row action hit the clicked row");
-    QVERIFY2(panel_->rowHasMaskForTest(active), "the other row keeps its mask");
+    QVERIFY2(!layersTest(*panel_).rowHasMaskForTest(clicked), "the row action hit the clicked row");
+    QVERIFY2(layersTest(*panel_).rowHasMaskForTest(active), "the other row keeps its mask");
     QCOMPARE(view_->active_layer_path(), clicked);
 
     window_->closeDocument(doc, false);
@@ -926,28 +926,28 @@ void LayersPanelTest::vectorMaskRowIndicators()
     panel_->selectPaths({layer}, layer);
     panel_->refresh();
     window_->show();
-    QTest::qWait(0); QCOMPARE(panel_->rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
+    QTest::qWait(0); QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
 
-    QVERIFY2(panel_->rowHasVectorMaskForTest(layer), "row reports a vector mask");
-    QVERIFY2(panel_->rowVectorMaskLinkedForTest(layer), "row reports linked");
-    QVERIFY2(!panel_->rowVectorMaskDisabledForTest(layer), "row reports enabled");
+    QVERIFY2(layersTest(*panel_).rowHasVectorMaskForTest(layer), "row reports a vector mask");
+    QVERIFY2(layersTest(*panel_).rowVectorMaskLinkedForTest(layer), "row reports linked");
+    QVERIFY2(!layersTest(*panel_).rowVectorMaskDisabledForTest(layer), "row reports enabled");
 
-    QVERIFY2(panel_->clickVectorLinkGlyphForTest(layer), "vector link glyph target exists");
+    QVERIFY2(layersTest(*panel_).clickVectorLinkGlyphForTest(layer), "vector link glyph target exists");
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowVectorMaskLinkedForTest(layer), "glyph click unlinked");
+    QVERIFY2(!layersTest(*panel_).rowVectorMaskLinkedForTest(layer), "glyph click unlinked");
 
     QVERIFY(pictura::vector_mask_set_linked(*view_, true));
     QVERIFY(pictura::vector_mask_set_enabled(*view_, false));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowVectorMaskLinkedForTest(layer), "row reports linked again");
-    QVERIFY2(panel_->rowVectorMaskDisabledForTest(layer), "row reports disabled");
+    QVERIFY2(layersTest(*panel_).rowVectorMaskLinkedForTest(layer), "row reports linked again");
+    QVERIFY2(layersTest(*panel_).rowVectorMaskDisabledForTest(layer), "row reports disabled");
 
-    QVERIFY2(panel_->shiftClickVectorMaskThumbnailForTest(layer), "vector thumbnail target exists"); QCOMPARE(panel_->rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
+    QVERIFY2(layersTest(*panel_).shiftClickVectorMaskThumbnailForTest(layer), "vector thumbnail target exists"); QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowVectorMaskDisabledForTest(layer), "shift-click re-enabled");
+    QVERIFY2(!layersTest(*panel_).rowVectorMaskDisabledForTest(layer), "shift-click re-enabled");
 
     window_->closeDocument(doc, false);
 }
@@ -1018,39 +1018,39 @@ void LayersPanelTest::layerSurfaceCompleteness()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    panel_->expandForTest(group_);
+    layersTest(*panel_).expandForTest(group_);
     window_->show();
     QTest::qWait(0);
 
     const int column = pictura::LayerRowDelegate::kEyeColumn;
-    const QColor plainLeft = panel_->rowGutterColorForTest(a_, 1);
-    const QColor plainRight = panel_->rowGutterColorForTest(a_, column - 2);
+    const QColor plainLeft = layersTest(*panel_).rowGutterColorForTest(a_, 1);
+    const QColor plainRight = layersTest(*panel_).rowGutterColorForTest(a_, column - 2);
     QCOMPARE(plainLeft.rgb(), plainRight.rgb());
     QVERIFY2(plainLeft.red() == plainLeft.green() && plainLeft.green() == plainLeft.blue(),
              "an unlabeled column is the neutral gutter");
 
     QVERIFY2(view_->set_layers_color(QStringList{a_}, 1) == 1, "set red label");
     panel_->refresh();
-    QCOMPARE(panel_->rowGutterColorForTest(a_, 0).rgb(), QColor(255, 0, 0).rgb());
-    QCOMPARE(panel_->rowGutterColorForTest(a_, 1).rgb(), QColor(255, 0, 0).rgb());
-    QCOMPARE(panel_->rowGutterColorForTest(a_, column - 2).rgb(), QColor(255, 0, 0).rgb());
-    QCOMPARE(panel_->rowThumbRectForTest(a_).left(), panel_->rowThumbRectForTest(b_).left());
-    QCOMPARE(panel_->rowNameRectForTest(a_).left(), panel_->rowNameRectForTest(b_).left());
+    QCOMPARE(layersTest(*panel_).rowGutterColorForTest(a_, 0).rgb(), QColor(255, 0, 0).rgb());
+    QCOMPARE(layersTest(*panel_).rowGutterColorForTest(a_, 1).rgb(), QColor(255, 0, 0).rgb());
+    QCOMPARE(layersTest(*panel_).rowGutterColorForTest(a_, column - 2).rgb(), QColor(255, 0, 0).rgb());
+    QCOMPARE(layersTest(*panel_).rowThumbRectForTest(a_).left(), layersTest(*panel_).rowThumbRectForTest(b_).left());
+    QCOMPARE(layersTest(*panel_).rowNameRectForTest(a_).left(), layersTest(*panel_).rowNameRectForTest(b_).left());
 
     panel_->selectPaths({a_}, a_);
-    const QImage selected = panel_->rowImageForTest(a_);
+    const QImage selected = layersTest(*panel_).rowImageForTest(a_);
     QCOMPARE(selected.pixelColor(1, 1).rgb(), QColor(255, 0, 0).rgb());
     QCOMPARE(selected.pixelColor(column - 2, 1).rgb(), QColor(255, 0, 0).rgb());
     QCOMPARE(selected.pixelColor(1, selected.height() - 2).rgb(), QColor(255, 0, 0).rgb());
     const QColor selectionSurface = pictura::Theme::shade(QColor(128, 128, 128), 3);
     QCOMPARE(selected.pixelColor(column + 2, 1).rgb(), selectionSurface.rgb());
-    QCOMPARE(panel_->rowGutterColorForTest(a_, 1).rgb(), QColor(255, 0, 0).rgb());
-    QCOMPARE(panel_->rowGutterColorForTest(b_, 1).rgb(), plainLeft.rgb());
+    QCOMPARE(layersTest(*panel_).rowGutterColorForTest(a_, 1).rgb(), QColor(255, 0, 0).rgb());
+    QCOMPARE(layersTest(*panel_).rowGutterColorForTest(b_, 1).rgb(), plainLeft.rgb());
 
-    QVERIFY2(!panel_->rowSmartObjectForTest(a_), "plain layer is not a smart object");
+    QVERIFY2(!layersTest(*panel_).rowSmartObjectForTest(a_), "plain layer is not a smart object");
     QVERIFY2(view_->convert_to_smart_object(a_), "convert to smart object");
     panel_->refresh();
-    QVERIFY2(panel_->rowSmartObjectForTest(a_), "smart-object row reports the role");
+    QVERIFY2(layersTest(*panel_).rowSmartObjectForTest(a_), "smart-object row reports the role");
 
     window_->closeDocument(doc, false);
 }
@@ -1063,30 +1063,30 @@ void LayersPanelTest::panelOptionsFlags()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    QVERIFY2(panel_->addCopyOnDuplicateForTest(), "Add copy defaults on");
-    QVERIFY2(panel_->useDefaultMasksOnFillForTest(), "Default masks default on");
+    QVERIFY2(layersTest(*panel_).addCopyOnDuplicateForTest(), "Add copy defaults on");
+    QVERIFY2(layersTest(*panel_).useDefaultMasksOnFillForTest(), "Default masks default on");
 
     // Add "copy" off: the copy keeps the source name.
-    panel_->setOptionFlagsForTest(false, true);
+    layersTest(*panel_).setOptionFlagsForTest(false, true);
     const QStringList plain = view_->duplicate_layers(QStringList{a_});
     QCOMPARE(plain.size(), 1);
     QCOMPARE(pictura::layers_api::rowAt(*view_, rowOf(plain.first())).name, QStringLiteral("A"));
 
     // Add "copy" on: duplicating that copy names it "<name> copy" again.
-    panel_->setOptionFlagsForTest(true, true);
+    layersTest(*panel_).setOptionFlagsForTest(true, true);
     const QStringList named = view_->duplicate_layers(QStringList{plain.first()});
     QCOMPARE(named.size(), 1);
     QCOMPARE(pictura::layers_api::rowAt(*view_, rowOf(named.first())).name, QStringLiteral("A copy"));
 
     // Default masks on: a fill layer created with a selection carries a mask.
-    panel_->setOptionFlagsForTest(true, true);
+    layersTest(*panel_).setOptionFlagsForTest(true, true);
     view_->select_all();
     const QString maskedFill = view_->add_solid_fill(0xff0000ffu);
     QVERIFY(!maskedFill.isEmpty());
     QVERIFY2(pictura::layers_api::rowAt(*view_, rowOf(maskedFill)).hasMask, "fill took the selection mask");
 
     // Default masks off: a fill layer created with a selection has no mask.
-    panel_->setOptionFlagsForTest(true, false);
+    layersTest(*panel_).setOptionFlagsForTest(true, false);
     view_->select_all();
     const QString plainFill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!plainFill.isEmpty());
@@ -1103,17 +1103,17 @@ void LayersPanelTest::renameTabNavigation()
     const int doc = window_->activeDocumentIndex();
     panel_->setView(view_);
     panel_->refresh();
-    panel_->expandForTest(group_);
+    layersTest(*panel_).expandForTest(group_);
     window_->show();
     QTest::qWait(0);
     auto* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(delegate != nullptr);
 
     // Shift+Tab on the first visible row commits without wrapping to the last.
     const QString first = pictura::layers_api::rowAt(*view_, 0).path;
-    QVERIFY(panel_->beginRenameForTest(first));
+    QVERIFY(layersTest(*panel_).beginRenameForTest(first));
     QLineEdit* editor0 = tree->viewport()->findChild<QLineEdit*>();
     QVERIFY(editor0 != nullptr);
     const int firstBase = view_->history_count();
@@ -1121,12 +1121,12 @@ void LayersPanelTest::renameTabNavigation()
     QVERIFY(delegate->eventFilter(editor0, &backtab0));
     QCoreApplication::processEvents();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-    QTRY_VERIFY2_WITH_TIMEOUT(!panel_->inlineEditorOpenForTest(),
+    QTRY_VERIFY2_WITH_TIMEOUT(!layersTest(*panel_).inlineEditorOpenForTest(),
                               "no wrap at the first visible row", 1000);
     QCOMPARE(view_->history_count(), firstBase);
 
     // Tab commits the edit and opens the next visible row's editor.
-    QVERIFY(panel_->beginRenameForTest(a_));
+    QVERIFY(layersTest(*panel_).beginRenameForTest(a_));
     QLineEdit* editor = tree->viewport()->findChild<QLineEdit*>();
     QVERIFY2(editor != nullptr, "inline editor exists");
     editor->setText(QStringLiteral("A2"));
@@ -1136,7 +1136,7 @@ void LayersPanelTest::renameTabNavigation()
     QCOMPARE(pictura::layers_api::rowAt(*view_, rowOf(a_)).name, QStringLiteral("A2"));
     const QString nextPath = pictura::layers_api::rowAt(*view_, rowOf(a_) + 1).path;
     QCOMPARE(panel_->currentPath(), nextPath);
-    QVERIFY2(panel_->inlineEditorOpenForTest(), "Tab opened the next row's editor");
+    QVERIFY2(layersTest(*panel_).inlineEditorOpenForTest(), "Tab opened the next row's editor");
 
     // Shift+Tab returns to the previous visible row.
     QLineEdit* editor2 = tree->viewport()->findChild<QLineEdit*>();
@@ -1171,21 +1171,21 @@ void LayersPanelTest::shapeRowActions()
     panel_->refresh();
     QCoreApplication::processEvents();
 
-    const QStringList texts = panel_->shapeRowMenuTextsForTest();
+    const QStringList texts = layersTest(*panel_).shapeRowMenuTextsForTest();
     QVERIFY2(texts.contains(QStringLiteral("Copy Shape Attributes")), "copy row");
     QVERIFY2(texts.contains(QStringLiteral("Paste Shape Attributes")), "paste row");
     QVERIFY2(texts.contains(QStringLiteral("Rasterize Shape")), "rasterize row");
     QVERIFY2(!texts.contains(QStringLiteral("Edit Adjustment…")), "no adjustment edit");
-    QVERIFY2(panel_->shapeRowMenuEnabledForTest(QStringLiteral("Rasterize Shape")),
+    QVERIFY2(layersTest(*panel_).shapeRowMenuEnabledForTest(QStringLiteral("Rasterize Shape")),
              "rasterize shape is enabled");
 
     panel_->selectPaths({shape}, shape);
     panel_->refresh();
     QVERIFY2((pictura::layers_api::rowAt(*view_, rowOf(shape)).lockBits & 0x03) == 0x03, "forced bits reported");
-    QVERIFY2(panel_->lockToggleCheckedForTest(0), "transparency checked");
-    QVERIFY2(panel_->lockToggleCheckedForTest(1), "image checked");
-    QVERIFY2(!panel_->lockToggleEnabledForTest(0), "transparency forced");
-    QVERIFY2(!panel_->lockToggleEnabledForTest(1), "image forced");
+    QVERIFY2(layersTest(*panel_).lockToggleCheckedForTest(0), "transparency checked");
+    QVERIFY2(layersTest(*panel_).lockToggleCheckedForTest(1), "image checked");
+    QVERIFY2(!layersTest(*panel_).lockToggleEnabledForTest(0), "transparency forced");
+    QVERIFY2(!layersTest(*panel_).lockToggleEnabledForTest(1), "image forced");
 
     const int before = view_->history_count();
     QCOMPARE(view_->set_layers_lock({shape}, QStringLiteral("transparency"), false), 0);
@@ -1215,17 +1215,17 @@ void LayersPanelTest::layerStylePanelIntegration()
     panel_->refresh();
 
     const QString layer = QStringLiteral("1");
-    QVERIFY2(!panel_->rowHasStyleForTest(layer), "unstyled row reports no style");
-    QVERIFY2(panel_->rowFxRectForTest(layer).isEmpty(), "unstyled row paints no fx badge");
-    QVERIFY2(panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Blending Options…")),
+    QVERIFY2(!layersTest(*panel_).rowHasStyleForTest(layer), "unstyled row reports no style");
+    QVERIFY2(layersTest(*panel_).rowFxRectForTest(layer).isEmpty(), "unstyled row paints no fx badge");
+    QVERIFY2(layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Blending Options…")),
              "Blending Options is enabled for a pixel layer");
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Copy Layer Style")),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Copy Layer Style")),
              "Copy is disabled without a style");
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Clear Layer Style")),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Clear Layer Style")),
              "Clear is disabled without a style");
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Paste Layer Style")),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Paste Layer Style")),
              "Paste is disabled with an empty clipboard");
-    QVERIFY2(panel_->rowMenuTextsForTest(QStringLiteral("adjustment"))
+    QVERIFY2(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("adjustment"))
                   .contains(QStringLiteral("Blending Options…")),
              "adjustment rows offer Blending Options (#1679)");
 
@@ -1234,15 +1234,15 @@ void LayersPanelTest::layerStylePanelIntegration()
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowHasStyleForTest(layer), "styled row reports a style");
-    QVERIFY2(!panel_->rowFxRectForTest(layer).isEmpty(), "styled row paints the fx badge");
-    QVERIFY2(panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Copy Layer Style")),
+    QVERIFY2(layersTest(*panel_).rowHasStyleForTest(layer), "styled row reports a style");
+    QVERIFY2(!layersTest(*panel_).rowFxRectForTest(layer).isEmpty(), "styled row paints the fx badge");
+    QVERIFY2(layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Copy Layer Style")),
              "Copy is enabled with a style");
-    QVERIFY2(panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Clear Layer Style")),
+    QVERIFY2(layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Clear Layer Style")),
              "Clear is enabled with a style");
     QVERIFY(pictura::layer_style_copy(*view_, layer));
     panel_->refresh();
-    QVERIFY2(panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Paste Layer Style")),
+    QVERIFY2(layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Paste Layer Style")),
              "Paste is enabled after a copy");
 
     // The Effect dimension is populated from the effect keys and matches only a
@@ -1251,33 +1251,33 @@ void LayersPanelTest::layerStylePanelIntegration()
     QVERIFY(effectCombo != nullptr);
     QVERIFY(effectCombo->count() >= 10);
     QVERIFY(effectCombo->findData(QStringLiteral("colorOverlay")) >= 0);
-    panel_->setFilterEffectForTest(QStringLiteral("colorOverlay"), true);
-    QVERIFY2(panel_->visiblePathsForTest().contains(layer), "styled row passes its effect filter");
-    QVERIFY2(!panel_->visiblePathsForTest().contains(QStringLiteral("0")),
+    layersTest(*panel_).setFilterEffectForTest(QStringLiteral("colorOverlay"), true);
+    QVERIFY2(layersTest(*panel_).visiblePathsForTest().contains(layer), "styled row passes its effect filter");
+    QVERIFY2(!layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("0")),
              "unstyled background is filtered out");
-    panel_->setFilterEffectForTest(QStringLiteral("dropShadow"), true);
-    QVERIFY2(!panel_->visiblePathsForTest().contains(layer),
+    layersTest(*panel_).setFilterEffectForTest(QStringLiteral("dropShadow"), true);
+    QVERIFY2(!layersTest(*panel_).visiblePathsForTest().contains(layer),
              "a row without the effect is filtered out");
-    panel_->setFilterEffectForTest(QString(), false);
+    layersTest(*panel_).setFilterEffectForTest(QString(), false);
     panel_->refresh();
 
     // Alt-clicking the fx badge toggles every layer's effects, one undo step.
-    QVERIFY2(panel_->rowHasStyleForTest(layer), "row still styled before the fx toggle");
-    QVERIFY2(!panel_->rowFxRectForTest(layer).isEmpty(), "fx badge present before the toggle");
+    QVERIFY2(layersTest(*panel_).rowHasStyleForTest(layer), "row still styled before the fx toggle");
+    QVERIFY2(!layersTest(*panel_).rowFxRectForTest(layer).isEmpty(), "fx badge present before the toggle");
     const int before = view_->history_count();
-    panel_->altClickRowFxForTest(layer);
+    layersTest(*panel_).altClickRowFxForTest(layer);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Hide All Effects"));
-    panel_->altClickRowFxForTest(layer);
+    layersTest(*panel_).altClickRowFxForTest(layer);
     QCOMPARE(view_->history_count(), before + 2);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Show All Effects"));
 
     // The row-menu Clear removes the style and the badge, in one undo step.
-    QVERIFY(panel_->performRowActionForTest(QStringLiteral("clearLayerStyle"), layer));
+    QVERIFY(layersTest(*panel_).performRowActionForTest(QStringLiteral("clearLayerStyle"), layer));
     QCoreApplication::processEvents();
     panel_->refresh();
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Clear Layer Style"));
-    QVERIFY2(!panel_->rowHasStyleForTest(layer), "cleared row reports no style");
-    QVERIFY2(panel_->rowFxRectForTest(layer).isEmpty(), "cleared row paints no fx badge");
+    QVERIFY2(!layersTest(*panel_).rowHasStyleForTest(layer), "cleared row reports no style");
+    QVERIFY2(layersTest(*panel_).rowFxRectForTest(layer).isEmpty(), "cleared row paints no fx badge");
 
     window_->closeDocument(doc, false);
 }
@@ -1299,22 +1299,22 @@ void LayersPanelTest::blendIfBadge()
     panel_->refresh();
 
     const QString layer = QStringLiteral("1");
-    QVERIFY2(!panel_->rowHasBlendIfForTest(layer), "default row has no Blend If badge");
-    QVERIFY2(panel_->rowBlendIfRectForTest(layer).isEmpty(), "default row paints no chip");
+    QVERIFY2(!layersTest(*panel_).rowHasBlendIfForTest(layer), "default row has no Blend If badge");
+    QVERIFY2(layersTest(*panel_).rowBlendIfRectForTest(layer).isEmpty(), "default row paints no chip");
 
     // A narrowed composite-source range customises Blend If.
     QVERIFY(pictura::layer_style_set_blend_if(*view_, layer, 0, 40000));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowHasBlendIfForTest(layer), "customised row reports a Blend If badge");
-    QVERIFY2(!panel_->rowBlendIfRectForTest(layer).isEmpty(), "customised row paints the chip");
+    QVERIFY2(layersTest(*panel_).rowHasBlendIfForTest(layer), "customised row reports a Blend If badge");
+    QVERIFY2(!layersTest(*panel_).rowBlendIfRectForTest(layer).isEmpty(), "customised row paints the chip");
 
     // Restoring the full default range removes the badge.
     QVERIFY(pictura::layer_style_set_blend_if(*view_, layer, 0, 65535));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowHasBlendIfForTest(layer), "restored default has no badge");
-    QVERIFY2(panel_->rowBlendIfRectForTest(layer).isEmpty(), "restored default paints no chip");
+    QVERIFY2(!layersTest(*panel_).rowHasBlendIfForTest(layer), "restored default has no badge");
+    QVERIFY2(layersTest(*panel_).rowBlendIfRectForTest(layer).isEmpty(), "restored default paints no chip");
 
     window_->closeDocument(doc, false);
 }
@@ -1345,27 +1345,27 @@ void LayersPanelTest::isolationMode()
     QCoreApplication::processEvents();
     QVERIFY2(panel_->isolationActive(), "the Selected filter isolates");
     QVERIFY2(view_->isolation_active(), "Auto-Select is scoped");
-    QVERIFY2(panel_->visiblePathsForTest().contains(QStringLiteral("0"))
-                 && panel_->visiblePathsForTest().contains(QStringLiteral("1")),
+    QVERIFY2(layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("0"))
+                 && layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("1")),
              "both isolated layers are shown");
-    QVERIFY2(panel_->rowMenuTextsForPathForTest(QStringLiteral("1"))
+    QVERIFY2(layersTest(*panel_).rowMenuTextsForPathForTest(QStringLiteral("1"))
                  .contains(QStringLiteral("Release from Isolation")),
              "the row menu offers Release from Isolation");
 
     // Releasing one layer leaves the other isolated and hides the released row.
-    panel_->releaseIsolationForTest(QStringLiteral("0"));
+    layersTest(*panel_).releaseIsolationForTest(QStringLiteral("0"));
     QCoreApplication::processEvents();
     QVERIFY2(panel_->isolationActive(), "one layer remains isolated");
-    QVERIFY2(!panel_->visiblePathsForTest().contains(QStringLiteral("0")),
+    QVERIFY2(!layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("0")),
              "the released layer is hidden");
-    QVERIFY2(panel_->visiblePathsForTest().contains(QStringLiteral("1")), "the other remains");
+    QVERIFY2(layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("1")), "the other remains");
 
     // Releasing the last layer ends isolation and unscopes Auto-Select.
-    panel_->releaseIsolationForTest(QStringLiteral("1"));
+    layersTest(*panel_).releaseIsolationForTest(QStringLiteral("1"));
     QCoreApplication::processEvents();
     QVERIFY2(!panel_->isolationActive(), "releasing the last layer ends isolation");
-    QVERIFY2(panel_->visiblePathsForTest().contains(QStringLiteral("0"))
-                 && panel_->visiblePathsForTest().contains(QStringLiteral("1")),
+    QVERIFY2(layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("0"))
+                 && layersTest(*panel_).visiblePathsForTest().contains(QStringLiteral("1")),
              "every layer is shown again");
     QVERIFY2(!view_->isolation_active(), "Auto-Select is unscoped again");
 
@@ -1381,10 +1381,10 @@ void LayersPanelTest::isolationMode()
 
     // Re-enabling the filter after a release starts a fresh set from the current
     // selection rather than resuming an empty one (a blank panel).
-    panel_->setFilterEnabledForTest(true);
+    layersTest(*panel_).setFilterEnabledForTest(true);
     QCoreApplication::processEvents();
     QVERIFY2(panel_->isolationActive(), "re-enabling isolates again");
-    QVERIFY2(!panel_->visiblePathsForTest().isEmpty(), "re-enabling does not blank the panel");
+    QVERIFY2(!layersTest(*panel_).visiblePathsForTest().isEmpty(), "re-enabling does not blank the panel");
     panel_->releaseIsolation();
     QCoreApplication::processEvents();
     QVERIFY2(!panel_->isolationActive(), "released again");
@@ -1400,8 +1400,8 @@ void LayersPanelTest::eyeGutterIsCentredAndSeparated()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    QVERIFY2(panel_->eyeGutterCentredForTest(a_), "the eye is centred in its gutter");
-    QVERIFY2(panel_->eyeSeparatorPresentForTest(a_), "the gutter has a separator");
+    QVERIFY2(layersTest(*panel_).eyeGutterCentredForTest(a_), "the eye is centred in its gutter");
+    QVERIFY2(layersTest(*panel_).eyeSeparatorPresentForTest(a_), "the gutter has a separator");
     window_->closeDocument(doc, false);
 }
 PICTURA_QT_TEST_MAIN(LayersPanelTest)

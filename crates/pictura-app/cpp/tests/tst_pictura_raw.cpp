@@ -13,7 +13,7 @@
 #include "api/layers_api.h"
 #include "commands.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "pictura_raw_dialog.h"
 #include "api/view_bridge.h"
 
@@ -176,7 +176,7 @@ void PicturaRawTest::menuEnablement()
 
     panel->setView(view);
     panel->refresh();
-    QVERIFY(panel->selectRowForTest(path));
+    QVERIFY(layersTest(*panel).selectRowForTest(path));
     QCoreApplication::processEvents();
     registry->refresh();
     QVERIFY2(raw->isEnabled(), "Pictura Raw is enabled for a raster layer");

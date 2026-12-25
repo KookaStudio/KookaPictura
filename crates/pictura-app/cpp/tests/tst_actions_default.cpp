@@ -22,7 +22,7 @@
 #include "panels/actions_tree_model.h"
 #include "panels/color_panel.h"
 #include "panels/history_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/numeric_field.h"
 #include "panels/percent_field.h"
 #include "tool_options.h"
@@ -994,7 +994,7 @@ void ActionsDefaultTest::layerPropertiesRecordAndReplay()
     QVERIFY(layers->performPanelMenuAction(QStringLiteral("hide")));
     QCoreApplication::processEvents();
 
-    QVERIFY(layers->beginRenameForTest(path));
+    QVERIFY(layersTest(*layers).beginRenameForTest(path));
     QLineEdit* editor = layers->findChild<QTreeView*>()->viewport()->findChild<QLineEdit*>();
     QVERIFY(editor != nullptr);
     editor->setText(QStringLiteral("Renamed Fill"));

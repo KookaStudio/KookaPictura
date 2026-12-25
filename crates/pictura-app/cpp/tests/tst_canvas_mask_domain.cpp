@@ -22,7 +22,7 @@
 #include "memory_refusal.h"
 #include "panels/color_panel.h"
 #include "panels/properties_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "qt_test_support.h"
@@ -95,7 +95,7 @@ std::array<QRect,3> thumbCards(pictura::LayersPanel& panel,const QString& path)
     const auto index = matches.front();
     const QRect vr = tree->visualRect(index);
     const QRect row(0,0,vr.width(),vr.height());
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel.itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(panel).itemDelegateForTest());
     return {delegate->thumbRect(row,index),delegate->maskThumbRect(row,index),delegate->vectorMaskThumbRect(row,index)};
 }
 
@@ -242,12 +242,12 @@ void CanvasMaskDomainTest::allMaskCardsFollowDocumentAspect()
             }
             if (!fill) {QCOMPARE(cards[1].size(),cards[2].size());QVERIFY(cards[2].left()>cards[1].right());}
             QVERIFY(cards[1].left()>cards[0].right());
-            QVERIFY(!panel->rowLinkGlyphRectForTest(path).isEmpty());
+            QVERIFY(!layersTest(*panel).rowLinkGlyphRectForTest(path).isEmpty());
             if (kind!=QStringLiteral("pixel") && kind!=QStringLiteral("group")) {QCOMPARE(cards[0].width(),cards[0].height());}
-            const QImage painted=panel->rowImageForTest(path);
+            const QImage painted=layersTest(*panel).rowImageForTest(path);
             QCOMPARE(painted.pixelColor(cards[1].right(),cards[1].center().y()),QColor(Qt::black));
             if (fill || kind==QStringLiteral("adjustment")) {QCOMPARE(painted.pixelColor(cards[1].right()-2,cards[1].center().y()),QColor(Qt::white));}
-            QVERIFY(panel->clickMaskThumbnailForTest(path));QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+            QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
             QCOMPARE(pictura::mask_edit_target_get(*v),path);
         }
     }
@@ -257,7 +257,7 @@ void CanvasMaskDomainTest::extremeAspectThumbnailIsClamped()
 {
     window_->resize(1800,1000);window_->show();
     auto* panel=window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));QVERIFY(panel);
-    auto* delegate=static_cast<pictura::LayerRowDelegate*>(panel->itemDelegateForTest());QVERIFY(delegate);
+    auto* delegate=static_cast<pictura::LayerRowDelegate*>(layersTest(*panel).itemDelegateForTest());QVERIFY(delegate);
     const int originalSize=delegate->thumbnailSize();
     const auto resetSize=qScopeGuard([&] {delegate->setThumbnailSize(originalSize);panel->refresh();});
     delegate->setThumbnailSize(24);
@@ -330,21 +330,21 @@ void CanvasMaskDomainTest::layerRowClickDefaultsToContent()
         const QString path=v->active_layer_path();
         auto* panel=window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));QVERIFY(panel);
         panel->setView(v);panel->refresh();QCoreApplication::processEvents();
-        QVERIFY(panel->altClickMaskThumbnailForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);
+        QVERIFY(layersTest(*panel).altClickMaskThumbnailForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);
         int history=v->history_index();
-        QVERIFY(panel->clickRowForTest(path));QCoreApplication::processEvents();
-        QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbContent);
+        QVERIFY(layersTest(*panel).clickRowForTest(path));QCoreApplication::processEvents();
+        QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbContent);
         QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());QVERIFY(pictura::mask_solo_get(*v).isEmpty());QCOMPARE(v->history_index(),history);
-        QVERIFY(panel->clickMaskThumbnailForTest(path));QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
+        QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
         const auto cards=thumbCards(*panel,path);auto* tree=panel->findChild<QTreeView*>();QVERIFY(tree);
         if (!cards[2].isEmpty()) {
-            QTest::mouseClick(tree->viewport(),Qt::LeftButton,Qt::NoModifier,panel->rowViewportRectForTest(path).topLeft()+cards[2].center());
-            QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask|pictura::ActiveThumbVector);
+            QTest::mouseClick(tree->viewport(),Qt::LeftButton,Qt::NoModifier,layersTest(*panel).rowViewportRectForTest(path).topLeft()+cards[2].center());
+            QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask|pictura::ActiveThumbVector);
             QCOMPARE(pictura::mask_edit_target_get(*v),path);
         }
         const QString other=v->add_layer_in(QString());QVERIFY(!other.isEmpty());panel->refresh();QCoreApplication::processEvents();
-        history=v->history_index();QVERIFY(panel->clickRowForTest(path));QCoreApplication::processEvents();
-        QCOMPARE(v->active_layer_path(),path);QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbContent);QCOMPARE(v->history_index(),history);
+        history=v->history_index();QVERIFY(layersTest(*panel).clickRowForTest(path));QCoreApplication::processEvents();
+        QCOMPARE(v->active_layer_path(),path);QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbContent);QCOMPARE(v->history_index(),history);
     }
 }
 
@@ -353,12 +353,12 @@ void CanvasMaskDomainTest::adjustmentCreationActivatesMask()
     auto* v=maskedLayer(QStringLiteral("pixel"),QSize(120,400));QVERIFY(v);
     auto* panel=window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));QVERIFY(panel);
     window_->show();panel->setView(v);panel->refresh();QCoreApplication::processEvents();
-    QVERIFY(panel->clickRowForTest(v->active_layer_path()));
+    QVERIFY(layersTest(*panel).clickRowForTest(v->active_layer_path()));
     for (const QString& kind : {QStringLiteral("invert"),QStringLiteral("levels")}) {
         const int history=v->history_index();QVERIFY(v->add_adjustment(kind));
         const QString path=v->active_layer_path();QVERIFY(!path.isEmpty());panel->refresh();QCoreApplication::processEvents();
-        QCOMPARE(panel->selectedPaths(),QStringList{path});QCOMPARE(pictura::mask_edit_target_get(*v),path);QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(v->history_index(),history+1);
-        QVERIFY(panel->clickRowForTest(path));QCoreApplication::processEvents();QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbContent);QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());QCOMPARE(v->history_index(),history+1);
+        QCOMPARE(panel->selectedPaths(),QStringList{path});QCOMPARE(pictura::mask_edit_target_get(*v),path);QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(v->history_index(),history+1);
+        QVERIFY(layersTest(*panel).clickRowForTest(path));QCoreApplication::processEvents();QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbContent);QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());QCOMPARE(v->history_index(),history+1);
     }
 }
 
@@ -366,7 +366,7 @@ void CanvasMaskDomainTest::importedPortraitMaskCardIsOpaque()
 {
     window_->resize(1600,1000); window_->show();
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel")); QVERIFY(panel);
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel->itemDelegateForTest()); QVERIFY(delegate);
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel).itemDelegateForTest()); QVERIFY(delegate);
     const int originalSize = delegate->thumbnailSize();
     const auto resetSize = qScopeGuard([&] {delegate->setThumbnailSize(originalSize);panel->refresh();});
     for (const QSize document : {QSize(120,400),QSize(343,1000),QSize(400,120)}) {
@@ -382,7 +382,7 @@ void CanvasMaskDomainTest::importedPortraitMaskCardIsOpaque()
             for (int y=0;y<source.height();++y) for (int x=0;x<source.width();++x) QCOMPARE(source.pixelColor(x,y),QColor(128,128,128));
             const QRect card = thumbCards(*panel,QStringLiteral("0"))[1]; QVERIFY(!card.isEmpty());
             for (qreal dpr : {1.0,1.5,2.0}) {
-                const QImage painted = panel->rowImageForTest(QStringLiteral("0"),dpr);
+                const QImage painted = layersTest(*panel).rowImageForTest(QStringLiteral("0"),dpr);
                 QVERIFY(!painted.isNull());
                 QCOMPARE(painted.pixelColor(qFloor((card.center().x()+0.5)*dpr),qFloor((card.center().y()+0.5)*dpr)),QColor(128,128,128));
                 for (int y=card.top()+1;y<card.bottom();++y) for (int x=card.left()+1;x<card.right();++x) {
@@ -393,7 +393,7 @@ void CanvasMaskDomainTest::importedPortraitMaskCardIsOpaque()
                     QVERIFY2(pixel==QColor(128,128,128) || (besideOutline && pixel==QColor(Qt::black)),qPrintable(QStringLiteral("doc %1x%2 thumb %3 dpr %4 card %5,%6 %7x%8 pixel %9,%10").arg(document.width()).arg(document.height()).arg(size).arg(dpr).arg(card.x()).arg(card.y()).arg(card.width()).arg(card.height()).arg(x).arg(y)));
                 }
             }
-            const QImage painted = panel->rowImageForTest(QStringLiteral("0"));
+            const QImage painted = layersTest(*panel).rowImageForTest(QStringLiteral("0"));
             QCOMPARE(painted.pixelColor(card.right(),card.center().y()),QColor(Qt::black));
         }
     }
@@ -409,12 +409,12 @@ void CanvasMaskDomainTest::maskThumbnailUsesOnlyBrackets()
     for (const QString& path : {QStringLiteral("0"),group}) {
         window_->selectLayerPath(path);panel->refresh();QCoreApplication::processEvents();
         const int history = v->history_index();
-        QVERIFY(panel->clickMaskThumbnailForTest(path));
+        QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
         QCOMPARE(pictura::mask_edit_target_get(*v),path);
-        QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+        QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
         const auto cards = thumbCards(*panel,path);
         const QRect card = cards[1]; QVERIFY(!card.isEmpty());
-        const QImage row = panel->rowImageForTest(path);
+        const QImage row = layersTest(*panel).rowImageForTest(path);
         QCOMPARE(row.pixelColor(card.center().x(),card.top()),QColor(Qt::black));
         QCOMPARE(row.pixelColor(card.right(),card.center().y()),QColor(Qt::black));
         QCOMPARE(row.pixelColor(card.left()-1,card.top()-1),QColor(Qt::white));
@@ -432,24 +432,24 @@ void CanvasMaskDomainTest::maskBracketsFollowRasterAndLayerClicks()
     window_->selectLayerPath(QStringLiteral("0"));
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel")); QVERIFY(panel);
     window_->show(); panel->refresh(); QCoreApplication::processEvents();
-    QVERIFY(panel->clickMaskThumbnailForTest(QStringLiteral("0")));
-    QVERIFY(panel->clickLayerThumbnailForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(QStringLiteral("0")));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
-    QCOMPARE(panel->rowActiveThumbForTest(QStringLiteral("0")),pictura::ActiveThumbContent);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(QStringLiteral("0")),pictura::ActiveThumbContent);
     auto cards = thumbCards(*panel,QStringLiteral("0"));
-    QImage row = panel->rowImageForTest(QStringLiteral("0"));
+    QImage row = layersTest(*panel).rowImageForTest(QStringLiteral("0"));
     QCOMPARE(row.pixelColor(cards[1].center().x(),cards[1].top()),QColor(Qt::black));
     QVERIFY(row.pixelColor(cards[1].left()-1,cards[1].top()-1)!=QColor(Qt::white));
     QCOMPARE(row.pixelColor(cards[0].left()-1,cards[0].top()-1),QColor(Qt::white));
-    QVERIFY(panel->clickMaskThumbnailForTest(QStringLiteral("0")));
-    QVERIFY(panel->clickLayerThumbnailForTest(other)); QCoreApplication::processEvents();
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(other)); QCoreApplication::processEvents();
     QCOMPARE(v->active_layer_path(),other);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
-    cards = thumbCards(*panel,QStringLiteral("0")); row = panel->rowImageForTest(QStringLiteral("0"));
+    cards = thumbCards(*panel,QStringLiteral("0")); row = layersTest(*panel).rowImageForTest(QStringLiteral("0"));
     QCOMPARE(row.pixelColor(cards[1].center().x(),cards[1].top()),QColor(Qt::black));
     QVERIFY(row.pixelColor(cards[1].left()-1,cards[1].top()-1)!=QColor(Qt::white));
-    cards = thumbCards(*panel,other);row=panel->rowImageForTest(other);
+    cards = thumbCards(*panel,other);row=layersTest(*panel).rowImageForTest(other);
     QCOMPARE(row.pixelColor(cards[0].left()-1,cards[0].top()-1),QColor(Qt::white));
 }
 
@@ -460,35 +460,35 @@ void CanvasMaskDomainTest::maskModifierIndicatorsRemain()
     auto* panel=window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));QVERIFY(panel);
     window_->show();panel->refresh();QCoreApplication::processEvents();
     const QString path=QStringLiteral("0");
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
-    QVERIFY(panel->rowMaskLinkedForTest(path));
-    QVERIFY(!panel->rowLinkGlyphRectForTest(path).isEmpty());
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+    QVERIFY(layersTest(*panel).rowMaskLinkedForTest(path));
+    QVERIFY(!layersTest(*panel).rowLinkGlyphRectForTest(path).isEmpty());
     int history=v->history_index();
-    QVERIFY(panel->clickLinkGlyphForTest(path));QTRY_VERIFY(!panel->rowMaskLinkedForTest(path));QCOMPARE(v->history_index(),history+1);
+    QVERIFY(layersTest(*panel).clickLinkGlyphForTest(path));QTRY_VERIFY(!layersTest(*panel).rowMaskLinkedForTest(path));QCOMPARE(v->history_index(),history+1);
     history=v->history_index();
-    QVERIFY(panel->shiftClickMaskThumbnailForTest(path));QTRY_VERIFY(panel->rowMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
-    auto card=thumbCards(*panel,path)[1];auto row=panel->rowImageForTest(path);
+    QVERIFY(layersTest(*panel).shiftClickMaskThumbnailForTest(path));QTRY_VERIFY(layersTest(*panel).rowMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+    auto card=thumbCards(*panel,path)[1];auto row=layersTest(*panel).rowImageForTest(path);
     QVERIFY(row.pixelColor(card.center()).red()>row.pixelColor(card.center()).green()+80);
     history=v->history_index();
-    QVERIFY(panel->altClickMaskThumbnailForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);QCOMPARE(v->history_index(),history);
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
-    QVERIFY(panel->shiftClickMaskThumbnailForTest(path));QTRY_VERIFY(!panel->rowMaskDisabledForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);
-    QVERIFY(panel->altClickMaskThumbnailForTest(path));QVERIFY(pictura::mask_solo_get(*v).isEmpty());
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
-    const bool disabled=panel->rowMaskDisabledForTest(path);
-    QVERIFY(panel->altShiftClickMaskThumbnailForTest(path));QVERIFY(pictura::mask_solo_get(*v).isEmpty());QCOMPARE(panel->rowMaskDisabledForTest(path),disabled);
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
-    QVERIFY(panel->ctrlClickMaskThumbnailForTest(path));QCoreApplication::processEvents();
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
+    QVERIFY(layersTest(*panel).altClickMaskThumbnailForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);QCOMPARE(v->history_index(),history);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
+    QVERIFY(layersTest(*panel).shiftClickMaskThumbnailForTest(path));QTRY_VERIFY(!layersTest(*panel).rowMaskDisabledForTest(path));QCOMPARE(pictura::mask_solo_get(*v),path);
+    QVERIFY(layersTest(*panel).altClickMaskThumbnailForTest(path));QVERIFY(pictura::mask_solo_get(*v).isEmpty());
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
+    const bool disabled=layersTest(*panel).rowMaskDisabledForTest(path);
+    QVERIFY(layersTest(*panel).altShiftClickMaskThumbnailForTest(path));QVERIFY(pictura::mask_solo_get(*v).isEmpty());QCOMPARE(layersTest(*panel).rowMaskDisabledForTest(path),disabled);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
+    QVERIFY(layersTest(*panel).ctrlClickMaskThumbnailForTest(path));QCoreApplication::processEvents();
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);QCOMPARE(pictura::mask_edit_target_get(*v),path);
     QVERIFY(pictura::vector_mask_add(*v,QStringLiteral("reveal-all")));panel->refresh();
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
-    QVERIFY(panel->rowVectorMaskLinkedForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+    QVERIFY(layersTest(*panel).rowVectorMaskLinkedForTest(path));
     card=thumbCards(*panel,path)[2];QVERIFY(!card.isEmpty());
-    history=v->history_index();QVERIFY(panel->clickVectorLinkGlyphForTest(path));QTRY_VERIFY(!panel->rowVectorMaskLinkedForTest(path));QCOMPARE(v->history_index(),history+1);
-    history=v->history_index();QVERIFY(panel->shiftClickVectorMaskThumbnailForTest(path));QTRY_VERIFY(panel->rowVectorMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
-    QCOMPARE(panel->rowActiveThumbForTest(path),pictura::ActiveThumbMask);
-    row=panel->rowImageForTest(path);QVERIFY(row.pixelColor(card.center()).red()>row.pixelColor(card.center()).green()+80);
+    history=v->history_index();QVERIFY(layersTest(*panel).clickVectorLinkGlyphForTest(path));QTRY_VERIFY(!layersTest(*panel).rowVectorMaskLinkedForTest(path));QCOMPARE(v->history_index(),history+1);
+    history=v->history_index();QVERIFY(layersTest(*panel).shiftClickVectorMaskThumbnailForTest(path));QTRY_VERIFY(layersTest(*panel).rowVectorMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
+    row=layersTest(*panel).rowImageForTest(path);QVERIFY(row.pixelColor(card.center()).red()>row.pixelColor(card.center()).green()+80);
 }
 
 void CanvasMaskDomainTest::maskThumbCompanions()
@@ -501,43 +501,43 @@ void CanvasMaskDomainTest::maskThumbCompanions()
     const auto vectorClick = [&] {
         const auto cards = thumbCards(*panel, path); QVERIFY(!cards[2].isEmpty());
         QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier,
-                          panel->rowViewportRectForTest(path).topLeft() + cards[2].center());
+                          layersTest(*panel).rowViewportRectForTest(path).topLeft() + cards[2].center());
         QCoreApplication::processEvents();
     };
-    QVERIFY(panel->clickLayerThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbContent);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
-    QVERIFY(panel->clickMaskThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbMask);
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbMask);
     QCOMPARE(pictura::mask_edit_target_get(*v), path);
     vectorClick();
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbMask | pictura::ActiveThumbVector);
     QCOMPARE(pictura::mask_edit_target_get(*v), path);
-    auto cards = thumbCards(*panel, path); auto row = panel->rowImageForTest(path);
+    auto cards = thumbCards(*panel, path); auto row = layersTest(*panel).rowImageForTest(path);
     QCOMPARE(row.pixelColor(cards[1].left() - 1, cards[1].top() - 1), QColor(Qt::white));
     QCOMPARE(row.pixelColor(cards[2].left() - 1, cards[2].top() - 1), QColor(Qt::white));
     QVERIFY(row.pixelColor(cards[0].left() - 1, cards[0].top() - 1) != QColor(Qt::white));
     vectorClick();
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbMask);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbMask);
     QCOMPARE(pictura::mask_edit_target_get(*v), path);
-    cards = thumbCards(*panel, path); row = panel->rowImageForTest(path);
+    cards = thumbCards(*panel, path); row = layersTest(*panel).rowImageForTest(path);
     QCOMPARE(row.pixelColor(cards[1].left() - 1, cards[1].top() - 1), QColor(Qt::white));
     QVERIFY(row.pixelColor(cards[2].left() - 1, cards[2].top() - 1) != QColor(Qt::white));
-    QVERIFY(panel->clickMaskThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbMask);
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbMask);
     vectorClick();
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbMask | pictura::ActiveThumbVector);
-    QVERIFY(panel->clickMaskThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbMask | pictura::ActiveThumbVector);
-    QVERIFY(panel->clickLayerThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbContent | pictura::ActiveThumbVector);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
-    QVERIFY(panel->clickMaskThumbnailForTest(path));
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbMask | pictura::ActiveThumbVector);
     QCOMPARE(pictura::mask_edit_target_get(*v), path);
 }
@@ -555,17 +555,17 @@ void CanvasMaskDomainTest::vectorOnlyMaskThumbCompanion()
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel")); QVERIFY(panel);
     window_->show(); panel->setView(v); panel->refresh(); QCoreApplication::processEvents();
     auto* tree = panel->findChild<QTreeView*>(); QVERIFY(tree);
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbContent);
     const auto cards = thumbCards(*panel, path); QVERIFY(!cards[2].isEmpty());
-    const QPoint at = panel->rowViewportRectForTest(path).topLeft() + cards[2].center();
+    const QPoint at = layersTest(*panel).rowViewportRectForTest(path).topLeft() + cards[2].center();
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, at);
     QCoreApplication::processEvents();
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbContent | pictura::ActiveThumbVector);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, at);
     QCoreApplication::processEvents();
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbContent);
 }
 
 void CanvasMaskDomainTest::inactiveLayerThumbClicks()
@@ -577,30 +577,30 @@ void CanvasMaskDomainTest::inactiveLayerThumbClicks()
     window_->show(); panel->setView(v); panel->refresh(); QCoreApplication::processEvents();
     auto* tree = panel->findChild<QTreeView*>(); QVERIFY(tree);
     const auto activateOther = [&] {
-        QVERIFY(panel->clickRowForTest(other));
+        QVERIFY(layersTest(*panel).clickRowForTest(other));
         QCoreApplication::processEvents();
         QCOMPARE(v->active_layer_path(), other);
     };
     const auto clickThumb = [&](int i) {
         const auto cards = thumbCards(*panel, path); QVERIFY(!cards[i].isEmpty());
         QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier,
-                          panel->rowViewportRectForTest(path).topLeft() + cards[i].center());
+                          layersTest(*panel).rowViewportRectForTest(path).topLeft() + cards[i].center());
         QCoreApplication::processEvents();
     };
     activateOther();
     clickThumb(0);
     QCOMPARE(v->active_layer_path(), path);
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbContent);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
     activateOther();
     clickThumb(1);
     QCOMPARE(v->active_layer_path(), path);
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbMask);
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbMask);
     QCOMPARE(pictura::mask_edit_target_get(*v), path);
     activateOther();
     clickThumb(2);
     QCOMPARE(v->active_layer_path(), path);
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbContent | pictura::ActiveThumbVector);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
 }
@@ -613,20 +613,20 @@ void CanvasMaskDomainTest::otherLayerClearsThumbSelection()
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel")); QVERIFY(panel);
     window_->show(); panel->setView(v); panel->refresh(); QCoreApplication::processEvents();
     auto* tree = panel->findChild<QTreeView*>(); QVERIFY(tree);
-    QVERIFY(panel->clickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(path));
     const auto cards = thumbCards(*panel, path); QVERIFY(!cards[2].isEmpty());
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier,
-                      panel->rowViewportRectForTest(path).topLeft() + cards[2].center());
+                      layersTest(*panel).rowViewportRectForTest(path).topLeft() + cards[2].center());
     QCoreApplication::processEvents();
-    QCOMPARE(panel->rowActiveThumbForTest(path),
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),
              pictura::ActiveThumbMask | pictura::ActiveThumbVector);
     window_->selectLayerPath(other);
     panel->refresh(); QCoreApplication::processEvents();
     QCOMPARE(v->active_layer_path(), other);
-    QVERIFY((panel->rowActiveThumbForTest(path)
+    QVERIFY((layersTest(*panel).rowActiveThumbForTest(path)
              & (pictura::ActiveThumbMask | pictura::ActiveThumbVector)) == 0);
-    QVERIFY(panel->clickRowForTest(path)); QCoreApplication::processEvents();
-    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QVERIFY(layersTest(*panel).clickRowForTest(path)); QCoreApplication::processEvents();
+    QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path), pictura::ActiveThumbContent);
     QVERIFY(pictura::mask_edit_target_get(*v).isEmpty());
 }
 

@@ -5,7 +5,7 @@
 
 #include "frame.h"
 #include "layer_new_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/view_bridge.h"
 
@@ -57,19 +57,19 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         }
         const int doc = frame.activeDocumentIndex();
         panel->setView(view);
-        panel->setOptionsForTest(2, 1, false);
+        layersTest(*panel).setOptionsForTest(2, 1, false);
         const QString namePath = view->add_layer_in(QString());
         view->set_layer_name_path(namePath, QStringLiteral("Rename"));
         const QString group = view->add_group_in(QString());
         view->add_layer_in(group);
         panel->refresh();
-        const bool nameOpens = panel->doubleClickAtForTest(namePath, true);
-        const bool eyeNo = !panel->doubleClickAtForTest(namePath, false);
-        const bool chevronNo = !panel->doubleClickChevronForTest(group);
-        panel->setOptionsForTest(0, 1, false);
+        const bool nameOpens = layersTest(*panel).doubleClickAtForTest(namePath, true);
+        const bool eyeNo = !layersTest(*panel).doubleClickAtForTest(namePath, false);
+        const bool chevronNo = !layersTest(*panel).doubleClickChevronForTest(group);
+        layersTest(*panel).setOptionsForTest(0, 1, false);
         panel->refresh();
-        const bool zeroWidth = panel->rowNameRectForTest(namePath).width() > 0;
-        const bool zeroWidthOpens = panel->doubleClickAtForTest(namePath, true);
+        const bool zeroWidth = layersTest(*panel).rowNameRectForTest(namePath).width() > 0;
+        const bool zeroWidthOpens = layersTest(*panel).doubleClickAtForTest(namePath, true);
         ST_PASS("lpr_rename_band name=%d eye=%d chevron=%d zero=%d zeroopen=%d",
                 nameOpens ? 1 : 0, eyeNo ? 1 : 0, chevronNo ? 1 : 0, zeroWidth ? 1 : 0,
                 zeroWidthOpens ? 1 : 0);
@@ -97,9 +97,9 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         view->set_layer_name_path(a, QStringLiteral("A"));
         view->set_layer_name_path(b, QStringLiteral("B"));
         panel->refresh();
-        const bool rootEnabled = panel->rootDropEnabledForTest();
-        const int mode = panel->dragMoveModeAtForTest(a, b, false);
-        const bool indicator = panel->dropIndicatorShownForTest();
+        const bool rootEnabled = layersTest(*panel).rootDropEnabledForTest();
+        const int mode = layersTest(*panel).dragMoveModeAtForTest(a, b, false);
+        const bool indicator = layersTest(*panel).dropIndicatorShownForTest();
         ST_PASS("lpr_drop_root enabled=%d mode=%d indicator=%d", rootEnabled ? 1 : 0, mode,
                 indicator ? 1 : 0);
         if (!rootEnabled || (mode != 0 && mode != 1) || !indicator) {
@@ -111,11 +111,11 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
     // lpr_drag_cursor (354): a drag shows the closed hand and restores the
     // previous cursor when it ends.
     {
-        const QCursor before = panel->dragCursorForTest();
-        panel->beginDragCursorForTest();
-        const QCursor during = panel->dragCursorForTest();
-        panel->endDragCursorForTest();
-        const QCursor after = panel->dragCursorForTest();
+        const QCursor before = layersTest(*panel).dragCursorForTest();
+        layersTest(*panel).beginDragCursorForTest();
+        const QCursor during = layersTest(*panel).dragCursorForTest();
+        layersTest(*panel).endDragCursorForTest();
+        const QCursor after = layersTest(*panel).dragCursorForTest();
         const QCursor closed = pictura::cursor(Qt::ClosedHandCursor);
         const bool ok = before != closed && during == closed && after == before;
         ST_BEGIN("lpr_drag_cursor");
@@ -150,8 +150,8 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         const bool wasBackground =
             pictura::layers_api::rowAt(*view, rowForPath(view, QStringLiteral("0"))).kind == QStringLiteral("background");
         const int base = view->history_count();
-        panel->setBackgroundConvertForTest(true, expected, 3);
-        panel->doubleClickAtForTest(QStringLiteral("0"), true);
+        layersTest(*panel).setBackgroundConvertForTest(true, expected, 3);
+        layersTest(*panel).doubleClickAtForTest(QStringLiteral("0"), true);
         const int row = rowForPath(view, QStringLiteral("0"));
         const bool converted = row >= 0 && pictura::layers_api::rowAt(*view, row).kind == QStringLiteral("pixel");
         const bool named = row >= 0 && pictura::layers_api::rowAt(*view, row).name == expected;
@@ -189,8 +189,8 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         const int beforeLock = view->layer_lock(0);
         const unsigned beforePixel = view->sample_argb(0, 0);
         const int base = view->history_count();
-        panel->setBackgroundConvertForTest(false, QString(), 0);
-        panel->doubleClickAtForTest(QStringLiteral("0"), true);
+        layersTest(*panel).setBackgroundConvertForTest(false, QString(), 0);
+        layersTest(*panel).doubleClickAtForTest(QStringLiteral("0"), true);
         const bool unchanged = pictura::layers_api::rowAt(*view, row).kind == QStringLiteral("background")
             && pictura::layers_api::rowAt(*view, row).name == beforeName && view->layer_lock(0) == beforeLock
             && view->sample_argb(0, 0) == beforePixel && view->history_count() == base;
@@ -221,15 +221,15 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         }
         const int doc = frame.activeDocumentIndex();
         panel->setView(view);
-        panel->setOptionsForTest(2, 1, false);
+        layersTest(*panel).setOptionsForTest(2, 1, false);
         const QString path = view->add_layer_in(QString());
         view->set_layer_name_path(path, QStringLiteral("Clip"));
         panel->refresh();
         panel->selectPaths(QStringList{path}, path);
-        const QImage selected = panel->rowImageForTest(path);
-        const QRect eye = panel->rowEyeRectForTest(path);
+        const QImage selected = layersTest(*panel).rowImageForTest(path);
+        const QRect eye = layersTest(*panel).rowEyeRectForTest(path);
         panel->selectPaths(QStringList{}, QString());
-        const QImage unselected = panel->rowImageForTest(path);
+        const QImage unselected = layersTest(*panel).rowImageForTest(path);
         bool contentDiffers = false;
         for (int y = 0; y < selected.height() && !contentDiffers; ++y) {
             for (int x = 0; x < selected.width(); ++x) {
@@ -268,13 +268,13 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         }
         const int doc = frame.activeDocumentIndex();
         panel->setView(view);
-        panel->setOptionsForTest(2, 1, false);
+        layersTest(*panel).setOptionsForTest(2, 1, false);
         const QString path = view->add_layer_in(QString());
         view->set_layer_name_path(path, QStringLiteral("Frame"));
         panel->refresh();
         panel->selectPaths(QStringList{path}, path);
-        const QImage image = panel->rowImageForTest(path);
-        const QRect thumb = panel->rowThumbRectForTest(path);
+        const QImage image = layersTest(*panel).rowImageForTest(path);
+        const QRect thumb = layersTest(*panel).rowThumbRectForTest(path);
         const QColor checkerA = image.pixelColor(thumb.left() + 2, thumb.top() + 2);
         const QColor checkerB = image.pixelColor(thumb.left() + 5, thumb.top() + 2);
         const bool checker = checkerA.red() >= 0xB0 && checkerA.green() >= 0xB0
@@ -284,12 +284,12 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         const QColor bracket = image.pixelColor(thumb.left() + 2, thumb.top() - 1);
         const bool bracketed = nearWhite(bracket);
         panel->selectPaths(QStringList{}, QString());
-        const QImage none = panel->rowImageForTest(path);
+        const QImage none = layersTest(*panel).rowImageForTest(path);
         const bool noBrackets = !nearWhite(none.pixelColor(thumb.left() + 2, thumb.top() - 1));
         const QString group = view->add_group_in(QString());
         panel->refresh();
-        const QImage groupImage = panel->rowImageForTest(group);
-        const QRect groupThumb = panel->rowThumbRectForTest(group);
+        const QImage groupImage = layersTest(*panel).rowImageForTest(group);
+        const QRect groupThumb = layersTest(*panel).rowThumbRectForTest(group);
         const bool groupNoChecker =
             !nearWhite(groupImage.pixelColor(groupThumb.left() + 2, groupThumb.top() + 2));
         ST_PASS("lpr_thumb_frame checker=%d outline=%d bracket=%d none=%d group=%d",
@@ -316,16 +316,16 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         panel->setView(view);
         view->background_from_layer(QStringLiteral("0"));
         panel->refresh();
-        const bool bgItalic = panel->rowNameItalicForTest(QStringLiteral("0"));
-        const bool bgNoUnderline = !panel->rowNameUnderlineForTest(QStringLiteral("0"));
+        const bool bgItalic = layersTest(*panel).rowNameItalicForTest(QStringLiteral("0"));
+        const bool bgNoUnderline = !layersTest(*panel).rowNameUnderlineForTest(QStringLiteral("0"));
         const QString plain = view->add_layer_in(QString());
         view->set_layer_name_path(plain, QStringLiteral("Plain"));
         const bool linked = view->link_layers(QStringList{plain}, true) > 0;
         panel->refresh();
-        const bool plainNormal = !panel->rowNameItalicForTest(plain);
-        const bool linkedRole = panel->rowLinkedForTest(plain);
-        const bool linkedUnderline = panel->rowNameUnderlineForTest(plain);
-        const bool placedRole = !panel->rowPlacedForTest(plain);
+        const bool plainNormal = !layersTest(*panel).rowNameItalicForTest(plain);
+        const bool linkedRole = layersTest(*panel).rowLinkedForTest(plain);
+        const bool linkedUnderline = layersTest(*panel).rowNameUnderlineForTest(plain);
+        const bool placedRole = !layersTest(*panel).rowPlacedForTest(plain);
         ST_PASS("lpr_row_fonts bgItalic=%d bgPlain=%d plainNormal=%d linked=%d underline=%d placed=%d",
                 bgItalic ? 1 : 0, bgNoUnderline ? 1 : 0, plainNormal ? 1 : 0, linked ? 1 : 0,
                 linkedUnderline ? 1 : 0, placedRole ? 1 : 0);
@@ -338,7 +338,7 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
 
     // lpr_row_height (361): the row height honours the named 28 px floor.
     {
-        const int height = panel->rowHeightForTest();
+        const int height = layersTest(*panel).rowHeightForTest();
         ST_BEGIN("lpr_row_height");
         ST_PASS("lpr_row_height height=%d", height);
         if (height < 28) {
@@ -349,9 +349,9 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
     // lpr_nesting_hidden (362): the panel hides the nesting-lock button while the
     // other lock controls remain.
     {
-        const bool hidden = panel->lockNestingHiddenForTest();
-        const bool others = panel->lockButtonCountForTest() == 5
-            && panel->lockIconsPresentForTest();
+        const bool hidden = layersTest(*panel).lockNestingHiddenForTest();
+        const bool others = layersTest(*panel).lockButtonCountForTest() == 5
+            && layersTest(*panel).lockIconsPresentForTest();
         ST_BEGIN("lpr_nesting_hidden");
         ST_PASS("lpr_nesting_hidden hidden=%d others=%d", hidden ? 1 : 0, others ? 1 : 0);
         if (!hidden || !others) {
@@ -377,7 +377,7 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         }
         const int doc = frame.activeDocumentIndex();
         panel->setView(view);
-        panel->setOptionsForTest(2, 1, false);
+        layersTest(*panel).setOptionsForTest(2, 1, false);
         const QString group = view->add_group_in(QString());
         view->add_layer_in(group);
         const QString a = view->add_layer_in(QString());
@@ -386,16 +386,16 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
         view->set_layer_name_path(b, QStringLiteral("B"));
         panel->refresh();
 
-        const bool centred = panel->eyeGutterCentredForTest(a);
-        const bool separator = panel->eyeSeparatorPresentForTest(a);
+        const bool centred = layersTest(*panel).eyeGutterCentredForTest(a);
+        const bool separator = layersTest(*panel).eyeSeparatorPresentForTest(a);
         ST_PASS("lpr_eye_gutter centred=%d separator=%d", centred ? 1 : 0, separator ? 1 : 0);
         if (!centred || !separator) {
             frame.closeDocument(doc, false);
             return pictura::selfTest().fail(pictura::selftest_codes::kCode387, "eye gutter centring/separator");
         }
 
-        const int regularLeft = panel->rowThumbRectForTest(a).left();
-        const int groupLeft = panel->rowThumbRectForTest(group).left();
+        const int regularLeft = layersTest(*panel).rowThumbRectForTest(a).left();
+        const int groupLeft = layersTest(*panel).rowThumbRectForTest(group).left();
         const bool closer = regularLeft >= 0 && groupLeft > regularLeft;
         ST_BEGIN("lpr_thumb_gap");
         ST_PASS("lpr_thumb_gap regular=%d group=%d", regularLeft, groupLeft);
@@ -404,7 +404,7 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
             return pictura::selfTest().fail(pictura::selftest_codes::kCode388, "non-group thumbnail gap");
         }
 
-        const QRect thumb = panel->rowThumbRectForTest(a);
+        const QRect thumb = layersTest(*panel).rowThumbRectForTest(a);
         const bool wide = thumb.width() > thumb.height() && thumb.height() > 0;
         const bool ratio = thumb.height() * 2 == thumb.width();
         ST_BEGIN("lpr_thumb_aspect");
@@ -414,9 +414,9 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
             return pictura::selfTest().fail(pictura::selftest_codes::kCode389, "thumbnail aspect letterbox");
         }
 
-        const int sibling = panel->dropIndicatorForTest(a, b, 1);
-        const int into = panel->dropIndicatorForTest(a, group, 2);
-        const int invalid = panel->dropIndicatorForTest(group, group, 2);
+        const int sibling = layersTest(*panel).dropIndicatorForTest(a, b, 1);
+        const int into = layersTest(*panel).dropIndicatorForTest(a, group, 2);
+        const int invalid = layersTest(*panel).dropIndicatorForTest(group, group, 2);
         ST_BEGIN("lpr_drop_indicator");
         ST_PASS("lpr_drop_indicator sibling=%d into=%d invalid=%d", sibling, into, invalid);
         if (sibling != 1 || into != 2 || invalid != 0) {
@@ -429,8 +429,8 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
     // lpr_row_height_raised (391): a Medium-thumbnail row is at least 34 px tall,
     // from the single named floor shared by sizeHint and the delegate.
     {
-        panel->setOptionsForTest(2, 1, false);
-        const int height = panel->rowHeightForTest();
+        layersTest(*panel).setOptionsForTest(2, 1, false);
+        const int height = layersTest(*panel).rowHeightForTest();
         ST_BEGIN("lpr_row_height_raised");
         ST_PASS("lpr_row_height_raised height=%d", height);
         if (height < 34) {

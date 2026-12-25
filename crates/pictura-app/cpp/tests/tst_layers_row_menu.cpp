@@ -15,7 +15,7 @@
 
 #include "frame.h"
 #include "layer_style_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 
 class LayersRowMenuTest : public QObject {
@@ -143,7 +143,7 @@ void LayersRowMenuTest::rowBlocksInOrder()
     QVERIFY(!path.isEmpty());
     QVERIFY(pictura::layer_mask_add(*view_, QStringLiteral("reveal-all")));
 
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
     const int blending = indexOf(texts, "Blending Options…");
     const int duplicate = indexOf(texts, "Duplicate Layer…");
     const int quick = indexOf(texts, "Quick Export as PNG");
@@ -158,9 +158,9 @@ void LayersRowMenuTest::rowBlocksInOrder()
     QVERIFY(quick > duplicate && exportAs > quick);
     QVERIFY(convert > exportAs && mask > convert);
     QVERIFY(link > mask && style > link && merge > style && label > merge);
-    QVERIFY2(panel_->rowMenuSeparatorCountForPathForTest(path) >= 6,
+    QVERIFY2(layersTest(*panel_).rowMenuSeparatorCountForPathForTest(path) >= 6,
              "one separator between the non-empty blocks");
-    QVERIFY2(!panel_->rowMenuHasAdjacentSeparatorsForPathForTest(path),
+    QVERIFY2(!layersTest(*panel_).rowMenuHasAdjacentSeparatorsForPathForTest(path),
              "no empty command block emits a separator");
 }
 
@@ -170,7 +170,7 @@ void LayersRowMenuTest::kindTextLists()
     // Duplicate/Delete/Merge labels fall back to the layer forms here.
     // groupRows() is the path-based label coverage.
     QVERIFY(newDoc(QStringLiteral("KindLists")));
-    QCOMPARE(panel_->rowMenuTextsForTest(QStringLiteral("pixel")),
+    QCOMPARE(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("pixel")),
              (QStringList{QStringLiteral("Rename"),
                           QStringLiteral("Blending Options…"),
                           QStringLiteral("Duplicate Layer…"),
@@ -202,7 +202,7 @@ void LayersRowMenuTest::kindTextLists()
                           QStringLiteral("Merge Clipping Mask"),
                           QStringLiteral("Flatten Image"),
                           QStringLiteral("Color Label")}));
-    QCOMPARE(panel_->rowMenuTextsForTest(QStringLiteral("group")),
+    QCOMPARE(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("group")),
              (QStringList{QStringLiteral("Rename"),
                           QStringLiteral("Blending Options…"),
                           QStringLiteral("Copy CSS"),
@@ -239,7 +239,7 @@ void LayersRowMenuTest::kindTextLists()
                           QStringLiteral("Merge Clipping Mask"),
                           QStringLiteral("Flatten Image"),
                           QStringLiteral("Color Label")}));
-    QCOMPARE(panel_->rowMenuTextsForTest(QStringLiteral("adjustment")),
+    QCOMPARE(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("adjustment")),
              (QStringList{QStringLiteral("Rename"),
                           QStringLiteral("Blending Options…"),
                           QStringLiteral("Edit Adjustment…"),
@@ -277,7 +277,7 @@ void LayersRowMenuTest::kindTextLists()
                           QStringLiteral("Merge Clipping Mask"),
                           QStringLiteral("Flatten Image"),
                           QStringLiteral("Color Label")}));
-    QCOMPARE(panel_->rowMenuTextsForTest(QStringLiteral("type")),
+    QCOMPARE(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("type")),
              (QStringList{QStringLiteral("Rename"),
                           QStringLiteral("Blending Options…"),
                           QStringLiteral("Copy CSS"),
@@ -310,7 +310,7 @@ void LayersRowMenuTest::kindTextLists()
 void LayersRowMenuTest::backgroundBriefMenu()
 {
     QVERIFY(newDoc(QStringLiteral("Brief")));
-    const QStringList texts = panel_->rowMenuTextsForTest(QStringLiteral("background"));
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("background"));
     QCOMPARE(texts,
              (QStringList{QStringLiteral("Blending Options…"),
                           QStringLiteral("Layer from Background…"),
@@ -318,20 +318,20 @@ void LayersRowMenuTest::backgroundBriefMenu()
                           QStringLiteral("Quick Export as PNG"), QStringLiteral("Export As…"),
                           QStringLiteral("Convert to Smart Object")}));
     QVERIFY(!texts.contains(QStringLiteral("Rename")));
-    QVERIFY2(!panel_->rowMenuEnabledForTest(QStringLiteral("background"),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForTest(QStringLiteral("background"),
                                             QStringLiteral("Blending Options…")),
              "the locked Background's Blending Options stays disabled");
     QVERIFY(!texts.contains(QStringLiteral("Color Label")));
 
     // Every row is a registry command.
-    const QStringList ids = panel_->rowMenuCommandIdsForTest(QStringLiteral("background"));
+    const QStringList ids = layersTest(*panel_).rowMenuCommandIdsForTest(QStringLiteral("background"));
     QVERIFY2(ids.contains(QStringLiteral("layer.new.layerFromBackground")), "layer from background");
     QVERIFY2(ids.contains(QStringLiteral("layer.duplicate.layer")), "duplicate");
     QVERIFY2(ids.contains(QStringLiteral("layer.delete.layer")), "delete");
     QVERIFY2(ids.contains(QStringLiteral("file.quickExportPng")), "quick export");
     QVERIFY2(ids.contains(QStringLiteral("file.exportAs")), "export as");
     QVERIFY2(ids.contains(QStringLiteral("layer.smartObject.convertTo")), "convert");
-    QVERIFY2(!panel_->rowMenuEnabledForTest(QStringLiteral("background"),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForTest(QStringLiteral("background"),
                                             QStringLiteral("Delete Layer")),
              "the Background's Delete stays disabled");
 }
@@ -344,7 +344,7 @@ void LayersRowMenuTest::groupRows()
     QVERIFY(!view_->add_layer_in(group).isEmpty());
     refreshPanel();
 
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(group);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(group);
     QVERIFY(texts.contains(QStringLiteral("Add Layer Mask")));
     QVERIFY(texts.contains(QStringLiteral("Add Vector Mask")));
     QVERIFY(texts.contains(QStringLiteral("Group from Layers…")));
@@ -352,11 +352,11 @@ void LayersRowMenuTest::groupRows()
     QVERIFY(texts.contains(QStringLiteral("Merge Layers")));
     QVERIFY(texts.contains(QStringLiteral("Quick Export as PNG")));
     QVERIFY(texts.contains(QStringLiteral("Convert to Smart Object")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(group,
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(group,
                                                   QStringLiteral("Convert to Smart Object")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(group, QStringLiteral("Blending Options…")));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(group, QStringLiteral("Blending Options…")));
     QVERIFY(texts.contains(QStringLiteral("Ungroup Layers")));
-    QVERIFY(!panel_->rowMenuHasAdjacentSeparatorsForPathForTest(group));
+    QVERIFY(!layersTest(*panel_).rowMenuHasAdjacentSeparatorsForPathForTest(group));
 }
 
 void LayersRowMenuTest::pixelMaskAndClippingRows()
@@ -365,12 +365,12 @@ void LayersRowMenuTest::pixelMaskAndClippingRows()
     const QString base = makeLayer(QStringLiteral("Base"));
     const QString top = makeLayer(QStringLiteral("Top"));
     QVERIFY(!base.isEmpty() && !top.isEmpty());
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(base),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(base),
                      QStringLiteral("Add Vector Mask")));
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(base),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(base),
                      QStringLiteral("Create Clipping Mask")));
     QVERIFY(pictura::clipping_create(*view_, QStringList{top}) == 1);
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(top),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(top),
                      QStringLiteral("Release Clipping Mask")));
 }
 
@@ -379,13 +379,13 @@ void LayersRowMenuTest::linkRows()
     QVERIFY(newDoc(QStringLiteral("LinkRows")));
     const QString path = makeLayer(QStringLiteral("Linked"));
     QVERIFY(!path.isEmpty());
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(path),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(path),
                      QStringLiteral("Link Layers")));
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(path),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(path),
                      QStringLiteral("Select Linked Layers")));
     QVERIFY(view_->link_layers(QStringList{path}, true) == 1);
     refreshPanel();
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(path),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(path),
                      QStringLiteral("Unlink Layers")));
 }
 
@@ -396,10 +396,10 @@ void LayersRowMenuTest::mergeRows()
     const QString b = makeLayer(QStringLiteral("B"));
     QVERIFY(!a.isEmpty() && !b.isEmpty());
     pictura::select_layer_path(*view_, a);
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(a),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(a),
                      QStringLiteral("Merge Down")));
     panel_->selectPaths({a, b}, b);
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(b),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(b),
                      QStringLiteral("Merge Layers")));
 }
 
@@ -408,13 +408,13 @@ void LayersRowMenuTest::rasterizeRows()
     QVERIFY(newDoc(QStringLiteral("RasterRows")));
     const QString pixel = makeLayer(QStringLiteral("Pixel"));
     QVERIFY(!pixel.isEmpty());
-    const QStringList pixelRows = panel_->rowMenuTextsForPathForTest(pixel);
+    const QStringList pixelRows = layersTest(*panel_).rowMenuTextsForPathForTest(pixel);
     QVERIFY(!pixelRows.contains(QStringLiteral("Rasterize Type")));
     QVERIFY(!pixelRows.contains(QStringLiteral("Rasterize Shape")));
     QVERIFY(!pixelRows.contains(QStringLiteral("Rasterize Layer")));
-    QVERIFY(!panel_->rowMenuHasAdjacentSeparatorsForPathForTest(pixel));
+    QVERIFY(!layersTest(*panel_).rowMenuHasAdjacentSeparatorsForPathForTest(pixel));
 
-    const QStringList typeRows = panel_->rowMenuTextsForTest(QStringLiteral("type"));
+    const QStringList typeRows = layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("type"));
     QVERIFY(typeRows.contains(QStringLiteral("Rasterize Type")));
 
     pictura::ShapeSpec spec{};
@@ -427,29 +427,29 @@ void LayersRowMenuTest::rasterizeRows()
     const QString shape = pictura::shape_add_layer(*view_, spec, 0xffff0000u);
     QVERIFY(!shape.isEmpty());
     refreshPanel();
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(shape),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(shape),
                      QStringLiteral("Rasterize Shape")));
 
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     refreshPanel();
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(fill),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(fill),
                      QStringLiteral("Rasterize Layer")));
 
-    QVERIFY(!panel_->rowMenuTextsForPathForTest(pixel).contains(
+    QVERIFY(!layersTest(*panel_).rowMenuTextsForPathForTest(pixel).contains(
         QStringLiteral("Rasterize Layer Style")));
     QVERIFY(pictura::layer_style_set(*view_, pixel, QStringLiteral("colorOverlay.on"), 1.0));
-    const QStringList styled = panel_->rowMenuTextsForPathForTest(pixel);
+    const QStringList styled = layersTest(*panel_).rowMenuTextsForPathForTest(pixel);
     QVERIFY(styled.contains(QStringLiteral("Rasterize Layer Style")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(pixel,
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(pixel,
                                                  QStringLiteral("Rasterize Layer Style")));
 
     // A styled fill layer has no raster pixels to bake into.
     QVERIFY(pictura::layer_style_set(*view_, fill, QStringLiteral("colorOverlay.on"), 1.0));
     refreshPanel();
-    QVERIFY(panel_->rowMenuTextsForPathForTest(fill)
+    QVERIFY(layersTest(*panel_).rowMenuTextsForPathForTest(fill)
                 .contains(QStringLiteral("Rasterize Layer Style")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(
         fill, QStringLiteral("Rasterize Layer Style")));
 }
 
@@ -460,7 +460,7 @@ void LayersRowMenuTest::isolationRow()
     QVERIFY(!path.isEmpty());
     panel_->selectPaths({path}, path);
     panel_->enterIsolation();
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
     const int release = indexOf(texts, "Release from Isolation");
     const int style = indexOf(texts, "Copy Layer Style");
     const int merge = indexOf(texts, "Merge Down");
@@ -480,7 +480,7 @@ void LayersRowMenuTest::shapeOmitsEditAdjustment()
     spec.y1 = 8;
     const QString shape = pictura::shape_add_layer(*view_, spec, 0xffff0000u);
     QVERIFY(!shape.isEmpty());
-    QVERIFY(!panel_->rowMenuTextsForPathForTest(shape).contains(
+    QVERIFY(!layersTest(*panel_).rowMenuTextsForPathForTest(shape).contains(
         QStringLiteral("Edit Adjustment…")));
 }
 
@@ -488,7 +488,7 @@ void LayersRowMenuTest::plainPixelOmitsSmartRows()
 {
     QVERIFY(newDoc(QStringLiteral("NoSmart")));
     const QString path = makeLayer(QStringLiteral("Plain"));
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
     for (const char* row : {"Reset Transform", "Convert to Layers", "New Smart Object via Copy",
                             "Edit Contents", "Replace Contents…", "Export Contents…",
                             "Relink to Library Graphic…"}) {
@@ -500,7 +500,7 @@ void LayersRowMenuTest::pixelRowFullSet()
 {
     QVERIFY(newDoc(QStringLiteral("FullSet")));
     const QString path = makeLayer(QStringLiteral("Pixel"));
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
     for (const char* row : {"Duplicate Layer…", "Delete Layer", "Group from Layers…",
                             "Quick Export as PNG", "Export As…", "Convert to Smart Object",
                             "Add Layer Mask", "Add Vector Mask", "Create Clipping Mask",
@@ -513,16 +513,16 @@ void LayersRowMenuTest::pixelRowFullSet()
 void LayersRowMenuTest::groupAndAdjustmentOfferExport()
 {
     QVERIFY(newDoc(QStringLiteral("ExportRows")));
-    QVERIFY(panel_->rowMenuTextsForTest(QStringLiteral("group"))
+    QVERIFY(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("group"))
                 .contains(QStringLiteral("Export As…")));
-    QVERIFY(panel_->rowMenuTextsForTest(QStringLiteral("adjustment"))
+    QVERIFY(layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("adjustment"))
                 .contains(QStringLiteral("Quick Export as PNG")));
 }
 
 void LayersRowMenuTest::typeRowsOfferExport()
 {
     QVERIFY(newDoc(QStringLiteral("TypeExport")));
-    const QStringList texts = panel_->rowMenuTextsForTest(QStringLiteral("type"));
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForTest(QStringLiteral("type"));
     QVERIFY(texts.contains(QStringLiteral("Export As…")));
     QVERIFY(texts.contains(QStringLiteral("Quick Export as PNG")));
 }
@@ -532,29 +532,29 @@ void LayersRowMenuTest::typeRows()
     QVERIFY(newDoc(QStringLiteral("TypeRows")));
     const QString path = makeTypeLayer(QStringLiteral("Type"));
     QVERIFY(!path.isEmpty());
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
     QVERIFY(texts.contains(QStringLiteral("Create Work Path")));
     QVERIFY(texts.contains(QStringLiteral("Convert to Shape")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Create Work Path")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Shape")));
-    const QStringList commandIds = panel_->rowMenuCommandIdsForPathForTest(path);
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Create Work Path")));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Shape")));
+    const QStringList commandIds = layersTest(*panel_).rowMenuCommandIdsForPathForTest(path);
     QVERIFY(commandIds.contains(QStringLiteral("type.create.work.path")));
     QVERIFY(commandIds.contains(QStringLiteral("type.convert.to.shape")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Copy CSS")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Copy SVG")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")));
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Warp Text…")));
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Copy CSS")));
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Copy SVG")));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Warp Text…")));
     QVERIFY(texts.contains(QStringLiteral("Horizontal")));
     QVERIFY(texts.contains(QStringLiteral("Vertical")));
     QVERIFY(texts.contains(QStringLiteral("None")));
     QVERIFY(texts.contains(QStringLiteral("Sharp")));
     QVERIFY(texts.contains(QStringLiteral("Convert to Paragraph Text")));
 
-    QVERIFY(panel_->triggerRowMenuActionForPathForTest(path, QStringLiteral("Vertical")));
+    QVERIFY(layersTest(*panel_).triggerRowMenuActionForPathForTest(path, QStringLiteral("Vertical")));
     QVERIFY(pictura::type_api::readLayer(*view_, path).spec.setting.vertical);
-    QVERIFY(panel_->triggerRowMenuActionForPathForTest(path, QStringLiteral("None")));
+    QVERIFY(layersTest(*panel_).triggerRowMenuActionForPathForTest(path, QStringLiteral("None")));
     QCOMPARE(pictura::type_api::readLayer(*view_, path).spec.character.anti_alias, 0);
-    QVERIFY(panel_->triggerRowMenuActionForPathForTest(
+    QVERIFY(layersTest(*panel_).triggerRowMenuActionForPathForTest(
         path, QStringLiteral("Convert to Paragraph Text")));
     QVERIFY(pictura::type_api::isParagraph(*view_, path));
 }
@@ -568,7 +568,7 @@ void LayersRowMenuTest::fillRows()
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     refreshPanel();
-    const QStringList texts = panel_->rowMenuTextsForPathForTest(fill);
+    const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(fill);
     QVERIFY(texts.contains(QStringLiteral("Duplicate Layer…")));
     QVERIFY(texts.contains(QStringLiteral("Quick Export as PNG")));
     QVERIFY(texts.contains(QStringLiteral("Delete Layer Mask")));
@@ -576,10 +576,10 @@ void LayersRowMenuTest::fillRows()
     QVERIFY(texts.contains(QStringLiteral("Create Clipping Mask")));
     QVERIFY(texts.contains(QStringLiteral("Merge Layers")));
     QVERIFY(texts.contains(QStringLiteral("Rasterize Layer")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(fill, QStringLiteral("Copy CSS")));
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(fill,
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(fill, QStringLiteral("Copy CSS")));
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(fill,
                                                   QStringLiteral("Convert to Smart Object")));
-    QVERIFY(!panel_->rowMenuHasAdjacentSeparatorsForPathForTest(fill));
+    QVERIFY(!layersTest(*panel_).rowMenuHasAdjacentSeparatorsForPathForTest(fill));
 }
 
 void LayersRowMenuTest::groupBlendingOptions()
@@ -588,7 +588,7 @@ void LayersRowMenuTest::groupBlendingOptions()
     const QString group = view_->add_group_in(QString());
     QVERIFY(!group.isEmpty());
     refreshPanel();
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(group, QStringLiteral("Blending Options…")));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(group, QStringLiteral("Blending Options…")));
     pictura::LayerStyleDialog dialog(view_, group, QString(), nullptr);
     QCOMPARE(dialog.effectList()->count(), 11);
     for (int row = 1; row < dialog.effectList()->count(); ++row) {
@@ -659,12 +659,12 @@ void LayersRowMenuTest::pixelAndSmartRowsOfferExport()
 {
     QVERIFY(newDoc(QStringLiteral("ExportRows")));
     const QString pixel = makeLayer(QStringLiteral("Pixel"));
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(pixel),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(pixel),
                      QStringLiteral("Quick Export as PNG")));
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(pixel),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(pixel),
                      QStringLiteral("Export As…")));
     QVERIFY(view_->convert_to_smart_object(pixel));
-    QVERIFY(contains(panel_->rowMenuTextsForPathForTest(pixel),
+    QVERIFY(contains(layersTest(*panel_).rowMenuTextsForPathForTest(pixel),
                      QStringLiteral("Quick Export as PNG")));
 }
 
@@ -674,8 +674,8 @@ void LayersRowMenuTest::unimplementedDisabled()
     const QString group = view_->add_group_in(QString());
     QVERIFY(!group.isEmpty());
     refreshPanel();
-    QVERIFY(!panel_->rowMenuEnabledForPathForTest(group, QStringLiteral("Copy CSS")));
-    QVERIFY(panel_->rowMenuToolTipForPathForTest(group, QStringLiteral("Copy CSS"))
+    QVERIFY(!layersTest(*panel_).rowMenuEnabledForPathForTest(group, QStringLiteral("Copy CSS")));
+    QVERIFY(layersTest(*panel_).rowMenuToolTipForPathForTest(group, QStringLiteral("Copy CSS"))
                 .contains(QStringLiteral("not implemented yet")));
 }
 
@@ -684,7 +684,7 @@ void LayersRowMenuTest::rowActionsCarryCommandIds()
 {
     QVERIFY(newDoc(QStringLiteral("CommandIds")));
     const QString path = pictura::layers_api::rowAt(*view_, 0).path;
-    const QStringList ids = panel_->rowMenuCommandIdsForPathForTest(path);
+    const QStringList ids = layersTest(*panel_).rowMenuCommandIdsForPathForTest(path);
     QVERIFY2(ids.contains(QStringLiteral("layer.duplicate.layer")), "duplicate id");
     QVERIFY2(ids.contains(QStringLiteral("layer.mask.delete")), "delete mask id");
     QVERIFY2(ids.contains(QStringLiteral("layer.smartObject.convertTo")), "convert id");
@@ -698,7 +698,7 @@ void LayersRowMenuTest::rightClickAnchorsInsideSelection()
     const QString a = pictura::layers_api::rowAt(*view_, 0).path;
     const QString b = pictura::layers_api::rowAt(*view_, 1).path;
     panel_->selectPaths({a, b}, a);
-    panel_->performRowActionForTest(QStringLiteral("clearLayerStyle"), b);
+    layersTest(*panel_).performRowActionForTest(QStringLiteral("clearLayerStyle"), b);
     QCOMPARE(pictura::layer_selection_anchor(*view_), b);
     QCOMPARE(pictura::selected_layer_paths(*view_).size(), 2);
 }
@@ -717,7 +717,7 @@ void LayersRowMenuTest::clearLayerStyleClearsSelection()
     panel_->selectPaths({a, b}, a);
     // The row action dispatches the Layer-menu command, which is
     // selection-wide: both layers lose the style.
-    QVERIFY(panel_->performRowActionForTest(QStringLiteral("clearLayerStyle"), b));
+    QVERIFY(layersTest(*panel_).performRowActionForTest(QStringLiteral("clearLayerStyle"), b));
     QVERIFY2(!pictura::layer_style_has(*view_, a), "the first selected layer is cleared");
     QVERIFY2(!pictura::layer_style_has(*view_, b), "the clicked layer is cleared");
 }

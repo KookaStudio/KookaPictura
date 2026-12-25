@@ -13,7 +13,7 @@
 #include <memory>
 
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/percent_field.h"
 
 #include "api/view_bridge.h"
@@ -318,7 +318,7 @@ void LayersPreviewCoalescingTest::pendingPreviewSurvivesPanelRefresh()
     slider->setValue(70);
     panel_->refresh();
     QCoreApplication::processEvents();
-    QCOMPARE(panel_->opacityPercentForTest(), 70);
+    QCOMPARE(layersTest(*panel_).opacityPercentForTest(), 70);
     QCOMPARE(previewSignals(changed, blitted), 0);
     QCOMPARE(view_->history_count(), base);
 

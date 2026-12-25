@@ -6,7 +6,7 @@
 
 #include "frame.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_drag_mime.h"
 #include "api/layers_bridge.h"
 
@@ -95,7 +95,7 @@ void LayersEffectDragTest::setupLayers()
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
 }
 
 void LayersEffectDragTest::setEffect(const QString& path, const QString& key, double value)
@@ -137,7 +137,7 @@ void LayersEffectDragTest::dragEffectRowMovesEffect()
 {
     setupLayers();
     const int states = view_->history_count();
-    QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
+    QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
                                       false));
     QCoreApplication::processEvents();
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
@@ -146,14 +146,14 @@ void LayersEffectDragTest::dragEffectRowMovesEffect()
     QVERIFY(!has(QStringLiteral("1"), QStringLiteral("dropShadow")));
     QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
     QCOMPARE(view_->history_count(), states + 1);
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("2/@fx/dropShadow")));
-    QVERIFY(!panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("2/@fx/dropShadow")));
+    QVERIFY(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
 }
 
 void LayersEffectDragTest::altDragEffectRowCopiesEffect()
 {
     setupLayers();
-    QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
+    QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
                                       true));
     QCoreApplication::processEvents();
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
@@ -169,14 +169,14 @@ void LayersEffectDragTest::dragEffectsBarMovesStyle()
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), false));
+    QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), false));
     QCoreApplication::processEvents();
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("stroke")));
     QVERIFY(!has(QStringLiteral("2"), QStringLiteral("outerGlow")));
     QCOMPARE(value(QStringLiteral("2"), QStringLiteral("blending.fillOpacity")), 50.0);
     QVERIFY(!pictura::layer_style_has(*view_, QStringLiteral("1")));
-    QVERIFY(!panel_->rowExistsForTest(QStringLiteral("1/@fx")));
+    QVERIFY(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
 }
 
 void LayersEffectDragTest::effectDragRefusesIneligibleRows()
@@ -189,9 +189,9 @@ void LayersEffectDragTest::effectDragRefusesIneligibleRows()
     for (const QString& hover :
          {QStringLiteral("0"), QStringLiteral("2"), QStringLiteral("1"),
           QStringLiteral("1/@fx/stroke")}) {
-        QVERIFY2(!panel_->dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), hover, false),
+        QVERIFY2(!layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), hover, false),
                  qPrintable(hover));
-        QVERIFY2(!panel_->dropEffectForTest(QStringLiteral("1/@fx"), hover, true),
+        QVERIFY2(!layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx"), hover, true),
                  qPrintable(hover));
     }
     QCOMPARE(view_->history_count(), states);
@@ -202,7 +202,7 @@ void LayersEffectDragTest::effectDragRefusesIneligibleRows()
 void LayersEffectDragTest::effectDragUndoRestoresBoth()
 {
     setupLayers();
-    QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
+    QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx/dropShadow"), QStringLiteral("2"),
                                       false));
     QCoreApplication::processEvents();
     QVERIFY(view_->undo());
@@ -225,7 +225,7 @@ void LayersEffectDragTest::effectDropOnCanvasTargetsTopmostPixels()
 void LayersEffectDragTest::effectDropOnCanvasMissChangesNothing()
 {
     setupLayers();
-    QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), true));
+    QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), true));
     QCoreApplication::processEvents();
     const int states = view_->history_count();
     QVERIFY2(!dropOnCanvas(QStringLiteral("1/@fx/stroke"), 2, 2, false),
@@ -241,12 +241,12 @@ void LayersEffectDragTest::effectRowsHighlightOnHover()
 {
     setupLayers();
     for (const QString& path : {QStringLiteral("1/@fx"), QStringLiteral("1/@fx/dropShadow")}) {
-        const QColor plain = panel_->rowHoverColorForTest(path, false);
+        const QColor plain = layersTest(*panel_).rowHoverColorForTest(path, false);
         QVERIFY2(plain.isValid(), qPrintable(path));
-        QVERIFY2(panel_->rowHoverColorForTest(path, true) != plain, qPrintable(path));
+        QVERIFY2(layersTest(*panel_).rowHoverColorForTest(path, true) != plain, qPrintable(path));
     }
-    QCOMPARE(panel_->rowHoverColorForTest(QStringLiteral("2"), true),
-             panel_->rowHoverColorForTest(QStringLiteral("2"), false));
+    QCOMPARE(layersTest(*panel_).rowHoverColorForTest(QStringLiteral("2"), true),
+             layersTest(*panel_).rowHoverColorForTest(QStringLiteral("2"), false));
 }
 
 void LayersEffectDragTest::mouseDragEffectsRowShowsBanner()
@@ -254,7 +254,7 @@ void LayersEffectDragTest::mouseDragEffectsRowShowsBanner()
     setupLayers();
     const int states = view_->history_count();
     bool dropped = false;
-    QCOMPARE(panel_->mouseDragEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), false,
+    QCOMPARE(layersTest(*panel_).mouseDragEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), false,
                                             &dropped),
              QStringLiteral("Move Effects"));
     QVERIFY(dropped);
@@ -269,7 +269,7 @@ void LayersEffectDragTest::mouseDragEffectRowShowsBanner()
 {
     setupLayers();
     bool dropped = false;
-    QCOMPARE(panel_->mouseDragEffectForTest(QStringLiteral("1/@fx/dropShadow"),
+    QCOMPARE(layersTest(*panel_).mouseDragEffectForTest(QStringLiteral("1/@fx/dropShadow"),
                                             QStringLiteral("2"), false, &dropped),
              QStringLiteral("Move Drop Shadow"));
     QVERIFY(dropped);
@@ -283,10 +283,10 @@ void LayersEffectDragTest::altSwapsTheBannerText()
 {
     setupLayers();
     QSize cursor(0, 0);
-    QCOMPARE(panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &cursor),
+    QCOMPARE(layersTest(*panel_).effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &cursor),
              (QStringList{QStringLiteral("Move Drop Shadow"), QStringLiteral("Copy Drop Shadow"),
                           QStringLiteral("Move Drop Shadow")}));
-    QCOMPARE(panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx"), &cursor),
+    QCOMPARE(layersTest(*panel_).effectDragBannerTextsForTest(QStringLiteral("1/@fx"), &cursor),
              (QStringList{QStringLiteral("Move Effects"), QStringLiteral("Copy Effects"),
                           QStringLiteral("Move Effects")}));
     for (QWidget* widget : QApplication::topLevelWidgets()) {
@@ -299,7 +299,7 @@ void LayersEffectDragTest::dragCursorStaysHardwareSized()
 {
     setupLayers();
     QSize image(0, 0);
-    QVERIFY(!panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &image)
+    QVERIFY(!layersTest(*panel_).effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &image)
                  .isEmpty());
     QVERIFY2(image.width() <= 64 && image.height() <= 64,
              qPrintable(QStringLiteral("%1x%2").arg(image.width()).arg(image.height())));
@@ -315,21 +315,21 @@ void LayersEffectDragTest::dropOutlineFramesTheOwningLayer()
     const QString dragged = QStringLiteral("1/@fx/dropShadow");
     for (const QString& hover : {QStringLiteral("2"), QStringLiteral("2/@fx"),
                                  QStringLiteral("2/@fx/outerGlow")}) {
-        QVERIFY2(panel_->rowExistsForTest(hover), qPrintable(hover));
-        QCOMPARE(panel_->effectDropOutlineForTest(dragged, hover, false), QStringLiteral("2"));
+        QVERIFY2(layersTest(*panel_).rowExistsForTest(hover), qPrintable(hover));
+        QCOMPARE(layersTest(*panel_).effectDropOutlineForTest(dragged, hover, false), QStringLiteral("2"));
     }
-    QCOMPARE(panel_->effectDropOutlineForTest(dragged, QStringLiteral("1/@fx"), false), QString());
+    QCOMPARE(layersTest(*panel_).effectDropOutlineForTest(dragged, QStringLiteral("1/@fx"), false), QString());
 }
 
 void LayersEffectDragTest::copyThatChangesNothingIsRefused()
 {
     setupLayers();
     const QString bar = QStringLiteral("1/@fx");
-    QVERIFY(panel_->dropEffectForTest(bar, QStringLiteral("2"), true));
+    QVERIFY(layersTest(*panel_).dropEffectForTest(bar, QStringLiteral("2"), true));
     QCoreApplication::processEvents();
     const int states = view_->history_count();
-    QCOMPARE(panel_->effectDropOutlineForTest(bar, QStringLiteral("2"), true), QString());
-    QVERIFY(!panel_->dropEffectForTest(bar, QStringLiteral("2"), true));
+    QCOMPARE(layersTest(*panel_).effectDropOutlineForTest(bar, QStringLiteral("2"), true), QString());
+    QVERIFY(!layersTest(*panel_).dropEffectForTest(bar, QStringLiteral("2"), true));
     QCOMPARE(view_->history_count(), states);
 }
 
@@ -338,7 +338,7 @@ void LayersEffectDragTest::copyingAnEffectAgainNumbersTheInstances()
     setupLayers();
     const int states = view_->history_count();
     for (int i = 0; i < 3; ++i) {
-        QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx/stroke"), QStringLiteral("2"),
+        QVERIFY(layersTest(*panel_).dropEffectForTest(QStringLiteral("1/@fx/stroke"), QStringLiteral("2"),
                                           true));
         QCoreApplication::processEvents();
     }
@@ -346,9 +346,9 @@ void LayersEffectDragTest::copyingAnEffectAgainNumbersTheInstances()
     QCOMPARE(pictura::layer_style_instance_count(*view_, QStringLiteral("2"),
                                                  QStringLiteral("stroke")),
              3);
-    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke")), QStringLiteral("Stroke 1"));
-    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke#1")), QStringLiteral("Stroke 2"));
-    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke#2")), QStringLiteral("Stroke 3"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(QStringLiteral("2/@fx/stroke")), QStringLiteral("Stroke 1"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(QStringLiteral("2/@fx/stroke#1")), QStringLiteral("Stroke 2"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(QStringLiteral("2/@fx/stroke#2")), QStringLiteral("Stroke 3"));
     QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
 }
 

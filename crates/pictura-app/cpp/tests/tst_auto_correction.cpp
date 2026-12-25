@@ -6,7 +6,7 @@
 #include "auto_correction_options.h"
 #include "commands.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 #include "preferences.h"
 #include "qt_test_support.h"
@@ -138,7 +138,7 @@ bool AutoCorrectionTest::addAdjustment(const QString& kind)
         const auto row = pictura::layers_api::rowAt(*view_, i);
         if (row.adjustmentKind == kind) {
             path_ = row.path;
-            if (!layers->selectRowForTest(path_)) {
+            if (!layersTest(*layers).selectRowForTest(path_)) {
                 return false;
             }
             panel_->refresh();

@@ -22,7 +22,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "layer_style_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "qt_test_support.h"
@@ -284,7 +284,7 @@ void LayersPanelBundleTest::fillMaskFromSelection()
 {
     QVERIFY(newDoc(QStringLiteral("FillSelMask")));
     view_->select_all();
-    panel_->setOptionFlagsForTest(true, true);
+    layersTest(*panel_).setOptionFlagsForTest(true, true);
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     QVERIFY(pictura::layers_api::rowForPath(*view_, fill).hasMask);
@@ -294,7 +294,7 @@ void LayersPanelBundleTest::fillMaskWhiteWithoutSelection()
 {
     QVERIFY(newDoc(QStringLiteral("FillWhiteMask")));
     view_->deselect();
-    panel_->setOptionFlagsForTest(true, true);
+    layersTest(*panel_).setOptionFlagsForTest(true, true);
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     const auto row = pictura::layers_api::rowForPath(*view_, fill);
@@ -306,7 +306,7 @@ void LayersPanelBundleTest::fillMaskOff()
 {
     QVERIFY(newDoc(QStringLiteral("FillNoMask")));
     view_->select_all();
-    panel_->setOptionFlagsForTest(true, false);
+    layersTest(*panel_).setOptionFlagsForTest(true, false);
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     QVERIFY(!pictura::layers_api::rowForPath(*view_, fill).hasMask);
@@ -330,8 +330,8 @@ void LayersPanelBundleTest::fillThumbnailPaintsPreview()
     QVERIFY(!fill.isEmpty());
     panel_->refresh();
     QTest::qWait(0);
-    const QImage row = panel_->rowImageForTest(fill);
-    const QRect thumb = panel_->rowThumbRectForTest(fill);
+    const QImage row = layersTest(*panel_).rowImageForTest(fill);
+    const QRect thumb = layersTest(*panel_).rowThumbRectForTest(fill);
     QVERIFY(!row.isNull() && !thumb.isEmpty());
     const QColor center = row.pixelColor(thumb.center());
     QVERIFY2(center.green() > 200 && center.red() < 60,
@@ -342,7 +342,7 @@ void LayersPanelBundleTest::copyToggleOffKeepsName()
 {
     QVERIFY(newDoc(QStringLiteral("CopyOff")));
     const QString path = makeLayer(QStringLiteral("Base"));
-    panel_->setOptionFlagsForTest(false, true);
+    layersTest(*panel_).setOptionFlagsForTest(false, true);
     pictura::select_layer_path(*view_, path);
     panel_->duplicateSelection();
     const QString copy = pictura::selected_layer_paths(*view_).last();
@@ -409,26 +409,26 @@ void LayersPanelBundleTest::renameHitAreaMatchesRenderedLabel()
     QCoreApplication::processEvents();
     panel_->refresh();
 
-    const QRect name = panel_->rowNameRectForTest(layer);
-    const QRect row = panel_->rowViewportRectForTest(layer);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(layer);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(layer);
     QVERIFY2(name.width() > 0, "the rendered label has a hit width");
     QVERIFY2(name.width() < row.width() / 2, "the hit rect stops at the rendered label");
 
-    QVERIFY2(panel_->doubleClickAtForTest(layer, true),
+    QVERIFY2(layersTest(*panel_).doubleClickAtForTest(layer, true),
              "a double-click inside the rendered label opens the editor");
-    QVERIFY2(!panel_->doubleClickAtForTest(layer, false),
+    QVERIFY2(!layersTest(*panel_).doubleClickAtForTest(layer, false),
              "a double-click on the eye opens no editor");
 
     bool styleOpened = false;
-    panel_->setDialogDriverForTest([&styleOpened](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&styleOpened](QDialog& dialog) {
         styleOpened = qobject_cast<pictura::LayerStyleDialog*>(&dialog) != nullptr;
         return false;
     });
-    QVERIFY2(panel_->doubleClickRightOfNameForTest(layer),
+    QVERIFY2(layersTest(*panel_).doubleClickRightOfNameForTest(layer),
              "a double-click right of the label reaches the row");
-    panel_->setDialogDriverForTest(nullptr);
+    layersTest(*panel_).setDialogDriverForTest(nullptr);
     QVERIFY2(styleOpened, "a double-click right of the label opens Layer Style");
-    QVERIFY2(!panel_->inlineEditorOpenForTest(),
+    QVERIFY2(!layersTest(*panel_).inlineEditorOpenForTest(),
              "a double-click right of the label opens no inline editor");
 }
 
@@ -451,13 +451,13 @@ void LayersPanelBundleTest::renameEditorStaysInsideLabelBand()
     tree->setFont(QApplication::font());
     QCoreApplication::processEvents();
 
-    const QRect name = panel_->rowNameRectForTest(layer);
-    const QRect row = panel_->rowViewportRectForTest(layer);
-    const QRect fx = panel_->rowFxRectForTest(layer);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(layer);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(layer);
+    const QRect fx = layersTest(*panel_).rowFxRectForTest(layer);
     QVERIFY2(name.width() > 0, "the short label has a hit width");
     QVERIFY2(!fx.isEmpty(), "the styled row paints an fx badge");
 
-    QLineEdit* editor = panel_->openRenameEditorForTest(layer);
+    QLineEdit* editor = layersTest(*panel_).openRenameEditorForTest(layer);
     QVERIFY2(editor != nullptr, "the inline editor opens");
     const QRect edit = editor->geometry();
     QCOMPARE(edit.left(), row.left() + name.left());
@@ -487,11 +487,11 @@ void LayersPanelBundleTest::renameEditorHugsTheNameOnPlainRows()
     tree->setFont(QApplication::font());
     QCoreApplication::processEvents();
 
-    const QRect name = panel_->rowNameRectForTest(layer);
-    const QRect row = panel_->rowViewportRectForTest(layer);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(layer);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(layer);
     QVERIFY2(name.width() > 0, "the label has a hit width");
 
-    QLineEdit* editor = panel_->openRenameEditorForTest(layer);
+    QLineEdit* editor = layersTest(*panel_).openRenameEditorForTest(layer);
     QVERIFY2(editor != nullptr, "the inline editor opens");
     const QRect edit = editor->geometry();
     QCOMPARE(edit.left(), row.left() + name.left());
@@ -521,13 +521,13 @@ void LayersPanelBundleTest::renameEditorStopsBeforeLockBadge()
     tree->setFont(QApplication::font());
     QCoreApplication::processEvents();
 
-    const QRect name = panel_->rowNameRectForTest(layer);
-    const QRect row = panel_->rowViewportRectForTest(layer);
-    const int lockLeft = panel_->lockBadgeLeftForTest(layer);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(layer);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(layer);
+    const int lockLeft = layersTest(*panel_).lockBadgeLeftForTest(layer);
     QVERIFY2(name.width() > 0, "the label has a hit width");
     QVERIFY2(lockLeft > 0, "the locked row paints a lock badge");
 
-    QLineEdit* editor = panel_->openRenameEditorForTest(layer);
+    QLineEdit* editor = layersTest(*panel_).openRenameEditorForTest(layer);
     QVERIFY2(editor != nullptr, "the inline editor opens");
     const QRect edit = editor->geometry();
     QCOMPARE(edit.left(), row.left() + name.left());
@@ -557,13 +557,13 @@ void LayersPanelBundleTest::renameEditorStopsAtTheBandForLongNames()
     tree->setFont(QApplication::font());
     QCoreApplication::processEvents();
 
-    const QRect name = panel_->rowNameRectForTest(layer);
-    const QRect row = panel_->rowViewportRectForTest(layer);
-    const QRect fx = panel_->rowFxRectForTest(layer);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(layer);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(layer);
+    const QRect fx = layersTest(*panel_).rowFxRectForTest(layer);
     QVERIFY2(name.width() > 0, "the elided label has a hit width");
     QVERIFY2(!fx.isEmpty(), "the styled row paints an fx badge");
 
-    QLineEdit* editor = panel_->openRenameEditorForTest(layer);
+    QLineEdit* editor = layersTest(*panel_).openRenameEditorForTest(layer);
     QVERIFY2(editor != nullptr, "the inline editor opens");
     const QRect edit = editor->geometry();
     QCOMPARE(edit.left(), row.left() + name.left());
@@ -590,7 +590,7 @@ void LayersPanelBundleTest::shortLayerNameIsNotElided()
     panel_->refresh();
 
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     // Paint reads option.font from the view; pin both to the app font so the
     // reference below uses the delegate's own font.
@@ -602,7 +602,7 @@ void LayersPanelBundleTest::shortLayerNameIsNotElided()
     const QRect vr = tree->visualRect(index);
     const QRect name = delegate->nameRect(QRect(0, 0, vr.width(), vr.height()), index);
     QVERIFY2(name.width() > 0, "the row has a name band");
-    const QImage row = panel_->rowImageForTest(layer);
+    const QImage row = layersTest(*panel_).rowImageForTest(layer);
     QVERIFY(!row.isNull());
 
     // Repaint the full name exactly as the delegate should: same surface,
@@ -634,18 +634,18 @@ void LayersPanelBundleTest::shortLayerNameIsNotElided()
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->lockBadgeLeftForTest(QStringLiteral("0")) >= 0,
+    QVERIFY2(layersTest(*panel_).lockBadgeLeftForTest(QStringLiteral("0")) >= 0,
              "a Background shows its lock badge");
-    QCOMPARE(panel_->rowNameTextForTest(QStringLiteral("0")), QStringLiteral("Background"));
-    QCOMPARE(panel_->rowNameTextForTest(group), QStringLiteral("Group Name"));
-    QCOMPARE(panel_->rowNameTextForTest(styled), QStringLiteral("Styled"));
+    QCOMPARE(layersTest(*panel_).rowNameTextForTest(QStringLiteral("0")), QStringLiteral("Background"));
+    QCOMPARE(layersTest(*panel_).rowNameTextForTest(group), QStringLiteral("Group Name"));
+    QCOMPARE(layersTest(*panel_).rowNameTextForTest(styled), QStringLiteral("Styled"));
 
     // A name too wide for the band elides in the middle, keeping both ends.
     const QString longName =
         QStringLiteral("start") + QString(200, QLatin1Char('W')) + QStringLiteral("end");
     QVERIFY(view_->set_layer_name_path(layer, longName));
     panel_->refresh();
-    const QString shown = panel_->rowNameTextForTest(layer);
+    const QString shown = layersTest(*panel_).rowNameTextForTest(layer);
     QVERIFY2(shown.size() < longName.size(), "an overlong name still elides");
     QVERIFY2(shown.startsWith(QStringLiteral("start")), "the start is kept");
     QVERIFY2(shown.endsWith(QStringLiteral("end")), "the end is kept");
@@ -680,7 +680,7 @@ void LayersPanelBundleTest::layerNamesRenderInFullWhenTheyFit()
         QVERIFY2(view_->set_layer_name_path(layer, name), qPrintable(name));
         panel_->refresh();
         QCOMPARE(snapshotRow(layer).name, name);
-        QCOMPARE(panel_->rowNameTextForTest(layer), name);
+        QCOMPARE(layersTest(*panel_).rowNameTextForTest(layer), name);
     }
 
     const QStringList overlong = {
@@ -690,7 +690,7 @@ void LayersPanelBundleTest::layerNamesRenderInFullWhenTheyFit()
     for (const QString& name : overlong) {
         QVERIFY2(view_->set_layer_name_path(layer, name), qPrintable(name));
         panel_->refresh();
-        const QString shown = panel_->rowNameTextForTest(layer);
+        const QString shown = layersTest(*panel_).rowNameTextForTest(layer);
         QVERIFY2(shown.size() < name.size(), "an overlong name still elides");
         QVERIFY2(name.startsWith(shown.left(3)), "the start is kept");
         QVERIFY2(name.endsWith(shown.right(3)), "the end is kept");

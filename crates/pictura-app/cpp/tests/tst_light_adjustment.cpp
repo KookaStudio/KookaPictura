@@ -10,7 +10,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "layer_new_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 #include "tools.h"
 
@@ -129,7 +129,7 @@ bool LightAdjustmentTest::selectLightLayer()
     }
     panel_->setView(view_);
     layers_->setView(view_);
-    if (path.isEmpty() || !layers_->selectRowForTest(path)) {
+    if (path.isEmpty() || !layersTest(*layers_).selectRowForTest(path)) {
         return false;
     }
     view_->set_presented_view(0, 0, 0, 16, 16);

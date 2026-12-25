@@ -9,7 +9,7 @@
 #include "curves_dialog.h"
 #include "frame.h"
 #include "levels_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 #include "photo_filter_dialog.h"
 #include "api/layers_bridge.h"
@@ -126,7 +126,7 @@ bool AdjustmentPresetsTest::setupAdjustment(const QString& kind)
     }
     panel_->setView(view_);
     layers->setView(view_);
-    if (path_.isEmpty() || !layers->selectRowForTest(path_)) {
+    if (path_.isEmpty() || !layersTest(*layers).selectRowForTest(path_)) {
         return false;
     }
     view_->set_presented_view(0, 0, 0, 16, 16);
