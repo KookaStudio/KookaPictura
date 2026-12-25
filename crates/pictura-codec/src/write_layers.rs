@@ -706,7 +706,7 @@ mod tests {
             right: 2,
         };
         let rgb = crate::color_mode::lab_to_rgb(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-        let working: Vec<_> = rgb.chunks_exact(4).collect();
+        let working = rgb.as_chunks::<4>().0;
         let mut layer = crate::layer_from_parts(pictura_core::LayerParts {
             name: "Lab".to_string(),
             rect,
@@ -748,7 +748,7 @@ mod tests {
         assert_eq!(emitted, expected);
 
         let edited = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
-        for (channel, plane) in layer.channels_mut().iter_mut().zip(edited.chunks_exact(4)) {
+        for (channel, plane) in layer.channels_mut().iter_mut().zip(edited.as_chunks::<4>().0) {
             channel.data = plane.to_vec().into();
         }
         let planes = crate::source_planes::lab_layer_color_planes(&layer, 8);
