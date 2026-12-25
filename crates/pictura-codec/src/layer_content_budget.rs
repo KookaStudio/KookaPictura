@@ -4,91 +4,44 @@ use crate::budget::DecodeBudget;
 use crate::common::Reader;
 use crate::{DescValue, PsdError};
 
-pub(crate) struct ContentAlloc<'a> {
-    budget: Option<&'a mut DecodeBudget>,
-    error: Option<PsdError>,
+pub(crate) enum ContentError {
+    Malformed,
+    Resource(PsdError),
 }
 
-impl<'a> ContentAlloc<'a> {
-    pub(crate) fn new(budget: Option<&'a mut DecodeBudget>) -> Self {
-        Self {
-            budget,
-            error: None,
-        }
+impl From<PsdError> for ContentError {
+    fn from(error: PsdError) -> Self {
+        Self::Resource(error)
     }
+}
 
-    pub(crate) fn vec<T>(&mut self, count: usize, what: &str) -> Option<Vec<T>> {
-        if self.error.is_some() {
-            return None;
-        }
-        match self.budget.as_deref_mut() {
-            None => Some(Vec::with_capacity(count)),
-            Some(budget) => match vec_with_capacity(count, budget, what) {
-                Ok(value) => Some(value),
-                Err(error) => {
-                    self.error = Some(error);
-                    None
-                }
-            },
-        }
-    }
+pub(crate) type ContentResult<T> = Result<T, ContentError>;
 
-    pub(crate) fn push<T>(&mut self, values: &mut Vec<T>, value: T, what: &str) -> Option<()> {
-        if values.len() == values.capacity() {
-            let Some(capacity) = values.capacity().checked_mul(2) else {
-                self.error = Some(PsdError::Unsupported(format!(
-                    "{what} exceeds decode budget address space"
-                )));
-                return None;
-            };
-            let capacity = capacity.max(4);
-            let mut replacement = self.vec(capacity, what)?;
-            replacement.append(values);
-            *values = replacement;
-        }
-        values.push(value);
-        Some(())
+// Optional fields may ignore malformed data, but must propagate allocation failures.
+pub(crate) fn optional<T>(result: ContentResult<T>) -> Result<Option<T>, PsdError> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(ContentError::Malformed) => Ok(None),
+        Err(ContentError::Resource(error)) => Err(error),
     }
+}
 
-    pub(crate) fn string(&mut self, value: &str, what: &str) -> Option<String> {
-        if self.error.is_some() {
-            return None;
-        }
-        match self.budget.as_deref_mut() {
-            None => Some(value.to_string()),
-            Some(budget) => match copy_string(value, budget, what) {
-                Ok(value) => Some(value),
-                Err(error) => {
-                    self.error = Some(error);
-                    None
-                }
-            },
-        }
+pub(crate) fn push<T>(
+    values: &mut Vec<T>,
+    value: T,
+    budget: &mut DecodeBudget,
+    what: &str,
+) -> Result<(), PsdError> {
+    if values.len() == values.capacity() {
+        let capacity = values.capacity().checked_mul(2).ok_or_else(|| {
+            PsdError::Unsupported(format!("{what} exceeds decode budget address space"))
+        })?;
+        let mut replacement = vec_with_capacity(capacity.max(4), budget, what)?;
+        replacement.append(values);
+        *values = replacement;
     }
-
-    pub(crate) fn cube(&mut self, bytes: &[u8]) -> Option<CubePoints> {
-        if self.error.is_some() {
-            return None;
-        }
-        match self.budget.as_deref_mut() {
-            None => parse_cube_unbudgeted(bytes),
-            Some(budget) => match parse_cube(bytes, budget) {
-                Ok(value) => value,
-                Err(error) => {
-                    self.error = Some(error);
-                    None
-                }
-            },
-        }
-    }
-
-    // Keep resource errors separate while reusing optional field parsers.
-    pub(crate) fn finish<T>(self, value: Option<T>) -> Result<Option<T>, PsdError> {
-        match self.error {
-            Some(error) => Err(error),
-            None => Ok(value),
-        }
-    }
+    values.push(value);
+    Ok(())
 }
 
 pub(crate) fn vec_with_capacity<T>(
@@ -150,13 +103,6 @@ pub(crate) fn parse_cube(
         return Ok(None);
     }
     Ok(Some((size, points)))
-}
-
-pub(crate) fn parse_cube_unbudgeted(bytes: &[u8]) -> Option<CubePoints> {
-    let (size, count) = walk_cube(bytes, |_| {})?;
-    let mut points = Vec::with_capacity(count);
-    walk_cube(bytes, |point| points.push(point))?;
-    Some((size, points))
 }
 
 fn walk_cube(bytes: &[u8], mut point: impl FnMut([f32; 3])) -> Option<(usize, usize)> {

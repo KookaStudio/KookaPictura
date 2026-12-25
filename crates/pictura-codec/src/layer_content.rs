@@ -12,10 +12,12 @@ pub mod gradient_map;
 pub mod light;
 pub mod selective_color;
 
+use std::borrow::Cow;
+
 use pictura_core::{Adjustment, AdjustmentData, FillContent};
 
 use crate::budget::DecodeBudget;
-use crate::layer_content_budget::{self, ContentAlloc};
+use crate::layer_content_budget::{self, optional, ContentError::Malformed, ContentResult};
 use crate::{DescValue, PsdError};
 
 pub use basic::{
@@ -42,8 +44,17 @@ pub use light::{decode_light, encode_light};
 pub use selective_color::encode_selective_color;
 
 pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
+    decode_adjustment_within(data, &mut DecodeBudget::unlimited())
+        .ok()
+        .flatten()
+}
+
+pub(crate) fn decode_adjustment_within(
+    data: &AdjustmentData,
+    budget: &mut DecodeBudget,
+) -> Result<Option<Adjustment>, PsdError> {
     let d = &data.data;
-    match &data.key {
+    Ok(match &data.key {
         b"nvrt" | b"invr" => Some(Adjustment::Invert),
         b"post" => crate::adjustment_params::fields::POSTERIZE_LEVELS
             .read(d)
@@ -54,35 +65,117 @@ pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
             .filter(|v| (1..=255).contains(v))
             .map(|v| Adjustment::Threshold(v as u8)),
         b"brit" => brightness_contrast::decode_brit(d),
-        b"CgEd" => brightness_contrast::decode_cged(d),
         b"levl" => basic::decode_levels(d),
-        b"hue2" | b"hue " => basic::decode_hue_saturation(d),
+        b"hue2" | b"hue " => return optional(basic::decode_hue_saturation_using(d, budget)),
         b"expA" => basic::decode_exposure(d),
         b"PkLt" => light::decode_light(d),
         b"phfl" => basic::decode_photo_filter(d),
-        b"vibA" => basic::decode_vibrance(d),
         b"shdH" => basic::decode_shadows_highlights(d),
         b"shd2" => basic::decode_shadows_highlights_local(d),
-        b"blwh" => basic::decode_black_white(d),
-        b"gdrm" | b"grdm" => gradient_map::decode_gradient_map(d),
+        b"gdrm" | b"grdm" => return optional(gradient_map::decode_gradient_map_using(d, budget)),
         b"blnc" => color_balance::decode_color_balance(d),
         b"mixr" => channel_mixer::decode_channel_mixer(d),
-        b"curv" => curves::decode_curves(d),
+        b"curv" => return optional(curves::decode_curves_using(d, budget)),
         b"selc" => selective_color::decode_selective_color(d),
-        b"clrL" => color_lookup::decode_color_lookup(d),
-        _ => None,
+        key => return optional(adjustment_descriptor(key, Descriptor::Raw(d), budget)),
+    })
+}
+
+// Resolve bytes only after dispatch. Normalization probes fill keys before adjustments.
+enum Descriptor<'a> {
+    Raw(&'a [u8]),
+    Parsed(&'a DescValue),
+}
+
+impl<'a> Descriptor<'a> {
+    fn read(self, budget: &mut DecodeBudget) -> ContentResult<Cow<'a, DescValue>> {
+        match self {
+            Self::Raw(bytes) => layer_content_budget::read_descriptor(bytes, budget)?
+                .map(Cow::Owned)
+                .ok_or(Malformed),
+            Self::Parsed(obj) => Ok(Cow::Borrowed(obj)),
+        }
     }
 }
 
-pub fn decode_fill(data: &AdjustmentData) -> Option<FillContent> {
-    match &data.key {
-        b"SoCo" => match data.data.as_slice() {
-            [r, g, b, a] => Some(FillContent::Solid([*r, *g, *b, *a])),
-            d => basic::decode_solid_fill(d),
-        },
-        b"GdFl" => fill::decode_gradient_fill(&data.data),
-        b"PtFl" => fill::decode_pattern_fill(&data.data),
+pub fn decode_adjustment_from_desc(key: &[u8; 4], obj: &DescValue) -> Option<Adjustment> {
+    adjustment_descriptor(key, Descriptor::Parsed(obj), &mut DecodeBudget::unlimited()).ok()
+}
+
+fn adjustment_descriptor(
+    key: &[u8; 4],
+    input: Descriptor<'_>,
+    budget: &mut DecodeBudget,
+) -> ContentResult<Adjustment> {
+    match key {
+        b"vibA" => basic::vibrance_from_desc(input.read(budget)?.as_ref()),
+        b"blwh" => basic::black_white_from_desc(input.read(budget)?.as_ref()),
+        b"clrL" => {
+            let input = match input {
+                Descriptor::Raw(bytes) => {
+                    Descriptor::Raw(bytes.strip_prefix(&[0, 1]).ok_or(Malformed)?)
+                }
+                parsed => parsed,
+            };
+            return color_lookup::color_lookup_from_desc_using(
+                input.read(budget)?.as_ref(),
+                budget,
+            );
+        }
+        b"CgEd" => brightness_contrast::cged_from_desc(input.read(budget)?.as_ref()),
         _ => None,
+    }
+    .ok_or(Malformed)
+}
+
+pub fn decode_fill(data: &AdjustmentData) -> Option<FillContent> {
+    decode_fill_within(data, &mut DecodeBudget::unlimited())
+        .ok()
+        .flatten()
+}
+
+pub(crate) fn decode_fill_within(
+    data: &AdjustmentData,
+    budget: &mut DecodeBudget,
+) -> Result<Option<FillContent>, PsdError> {
+    optional(fill_descriptor(
+        &data.key,
+        Descriptor::Raw(&data.data),
+        budget,
+    ))
+}
+
+pub fn decode_fill_from_desc(key: &[u8; 4], obj: &DescValue) -> Option<FillContent> {
+    decode_fill_from_desc_within(key, obj, &mut DecodeBudget::unlimited())
+        .ok()
+        .flatten()
+}
+
+pub(crate) fn decode_fill_from_desc_within(
+    key: &[u8; 4],
+    obj: &DescValue,
+    budget: &mut DecodeBudget,
+) -> Result<Option<FillContent>, PsdError> {
+    optional(fill_descriptor(key, Descriptor::Parsed(obj), budget))
+}
+
+fn fill_descriptor(
+    key: &[u8; 4],
+    input: Descriptor<'_>,
+    budget: &mut DecodeBudget,
+) -> ContentResult<FillContent> {
+    match key {
+        b"SoCo" => {
+            if let Descriptor::Raw([r, g, b, a]) = input {
+                return Ok(FillContent::Solid([*r, *g, *b, *a]));
+            }
+            basic::solid_fill_from_desc(input.read(budget)?.as_ref()).ok_or(Malformed)
+        }
+        b"GdFl" => fill::gradient_params_from_desc_using(input.read(budget)?.as_ref(), budget)
+            .map(FillContent::Gradient),
+        b"PtFl" => fill::pattern_params_from_desc_using(input.read(budget)?.as_ref(), None, budget)
+            .map(FillContent::Pattern),
+        _ => Err(Malformed),
     }
 }
 
@@ -99,116 +192,9 @@ fn vector_fill_key(obj: &DescValue) -> Option<&'static [u8; 4]> {
 }
 
 pub fn decode_vector_fill(d: &[u8]) -> Option<FillContent> {
-    let obj = crate::read_descriptor(d.get(4..)?).ok()?;
-    decode_fill_from_desc(vector_fill_key(&obj)?, &obj)
-}
-
-pub fn decode_adjustment_from_desc(key: &[u8; 4], obj: &DescValue) -> Option<Adjustment> {
-    match key {
-        b"vibA" => basic::vibrance_from_desc(obj),
-        b"blwh" => basic::black_white_from_desc(obj),
-        b"clrL" => color_lookup::color_lookup_from_desc(obj),
-        b"CgEd" => brightness_contrast::cged_from_desc(obj),
-        _ => None,
-    }
-}
-
-pub fn decode_fill_from_desc(key: &[u8; 4], obj: &DescValue) -> Option<FillContent> {
-    match key {
-        b"SoCo" => basic::solid_fill_from_desc(obj),
-        b"GdFl" => fill::gradient_params_from_desc(obj).map(FillContent::Gradient),
-        b"PtFl" => fill::pattern_params_from_desc(obj).map(FillContent::Pattern),
-        _ => None,
-    }
-}
-
-pub(crate) fn decode_adjustment_within(
-    data: &AdjustmentData,
-    budget: &mut DecodeBudget,
-) -> Result<Option<Adjustment>, PsdError> {
-    let d = &data.data;
-    match &data.key {
-        b"vibA" | b"blwh" | b"clrL" | b"CgEd" => {
-            let bytes: &[u8] = if data.key == *b"clrL" {
-                if basic::be_u16(d, 0) != Some(1) {
-                    return Ok(None);
-                }
-                let Some(bytes) = d.get(2..) else {
-                    return Ok(None);
-                };
-                bytes
-            } else {
-                d
-            };
-            let Some(obj) = layer_content_budget::read_descriptor(bytes, budget)? else {
-                return Ok(None);
-            };
-            decode_adjustment_from_desc_within(&data.key, &obj, budget)
-        }
-        b"hue2" | b"hue " | b"curv" | b"gdrm" | b"grdm" => {
-            let mut alloc = ContentAlloc::new(Some(budget));
-            let value = match &data.key {
-                b"hue2" | b"hue " => basic::decode_hue_saturation_using(d, &mut alloc),
-                b"curv" => curves::decode_curves_using(d, &mut alloc),
-                _ => gradient_map::decode_gradient_map_using(d, &mut alloc),
-            };
-            alloc.finish(value)
-        }
-        _ => Ok(decode_adjustment(data)),
-    }
-}
-
-pub(crate) fn decode_adjustment_from_desc_within(
-    key: &[u8; 4],
-    obj: &DescValue,
-    budget: &mut DecodeBudget,
-) -> Result<Option<Adjustment>, PsdError> {
-    let mut alloc = ContentAlloc::new(Some(budget));
-    let value = match key {
-        b"vibA" => basic::vibrance_from_desc(obj),
-        b"blwh" => basic::black_white_from_desc(obj),
-        b"clrL" => color_lookup::color_lookup_from_desc_using(obj, &mut alloc),
-        b"CgEd" => brightness_contrast::cged_from_desc(obj),
-        _ => None,
-    };
-    alloc.finish(value)
-}
-
-pub(crate) fn decode_fill_within(
-    data: &AdjustmentData,
-    budget: &mut DecodeBudget,
-) -> Result<Option<FillContent>, PsdError> {
-    if !matches!(&data.key, b"SoCo" | b"GdFl" | b"PtFl") {
-        return Ok(None);
-    }
-    if data.key == *b"SoCo" {
-        if let [r, g, b, a] = data.data.as_slice() {
-            return Ok(Some(FillContent::Solid([*r, *g, *b, *a])));
-        }
-    }
-    let Some(obj) = layer_content_budget::read_descriptor(&data.data, budget)? else {
-        return Ok(None);
-    };
-    decode_fill_from_desc_within(&data.key, &obj, budget)
-}
-
-pub(crate) fn decode_fill_from_desc_within(
-    key: &[u8; 4],
-    obj: &DescValue,
-    budget: &mut DecodeBudget,
-) -> Result<Option<FillContent>, PsdError> {
-    let mut alloc = ContentAlloc::new(Some(budget));
-    let value = match key {
-        b"SoCo" => basic::solid_fill_from_desc(obj),
-        b"GdFl" => {
-            fill::gradient_params_from_desc_using(obj, &mut alloc).map(FillContent::Gradient)
-        }
-        b"PtFl" => {
-            fill::pattern_params_from_desc_using(obj, None, &mut alloc).map(FillContent::Pattern)
-        }
-        _ => None,
-    };
-    alloc.finish(value)
+    decode_vector_fill_within(d, &mut DecodeBudget::unlimited())
+        .ok()
+        .flatten()
 }
 
 pub(crate) fn decode_vector_fill_within(

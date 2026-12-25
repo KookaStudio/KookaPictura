@@ -10,40 +10,45 @@
 //! self-describing), and an abstract-profile or device-link lookup decodes to a
 //! no-op. Raise either when a real fixture disagrees.
 
-use crate::layer_content_budget::ContentAlloc;
+use crate::budget::DecodeBudget;
+use crate::layer_content_budget::{self, ContentError::Malformed, ContentResult};
 use crate::DescValue;
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, ColorLookupKind, ColorLookupParams, Lut3d};
 
-use super::basic::{be_u16, desc_item};
+use super::basic::desc_item;
 
 /// `clrL`: a payload whose 2-byte version is not 1, whose descriptor does not
 /// parse, or whose `lookupType` is absent is `None`, never a panic.
 pub fn decode_color_lookup(d: &[u8]) -> Option<Adjustment> {
-    if be_u16(d, 0)? != 1 {
-        return None;
-    }
-    let obj = crate::read_descriptor(d.get(2..)?).ok()?;
-    color_lookup_from_desc(&obj)
+    super::adjustment_descriptor(
+        b"clrL",
+        super::Descriptor::Raw(d),
+        &mut DecodeBudget::unlimited(),
+    )
+    .ok()
 }
 
 pub fn color_lookup_from_desc(obj: &DescValue) -> Option<Adjustment> {
-    color_lookup_from_desc_using(obj, &mut ContentAlloc::new(None))
+    color_lookup_from_desc_using(obj, &mut DecodeBudget::unlimited()).ok()
 }
 
 pub(crate) fn color_lookup_from_desc_using(
     obj: &DescValue,
-    alloc: &mut ContentAlloc,
-) -> Option<Adjustment> {
+    budget: &mut DecodeBudget,
+) -> ContentResult<Adjustment> {
     let kind = match desc_item(obj, b"lookupType") {
-        Some(DescValue::Enum { value, .. }) => decode_kind(value)?,
-        _ => return None,
+        Some(DescValue::Enum { value, .. }) => decode_kind(value).ok_or(Malformed)?,
+        _ => return Err(Malformed),
     };
     let lookup = if kind == ColorLookupKind::ThreeDLut {
         match desc_item(obj, b"LUTFormat") {
             Some(DescValue::Enum { value, .. }) if value.as_slice() == b"LUTFormatCUBE" => {
-                tdta_payload(desc_item(obj, b"LUT3DFileData")?)
-                    .and_then(|bytes| alloc.cube(bytes))
+                let data = desc_item(obj, b"LUT3DFileData").ok_or(Malformed)?;
+                tdta_payload(data)
+                    .map(|bytes| layer_content_budget::parse_cube(bytes, budget))
+                    .transpose()?
+                    .flatten()
                     .map(|(size, points)| Lut3d { size, points })
             }
             _ => None,
@@ -51,7 +56,7 @@ pub(crate) fn color_lookup_from_desc_using(
     } else {
         None
     };
-    Some(Adjustment::ColorLookup(ColorLookupParams { kind, lookup }))
+    Ok(Adjustment::ColorLookup(ColorLookupParams { kind, lookup }))
 }
 
 /// A `lookupType` enum value, or `None` when it is not one this engine knows.
