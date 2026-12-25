@@ -14,7 +14,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "mask_display_options_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "panels/properties_panel.h"
@@ -91,7 +91,7 @@ void LayersMaskCommandsTest::initTestCase()
 
 void LayersMaskCommandsTest::cleanup()
 {
-    panel_->setDialogDriverForTest({});
+    layersTest(*panel_).setDialogDriverForTest({});
     while (window_->activeDocumentIndex() >= 0) {
         window_->closeDocument(window_->activeDocumentIndex(), false);
     }
@@ -127,12 +127,12 @@ void LayersMaskCommandsTest::rowMenuFollowsTheMaskState()
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
     const auto expect = [&](bool add, bool del, bool enable, bool disable) {
-        QCOMPARE(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Add Layer Mask")), add);
-        QCOMPARE(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Delete Layer Mask")),
+        QCOMPARE(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Add Layer Mask")), add);
+        QCOMPARE(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Delete Layer Mask")),
                  del);
-        QCOMPARE(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Enable Layer Mask")),
+        QCOMPARE(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Enable Layer Mask")),
                  enable);
-        QCOMPARE(panel_->rowMenuEnabledForPathForTest(path, QStringLiteral("Disable Layer Mask")),
+        QCOMPARE(layersTest(*panel_).rowMenuEnabledForPathForTest(path, QStringLiteral("Disable Layer Mask")),
                  disable);
     };
     expect(true, false, false, false);
@@ -152,27 +152,27 @@ void LayersMaskCommandsTest::maskButtonFollowsTheMasks()
     const QString path = fillLayer(16);
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
-    QCOMPARE(panel_->maskButtonToolTipForTest(), QStringLiteral("Add layer mask"));
-    QVERIFY(panel_->maskButtonEnabledForTest());
+    QCOMPARE(layersTest(*panel_).maskButtonToolTipForTest(), QStringLiteral("Add layer mask"));
+    QVERIFY(layersTest(*panel_).maskButtonEnabledForTest());
 
-    panel_->clickMaskButtonForTest();
+    layersTest(*panel_).clickMaskButtonForTest();
     QCoreApplication::processEvents();
     QVERIFY2(pictura::layer_mask_present(*view), "the first click adds a layer mask");
     QVERIFY(!pictura::vector_mask_present(*view));
-    QCOMPARE(panel_->maskButtonToolTipForTest(), QStringLiteral("Add vector mask"));
+    QCOMPARE(layersTest(*panel_).maskButtonToolTipForTest(), QStringLiteral("Add vector mask"));
 
-    panel_->clickMaskButtonForTest();
+    layersTest(*panel_).clickMaskButtonForTest();
     QCoreApplication::processEvents();
     QVERIFY2(pictura::vector_mask_present(*view), "the second click adds a vector mask");
-    QCOMPARE(panel_->maskButtonToolTipForTest(), QStringLiteral("Add a mask"));
-    QVERIFY2(!panel_->maskButtonEnabledForTest(), "nothing left to add");
+    QCOMPARE(layersTest(*panel_).maskButtonToolTipForTest(), QStringLiteral("Add a mask"));
+    QVERIFY2(!layersTest(*panel_).maskButtonEnabledForTest(), "nothing left to add");
 
     QVERIFY(pictura::vector_mask_delete(*view));
     QVERIFY(pictura::layer_mask_delete(*view));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QCOMPARE(panel_->maskButtonToolTipForTest(), QStringLiteral("Add layer mask"));
-    QVERIFY(panel_->maskButtonEnabledForTest());
+    QCOMPARE(layersTest(*panel_).maskButtonToolTipForTest(), QStringLiteral("Add layer mask"));
+    QVERIFY(layersTest(*panel_).maskButtonEnabledForTest());
 }
 
 // lmk_strip_sel: with a selection, the mask button adds a reveal-selection mask.
@@ -182,11 +182,11 @@ void LayersMaskCommandsTest::maskButtonRespectsSelection()
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view->select_rect(4, 4, 6, 6, QStringLiteral("new"), 0.0));
-    panel_->clickMaskButtonForTest();
+    layersTest(*panel_).clickMaskButtonForTest();
     QCoreApplication::processEvents();
     QVERIFY2(pictura::layer_mask_present(*view), "the button added a mask");
     view->deselect();
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("maskAdd"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("maskAdd"), path));
     QVERIFY2(view->selection_coverage(5, 5) > 0, "the mask holds the selection");
     QCOMPARE(view->selection_coverage(12, 12), 0);
 }
@@ -197,11 +197,11 @@ void LayersMaskCommandsTest::maskButtonAltHidesAll()
     const QString path = fillLayer(16);
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
-    panel_->altClickMaskButtonForTest();
+    layersTest(*panel_).altClickMaskButtonForTest();
     QCoreApplication::processEvents();
     QVERIFY2(pictura::layer_mask_present(*view), "the button added a mask");
     view->deselect();
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("maskAdd"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("maskAdd"), path));
     QCOMPARE(view->selection_coverage(8, 8), 0);
 }
 
@@ -226,15 +226,15 @@ void LayersMaskCommandsTest::maskMenuRows()
         QStringLiteral("Intersect Mask With Selection"),
         QStringLiteral("Refine Mask…"),
         QStringLiteral("Mask Options…")};
-    QCOMPARE(panel_->maskMenuTextsForPathForTest(path), expected);
+    QCOMPARE(layersTest(*panel_).maskMenuTextsForPathForTest(path), expected);
     for (const QString& text : expected) {
-        QVERIFY2(panel_->maskMenuEnabledForPathForTest(path, text), qPrintable(text));
+        QVERIFY2(layersTest(*panel_).maskMenuEnabledForPathForTest(path, text), qPrintable(text));
     }
 
     QVERIFY(pictura::layer_mask_set_enabled_path(*view, path, false));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QCOMPARE(panel_->maskMenuTextsForPathForTest(path).first(),
+    QCOMPARE(layersTest(*panel_).maskMenuTextsForPathForTest(path).first(),
              QStringLiteral("Enable Layer Mask"));
 }
 
@@ -248,21 +248,21 @@ void LayersMaskCommandsTest::maskMenuActions()
     const quint32 hidden = view->sample_argb(8, 8);
     const int base = view->history_count();
 
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("enableLayerMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("enableLayerMask"), path));
     QVERIFY(pictura::layer_mask_disabled_path(*view, path));
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("enableLayerMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("enableLayerMask"), path));
     QVERIFY(!pictura::layer_mask_disabled_path(*view, path));
     QCOMPARE(view->history_count(), base + 2);
 
     // Apply bakes the hide-all mask into the layer's alpha.
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("applyLayerMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("applyLayerMask"), path));
     QVERIFY(!pictura::layer_mask_present_path(*view, path));
     QCOMPARE(view->history_label(base + 2), QStringLiteral("Apply Layer Mask"));
     QCOMPARE(view->sample_argb(8, 8), hidden);
 
     QVERIFY(view->undo());
     QVERIFY(pictura::layer_mask_present_path(*view, path));
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("deleteLayerMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("deleteLayerMask"), path));
     QVERIFY(!pictura::layer_mask_present_path(*view, path));
     QVERIFY2(view->sample_argb(8, 8) != hidden, "delete discards the mask: the layer shows");
 }
@@ -282,7 +282,7 @@ void LayersMaskCommandsTest::refineMask()
 
     QString title;
     int output = -1;
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         title = dialog.windowTitle();
         auto* refine = qobject_cast<pictura::RefineEdgeDialog*>(&dialog);
         output = refine ? refine->outputTo() : -1;
@@ -292,7 +292,7 @@ void LayersMaskCommandsTest::refineMask()
         }
         return feather != nullptr;
     });
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("refineMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("refineMask"), path));
     QCOMPARE(title, QStringLiteral("Refine Mask"));
     QCOMPARE(output, 1);
     QCOMPARE(view->history_count(), base + 1);
@@ -317,7 +317,7 @@ void LayersMaskCommandsTest::refineMaskBrushes()
     const int base = view->history_count();
 
     int recorded = 0;
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         auto* refine = qobject_cast<pictura::RefineEdgeDialog*>(&dialog);
         auto* canvas = window_->imageView();
         if (!refine || !canvas) {
@@ -329,7 +329,7 @@ void LayersMaskCommandsTest::refineMaskBrushes()
         recorded = refine->dabsForTest().size();
         return true;
     });
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("refineMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("refineMask"), path));
     QCOMPARE(recorded, 1);
     QCOMPARE(view->history_count(), base + 1);
     QCOMPARE(view->history_label(base), QStringLiteral("Refine Mask"));
@@ -354,14 +354,14 @@ void LayersMaskCommandsTest::refineMaskOnAFillLayer()
     QVERIFY(pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-selection")));
     view->deselect();
     const int base = view->history_count();
-    panel_->setDialogDriverForTest([](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([](QDialog& dialog) {
         auto* feather = dialog.findChild<QSpinBox*>(QStringLiteral("refineFeather"));
         if (feather) {
             feather->setValue(4);
         }
         return feather != nullptr;
     });
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("refineMask"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("refineMask"), path));
     QCOMPARE(view->history_count(), base + 1);
     QCOMPARE(view->history_label(base), QStringLiteral("Refine Mask"));
     QVERIFY(pictura::layer_mask_present_path(*view, path));
@@ -382,10 +382,10 @@ void LayersMaskCommandsTest::applyNeedsAPixelLayer()
     QVERIFY(pictura::layer_mask_add_path(*view, fill, QStringLiteral("hide-all")));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY(!panel_->maskMenuEnabledForPathForTest(fill, QStringLiteral("Apply Layer Mask")));
-    QVERIFY(panel_->maskMenuEnabledForPathForTest(fill, QStringLiteral("Delete Layer Mask")));
+    QVERIFY(!layersTest(*panel_).maskMenuEnabledForPathForTest(fill, QStringLiteral("Apply Layer Mask")));
+    QVERIFY(layersTest(*panel_).maskMenuEnabledForPathForTest(fill, QStringLiteral("Delete Layer Mask")));
     const int history = view->history_count();
-    QVERIFY2(!panel_->performMaskActionForTest(QStringLiteral("applyLayerMask"), fill),
+    QVERIFY2(!layersTest(*panel_).performMaskActionForTest(QStringLiteral("applyLayerMask"), fill),
              "the bridge refuses too");
     QVERIFY(pictura::layer_mask_present_path(*view, fill));
     QCOMPARE(view->history_count(), history);
@@ -405,14 +405,14 @@ void LayersMaskCommandsTest::rubylithOverlay()
     const quint32 before = view->sample_argb(16, 16);
     const int history = view->history_count();
 
-    QVERIFY(panel_->altShiftClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).altShiftClickMaskThumbnailForTest(path));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_overlay_path(*view), path);
     QVERIFY2(!canvas->maskOverlayForTest().isNull(), "the canvas draws the overlay");
     QCOMPARE(view->sample_argb(16, 16), before);
     QCOMPARE(view->history_count(), history);
 
-    QVERIFY(panel_->altShiftClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).altShiftClickMaskThumbnailForTest(path));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_overlay_path(*view).isEmpty());
     QVERIFY(canvas->maskOverlayForTest().isNull());
@@ -431,10 +431,10 @@ void LayersMaskCommandsTest::rubylithEndsWithItsLayer()
     QCoreApplication::processEvents();
     panel_->refresh();
 
-    QVERIFY(panel_->altShiftClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).altShiftClickMaskThumbnailForTest(path));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_overlay_path(*view), path);
-    QVERIFY(panel_->performRowActionForTest(QStringLiteral("moveDown"), path));
+    QVERIFY(layersTest(*panel_).performRowActionForTest(QStringLiteral("moveDown"), path));
     QCoreApplication::processEvents();
     QVERIFY2(pictura::mask_overlay_path(*view).isEmpty(), "a move ends the overlay");
     QVERIFY(window_->imageView()->maskOverlayForTest().isNull());
@@ -447,7 +447,7 @@ void LayersMaskCommandsTest::rubylithEndsWithItsLayer()
                               ? QStringLiteral("0")
                               : QStringLiteral("1");
     QVERIFY(moved != path);
-    QVERIFY(panel_->altShiftClickMaskThumbnailForTest(moved));
+    QVERIFY(layersTest(*panel_).altShiftClickMaskThumbnailForTest(moved));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_overlay_path(*view), moved);
     window_->selectLayerPath(moved == QStringLiteral("0") ? QStringLiteral("1")
@@ -468,7 +468,7 @@ void LayersMaskCommandsTest::maskOptions()
 
     QColor shownColor;
     int shownOpacity = -1;
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         auto* options = qobject_cast<pictura::MaskDisplayOptionsDialog*>(&dialog);
         if (!options) {
             return false;
@@ -479,7 +479,7 @@ void LayersMaskCommandsTest::maskOptions()
         options->setOpacity(80);
         return true;
     });
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("maskOptions"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("maskOptions"), path));
     QCOMPARE(shownColor, QColor(255, 0, 0));
     QCOMPARE(shownOpacity, 50);
     QCOMPARE(pictura::mask_display_color(*view), 0xFF0000FFu);
@@ -503,26 +503,26 @@ void LayersMaskCommandsTest::vectorMaskMenu()
     QCoreApplication::processEvents();
     panel_->refresh();
 
-    QCOMPARE(panel_->maskMenuTextsForPathForTest(path).first(),
+    QCOMPARE(layersTest(*panel_).maskMenuTextsForPathForTest(path).first(),
              QStringLiteral("Disable Layer Mask"));
     // The vector thumbnail sits right of the layer-mask thumbnail.
-    QCOMPARE(panel_->vectorMenuTextsForTest(path),
+    QCOMPARE(layersTest(*panel_).vectorMenuTextsForTest(path),
              (QStringList{QStringLiteral("Disable Vector Mask"),
                           QStringLiteral("Delete Vector Mask"),
                           QStringLiteral("Rasterize Vector Mask")}));
 
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("vectorToggleEnabled"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("vectorToggleEnabled"), path));
     QVERIFY(pictura::vector_mask_disabled(*view));
     panel_->refresh();
-    QCOMPARE(panel_->vectorMenuTextsForTest(path).first(), QStringLiteral("Enable Vector Mask"));
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("vectorToggleEnabled"), path));
+    QCOMPARE(layersTest(*panel_).vectorMenuTextsForTest(path).first(), QStringLiteral("Enable Vector Mask"));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("vectorToggleEnabled"), path));
     QVERIFY(!pictura::vector_mask_disabled(*view));
 
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("vectorDelete"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("vectorDelete"), path));
     QVERIFY(!pictura::vector_mask_present(*view));
     QVERIFY(view->undo());
     QVERIFY(pictura::vector_mask_present(*view));
-    QVERIFY(panel_->performMaskActionForTest(QStringLiteral("vectorRasterize"), path));
+    QVERIFY(layersTest(*panel_).performMaskActionForTest(QStringLiteral("vectorRasterize"), path));
     QVERIFY(!pictura::vector_mask_present(*view));
     QCOMPARE(view->history_label(view->history_count() - 1),
              QStringLiteral("Rasterize Vector Mask"));
@@ -544,7 +544,7 @@ void LayersMaskCommandsTest::trashDeletesTheVectorMask()
     bool accept = false;
     bool dontShow = false;
     int prompts = 0;
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         ++prompts;
         auto* box = qobject_cast<QMessageBox*>(&dialog);
         prompt = box ? box->text() : QString();
@@ -555,7 +555,7 @@ void LayersMaskCommandsTest::trashDeletesTheVectorMask()
     });
 
     // Cancel keeps both masks and the layer.
-    panel_->clickDeleteButtonForTest();
+    layersTest(*panel_).clickDeleteButtonForTest();
     QCOMPARE(prompt, QStringLiteral("Delete Vector Mask?"));
     QVERIFY(pictura::vector_mask_present(*view));
     QVERIFY(pictura::layer_mask_present(*view));
@@ -563,7 +563,7 @@ void LayersMaskCommandsTest::trashDeletesTheVectorMask()
     // OK deletes only the vector mask.
     accept = true;
     dontShow = true;
-    panel_->clickDeleteButtonForTest();
+    layersTest(*panel_).clickDeleteButtonForTest();
     QCoreApplication::processEvents();
     QVERIFY(!pictura::vector_mask_present(*view));
     QVERIFY(pictura::layer_mask_present(*view));
@@ -574,7 +574,7 @@ void LayersMaskCommandsTest::trashDeletesTheVectorMask()
     QVERIFY(pictura::vector_mask_add(*view, QStringLiteral("reveal-all")));
     QCoreApplication::processEvents();
     panel_->refresh();
-    panel_->clickDeleteButtonForTest();
+    layersTest(*panel_).clickDeleteButtonForTest();
     QCOMPARE(prompts, 2);
     QVERIFY(!pictura::vector_mask_present(*view));
     QCOMPARE(view->layer_count(), layers);
@@ -608,12 +608,12 @@ void LayersMaskCommandsTest::trashActsOnTheSelectedRow()
     QVERIFY2(panel_->currentPath() != path, "the current row left the selection");
 
     int prompts = 0;
-    panel_->setDialogDriverForTest([&](QDialog&) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog&) {
         ++prompts;
         return true;
     });
-    QVERIFY(panel_->deleteButtonEnabledForTest());
-    panel_->clickDeleteButtonForTest();
+    QVERIFY(layersTest(*panel_).deleteButtonEnabledForTest());
+    layersTest(*panel_).clickDeleteButtonForTest();
     QCoreApplication::processEvents();
     QCOMPARE(prompts, 1);
     QCOMPARE(view->layer_count(), layers);
@@ -648,7 +648,7 @@ void LayersMaskCommandsTest::groupMaskThumbnailActivates()
     QVERIFY2(!row.maskThumbnail.isNull(), "a group mask has a document-sized thumbnail");
     panel_->refresh();
     QCoreApplication::processEvents();
-    const bool clicked = panel_->clickMaskThumbnailForTest(group);
+    const bool clicked = layersTest(*panel_).clickMaskThumbnailForTest(group);
     QVERIFY2(clicked, "the group mask thumbnail is clickable");
     QTRY_COMPARE(pictura::mask_edit_target_get(*view), group);
 }
@@ -689,19 +689,19 @@ void LayersMaskCommandsTest::addMaskSubmenu()
     view->deselect();
 
     const QStringList submenu =
-        panel_->rowMenuSubmenuTextsForPathForTest(path, QStringLiteral("Add Layer Mask"));
+        layersTest(*panel_).rowMenuSubmenuTextsForPathForTest(path, QStringLiteral("Add Layer Mask"));
     QCOMPARE(submenu,
              (QStringList{QStringLiteral("Reveal All"), QStringLiteral("Hide All"),
                           QStringLiteral("Reveal Selection"), QStringLiteral("Hide Selection"),
                           QStringLiteral("From Transparency")}));
-    QVERIFY2(panel_->rowMenuSubmenuItemEnabledForPathForTest(
+    QVERIFY2(layersTest(*panel_).rowMenuSubmenuItemEnabledForPathForTest(
                  path, QStringLiteral("Add Layer Mask"), QStringLiteral("Reveal All")),
              "Reveal All is enabled without a selection");
-    QVERIFY2(!panel_->rowMenuSubmenuItemEnabledForPathForTest(
+    QVERIFY2(!layersTest(*panel_).rowMenuSubmenuItemEnabledForPathForTest(
                  path, QStringLiteral("Add Layer Mask"), QStringLiteral("Reveal Selection")),
              "Reveal Selection is disabled without a selection");
     view->select_all();
-    QVERIFY2(panel_->rowMenuSubmenuItemEnabledForPathForTest(
+    QVERIFY2(layersTest(*panel_).rowMenuSubmenuItemEnabledForPathForTest(
                  path, QStringLiteral("Add Layer Mask"), QStringLiteral("Reveal Selection")),
              "Reveal Selection is enabled with a selection");
     view->deselect();
@@ -751,7 +751,7 @@ void LayersMaskCommandsTest::layerMenuApplyAvailability()
     QVERIFY(!registry->action(QString::fromLatin1(pictura::command_ids::LayerMaskApply))
                  ->isEnabled());
     // The mask-thumbnail menu and the Properties panel agree with the Layer menu.
-    QVERIFY2(!panel_->maskMenuEnabledForPathForTest(path, QStringLiteral("Apply Layer Mask")),
+    QVERIFY2(!layersTest(*panel_).maskMenuEnabledForPathForTest(path, QStringLiteral("Apply Layer Mask")),
              "the mask-thumbnail menu greys out Apply on an adjustment");
 
     const QString group = view->add_group_in(QString());
@@ -767,7 +767,7 @@ void LayersMaskCommandsTest::layerMenuApplyAvailability()
     auto* apply = properties->findChild<QToolButton*>(QStringLiteral("propertiesMaskApply"));
     QVERIFY(apply != nullptr);
     QVERIFY2(!apply->isEnabled(), "the Properties panel greys out Apply on a group");
-    QVERIFY2(!panel_->maskMenuEnabledForPathForTest(group, QStringLiteral("Apply Layer Mask")),
+    QVERIFY2(!layersTest(*panel_).maskMenuEnabledForPathForTest(group, QStringLiteral("Apply Layer Mask")),
              "the mask-thumbnail menu greys out Apply on a group");
 }
 
@@ -840,11 +840,11 @@ void LayersMaskCommandsTest::vectorThumbnailSelectsTheMaskPath()
                                               1, Qt::MatchExactly | Qt::MatchRecursive);
     QVERIFY(!matches.isEmpty());
     const QRect visual = tree->visualRect(matches.front());
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     const QRect thumb = delegate->vectorMaskThumbRect(
         QRect(0, 0, visual.width(), visual.height()), matches.front());
     QVERIFY(!thumb.isEmpty());
-    const QPoint at = panel_->rowViewportRectForTest(path).topLeft() + thumb.center();
+    const QPoint at = layersTest(*panel_).rowViewportRectForTest(path).topLeft() + thumb.center();
 
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, at);
     QCoreApplication::processEvents();

@@ -4,7 +4,7 @@
 
 #include "commands.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/view_bridge.h"
 
@@ -61,9 +61,9 @@ int pictura::runLayersDragChecks(pictura::PicturaMainWindow& frame)
         // the view starts a drag instead of extending the selection. The
         // observable is the flags (the root cause); a real QDrag::exec is not
         // synthesized because it would block outside a live platform drag loop.
-        const bool flagsTop = panel->layerDragFlagsForTest(top);
-        const bool flagsBottom = panel->layerDragFlagsForTest(bottom);
-        const bool viewDrag = panel->treeDragEnabledForTest();
+        const bool flagsTop = layersTest(*panel).layerDragFlagsForTest(top);
+        const bool flagsBottom = layersTest(*panel).layerDragFlagsForTest(bottom);
+        const bool viewDrag = layersTest(*panel).treeDragEnabledForTest();
         ST_PASS("lpr_drag_flags top=%d bottom=%d view=%d", flagsTop ? 1 : 0,
                 flagsBottom ? 1 : 0, viewDrag ? 1 : 0);
         if (!flagsTop || !flagsBottom || !viewDrag) {
@@ -77,8 +77,8 @@ int pictura::runLayersDragChecks(pictura::PicturaMainWindow& frame)
         const bool colored = view->set_layer_color(bottom.toInt(), 1);
         panel->selectPaths(QStringList{}, QString());
         panel->refresh();
-        const QColor tinted = panel->rowGutterColorForTest(bottom);
-        const QColor plain = panel->rowGutterColorForTest(top);
+        const QColor tinted = layersTest(*panel).rowGutterColorForTest(bottom);
+        const QColor plain = layersTest(*panel).rowGutterColorForTest(top);
         const bool tintOk = colored && tinted.isValid() && plain.isValid()
             && tinted.red() > plain.red() && tinted.red() > tinted.green() + 20
             && tinted.red() > tinted.blue() + 20;
@@ -91,9 +91,9 @@ int pictura::runLayersDragChecks(pictura::PicturaMainWindow& frame)
 
         // lpr_rename_name_only (302): edit triggers are off; a double-click in
         // the name rect opens the editor, one in the eye gutter does not.
-        const bool triggersOff = panel->editTriggersDisabledForTest();
-        const bool nameOpens = panel->doubleClickAtForTest(top, true);
-        const bool eyeOpens = panel->doubleClickAtForTest(top, false);
+        const bool triggersOff = layersTest(*panel).editTriggersDisabledForTest();
+        const bool nameOpens = layersTest(*panel).doubleClickAtForTest(top, true);
+        const bool eyeOpens = layersTest(*panel).doubleClickAtForTest(top, false);
         ST_BEGIN("lpr_rename_name_only");
         ST_PASS("lpr_rename_name_only triggers=%d name=%d eye=%d", triggersOff ? 1 : 0,
                 nameOpens ? 1 : 0, eyeOpens ? 1 : 0);
@@ -143,8 +143,8 @@ int pictura::runLayersDragChecks(pictura::PicturaMainWindow& frame)
             view->set_layer_name_path(g, QStringLiteral("G"));
             panel->refresh();
             const int base = view->history_count();
-            const bool valid = panel->canMoveForTest(a, g, 2);
-            const bool dropped = panel->dropIntoForTest(a, g);
+            const bool valid = layersTest(*panel).canMoveForTest(a, g, 2);
+            const bool dropped = layersTest(*panel).dropIntoForTest(a, g);
             const int childRow = rowForPath(view, QStringLiteral("1/0"));
             const int groupRow = rowForPath(view, QStringLiteral("1"));
             const bool nested = childRow >= 0
@@ -182,7 +182,7 @@ int pictura::runLayersDragChecks(pictura::PicturaMainWindow& frame)
             view->set_layer_name_path(sibling, QStringLiteral("S"));
             panel->refresh();
             const int base = view->history_count();
-            const bool dropped = panel->dropAtForTest(child, sibling, true);
+            const bool dropped = layersTest(*panel).dropAtForTest(child, sibling, true);
             const bool leftGroup = rowForPath(view, QStringLiteral("1/0")) < 0;
             const int movedRow = rowForPath(view, QStringLiteral("3"));
             const bool atRoot = movedRow >= 0

@@ -15,7 +15,7 @@
 
 #include "frame.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "selftest_paint_fixture.h"
 #include "toolbox.h"
 
@@ -159,7 +159,7 @@ void MaskEditTest::maskThumbnailOnNonActiveRowKeepsTarget()
     panel->refresh();
     QCoreApplication::processEvents();
 
-    QVERIFY(panel->clickMaskThumbnailForTest(base));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(base));
     QCoreApplication::processEvents();
     QCOMPARE(view->active_layer_path(), base);
     QCOMPARE(pictura::mask_edit_target_get(*view), base);
@@ -196,7 +196,7 @@ void MaskEditTest::ctrlClickMaskLoadsSelection()
     panel->refresh();
     QCoreApplication::processEvents();
 
-    QVERIFY(panel->ctrlClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel).ctrlClickMaskThumbnailForTest(path));
     QCoreApplication::processEvents();
     QVERIFY2(view->selection_coverage(8, 8) > 0, "the mask loaded as a selection");
     QCOMPARE(panel->selectedPaths().size(), 1);
@@ -420,7 +420,7 @@ void MaskEditTest::colorsFollowTheEditTarget()
     QCOMPARE(colors->background(), QColor(Qt::black));
 
     // Switch to the layer's pixels and set the image pair.
-    QVERIFY(panel->clickLayerThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_edit_target_get(*view).isEmpty());
     const QColor imageFg(200, 40, 40);
@@ -429,7 +429,7 @@ void MaskEditTest::colorsFollowTheEditTarget()
     colors->setBackground(imageBg);
 
     // Back to the mask: it remembers its own pair (white/black).
-    QVERIFY(panel->clickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_edit_target_get(*view), layer);
     QTRY_COMPARE(colors->foreground(), QColor(Qt::white));
@@ -438,13 +438,13 @@ void MaskEditTest::colorsFollowTheEditTarget()
     // The mask remembers its own pair; the image gets its pair back.
     const QColor maskFg(128, 128, 128);
     colors->setForeground(maskFg);
-    QVERIFY(panel->clickLayerThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_edit_target_get(*view).isEmpty());
     QTRY_COMPARE(colors->foreground(), imageFg);
     QTRY_COMPARE(colors->background(), imageBg);
 
-    QVERIFY(panel->clickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QTRY_COMPARE(colors->foreground(), maskFg);
     QTRY_COMPARE(colors->background(), QColor(Qt::black));
@@ -480,7 +480,7 @@ void MaskEditTest::resetColorsFollowTheEditTarget()
     QCOMPARE(colors->foreground(), QColor(Qt::white));
     QCOMPARE(colors->background(), QColor(Qt::black));
 
-    QVERIFY(panel->clickLayerThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickLayerThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_edit_target_get(*f.view).isEmpty());
     colors->setForeground(QColor(200, 40, 40));
@@ -522,7 +522,7 @@ void MaskEditTest::moveSelectionOnMaskMovesCoverage()
     QCOMPARE(f.view->sample_argb(16, 8), blue);
     QCOMPARE(f.view->sample_argb(8, 8), 0xffffffffu);
     QCOMPARE(pictura::selection_api::bounds(*f.view).toString(), QStringLiteral("8 0 24 32"));
-    QVERIFY2(panel->rowHasMaskForTest(layer), "the mask survives the move");
+    QVERIFY2(layersTest(*panel).rowHasMaskForTest(layer), "the mask survives the move");
 
     // Undo restores the mask and the selection.
     QVERIFY(f.view->undo());
@@ -582,7 +582,7 @@ void MaskEditTest::altDragCopiesMaskCoverage()
     QCOMPARE(f.view->history_label(base), QStringLiteral("Move Selection"));
     QCOMPARE(f.view->layer_count(), layers);
     QCOMPARE(f.view->active_layer_path(), active);
-    QVERIFY2(panel->rowHasMaskForTest(layer), "the mask survives the copy");
+    QVERIFY2(layersTest(*panel).rowHasMaskForTest(layer), "the mask survives the copy");
     QCOMPARE(f.view->sample_argb(8, 8), blue);
     QCOMPARE(f.view->sample_argb(20, 8), blue);
 }
@@ -615,7 +615,7 @@ void MaskEditTest::ctrlDragOnMaskMovesCoverage()
     QCOMPARE(f.view->sample_argb(16, 8), blue);
     QCOMPARE(f.view->sample_argb(8, 8), 0xffffffffu);
     QCOMPARE(pictura::selection_api::bounds(*f.view).toString(), QStringLiteral("8 0 24 32"));
-    QVERIFY2(panel->rowHasMaskForTest(layer), "the mask survives the Ctrl move");
+    QVERIFY2(layersTest(*panel).rowHasMaskForTest(layer), "the mask survives the Ctrl move");
 
     // The layer pixels never moved: deleting the mask reveals the same blue.
     QVERIFY(pictura::layer_mask_delete_path(*f.view, layer));
@@ -658,28 +658,28 @@ void MaskEditTest::maskSoloView()
     panel->refresh();
     frame.show();
     QTest::qWait(0);
-    QVERIFY2(panel->altClickMaskThumbnailForTest(layer), "mask thumbnail exists");
+    QVERIFY2(layersTest(*panel).altClickMaskThumbnailForTest(layer), "mask thumbnail exists");
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_solo_get(*view), layer);
-    QVERIFY2(panel->rowMaskTargetForTest(layer), "the mask stays the edit target");
+    QVERIFY2(layersTest(*panel).rowMaskTargetForTest(layer), "the mask stays the edit target");
     QCOMPARE(view->history_count(), base);
 
     // A second Alt-click restores; Alt then a plain click restores too.
-    QVERIFY(panel->altClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).altClickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_solo_get(*view).isEmpty());
-    QVERIFY(panel->altClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).altClickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_solo_get(*view), layer);
-    QVERIFY(panel->clickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).clickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_solo_get(*view).isEmpty());
 
     // Alt+Shift is reserved for rubylith: neither solos nor disables.
-    QVERIFY(panel->altShiftClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).altShiftClickMaskThumbnailForTest(layer));
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_solo_get(*view).isEmpty());
-    QVERIFY2(!panel->rowMaskDisabledForTest(layer), "Alt+Shift did not disable the mask");
+    QVERIFY2(!layersTest(*panel).rowMaskDisabledForTest(layer), "Alt+Shift did not disable the mask");
 
     // Painting the soloed mask keeps the mode and records one edit.
     QVERIFY(pictura::mask_solo_set(*view, layer));
@@ -723,7 +723,7 @@ void MaskEditTest::maskContextMenu()
     QTest::qWait(0);
 
     // The menu lists the CS6 items and order.
-    QCOMPARE(panel->maskMenuTextsForPathForTest(layer),
+    QCOMPARE(layersTest(*panel).maskMenuTextsForPathForTest(layer),
              QStringList({QStringLiteral("Disable Layer Mask"),
                           QStringLiteral("Delete Layer Mask"), QStringLiteral("Apply Layer Mask"),
                           QStringLiteral("Add Mask To Selection"),
@@ -733,15 +733,15 @@ void MaskEditTest::maskContextMenu()
 
     // Refine Mask and Mask Options open their dialogs (tst_layers_mask_commands);
     // Apply and Delete are enabled.
-    QVERIFY(panel->maskMenuEnabledForPathForTest(layer, QStringLiteral("Refine Mask…")));
-    QVERIFY(panel->maskMenuEnabledForPathForTest(layer, QStringLiteral("Mask Options…")));
-    QVERIFY(panel->maskMenuEnabledForPathForTest(layer, QStringLiteral("Apply Layer Mask")));
-    QVERIFY(panel->maskMenuEnabledForPathForTest(layer, QStringLiteral("Delete Layer Mask")));
+    QVERIFY(layersTest(*panel).maskMenuEnabledForPathForTest(layer, QStringLiteral("Refine Mask…")));
+    QVERIFY(layersTest(*panel).maskMenuEnabledForPathForTest(layer, QStringLiteral("Mask Options…")));
+    QVERIFY(layersTest(*panel).maskMenuEnabledForPathForTest(layer, QStringLiteral("Apply Layer Mask")));
+    QVERIFY(layersTest(*panel).maskMenuEnabledForPathForTest(layer, QStringLiteral("Delete Layer Mask")));
 
     // The enable/disable label follows the state.
     QVERIFY(pictura::layer_mask_set_enabled_path(*view, layer, false));
     panel->refresh();
-    const QStringList off = panel->maskMenuTextsForPathForTest(layer);
+    const QStringList off = layersTest(*panel).maskMenuTextsForPathForTest(layer);
     QVERIFY(off.contains(QStringLiteral("Enable Layer Mask")));
     QVERIFY(!off.contains(QStringLiteral("Disable Layer Mask")));
     QVERIFY(pictura::layer_mask_set_enabled_path(*view, layer, true));
@@ -749,9 +749,9 @@ void MaskEditTest::maskContextMenu()
 
     // Apply folds the coverage into the layer and clears the mask, one state.
     const int base = view->history_count();
-    QVERIFY(panel->performMaskActionForTest(QStringLiteral("applyLayerMask"), layer));
+    QVERIFY(layersTest(*panel).performMaskActionForTest(QStringLiteral("applyLayerMask"), layer));
     panel->refresh();
-    QVERIFY2(!panel->rowHasMaskForTest(layer), "apply removed the mask");
+    QVERIFY2(!layersTest(*panel).rowHasMaskForTest(layer), "apply removed the mask");
     QCOMPARE(view->history_count(), base + 1);
     QCOMPARE(view->history_label(base), QStringLiteral("Apply Layer Mask"));
 
@@ -762,15 +762,15 @@ void MaskEditTest::maskContextMenu()
     QVERIFY(view->convert_to_smart_object(smart));
     QVERIFY(pictura::layer_mask_add_path(*view, smart, QStringLiteral("reveal-all")));
     panel->refresh();
-    QVERIFY(panel->rowSmartObjectForTest(smart));
-    QVERIFY2(!panel->maskMenuEnabledForPathForTest(smart, QStringLiteral("Apply Layer Mask")),
+    QVERIFY(layersTest(*panel).rowSmartObjectForTest(smart));
+    QVERIFY2(!layersTest(*panel).maskMenuEnabledForPathForTest(smart, QStringLiteral("Apply Layer Mask")),
              "apply disabled for a smart object");
 
     // The selection commands load the mask coverage (white = selected).
     QVERIFY(view->select_rect(0, 0, 16, 32, QStringLiteral("new"), 0.0));
     QVERIFY(pictura::layer_mask_add_path(*view, layer, QStringLiteral("reveal-selection")));
     view->deselect();
-    QVERIFY(panel->performMaskActionForTest(QStringLiteral("maskAdd"), layer));
+    QVERIFY(layersTest(*panel).performMaskActionForTest(QStringLiteral("maskAdd"), layer));
     QVERIFY2(view->selection_coverage(4, 16) > 0, "the mask's left half is selected");
     QCOMPARE(view->selection_coverage(28, 16), 0);
 
@@ -796,7 +796,7 @@ void MaskEditTest::maskContextMenu()
     const int fillBase = view->history_count();
     QTest::keyClick(panel, Qt::Key_Delete);
     panel->refresh();
-    QVERIFY2(panel->rowHasMaskForTest(layer), "Delete filled the selection, mask survives");
+    QVERIFY2(layersTest(*panel).rowHasMaskForTest(layer), "Delete filled the selection, mask survives");
     QCOMPARE(view->history_label(fillBase), QStringLiteral("Fill"));
     QCOMPARE(view->history_count(), fillBase + 1);
     QCOMPARE(view->sample_argb(24, 16), revealed);
@@ -807,7 +807,7 @@ void MaskEditTest::maskContextMenu()
     const int delBase = view->history_count();
     QTest::keyClick(panel, Qt::Key_Delete);
     panel->refresh();
-    QVERIFY2(!panel->rowHasMaskForTest(layer), "Delete removed the mask");
+    QVERIFY2(!layersTest(*panel).rowHasMaskForTest(layer), "Delete removed the mask");
     QCOMPARE(view->history_count(), delBase + 1);
 
     frame.closeDocument(doc, false);
@@ -1018,10 +1018,10 @@ void MaskEditTest::maskSoloFollowsLayerChange()
     panel->refresh();
     QCoreApplication::processEvents();
     QVERIFY(pictura::mask_solo_set(*view, masked));
-    QVERIFY(panel->shiftClickMaskThumbnailForTest(masked));
+    QVERIFY(layersTest(*panel).shiftClickMaskThumbnailForTest(masked));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::mask_solo_get(*view), masked);
-    QVERIFY2(panel->rowMaskDisabledForTest(masked), "Shift-click disabled the mask");
+    QVERIFY2(layersTest(*panel).rowMaskDisabledForTest(masked), "Shift-click disabled the mask");
 
     frame.closeDocument(doc, false);
 }
@@ -1052,7 +1052,7 @@ void MaskEditTest::addLayerMaskStripInverts()
     const quint32 fill = view->sample_argb(16, 16);
     QTest::mouseClick(button, Qt::LeftButton, Qt::AltModifier);
     QCoreApplication::processEvents();
-    QVERIFY2(panel->rowHasMaskForTest(layer), "Alt-click added a mask");
+    QVERIFY2(layersTest(*panel).rowHasMaskForTest(layer), "Alt-click added a mask");
     QVERIFY2(view->sample_argb(16, 16) != fill, "Alt-click added a Hide All (black) mask");
 
     frame.closeDocument(doc, false);
@@ -1212,7 +1212,7 @@ void MaskEditTest::ctrlShiftAddsMask()
     const QByteArray base(32 * 32, char(64));
     QVERIFY(pictura::load_selection_coverage(*f.view, maskBytes(base), 32, 32, false,
                                             QStringLiteral("new")));
-    QVERIFY(panel->ctrlShiftClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).ctrlShiftClickMaskThumbnailForTest(layer));
     QCOMPARE(f.view->selection_coverage(8, 8), 255);
     QCOMPARE(f.view->selection_coverage(1, 1), 64);
 }
@@ -1232,7 +1232,7 @@ void MaskEditTest::ctrlAltSubtractsMask()
     panel->refresh();
     QCoreApplication::processEvents();
     f.view->select_all();
-    QVERIFY(panel->ctrlAltClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).ctrlAltClickMaskThumbnailForTest(layer));
     QCOMPARE(f.view->selection_coverage(8, 8), 0);
     QCOMPARE(f.view->selection_coverage(1, 1), 255);
 }
@@ -1252,7 +1252,7 @@ void MaskEditTest::ctrlShiftAltIntersectsMask()
     panel->refresh();
     QCoreApplication::processEvents();
     f.view->select_all();
-    QVERIFY(panel->ctrlShiftAltClickMaskThumbnailForTest(layer));
+    QVERIFY(layersTest(*panel).ctrlShiftAltClickMaskThumbnailForTest(layer));
     QCOMPARE(f.view->selection_coverage(8, 8), 255);
     QCOMPARE(f.view->selection_coverage(1, 1), 0);
 }

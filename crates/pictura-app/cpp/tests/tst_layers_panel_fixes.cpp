@@ -35,7 +35,7 @@
 
 #include "frame.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layer_label_color.h"
 #include "panels/layers_panel_model.h"
@@ -261,13 +261,13 @@ void LayersPanelFixesTest::opacityLabelRightAligned()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    QVERIFY2((panel_->opacityLabelAlignmentForTest() & Qt::AlignRight) != 0,
+    QVERIFY2((layersTest(*panel_).opacityLabelAlignmentForTest() & Qt::AlignRight) != 0,
              "the Opacity label is right-aligned");
     auto* field = panel_->findChild<pictura::PercentField*>(QStringLiteral("layersOpacityField"));
     QVERIFY(field != nullptr);
     auto* edit = field->findChild<QLineEdit*>(QStringLiteral("percentEdit"));
     QVERIFY(edit != nullptr);
-    const int labelRight = panel_->opacityLabelRightForTest();
+    const int labelRight = layersTest(*panel_).opacityLabelRightForTest();
     const int editLeft = edit->mapTo(field, QPoint(0, 0)).x();
     QVERIFY2(labelRight > 0 && editLeft - labelRight >= 0 && editLeft - labelRight <= 6,
              "the label text sits against the value box");
@@ -290,13 +290,13 @@ void LayersPanelFixesTest::dropIntoOpenGroupKeepsExpanded()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    panel_->expandForTest(group);
+    layersTest(*panel_).expandForTest(group);
     QCoreApplication::processEvents();
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
 
     const int base = view_->history_count();
-    const QRect row = panel_->rowViewportRectForTest(group);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(group);
     QVERIFY2(dropOnViewport(tree->viewport(), view_, layer, row.center()),
              "drop into the open group accepted");
     QCOMPARE(view_->history_count(), base + 1);
@@ -315,7 +315,7 @@ void LayersPanelFixesTest::dropIntoOpenGroupKeepsExpanded()
         }
     }
     QVERIFY2(!groupNew.isEmpty(), "the group still exists");
-    const QStringList visible = panel_->visiblePathsForTest();
+    const QStringList visible = layersTest(*panel_).visiblePathsForTest();
     QVERIFY2(visible.contains(groupNew), "the group is still displayed");
     bool childVisible = false;
     for (const QString& path : visible) {
@@ -344,7 +344,7 @@ void LayersPanelFixesTest::addingLayerKeepsGroupExpanded()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    panel_->expandForTest(group);
+    layersTest(*panel_).expandForTest(group);
     QCoreApplication::processEvents();
 
     // Add a layer above the bottom-most root layer, which sits below the group,
@@ -372,7 +372,7 @@ void LayersPanelFixesTest::addingLayerKeepsGroupExpanded()
     }
     QVERIFY2(!groupNew.isEmpty(), "the group still exists");
     QVERIFY2(groupNew != group, "the group's index path shifted");
-    const QStringList visible = panel_->visiblePathsForTest();
+    const QStringList visible = layersTest(*panel_).visiblePathsForTest();
     bool childVisible = false;
     for (const QString& path : visible) {
         if (path.startsWith(groupNew + QLatin1Char('/'))) {
@@ -392,13 +392,13 @@ void LayersPanelFixesTest::renameKeepsGroupExpanded()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    panel_->expandForTest(group_);
+    layersTest(*panel_).expandForTest(group_);
     QCoreApplication::processEvents();
     auto* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
 
     // Rename through the inline editor, i.e. the model's setData path.
-    QVERIFY2(panel_->beginRenameForTest(group_), "inline editor opens");
+    QVERIFY2(layersTest(*panel_).beginRenameForTest(group_), "inline editor opens");
     QLineEdit* editor = tree->viewport()->findChild<QLineEdit*>();
     QVERIFY(editor != nullptr);
     editor->setText(QStringLiteral("Renamed"));
@@ -417,7 +417,7 @@ void LayersPanelFixesTest::renameKeepsGroupExpanded()
     }
     QVERIFY2(!renamed.isEmpty(), "the group was renamed");
     QCOMPARE(renamed, group_);
-    const QStringList visible = panel_->visiblePathsForTest();
+    const QStringList visible = layersTest(*panel_).visiblePathsForTest();
     bool childVisible = false;
     for (const QString& path : visible) {
         if (path.startsWith(group_ + QLatin1Char('/'))) {
@@ -449,7 +449,7 @@ void LayersPanelFixesTest::duplicateGroupNamesStayDistinct()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    panel_->expandForTest(second);
+    layersTest(*panel_).expandForTest(second);
     QCoreApplication::processEvents();
 
     // Add a layer below both groups so their index paths shift.
@@ -477,7 +477,7 @@ void LayersPanelFixesTest::duplicateGroupNamesStayDistinct()
         }
     }
     QVERIFY(!child1.isEmpty() && !child2.isEmpty());
-    const QStringList visible = panel_->visiblePathsForTest();
+    const QStringList visible = layersTest(*panel_).visiblePathsForTest();
     QVERIFY2(visible.contains(child2), "the expanded duplicate-named group stayed expanded");
     QVERIFY2(!visible.contains(child1), "the other duplicate-named group stayed collapsed");
 }
@@ -491,18 +491,18 @@ void LayersPanelFixesTest::groupIconHasNoOutline()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    panel_->expandForTest(group_);
+    layersTest(*panel_).expandForTest(group_);
     QCoreApplication::processEvents();
 
-    const QImage layerImage = panel_->rowImageForTest(a_);
-    const QRect layerThumb = panel_->rowThumbRectForTest(a_);
+    const QImage layerImage = layersTest(*panel_).rowImageForTest(a_);
+    const QRect layerThumb = layersTest(*panel_).rowThumbRectForTest(a_);
     QVERIFY(!layerImage.isNull() && !layerThumb.isEmpty());
     const QColor layerBorder = layerImage.pixelColor(layerThumb.center().x(), layerThumb.top());
     QVERIFY2(layerBorder.red() < 80 && layerBorder.green() < 80 && layerBorder.blue() < 80,
              "a layer thumbnail keeps its black outline");
 
-    const QImage groupImage = panel_->rowImageForTest(group_);
-    const QRect groupThumb = panel_->rowThumbRectForTest(group_);
+    const QImage groupImage = layersTest(*panel_).rowImageForTest(group_);
+    const QRect groupThumb = layersTest(*panel_).rowThumbRectForTest(group_);
     QVERIFY(!groupImage.isNull() && !groupThumb.isEmpty());
     const QColor groupBorder = groupImage.pixelColor(groupThumb.center().x(), groupThumb.top());
     QVERIFY2(groupBorder.red() > 100 && groupBorder.green() > 100 && groupBorder.blue() > 100,
@@ -545,22 +545,22 @@ void LayersPanelFixesTest::typeThumbnailIsSquareWithoutOutline()
     QTest::qWait(0);
 
     // The portrait document letterboxes a regular thumbnail and outlines it...
-    const QRect pixelThumb = panel->rowThumbRectForTest(pixelPath);
+    const QRect pixelThumb = layersTest(*panel).rowThumbRectForTest(pixelPath);
     QVERIFY2(!pixelThumb.isEmpty(), "regular thumbnail laid out");
     QVERIFY2(pixelThumb.height() > pixelThumb.width(), "a regular thumbnail letterboxes");
-    const QImage pixelImage = panel->rowImageForTest(pixelPath);
+    const QImage pixelImage = layersTest(*panel).rowImageForTest(pixelPath);
     QVERIFY(!pixelImage.isNull());
     const QColor pixelBorder = pixelImage.pixelColor(pixelThumb.center().x(), pixelThumb.top());
     QVERIFY2(pixelBorder.red() < 80 && pixelBorder.green() < 80 && pixelBorder.blue() < 80,
              "a regular thumbnail keeps its black outline");
 
     // ...but the type card is square, and its hit rect is that square card.
-    const QRect typeThumb = panel->rowThumbRectForTest(typePath);
+    const QRect typeThumb = layersTest(*panel).rowThumbRectForTest(typePath);
     QVERIFY2(!typeThumb.isEmpty(), "type thumbnail laid out");
     QCOMPARE(typeThumb.width(), typeThumb.height());
 
     // No black outline: the card's top edge at its centre is the white card.
-    const QImage image = panel->rowImageForTest(typePath);
+    const QImage image = layersTest(*panel).rowImageForTest(typePath);
     QVERIFY(!image.isNull());
     const QColor border = image.pixelColor(typeThumb.center().x(), typeThumb.top());
     QVERIFY2(border.red() > 100 && border.green() > 100 && border.blue() > 100,
@@ -593,7 +593,7 @@ void LayersPanelFixesTest::groupIconIsLarger()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(delegate != nullptr);
     const int side = delegate->groupIconSide();
     QVERIFY2(side > delegate->thumbSize() / 2, "the folder glyph is larger than half");
@@ -616,11 +616,11 @@ void LayersPanelFixesTest::thumbnailFillsRow()
     QTest::qWait(0);
 
     const QString layer = pictura::layers_api::rowAt(*view_, 0).path;
-    const QRect thumb = panel_->rowThumbRectForTest(layer);
+    const QRect thumb = layersTest(*panel_).rowThumbRectForTest(layer);
     QVERIFY2(!thumb.isEmpty(), "portrait thumbnail laid out");
     QVERIFY2(thumb.height() > thumb.width(), "a tall thumbnail fills vertically");
     QCOMPARE(thumb.height(),
-             panel_->rowHeightForTest() - 2 * pictura::LayerRowDelegate::kThumbVerticalPad);
+             layersTest(*panel_).rowHeightForTest() - 2 * pictura::LayerRowDelegate::kThumbVerticalPad);
 }
 
 // A tall document's Entire Document thumbnail keeps the document aspect, so a
@@ -660,11 +660,11 @@ void LayersPanelFixesTest::linkGlyphRotatedAndLarger()
     window_->show();
     QTest::qWait(0);
 
-    QCOMPARE(panel_->linkIconSideForTest(), pictura::LayerRowDelegate::linkSide(24) + 2);
+    QCOMPARE(layersTest(*panel_).linkIconSideForTest(), pictura::LayerRowDelegate::linkSide(24) + 2);
 
-    const QRect slot = panel_->rowLinkGlyphRectForTest(layer);
+    const QRect slot = layersTest(*panel_).rowLinkGlyphRectForTest(layer);
     QVERIFY2(!slot.isEmpty(), "mask link slot laid out");
-    const QImage image = panel_->rowImageForTest(layer);
+    const QImage image = layersTest(*panel_).rowImageForTest(layer);
     QVERIFY(!image.isNull());
     const QColor surface = image.pixelColor(slot.left() - 2, slot.center().y());
     int minX = slot.right();
@@ -834,8 +834,8 @@ void LayersPanelFixesTest::dragBelowBaseReleasesClip()
     const auto movedFill = rowNamed(*view_, QStringLiteral("Fill"));
     const auto movedBase = rowNamed(*view_, QStringLiteral("Base"));
     QVERIFY(!movedFill.clipping);
-    QVERIFY(!panel_->rowClippingForTest(movedFill.path));
-    QVERIFY(!panel_->rowClipBaseForTest(movedBase.path));
+    QVERIFY(!layersTest(*panel_).rowClippingForTest(movedFill.path));
+    QVERIFY(!layersTest(*panel_).rowClipBaseForTest(movedBase.path));
     QCOMPARE(view_->sample_argb(12, 12), green);
 }
 
@@ -946,13 +946,13 @@ void LayersPanelFixesTest::fxButtonOpensBlendingOptions()
     panel_->setView(view_);
     panel_->refresh();
     bool opened = false;
-    panel_->setDialogDriverForTest([&opened](QDialog&) {
+    layersTest(*panel_).setDialogDriverForTest([&opened](QDialog&) {
         opened = true;
         return false;
     });
-    panel_->clickFxButtonForTest(false);
+    layersTest(*panel_).clickFxButtonForTest(false);
     QVERIFY2(opened, "the fx button opens the Layer Style dialog");
-    panel_->setDialogDriverForTest(nullptr);
+    layersTest(*panel_).setDialogDriverForTest(nullptr);
 }
 
 void LayersPanelFixesTest::fxButtonAltTogglesAll()
@@ -971,9 +971,9 @@ void LayersPanelFixesTest::fxButtonAltTogglesAll()
     panel_->refresh();
 
     const int before = view_->history_count();
-    panel_->clickFxButtonForTest(true);
+    layersTest(*panel_).clickFxButtonForTest(true);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Hide All Effects"));
-    panel_->clickFxButtonForTest(true);
+    layersTest(*panel_).clickFxButtonForTest(true);
     QCOMPARE(view_->history_count(), before + 2);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Show All Effects"));
 }
@@ -996,11 +996,11 @@ void LayersPanelFixesTest::dropBelowBackgroundRefused()
     window_->show();
     QTest::qWait(0);
 
-    QVERIFY2(!panel_->canMoveForTest(layer, QStringLiteral("0"), 1),
+    QVERIFY2(!layersTest(*panel_).canMoveForTest(layer, QStringLiteral("0"), 1),
              "can_move_layer_to rejects a drop below the Background");
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
-    const QRect row = panel_->rowViewportRectForTest(QStringLiteral("0"));
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(QStringLiteral("0"));
     QVERIFY2(row.height() > 8, "the Background row is laid out");
     const QPoint pos(row.center().x(), row.bottom() - row.height() / 4);
 
@@ -1012,7 +1012,7 @@ void LayersPanelFixesTest::dropBelowBackgroundRefused()
     QCoreApplication::sendEvent(tree->viewport(), &enter);
     QDragMoveEvent move(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(tree->viewport(), &move);
-    QVERIFY2(!panel_->dropIndicatorShownForTest(), "no indicator below the Background");
+    QVERIFY2(!layersTest(*panel_).dropIndicatorShownForTest(), "no indicator below the Background");
 
     const int base = view_->history_count();
     QDropEvent drop(QPointF(pos), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
@@ -1065,9 +1065,9 @@ void LayersPanelFixesTest::moveDownStopsAtBackground()
     QVERIFY(!layer.isEmpty());
     panel_->setView(view_);
     panel_->refresh();
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Move Layer Down")),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(layer, QStringLiteral("Move Layer Down")),
              "the row menu disables Move Layer Down at the floor");
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(QStringLiteral("0"),
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(QStringLiteral("0"),
                                                    QStringLiteral("Move Layer Up")),
              "the row menu disables moving the Background up");
     const int base = view_->history_count();
@@ -1128,7 +1128,7 @@ void LayersPanelFixesTest::soloBelongsToItsDocument()
     const int first = window_->activeDocumentIndex();
     const QString soloPath = pictura::layers_api::rowAt(*view_, 0).path;
     const QString hiddenPath = pictura::layers_api::rowAt(*view_, 1).path;
-    panel_->toggleSoloForTest(soloPath);
+    layersTest(*panel_).toggleSoloForTest(soloPath);
     panel_->refresh();
     QVERIFY(!pictura::layers_api::rowForPath(*view_, hiddenPath).visible);
 
@@ -1145,7 +1145,7 @@ void LayersPanelFixesTest::soloBelongsToItsDocument()
     panel_->refresh();
     QVERIFY2(!pictura::layers_api::rowForPath(*view_, hiddenPath).visible,
              "the first document is still soloed");
-    panel_->toggleSoloForTest(soloPath);
+    layersTest(*panel_).toggleSoloForTest(soloPath);
     panel_->refresh();
     QVERIFY2(pictura::layers_api::rowForPath(*view_, hiddenPath).visible,
              "the snapshot survived the switch");
@@ -1163,10 +1163,10 @@ void LayersPanelFixesTest::expansionDoesNotCarryAcrossDocuments()
     QVERIFY(!group.isEmpty() && !child.isEmpty());
     panel_->setView(view_);
     panel_->refresh();
-    panel_->expandForTest(group);
+    layersTest(*panel_).expandForTest(group);
     QCoreApplication::processEvents();
     const int first = window_->activeDocumentIndex();
-    QVERIFY(panel_->visiblePathsForTest().contains(child));
+    QVERIFY(layersTest(*panel_).visiblePathsForTest().contains(child));
 
     QVERIFY(window_->newDocument(QStringLiteral("ExpandB"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
@@ -1183,7 +1183,7 @@ void LayersPanelFixesTest::expansionDoesNotCarryAcrossDocuments()
     pictura::set_layer_target(*other, {otherRoot}, otherRoot);
     panel_->setView(other);
     panel_->refresh();
-    QVERIFY2(!panel_->visiblePathsForTest().contains(otherChild),
+    QVERIFY2(!layersTest(*panel_).visiblePathsForTest().contains(otherChild),
              "the other document's group starts collapsed");
 
     window_->setActiveDocumentIndex(first);
@@ -1192,7 +1192,7 @@ void LayersPanelFixesTest::expansionDoesNotCarryAcrossDocuments()
     QVERIFY(view_ != nullptr);
     panel_->setView(view_);
     panel_->refresh();
-    QVERIFY2(panel_->visiblePathsForTest().contains(child),
+    QVERIFY2(layersTest(*panel_).visiblePathsForTest().contains(child),
              "the first document's expansion is restored");
 }
 
@@ -1260,10 +1260,10 @@ void LayersPanelFixesTest::adjustmentThumbnailIsSquareWithoutOutline()
     window_->show();
     QTest::qWait(0);
 
-    const QRect adjustmentThumb = panel_->rowThumbRectForTest(adjustment);
+    const QRect adjustmentThumb = layersTest(*panel_).rowThumbRectForTest(adjustment);
     QVERIFY2(!adjustmentThumb.isEmpty(), "adjustment thumbnail laid out");
     QCOMPARE(adjustmentThumb.width(), adjustmentThumb.height());
-    const QImage adjustmentImage = panel_->rowImageForTest(adjustment);
+    const QImage adjustmentImage = layersTest(*panel_).rowImageForTest(adjustment);
     QVERIFY(!adjustmentImage.isNull());
     const QColor adjustmentBorder =
         adjustmentImage.pixelColor(adjustmentThumb.left(), adjustmentThumb.top());
@@ -1271,10 +1271,10 @@ void LayersPanelFixesTest::adjustmentThumbnailIsSquareWithoutOutline()
                  && adjustmentBorder.blue() > 100,
              "an icon-only adjustment card has no black outline");
 
-    const QRect pixelThumb = panel_->rowThumbRectForTest(pixel);
+    const QRect pixelThumb = layersTest(*panel_).rowThumbRectForTest(pixel);
     QVERIFY2(!pixelThumb.isEmpty(), "pixel thumbnail laid out");
     QVERIFY2(pixelThumb.height() > pixelThumb.width(), "a pixel thumbnail letterboxes");
-    const QImage pixelImage = panel_->rowImageForTest(pixel);
+    const QImage pixelImage = layersTest(*panel_).rowImageForTest(pixel);
     QVERIFY(!pixelImage.isNull());
     const QColor pixelBorder = pixelImage.pixelColor(pixelThumb.left(), pixelThumb.top());
     QVERIFY2(pixelBorder.red() < 80 && pixelBorder.green() < 80 && pixelBorder.blue() < 80,
@@ -1297,10 +1297,10 @@ void LayersPanelFixesTest::fillThumbnailIsSquareWithOutline()
     window_->show();
     QTest::qWait(0);
 
-    const QRect thumb = panel_->rowThumbRectForTest(fill);
+    const QRect thumb = layersTest(*panel_).rowThumbRectForTest(fill);
     QVERIFY2(!thumb.isEmpty(), "fill thumbnail laid out");
     QCOMPARE(thumb.width(), thumb.height());
-    const QImage image = panel_->rowImageForTest(fill);
+    const QImage image = layersTest(*panel_).rowImageForTest(fill);
     QVERIFY(!image.isNull());
     // The square preview fills the card, so a point just inside a corner is the
     // fill colour rather than a document-aspect margin of checkerboard.
@@ -1336,7 +1336,7 @@ void LayersPanelFixesTest::maskThumbnailKeepsDocumentAspectOnSquareRows()
     window_->show();
     QTest::qWait(0);
 
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree && delegate);
     for (const QString& path : {adjustment, fill}) {
@@ -1374,7 +1374,7 @@ void LayersPanelFixesTest::maskThumbnailKeepsDocumentAspect()
     panel_->refresh();
     window_->show();
     QTest::qWait(0);
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QTreeView* tree = panel_->findChild<QTreeView*>();
     QVERIFY2(tree && delegate, "layers tree and delegate");
     const QModelIndex index = indexForPath(tree->model(), pasted);
@@ -1389,7 +1389,7 @@ void LayersPanelFixesTest::maskThumbnailKeepsDocumentAspect()
     const QRect maskCard = delegate->maskThumbRect(rowRect, index);
     QCOMPARE(imageCard.size(), QSize(24, 8));
     QCOMPARE(maskCard.size(), QSize(24, 8));
-    const QImage painted = panel_->rowImageForTest(pasted);
+    const QImage painted = layersTest(*panel_).rowImageForTest(pasted);
     QCOMPARE(qGray(painted.pixelColor(imageCard.left() + 1, imageCard.top() + 1).rgb()), 255);
     QCOMPARE(qGray(painted.pixelColor(maskCard.left() + 1, maskCard.top() + 1).rgb()), 0);
     window_->closeDocument(window_->activeDocumentIndex(), false);

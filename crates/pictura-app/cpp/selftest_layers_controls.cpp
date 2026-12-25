@@ -27,7 +27,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "layer_new_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 
 
@@ -62,17 +62,17 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
         lpcView->select_all();
         lpcPanel->refresh();
         const int lpcBase = lpcView->history_count();
-        lpcPanel->setOpacityPercentForTest(50);
+        layersTest(*lpcPanel).setOpacityPercentForTest(50);
         const bool lpcByteOk =
             lpcView->layer_opacity(0) == 128 && lpcView->history_count() == lpcBase + 1;
         lpcView->set_layers_opacity(QStringList{QStringLiteral("0")}, 128);
         lpcPanel->refresh();
-        const bool lpcDisplayOk = lpcPanel->opacityPercentForTest() == 50
-            && lpcPanel->lockButtonCountForTest() == 5;
+        const bool lpcDisplayOk = layersTest(*lpcPanel).opacityPercentForTest() == 50
+            && layersTest(*lpcPanel).lockButtonCountForTest() == 5;
         const int lpcSyncBase = lpcView->history_count();
         lpcPanel->refresh();
         const bool lpcSyncOk = lpcView->history_count() == lpcSyncBase
-            && lpcPanel->opacityPercentForTest() == 50;
+            && layersTest(*lpcPanel).opacityPercentForTest() == 50;
         ST_PASS("lpc_percent byte=%d display=%d sync=%d", lpcByteOk ? 1 : 0,
                      lpcDisplayOk ? 1 : 0, lpcSyncOk ? 1 : 0);
         if (!lpcByteOk || !lpcDisplayOk || !lpcSyncOk) {
@@ -93,9 +93,9 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
             lpcColumn->showPanel(QStringLiteral("layersPanel"), true);
             QCoreApplication::processEvents();
         }
-        const QRect blendRow = lpcPanel->blendControlRectForTest();
-        const QRect opacityCol = lpcPanel->opacityControlRectForTest();
-        const int opacityHint = lpcPanel->opacitySizeHintWidthForTest();
+        const QRect blendRow = layersTest(*lpcPanel).blendControlRectForTest();
+        const QRect opacityCol = layersTest(*lpcPanel).opacityControlRectForTest();
+        const int opacityHint = layersTest(*lpcPanel).opacitySizeHintWidthForTest();
         const bool rowBoth = blendRow.width() > 0 && opacityCol.width() > 0;
         const bool rowSharesSlack = opacityHint > 0 && opacityCol.width() > opacityHint;
         const bool rowBlendLarger = blendRow.width() > opacityCol.width();
@@ -147,8 +147,8 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
 
         // lpr_percent (215): the `%` renders inside the value box, which is
         // wide enough to show the largest value "100 %".
-        const bool pvSuffix = pvPanel->opacitySuffixInsideEditForTest();
-        const bool pvFits = pvPanel->opacityValueFitsForTest();
+        const bool pvSuffix = layersTest(*pvPanel).opacitySuffixInsideEditForTest();
+        const bool pvFits = layersTest(*pvPanel).opacityValueFitsForTest();
         ST_BEGIN("lpr_percent");
         ST_PASS("lpr_percent inside=%d fits=%d", pvSuffix ? 1 : 0, pvFits ? 1 : 0);
         if (!pvSuffix || !pvFits) {
@@ -157,12 +157,12 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
 
         // lpc_lockbadge (216): an unlocked row has no badge; locking draws one
         // at the right edge, right of the eye.
-        const bool pvUnlocked = pvPanel->lockBadgeLeftForTest(QStringLiteral("0")) == -1;
+        const bool pvUnlocked = layersTest(*pvPanel).lockBadgeLeftForTest(QStringLiteral("0")) == -1;
         pvView->set_layers_lock(QStringList{QStringLiteral("0")},
                                 QStringLiteral("transparency"), true);
         pvPanel->refresh();
-        const int pvBadge = pvPanel->lockBadgeLeftForTest(QStringLiteral("0"));
-        const int pvEye = pvPanel->eyeLeftForTest(QStringLiteral("0"));
+        const int pvBadge = layersTest(*pvPanel).lockBadgeLeftForTest(QStringLiteral("0"));
+        const int pvEye = layersTest(*pvPanel).eyeLeftForTest(QStringLiteral("0"));
         const bool pvBadgeOk = pvUnlocked && pvBadge >= 0 && pvBadge > pvEye;
         ST_BEGIN("lpc_lockbadge");
         ST_PASS("lpc_lockbadge unlocked=%d badge=%d eye=%d", pvUnlocked ? 1 : 0, pvBadge, pvEye);
@@ -172,7 +172,7 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
 
         // lpr_eye (217): the model exposes no check state; the eye is the only
         // visibility control.
-        const bool pvNoCheck = !pvPanel->rowCheckStateForTest(QStringLiteral("0"));
+        const bool pvNoCheck = !layersTest(*pvPanel).rowCheckStateForTest(QStringLiteral("0"));
         ST_BEGIN("lpr_eye");
         ST_PASS("lpr_eye nocheck=%d", pvNoCheck ? 1 : 0);
         if (!pvNoCheck) {
@@ -181,8 +181,8 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
 
         // lpr_slider (218): clicking the groove jumps the handle to that point
         // (not a page step) and holding the button tracks the cursor.
-        const int sliderJump = pvPanel->dragOpacitySliderForTest(750, 750);
-        const int sliderDrag = pvPanel->dragOpacitySliderForTest(100, 800);
+        const int sliderJump = layersTest(*pvPanel).dragOpacitySliderForTest(750, 750);
+        const int sliderDrag = layersTest(*pvPanel).dragOpacitySliderForTest(100, 800);
         const bool sliderJumpOk = sliderJump >= 55 && sliderJump <= 95;
         const bool sliderDragOk = sliderDrag >= 60 && sliderDrag <= 95;
         ST_BEGIN("lpr_slider");
@@ -839,8 +839,8 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
         doView->set_layer_name_path(doChild, QStringLiteral("Out"));
         lpcPanel->refresh();
         const int doBase = doView->history_count();
-        const bool doCan = lpcPanel->canMoveForTest(doChild, QString(), 0);
-        const bool doMoved = lpcPanel->moveForTest(doChild, QString(), 0);
+        const bool doCan = layersTest(*lpcPanel).canMoveForTest(doChild, QString(), 0);
+        const bool doMoved = layersTest(*lpcPanel).moveForTest(doChild, QString(), 0);
         QString doWhere;
         for (int i = 0; i < pictura::layers_api::rowCount(*doView); ++i) {
             if (pictura::layers_api::rowAt(*doView, i).name == QStringLiteral("Out")) {
@@ -875,10 +875,10 @@ int pictura::runLayersControlsChecks(pictura::PicturaMainWindow& frame)
         const int drRowCount = pictura::layers_api::rowCount(*drView);
         lpcPanel->refresh();
         const int drBase = drView->history_count();
-        const bool drDescend = !lpcPanel->canMoveForTest(drGroup, drChild, 0);
-        const bool drIntoPlain = !lpcPanel->canMoveForTest(drTop, drChild, 2);
-        const bool drSelf = !lpcPanel->canMoveForTest(drChild, drChild, 0);
-        const bool drRefused = !lpcPanel->moveForTest(drTop, drChild, 2);
+        const bool drDescend = !layersTest(*lpcPanel).canMoveForTest(drGroup, drChild, 0);
+        const bool drIntoPlain = !layersTest(*lpcPanel).canMoveForTest(drTop, drChild, 2);
+        const bool drSelf = !layersTest(*lpcPanel).canMoveForTest(drChild, drChild, 0);
+        const bool drRefused = !layersTest(*lpcPanel).moveForTest(drTop, drChild, 2);
         const bool drOk = drDescend && drIntoPlain && drSelf && drRefused
             && drView->history_count() == drBase
             && pictura::layers_api::rowCount(*drView) == drRowCount;

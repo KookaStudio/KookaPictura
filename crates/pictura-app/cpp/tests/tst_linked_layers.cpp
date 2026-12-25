@@ -17,7 +17,7 @@
 #include "frame.h"
 #include "icons.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "smart_guides.h"
 #include "tools.h"
 
@@ -197,15 +197,15 @@ void LinkedLayersTest::stripLinkButtonToggles()
     QCoreApplication::processEvents();
 
     QVERIFY(view_->linked_together({QStringLiteral("0"), QStringLiteral("1")}));
-    QVERIFY(panel_->rowLinkedForTest(QStringLiteral("0")));
-    QVERIFY(panel_->rowLinkedForTest(QStringLiteral("1")));
+    QVERIFY(layersTest(*panel_).rowLinkedForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel_).rowLinkedForTest(QStringLiteral("1")));
     QVERIFY2(sameIcon(button->icon(), pictura::icon(QStringLiteral("layers.unlink2"))),
              "a fully-linked selection shows the unlink glyph");
 
     button->click();
     QCoreApplication::processEvents();
     QVERIFY(!view_->linked_together({QStringLiteral("0"), QStringLiteral("1")}));
-    QVERIFY(!panel_->rowLinkedForTest(QStringLiteral("0")));
+    QVERIFY(!layersTest(*panel_).rowLinkedForTest(QStringLiteral("0")));
     QVERIFY2(sameIcon(button->icon(), pictura::icon(QStringLiteral("layers.link"))),
              "an unlinked selection shows the link glyph");
 }
@@ -216,7 +216,7 @@ void LinkedLayersTest::unlinkClearsTheSet()
     QCOMPARE(view_->link_layers({QStringLiteral("0"), QStringLiteral("1")}, true), 2);
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->rowLinkedForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel_).rowLinkedForTest(QStringLiteral("0")));
 
     QCOMPARE(view_->link_layers({QStringLiteral("0")}, false), 1);
     panel_->refresh();
@@ -224,8 +224,8 @@ void LinkedLayersTest::unlinkClearsTheSet()
 
     // The partner is a singleton now: it is linked to nothing, so neither row
     // shows the badge and neither selects a set.
-    QVERIFY(!panel_->rowLinkedForTest(QStringLiteral("0")));
-    QVERIFY(!panel_->rowLinkedForTest(QStringLiteral("1")));
+    QVERIFY(!layersTest(*panel_).rowLinkedForTest(QStringLiteral("0")));
+    QVERIFY(!layersTest(*panel_).rowLinkedForTest(QStringLiteral("1")));
     QVERIFY(view_->select_linked(QStringLiteral("0")).isEmpty());
     QVERIFY(view_->select_linked(QStringLiteral("1")).isEmpty());
 }
@@ -236,8 +236,8 @@ void LinkedLayersTest::linkedRowShowsChainBadge()
     QCOMPARE(view_->link_layers({QStringLiteral("0"), QStringLiteral("1")}, true), 2);
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(!panel_->rowLinkBadgeRectForTest(QStringLiteral("0")).isEmpty());
-    QVERIFY(!panel_->rowLinkBadgeRectForTest(QStringLiteral("1")).isEmpty());
+    QVERIFY(!layersTest(*panel_).rowLinkBadgeRectForTest(QStringLiteral("0")).isEmpty());
+    QVERIFY(!layersTest(*panel_).rowLinkBadgeRectForTest(QStringLiteral("1")).isEmpty());
 }
 
 void LinkedLayersTest::unlinkedRowShowsNoChainBadge()
@@ -245,8 +245,8 @@ void LinkedLayersTest::unlinkedRowShowsNoChainBadge()
     QVERIFY(newDoc(QStringLiteral("UnlinkedBadge"), 2));
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->rowLinkBadgeRectForTest(QStringLiteral("0")).isEmpty());
-    QVERIFY(panel_->rowLinkBadgeRectForTest(QStringLiteral("1")).isEmpty());
+    QVERIFY(layersTest(*panel_).rowLinkBadgeRectForTest(QStringLiteral("0")).isEmpty());
+    QVERIFY(layersTest(*panel_).rowLinkBadgeRectForTest(QStringLiteral("1")).isEmpty());
 }
 
 void LinkedLayersTest::dragLinkedLayersMovesSet()

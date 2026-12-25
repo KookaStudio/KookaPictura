@@ -7,7 +7,7 @@
 #include "image_view.h"
 #include "panels/color_panel.h"
 #include "panels/info_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 
 #include <QtCore/QDataStream>
@@ -391,9 +391,9 @@ void HdrPreviewTest::maskTransitionsPreserveSceneColor()
     QVERIFY(pictura::layer_mask_add(*view_, QStringLiteral("reveal-all")));
     QCoreApplication::processEvents();
     const QString path = QStringLiteral("0");
-    QVERIFY(layers->clickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*layers).clickMaskThumbnailForTest(path));
     QVERIFY(colors->maskActive());
-    QVERIFY(layers->clickLayerThumbnailForTest(path));
+    QVERIFY(layersTest(*layers).clickLayerThumbnailForTest(path));
     QVERIFY(!colors->maskActive());
     QCOMPARE(colors->sceneColor(true)[0], 4.0);
     QCOMPARE(colors->sceneColor(false)[0], 2.0);

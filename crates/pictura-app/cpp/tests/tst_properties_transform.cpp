@@ -13,7 +13,7 @@
 #include "api/layers_bridge.h"
 #include "api/transform_api.h"
 #include "panels/angle_dial.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/numeric_field.h"
 #include "panels/properties_panel.h"
 #include "panels/properties_pixel_layer.h"
@@ -82,7 +82,7 @@ QString PropertiesTransformTest::setupOffCentreLayer(const QString& name)
     view_->deselect();
     QCoreApplication::processEvents();
     layers->setView(view_);
-    if (path.isEmpty() || !layers->selectRowForTest(path)) {
+    if (path.isEmpty() || !layersTest(*layers).selectRowForTest(path)) {
         return {};
     }
     panel_->setView(view_);

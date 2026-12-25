@@ -23,7 +23,7 @@
 #include "file_drop_router.h"
 #include "frame.h"
 #include "panels/history_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_drag_mime.h"
 #include "panels/properties_panel.h"
 
@@ -218,7 +218,7 @@ void LayerTargetTest::select(const QStringList& paths, const QString& current)
 void LayerTargetTest::panelSelectionUpdatesTarget()
 {
     QVERIFY(newDoc(QStringLiteral("Single"), 2));
-    QVERIFY(panel_->selectRowForTest(QStringLiteral("1")));
+    QVERIFY(layersTest(*panel_).selectRowForTest(QStringLiteral("1")));
     QCoreApplication::processEvents();
     QCOMPARE(pictura::selected_layer_paths(*view_), QStringList{QStringLiteral("1")});
     QCOMPARE(pictura::layer_selection_anchor(*view_), QStringLiteral("1"));
@@ -360,7 +360,7 @@ void LayerTargetTest::filterHidingTargetKeepsIt()
     panel_->refresh();
     const QString target = pictura::layers_api::rowAt(*view_, 0).path;
     select({target}, target);
-    panel_->setFilterKindForTest({QStringLiteral("pixel")}, true);
+    layersTest(*panel_).setFilterKindForTest({QStringLiteral("pixel")}, true);
     QCoreApplication::processEvents();
     QCOMPARE(pictura::selected_layer_paths(*view_), QStringList{target});
     QCOMPARE(pictura::layer_selection_anchor(*view_), target);
@@ -375,7 +375,7 @@ void LayerTargetTest::filterHidingTargetKeepsIt()
     QCOMPARE(pictura::selected_layer_paths(*view_), QStringList{target});
     QCOMPARE(pictura::layer_selection_anchor(*view_), target);
 
-    panel_->setFilterKindForTest(QStringList{}, false);
+    layersTest(*panel_).setFilterKindForTest(QStringList{}, false);
     QCoreApplication::processEvents();
     panel_->refresh();
     QCOMPARE(panel_->selectedPaths(), QStringList{target});
@@ -386,7 +386,7 @@ void LayerTargetTest::filteredTargetCommands()
 {
     QVERIFY(newDoc(QStringLiteral("FilterCommand"), 3));
     select({QStringLiteral("1"), QStringLiteral("2")}, QStringLiteral("2"));
-    panel_->setFilterKindForTest({QStringLiteral("adjustment")}, true);
+    layersTest(*panel_).setFilterKindForTest({QStringLiteral("adjustment")}, true);
     QCoreApplication::processEvents();
     panel_->deleteSelection();
     QCoreApplication::processEvents();
@@ -401,7 +401,7 @@ void LayerTargetTest::moveAutoSelectHiddenLayer()
     QVERIFY(!painted.isEmpty());
     QVERIFY(view_->rasterize_fill_content(painted));
     select({QStringLiteral("0")}, QStringLiteral("0"));
-    panel_->setFilterKindForTest({QStringLiteral("adjustment")}, true);
+    layersTest(*panel_).setFilterKindForTest({QStringLiteral("adjustment")}, true);
     QCoreApplication::processEvents();
     const QString hit = pictura::auto_select_layer(*view_, 8, 8, false);
     QCOMPARE(hit, painted);

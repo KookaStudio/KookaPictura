@@ -7,7 +7,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QFile>
 #include <QtCore/QtEndian>
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
@@ -491,7 +491,7 @@ void BlendIfTest::badge()
     QVERIFY(panel);
     panel->setView(view);
     panel->refresh();
-    QVERIFY(!panel->rowHasBlendIfForTest(QStringLiteral("1")));
+    QVERIFY(!layersTest(*panel).rowHasBlendIfForTest(QStringLiteral("1")));
     {
         pictura::LayerStyleDialog dialog(view, QStringLiteral("1"), QString());
         dialog.show();
@@ -502,14 +502,14 @@ void BlendIfTest::badge()
     }
     QCoreApplication::processEvents();
     panel->refresh();
-    QVERIFY(panel->rowHasBlendIfForTest(QStringLiteral("1")));
-    const QRect badge = panel->rowBlendIfRectForTest(QStringLiteral("1"));
+    QVERIFY(layersTest(*panel).rowHasBlendIfForTest(QStringLiteral("1")));
+    const QRect badge = layersTest(*panel).rowBlendIfRectForTest(QStringLiteral("1"));
     QVERIFY(!badge.isEmpty());
-    QVERIFY(!badge.intersects(panel->rowNameRectForTest(QStringLiteral("1"))));
+    QVERIFY(!badge.intersects(layersTest(*panel).rowNameRectForTest(QStringLiteral("1"))));
     QVERIFY(view->undo());
     QCoreApplication::processEvents();
     panel->refresh();
-    QVERIFY(!panel->rowHasBlendIfForTest(QStringLiteral("1")));
+    QVERIFY(!layersTest(*panel).rowHasBlendIfForTest(QStringLiteral("1")));
 }
 
 void BlendIfTest::opaqueRanges()
@@ -534,7 +534,7 @@ void BlendIfTest::opaqueRanges()
     QVERIFY(panel);
     panel->setView(view);
     panel->refresh();
-    QVERIFY(panel->rowHasBlendIfForTest(path));
+    QVERIFY(layersTest(*panel).rowHasBlendIfForTest(path));
     {
         pictura::LayerStyleDialog dialog(view, path, QString());
         dialog.show();

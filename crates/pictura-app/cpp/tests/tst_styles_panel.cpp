@@ -10,7 +10,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "new_style_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "panels/styles_panel.h"
@@ -356,7 +356,7 @@ void StylesPanelTest::dropOnLayersRowApplies()
     setupLayers();
     select_layer_path(*view_, QStringLiteral("2"));
     const auto mime = styleMime(QStringLiteral("Soft Shadow"));
-    QVERIFY(layers_->dropMimeForTest(mime.get(), QStringLiteral("1"), Qt::NoModifier));
+    QVERIFY(layersTest(*layers_).dropMimeForTest(mime.get(), QStringLiteral("1"), Qt::NoModifier));
     QVERIFY(on(QStringLiteral("1"), QStringLiteral("dropShadow")));
     QVERIFY(!on(QStringLiteral("1"), QStringLiteral("stroke")));
     QVERIFY(!on(QStringLiteral("2"), QStringLiteral("dropShadow")));
@@ -364,7 +364,7 @@ void StylesPanelTest::dropOnLayersRowApplies()
     // Shift at the drop keeps the layer's other effects.
     QVERIFY(layer_style_set(*view_, QStringLiteral("2"), QStringLiteral("stroke.on"), 1.0));
     layer_style_commit(*view_, QStringLiteral("Layer Style"));
-    QVERIFY(layers_->dropMimeForTest(mime.get(), QStringLiteral("2"), Qt::ShiftModifier));
+    QVERIFY(layersTest(*layers_).dropMimeForTest(mime.get(), QStringLiteral("2"), Qt::ShiftModifier));
     QVERIFY(on(QStringLiteral("2"), QStringLiteral("dropShadow")));
     QVERIFY(on(QStringLiteral("2"), QStringLiteral("stroke")));
 
@@ -375,7 +375,7 @@ void StylesPanelTest::dropOnLayersRowApplies()
     panel_->refresh();
     QVERIFY(panel_->createStyle(QStringLiteral("Drop Blend")));
     const auto blendMime = styleMime(QStringLiteral("Drop Blend"));
-    QVERIFY(layers_->dropMimeForTest(blendMime.get(), QStringLiteral("2"), Qt::NoModifier));
+    QVERIFY(layersTest(*layers_).dropMimeForTest(blendMime.get(), QStringLiteral("2"), Qt::NoModifier));
     QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.mode")), 3.0);
     QCOMPARE(layer_style_value(*view_, QStringLiteral("2"), QStringLiteral("blending.opacity")), 50.0);
 }
@@ -403,7 +403,7 @@ void StylesPanelTest::dropOnBackgroundRowRefused()
     setupLayers();
     const int states = view_->history_count();
     const auto mime = styleMime(QStringLiteral("Soft Shadow"));
-    QVERIFY(!layers_->dropMimeForTest(mime.get(), QStringLiteral("0"), Qt::NoModifier));
+    QVERIFY(!layersTest(*layers_).dropMimeForTest(mime.get(), QStringLiteral("0"), Qt::NoModifier));
     QCOMPARE(view_->history_count(), states);
     QVERIFY(!layer_style_has(*view_, QStringLiteral("0")));
 }

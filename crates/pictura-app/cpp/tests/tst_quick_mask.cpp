@@ -11,7 +11,7 @@
 #include "panels/channels_panel.h"
 #include "panels/color_panel.h"
 #include "panels/color_swatch_widget.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 #include "theme.h"
 #include "toolbox.h"
@@ -105,7 +105,7 @@ private:
     }
     QColor layerRowSurface(LayersPanel* panel, const QString& path)
     {
-        const QImage image = panel->rowImageForTest(path);
+        const QImage image = layersTest(*panel).rowImageForTest(path);
         // The trailing padding isolates the highlight from thumbnails and icons.
         return image.isNull() ? QColor() : image.pixelColor(image.width() - 2, 2);
     }
@@ -763,7 +763,7 @@ void QuickMaskTest::redHighlightFollowsActiveTarget()
     const QColor unselected = layerRowSurface(p, path);
     QVERIFY(unselected.isValid());
     QVERIFY(unselected != red);
-    QVERIFY(p->clickRowForTest(path));
+    QVERIFY(layersTest(*p).clickRowForTest(path));
     QCOMPARE(layer_selection_anchor(*view_), path);
     QCOMPARE(tree->property("quickMaskActivePath").toString(), path);
     QCOMPARE(layerRowSurface(p, path), red);
@@ -771,7 +771,7 @@ void QuickMaskTest::redHighlightFollowsActiveTarget()
     QVERIFY(layer_selection_anchor(*view_).isEmpty());
     QVERIFY(tree->property("quickMaskActivePath").toString().isEmpty());
     QCOMPARE(layerRowSurface(p, path), unselected);
-    QVERIFY(p->clickRowForTest(path));
+    QVERIFY(layersTest(*p).clickRowForTest(path));
     QCOMPARE(layer_selection_anchor(*view_), path);
     QCOMPARE(tree->property("quickMaskActivePath").toString(), path);
     QCOMPARE(layerRowSurface(p, path), red);
@@ -850,7 +850,7 @@ void QuickMaskTest::targetSwatchesSurviveQuickMaskAndDocumentSwitch()
     QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
     auto* layers = window_->findChild<LayersPanel*>();
     layers->refresh();
-    QVERIFY(layers->clickMaskThumbnailForTest(mask_edit_target_get(*view_)));
+    QVERIFY(layersTest(*layers).clickMaskThumbnailForTest(mask_edit_target_get(*view_)));
     c->setForeground(QColor(80, 80, 80));
     const QString target = mask_edit_target_get(*view_);
     const int index = window_->activeDocumentIndex();
@@ -866,7 +866,7 @@ void QuickMaskTest::targetSwatchesSurviveQuickMaskAndDocumentSwitch()
     QCOMPARE(mask_edit_target_get(*view_), target);
     QCOMPARE(c->foreground(), QColor(80, 80, 80));
     auto* p = window_->findChild<LayersPanel*>();
-    QVERIFY(p->clickLayerThumbnailForTest(target));
+    QVERIFY(layersTest(*p).clickLayerThumbnailForTest(target));
     QCOMPARE(c->foreground(), QColor(20, 40, 60));
 }
 

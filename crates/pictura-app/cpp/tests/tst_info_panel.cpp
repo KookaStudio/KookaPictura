@@ -26,7 +26,7 @@
 #include "api/layers_bridge.h"
 #include "api/engine_bridge.h"
 #include "panels/info_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 
@@ -540,13 +540,13 @@ void InfoPanelTest::layerDetailsFollowLayersPanelSelection()
     QCoreApplication::processEvents();
     auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(layers != nullptr);
-    QVERIFY(layers->selectRowForTest(fill));
+    QVERIFY(layersTest(*layers).selectRowForTest(fill));
     QCoreApplication::processEvents();
     QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("(Adjustment)")),
              qPrintable(panel_->layerDetailsForTest()));
     QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("Color Fill 1")),
              qPrintable(panel_->layerDetailsForTest()));
-    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*layers).selectRowForTest(QStringLiteral("0")));
     QCoreApplication::processEvents();
     QVERIFY2(panel_->layerDetailsForTest().contains(QStringLiteral("Layer 0 (Pixel)")),
              qPrintable(panel_->layerDetailsForTest()));

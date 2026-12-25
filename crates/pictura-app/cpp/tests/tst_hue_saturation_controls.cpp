@@ -7,7 +7,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "panels/color_range_bar.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 #include "qt_test_support.h"
 #include "tools.h"
@@ -229,7 +229,7 @@ bool HueSaturationControlsTest::setupAdjustment()
     panel_->setView(view_);
     for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
         const auto row = pictura::layers_api::rowAt(*view_, i);
-        if (row.hasAdjustment && layers_->selectRowForTest(row.path)) {
+        if (row.hasAdjustment && layersTest(*layers_).selectRowForTest(row.path)) {
             panel_->refresh();
             return panel_->pathForTest() == row.path;
         }

@@ -10,7 +10,7 @@
 
 #include "frame.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "tools.h"
 
 #include <QtCore/QCoreApplication>
@@ -123,7 +123,7 @@ void AltDragDuplicateTest::drag(Qt::KeyboardModifiers modifiers)
 void AltDragDuplicateTest::altDropCopiesTheRow()
 {
     const int history = view_->history_count();
-    QVERIFY(panel_->dropAtForTest(QStringLiteral("0"), QStringLiteral("2"), true,
+    QVERIFY(layersTest(*panel_).dropAtForTest(QStringLiteral("0"), QStringLiteral("2"), true,
                                   Qt::AltModifier));
     QCoreApplication::processEvents();
     QCOMPARE(view_->layer_count(), 4);
@@ -143,7 +143,7 @@ void AltDragDuplicateTest::altDropIntoGroupCopies()
     QCOMPARE(group, QStringLiteral("3"));
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->dropIntoForTest(QStringLiteral("0"), group, Qt::AltModifier));
+    QVERIFY(layersTest(*panel_).dropIntoForTest(QStringLiteral("0"), group, Qt::AltModifier));
     QCoreApplication::processEvents();
     QCOMPARE(view_->layer_count(), 4);
     QCOMPARE(name(QStringLiteral("0")), QStringLiteral("A"));
@@ -152,7 +152,7 @@ void AltDragDuplicateTest::altDropIntoGroupCopies()
 
 void AltDragDuplicateTest::plainDropStillMoves()
 {
-    QVERIFY(panel_->dropAtForTest(QStringLiteral("0"), QStringLiteral("2"), true));
+    QVERIFY(layersTest(*panel_).dropAtForTest(QStringLiteral("0"), QStringLiteral("2"), true));
     QCoreApplication::processEvents();
     QCOMPARE(view_->layer_count(), 3);
     QCOMPARE(name(QStringLiteral("0")), QStringLiteral("B"));

@@ -11,7 +11,7 @@
 #include "commands.h"
 #include "dialogs.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "selftest_paint_fixture.h"
 #include "toolbox.h"
 #include "tools.h"
@@ -200,23 +200,23 @@ void TransformLockTest::panelEditingControlsLockedWhilePending()
     auto* tree = panel->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
     QVERIFY(panel->isEnabled());
-    QVERIFY(panel->maskButtonEnabledForTest());
-    QVERIFY(panel->deleteButtonEnabledForTest());
-    QVERIFY(panel->lockToggleEnabledForTest(0));
+    QVERIFY(layersTest(*panel).maskButtonEnabledForTest());
+    QVERIFY(layersTest(*panel).deleteButtonEnabledForTest());
+    QVERIFY(layersTest(*panel).lockToggleEnabledForTest(0));
 
     QVERIFY(f.tools->beginTransformMode(layer, QStringLiteral("perspective")));
     // The panel and its layer list stay interactive; the editing controls lock.
     QVERIFY(panel->isEnabled());
     QVERIFY(tree->isEnabled());
-    QVERIFY(!panel->maskButtonEnabledForTest());
-    QVERIFY(!panel->deleteButtonEnabledForTest());
-    QVERIFY(!panel->lockToggleEnabledForTest(0));
+    QVERIFY(!layersTest(*panel).maskButtonEnabledForTest());
+    QVERIFY(!layersTest(*panel).deleteButtonEnabledForTest());
+    QVERIFY(!layersTest(*panel).lockToggleEnabledForTest(0));
 
     f.tools->cancelFreeTransform();
     QVERIFY(panel->isEnabled());
-    QVERIFY(panel->maskButtonEnabledForTest());
-    QVERIFY(panel->deleteButtonEnabledForTest());
-    QVERIFY(panel->lockToggleEnabledForTest(0));
+    QVERIFY(layersTest(*panel).maskButtonEnabledForTest());
+    QVERIFY(layersTest(*panel).deleteButtonEnabledForTest());
+    QVERIFY(layersTest(*panel).lockToggleEnabledForTest(0));
 }
 
 void TransformLockTest::layerClickAppliesThePendingTransform()
@@ -235,7 +235,7 @@ void TransformLockTest::layerClickAppliesThePendingTransform()
 
     pictura::LayersPanel* panel = frame.layersPanelForTest();
     QVERIFY(panel != nullptr);
-    QVERIFY(panel->clickRowForTest(other));
+    QVERIFY(layersTest(*panel).clickRowForTest(other));
     QCoreApplication::processEvents();
 
     QCOMPARE(asked_, 1);
@@ -261,7 +261,7 @@ void TransformLockTest::layerClickDontApplyCancels()
 
     pictura::LayersPanel* panel = frame.layersPanelForTest();
     QVERIFY(panel != nullptr);
-    QVERIFY(panel->clickRowForTest(other));
+    QVERIFY(layersTest(*panel).clickRowForTest(other));
     QCoreApplication::processEvents();
 
     QCOMPARE(asked_, 1);
@@ -285,14 +285,14 @@ void TransformLockTest::layerClickCancelKeepsTheTransform()
 
     pictura::LayersPanel* panel = frame.layersPanelForTest();
     QVERIFY(panel != nullptr);
-    QVERIFY(panel->clickRowForTest(other));
+    QVERIFY(layersTest(*panel).clickRowForTest(other));
     QCoreApplication::processEvents();
 
     QCOMPARE(asked_, 1);
     QVERIFY(f.view->transform_session_active());
     QCOMPARE(f.view->active_layer_path(), layer);
     QVERIFY(frame.layersLockedForTest());
-    QVERIFY(!panel->maskButtonEnabledForTest());
+    QVERIFY(!layersTest(*panel).maskButtonEnabledForTest());
 }
 
 void TransformLockTest::documentEditsDuringPendingTransform()
