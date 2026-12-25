@@ -1,9 +1,10 @@
 //! Blend-mode and backend dispatch parity tests.
 
 use pictura_core::BlendMode;
+use pictura_render::gpu::GPU_MODES;
 use pictura_render::{composite, composite_rgba, gpu_available, Backend, CompositeRequest};
 
-use crate::common::{require_gpu, scene, GPU_MODES, SIZE};
+use crate::common::{require_gpu, scene, SIZE};
 
 #[test]
 #[ignore = "requires a Vulkan device; run with --profile gpu --run-ignored all"]
