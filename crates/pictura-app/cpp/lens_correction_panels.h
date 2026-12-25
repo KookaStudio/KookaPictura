@@ -12,6 +12,8 @@
 // online profile service (#932).
 // ponytail: no Save / Load Settings or Set Lens Default (#933).
 
+#include "filter_commands.h"
+
 #include <QtCore/QList>
 #include <QtWidgets/QWidget>
 
@@ -100,6 +102,7 @@ public:
     enum Setting { DefaultCorrection, PreviousConversion, Custom };
 
     explicit LensCustomPanel(bool gray, QWidget* parent = nullptr);
+    LensCustomPanel(const FilterCommandSpec& spec, bool gray, QWidget* parent = nullptr);
 
     QList<double> values() const;
     // Restore the last `kSlots` slots without touching the Settings menu.
@@ -118,11 +121,12 @@ public:
     std::function<void()> changed;
 
 private:
-    QDoubleSpinBox* addSlider(QWidget* box, const QString& objectName, const QString& label,
-                              double minimum, double maximum, double value, int decimals,
-                              const QString& unit = QString());
+    int customSlot(const QString& key) const;
+    QDoubleSpinBox* addSlider(QWidget* box, const QString& key, const QString& objectName,
+                              const QString& label, const QString& unit = QString());
     void edited();
 
+    const FilterCommandSpec spec_;
     bool loading_ = false;
     QComboBox* settings_ = nullptr;
     QList<QDoubleSpinBox*> boxes_; // slot order

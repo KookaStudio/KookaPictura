@@ -24,12 +24,10 @@ namespace {
 const int kPadSize = 250;
 const int kIconSize = 48;
 
-// The spec's Basic controls, in order. The frame is the picker's slot; the
-// rest follow the mapping order.
-enum Basic { kVine, kMargin, kSize, kArrangement, kFlower, kFlowerColour, kFlowerSize, kLeaf,
-             kLeafColour, kLeafSize };
-// The spec's Advanced controls, in order.
-enum Advanced { kLines, kThickness, kAngle, kFade, kInvert };
+const QStringList kAdvancedKeys = {
+    QStringLiteral("number_of_lines"), QStringLiteral("thickness"), QStringLiteral("angle"),
+    QStringLiteral("fade"), QStringLiteral("invert"),
+};
 
 } // namespace
 
@@ -44,11 +42,8 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
 {
     setWindowTitle(spec.label);
 
-    // The Basic page: the picker owns the frame slot, so the spec's Frame
-    // control becomes a Hidden slot here.
-    QList<FilterParamSpec> basicParams = spec_.params.sliced(0, spec_.controlIndex(QStringLiteral("number_of_lines")));
-    basicParams[spec_.controlIndex(QStringLiteral("frame"))].control = FilterControl::Hidden;
-    const QList<FilterParamSpec> advancedParams = spec_.params.sliced(spec_.controlIndex(QStringLiteral("number_of_lines")));
+    auto params = spec_.params;
+    params[spec_.controlIndex(QStringLiteral("frame"))].control = FilterControl::Hidden;
 
     if (view_ && view_->has_document()) {
         const QImage image = documentPreviewImage(view_, kPadSize);
@@ -77,21 +72,20 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
     pad_->setFixedSize(kPadSize, kPadSize);
     pad_->setAlignment(Qt::AlignCenter);
 
-    basic_ = new FilterParamControls(basicParams, this, proxy_);
-    advanced_ = new FilterParamControls(advancedParams, this);
+    controls_ = new FilterParamControls(params, this, proxy_);
+    const auto rows = controls_->rows();
+    lines_ = rows.at(spec_.controlIndex(QStringLiteral("number_of_lines")));
     auto* tabs = new QTabWidget(this);
     tabs->setObjectName(QStringLiteral("pictureFrameTabs"));
     auto* basicPage = new QWidget(tabs);
     auto* basicLayout = new QVBoxLayout(basicPage);
-    for (QWidget* row : basic_->rows()) {
-        basicLayout->addWidget(row);
-    }
-    basicLayout->addStretch(1);
     auto* advancedPage = new QWidget(tabs);
     auto* advancedLayout = new QVBoxLayout(advancedPage);
-    for (QWidget* row : advanced_->rows()) {
-        advancedLayout->addWidget(row);
+    for (int i = 0; i < params.size(); ++i) {
+        auto* layout = kAdvancedKeys.contains(params.at(i).key) ? advancedLayout : basicLayout;
+        layout->addWidget(rows.at(i));
     }
+    basicLayout->addStretch(1);
     advancedLayout->addStretch(1);
     tabs->addTab(basicPage, QStringLiteral("Basic"));
     tabs->addTab(advancedPage, QStringLiteral("Advanced"));
@@ -134,10 +128,8 @@ PictureFrameDialog::PictureFrameDialog(PictureView* view, const FilterCommandSpe
             setFrame(row);
         }
     });
-    connect(basic_, &FilterParamControls::changed, this, [this] { valuesChanged(true); });
-    connect(basic_, &FilterParamControls::changedLive, this, [this] { valuesChanged(false); });
-    connect(advanced_, &FilterParamControls::changed, this, [this] { valuesChanged(true); });
-    connect(advanced_, &FilterParamControls::changedLive, this, [this] { valuesChanged(false); });
+    connect(controls_, &FilterParamControls::changed, this, [this] { valuesChanged(true); });
+    connect(controls_, &FilterParamControls::changedLive, this, [this] { valuesChanged(false); });
     connect(this, &QDialog::rejected, this, [this] { canvasPreview_->finish(false); });
 
     buildPicker();
@@ -175,44 +167,27 @@ void PictureFrameDialog::pollPicker()
 
 QList<double> PictureFrameDialog::values() const
 {
-    QList<double> v = basic_->values();
-    v += advanced_->values();
-    return v;
+    return controls_->values();
 }
 
 void PictureFrameDialog::setValues(const QList<double>& values)
 {
-    if (values.isEmpty()) {
-        basic_->setValues(QList<double>());
-        advanced_->setValues(QList<double>());
-    } else {
-        if (values.size() >= spec_.slot(QStringLiteral("number_of_lines"))) {
-            basic_->setValues(values.sliced(0, spec_.slot(QStringLiteral("number_of_lines"))));
-        }
-        if (values.size() >= spec_.slotCount()) {
-            advanced_->setValues(values.sliced(spec_.slot(QStringLiteral("number_of_lines"))));
-        }
-    }
-    const int frame = values.isEmpty() ? static_cast<int>(spec_.params.at(spec_.controlIndex(QStringLiteral("frame"))).value)
-                                       : static_cast<int>(values.at(spec_.slot(QStringLiteral("frame"))));
+    controls_->setValues(values);
+    const int frame = static_cast<int>(controls_->values().at(spec_.slot(QStringLiteral("frame"))));
     {
         QSignalBlocker block(picker_);
         picker_->setCurrentRow(frame);
     }
-    if (QWidget* lines = advanced_->rows().value(kLines)) {
-        lines->setEnabled(filter_picture_frame_uses_lines(frame + 1));
-    }
+    lines_->setEnabled(filter_picture_frame_uses_lines(frame + 1));
     valuesChanged(false);
 }
 
 void PictureFrameDialog::setFrame(int frame)
 {
-    QList<double> v = basic_->values();
+    QList<double> v = controls_->values();
     v[spec_.slot(QStringLiteral("frame"))] = frame;
-    basic_->setValues(v);
-    if (QWidget* lines = advanced_->rows().value(kLines)) {
-        lines->setEnabled(filter_picture_frame_uses_lines(frame + 1));
-    }
+    controls_->setValues(v);
+    lines_->setEnabled(filter_picture_frame_uses_lines(frame + 1));
     valuesChanged(true);
 }
 

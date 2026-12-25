@@ -10,6 +10,7 @@
 
 #include "commands.h"
 #include "filter_commands.h"
+#include "filter_param_controls.h"
 #include "frame.h"
 #include "image_view.h"
 #include "filter_preview_dialog.h"
@@ -67,6 +68,7 @@ class PictureFrameDialogTest : public QObject {
 private slots:
     void initTestCase();
     void layoutFollowsCs6();
+    void reorderedLinesStayOnAdvancedPage();
     void pickerAndControlsDriveTheFrame();
     void rejectRestoresPixels();
     void menuOpensItAndCommitsTheFrame();
@@ -123,6 +125,38 @@ void PictureFrameDialogTest::layoutFollowsCs6()
     QVERIFY(pad != nullptr);
     QTRY_VERIFY(!dialog.padImage().isNull());
     QTRY_VERIFY(ink(dialog.padImage()) > 100);
+    dialog.reject();
+}
+
+void PictureFrameDialogTest::reorderedLinesStayOnAdvancedPage()
+{
+    auto spec = pictureFrameSpec();
+    const auto lines = QStringLiteral("number_of_lines");
+    const auto thickness = QStringLiteral("thickness");
+    spec.params.swapItemsAt(spec.controlIndex(lines), spec.controlIndex(thickness));
+    pictura::PictureFrameDialog dialog(nullptr, spec);
+    auto* tabs = dialog.findChild<QTabWidget*>(QStringLiteral("pictureFrameTabs"));
+    auto* controls = dialog.findChild<pictura::FilterParamControls*>();
+    auto* picker = dialog.findChild<QListWidget*>(QStringLiteral("pictureFramePicker"));
+    QVERIFY(tabs && controls && picker);
+    const auto rows = controls->rows();
+    QCOMPARE(rows.size(), spec.params.size());
+    auto* lineRow = rows.at(spec.controlIndex(lines));
+    auto* thicknessRow = rows.at(spec.controlIndex(thickness));
+    QVERIFY(tabs->widget(1)->isAncestorOf(lineRow));
+    QVERIFY(tabs->widget(1)->isAncestorOf(thicknessRow));
+    QVERIFY(!lineRow->isEnabled());
+    QVERIFY(thicknessRow->isEnabled());
+    picker->setCurrentRow(13); // Chainmail uses lines.
+    QVERIFY(lineRow->isEnabled());
+    auto values = dialog.values();
+    values[spec.slot(QStringLiteral("frame"))] = 0;
+    values[spec.slot(lines)] = 7;
+    values[spec.slot(thickness)] = 55;
+    dialog.setValues(values);
+    QVERIFY(!lineRow->isEnabled());
+    QVERIFY(thicknessRow->isEnabled());
+    QCOMPARE(dialog.values(), values);
     dialog.reject();
 }
 

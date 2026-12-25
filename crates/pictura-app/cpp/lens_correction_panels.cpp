@@ -1,4 +1,3 @@
-#include "filter_commands.h"
 #include "lens_correction_panels.h"
 #include <QtCore/QCoreApplication>
 #include "panels/angle_dial.h"
@@ -34,11 +33,6 @@ int lensSlot(const QString& key)
     return filterCommandForKind(QStringLiteral("lens-correction"))->slot(key);
 }
 
-int customSlot(const QString& key)
-{
-    return lensSlot(key) - lensSlot(QStringLiteral("distortion"));
-}
-
 const QString kNoMatch = QStringLiteral("No matching profiles found");
 const QString kUnavailable = QStringLiteral("Profile unavailable");
 const QString kNoOnline =
@@ -52,10 +46,10 @@ const QList<double> kNoProfile = {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0
 // Prefer RAW Profiles holds for the rest of the session.
 bool gPreferRaw = false;
 
-// The Custom slots' opening values, in slot order.
-constexpr double kCustomDefaults[LensCustomPanel::kSlots] = {0, 0, 0, 0, 0, 50, 0, 0, 0, 100};
-// The slots Settings covers: distortion, the fringes, and the vignette.
-constexpr int kSettingSlots = 6;
+const QStringList kSettingKeys = {
+    QStringLiteral("distortion"), QStringLiteral("red_fringe"), QStringLiteral("green_fringe"),
+    QStringLiteral("blue_fringe"), QStringLiteral("vignette_amount"), QStringLiteral("vignette_midpoint"),
+};
 
 // Fill `combo` with `items`, keeping (or adding) `keep`; no criterion when
 // `keep` is empty.
@@ -398,7 +392,18 @@ void LensAutoPanel::emitChanged()
     }
 }
 
-LensCustomPanel::LensCustomPanel(bool gray, QWidget* parent) : QWidget(parent)
+int LensCustomPanel::customSlot(const QString& key) const
+{
+    return spec_.slot(key) - LensAutoPanel::kSlots;
+}
+
+LensCustomPanel::LensCustomPanel(bool gray, QWidget* parent)
+    : LensCustomPanel(*filterCommandForKind(QStringLiteral("lens-correction")), gray, parent)
+{
+}
+
+LensCustomPanel::LensCustomPanel(const FilterCommandSpec& spec, bool gray, QWidget* parent)
+    : QWidget(parent), spec_(spec), boxes_(kSlots)
 {
     setObjectName(QStringLiteral("lcCustomPanel"));
     auto* layout = new QVBoxLayout(this);
@@ -422,18 +427,19 @@ LensCustomPanel::LensCustomPanel(bool gray, QWidget* parent) : QWidget(parent)
         return box;
     };
     QGroupBox* geometry = group(QStringLiteral("Geometric Distortion"));
-    addSlider(geometry, QStringLiteral("lcDistortion"), QStringLiteral("Remove Distortion"), -100,
-              100, 0, 2)
+    addSlider(geometry, QStringLiteral("distortion"), QStringLiteral("lcDistortion"),
+              QStringLiteral("Remove Distortion"))
         ->setToolTip(QCoreApplication::translate("PicturaUi", "Remove Distortion: positive values correct barrel distortion, negative values "
             "pincushion distortion."));
     QGroupBox* fringe = group(QStringLiteral("Chromatic Aberration"));
+    const QString fringeKeys[] = {QStringLiteral("red_fringe"), QStringLiteral("green_fringe"),
+                                  QStringLiteral("blue_fringe")};
     const QString fringes[] = {QStringLiteral("Red/Cyan"), QStringLiteral("Green/Magenta"),
                                QStringLiteral("Blue/Yellow")};
     const QString fringeNames[] = {QStringLiteral("lcFringeRed"), QStringLiteral("lcFringeGreen"),
                                    QStringLiteral("lcFringeBlue")};
     for (int i = 0; i < 3; ++i) {
-        addSlider(fringe, fringeNames[i], QStringLiteral("Fix %1 Fringe").arg(fringes[i]), -100,
-                  100, 0, 2)
+        addSlider(fringe, fringeKeys[i], fringeNames[i], QStringLiteral("Fix %1 Fringe").arg(fringes[i]))
             ->setToolTip(QCoreApplication::translate("PicturaUi", "Fix %1 Fringe: scales the channel against the others "
                                         "to remove color fringing.")
                              .arg(fringes[i]));
@@ -441,25 +447,25 @@ LensCustomPanel::LensCustomPanel(bool gray, QWidget* parent) : QWidget(parent)
     // Grayscale has no colour fringe to fix.
     fringe->setEnabled(!gray);
     QGroupBox* vignette = group(QStringLiteral("Vignette"));
-    addSlider(vignette, QStringLiteral("lcVignetteAmount"), QStringLiteral("Amount"), -100, 100,
-              0, 0)
+    addSlider(vignette, QStringLiteral("vignette_amount"), QStringLiteral("lcVignetteAmount"),
+              QStringLiteral("Amount"))
         ->setToolTip(QCoreApplication::translate("PicturaUi", "Vignette Amount: darken or lighten the image's corners."));
     auto* ends = new QHBoxLayout;
     ends->addWidget(new QLabel(QStringLiteral("darken"), vignette));
     ends->addStretch(1);
     ends->addWidget(new QLabel(QStringLiteral("lighten"), vignette));
     static_cast<QVBoxLayout*>(vignette->layout())->addLayout(ends);
-    addSlider(vignette, QStringLiteral("lcVignetteMidpoint"), QStringLiteral("Midpoint"), 0, 100,
-              50, 0)
+    addSlider(vignette, QStringLiteral("vignette_midpoint"), QStringLiteral("lcVignetteMidpoint"),
+              QStringLiteral("Midpoint"))
         ->setToolTip(
             QCoreApplication::translate("PicturaUi", "Vignette Midpoint: lower values widen the area the Amount affects."));
     QGroupBox* transform = group(QStringLiteral("Transform"));
-    addSlider(transform, QStringLiteral("lcVertical"), QStringLiteral("Vertical Perspective"), -100,
-              100, 0, 0)
+    addSlider(transform, QStringLiteral("vertical"), QStringLiteral("lcVertical"),
+              QStringLiteral("Vertical Perspective"))
         ->setToolTip(QCoreApplication::translate("PicturaUi", "Vertical Perspective: corrects tilting the camera up or "
                                     "down, making vertical lines parallel."));
-    addSlider(transform, QStringLiteral("lcHorizontal"), QStringLiteral("Horizontal Perspective"),
-              -100, 100, 0, 0)
+    addSlider(transform, QStringLiteral("horizontal"), QStringLiteral("lcHorizontal"),
+              QStringLiteral("Horizontal Perspective"))
         ->setToolTip(QCoreApplication::translate("PicturaUi", "Horizontal Perspective: corrects turning the camera left or "
                                     "right, making horizontal lines parallel."));
 
@@ -489,28 +495,30 @@ LensCustomPanel::LensCustomPanel(bool gray, QWidget* parent) : QWidget(parent)
     angleRow->addStretch(1);
     angleRow->addWidget(angle);
     static_cast<QVBoxLayout*>(transform->layout())->addLayout(angleRow);
-    boxes_.append(angle);
-    addSlider(transform, QStringLiteral("lcScale"), QStringLiteral("Scale"), 50, 150, 100, 0,
+    boxes_[customSlot(QStringLiteral("angle"))] = angle;
+    addSlider(transform, QStringLiteral("scale"), QStringLiteral("lcScale"),
+              QStringLiteral("Scale"),
               QStringLiteral("%"))
         ->setToolTip(QCoreApplication::translate("PicturaUi", "Scale: zooms the image to fill blank areas; the pixel dimensions stay."));
     layout->addStretch(1);
 }
 
-QDoubleSpinBox* LensCustomPanel::addSlider(QWidget* box, const QString& objectName,
-                                           const QString& label, double minimum, double maximum,
-                                           double value, int decimals, const QString& unit)
+QDoubleSpinBox* LensCustomPanel::addSlider(QWidget* box, const QString& key,
+                                           const QString& objectName, const QString& label,
+                                           const QString& unit)
 {
+    const auto& param = spec_.params.at(spec_.controlIndex(key));
     auto* spin = new QDoubleSpinBox(box);
     spin->setObjectName(objectName);
-    spin->setRange(minimum, maximum);
-    spin->setDecimals(decimals);
-    spin->setValue(value);
-    const double scale = std::pow(10.0, decimals);
+    spin->setRange(param.minimum, param.maximum);
+    spin->setDecimals(param.decimals);
+    spin->setValue(param.value);
+    const double scale = std::pow(10.0, param.decimals);
     auto* slider = new JumpSlider(Qt::Horizontal, box);
     slider->setObjectName(objectName + QStringLiteral("Slider"));
-    slider->setRange(static_cast<int>(std::lround(minimum * scale)),
-                     static_cast<int>(std::lround(maximum * scale)));
-    slider->setValue(static_cast<int>(std::lround(value * scale)));
+    slider->setRange(static_cast<int>(std::lround(param.minimum * scale)),
+                     static_cast<int>(std::lround(param.maximum * scale)));
+    slider->setValue(static_cast<int>(std::lround(param.value * scale)));
     connect(spin, &QDoubleSpinBox::valueChanged, this, [this, slider, scale](double v) {
         const QSignalBlocker block(slider);
         slider->setValue(static_cast<int>(std::lround(v * scale)));
@@ -529,7 +537,7 @@ QDoubleSpinBox* LensCustomPanel::addSlider(QWidget* box, const QString& objectNa
     auto* column = static_cast<QVBoxLayout*>(box->layout());
     column->addLayout(top);
     column->addWidget(slider);
-    boxes_.append(spin);
+    boxes_[customSlot(key)] = spin;
     return spin;
 }
 
@@ -578,24 +586,26 @@ int LensCustomPanel::setting() const
 
 void LensCustomPanel::applySetting(int setting)
 {
-    QList<double> restore;
+    auto restore = values();
     if (setting == DefaultCorrection) {
-        restore = QList<double>(kCustomDefaults, kCustomDefaults + kSettingSlots);
-    } else if (setting == PreviousConversion) {
-        const ::rust::Vec<double> previous = lc_previous();
-        const size_t first = lensSlot(QStringLiteral("distortion"));
-        if (previous.size() < first + kSettingSlots) {
-            return;
+        for (const auto& key : kSettingKeys) {
+            restore[customSlot(key)] = spec_.params.at(spec_.controlIndex(key)).value;
         }
-        for (size_t i = 0; i < kSettingSlots; ++i) {
-            restore.append(previous[first + i]);
+    } else if (setting == PreviousConversion) {
+        const auto previous = lc_previous();
+        for (const auto& key : kSettingKeys) {
+            const auto index = static_cast<size_t>(spec_.slot(key));
+            if (index >= previous.size()) {
+                return;
+            }
+            restore[customSlot(key)] = previous[index];
         }
     }
     {
         const QSignalBlocker block(settings_);
         settings_->setCurrentIndex(setting);
     }
-    if (restore.isEmpty()) {
+    if (setting == Custom) {
         return;
     }
     setValues(restore);

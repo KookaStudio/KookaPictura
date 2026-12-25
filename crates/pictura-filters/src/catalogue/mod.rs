@@ -447,18 +447,6 @@ impl FilterSpec {
         out
     }
 
-    pub fn range_for_slot(&self, slot: usize) -> Option<RangeInclusive<f64>> {
-        let mut offset = 0;
-        for param in self.params {
-            let slots = param.slots();
-            if slot < offset + slots {
-                return Some(param.minimum..=param.maximum);
-            }
-            offset += slots;
-        }
-        None
-    }
-
     pub fn defaults_are_in_range(&self) -> bool {
         self.params.iter().all(FilterParam::defaults_are_in_range)
     }

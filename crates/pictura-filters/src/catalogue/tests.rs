@@ -132,7 +132,7 @@ fn morphology_warning_appears_above_one_hundred() {
 #[test]
 fn add_noise_amount_has_one_range() {
     let spec = descriptor("add-noise").expect("Add Noise row");
-    assert_eq!(spec.range_for_slot(0), Some(0.1..=400.0));
+    assert_eq!(spec.range_for_key("amount"), Some(0.1..=400.0));
 
     let mut buffer = PixelBuffer::new(4, 4, 4);
     buffer.data.fill(128);
@@ -156,7 +156,7 @@ fn add_noise_amount_has_one_range() {
 #[test]
 fn surface_blur_threshold_has_one_range() {
     let spec = descriptor("surface-blur").expect("Surface Blur row");
-    assert_eq!(spec.range_for_slot(1), Some(1.0..=255.0));
+    assert_eq!(spec.range_for_key("threshold"), Some(1.0..=255.0));
 
     let accepted = Filter::SurfaceBlur {
         radius: 1,

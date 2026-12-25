@@ -139,6 +139,7 @@ private slots:
     void opensWithControls();
     void exifPrefillsSearchAndStatus();
     void criteriaListCamerasAndLenses();
+    void customControlsFollowReorderedKeys();
     void settingsComboSwitchesToCustom();
     void removeDistortionToolDragsSlider();
     void straightenToolSetsAngle();
@@ -383,6 +384,39 @@ void LensCorrectionTest::criteriaListCamerasAndLenses()
     // Catalogue names carry no correction data.
     QCOMPARE(dialog->autoPanel()->profileId(), 0);
     dialog->reject();
+}
+
+void LensCorrectionTest::customControlsFollowReorderedKeys()
+{
+    auto spec = *pictura::filterCommandForKind(QStringLiteral("lens-correction"));
+    const auto distortion = QStringLiteral("distortion");
+    const auto angle = QStringLiteral("angle");
+    const auto midpoint = QStringLiteral("vignette_midpoint");
+    spec.params.swapItemsAt(spec.controlIndex(distortion), spec.controlIndex(angle));
+    spec.params.swapItemsAt(spec.controlIndex(midpoint), spec.controlIndex(QStringLiteral("vertical")));
+    LensCustomPanel panel(spec, false);
+    const auto slot = [&](const QString& key) {
+        return spec.slot(key) - pictura::LensAutoPanel::kSlots;
+    };
+    auto values = panel.values();
+    values[slot(distortion)] = -13.5;
+    values[slot(angle)] = 127.25;
+    values[slot(midpoint)] = 78;
+    values[slot(QStringLiteral("vertical"))] = 31;
+    panel.setValues(values);
+    QCOMPARE(box(&panel, "lcDistortion")->value(), -13.5);
+    QCOMPARE(box(&panel, "lcAngle")->value(), 127.25);
+    QCOMPARE(box(&panel, "lcVignetteMidpoint")->value(), 78.0);
+    QCOMPARE(box(&panel, "lcVertical")->value(), 31.0);
+    panel.setAngle(42);
+    panel.setDistortion(5);
+    QCOMPARE(panel.values().at(slot(angle)), 42.0);
+    QCOMPARE(panel.values().at(slot(distortion)), 5.0);
+    panel.applySetting(LensCustomPanel::DefaultCorrection);
+    QCOMPARE(panel.distortion(), 0.0);
+    QCOMPARE(panel.angle(), 42.0);
+    QCOMPARE(box(&panel, "lcVignetteMidpoint")->value(), 50.0);
+    QCOMPARE(box(&panel, "lcVertical")->value(), 31.0);
 }
 
 void LensCorrectionTest::settingsComboSwitchesToCustom()
