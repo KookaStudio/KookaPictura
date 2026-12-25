@@ -316,7 +316,7 @@ pub fn write_pdf(
     options: &PdfOptions,
     env: &PdfEnv,
 ) -> Result<Vec<u8>, PsdError> {
-    if options.use_proof_setup && crate::write_bitmap::writes_bitmap(doc) {
+    if options.use_proof_setup && crate::source_planes::writes_bitmap(doc) {
         return Err(PsdError::Unsupported(
             "Use Proof Setup does not support Bitmap documents".into(),
         ));

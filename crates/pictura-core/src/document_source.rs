@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::{BitDepth, ColorMode, Plane, Samples, SourcePlanes};
+use crate::{BitDepth, ColorMode, Plane, PsdRect, Samples, SourceChannels, SourcePlanes};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DocumentStateError(pub(crate) &'static str);
@@ -59,6 +59,75 @@ impl CmykEncodings {
 impl std::fmt::Debug for CmykEncodings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "CmykEncodings({} colours)", self.0.len())
+    }
+}
+
+/// Shared snapshots of the four normalized source plates and their profile-free RGB.
+/// Copy-on-write edits leave the original relationship intact for comparison.
+#[derive(Debug, Clone)]
+pub struct CmykMatch {
+    plates: [Samples; 4],
+    rgb: [Plane<u8>; 3],
+}
+
+impl CmykMatch {
+    /// A profile-free PSD component uses inverted ink values for both plates.
+    pub fn component(color: u8, black: u8) -> u8 {
+        (u16::from(color) * u16::from(black) / 255) as u8
+    }
+}
+
+impl SourceChannels {
+    pub fn retained_channel(&self, rect: PsdRect, depth: BitDepth, id: i16) -> Option<&Samples> {
+        if self.rect != rect || self.depth != depth {
+            return None;
+        }
+        let (_, samples) = self.planes.iter().find(|(channel, _)| *channel == id)?;
+        (samples.depth() == depth).then_some(samples)
+    }
+
+    fn cmyk_plates(&self) -> Option<[Samples; 4]> {
+        let plate = |id| self.retained_channel(self.rect, self.depth, id).cloned();
+        Some([plate(0)?, plate(1)?, plate(2)?, plate(3)?])
+    }
+
+    /// Only certify a relationship checked against the actual 8-bit plates.
+    /// Native-depth data uses the writer's forward comparison after narrowing.
+    pub fn remember_cmyk(&mut self, rgb: [Plane<u8>; 3]) {
+        self.cmyk_match = self.cmyk_plates().and_then(|plates| {
+            let black = plates[3].as_u8()?;
+            for (color, working) in plates.iter().zip(&rgb) {
+                let color = color.as_u8()?;
+                if color.len() != black.len()
+                    || working.len() != black.len()
+                    || color
+                        .iter()
+                        .zip(black)
+                        .zip(working.as_slice())
+                        .any(|((&ink, &k), &value)| CmykMatch::component(ink, k) != value)
+                {
+                    return None;
+                }
+            }
+            Some(Arc::new(CmykMatch { plates, rgb }))
+        });
+    }
+
+    /// Unknown evidence requires forward conversion. New storage alone is not an edit.
+    pub fn profile_free_cmyk_matches(&self, current: &[u8]) -> Option<bool> {
+        let cached = self.cmyk_match.as_ref()?;
+        if cached.plates != self.cmyk_plates()? {
+            return None;
+        }
+        let len = cached.rgb[0].len();
+        Some(
+            current.len() == 3 * len
+                && cached
+                    .rgb
+                    .iter()
+                    .enumerate()
+                    .all(|(i, plane)| plane.as_slice() == &current[i * len..(i + 1) * len]),
+        )
     }
 }
 
@@ -127,6 +196,28 @@ impl SourceState {
     pub fn planes(&self) -> &Option<SourcePlanes> {
         &self.planes
     }
+    /// Source channel at the requested canvas and native sample depth.
+    pub fn retained_plane(
+        &self,
+        width: u32,
+        height: u32,
+        depth: BitDepth,
+        index: usize,
+    ) -> Option<Samples> {
+        let store = self.planes.as_ref()?;
+        if (store.width, store.height, store.depth) != (width, height, depth) {
+            return None;
+        }
+        let stride = if depth == BitDepth::One {
+            (width as usize).div_ceil(8)
+        } else {
+            width as usize
+        };
+        let len = stride.checked_mul(height as usize)?;
+        let start = index.checked_mul(len)?;
+        store.samples.slice(start..start.checked_add(len)?)
+    }
+
     pub fn palette(&self) -> Option<[u8; 768]> {
         self.palette
     }

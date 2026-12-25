@@ -22,33 +22,29 @@ pub(crate) fn cmyk_composite_planes(doc: &Document, depth: u16, plane: usize) ->
     let current = &doc.composite.data[..rgb_channels * plane];
     let profile = crate::icc::cmyk_profile_from_resources(doc);
     let options = no_dither();
-    let retained: Option<Vec<u8>> = (0..4)
-        .map(|c| crate::color_mode::composite_retained_8(doc, depth, c))
-        .collect::<Option<Vec<_>>>()
-        .map(|planes| planes.concat())
-        .filter(|flat| flat.len() == plane * 4);
-    let forward = retained
-        .as_ref()
-        .map(|retained| decode(retained, profile.as_ref(), options));
-    if let (Some(retained), Some(forward)) = (&retained, &forward) {
-        if forward.as_slice() == current {
-            return retained.clone();
-        }
-    }
-    let known = exact_encodings(doc, profile.as_ref());
-    let mut out = encode(current, profile.as_ref(), options, &known);
-    if let (Some(retained), Some(forward)) = (&retained, &forward) {
-        if rgb_channels == 3 {
-            for i in 0..plane {
-                if (0..3).all(|c| forward[c * plane + i] == current[c * plane + i]) {
-                    for c in 0..4 {
-                        out[c * plane + i] = retained[c * plane + i];
+    let retained = super::color_planes(4, |i| super::composite_retained_8(doc, depth, i));
+    super::select_color(
+        current,
+        retained,
+        None,
+        |plates| decode(plates, profile.as_ref(), options),
+        |partial| {
+            let known = exact_encodings(doc, profile.as_ref());
+            let mut out = encode(current, profile.as_ref(), options, &known);
+            if let Some((retained, forward)) = partial {
+                if rgb_channels == 3 {
+                    for i in 0..plane {
+                        if (0..3).all(|c| forward[c * plane + i] == current[c * plane + i]) {
+                            for c in 0..4 {
+                                out[c * plane + i] = retained[c * plane + i];
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-    out
+            out
+        },
+    )
 }
 
 /// The recorded CMYK encodings of `doc` that still decode, through `profile`
@@ -92,65 +88,31 @@ pub(crate) fn cmyk_layer_color_planes(
     profile: Option<&pictura_color::Profile>,
     known: &HashMap<[u8; 3], [u8; 4]>,
 ) -> Vec<Vec<u8>> {
-    let positions: Vec<usize> = layer
-        .channels()
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.id >= 0 && c.id < 3)
-        .map(|(i, _)| i)
-        .collect();
-    if positions.len() != 3 {
+    let Some((_, current)) = super::layer_rgb(layer) else {
         return Vec::new();
-    }
-    let plane = layer.channels()[positions[0]].data.len();
-    if positions
-        .iter()
-        .any(|&i| layer.channels()[i].data.len() != plane)
-    {
-        return Vec::new();
-    }
-    let mut current = Vec::with_capacity(plane * 3);
-    for &i in &positions {
-        current.extend_from_slice(&layer.channels()[i].data);
-    }
-    let options = no_dither();
-    let retained: Option<Vec<Vec<u8>>> = (0..4)
-        .map(|c| crate::color_mode::layer_retained_8(layer, depth, c))
-        .collect();
-    if let Some(store) = &layer.source_channels {
-        if store.working_idents != [0; 3] {
-            let ids = [0i16, 1, 2].map(|id| {
-                layer
-                    .channels()
-                    .iter()
-                    .find(|channel| channel.id == id)
-                    .map(|channel| channel.data.ident())
-                    .unwrap_or(0)
-            });
-            if store.working_idents == ids {
-                if let Some(retained) = &retained {
-                    let flat: Vec<u8> = retained.concat();
-                    if flat.len() == plane * 4 {
-                        return split_planes(flat, plane);
-                    }
-                }
-            } else {
-                return split_planes(encode(&current, profile, options, known), plane);
-            }
-        }
-    }
-    let flat = match retained.map(|retained| retained.concat()) {
-        Some(flat) if flat.len() == plane * 4 => {
-            #[cfg(test)]
-            FORWARD_CONVERSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if decode(&flat, profile, options) == current {
-                flat
-            } else {
-                encode(&current, profile, options, known)
-            }
-        }
-        _ => encode(&current, profile, options, known),
     };
+    let plane = current.len() / 3;
+    let retained = super::color_planes(4, |id| super::layer_retained_8(layer, depth, id as i16))
+        .filter(|flat| flat.len() == 4 * plane);
+    let evidence = if profile.is_none() {
+        layer
+            .source_channels
+            .as_ref()
+            .and_then(|store| store.profile_free_cmyk_matches(&current))
+    } else {
+        None
+    };
+    let flat = super::select_color(
+        &current,
+        retained,
+        evidence,
+        |plates| {
+            #[cfg(test)]
+            FORWARD_CONVERSIONS.set(FORWARD_CONVERSIONS.get() + 1);
+            decode(plates, profile, no_dither())
+        },
+        |_| encode(&current, profile, no_dither(), known),
+    );
     split_planes(flat, plane)
 }
 
@@ -204,17 +166,18 @@ fn encode(
 }
 
 #[cfg(test)]
-pub(crate) static FORWARD_CONVERSIONS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+thread_local! {
+    static FORWARD_CONVERSIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 #[cfg(test)]
 pub(crate) fn reset_forward_conversions() {
-    FORWARD_CONVERSIONS.store(0, std::sync::atomic::Ordering::Relaxed);
+    FORWARD_CONVERSIONS.set(0);
 }
 
 #[cfg(test)]
 pub(crate) fn forward_conversions() -> usize {
-    FORWARD_CONVERSIONS.load(std::sync::atomic::Ordering::Relaxed)
+    FORWARD_CONVERSIONS.get()
 }
 
 #[cfg(test)]
@@ -224,7 +187,7 @@ mod tests {
     /// The profiled CMYK fixture read without dither, so its working composite
     /// is exactly the forward conversion of its retained plates.
     fn profiled_cmyk() -> (Document, usize, Vec<u8>) {
-        let raw = include_bytes!("../tests/fixtures/cmyk_profile.psd");
+        let raw = include_bytes!("../../tests/fixtures/cmyk_profile.psd");
         let options = crate::OpenOptions {
             conversion: no_dither(),
             ..Default::default()
@@ -234,7 +197,7 @@ mod tests {
         assert!(plane > 2, "the fixture has room for an edit");
         let retained = cmyk_composite_planes(&doc, 8, plane);
         let all_retained: Vec<u8> = (0..4)
-            .map(|c| crate::color_mode::composite_retained_8(&doc, 8, c).expect("retained"))
+            .map(|c| crate::source_planes::composite_retained_8(&doc, 8, c).expect("retained"))
             .collect::<Vec<_>>()
             .concat();
         assert_eq!(retained, all_retained, "an unedited composite re-emits");

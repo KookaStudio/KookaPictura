@@ -9,8 +9,9 @@ use pictura_core::{BitDepth, ColorMode, Document, PixelBuffer};
 use super::options::{ColorConversion, Compatibility, Downsample, PdfOptions, ProfileInclusion};
 use super::resample::{downsample, target_size};
 use super::text::Fill;
-use crate::color_mode::{cmyk_to_rgb, composite_retained_8, lab_to_rgb, rgb_to_cmyk, rgb_to_lab};
+use crate::color_mode::{cmyk_to_rgb, lab_to_rgb, rgb_to_cmyk, rgb_to_lab};
 use crate::error::PsdError;
+use crate::source_planes::composite_retained_8;
 
 /// The image's colour space.
 #[derive(Debug, Clone, PartialEq)]
@@ -151,7 +152,7 @@ fn sixteen_bit_planes(doc: &Document, current: &[u8], color: usize, plane: usize
     let mut out = Vec::with_capacity(color * plane);
     for c in 0..color {
         let now = &current[c * plane..(c + 1) * plane];
-        match crate::write::composite_retained(doc, 16, c) {
+        match crate::source_planes::composite_retained(doc, 16, c) {
             Some(samples) if samples.narrow_to_u8() == now => out.extend(samples.to_u16()),
             _ => out.extend(now.iter().map(|&v| u16::from(v) * 257)),
         }
@@ -185,7 +186,7 @@ pub(crate) fn build_raster(
         .then(|| composite.data[color * plane..(color + 1) * plane].to_vec())
         .filter(|a| a.iter().any(|&v| v < 255));
 
-    if crate::write_bitmap::writes_bitmap(doc) {
+    if crate::source_planes::writes_bitmap(doc) {
         let bits: Vec<bool> = composite.data[..plane].iter().map(|&v| v < 128).collect();
         let row = w.div_ceil(8);
         let mut samples = vec![0u8; row * h];
@@ -303,11 +304,11 @@ pub(crate) fn build_raster(
     } else if alpha.is_none()
         && !downsampled
         && options.compression != super::options::Compression::Jpeg
-        && crate::write_indexed::writes_indexed(doc, 8, plane)
+        && crate::source_planes::writes_indexed(doc, 8, plane)
         && crate::indexed_metadata(doc).1.is_none()
     {
         let palette = doc.source.palette().expect("writes_indexed checked it");
-        let index = crate::write::composite_retained(doc, 8, 0)
+        let index = crate::source_planes::composite_retained(doc, 8, 0)
             .map(|s| s.to_bytes())
             .ok_or_else(|| PsdError::Invalid("indexed plane missing".into()))?;
         // The PSD palette is planar (all R, then G, then B); PDF interleaves.

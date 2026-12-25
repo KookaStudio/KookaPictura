@@ -79,7 +79,7 @@ pub(crate) fn restore_layer_transparency(
         cancel::check()?;
         let n = layer.rect.width().max(0) as usize * layer.rect.height().max(0) as usize;
         if let Some(Samples::U8(indices)) =
-            crate::write::layer_retained(layer, 8, 0).filter(|samples| samples.len() == n)
+            crate::source_planes::layer_retained(layer, 8, 0).filter(|samples| samples.len() == n)
         {
             let channels = layer.channels_mut();
             let alpha = channels.iter().position(|channel| channel.id == -1);

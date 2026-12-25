@@ -463,7 +463,7 @@ fn rasterize_layer_style_bakes_and_clears() {
         depth: BitDepth::Sixteen,
         rect: layer.rect,
         planes: Vec::new(),
-        working_idents: [0; 3],
+        cmyk_match: None,
     });
     let before = crate::composite_rgba(&d);
     assert!(crate::rasterize_layer_style(&mut d, "1"));
