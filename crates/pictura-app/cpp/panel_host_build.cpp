@@ -116,6 +116,10 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     propertiesPanel_->setObjectName(QStringLiteral("propertiesPanel"));
     propertiesPanel_->setCommandRegistry(commands_);
     propertiesPanel_->dynamicTextForTest()->setCommandRegistry(commands_);
+    connect(propertiesPanel_, &PropertiesPanel::adjustmentTargetRequested,
+            layersPanel_, &LayersPanel::selectAdjustmentTarget);
+    connect(layersPanel_, &LayersPanel::thumbnailActivated,
+            propertiesPanel_, &PropertiesPanel::thumbnailActivated);
     connect(propertiesPanel_, &PropertiesPanel::modeRequested, this,
             [this](const QString& mode) {
                 if (hooks_.convertImageMode) {

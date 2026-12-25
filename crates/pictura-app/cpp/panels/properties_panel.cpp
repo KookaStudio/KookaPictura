@@ -129,34 +129,43 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     bold.setBold(true);
     header_->setFont(bold);
 
-    pictureTab_ = new QToolButton(this);
-    pictureTab_->setObjectName(QStringLiteral("propertiesPictureTab"));
-    pictureTab_->setIcon(icon(QStringLiteral("layers.kindPixel")));
-    pictureTab_->setCheckable(true);
-    pictureTab_->setAutoRaise(true);
-    pictureTab_->setFocusPolicy(Qt::NoFocus);
-    pictureTab_->setToolTip(QCoreApplication::translate("PicturaUi", "Layer content"));
-    maskTab_ = new QToolButton(this);
-    maskTab_->setObjectName(QStringLiteral("propertiesMaskTab"));
-    maskTab_->setIcon(icon(QStringLiteral("layers.mask")));
-    maskTab_->setCheckable(true);
-    maskTab_->setAutoRaise(true);
-    maskTab_->setFocusPolicy(Qt::NoFocus);
-    maskTab_->setToolTip(QCoreApplication::translate("PicturaUi", "Layer mask"));
-    pictureTab_->hide();
-    maskTab_->hide();
     layerTabs_ = new QButtonGroup(this);
-    layerTabs_->setExclusive(true);
-    layerTabs_->addButton(pictureTab_, 0);
-    layerTabs_->addButton(maskTab_, 1);
-    connect(pictureTab_, &QToolButton::clicked, this, [this]() { setLayerTab(0); });
-    connect(maskTab_, &QToolButton::clicked, this, [this]() { setLayerTab(1); });
+    const auto tab = [this](const QString& name, const QString& glyph, const QString& label,
+                            AdjustmentTarget target) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(name);
+        button->setIcon(icon(glyph));
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::TabFocus);
+        button->setToolTip(label);
+        button->setAccessibleName(label);
+        button->hide();
+        layerTabs_->addButton(button, static_cast<int>(target));
+        return button;
+    };
+    pictureTab_ = tab(QStringLiteral("propertiesPictureTab"), QStringLiteral("layers.kindPixel"),
+                      tr("Layer content"), AdjustmentTarget::Content);
+    maskTab_ = tab(QStringLiteral("propertiesMaskTab"), QStringLiteral("layers.mask"),
+                   tr("Layer mask"), AdjustmentTarget::LayerMask);
+    vectorTab_ = tab(QStringLiteral("propertiesVectorMaskTab"), QStringLiteral("layers.kindShape"),
+                     tr("Vector mask"), AdjustmentTarget::VectorMask);
+    connect(layerTabs_, &QButtonGroup::idClicked, this, [this](int index) {
+        if (!adjustmentTabs_) {
+            setLayerTab(index);
+            return;
+        }
+        emit adjustmentTargetRequested(path_, static_cast<AdjustmentTarget>(index));
+        // A cancelled transform leaves the original page active.
+        layerTabs_->button(static_cast<int>(adjustmentTarget_))->setChecked(true);
+    });
     auto* headerRow = new QWidget(this);
     auto* headerLayout = new QHBoxLayout(headerRow);
     headerLayout->setContentsMargins(0, 0, 0, 0);
     headerLayout->setSpacing(4);
     headerLayout->addWidget(pictureTab_);
     headerLayout->addWidget(maskTab_);
+    headerLayout->addWidget(vectorTab_);
     headerLayout->addWidget(header_);
     headerLayout->addStretch(1);
     layout->addWidget(headerRow);
@@ -560,17 +569,17 @@ QString PropertiesPanel::resolutionForTest() const { return resolution_->text();
 void PropertiesPanel::setLayerTab(int index)
 {
     showMaskTab_ = index == 1;
-    if (layerBody_) {
-        layerBody_->setCurrentIndex(index);
-    }
-    if (pictureTab_) {
-        const QSignalBlocker block(pictureTab_);
-        pictureTab_->setChecked(index == 0);
-    }
-    if (maskTab_) {
-        const QSignalBlocker block(maskTab_);
-        maskTab_->setChecked(index == 1);
-    }
+    layerBody_->setCurrentIndex(index);
+    layerTabs_->button(index)->setChecked(true);
+}
+
+void PropertiesPanel::thumbnailActivated(const QString& path, AdjustmentTarget target)
+{
+    if (!adjustmentTabs_ || path != path_) return;
+    if (target != AdjustmentTarget::Content && stack_->currentIndex() == AdjustmentPage)
+        finishAdjustment();
+    adjustmentTarget_ = target;
+    refresh();
 }
 
 bool PropertiesPanel::maskSectionVisibleForTest() const
@@ -585,19 +594,26 @@ bool PropertiesPanel::vectorMaskSectionVisibleForTest() const
         && maskPage_->vectorMaskVisibleForTest();
 }
 
+void PropertiesPanel::finishAdjustment()
+{
+    if (tools_ && tools_->canvas()) tools_->canvas()->clearFilterPreview();
+    if (levelsPicking_ && tools_) tools_->setCanvasSampler({});
+    levelsPicking_ = false;
+    levelsClipping_ = false;
+    curveGestureActive_ = false;
+    if (auto* curves = controls_->curves()) {
+        curves->disarm();
+    }
+    curveContextPath_.clear();
+    commit();
+}
+
 void PropertiesPanel::setView(PictureView* view)
 {
     if (view != view_) {
         focusNextAdjustment_ = true;
-        if (tools_ && tools_->canvas()) tools_->canvas()->clearFilterPreview();
-        if (levelsPicking_ && tools_) tools_->setCanvasSampler({});
-        levelsPicking_ = false;
-        levelsClipping_ = false;
-        if (auto* curves = controls_->curves()) {
-            curves->disarm();
-        }
-        curveContextPath_.clear();
-        commit();
+        adjustmentTarget_ = AdjustmentTarget::Content;
+        finishAdjustment();
     }
     view_ = view;
     refresh();
@@ -637,15 +653,8 @@ void PropertiesPanel::refresh()
     const QString path = activePath();
     const bool pageChanged = path != path_;
     if (pageChanged) {
-        if (tools_ && tools_->canvas()) tools_->canvas()->clearFilterPreview();
-        if (levelsPicking_ && tools_) tools_->setCanvasSampler({});
-        levelsPicking_ = false;
-        levelsClipping_ = false;
-        if (auto* curves = controls_->curves()) {
-            curves->disarm();
-        }
-        curveContextPath_.clear();
-        commit();
+        adjustmentTarget_ = AdjustmentTarget::Content;
+        finishAdjustment();
     }
     path_ = path;
     if (remove_) {
@@ -667,6 +676,40 @@ void PropertiesPanel::refresh()
         showLayer(row);
         return;
     }
+    // A reorder can select different content at the same positional path.
+    if (stack_->currentIndex() == LayerPage && adjustmentContent_ != row.contentIdentity)
+        adjustmentTarget_ = AdjustmentTarget::Content;
+    adjustmentContent_ = row.contentIdentity;
+    adjustmentTabs_ = true;
+    pictureTab_->setIcon(icon(QStringLiteral("layers.kindAdjustment")));
+    pictureTab_->setAccessibleName(tr("Adjustment"));
+    pictureTab_->setToolTip(pictureTab_->accessibleName());
+    pictureTab_->show();
+    maskTab_->setVisible(row.hasMask);
+    vectorTab_->setVisible(row.hasVectorMask);
+    // Creation targets the mask for painting while Properties opens the adjustment.
+    // Only an explicit header or thumbnail choice opens a mask editor.
+    const bool vector = adjustmentTarget_ == AdjustmentTarget::VectorMask && row.hasVectorMask;
+    const bool layerMask = adjustmentTarget_ == AdjustmentTarget::LayerMask && row.hasMask;
+    if (vector || layerMask) {
+        kind_.clear();
+        preset_->hide();
+        footer_->hide();
+        canvas_->hide();
+        stack_->show();
+        setPage(LayerPage);
+        layerBody_->setCurrentWidget(maskPage_);
+        auto maskRow = row;
+        maskRow.hasVectorMask = vector;
+        maskRow.hasMask = layerMask;
+        maskPage_->setTarget(view_, path_, maskRow);
+        auto* selected = vector ? vectorTab_ : maskTab_;
+        selected->setChecked(true);
+        header_->setText(selected->accessibleName());
+        return;
+    }
+    adjustmentTarget_ = AdjustmentTarget::Content;
+    pictureTab_->setChecked(true);
     kind_ = row.adjustmentKind;
     clip_->setChecked(row.clipping);
     const QStringList clipPaths{path_};
@@ -679,7 +722,8 @@ void PropertiesPanel::refresh()
     if ((pageChanged || focusNextAdjustment_) && autoSelectParameter_) {
         const QString selectedPath = path_;
         QTimer::singleShot(0, this, [this, selectedPath] {
-            if (autoSelectParameter_ && path_ == selectedPath) controls_->focusFirstParameter();
+            if (autoSelectParameter_ && path_ == selectedPath
+                && stack_->currentIndex() == AdjustmentPage) controls_->focusFirstParameter();
         });
     }
     focusNextAdjustment_ = false;
@@ -687,6 +731,9 @@ void PropertiesPanel::refresh()
 
 void PropertiesPanel::showNothing()
 {
+    adjustmentTabs_ = false;
+    adjustmentTarget_ = AdjustmentTarget::Content;
+    vectorTab_->hide();
     kind_.clear();
     if (preset_) {
         preset_->hide();
@@ -719,6 +766,9 @@ void PropertiesPanel::showNothing()
 
 void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
 {
+    adjustmentTabs_ = false;
+    adjustmentTarget_ = AdjustmentTarget::Content;
+    vectorTab_->hide();
     kind_.clear();
     if (preset_) {
         preset_->hide();
@@ -753,6 +803,8 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
         showMaskTab_ = false;
     }
     if (pictureTab_) {
+        pictureTab_->setAccessibleName(tr("Layer content"));
+        pictureTab_->setToolTip(pictureTab_->accessibleName());
         pictureTab_->setVisible(pixelKind || hasMask);
         const QString tabIcon = kind == QLatin1String("type") ? QStringLiteral("layers.kindType")
             : kind == QLatin1String("group")                     ? QStringLiteral("layers.kindGroup")
@@ -835,12 +887,6 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
 
 void PropertiesPanel::showAdjustment(const QStringList& page)
 {
-    if (pictureTab_) {
-        pictureTab_->hide();
-    }
-    if (maskTab_) {
-        maskTab_->hide();
-    }
     if (pixelContent_) {
         pixelContent_->clear();
     }
