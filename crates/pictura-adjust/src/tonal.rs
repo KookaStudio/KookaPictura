@@ -1,10 +1,9 @@
+use crate::native::curve_lut;
+use crate::pixels::Pixels;
 use crate::types::levels_lut;
-use pictura_core::PixelBuffer;
+use pictura_core::{BitDepth, PixelBuffer, Samples};
 
-use crate::common::{
-    hermite_eval, linear_to_srgb, luma, map_lut, map_lut_plane, map_rgb, monotone_tangents,
-    planes_mut, srgb_to_linear,
-};
+use crate::common::{linear_to_srgb, luma, map_lut, map_lut_plane, planes_mut, srgb_to_linear};
 use crate::types::{
     AdjustError, BrightnessContrastParams, CurvesParams, ExposureParams, GradientMapParams,
     GradientStop, LevelsChannel, LevelsParams, OpacityStop, ShadowsHighlightsParams,
@@ -32,44 +31,6 @@ pub(crate) fn levels(p: &LevelsParams, buf: &mut PixelBuffer, n: usize) -> Resul
     Ok(())
 }
 
-/// Build a 256-entry monotone-Hermite LUT for `points`, validating the shared
-/// curves contract (2..=14 control points, strictly increasing inputs).
-fn curve_lut(points: &[(u8, u8)]) -> Result<[u8; 256], AdjustError> {
-    if points.len() < 2 {
-        return Err(AdjustError::InvalidParams(
-            "curves need at least 2 points".into(),
-        ));
-    }
-    if points.len() == 256
-        && points
-            .iter()
-            .enumerate()
-            .all(|(x, p)| x == usize::from(p.0))
-    {
-        return Ok(std::array::from_fn(|x| points[x].1));
-    }
-    if points.len() > 14 {
-        return Err(AdjustError::InvalidParams(
-            "curves support at most 14 points".into(),
-        ));
-    }
-    let xs: Vec<f64> = points.iter().map(|q| q.0 as f64).collect();
-    let ys: Vec<f64> = points.iter().map(|q| q.1 as f64).collect();
-    if xs.windows(2).any(|w| w[0] >= w[1]) {
-        return Err(AdjustError::InvalidParams(
-            "curve inputs must be strictly increasing".into(),
-        ));
-    }
-    let ms = monotone_tangents(&xs, &ys);
-    let mut lut = [0u8; 256];
-    for (i, slot) in lut.iter_mut().enumerate() {
-        *slot = hermite_eval(&xs, &ys, &ms, i as f64)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-    }
-    Ok(lut)
-}
-
 pub(crate) fn curves(p: &CurvesParams, buf: &mut PixelBuffer, n: usize) -> Result<(), AdjustError> {
     let composite = curve_lut(&p.points)?;
     let red = p.red.as_deref().map(curve_lut).transpose()?;
@@ -92,20 +53,28 @@ pub(crate) fn curves(p: &CurvesParams, buf: &mut PixelBuffer, n: usize) -> Resul
 
 pub(crate) fn brightness_contrast(
     p: &BrightnessContrastParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
 ) -> Result<(), AdjustError> {
-    if let Some(curve) = crate::bc_curve::BcCurve::new(p)? {
-        map_lut(buf, n, &curve.lut8());
+    let Some(curve) = crate::bc_curve::BcCurve::new(p)? else {
+        return Ok(());
+    };
+    match pixels {
+        Pixels::Bytes(buf, n) => map_lut(buf, n, &curve.lut8()),
+        Pixels::Native(Samples::U8(data), w, h, _) => {
+            let lut = curve.lut8();
+            for plane in data.as_mut_slice().chunks_mut(w * h).take(3) {
+                map_lut_plane(plane, &lut);
+            }
+        }
+        Pixels::Native(..) => {
+            let table = curve.table(4096);
+            pixels.map_channel(|u| crate::bc_curve::sample_table(&table, u));
+        }
     }
     Ok(())
 }
 
-pub(crate) fn exposure(
-    p: &ExposureParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn exposure(p: &ExposureParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     if !p.exposure.is_finite() || !p.offset.is_finite() {
         return Err(AdjustError::InvalidParams(
             "exposure/offset must be finite".into(),
@@ -120,14 +89,16 @@ pub(crate) fn exposure(
         return Ok(());
     }
     let gain = 2f64.powf(p.exposure);
-    let mut lut = [0u8; 256];
-    for (i, slot) in lut.iter_mut().enumerate() {
-        // 8-bit values are sRGB-encoded; decode to linear light, apply, re-encode.
-        let lin = (srgb_to_linear(i as f64 / 255.0) * gain + p.offset).max(0.0);
-        let lin = lin.powf(p.gamma);
-        *slot = (linear_to_srgb(lin).clamp(0.0, 1.0) * 255.0).round() as u8;
-    }
-    map_lut(buf, n, &lut);
+    let linear = pixels.depth() == BitDepth::ThirtyTwo;
+    pixels.map_channel(|u| {
+        let input = if linear { u } else { srgb_to_linear(u) };
+        let output = (input * gain + p.offset).max(0.0).powf(p.gamma);
+        if linear {
+            output
+        } else {
+            linear_to_srgb(output)
+        }
+    });
     Ok(())
 }
 
@@ -138,8 +109,7 @@ pub(crate) fn exposure(
 /// closed amount→gain mapping. Upgrade with a CS6 grey-ramp baseline.
 pub(crate) fn shadows_highlights(
     p: &ShadowsHighlightsParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
 ) -> Result<(), AdjustError> {
     let sa = p.shadows_amount;
     let ha = p.highlights_amount;
@@ -155,35 +125,34 @@ pub(crate) fn shadows_highlights(
     if sa == 0.0 && ha == 0.0 {
         return Ok(());
     }
+    let scale = pixels.scale();
     let mut lut = [0.0f64; 256];
     for (i, slot) in lut.iter_mut().enumerate() {
         let l = i as f64 / 255.0;
         let st = (1.0 - 2.0 * l).clamp(0.0, 1.0);
         let sw = st * st * (3.0 - 2.0 * st);
-        let shadow_delta = sw * (sa / 100.0) * 0.35 * 255.0;
+        let shadow_delta = sw * (sa / 100.0) * 0.35 * scale;
         let ht = ((l - 0.5) * 2.0).clamp(0.0, 1.0);
         let hw = ht * ht * (3.0 - 2.0 * ht);
-        let highlight_delta = hw * (ha / 100.0) * 0.30 * 255.0;
+        let highlight_delta = hw * (ha / 100.0) * 0.30 * scale;
         *slot = shadow_delta - highlight_delta;
     }
-    map_rgb(buf, n, |rv, gv, bv| {
-        let y = luma(rv as f64, gv as f64, bv as f64);
-        let delta = lut[y.round().clamp(0.0, 255.0) as usize];
-        [
-            (rv as f64 + delta).round().clamp(0.0, 255.0) as u8,
-            (gv as f64 + delta).round().clamp(0.0, 255.0) as u8,
-            (bv as f64 + delta).round().clamp(0.0, 255.0) as u8,
-        ]
+    pixels.map_scaled(|rgb| {
+        let [r, g, b] = rgb.map(|v| v * (255.0 / scale));
+        let delta = lut[luma(r, g, b).round().clamp(0.0, 255.0) as usize];
+        rgb.map(|v| (v + delta).clamp(0.0, scale))
     });
     Ok(())
 }
 
-pub(crate) fn desaturate(buf: &mut PixelBuffer, n: usize) {
-    map_rgb(buf, n, |rv, gv, bv| {
-        // (min + max) / 2 == HSL with S = 0, matching the CS6 spec.
-        let v = (rv.min(gv).min(bv) as u16 + rv.max(gv).max(bv) as u16) as f64 / 2.0;
-        let v = v.round() as u8;
-        [v, v, v]
+pub(crate) fn invert(pixels: Pixels<'_>) {
+    pixels.map_channel(|v| 1.0 - v);
+}
+
+pub(crate) fn desaturate(pixels: Pixels<'_>) {
+    pixels.map_255(|[r, g, b]| {
+        let v = (r.min(g).min(b) + r.max(g).max(b)) / 2.0;
+        [v; 3]
     });
 }
 
@@ -210,7 +179,7 @@ pub(crate) fn equalize(buf: &mut PixelBuffer, n: usize) {
     map_lut(buf, n, &lut);
 }
 
-pub(crate) fn posterize(levels: u8, buf: &mut PixelBuffer, n: usize) -> Result<(), AdjustError> {
+pub(crate) fn posterize(levels: u8, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     if levels < 2 {
         return Err(AdjustError::InvalidParams(
             "posterize levels must be 2..=255".into(),
@@ -221,27 +190,27 @@ pub(crate) fn posterize(levels: u8, buf: &mut PixelBuffer, n: usize) -> Result<(
         return Ok(());
     }
     let denom = (levels - 1) as f64;
-    let mut lut = [0u8; 256];
-    for (i, slot) in lut.iter_mut().enumerate() {
-        let q = (i as f64 * denom / 255.0).round();
-        *slot = (q * 255.0 / denom).round().clamp(0.0, 255.0) as u8;
+    let quantize = |v: f64, scale: f64| (v * denom / scale).round() * scale / denom;
+    match pixels {
+        Pixels::Bytes(buf, n) => {
+            let lut = std::array::from_fn(|i| quantize(i as f64, 255.0).round() as u8);
+            map_lut(buf, n, &lut);
+        }
+        Pixels::Native(..) => pixels.map_channel(|u| quantize(u, 1.0)),
     }
-    map_lut(buf, n, &lut);
     Ok(())
 }
 
-pub(crate) fn threshold(level: u8, buf: &mut PixelBuffer, n: usize) -> Result<(), AdjustError> {
+pub(crate) fn threshold(level: u8, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     if level == 0 {
         return Err(AdjustError::InvalidParams(
             "threshold level must be 1..=255".into(),
         ));
     }
     let t = level as f64;
-    map_rgb(buf, n, |rv, gv, bv| {
-        let y = luma(rv as f64, gv as f64, bv as f64);
-        // Equality falls to black (spec's boundary is unspecified).
-        let v = if y > t { 255 } else { 0 };
-        [v, v, v]
+    pixels.map_255(|[r, g, b]| {
+        let v = if luma(r, g, b) > t { 255.0 } else { 0.0 };
+        [v; 3]
     });
     Ok(())
 }
@@ -313,18 +282,26 @@ fn sample_opacity(stops: &[OpacityStop], pos: f64) -> f64 {
     value / 100.0
 }
 
-pub(crate) fn gradient_map(
-    p: &GradientMapParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn gradient_map(p: &GradientMapParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     let lut = gradient_lut(p)?;
-    map_rgb(buf, n, |rv, gv, bv| {
-        let y = luma(rv as f64, gv as f64, bv as f64);
-        let (c, a) = lut[y.round().clamp(0.0, 255.0) as usize];
-        let blend =
-            |orig: u8, mapped: u8| (orig as f64 + (mapped as f64 - orig as f64) * a).round() as u8;
-        [blend(rv, c[0]), blend(gv, c[1]), blend(bv, c[2])]
+    // ponytail: even at 16/32 bits, the 256-entry LUT quantizes luma and
+    // mapped colors to bytes. Only the opacity blend retains native precision.
+    // Blending in unit space can move byte ties below the midpoint.
+    let eight_bit = pixels.depth() == BitDepth::Eight;
+    let scale = if eight_bit { 255.0 } else { 1.0 };
+    let divisor = 255.0 / scale;
+    pixels.map(|rgb| {
+        let [r, g, b] = rgb.map(|v| v * 255.0);
+        let (c, a) = lut[luma(r, g, b).round().clamp(0.0, 255.0) as usize];
+        [0, 1, 2].map(|i| {
+            let orig = rgb[i] * scale;
+            let blended = orig + (c[i] as f64 / divisor - orig) * a;
+            if eight_bit {
+                blended.round() / scale
+            } else {
+                blended
+            }
+        })
     });
     Ok(())
 }

@@ -10,9 +10,10 @@
 //! a non-default `DOMAIN_MIN`/`DOMAIN_MAX` is treated as `0..1`. Upgrade to
 //! honoring them only if a real file disagrees.
 
-use pictura_core::PixelBuffer;
+use pictura_core::{BitDepth, PixelBuffer};
 
-use crate::common::{map_rgb, validate};
+use crate::common::validate;
+use crate::pixels::Pixels;
 use crate::types::{AdjustError, ColorLookupParams, Lut3d};
 
 /// Parse the `.CUBE` text format. Returns `None` for a missing or out-of-range
@@ -104,8 +105,7 @@ pub(crate) fn sample(lut: &Lut3d, rgb: [f32; 3]) -> [f32; 3] {
 /// when there is no lookup. An invalid `Lut3d` is `InvalidParams`.
 pub(crate) fn color_lookup(
     params: &ColorLookupParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
 ) -> Result<(), AdjustError> {
     let Some(lut) = &params.lookup else {
         return Ok(());
@@ -118,9 +118,15 @@ pub(crate) fn color_lookup(
             "non-finite LUT component".into(),
         ));
     }
-    map_rgb(buf, n, |r, g, b| {
-        let sampled = sample(lut, [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0]);
-        [to_u8(sampled[0]), to_u8(sampled[1]), to_u8(sampled[2])]
+    let eight_bit = pixels.depth() == BitDepth::Eight;
+    pixels.map(|rgb| {
+        let out = sample(lut, rgb.map(|v| v as f32));
+        // The byte lookup rounds in f32, before conversion to the store.
+        if eight_bit {
+            out.map(|v| f64::from(to_u8(v)) / 255.0)
+        } else {
+            out.map(f64::from)
+        }
     });
     Ok(())
 }
@@ -135,7 +141,7 @@ pub(crate) fn apply_color_lookup(
     buf: &mut PixelBuffer,
 ) -> Result<(), AdjustError> {
     let n = validate(buf)?;
-    color_lookup(params, buf, n)
+    color_lookup(params, Pixels::Bytes(buf, n))
 }
 
 #[cfg(test)]

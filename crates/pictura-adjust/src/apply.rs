@@ -5,8 +5,9 @@ use crate::color::{
     black_white, channel_mixer, color_balance, hue_saturation, photo_filter, selective_color,
     vibrance,
 };
-use crate::common::{map_float, map_rgb, validate};
+use crate::common::validate;
 use crate::match_color::match_color;
+use crate::pixels::Pixels;
 use crate::replace_color::replace_color;
 use crate::tonal::{
     brightness_contrast, curves, desaturate, equalize, exposure, gradient_map, levels, posterize,
@@ -53,25 +54,23 @@ pub fn apply_with_coverage_in_mode(
             "selection coverage is shorter than the buffer".into(),
         ));
     }
+    let pixels = Pixels::Bytes(buf, n);
     match adjustment {
         Adjustment::Levels(p) => levels(p, buf, n),
         Adjustment::Curves(p) if mode != ColorBalanceMode::Rgb => {
             if let Some(curve) = crate::native::curve_map(p, mode)? {
-                map_rgb(buf, n, |r, g, b| {
-                    curve([r, g, b].map(|v| f64::from(v) / 255.0))
-                        .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-                });
+                pixels.map(curve);
             }
             Ok(())
         }
         Adjustment::Curves(p) => curves(p, buf, n),
-        Adjustment::BrightnessContrast(p) => brightness_contrast(p, buf, n),
-        Adjustment::Exposure(p) => exposure(p, buf, n),
-        Adjustment::HueSaturation(p) => hue_saturation(p, buf, n),
-        Adjustment::BlackWhite(p) => black_white(p, buf, n),
-        Adjustment::PhotoFilter(p) => photo_filter(p, buf, n),
-        Adjustment::ChannelMixer(p) => channel_mixer(p, buf, n),
-        Adjustment::Vibrance(p) => vibrance(p, buf, n),
+        Adjustment::BrightnessContrast(p) => brightness_contrast(p, pixels),
+        Adjustment::Exposure(p) => exposure(p, pixels),
+        Adjustment::HueSaturation(p) => hue_saturation(p, pixels),
+        Adjustment::BlackWhite(p) => black_white(p, pixels),
+        Adjustment::PhotoFilter(p) => photo_filter(p, pixels),
+        Adjustment::ChannelMixer(p) => channel_mixer(p, pixels),
+        Adjustment::Vibrance(p) => vibrance(p, pixels),
         Adjustment::ShadowsHighlights(p) => match p.local {
             Some(_) => crate::shadow_highlight::apply(
                 p,
@@ -81,10 +80,10 @@ pub fn apply_with_coverage_in_mode(
                 mode,
                 256,
             ),
-            None => shadows_highlights(p, buf, n),
+            None => shadows_highlights(p, pixels),
         },
-        Adjustment::ColorBalance(p) => color_balance(p, buf, n, mode),
-        Adjustment::SelectiveColor(p) => selective_color(p, buf, n),
+        Adjustment::ColorBalance(p) => color_balance(p, pixels, mode),
+        Adjustment::SelectiveColor(p) => selective_color(p, pixels),
         Adjustment::Auto(kind) => auto(*kind, buf, n, coverage),
         Adjustment::ConfiguredAuto(options) => {
             crate::auto_fit::apply_configured(options, buf.data.as_mut_slice(), n, 255, |i| {
@@ -93,20 +92,20 @@ pub fn apply_with_coverage_in_mode(
             Ok(())
         }
         Adjustment::Invert => {
-            map_float(buf, n, |v| 255 - v);
+            crate::tonal::invert(pixels);
             Ok(())
         }
-        Adjustment::Posterize(levels) => posterize(*levels, buf, n),
-        Adjustment::Threshold(level) => threshold(*level, buf, n),
+        Adjustment::Posterize(levels) => posterize(*levels, pixels),
+        Adjustment::Threshold(level) => threshold(*level, pixels),
         Adjustment::Desaturate => {
-            desaturate(buf, n);
+            desaturate(pixels);
             Ok(())
         }
         Adjustment::Equalize => {
             equalize(buf, n);
             Ok(())
         }
-        Adjustment::GradientMap(p) => gradient_map(p, buf, n),
+        Adjustment::GradientMap(p) => gradient_map(p, pixels),
         Adjustment::ColorLookup(p) => crate::lut::apply_color_lookup(p, buf),
         Adjustment::Light(p) => crate::light::light(p, buf, n),
         Adjustment::ReplaceColor(p) => replace_color(p, buf, n),

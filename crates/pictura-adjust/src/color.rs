@@ -1,7 +1,8 @@
 use pictura_color::model;
-use pictura_core::{HueRange, PixelBuffer};
+use pictura_core::{BitDepth, HueRange};
 
-use crate::common::{hsl_to_rgb, luma, map_rgb, rgb_to_hsl};
+use crate::common::{hsl_to_rgb, luma, rgb_to_hsl};
+use crate::pixels::Pixels;
 use crate::types::{
     AdjustError, BlackWhiteParams, ChannelMixerParams, ColorBalanceMode, ColorBalanceParams,
     HueSaturationParams, PhotoFilterParams, SelectiveColorMethod, SelectiveColorParams,
@@ -112,30 +113,17 @@ pub(crate) fn hue_saturation_rgb(p: &HueSaturationParams, r: f64, g: f64, b: f64
 
 pub(crate) fn hue_saturation(
     p: &HueSaturationParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
 ) -> Result<(), AdjustError> {
     validate_hue_saturation(p)?;
     if hue_saturation_is_identity(p) {
         return Ok(());
     }
-    map_rgb(buf, n, |rv, gv, bv| {
-        let [nr, ng, nb] =
-            hue_saturation_rgb(p, rv as f64 / 255.0, gv as f64 / 255.0, bv as f64 / 255.0);
-        [
-            (nr * 255.0).round().clamp(0.0, 255.0) as u8,
-            (ng * 255.0).round().clamp(0.0, 255.0) as u8,
-            (nb * 255.0).round().clamp(0.0, 255.0) as u8,
-        ]
-    });
+    pixels.map(|[r, g, b]| hue_saturation_rgb(p, r, g, b));
     Ok(())
 }
 
-pub(crate) fn vibrance(
-    p: &VibranceParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn vibrance(p: &VibranceParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     if !(-100..=100).contains(&p.vibrance) {
         return Err(AdjustError::InvalidParams(
             "vibrance must be -100..=100".into(),
@@ -151,8 +139,8 @@ pub(crate) fn vibrance(
     }
     let kv = p.vibrance as f64 / 100.0;
     let ks = p.saturation as f64 / 100.0;
-    map_rgb(buf, n, |rv, gv, bv| {
-        let (h, s, l) = rgb_to_hsl(rv as f64 / 255.0, gv as f64 / 255.0, bv as f64 / 255.0);
+    pixels.map(|[r, g, b]| {
+        let (h, s, l) = rgb_to_hsl(r, g, b);
         // Approximation: boost falls off as (1 - S) (the spec's `S*(1-S)` text
         // contradicts its own acceptance criteria) and is damped in the skin
         // hue band. The exact falloff/skin model is closed.
@@ -166,11 +154,7 @@ pub(crate) fn vibrance(
         };
         let s = (s * (1.0 + ks)).clamp(0.0, 1.0);
         let (nr, ng, nb) = hsl_to_rgb(h, s, l);
-        [
-            (nr * 255.0).round().clamp(0.0, 255.0) as u8,
-            (ng * 255.0).round().clamp(0.0, 255.0) as u8,
-            (nb * 255.0).round().clamp(0.0, 255.0) as u8,
-        ]
+        [nr, ng, nb]
     });
     Ok(())
 }
@@ -187,8 +171,7 @@ pub(crate) fn skin_bump(h: f64) -> f64 {
 
 pub(crate) fn color_balance(
     p: &ColorBalanceParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
     mode: ColorBalanceMode,
 ) -> Result<(), AdjustError> {
     for band in [&p.shadows, &p.midtones, &p.highlights] {
@@ -201,20 +184,13 @@ pub(crate) fn color_balance(
     if p.shadows == [0.0; 3] && p.midtones == [0.0; 3] && p.highlights == [0.0; 3] {
         return Ok(());
     }
-    map_rgb(buf, n, |rv, gv, bv| {
-        let out = match mode {
-            ColorBalanceMode::Rgb | ColorBalanceMode::Grayscale => {
-                rgb_pixel(p, rv as f64, gv as f64, bv as f64)
-            }
-            ColorBalanceMode::Lab => lab_pixel(p, rv, gv, bv),
-            ColorBalanceMode::Cmyk => cmyk_pixel(p, rv, gv, bv),
-        };
-        [
-            out[0].round().clamp(0.0, 255.0) as u8,
-            out[1].round().clamp(0.0, 255.0) as u8,
-            out[2].round().clamp(0.0, 255.0) as u8,
-        ]
-    });
+    match mode {
+        ColorBalanceMode::Rgb | ColorBalanceMode::Grayscale => {
+            pixels.map_255(|[r, g, b]| rgb_pixel(p, r, g, b));
+        }
+        ColorBalanceMode::Lab => pixels.map(|rgb| lab_pixel(p, rgb).map(|v| v.clamp(0.0, 1.0))),
+        ColorBalanceMode::Cmyk => pixels.map(|[r, g, b]| cmyk_pixel(p, r, g, b)),
+    }
     Ok(())
 }
 
@@ -252,16 +228,12 @@ fn rgb_pixel(p: &ColorBalanceParams, r: f64, g: f64, b: f64) -> [f64; 3] {
 /// Lab keeps `L` and moves `a` (green↔red/magenta) and `b` (blue↔yellow).
 /// ponytail: the profile-free D50 model and a constant-shift `a`/`b` are an
 /// approximation of Adobe's closed Lab kernel.
-fn lab_pixel(p: &ColorBalanceParams, r: u8, g: u8, b: u8) -> [f64; 3] {
-    let lab = model::srgb_unit_to_lab([
-        f64::from(r) / 255.0,
-        f64::from(g) / 255.0,
-        f64::from(b) / 255.0,
-    ]);
+fn lab_pixel(p: &ColorBalanceParams, rgb: [f64; 3]) -> [f64; 3] {
+    let lab = model::srgb_unit_to_lab(rgb);
     let w = band_weights(lab[0] / 100.0);
     let a = lab[1] + band_delta(p, w, 0) - band_delta(p, w, 1);
     let bb = lab[2] - band_delta(p, w, 2);
-    model::lab_to_srgb_unit([lab[0], a, bb]).map(|v| v * 255.0)
+    model::lab_to_srgb_unit([lab[0], a, bb])
 }
 
 /// The working raster carries no K plate, so the CMYK model uses no black
@@ -269,14 +241,10 @@ fn lab_pixel(p: &ColorBalanceParams, r: u8, g: u8, b: u8) -> [f64; 3] {
 /// lowers its right-hand colour's ink; `K` is held.
 /// ponytail: profile-free and additive, so a future profile-mediated ink model
 /// can replace it behind the same `ColorBalanceMode::Cmyk` arm.
-fn cmyk_pixel(p: &ColorBalanceParams, r: u8, g: u8, b: u8) -> [f64; 3] {
-    let input_luma = luma(f64::from(r), f64::from(g), f64::from(b)) / 255.0;
+fn cmyk_pixel(p: &ColorBalanceParams, r: f64, g: f64, b: f64) -> [f64; 3] {
+    let input_luma = luma(r * 255.0, g * 255.0, b * 255.0) / 255.0;
     let w = band_weights(input_luma);
-    let mut inks = rgb_unit_to_cmyk([
-        f64::from(r) / 255.0,
-        f64::from(g) / 255.0,
-        f64::from(b) / 255.0,
-    ]);
+    let mut inks = rgb_unit_to_cmyk([r, g, b]);
     for (c, ink) in inks.iter_mut().take(3).enumerate() {
         *ink = (*ink - band_delta(p, w, c) / 255.0).clamp(0.0, 1.0);
     }
@@ -290,7 +258,7 @@ fn cmyk_pixel(p: &ColorBalanceParams, r: u8, g: u8, b: u8) -> [f64; 3] {
             }
         }
     }
-    out.map(|v| v * 255.0)
+    out
 }
 
 /// Unit sRGB → unit CMYK without black generation, the model the working
@@ -308,11 +276,7 @@ pub(crate) fn cmyk_unit_to_rgb([c, m, y, k]: [f64; 4]) -> [f64; 3] {
     ]
 }
 
-pub(crate) fn black_white(
-    p: &BlackWhiteParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn black_white(p: &BlackWhiteParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     let weights = [p.red, p.yellow, p.green, p.cyan, p.blue, p.magenta];
     if weights
         .iter()
@@ -346,8 +310,15 @@ pub(crate) fn black_white(
     } else {
         None
     };
-    map_rgb(buf, n, |rv, gv, bv| {
-        let (mut cr, mut cg, mut cb) = (rv as f64, gv as f64, bv as f64);
+    let eight_bit = pixels.depth() == BitDepth::Eight;
+    pixels.map(move |[r, g, b]| {
+        // The u8 store must match the 8-bit kernel's 0..255 arithmetic exactly;
+        // wider stores keep the unit-domain value.
+        let (mut cr, mut cg, mut cb) = if eight_bit {
+            (r * 255.0, g * 255.0, b * 255.0)
+        } else {
+            (r, g, b)
+        };
         let neutral = cr.min(cg).min(cb);
         cr -= neutral;
         cg -= neutral;
@@ -369,15 +340,15 @@ pub(crate) fn black_white(
             cg -= yellow;
             gray += yellow * yw + cr * rw + cg * gw;
         }
-        let out = gray.round().clamp(0.0, 255.0) as u8;
+        let out = if eight_bit {
+            gray.round().clamp(0.0, 255.0) / 255.0
+        } else {
+            gray.clamp(0.0, 1.0)
+        };
         match tint_hsl {
             Some((h, s)) => {
-                let (tr, tg, tb) = hsl_to_rgb(h, s, out as f64 / 255.0);
-                [
-                    (tr * 255.0).round() as u8,
-                    (tg * 255.0).round() as u8,
-                    (tb * 255.0).round() as u8,
-                ]
+                let (tr, tg, tb) = hsl_to_rgb(h, s, out);
+                [tr, tg, tb]
             }
             None => [out, out, out],
         }
@@ -385,11 +356,7 @@ pub(crate) fn black_white(
     Ok(())
 }
 
-pub(crate) fn photo_filter(
-    p: &PhotoFilterParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn photo_filter(p: &PhotoFilterParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     if !p.density.is_finite() || !(0.0..=100.0).contains(&p.density) {
         return Err(AdjustError::InvalidParams(
             "photo filter density must be 0..=100".into(),
@@ -400,8 +367,7 @@ pub(crate) fn photo_filter(
     }
     let d = p.density / 100.0;
     let f = [p.color[0] as f64, p.color[1] as f64, p.color[2] as f64];
-    map_rgb(buf, n, |rv, gv, bv| {
-        let (ir, ig, ib) = (rv as f64, gv as f64, bv as f64);
+    pixels.map_255(|[ir, ig, ib]| {
         let mut out = [
             ir * (1.0 - d) + f[0] * d,
             ig * (1.0 - d) + f[1] * d,
@@ -416,20 +382,12 @@ pub(crate) fn photo_filter(
                 }
             }
         }
-        [
-            out[0].round().clamp(0.0, 255.0) as u8,
-            out[1].round().clamp(0.0, 255.0) as u8,
-            out[2].round().clamp(0.0, 255.0) as u8,
-        ]
+        out
     });
     Ok(())
 }
 
-pub(crate) fn channel_mixer(
-    p: &ChannelMixerParams,
-    buf: &mut PixelBuffer,
-    n: usize,
-) -> Result<(), AdjustError> {
+pub(crate) fn channel_mixer(p: &ChannelMixerParams, pixels: Pixels<'_>) -> Result<(), AdjustError> {
     let mixes = [&p.red, &p.green, &p.blue];
     if mixes
         .iter()
@@ -440,32 +398,25 @@ pub(crate) fn channel_mixer(
             "channel mixer weights must be -200..=200 percent".into(),
         ));
     }
-    if p.monochrome {
-        // Monochrome applies one source mix to every output; use the Red row.
-        let w = p.red;
-        let c = p.constant[0] / 100.0 * 255.0;
-        map_rgb(buf, n, |rv, gv, bv| {
-            let (ir, ig, ib) = (rv as f64, gv as f64, bv as f64);
-            let v = ((w[0] * ir + w[1] * ig + w[2] * ib) / 100.0 + c)
-                .round()
-                .clamp(0.0, 255.0) as u8;
-            [v, v, v]
-        });
-    } else {
-        map_rgb(buf, n, |rv, gv, bv| {
-            let (ir, ig, ib) = (rv as f64, gv as f64, bv as f64);
-            let mix = |w: &[f64; 3], k: f64| {
-                ((w[0] * ir + w[1] * ig + w[2] * ib) / 100.0 + k / 100.0 * 255.0)
-                    .round()
-                    .clamp(0.0, 255.0) as u8
-            };
-            [
-                mix(&p.red, p.constant[0]),
-                mix(&p.green, p.constant[1]),
-                mix(&p.blue, p.constant[2]),
-            ]
-        });
-    }
+    let eight_bit = pixels.depth() == BitDepth::Eight;
+    let scale = if eight_bit { 255.0 } else { 1.0 };
+    pixels.map(|rgb| {
+        let [r, g, b] = rgb.map(|v| v * scale);
+        let mix = |i: usize| {
+            let w = mixes[i];
+            let value = (w[0] * r + w[1] * g + w[2] * b) / 100.0 + p.constant[i] / 100.0 * scale;
+            if eight_bit {
+                value.round().clamp(0.0, scale) / scale
+            } else {
+                value.clamp(0.0, scale)
+            }
+        };
+        if p.monochrome {
+            [mix(0); 3]
+        } else {
+            [mix(0), mix(1), mix(2)]
+        }
+    });
     Ok(())
 }
 
@@ -518,8 +469,7 @@ pub fn apply_channel_mixer_ink(
 
 pub(crate) fn selective_color(
     p: &SelectiveColorParams,
-    buf: &mut PixelBuffer,
-    n: usize,
+    pixels: Pixels<'_>,
 ) -> Result<(), AdjustError> {
     if p.ranges
         .iter()
@@ -537,9 +487,12 @@ pub(crate) fn selective_color(
     if p.ranges.iter().all(|r| *r == SelectiveRange::default()) {
         return Ok(());
     }
-    map_rgb(buf, n, |rv, gv, bv| {
-        let (nr, ng, nb) = selective_color_pixel(p, rv as i32, gv as i32, bv as i32);
-        [nr, ng, nb]
+    // ponytail: libpsd's integer CMYK conversion rounds 16-bit and float
+    // inputs to bytes. Higher precision would require a float CMYK kernel.
+    pixels.map_255(|rgb| {
+        let [r, g, b] = rgb.map(|v| v.round() as i32);
+        let (nr, ng, nb) = selective_color_pixel(p, r, g, b);
+        [nr, ng, nb].map(f64::from)
     });
     Ok(())
 }
