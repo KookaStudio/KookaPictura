@@ -307,6 +307,12 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
             }
             _ => {
                 let (rgba, width, height) = decode_import(&bytes)?;
+                let (rgba, width, height) = super::super::helpers::automate_raster::orient(
+                    rgba,
+                    width,
+                    height,
+                    pictura_codec::raster_orientation(&bytes),
+                );
                 (rgba, width, height, None)
             }
         };

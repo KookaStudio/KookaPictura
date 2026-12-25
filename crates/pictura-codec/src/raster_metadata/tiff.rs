@@ -315,13 +315,71 @@ pub(super) fn embed_tail(
     tail(len, order, &entries, metadata)
 }
 
-/// Extract a compact TIFF stream without importing raster data or embedding
-/// Photoshop, XMP and ICC resources a second time inside the Exif resource.
-pub(super) fn exif_packet(bytes: &[u8]) -> Option<Vec<u8>> {
+const ORIENTATION: u16 = 0x0112;
+const MAKER_NOTE: u16 = 0x927c;
+
+fn image_property(tag: u16) -> bool {
+    matches!(
+        tag,
+        0x0100 | 0x0101 | 0x011a | 0x011b | 0x0128 | 0xa001..=0xa003
+    )
+}
+
+pub(super) fn orientation(raw: &[u8]) -> Option<u8> {
+    let raw = raw.strip_prefix(b"Exif\0\0").unwrap_or(raw);
+    let (order, root) = parse_header(raw).ok()?;
+    let entries = read_ifd(raw, order, root).ok()?;
+    let entry = entries
+        .iter()
+        .take(crate::exif::MAX_ENTRIES)
+        .find(|e| e.tag == ORIENTATION && e.typ == 3 && e.count == 1)?;
+    let value = order.u16(&entry.value, 0);
+    (1..=8).contains(&value).then_some(value as u8)
+}
+
+/// Normalize orientation for already oriented pixels from a JPEG APP1 TIFF payload.
+/// Keep the exact layout of clean APP1 packets. A linked thumbnail needs
+/// a fresh packet so its pixels cannot be recovered after cropping.
+pub fn imported_jpeg_exif(raw: &[u8]) -> Option<Vec<u8>> {
+    let raw = raw.strip_prefix(b"Exif\0\0").unwrap_or(raw);
+    let (order, root) = parse_header(raw).ok()?;
+    let entries = read_ifd(raw, order, root).ok()?;
+    let end = root as usize + 2 + entries.len() * 12;
+    let thumbnail = raw.len() - end >= 4 && order.u32(raw, end) != 0;
+    if thumbnail
+        || entries
+            .iter()
+            .any(|e| image_property(e.tag) || matches!(e.tag, 0x0201 | 0x0202))
+        || crate::parse_exif(raw)
+            .entries()
+            .iter()
+            .any(|(tag, _)| image_property(*tag))
+    {
+        return exif_packet(raw, Transfer::JpegImport);
+    }
+    let mut packet = raw.to_vec();
+    for (index, entry) in entries.iter().enumerate() {
+        if entry.tag == ORIENTATION && entry.typ == 3 && entry.count == 1 {
+            let at = root as usize + 2 + index * 12 + 8;
+            packet[at..at + 2].copy_from_slice(&order.u16_bytes(1));
+        }
+    }
+    Some(packet)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Transfer {
+    TiffImport,
+    JpegImport,
+    TiffExport,
+    CompactJpeg,
+}
+
+pub(super) fn exif_packet(bytes: &[u8], transfer: Transfer) -> Option<Vec<u8>> {
     let (order, _) = parse_header(bytes).ok()?;
     let mut packet = bytes[..8].to_vec();
     let mut entries = Vec::new();
-    relocate_exif(bytes, order, &mut packet, 0, &mut entries, true).ok()?;
+    relocate_exif(bytes, order, &mut packet, 0, &mut entries, transfer).ok()?;
     if entries.is_empty() {
         return None;
     }
@@ -331,13 +389,40 @@ pub(super) fn exif_packet(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(packet)
 }
 
+/// A second tag can alias the JPEG preview even after its directory is omitted.
+fn thumbnail_range(
+    raw: &[u8],
+    order: Order,
+    root: u32,
+    count: usize,
+) -> Option<std::ops::Range<usize>> {
+    let end = root as usize + 2 + count * 12;
+    if raw.len() - end < 4 {
+        return None;
+    }
+    let next = order.u32(raw, end);
+    if next < 8 || next == root {
+        return None;
+    }
+    let directory = read_ifd(raw, order, next).ok()?;
+    let field = |tag| {
+        let entry = directory
+            .iter()
+            .find(|e| e.tag == tag && e.typ == 4 && e.count == 1)?;
+        Some(order.u32(&entry.value, 0) as usize)
+    };
+    let start = field(0x0201)?;
+    let len = field(0x0202).filter(|&n| n != 0).unwrap_or(raw.len());
+    Some(start..start.saturating_add(len))
+}
+
 fn relocate_exif(
     raw: &[u8],
     destination: Order,
     out: &mut Vec<u8>,
     origin: usize,
     entries: &mut Vec<OutEntry>,
-    importing: bool,
+    transfer: Transfer,
 ) -> Result<(), PsdError> {
     let Ok((order, root)) = parse_header(raw) else {
         return Ok(());
@@ -345,6 +430,8 @@ fn relocate_exif(
     let Ok(ifd0) = read_ifd(raw, order, root) else {
         return Ok(());
     };
+    let preview = thumbnail_range(raw, order, root, ifd0.len());
+    let importing = transfer != Transfer::TiffExport;
     let mut seen = vec![root];
     let mut child = |parent: &[RawEntry], tag| {
         let ptr = parent
@@ -362,7 +449,29 @@ fn relocate_exif(
     let gps = child(&ifd0, TAG_GPS).unwrap_or_default();
     let interop = child(&exif, TAG_INTEROP).unwrap_or_default();
     let mut budget = raw.len();
-    let mut copy = |entry: &RawEntry| copy_entry(raw, order, destination, entry, &mut budget).ok();
+    let mut copy = |entry: &RawEntry| {
+        // Vendor offsets inside MakerNote can be relative to the old TIFF header.
+        if entry.tag == MAKER_NOTE
+            || (importing && image_property(entry.tag))
+            || (transfer == Transfer::CompactJpeg && entry.tag == 0x9286)
+        {
+            return None;
+        }
+        if let Some(range) = &preview {
+            let size = type_size(entry.typ)?.checked_mul(entry.count as usize)?;
+            if size > 4 {
+                let start = order.u32(&entry.value, 0) as usize;
+                if start < range.end && range.start < start.saturating_add(size) {
+                    return None;
+                }
+            }
+        }
+        let mut value = copy_entry(raw, order, destination, entry, &mut budget).ok()?;
+        if importing && entry.tag == ORIENTATION && entry.typ == 3 && entry.count == 1 {
+            value.inline.as_mut()?[..2].copy_from_slice(&destination.u16_bytes(1));
+        }
+        Some(value)
+    };
     let mut values = |directory: &[RawEntry]| {
         directory
             .iter()
@@ -391,14 +500,14 @@ fn relocate_exif(
     attach(entries, TAG_GPS, values(&gps))?;
     attach(&mut camera, TAG_INTEROP, values(&interop))?;
     attach(entries, TAG_EXIF_IFD, camera)?;
-    if importing && entries.is_empty() {
+    if transfer == Transfer::TiffImport && entries.is_empty() {
         return Ok(());
     }
     let mut tags: std::collections::BTreeSet<_> = entries.iter().map(|e| e.tag).collect();
     for entry in ifd0.iter().take(crate::exif::MAX_ENTRIES) {
         if is_offset_tag(entry.tag)
             || tags.contains(&entry.tag)
-            || (importing && crate::exif_tag_name(entry.tag).is_none())
+            || (transfer == Transfer::TiffImport && crate::exif_tag_name(entry.tag).is_none())
         {
             continue;
         }
@@ -443,7 +552,7 @@ fn tail(
             &mut out,
             origin,
             &mut entries,
-            false,
+            Transfer::TiffExport,
         )?;
     }
     if let Some(iptc) = &metadata.iptc {
