@@ -256,6 +256,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
     if (!panelColumn_ || !centerSplitter_) {
         return;
     }
+    activeGroup_.clear();
     pendingFloatRestores_.clear();
     // A mid-rebuild stateChanged() must not persist a partial layout.
     const bool wasRestoring = restoringPanelSession_;

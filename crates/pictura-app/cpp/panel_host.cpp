@@ -41,6 +41,7 @@
 
 #include <QtCore/QRect>
 #include <QtGui/QResizeEvent>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QMenu>
@@ -139,9 +140,42 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
             }
         });
     }
+    qApp->installEventFilter(this);
 }
 
 PanelHost::~PanelHost() = default;
+
+bool PanelHost::eventFilter(QObject* watched, QEvent* event)
+{
+    // An already-selected tab and controls inside a panel can both receive
+    // input without changing the tab index. Hiding a tab can change it silently.
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::KeyPress) {
+        for (auto* widget = qobject_cast<QWidget*>(watched); widget; widget = widget->parentWidget()) {
+            if (auto* group = qobject_cast<PanelGroup*>(widget)) {
+                activatePanelGroup(group);
+                break;
+            }
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void PanelHost::activatePanelGroup(PanelGroup* group)
+{
+    if (group != activeGroup_ && workspaceColumnForGroup(group)) {
+        activeGroup_ = group;
+    }
+}
+
+PanelColumn* PanelHost::workspaceColumnForGroup(PanelGroup* group) const
+{
+    if (!group || group->visibleTitles().isEmpty()) {
+        return nullptr;
+    }
+    const QString name = group->currentPanelName();
+    PanelColumn* owner = columnForPanel(name);
+    return owner && !owner->isFooter() && owner->resolveFlyoutGroup(name) == group ? owner : nullptr;
+}
 
 void PanelHost::buildFrameLines()
 {
@@ -847,12 +881,21 @@ void PanelHost::setPanelVisible(const QString& objectName, bool visible)
     }
     if (owner) {
         const bool openingFooter = visible && owner == footerColumn_ && owner->isHidden();
+        if (visible && !owner->isFooter() && !owner->isPanelVisible(objectName)) {
+            if (PanelColumn* target = workspaceColumnForGroup(activeGroup_)) {
+                owner->moveHiddenPanel(objectName, target, activeGroup_);
+                // Empty-column cleanup may have rehomed a floating destination.
+                owner = columnForPanel(objectName);
+                if (!owner) {
+                    return;
+                }
+            }
+        }
         owner->showPanel(objectName, visible);
         if (openingFooter && !owner->isHidden()) {
             resizeMeasurementLogFooter();
         }
-        if (visible && panelChromeVisible_ && measurementLogPanel_
-            && objectName == measurementLogPanel_->objectName()) {
+        if (visible && panelChromeVisible_) {
             owner->revealPanelContent(objectName);
         }
     }

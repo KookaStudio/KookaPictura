@@ -257,6 +257,7 @@ public:
     void togglePanelPresentation(const QString& objectName);
     bool isPanelVisible(const QString& objectName) const;
     void setPanelVisible(const QString& objectName, bool visible);
+    void activatePanelGroup(PanelGroup* group);
     void layoutWorkspaceFrame();
     void updateColumnFrameEdges();
     void handleShellResize();
@@ -280,6 +281,10 @@ Q_SIGNALS:
     void layerSelectionChanged();
 
 private:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    PanelColumn* workspaceColumnForGroup(PanelGroup* group) const;
+    QPointer<PanelGroup> activeGroup_;
+
     void requestSessionSave();
     void buildFrameLines();
     QWidget* documentPane() const;

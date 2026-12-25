@@ -8,6 +8,7 @@
 #include <QtCore/QJsonObject>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
+#include <QtWidgets/QTabBar>
 #include <QtWidgets/QWidget>
 
 #include <memory>
@@ -71,6 +72,8 @@ class PanelHostTest : public QObject {
 private slots:
     void initTestCase();
     void buildColumnsToggleAndWorkspace();
+    void menuPlacement_data();
+    void menuPlacement();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -135,6 +138,111 @@ void PanelHostTest::buildColumnsToggleAndWorkspace()
     host.applyWorkspaceLayout(QJsonArray{column});
     QVERIFY(host.columnForPanel(QStringLiteral("layersPanel")) != nullptr);
     QVERIFY(host.columnForPanel(QStringLiteral("brushPanel")) != nullptr);
+}
+
+void PanelHostTest::menuPlacement_data()
+{
+    QTest::addColumn<QString>("mode");
+    for (const char* mode : {"docked", "fallback", "visible", "rail", "floating", "workspace"}) {
+        QTest::newRow(mode) << QString::fromLatin1(mode);
+    }
+}
+
+void PanelHostTest::menuPlacement()
+{
+    QFETCH(QString, mode);
+    QMainWindow shell;
+    auto documents = std::make_unique<pictura::DocumentRegistry>(stubDocumentHooks(&shell),
+                                                                &shell);
+    pictura::CommandRegistry commands(&shell);
+    pictura::ColorState colors;
+    pictura::PanelHost::Hooks hooks;
+    hooks.saveSession = []() {};
+    hooks.activeView = []() -> pictura::PictureView* { return nullptr; };
+    hooks.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+    pictura::PanelHost host(&shell, documents.get(), &commands, &colors, nullptr, hooks);
+
+    pictura::SessionState state;
+    host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+    const QString layers = QStringLiteral("layersPanel");
+    const QString channels = QStringLiteral("channelsPanel");
+    const QString color = QStringLiteral("colorPanel");
+    const QString swatches = QStringLiteral("swatchesPanel");
+    const auto sourceSpec = panelGroup({layers, channels});
+    const auto targetSpec = panelGroup({color, swatches});
+    QJsonObject column{{QStringLiteral("side"), QStringLiteral("right")},
+                       {QStringLiteral("order"), 0},
+                       {QStringLiteral("groups"), QJsonArray{sourceSpec, targetSpec}}};
+    if (mode == "workspace") {
+        QJsonObject second = column;
+        second.insert(QStringLiteral("order"), 1);
+        second.insert(QStringLiteral("groups"), QJsonArray{targetSpec});
+        column.insert(QStringLiteral("groups"), QJsonArray{sourceSpec});
+        host.applyWorkspaceLayout(QJsonArray{column, second});
+    } else {
+        host.applyWorkspaceLayout(QJsonArray{column});
+    }
+    shell.resize(1300, 900);
+    shell.show();
+    QApplication::processEvents();
+
+    auto* origin = host.columnForPanel(channels);
+    auto* destination = host.columnForPanel(color);
+    QVERIFY(origin && destination);
+    auto* source = origin->groupForPanel(channels);
+    auto* target = destination->groupForPanel(color);
+    QVERIFY(source && target && source != target);
+    if (mode == "rail") {
+        destination->setRailMode(true);
+        QVERIFY(destination->openIconFlyoutForTest(color));
+    } else if (mode != "fallback") {
+        if (mode == "floating") {
+            QVERIFY(destination->tearOffForTest(color));
+            QVERIFY(destination->floatForPanel(color));
+        }
+        auto* bar = target->tabBar();
+        QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, bar->tabRect(1).center());
+        QCOMPARE(target->currentPanelName(), swatches);
+    }
+
+    if (mode != "visible") {
+        host.setPanelVisible(channels, false);
+        QVERIFY(!host.isPanelVisible(channels));
+    }
+    host.setPanelVisible(channels, true);
+    QVERIFY(host.isPanelVisible(channels));
+    if (mode == "fallback" || mode == "visible") {
+        QCOMPARE(source->currentPanelName(), channels);
+        QVERIFY(!target->containsPanel(channels));
+        return;
+    }
+    QVERIFY(!source->containsPanel(channels));
+    QCOMPARE(target->currentPanelName(), channels);
+    QCOMPARE(target->indexOfPanel(color), 0);
+    QCOMPARE(target->indexOfPanel(swatches), 1);
+    QCOMPARE(target->indexOfPanel(channels), 2);
+    if (mode == "rail") {
+        QCOMPARE(destination->iconFlyoutGroupForTest(), target);
+        QCOMPARE(destination->activeIconNameForTest(), channels);
+        QVERIFY(destination->stripOrderForTest().contains(channels));
+        host.togglePanelPresentation(color);
+        QCOMPARE(target->currentPanelName(), color);
+        QCOMPARE(destination->activeIconNameForTest(), color);
+    } else if (mode == "floating") {
+        QCOMPARE(destination->floatForPanel(channels), destination->floatForPanel(color));
+        QVERIFY(destination->floatForPanel(channels));
+        destination->setRailMode(true);
+        host.togglePanelPresentation(color);
+        QCOMPARE(target->currentPanelName(), color);
+        QVERIFY(!destination->iconFlyoutGroupForTest());
+    } else if (mode == "workspace") {
+        QVERIFY(destination != origin);
+        host.applyWorkspaceLayout(host.workspaceLayout());
+        auto* restored = host.columnForPanel(channels);
+        QVERIFY(restored && restored != host.columnForPanel(layers));
+        QCOMPARE(restored->groupForPanel(channels), restored->groupForPanel(color));
+        QVERIFY(restored->isPanelVisible(channels));
+    }
 }
 
 PICTURA_QT_TEST_MAIN(PanelHostTest)

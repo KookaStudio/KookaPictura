@@ -878,6 +878,27 @@ void PanelColumn::cancelDrag()
     maybeRemoveSelf();
 }
 
+void PanelColumn::moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination)
+{
+    PanelGroup* source = resolveFlyoutGroup(name);
+    if (!source || source == destination || source->isPanelVisible(name)) {
+        return;
+    }
+    DropTarget target;
+    target.owner = owner;
+    target.group = destination;
+    target.onTabBar = true;
+    target.tabIndex = destination->panels().size();
+    if (applyPanelDrop(source, name, target)) {
+        if (owner != this) {
+            panelVisible_.remove(name);
+        }
+        if (railMode_ && (owner != this || floatForGroup(destination))) {
+            buildIconStrip();
+        }
+    }
+}
+
 bool PanelColumn::applyPanelDrop(PanelGroup* source, const QString& name,
                                  const DropTarget& target)
 {
