@@ -5,6 +5,8 @@
 //! File Info oracle checks.
 
 mod jpeg;
+#[cfg(test)]
+mod subifds;
 mod tiff;
 
 pub const JPEG_XMP_MAX_BYTES: usize = jpeg::XMP_MAX_BYTES;
@@ -174,28 +176,43 @@ pub fn raster_ev100(bytes: &[u8]) -> Option<f64> {
     ev100.is_finite().then_some(ev100)
 }
 
-/// JPEG/TIFF Photoshop resources with the standard container XMP packet in
-/// resource 1060. The imported pixels have their own profile policy, so an ICC
+/// JPEG/TIFF Photoshop resources with standard Exif and XMP packets. The imported pixels have their own profile policy, so an ICC
 /// resource in the Photoshop block is left out. Unparsed bytes stay at the end.
 pub fn raster_image_resources(bytes: &[u8]) -> Option<Vec<u8>> {
-    let (section, xmp) = if bytes.starts_with(&[0xFF, 0xD8]) {
+    let (section, xmp, exif) = if bytes.starts_with(&[0xFF, 0xD8]) {
         let resources = jpeg::resources(bytes)?;
-        (resources.photoshop, resources.xmp.map(<[u8]>::to_vec))
+        (
+            resources.photoshop,
+            resources.xmp.map(<[u8]>::to_vec),
+            resources
+                .exif
+                .filter(|raw| !raw.is_empty())
+                .map(<[u8]>::to_vec),
+        )
     } else {
-        (tiff::photoshop_block(bytes), tiff::xmp_packet(bytes))
+        (
+            tiff::photoshop_block(bytes),
+            tiff::xmp_packet(bytes),
+            tiff::exif_packet(bytes),
+        )
     };
-    if section.is_none() && xmp.is_none() {
+    if section.is_none() && xmp.is_none() && exif.is_none() {
         return None;
     }
     let section = section.unwrap_or_default();
     let (resources, consumed) = decode_section(&section);
-    if xmp.is_none() && !resources.iter().any(|r| r.id == ICC_PROFILE) {
+    if exif.is_none() && xmp.is_none() && !resources.iter().any(|r| r.id == ICC_PROFILE) {
         return Some(section);
     }
     let mut kept: Vec<_> = resources
         .into_iter()
         .filter(|r| r.id != ICC_PROFILE && (xmp.is_none() || r.id != XMP_METADATA))
         .collect();
+    if let Some(raw) = exif {
+        // Prefer standard container metadata. Keep Photoshop resources as
+        // fallback when a malformed APP1 decodes to no entries.
+        kept.insert(0, frame_image_resource(EXIF_DATA_1, "", &raw));
+    }
     if let Some(packet) = xmp {
         kept.push(frame_image_resource(XMP_METADATA, "", &packet));
     }

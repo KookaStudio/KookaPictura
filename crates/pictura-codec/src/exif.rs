@@ -5,13 +5,12 @@
 //! Info dialog can show camera data without a dependency. The raw resource still
 //! round-trips byte-for-byte; this is a read-only view.
 //!
-//! ponytail: IFD0 plus the Exif sub-IFD only, no GPS/Interoperability sub-IFD,
-//! and a fixed tag-name table. A SHORT/LONG/RATIONAL tag with `count > 1` is
+//! ponytail: fixed tag-name table and no thumbnail IFD. A SHORT/LONG/RATIONAL tag with `count > 1` is
 //! exposed as raw `Undefined` bytes rather than a component list. Add a sub-IFD,
 //! tag, or array decoding when a real file needs it.
 
 /// The maximum IFD entries walked, so a hostile count cannot spin the loop.
-const MAX_ENTRIES: usize = 4096;
+pub(crate) const MAX_ENTRIES: usize = 4096;
 
 /// A decoded EXIF/TIFF value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +64,7 @@ pub struct Gps {
 pub struct Exif {
     entries: Vec<(u16, ExifValue)>,
     gps: Option<Gps>,
+    interoperability: Vec<(u16, ExifValue)>,
 }
 
 impl Exif {
@@ -78,6 +78,11 @@ impl Exif {
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty() && self.gps.is_none()
+    }
+
+    /// Interoperability tag IDs overlap GPS IDs and have their own namespace.
+    pub fn interoperability(&self) -> &[(u16, ExifValue)] {
+        &self.interoperability
     }
 
     pub fn gps(&self) -> Option<&Gps> {
@@ -136,34 +141,32 @@ pub fn parse_exif(data: &[u8]) -> Exif {
     let Some(ifd0) = read_u32(tiff, 4, little).map(|o| o as usize) else {
         return exif;
     };
-    let mut exif_ifd = None;
-    let mut gps_ifd = None;
     // A hostile resource can point many entries at one large offset; budget the
     // total value bytes cloned so decoding stays O(resource size), not
     // O(entries * resource size).
     let mut budget = tiff.len();
-    walk_ifd(
-        tiff,
-        ifd0,
-        little,
-        &mut exif,
-        &mut exif_ifd,
-        &mut gps_ifd,
-        &mut budget,
-    );
-    if let Some(offset) = exif_ifd {
+    walk_ifd(tiff, ifd0, little, &mut exif.entries, &mut budget);
+    let exif_ifd = child_offset(&exif.entries, 0x8769);
+    let gps_ifd = child_offset(&exif.entries, 0x8825);
+    let mut interop = None;
+    if let Some(offset) = exif_ifd.filter(|&o| o != ifd0) {
+        let start = exif.entries.len();
+        walk_ifd(tiff, offset, little, &mut exif.entries, &mut budget);
+        interop = child_offset(&exif.entries[start..], 0xa005);
+    }
+    if let Some(offset) = gps_ifd.filter(|&o| o != ifd0 && Some(o) != exif_ifd) {
+        exif.gps = parse_gps_ifd(tiff, offset, little, &mut budget);
+    }
+    if let Some(offset) =
+        interop.filter(|&o| o != ifd0 && Some(o) != exif_ifd && Some(o) != gps_ifd)
+    {
         walk_ifd(
             tiff,
             offset,
             little,
-            &mut exif,
-            &mut None,
-            &mut None,
+            &mut exif.interoperability,
             &mut budget,
         );
-    }
-    if let Some(offset) = gps_ifd {
-        exif.gps = parse_gps_ifd(tiff, offset, little, &mut budget);
     }
     exif
 }
@@ -214,13 +217,18 @@ fn number_text(value: f64) -> String {
     }
 }
 
+fn child_offset(entries: &[(u16, ExifValue)], tag: u16) -> Option<usize> {
+    entries.iter().find_map(|(id, value)| match value {
+        ExifValue::Long(offset) if *id == tag && *offset >= 8 => Some(*offset as usize),
+        _ => None,
+    })
+}
+
 fn walk_ifd(
     data: &[u8],
     offset: usize,
     little: bool,
-    out: &mut Exif,
-    exif_ifd: &mut Option<usize>,
-    gps_ifd: &mut Option<usize>,
+    out: &mut Vec<(u16, ExifValue)>,
     budget: &mut usize,
 ) {
     let Some(count) = read_u16(data, offset, little).map(usize::from) else {
@@ -235,19 +243,13 @@ fn walk_ifd(
         ) else {
             return;
         };
+        // A malformed pointer must not consume the value budget of its siblings.
+        if matches!(tag, 0x8769 | 0x8825 | 0xa005) && (typ != 4 || n != 1) {
+            continue;
+        }
         let count = n as usize;
-        if tag == 0x8769 && typ == 4 {
-            if let Some(ptr) = read_u32(data, entry + 8, little) {
-                *exif_ifd = Some(ptr as usize);
-            }
-        }
-        if tag == 0x8825 && typ == 4 {
-            if let Some(ptr) = read_u32(data, entry + 8, little) {
-                *gps_ifd = Some(ptr as usize);
-            }
-        }
         if let Some(value) = decode_value(data, entry, little, typ, count, budget) {
-            out.entries.push((tag, value));
+            out.push((tag, value));
         }
     }
 }
@@ -425,7 +427,7 @@ fn ascii(bytes: &[u8]) -> String {
 }
 
 fn read_u16(data: &[u8], offset: usize, little: bool) -> Option<u16> {
-    let b = data.get(offset..offset + 2)?;
+    let b = data.get(offset..offset.checked_add(2)?)?;
     let b = [b[0], b[1]];
     Some(if little {
         u16::from_le_bytes(b)
@@ -435,7 +437,7 @@ fn read_u16(data: &[u8], offset: usize, little: bool) -> Option<u16> {
 }
 
 fn read_u32(data: &[u8], offset: usize, little: bool) -> Option<u32> {
-    let b = data.get(offset..offset + 4)?;
+    let b = data.get(offset..offset.checked_add(4)?)?;
     let b = [b[0], b[1], b[2], b[3]];
     Some(if little {
         u32::from_le_bytes(b)
