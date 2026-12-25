@@ -1,6 +1,5 @@
 #include <QtTest/QtTest>
 #include "api/layers_api.h"
-
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -29,8 +28,9 @@
 #include "file_drop_router.h"
 #include "frame.h"
 #include "image_view.h"
+#include "panels/layer_row_delegate.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layers_panel_model.h"
 #include "theme.h"
 #include "commands.h"
 #include "api/layers_bridge.h"

@@ -4,7 +4,7 @@
 #include "dialogs.h"
 #include "theme.h"
 
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_label_color.h"
 #include "panels/numeric_field.h"
 
 #include <QtGui/QIcon>

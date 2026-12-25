@@ -80,10 +80,17 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/layers_panel_actions.cpp
     crates/pictura-app/cpp/panels/layers_panel_effects.cpp
     crates/pictura-app/cpp/panels/layers_panel_events.cpp
+    crates/pictura-app/cpp/panels/layers_panel_filter.cpp
     crates/pictura-app/cpp/panels/layers_panel_mask_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_model.h
-    crates/pictura-app/cpp/panels/layers_panel_paint.cpp
+    crates/pictura-app/cpp/panels/layer_drag_mime.h
+    crates/pictura-app/cpp/panels/layer_label_color.h
+    crates/pictura-app/cpp/panels/layers_tree_view.h
+    crates/pictura-app/cpp/panels/layers_tree_view.cpp
+    crates/pictura-app/cpp/panels/layer_row_delegate.h
+    crates/pictura-app/cpp/panels/layer_row_delegate.cpp
+    crates/pictura-app/cpp/panels/layer_row_delegate_paint.cpp
     crates/pictura-app/cpp/panels/layers_panel_preview.cpp
     crates/pictura-app/cpp/panels/layers_panel_target.cpp
     crates/pictura-app/cpp/panels/layers_panel_test.cpp

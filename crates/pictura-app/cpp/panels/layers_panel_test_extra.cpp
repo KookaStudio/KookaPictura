@@ -2,7 +2,9 @@
 // 1400-line test budget).
 
 #include "layers_panel.h"
+#include "layer_row_delegate.h"
 #include "layers_panel_internal.h"
+#include "layers_tree_view.h"
 
 #include "api/engine_bridge.h"
 #include "commands.h"

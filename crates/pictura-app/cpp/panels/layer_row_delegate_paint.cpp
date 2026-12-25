@@ -1,6 +1,159 @@
-#include "layers_panel_internal.h"
+#include "layer_row_delegate.h"
+
+#include "icons.h"
+#include "layer_label_color.h"
+#include "layers_panel_model.h"
+#include "theme.h"
+
+#include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
+#include <QtGui/QTransform>
+#include <QtWidgets/QStyleOptionViewItem>
+#include <QtWidgets/QTreeView>
 
 namespace pictura {
+
+bool LayerRowDelegate::singularActive(bool selected, const QWidget* widget, const QModelIndex& index)
+{
+    if (!selected) {
+        return false;
+    }
+    const auto* treeView = qobject_cast<const QTreeView*>(widget);
+    return treeView && treeView->selectionModel()
+        && treeView->selectionModel()->selectedRows(0).size() == 1;
+}
+
+void LayerRowDelegate::paintBrackets(QPainter* painter, const QRect& r)
+{
+    painter->setPen(QPen(Qt::white, 1));
+    const int len = qMax(2, qMin(r.width(), r.height()) / 3);
+    painter->drawLine(r.left(), r.top(), r.left() + len, r.top());
+    painter->drawLine(r.left(), r.top(), r.left(), r.top() + len);
+    painter->drawLine(r.right() - len, r.top(), r.right(), r.top());
+    painter->drawLine(r.right(), r.top(), r.right(), r.top() + len);
+    painter->drawLine(r.left(), r.bottom() - len, r.left(), r.bottom());
+    painter->drawLine(r.left(), r.bottom(), r.left() + len, r.bottom());
+    painter->drawLine(r.right() - len, r.bottom(), r.right(), r.bottom());
+    painter->drawLine(r.right(), r.bottom() - len, r.right(), r.bottom());
+}
+
+void LayerRowDelegate::paintDisabledCross(QPainter* painter, const QRect& thumb, int side)
+{
+    painter->save();
+    painter->setPen(QPen(QColor(0xE0, 0x20, 0x20), qMax(1, side / 10)));
+    const QRect cross = thumb.adjusted(2, 2, -2, -2);
+    painter->drawLine(cross.topLeft(), cross.bottomRight());
+    painter->drawLine(cross.topRight(), cross.bottomLeft());
+    painter->restore();
+}
+
+const QPixmap& LayerRowDelegate::checkerTile()
+{
+    static const QPixmap tile = [] {
+        QPixmap pixmap(8, 8);
+        pixmap.fill(QColor(0xC8, 0xC8, 0xC8));
+        QPainter painter(&pixmap);
+        painter.fillRect(0, 0, 4, 4, QColor(0xFF, 0xFF, 0xFF));
+        painter.fillRect(4, 4, 4, 4, QColor(0xFF, 0xFF, 0xFF));
+        return pixmap;
+    }();
+    return tile;
+}
+
+bool LayerRowDelegate::continuesBlock(const QModelIndex& index, const QWidget* widget) const
+{
+    const auto* view = qobject_cast<const QTreeView*>(widget);
+    if (isSyntheticRow(index)) {
+        if (!view) {
+            return true;
+        }
+        const QModelIndex next = view->indexBelow(index);
+        return next.isValid() && isSyntheticRow(next);
+    }
+    if (!listOpen(index) || !view) {
+        return false;
+    }
+    const QModelIndex next = view->indexBelow(index);
+    return next.isValid() && isSyntheticRow(next);
+}
+
+void LayerRowDelegate::paintListToggle(QPainter* painter, const QRect& rect, bool open)
+{
+    const int side = qMin(rect.width(), rect.height());
+    if (side <= 0) {
+        return;
+    }
+    const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    QPixmap pixmap = pictura::icon(QStringLiteral("layers.disclosureDown"))
+                         .pixmap(QSize(side, side), dpr);
+    if (pixmap.isNull()) {
+        return;
+    }
+    if (open) {
+        QImage image = pixmap.toImage();
+        pixmap = QPixmap::fromImage(image.flipped(Qt::Vertical));
+        pixmap.setDevicePixelRatio(dpr);
+    }
+    painter->drawPixmap(QRect(rect.left() + (rect.width() - side) / 2,
+                              rect.top() + (rect.height() - side) / 2, side, side),
+                        pixmap);
+}
+
+void LayerRowDelegate::paintAsset(QPainter* painter, const QRect& rect, const QString& assetId,
+                                  const QColor& tint)
+{
+    // Render the SVG at the largest square that fits, at the painter's
+    // device pixel ratio, so it stays crisp instead of being scaled from a
+    // logical-size pixmap (or stretched into a non-square rect).
+    const int side = qMin(rect.width(), rect.height());
+    if (side <= 0) {
+        return;
+    }
+    const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const QPixmap pixmap =
+        (tint.isValid() ? pictura::icon(assetId, tint) : pictura::icon(assetId))
+            .pixmap(QSize(side, side), dpr);
+    if (!pixmap.isNull()) {
+        painter->drawPixmap(
+            QRect(rect.left() + (rect.width() - side) / 2,
+                  rect.top() + (rect.height() - side) / 2, side, side),
+            pixmap);
+    }
+}
+
+void LayerRowDelegate::paintKindBadge(QPainter* painter, const QRect& corner, const QString& assetId,
+                                      const QColor& base)
+{
+    if (corner.isEmpty()) {
+        return;
+    }
+    painter->fillRect(corner, base);
+    paintAsset(painter, corner, assetId);
+}
+
+QPixmap LayerRowDelegate::linkPixmap(bool linked, int side)
+{
+    const QPixmap base =
+        pictura::icon(linked ? QStringLiteral("layers.link2")
+                             : QStringLiteral("layers.unlink2"))
+            .pixmap(side, side);
+    if (base.isNull()) {
+        return {};
+    }
+    const QPixmap rotated =
+        base.transformed(QTransform().rotate(90), Qt::SmoothTransformation);
+    if (linked) {
+        return rotated;
+    }
+    QPixmap dimmed(rotated.size());
+    dimmed.setDevicePixelRatio(rotated.devicePixelRatio());
+    dimmed.fill(Qt::transparent);
+    QPainter painter(&dimmed);
+    painter.setOpacity(0.5);
+    painter.drawPixmap(QPoint(0, 0), rotated);
+    painter.end();
+    return dimmed;
+}
 
 void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                              const QModelIndex& index) const

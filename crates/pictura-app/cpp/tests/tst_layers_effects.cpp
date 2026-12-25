@@ -7,7 +7,8 @@
 #include "frame.h"
 #include "layer_style_dialog.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_row_delegate.h"
+#include "panels/layers_panel_model.h"
 #include "api/layers_bridge.h"
 
 #include <QtCore/QAbstractItemModel>

@@ -18,7 +18,8 @@
 #include <cstdint>
 #include "api/transform_api.h"
 #include "icons.h"
-#include "layers_panel_internal.h"
+#include "api/layers_api.h"
+#include "blend_modes.h"
 #include "numeric_field.h"
 
 #include "api/document_bridge.h"

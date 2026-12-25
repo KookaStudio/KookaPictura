@@ -1,6 +1,6 @@
 #include "layers_panel.h"
 
-#include "layers_panel_internal.h"
+#include "layers_panel_model.h"
 #include "percent_field.h"
 
 #include "api/layers_bridge.h"

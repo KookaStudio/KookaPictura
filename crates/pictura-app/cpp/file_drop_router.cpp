@@ -8,7 +8,7 @@
 #include "image_view.h"
 #include "move_drag.h"
 #include "selection_drag.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_drag_mime.h"
 #include "panels/styles_panel.h"
 
 #include "api/layers_bridge.h"

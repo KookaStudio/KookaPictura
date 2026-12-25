@@ -1,6 +1,6 @@
 #include "layers_filter_proxy.h"
 
-#include "layers_panel_internal.h"
+#include "layers_panel_model.h"
 
 namespace pictura {
 

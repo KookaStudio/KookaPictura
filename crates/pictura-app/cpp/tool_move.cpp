@@ -4,7 +4,7 @@
 #include "image_view.h"
 #include "memory_refusal.h"
 #include "move_drag.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_drag_mime.h"
 #include "smart_guides.h"
 #include "tools.h"
 

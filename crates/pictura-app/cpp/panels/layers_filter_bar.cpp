@@ -1,7 +1,7 @@
 #include "layers_filter_bar.h"
 
 #include "icons.h"
-#include "layers_panel_internal.h"
+#include "blend_modes.h"
 
 #include "api/layers_bridge.h"
 
