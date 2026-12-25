@@ -48,7 +48,7 @@ pub fn sharpen_edges(pixmap: &mut Pixmap) {
 
     // Port adaptation: the brightness is computed once per pixel rather than
     // at each of the Sobel taps that read it; the values are the same.
-    let brightness = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let brightness = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
     let bytes = blur.as_bytes();
     let lumas: Vec<f32> = if let Some(job) = job.as_ref() {
         let mut lumas = Vec::with_capacity(bytes.len() / 4);

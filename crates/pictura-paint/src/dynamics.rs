@@ -4,6 +4,7 @@
 
 pub use crate::texture::{BlendMode, DualBrushDynamics, TextureDynamics};
 use crate::Rgba;
+use pictura_color::cylindrical::{hsv_to_rgb8, rgb8_to_hsv};
 
 /// What drives a dynamics attribute when it is not random jitter alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -467,7 +468,7 @@ impl Dynamics {
             0.0
         };
         let out = lerp_rgba(foreground, background, mix.clamp(0.0, 1.0));
-        let (mut h, mut s, mut v) = rgb_to_hsv(out);
+        let (mut h, mut s, mut v) = rgb8_to_hsv([out.r, out.g, out.b]);
         if block.hue_jitter > 0 {
             h = (h + (next_f32(rng) * 2.0 - 1.0) * block.hue_jitter as f32 / 100.0 * 360.0)
                 .rem_euclid(360.0);
@@ -486,7 +487,7 @@ impl Dynamics {
         } else {
             (s + (1.0 - s) * purity).clamp(0.0, 1.0)
         };
-        let (r, g, b) = hsv_to_rgb(h, s, v);
+        let (r, g, b) = hsv_to_rgb8(h, s, v);
         Rgba { r, g, b, a: out.a }
     }
 
@@ -530,40 +531,6 @@ fn lerp_rgba(a: Rgba, b: Rgba, t: f32) -> Rgba {
         b: mix(a.b, b.b),
         a: mix(a.a, b.a),
     }
-}
-
-fn rgb_to_hsv(c: Rgba) -> (f32, f32, f32) {
-    let (r, g, b) = (c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0);
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let delta = max - min;
-    let h = if delta == 0.0 {
-        0.0
-    } else if max == r {
-        60.0 * ((g - b) / delta).rem_euclid(6.0)
-    } else if max == g {
-        60.0 * ((b - r) / delta + 2.0)
-    } else {
-        60.0 * ((r - g) / delta + 4.0)
-    };
-    let s = if max == 0.0 { 0.0 } else { delta / max };
-    (h, s, max)
-}
-
-fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
-    let c = v * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = v - c;
-    let (r, g, b) = match h.rem_euclid(360.0) {
-        h if h < 60.0 => (c, x, 0.0),
-        h if h < 120.0 => (x, c, 0.0),
-        h if h < 180.0 => (0.0, c, x),
-        h if h < 240.0 => (0.0, x, c),
-        h if h < 300.0 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let to = |v: f32| ((v + m) * 255.0).round().clamp(0.0, 255.0) as u8;
-    (to(r), to(g), to(b))
 }
 
 pub(crate) fn next_f32(rng: &mut u64) -> f32 {

@@ -82,34 +82,7 @@ pub struct ColorRangeSettings {
     pub origin: (i32, i32),
 }
 
-/// Hue in degrees, then saturation and lightness in 0..1.
-fn to_hsl([r, g, b]: [u8; 3]) -> (f32, f32, f32) {
-    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let lightness = (max + min) / 2.0;
-    let span = max - min;
-    if span <= f32::EPSILON {
-        return (0.0, 0.0, lightness);
-    }
-    let saturation = if lightness > 0.5 {
-        span / (2.0 - max - min)
-    } else {
-        span / (max + min)
-    };
-    let hue = if max == r {
-        60.0 * (((g - b) / span) % 6.0)
-    } else if max == g {
-        60.0 * ((b - r) / span + 2.0)
-    } else {
-        60.0 * ((r - g) / span + 4.0)
-    };
-    (
-        if hue < 0.0 { hue + 360.0 } else { hue },
-        saturation,
-        lightness,
-    )
-}
+use pictura_color::cylindrical::rgb8_to_hsl as to_hsl;
 
 /// The shorter way round the colour wheel between two hues, in degrees.
 fn hue_distance(a: f32, b: f32) -> f32 {

@@ -208,7 +208,7 @@ pub(crate) fn sparkle(pixmap: &mut Pixmap, sharpness: f32) {
     let wobble_gain = CONTOUR_WOBBLE * speck_gain(CONTOUR_WOBBLE_SCALE);
     let Some(band) = crate::cancel::collect_indexed(w * h, "paint-sparkle-band", |i| {
         let f = &field.as_bytes()[i * 4..];
-        let lum = 0.299 * f[0] as f32 + 0.587 * f[1] as f32 + 0.114 * f[2] as f32;
+        let lum = pictura_color::rec601::luma_rgb8(f[0], f[1], f[2]);
         ((lum + (wobble.as_bytes()[i * 4] as f32 - 127.5) * wobble_gain) / CONTOUR_STEP).floor()
     }) else {
         return;
@@ -239,7 +239,7 @@ pub(crate) fn sparkle(pixmap: &mut Pixmap, sharpness: f32) {
     paint_pixels(pixmap, "paint-sparkle-output", |i, out| {
         let line = &lines.as_bytes()[i * 4..];
         let glow = &glow.as_bytes()[i * 4..];
-        let lum = (0.299 * out[0] as f32 + 0.587 * out[1] as f32 + 0.114 * out[2] as f32) / 255.0;
+        let lum = pictura_color::rec601::luma_rgb8(out[0], out[1], out[2]) / 255.0;
         let line = line[0] as f32 / 255.0 * lum * lum;
         let glow =
             glow[0] as f32 / 255.0 * GLOW_LIGHT * (GLOW_IN_DARK + (1.0 - GLOW_IN_DARK) * lum);
@@ -305,7 +305,7 @@ pub(crate) fn rough_edge(pixmap: &mut Pixmap, gain: f32, keep: Halo) {
         return;
     };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, ROUGH_SCALE);
-    let lum = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let lum = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
     if paint_stopped() {
         return;
     }
@@ -406,7 +406,7 @@ pub fn plastic_wrap(pixmap: &mut Pixmap, highlight: u32, detail: u32, smoothness
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let Some(brightness) = paint_field(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -643,7 +643,7 @@ pub fn poster_edges(pixmap: &mut Pixmap, thickness: u32, intensity: u32, posteri
     let intensity = intensity.clamp(*POSTER_INTENSITY.start(), *POSTER_INTENSITY.end()) as f32;
     let posterization = posterization.clamp(*POSTER_LEVELS.start(), *POSTER_LEVELS.end()) as f32;
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
-    let brightness_of = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let brightness_of = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
 
     let Some(mut settled) = pixmap.clone_cancellable() else {
         return;
@@ -908,7 +908,8 @@ pub fn rough_pastels(
                     chalk[c] =
                         strokes[i + c] as f32 + (sharp[i + c] as f32 - soft[i + c] as f32) * carry;
                 }
-                let lightness = (0.299 * chalk[0] + 0.587 * chalk[1] + 0.114 * chalk[2]) / 255.0;
+                let lightness =
+                    pictura_color::rec601::luma_f32(chalk[0], chalk[1], chalk[2]) / 255.0;
                 let tooth = grain[y * width + x] * PASTEL_GRAIN * (PASTEL_GRAIN_DARK - lightness);
                 for c in 0..3 {
                     let v = (chalk[c] + tooth).clamp(0.0, 255.0);

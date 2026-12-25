@@ -107,7 +107,7 @@ pub fn grain(
         let Some(mut field) =
             crate::cancel::collect_indexed(width * height, "grain-neighbourhood", |i| {
                 let p = &bytes[(i / width) * stride + (i % width) * 4..];
-                0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+                pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
             })
         else {
             return;
@@ -155,7 +155,7 @@ pub fn grain(
                     return;
                 }
                 let i = y * width + x;
-                let lum = 0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32;
+                let lum = pictura_color::rec601::luma_rgb8(px[0], px[1], px[2]);
                 let out: [f32; 3] = match kind {
                     GrainType::Regular
                     | GrainType::Soft
@@ -331,7 +331,7 @@ pub fn mosaic_tiles(pixmap: &mut Pixmap, size: u32, grout: u32, lighten: u32) {
     let stride = pixmap.stride();
     let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
         let p = &bytes[(i / width) * stride + (i % width) * 4..];
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -565,7 +565,7 @@ pub fn patchwork(pixmap: &mut Pixmap, square: u32, relief: u32) {
             }
         }
         let mean = total.map(|t| t / count.max(1.0));
-        let lum = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
+        let lum = pictura_color::rec601::luma_f32(mean[0], mean[1], mean[2]) / 255.0;
         // Lifted by brightness rather than channel by channel, so the
         // browns keep their warmth instead of greying.
         let gain = if lum > 0.0 {

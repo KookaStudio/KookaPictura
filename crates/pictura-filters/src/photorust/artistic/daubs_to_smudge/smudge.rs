@@ -147,7 +147,7 @@ pub fn smudge_stick(pixmap: &mut Pixmap, length: u32, highlight: u32, intensity:
     let soft = SMUDGE_HIGHLIGHT_SOFT * 255.0;
     let contrast = 1.0 + intensity * SMUDGE_CONTRAST;
     let lift = intensity * SMUDGE_LIFT;
-    let luma = |p: [f32; 3]| 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+    let luma = |p: [f32; 3]| pictura_color::rec601::luma_f32(p[0], p[1], p[2]);
 
     if crate::cancel::cancelled(job.as_ref()) {
         return;

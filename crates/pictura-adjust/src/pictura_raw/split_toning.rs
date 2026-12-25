@@ -28,7 +28,7 @@ pub(crate) fn apply(p: &mut Planes, s: &SplitToning) {
     // approximation of Camera Raw's split toning, not a measured match.
     for i in 0..p.len() {
         let (r, g, b) = (p.r[i] as f64, p.g[i] as f64, p.b[i] as f64);
-        let y = (0.299 * r + 0.587 * g + 0.114 * b).clamp(0.0, 1.0);
+        let y = pictura_color::rec601::luma(r, g, b).clamp(0.0, 1.0);
         let highlight_weight = smoothstep(pivot - CROSSOVER, pivot + CROSSOVER, y);
         let shadow_mix = (1.0 - highlight_weight) * shadow_strength;
         let highlight_mix = highlight_weight * highlight_strength;
@@ -58,7 +58,7 @@ pub(crate) fn apply(p: &mut Planes, s: &SplitToning) {
         let mut nr = r + (tr / total - r) * mix;
         let mut ng = g + (tg / total - g) * mix;
         let mut nb = b + (tb / total - b) * mix;
-        let luma = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+        let luma = pictura_color::rec601::luma(nr, ng, nb);
         if luma > 1e-9 {
             let scale = (y / luma).clamp(0.0, 4.0);
             nr *= scale;

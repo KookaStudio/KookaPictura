@@ -246,7 +246,7 @@ pub fn luma_sum(r: &[u8], g: &[u8], b: &[u8], counted: impl Fn(usize) -> bool) -
     let (mut sum, mut count) = (0u64, 0u64);
     for (i, ((&r, &g), &b)) in r.iter().zip(g).zip(b).enumerate() {
         if counted(i) {
-            sum += 299 * u64::from(r) + 587 * u64::from(g) + 114 * u64::from(b);
+            sum += u64::from(pictura_color::rec601::luma_milli(r, g, b));
             count += 1;
         }
     }

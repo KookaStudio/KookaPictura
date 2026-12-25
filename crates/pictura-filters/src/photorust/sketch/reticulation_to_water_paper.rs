@@ -104,7 +104,7 @@ pub fn reticulation(
             if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
                 return;
             }
-            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let tone = pictura_color::rec601::luma_rgb8(px[0], px[1], px[2]) / 255.0;
             let curved = ((tone - black) / span).clamp(0.0, 1.0).powf(bend);
             let curved = lift + (1.0 - lift) * curved;
             let shaken = (curved + grain[y * w + x] * amount).clamp(0.0, 1.0);
@@ -193,7 +193,7 @@ pub fn stamp(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let Some(mut tone) = sketch_pixels(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -330,7 +330,7 @@ pub fn torn_edges(
     // The inked mask, cut at the balance and frayed by the blur.
     let cut = TORN_CUT + balance * TORN_CUT_PER_STEP;
     let Some(mut mask) = sketch_pixels(pixmap, |p| {
-        let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+        let tone = pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0;
         if tone < cut {
             1.0
         } else {
@@ -558,7 +558,7 @@ pub fn water_paper(pixmap: &mut Pixmap, fiber: u32, brightness: u32, contrast: u
 
             // Pigment settles into the fibres, and there is only as much
             // of it to settle as the pixel is dark.
-            let tone = (0.299 * bled[0] + 0.587 * bled[1] + 0.114 * bled[2]) / 255.0;
+            let tone = pictura_color::rec601::luma_f32(bled[0], bled[1], bled[2]) / 255.0;
             let weave = down[i].max(across[i]) * WATER_WEAVE * (1.0 - tone);
             for c in 0..3 {
                 let v = tone_curve((bled[c] - weave) / 255.0);

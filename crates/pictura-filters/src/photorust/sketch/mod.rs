@@ -174,7 +174,7 @@ pub fn bas_relief(
 
     // The surface: the picture's own brightness, softened by Smoothness.
     let Some(mut surface) = sketch_pixels(pixmap, |p| {
-        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
     }) else {
         return;
     };
@@ -333,7 +333,7 @@ pub fn chalk_and_charcoal(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let Some(mut tone) = sketch_pixels(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -544,7 +544,7 @@ pub fn charcoal(
             if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
                 return None;
             }
-            Some(0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
+            Some(pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]))
         })
         .collect();
     let Some(mut tone) = tone else {
@@ -789,7 +789,7 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
 
     // 1: the surface.
     let Some(tone) = sketch_pixels(pixmap, |p| {
-        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
     }) else {
         return;
     };
@@ -977,7 +977,7 @@ pub fn conte_crayon(
 
     // The picture softened to what a blunt stick can say.
     let Some(mut tones) = sketch_pixels(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };

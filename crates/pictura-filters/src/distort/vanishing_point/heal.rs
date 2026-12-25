@@ -34,7 +34,7 @@ impl HealMode {
 const SWEEPS: usize = 300;
 
 fn luma(c: [f32; 3]) -> f32 {
-    0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    pictura_color::rec601::luma_f32(c[0], c[1], c[2])
 }
 
 /// Blend `src` (straight colour `0..=255`, alpha `0..=1`, one per pixel of

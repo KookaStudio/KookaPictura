@@ -97,7 +97,7 @@ fn apply_vignette(p: &mut Planes, e: &Effects, amount: i32) {
             let mut t = ((rn - mid) / (1.0 - mid)).clamp(0.0, 1.0);
             t = (t * (0.5 + feather)).min(1.0);
             let i = y * w + x;
-            let luma = 0.299 * p.r[i] + 0.587 * p.g[i] + 0.114 * p.b[i];
+            let luma = pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]);
             let hp = if highlight_priority {
                 1.0 - highlights * luma
             } else {

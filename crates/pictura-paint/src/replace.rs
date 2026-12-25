@@ -545,7 +545,7 @@ mod tests {
     }
 
     fn luma(p: [u8; 4]) -> f32 {
-        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
     }
 
     #[test]

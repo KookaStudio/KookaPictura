@@ -226,7 +226,7 @@ impl ArtHistoryBrush {
                 x.clamp(0, self.source.width - 1),
                 y.clamp(0, self.source.height - 1),
             );
-            0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32
+            pictura_color::rec601::luma_rgb8(r, g, b)
         };
         let gx = luma(x + 1, y) - luma(x - 1, y);
         let gy = luma(x, y + 1) - luma(x, y - 1);

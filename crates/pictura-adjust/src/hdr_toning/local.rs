@@ -123,7 +123,7 @@ pub(super) fn local_adaptation(
                 f64::from(colors[2 * n + i]),
             )
         };
-        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let lum = pictura_color::rec601::luma(r, g, b);
         let target = tone(lum, local[i]);
         let delta = target - lum;
         let mut nr = (r + delta).clamp(0.0, 1.0);

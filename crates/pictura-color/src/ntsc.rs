@@ -12,7 +12,7 @@ pub const NTSC_MAX_CHROMA: f64 = 0.5;
 pub fn rgb_to_yiq(rgb: [f64; 3]) -> [f64; 3] {
     let [r, g, b] = rgb;
     [
-        0.299 * r + 0.587 * g + 0.114 * b,
+        crate::rec601::luma(r, g, b),
         0.595_716 * r - 0.274_453 * g - 0.321_263 * b,
         0.211_456 * r - 0.522_591 * g + 0.311_135 * b,
     ]

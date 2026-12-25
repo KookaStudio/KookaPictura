@@ -17,10 +17,12 @@ mod builtin;
 pub use builtin::gray_lookup;
 pub mod chroma;
 mod cicp;
+pub mod cylindrical;
 pub mod library;
 pub mod model;
 pub mod ntsc;
 pub mod proof;
+pub mod rec601;
 mod space;
 
 pub use proof::{GamutCheck, ProofPreview, ProofSetup};

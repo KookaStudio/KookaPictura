@@ -8,9 +8,7 @@ use crate::common::{hsl_to_rgb, rgb_to_hsl};
 use super::ranges::{hue_weight, HUE_CENTERS};
 use super::Planes;
 
-fn luma(r: f32, g: f32, b: f32) -> f32 {
-    0.299 * r + 0.587 * g + 0.114 * b
-}
+use pictura_color::rec601::luma_f32 as luma;
 
 /// How much a pixel actually has a hue: 0 for a neutral, 1 once it is clearly
 /// chromatic. Without it a grey reads as hue 0 and every range edit lands on it.

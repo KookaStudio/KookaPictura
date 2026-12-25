@@ -1,14 +1,9 @@
-//! Rec.601 luma weights shared by the filters.
-
-pub const LUMA: [f64; 3] = [0.299, 0.587, 0.114];
-
-pub fn luma(r: f64, g: f64, b: f64) -> f64 {
-    LUMA[0] * r + LUMA[1] * g + LUMA[2] * b
-}
+pub use pictura_color::rec601::luma;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pictura_color::rec601::LUMA;
 
     #[test]
     fn weights_sum_to_one_and_mix_channels() {

@@ -708,7 +708,7 @@ fn add_matched_noise(fill: &mut [[f32; 4]], rgba: &[[f32; 4]], hole: &[bool], w:
 /// Keep only the solved luminance: rescale the destination's own channels to
 /// it, so hue and saturation stay where the patch lands.
 fn keep_destination_colour(solved: &mut [[f32; 4]], dest: &[[f32; 4]], hole: &[bool]) {
-    let luma = |px: &[f32; 4]| 0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2];
+    let luma = |px: &[f32; 4]| pictura_color::rec601::luma_f32(px[0], px[1], px[2]);
     for i in 0..solved.len() {
         let have = luma(&dest[i]);
         // Near-black has no colour to keep; leave the solve alone.

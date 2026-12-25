@@ -93,7 +93,7 @@ pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
             }
             let p = &bytes[(y * w + x) * 4..];
             let (r, g, b) = (p[0] as f64, p[1] as f64, p[2] as f64);
-            let l = 0.299 * r + 0.587 * g + 0.114 * b;
+            let l = pictura_color::rec601::luma(r, g, b);
             for (acc, v) in run.iter_mut().zip([r, g, b, l, l * l]) {
                 *acc += v;
             }

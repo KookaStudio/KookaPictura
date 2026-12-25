@@ -9,5 +9,6 @@ rust-version.workspace = true
 doctest = false
 
 [dependencies]
+pictura-color = { path = "../pictura-color" }
 pictura-core = { path = "../pictura-core" }
 rayon = "1"

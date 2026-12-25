@@ -377,7 +377,7 @@ pub(super) fn apply_bokeh(buf: &mut PixelBuffer, weights: &[u8], bokeh: &BokehPa
                 if weight <= 0.0 {
                     return [r as u8, g as u8, b as u8];
                 }
-                let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                let luma = pictura_color::rec601::luma(r, g, b);
                 let gate = light_range_gate(luma, f64::from(low), f64::from(high));
                 if gate <= 0.0 {
                     return [r as u8, g as u8, b as u8];
@@ -394,7 +394,7 @@ pub(super) fn apply_bokeh(buf: &mut PixelBuffer, weights: &[u8], bokeh: &BokehPa
                 let blown = r > 250.0 && g > 250.0 && b > 250.0;
                 let tint = bokeh.bokeh_color / 100.0 * weight * gate;
                 if tint > 0.0 && !blown {
-                    let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    let luma = pictura_color::rec601::luma(r, g, b);
                     let spread = 1.0 + tint;
                     r = luma + (r - luma) * spread;
                     g = luma + (g - luma) * spread;
@@ -467,7 +467,7 @@ pub(super) fn apply_noise(buf: &mut PixelBuffer, weights: &[u8], noise: &BlurNoi
                 );
                 let weight = f64::from(weights[i]) / 255.0;
                 if weight > 0.0 {
-                    let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    let luma = pictura_color::rec601::luma(r, g, b);
                     let gate = (1.0 - noise.highlights / 100.0 * luma / 255.0).clamp(0.0, 1.0);
                     let amplitude = noise.amount / 100.0 * 127.5 * weight * gate;
                     if amplitude > 0.0 {

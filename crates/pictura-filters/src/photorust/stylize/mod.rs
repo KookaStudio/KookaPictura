@@ -1047,7 +1047,7 @@ pub use glowing_edges::glowing_edges;
 /// the darker.
 #[inline]
 pub(crate) fn luma(c: Rgba8) -> f32 {
-    0.299 * c.r as f32 + 0.587 * c.g as f32 + 0.114 * c.b as f32
+    pictura_color::rec601::luma_rgb8(c.r, c.g, c.b)
 }
 
 /// Which neighbour a pixel reaches for. Seeded from where the pixel is, so

@@ -450,7 +450,7 @@ pub(crate) fn fade(value: f32, from: f32, to: f32) -> f32 {
 }
 
 pub(crate) fn luma(c: Rgba8) -> f32 {
-    0.299 * c.r as f32 + 0.587 * c.g as f32 + 0.114 * c.b as f32
+    pictura_color::rec601::luma_rgb8(c.r, c.g, c.b)
 }
 
 /// How much pencil this pixel has on it, from 0 for bare paper to 1 for the

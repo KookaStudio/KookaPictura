@@ -755,8 +755,8 @@ impl VpEditor {
         let (ink, source_map, options) = if brush {
             let mut c = retouch.colour;
             if retouch.gray {
-                let l =
-                    (0.299 * c[0] as f64 + 0.587 * c[1] as f64 + 0.114 * c[2] as f64).round() as u8;
+                let l = pictura_color::rec601::luma(c[0] as f64, c[1] as f64, c[2] as f64).round()
+                    as u8;
                 c = [l, l, l];
             }
             (Ink::Colour(c), None, retouch.brush)
