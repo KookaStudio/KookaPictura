@@ -223,6 +223,7 @@ void LayersPanel::showMaskThumbMenu(const QPoint& pos, const QModelIndex& index)
     syncEditTarget();
     QMenu menu(tree_);
     populateMaskMenu(menu, path, index);
+    emit thumbnailActivated(path, AdjustmentTarget::LayerMask);
     menu.exec(tree_->viewport()->mapToGlobal(pos));
 }
 

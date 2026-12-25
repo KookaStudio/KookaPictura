@@ -183,6 +183,7 @@ private:
     QToolButton* pictureTab_ = nullptr;
     QToolButton* maskTab_ = nullptr;
     QToolButton* vectorTab_ = nullptr;
+    quint64 adjustmentContent_ = 0;
     bool adjustmentTabs_ = false;
     AdjustmentTarget adjustmentTarget_ = AdjustmentTarget::Content;
     QButtonGroup* layerTabs_ = nullptr;

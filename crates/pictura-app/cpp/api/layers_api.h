@@ -33,6 +33,7 @@ struct LayerRow {
     bool hasVectorMask = false;
     bool vectorMaskLinked = false;
     bool vectorMaskDisabled = false;
+    quint64 contentIdentity = 0;
     bool hasAdjustment = false;
     QString adjustmentKind;
     bool expandable = false;

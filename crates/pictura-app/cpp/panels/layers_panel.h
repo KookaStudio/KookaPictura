@@ -473,7 +473,7 @@ public:
     // Delete the current mask edit target's mask (no confirmation dialog). The
     // Delete key and the mask-thumbnail menu's Delete Layer Mask route here.
     void deleteActiveMask();
-    void selectAdjustmentTarget(const QString& path, AdjustmentTarget target);
+    void selectAdjustmentTarget(QString path, AdjustmentTarget target);
 
 signals:
     void selectionChanged();

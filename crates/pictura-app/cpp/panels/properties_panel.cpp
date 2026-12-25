@@ -137,7 +137,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
         button->setIcon(icon(glyph));
         button->setCheckable(true);
         button->setAutoRaise(true);
-        button->setFocusPolicy(Qt::StrongFocus);
+        button->setFocusPolicy(Qt::TabFocus);
         button->setToolTip(label);
         button->setAccessibleName(label);
         button->hide();
@@ -156,6 +156,8 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
             return;
         }
         emit adjustmentTargetRequested(path_, static_cast<AdjustmentTarget>(index));
+        // A cancelled transform leaves the original page active.
+        layerTabs_->button(static_cast<int>(adjustmentTarget_))->setChecked(true);
     });
     auto* headerRow = new QWidget(this);
     auto* headerLayout = new QHBoxLayout(headerRow);
@@ -574,6 +576,8 @@ void PropertiesPanel::setLayerTab(int index)
 void PropertiesPanel::thumbnailActivated(const QString& path, AdjustmentTarget target)
 {
     if (!adjustmentTabs_ || path != path_) return;
+    if (target != AdjustmentTarget::Content && stack_->currentIndex() == AdjustmentPage)
+        finishAdjustment();
     adjustmentTarget_ = target;
     refresh();
 }
@@ -672,6 +676,10 @@ void PropertiesPanel::refresh()
         showLayer(row);
         return;
     }
+    // A reorder can select different content at the same positional path.
+    if (stack_->currentIndex() == LayerPage && adjustmentContent_ != row.contentIdentity)
+        adjustmentTarget_ = AdjustmentTarget::Content;
+    adjustmentContent_ = row.contentIdentity;
     adjustmentTabs_ = true;
     pictureTab_->setIcon(icon(QStringLiteral("layers.kindAdjustment")));
     pictureTab_->setAccessibleName(tr("Adjustment"));
@@ -684,7 +692,6 @@ void PropertiesPanel::refresh()
     const bool vector = adjustmentTarget_ == AdjustmentTarget::VectorMask && row.hasVectorMask;
     const bool layerMask = adjustmentTarget_ == AdjustmentTarget::LayerMask && row.hasMask;
     if (vector || layerMask) {
-        if (!pageChanged && stack_->currentIndex() == AdjustmentPage) finishAdjustment();
         kind_.clear();
         preset_->hide();
         footer_->hide();

@@ -134,6 +134,7 @@ pub mod qobject {
         has_vector_mask: bool,
         vector_mask_linked: bool,
         vector_mask_disabled: bool,
+        content_identity: u64,
         has_adjustment: bool,
         adjustment_kind: QString,
         expandable: bool,

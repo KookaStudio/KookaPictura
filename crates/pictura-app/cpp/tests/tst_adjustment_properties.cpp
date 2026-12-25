@@ -2,11 +2,13 @@
 #include "api/layers_bridge.h"
 #include "frame.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_model.h"
+#include "panels/layers_panel_internal.h"
 #include "panels/properties_panel.h"
 #include "qt_test_support.h"
 
+#include <QtCore/QTimer>
 #include <QtTest/QtTest>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QToolButton>
 
@@ -48,7 +50,7 @@ private slots:
             QVERIFY(!button->icon().isNull());
             QVERIFY(!button->accessibleName().isEmpty());
             QVERIFY(!button->toolTip().isEmpty());
-            QVERIFY(button->focusPolicy() & Qt::TabFocus);
+            QCOMPARE(button->focusPolicy(), Qt::TabFocus);
         }
         QVERIFY(vector_->isHidden());
         auto* black = qobject_cast<QSlider*>(properties_->controlForTest(QStringLiteral("inputBlack")));
@@ -77,7 +79,7 @@ private slots:
         properties_->refresh();
         QVERIFY(vector_->isVisibleTo(properties_) && !vector_->icon().isNull());
         QVERIFY(!vector_->accessibleName().isEmpty() && !vector_->toolTip().isEmpty());
-        QVERIFY(vector_->focusPolicy() & Qt::TabFocus);
+        QCOMPARE(vector_->focusPolicy(), Qt::TabFocus);
         mask_->click();
         QTest::keyClick(vector_, Qt::Key_Space);
         QCOMPARE(mask_edit_target_get(*view_), path_);
@@ -103,6 +105,67 @@ private slots:
         vector_->click();
         QVERIFY(properties_->vectorMaskSectionVisibleForTest());
         QCOMPARE(properties_->currentPath(), path_);
+    }
+
+    void cancelledTransformKeepsTarget()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));
+        QVERIFY(vector_mask_add(*view_, QStringLiteral("reveal-all")));
+        properties_->refresh();
+        mask_->click();
+        QVERIFY(mask_->isChecked());
+        const int activePath = paths_active(*view_);
+        int prompts = 0;
+        layers_->setPendingTransformResolver([&prompts] { ++prompts; return false; });
+        content_->click();
+        vector_->click();
+        layers_->setPendingTransformResolver({});
+        QCOMPARE(prompts, 2);
+        QCOMPARE(paths_active(*view_), activePath);
+        QCOMPARE(mask_edit_target_get(*view_), path_);
+        QVERIFY(mask_->isChecked() && properties_->maskSectionVisibleForTest());
+    }
+
+    void maskContextMenuSelectsPage()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));
+        window_->show();
+        QCoreApplication::processEvents();
+        content_->click();
+        QVERIFY(mask_edit_target_get(*view_).isEmpty());
+        auto* tree = layers_->findChild<QTreeView*>();
+        QVERIFY(tree);
+        auto* delegate = dynamic_cast<pictura::LayerRowDelegate*>(tree->itemDelegate());
+        QVERIFY(delegate);
+        const QRect row = layers_->rowViewportRectForTest(path_);
+        const auto index = tree->indexAt(row.center());
+        QVERIFY(index.isValid());
+        const QRect mask = delegate->maskThumbRect(row, index);
+        QVERIFY(!mask.isEmpty());
+        QTimer::singleShot(0, tree, [] {
+            if (auto* popup = QApplication::activePopupWidget()) popup->close();
+        });
+        emit tree->customContextMenuRequested(mask.center());
+        QCOMPARE(mask_edit_target_get(*view_), path_);
+        QVERIFY(mask_->isChecked() && properties_->maskSectionVisibleForTest());
+    }
+
+    void replacementAtSamePathOpensAdjustment()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));
+        QVERIFY(view_->add_adjustment(QStringLiteral("levels")));
+        layers_->refresh();
+        QVERIFY(layers_->selectRowForTest(path_));
+        properties_->refresh();
+        mask_->click();
+        QVERIFY(layer_mask_set_density(*view_, 128, true));
+        properties_->refresh();
+        QVERIFY(mask_->isChecked() && properties_->maskSectionVisibleForTest());
+        QVERIFY(view_->move_layer(path_.toInt() + 1, -1));
+        properties_->refresh();
+        QCOMPARE(properties_->currentPath(), path_);
+        QVERIFY(mask_->isVisibleTo(properties_));
+        QVERIFY(content_->isChecked() && !properties_->maskSectionVisibleForTest());
     }
 
     void followsLayerThumbnails()

@@ -242,9 +242,11 @@ bool LayersPanel::rowControlAt(const QModelIndex& index, const QPoint& pos) cons
         || delegate_->listToggleRect(vr, index).contains(pos);
 }
 
-void LayersPanel::selectAdjustmentTarget(const QString& path, AdjustmentTarget target)
+void LayersPanel::selectAdjustmentTarget(QString path, AdjustmentTarget target)
 {
-    if (!view_ || path.isEmpty() || path != layer_selection_anchor(*view_)) return;
+    PictureView* const source = view_;
+    if (!source || path.isEmpty() || !resolvePendingTransform()
+        || view_ != source || path != layer_selection_anchor(*view_)) return;
     const bool vector = target == AdjustmentTarget::VectorMask;
     const bool mask = target == AdjustmentTarget::LayerMask
         || (vector && mask_edit_target_get(*view_) == path);
