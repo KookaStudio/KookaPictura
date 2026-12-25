@@ -466,34 +466,21 @@ mod tests {
         let raw = include_bytes!("../tests/fixtures/cmyk.psd");
         let doc = crate::read_psd(raw).expect("fixture reads");
         let layer = doc.layers.get(0).expect("fixture layer");
-        let ids = [0i16, 1, 2].map(|id| {
-            layer
-                .channels()
-                .iter()
-                .find(|channel| channel.id == id)
-                .map(|channel| channel.data.ident())
-                .unwrap_or(0)
-        });
-        assert!(ids.iter().all(|&id| id != 0), "working planes have idents");
-        let mut layer = layer.clone();
-        layer
-            .source_channels
-            .as_mut()
-            .expect("source store")
-            .working_idents = ids;
+        assert!(layer.source_channels.as_ref().unwrap().cmyk_match.is_some());
         let profile = crate::icc::cmyk_profile_from_resources(&doc);
         let retained: Vec<Vec<u8>> = (0..4)
-            .map(|id| crate::color_mode::layer_retained_8(&layer, 8, id).expect("retained"))
+            .map(|id| crate::source_planes::layer_retained_8(layer, 8, id).expect("retained"))
             .collect();
-        crate::write_cmyk::reset_forward_conversions();
-        let planes = crate::write_cmyk::cmyk_layer_color_planes(
-            &layer,
+        crate::source_planes::reset_forward_conversions();
+        let planes = crate::source_planes::cmyk_layer_color_planes(
+            layer,
             8,
             profile.as_ref(),
+            Default::default(),
             &Default::default(),
         );
         assert_eq!(planes, retained);
-        assert_eq!(crate::write_cmyk::forward_conversions(), 0);
+        assert_eq!(crate::source_planes::forward_conversions(), 0);
     }
 
     #[test]
@@ -501,33 +488,22 @@ mod tests {
         let raw = include_bytes!("../tests/fixtures/cmyk.psd");
         let doc = crate::read_psd(raw).expect("fixture reads");
         let mut layer = doc.layers.get(0).expect("fixture layer").clone();
-        let ids = [0i16, 1, 2].map(|id| {
-            layer
-                .channels()
-                .iter()
-                .find(|channel| channel.id == id)
-                .map(|channel| channel.data.ident())
-                .unwrap_or(0)
-        });
-        layer
-            .source_channels
-            .as_mut()
-            .expect("source store")
-            .working_idents = ids;
+        assert!(layer.source_channels.as_ref().unwrap().cmyk_match.is_some());
         let retained: Vec<Vec<u8>> = (0..4)
-            .map(|id| crate::color_mode::layer_retained_8(&layer, 8, id).expect("retained"))
+            .map(|id| crate::source_planes::layer_retained_8(&layer, 8, id).expect("retained"))
             .collect();
         layer.channels_mut()[0].data.as_mut_slice().fill(7);
         let profile = crate::icc::cmyk_profile_from_resources(&doc);
-        crate::write_cmyk::reset_forward_conversions();
-        let planes = crate::write_cmyk::cmyk_layer_color_planes(
+        crate::source_planes::reset_forward_conversions();
+        let planes = crate::source_planes::cmyk_layer_color_planes(
             &layer,
             8,
             profile.as_ref(),
+            Default::default(),
             &Default::default(),
         );
         assert_ne!(planes, retained, "the edited layer is converted");
-        assert_eq!(crate::write_cmyk::forward_conversions(), 0);
+        assert_eq!(crate::source_planes::forward_conversions(), 0);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 use pictura_core::{BitDepth, ColorMode, Document, Samples};
 
 use crate::common::{MODE_DUOTONE, MODE_MULTICHANNEL};
-use crate::write::composite_retained;
+use crate::source_planes::composite_retained;
 
 /// `Some((mode_code, out_color_channels, retained color planes))` when `doc`
 /// can be written back flat as Duotone (mode 8, one gray plate) or

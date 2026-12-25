@@ -100,6 +100,7 @@ mod save;
 mod smart_filter;
 mod smart_object;
 mod smart_writer;
+mod source_planes;
 mod stack_marker;
 mod svg;
 mod type_path;
@@ -114,11 +115,7 @@ mod vector_transforms;
 mod web;
 mod webp;
 mod write;
-mod write_bitmap;
 mod write_cache;
-mod write_cmyk;
-mod write_duotone;
-mod write_indexed;
 mod write_layers;
 mod write_stream;
 pub mod xmp;
@@ -268,6 +265,7 @@ pub use smart_filter::{
 pub use smart_object::{
     layer_references_smart_source, remove_linked_source, replace_embedded_payload,
 };
+pub use source_planes::{gif_indexed_source_is_current, indexed_source_is_current};
 pub use svg::{
     blend_css, ellipse_element, encode_svg, image_element, path_data, path_element, rect_element,
     rounded_rect_element, subpath_data, text_element, SvgContent, SvgGradient, SvgGradientStop,
@@ -300,7 +298,6 @@ pub use write::{
     NativeWriteError, VersionedWrite,
 };
 pub use write_cache::{warm_encode_idents, EncodeCache, EncodeStats};
-pub use write_indexed::{gif_indexed_source_is_current, indexed_source_is_current};
 pub use xmp::{parse_xmp, patch_xmp, patch_xmp_values, to_xmp_packet, XmpField, XmpProperties};
 
 /// Read a Pictura Raw filter's `Fltr` options from a

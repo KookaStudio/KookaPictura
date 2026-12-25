@@ -320,7 +320,7 @@ impl Raster {
         // Only the mode that needs colour separation pays for it; the RGB
         // writers should not allocate CMYK and Lab planes they never read.
         let cmyk = if mode == ColorMode::Cmyk {
-            crate::write_cmyk::cmyk_composite_planes(doc, 8, n)
+            crate::source_planes::cmyk_composite_planes(doc, 8, n)
         } else {
             Vec::new()
         };

@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use pictura_core::{BitDepth, ColorMode, Document};
 
 use crate::error::PsdError;
-use crate::write::composite_retained;
+use crate::source_planes::composite_retained;
 
 /// One channel's byte length at the depth-1 packed stride.
 pub(crate) fn packed_plane_len(doc: &Document) -> usize {

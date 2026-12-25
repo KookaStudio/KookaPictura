@@ -4,35 +4,7 @@
 
 use pictura_core::{ColorMode, Document, Layer};
 
-use crate::write::{composite_retained, layer_retained};
-
-/// The three working RGB planes a layer's color channels carry, when the layer
-/// has exactly one each of ids `0`/`1`/`2` of equal length. `None` otherwise.
-fn layer_rgb_planes(layer: &Layer) -> Option<Vec<&[u8]>> {
-    let positions: Vec<usize> = layer
-        .channels()
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.id >= 0 && c.id < 3)
-        .map(|(i, _)| i)
-        .collect();
-    if positions.len() != 3 {
-        return None;
-    }
-    let plane = layer.channels()[positions[0]].data.len();
-    if positions
-        .iter()
-        .any(|&i| layer.channels()[i].data.len() != plane)
-    {
-        return None;
-    }
-    Some(
-        positions
-            .iter()
-            .map(|&i| layer.channels()[i].data.as_slice())
-            .collect(),
-    )
-}
+use crate::source_planes::{composite_retained, layer_retained};
 
 /// True when every non-group layer that carries RGB color can be rebuilt from
 /// its retained index plane. A group recurses; a layer with no RGB color
@@ -47,13 +19,13 @@ fn indexed_layers_unchanged(
         if layer.is_group() {
             return indexed_layers_unchanged(layer.children(), palette, depth, clear);
         }
-        let Some(rgb) = layer_rgb_planes(layer) else {
+        let Some((_, rgb)) = super::layer_rgb(layer) else {
             return true;
         };
         let Some(index) = layer_retained(layer, depth, 0).map(|s| s.to_bytes()) else {
             return false;
         };
-        if crate::color_mode::indexed_to_rgb(&index, palette) != rgb.concat() {
+        if crate::color_mode::indexed_to_rgb(&index, palette) != rgb {
             return false;
         }
         if let Some(clear) = clear {
@@ -152,6 +124,6 @@ pub fn gif_indexed_source_is_current(doc: &Document) -> bool {
 /// retained index channel. [`writes_indexed`] already guaranteed the retained
 /// plane still expands to the layer's RGB.
 pub(crate) fn index_layer_plane(layer: &Layer, depth: u16) -> Option<Vec<u8>> {
-    layer_rgb_planes(layer)?;
+    super::rgb_positions(layer)?;
     layer_retained(layer, depth, 0).map(|s| s.to_bytes())
 }

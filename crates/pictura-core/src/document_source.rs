@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::{BitDepth, ColorMode, Plane, Samples, SourcePlanes};
+use crate::{BitDepth, ColorMode, Plane, PsdRect, Samples, SourceChannels, SourcePlanes};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DocumentStateError(pub(crate) &'static str);
@@ -29,6 +29,7 @@ pub struct SourceState {
     working_profile: Option<Plane<u8>>,
     jpeg2000_indexed: Option<Plane<u8>>,
     cmyk_encodings: CmykEncodings,
+    cmyk_read: Option<CmykReadSettings>,
 }
 
 /// The CMYK numbers a CMYK document's colours were mapped from, keyed by the
@@ -62,7 +63,101 @@ impl std::fmt::Debug for CmykEncodings {
     }
 }
 
+/// The ICC conversion that produced the working RGB from retained CMYK.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CmykReadSettings {
+    pub profile: Plane<u8>,
+    /// ICC rendering intent code (0 through 3).
+    pub intent: u8,
+    pub black_point_compensation: bool,
+    pub dither: bool,
+}
+
+/// Plane identities never keep old pixel allocations alive. Digests only rule
+/// out a match, so collisions cannot authorize reuse.
+#[derive(Debug, Clone)]
+pub struct CmykMatch {
+    plates: [u64; 4],
+    rgb: [u64; 3],
+    digests: [u64; 3],
+}
+
+impl CmykMatch {
+    /// A profile-free PSD component uses inverted ink values for both plates.
+    pub fn component(color: u8, black: u8) -> u8 {
+        (u16::from(color) * u16::from(black) / 255) as u8
+    }
+}
+
+impl SourceChannels {
+    pub fn retained_channel(&self, rect: PsdRect, depth: BitDepth, id: i16) -> Option<&Samples> {
+        if self.rect != rect || self.depth != depth {
+            return None;
+        }
+        let (_, samples) = self.planes.iter().find(|(channel, _)| *channel == id)?;
+        (samples.depth() == depth).then_some(samples)
+    }
+
+    fn cmyk_plates(&self) -> Option<[&Plane<u8>; 4]> {
+        let plate = |id| match self.retained_channel(self.rect, self.depth, id)? {
+            Samples::U8(data) => Some(data),
+            _ => None,
+        };
+        Some([plate(0)?, plate(1)?, plate(2)?, plate(3)?])
+    }
+
+    /// Only certify a relationship checked against the actual 8-bit plates.
+    pub fn remember_cmyk(&mut self, rgb: [&Plane<u8>; 3]) {
+        self.cmyk_match = self.cmyk_plates().and_then(|plates| {
+            let black = plates[3].as_slice();
+            for (color, working) in plates.iter().zip(rgb) {
+                if color.len() != black.len()
+                    || working.len() != black.len()
+                    || color
+                        .iter()
+                        .zip(black)
+                        .zip(working.as_slice())
+                        .any(|((&ink, &k), &value)| CmykMatch::component(ink, k) != value)
+                {
+                    return None;
+                }
+            }
+            Some(Arc::new(CmykMatch {
+                plates: plates.map(Plane::ident),
+                rgb: rgb.map(Plane::ident),
+                digests: rgb.map(|p| crate::content_digest(p.as_slice())),
+            }))
+        });
+    }
+
+    /// Unknown evidence requires forward conversion. New storage alone is not an edit.
+    pub fn profile_free_cmyk_matches(&self, rgb: [&Plane<u8>; 3]) -> Option<bool> {
+        let cached = self.cmyk_match.as_ref()?;
+        if cached.plates != self.cmyk_plates()?.map(Plane::ident) {
+            return None;
+        }
+        let ids = rgb.map(Plane::ident);
+        if ids == cached.rgb {
+            return Some(true);
+        }
+        (0..3)
+            .any(|i| {
+                ids[i] != cached.rgb[i]
+                    && crate::content_digest(rgb[i].as_slice()) != cached.digests[i]
+            })
+            .then_some(false)
+    }
+}
+
 impl SourceState {
+    pub fn cmyk_read(&self) -> Option<&CmykReadSettings> {
+        self.cmyk_read.as_ref()
+    }
+
+    pub fn set_cmyk_read(&mut self, settings: CmykReadSettings) {
+        self.cmyk_read = Some(settings);
+    }
+
     pub fn new(
         mode: Option<ColorMode>,
         depth: Option<BitDepth>,
@@ -127,6 +222,28 @@ impl SourceState {
     pub fn planes(&self) -> &Option<SourcePlanes> {
         &self.planes
     }
+    /// Source channel at the requested canvas and native sample depth.
+    pub fn retained_plane(
+        &self,
+        width: u32,
+        height: u32,
+        depth: BitDepth,
+        index: usize,
+    ) -> Option<Samples> {
+        let store = self.planes.as_ref()?;
+        if (store.width, store.height, store.depth) != (width, height, depth) {
+            return None;
+        }
+        let stride = if depth == BitDepth::One {
+            (width as usize).div_ceil(8)
+        } else {
+            width as usize
+        };
+        let len = stride.checked_mul(height as usize)?;
+        let start = index.checked_mul(len)?;
+        store.samples.slice(start..start.checked_add(len)?)
+    }
+
     pub fn palette(&self) -> Option<[u8; 768]> {
         self.palette
     }
@@ -158,6 +275,9 @@ impl SourceState {
             return Err(DocumentStateError(
                 "Indexed source mode requires its palette",
             ));
+        }
+        if mode != Some(ColorMode::Cmyk) {
+            self.cmyk_read = None;
         }
         self.mode = mode;
         self.palette = palette;

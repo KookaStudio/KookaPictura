@@ -4,43 +4,16 @@ use std::io::{Seek, Write};
 use std::sync::Arc;
 
 use crate::common::*;
-use crate::depth::{depth_bits, depth_of, output_depth, row_bytes};
+use crate::depth::row_bytes;
 use crate::error::PsdError;
+use crate::source_planes::{self, composite_retained, layer_modes, native_plane, LayerModes};
 use crate::write_cache::{ChannelKey, CompositeKey, EncodeCache};
-use crate::write_indexed::writes_indexed;
 use crate::write_layers::write_layer_info;
 use crate::write_stream::{self, Sink};
 
 // ---------------------------------------------------------------------------
 // Layer and mask information section — writing
 // ---------------------------------------------------------------------------
-
-/// The Lab bytes to emit for a Lab output's composite color planes: the
-/// retained Lab planes exactly when every plane's forward RGB conversion still
-/// matches the working composite, else the working RGB re-encoded with the
-/// approximate inverse. The document is never mutated. The retained plane is
-/// the 8-bit Lab read store at depth 8, or the native store narrowed to 8-bit
-/// at 16/32; for an RGB/Grayscale document there is none.
-///
-/// ponytail: the three Lab planes are re-encoded as a unit, so editing one
-/// channel also re-encodes its unchanged siblings (Lab `a`/`b` depend on all of
-/// R/G/B). Per-channel change tracking would be the upgrade if that matters.
-fn lab_composite_planes(doc: &Document, depth: u16, plane: usize) -> Vec<u8> {
-    let color_channels = doc.composite.channels as usize;
-    let current = &doc.composite.data[..color_channels * plane];
-    let retained: Option<Vec<Vec<u8>>> = (0..color_channels)
-        .map(|c| crate::color_mode::composite_retained_8(doc, depth, c))
-        .collect();
-    if let Some(retained) = retained {
-        let retained: Vec<u8> = retained.concat();
-        if retained.len() == plane * color_channels
-            && crate::color_mode::lab_to_rgb(&retained).as_slice() == current
-        {
-            return retained;
-        }
-    }
-    crate::color_mode::rgb_to_lab(current)
-}
 
 pub(crate) fn write_tag(out: &mut Vec<u8>, key: &[u8; 4], data: &[u8], psb: bool) {
     // A per-layer block: the reference declares an even length with the pad byte
@@ -308,69 +281,6 @@ pub(crate) fn native_plane_rows<'a>(
     Ok(PlaneBytes::Bytes(Cow::Owned(native.into_owned())))
 }
 
-/// The native-depth plane to emit for one channel. When `depth` is 8 the
-/// current plane is borrowed unchanged. At 16/32, `retained` (the decoded source
-/// samples, when its length matches the plane) is used if narrowing it yields
-/// `current`; otherwise `current` is widened. A length other than exactly
-/// `width * height` is rejected, so widening cannot index out of bounds.
-pub(crate) fn native_plane<'a>(
-    retained: Option<&Samples>,
-    current: &'a [u8],
-    width: usize,
-    height: usize,
-    depth: u16,
-) -> Result<Cow<'a, [u8]>, PsdError> {
-    let pixels = width
-        .checked_mul(height)
-        .ok_or_else(|| PsdError::Invalid("channel plane size overflow".into()))?;
-    if current.len() != pixels {
-        return Err(PsdError::Invalid("channel plane length mismatch".into()));
-    }
-    if depth == 8 {
-        return Ok(Cow::Borrowed(current));
-    }
-    let native = depth_bits(depth).ok_or_else(|| PsdError::Invalid("sample depth".into()))?;
-    if let Some(ret) = retained {
-        if ret.len() == pixels && ret.narrow_to_u8() == current {
-            return Ok(Cow::Owned(ret.to_bytes()));
-        }
-    }
-    Ok(Cow::Owned(
-        Samples::widen_from_u8(current, native).to_bytes(),
-    ))
-}
-
-/// The retained native plane at `index` (composite color channels then document
-/// extras) when the document's store matches the output `depth` and canvas.
-pub(crate) fn composite_retained(doc: &Document, depth: u16, index: usize) -> Option<Samples> {
-    let store = doc.source.planes().as_ref()?;
-    if depth_of(Some(store.depth)) != depth
-        || store.width != doc.width
-        || store.height != doc.height
-    {
-        return None;
-    }
-    if store.depth == BitDepth::One {
-        return (index == 0).then(|| store.samples.clone());
-    }
-    let plane = doc.width as usize * doc.height as usize;
-    store.samples.slice(index * plane..(index + 1) * plane)
-}
-
-/// The retained native plane for layer channel `id`, when the layer's store
-/// matches the output `depth` and the layer has not moved.
-pub(crate) fn layer_retained(layer: &Layer, depth: u16, id: i16) -> Option<Samples> {
-    let store = layer.source_channels.as_ref()?;
-    if depth_of(Some(store.depth)) != depth || store.rect != layer.rect {
-        return None;
-    }
-    store
-        .planes
-        .iter()
-        .find(|(channel, _)| *channel == id)
-        .map(|(_, samples)| samples.clone())
-}
-
 /// Encode `planes` (each `row_bytes * height`, plane-major) into one RLE
 /// payload: all 2-byte (PSD) or 4-byte (PSB) scanline byte counts first
 /// (plane-major, then row-major), then the packed rows in the same order. The
@@ -568,30 +478,6 @@ pub fn write_versioned_to_checked<W: Write + Seek>(
     })
 }
 
-/// The output depth and the synthesized layer modes `doc` writes.
-struct LayerModes {
-    depth: u16,
-    lab: bool,
-    cmyk: bool,
-    indexed: bool,
-}
-
-fn layer_modes(doc: &Document) -> Result<LayerModes, PsdError> {
-    let plane = doc.width as usize * doc.height as usize;
-    let bitmap_mode = crate::write_bitmap::writes_bitmap(doc);
-    let depth = if bitmap_mode { 1 } else { output_depth(doc)? };
-    Ok(LayerModes {
-        depth,
-        lab: doc.source.mode() == Some(ColorMode::Lab)
-            && doc.composite.channels == 3
-            && (depth != 8 || doc.source.depth().is_none()),
-        cmyk: doc.source.mode() == Some(ColorMode::Cmyk)
-            && doc.composite.channels == 3
-            && (depth != 8 || doc.source.depth().is_none()),
-        indexed: writes_indexed(doc, depth, plane),
-    })
-}
-
 /// The document-level tagged blocks after the layer section, or `None` when
 /// the document has nothing to write in the layer-and-mask section.
 fn layer_section_extra(doc: &Document, psb: bool, merged_alpha: Option<u16>) -> Option<Vec<u8>> {
@@ -654,9 +540,9 @@ fn write_layer_mask_section(
     psb: bool,
     cache: Option<&EncodeCache>,
     merged_alpha: bool,
+    modes: &LayerModes,
 ) -> Result<Vec<ChannelKey>, PsdError> {
     let section_at = sink.len_placeholder(psb)?;
-    let modes = layer_modes(doc)?;
     let Some(extra) = layer_section_extra(doc, psb, merged_alpha.then_some(modes.depth)) else {
         return Ok(Vec::new());
     };
@@ -668,16 +554,7 @@ fn write_layer_mask_section(
         sink.zeros(if psb { 8 } else { 4 })?;
         put_global_mask(sink, doc)?;
         stream_tag_document(sink, key, psb, |sink| {
-            write_layer_info(
-                sink,
-                doc,
-                psb,
-                modes.lab,
-                modes.cmyk,
-                modes.indexed,
-                cache,
-                merged_alpha,
-            )
+            write_layer_info(sink, doc, psb, modes, cache, merged_alpha)
         })?
     } else {
         let info_at = sink.len_placeholder(psb)?;
@@ -686,16 +563,7 @@ fn write_layer_mask_section(
         let keys = if merged_alpha && doc.layers.is_empty() {
             Vec::new()
         } else {
-            write_layer_info(
-                sink,
-                doc,
-                psb,
-                modes.lab,
-                modes.cmyk,
-                modes.indexed,
-                cache,
-                merged_alpha,
-            )?
+            write_layer_info(sink, doc, psb, modes, cache, merged_alpha)?
         };
         sink.patch_len(info_at, sink.pos() - info_start, psb)?;
         put_global_mask(sink, doc)?;
@@ -730,16 +598,7 @@ pub(crate) fn write_layer_mask_tiff_tag(
     let tagged = tagged_layer_key(modes.depth).filter(|_| !doc.layers.is_empty());
     let key = tagged.unwrap_or(b"Layr");
     stream_tag_document(sink, key, false, |sink| {
-        write_layer_info(
-            sink,
-            doc,
-            false,
-            modes.lab,
-            modes.cmyk,
-            modes.indexed,
-            cache,
-            false,
-        )
+        write_layer_info(sink, doc, false, &modes, cache, false)
     })?;
     if !doc.global_layer_mask.is_empty() {
         write_tag_document_to(sink, b"LMsk", &doc.global_layer_mask, false)?;
@@ -816,33 +675,16 @@ fn write_container_to(
         return Err(PsdError::Unsupported("write supports 8-bit only".into()));
     }
     crate::path_resources::validate_for_write(doc)?;
-    // The working model stays 8-bit; the output depth is the recorded source
-    // depth (8 when the read retained no samples, including a converted mode),
-    // so an open→save of a 16/32-bit file is not a silent downgrade. A flat,
-    // unchanged depth-1 Bitmap source forces depth 1 and header mode Bitmap.
-    let bitmap_mode = crate::write_bitmap::writes_bitmap(doc);
-    let depth = if bitmap_mode { 1 } else { output_depth(doc)? };
+    let modes = layer_modes(doc)?;
+    let LayerModes {
+        depth,
+        lab: lab_mode,
+        cmyk: cmyk_mode,
+        indexed: indexed_mode,
+    } = modes;
+    let bitmap_mode = depth == 1;
     let plane = doc.width as usize * doc.height as usize;
-    // A Lab source writes header mode Lab with three color channels: an 8-bit
-    // read re-encodes the working RGB, and a 16/32-bit read re-emits the
-    // retained native planes (see `lab_composite_planes`). At depth 8 a
-    // construct with no recorded depth still fires; a 16/32 doc does because it
-    // retained a native store, hence `depth != 8`.
-    let lab_mode = doc.source.mode() == Some(ColorMode::Lab)
-        && doc.composite.channels == 3
-        && (depth != 8 || doc.source.depth().is_none());
-    // A CMYK source writes header mode CMYK with four color channels: an 8-bit
-    // read re-encodes the working RGB, and a 16/32-bit read re-emits the
-    // retained native planes.
-    let cmyk_mode = doc.source.mode() == Some(ColorMode::Cmyk)
-        && doc.composite.channels == 3
-        && (depth != 8 || doc.source.depth().is_none());
-    // An 8-bit Indexed source writes header mode Indexed with one index channel
-    // and the retained palette, but only while the composite and every pixel
-    // layer still expand to the working RGB; an edit falls back to RGB.
-    let indexed_mode = writes_indexed(doc, depth, plane);
-    // Flat unedited Duotone/Multichannel re-emits retained plates; edits fall back to RGB.
-    let flat_source = crate::write_duotone::flat_source_mode(doc, depth, plane);
+    let flat_source = source_planes::flat_source_mode(doc, depth, plane);
     let owned_plates = doc.source.multichannel_plates();
     if owned_plates
         && (!matches!(depth, 8 | 16)
@@ -908,7 +750,7 @@ fn write_container_to(
     if doc.composite.data.len() != color_channels * plane {
         return Err(PsdError::Invalid("composite data length mismatch".into()));
     }
-    crate::write_bitmap::validate_extra_channels(doc, bitmap_mode)?;
+    source_planes::validate_extra_channels(doc, bitmap_mode)?;
 
     let mut header = Vec::with_capacity(26);
     header.extend_from_slice(&SIGNATURE.to_be_bytes());
@@ -973,7 +815,7 @@ fn write_container_to(
         && (doc.source.mode().is_none() || doc.source.mode() == Some(ColorMode::Indexed))
         && doc.composite.channels == 4
         && (doc.channels.is_empty() || signed_alpha);
-    let used_layer_keys = write_layer_mask_section(sink, doc, psb, cache, merged_alpha)?;
+    let used_layer_keys = write_layer_mask_section(sink, doc, psb, cache, merged_alpha, &modes)?;
 
     // Direct writers retain the layer-only representation. Interactive saves
     // can emit the Photoshop placeholder without composing the layer stack.
@@ -1039,31 +881,19 @@ fn write_container_to(
     // ponytail: those, Bitmap, flat Duotone/Multichannel and 16/32-bit planes are
     // built whole from the retained native stores, which are flat anyway; only
     // the 8-bit working planes are read a band at a time.
-    let lab_composite = lab_mode.then(|| lab_composite_planes(doc, depth, plane));
-    let cmyk_composite =
-        cmyk_mode.then(|| crate::write_cmyk::cmyk_composite_planes(doc, depth, plane));
-    let indexed_composite = indexed_mode.then(|| {
-        composite_retained(doc, depth, 0)
-            .expect("indexed_mode checked the composite plane")
-            .to_bytes()
-    });
-    let flat_composite = flat_source.as_ref().map(|(_, _, planes)| planes);
+    let encoded = modes
+        .composite(doc, plane)
+        .or_else(|| flat_source.map(|(_, _, bytes)| bytes));
     let planes: Vec<PlaneBytes> = if bitmap_mode {
-        crate::write_bitmap::bitmap_planes(doc)?
+        source_planes::bitmap_planes(doc)?
             .into_iter()
             .map(PlaneBytes::from)
             .collect()
     } else {
         let mut planes = Vec::with_capacity(channels);
         for c in 0..out_color_channels {
-            let current = if let Some(lab) = &lab_composite {
-                &lab[c * plane..(c + 1) * plane]
-            } else if let Some(cmyk) = &cmyk_composite {
-                &cmyk[c * plane..(c + 1) * plane]
-            } else if let Some(indexed) = &indexed_composite {
-                indexed.as_slice()
-            } else if let Some(flat) = &flat_composite {
-                &flat[c * plane..(c + 1) * plane]
+            let current = if let Some(bytes) = &encoded {
+                &bytes[c * plane..(c + 1) * plane]
             } else {
                 // The working composite is read row by row in place.
                 planes.push(native_plane_rows(
@@ -1087,8 +917,8 @@ fn write_container_to(
                 .into(),
             );
         }
-        if crate::write_bitmap::is_bitmap_source(doc) {
-            for expanded in crate::write_bitmap::fallback_extra_planes(doc)? {
+        if source_planes::is_bitmap_source(doc) {
+            for expanded in source_planes::fallback_extra_planes(doc)? {
                 planes.push(PlaneBytes::Bytes(Cow::Owned(expanded)));
             }
         } else {

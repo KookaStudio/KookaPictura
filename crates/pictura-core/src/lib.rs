@@ -67,7 +67,9 @@ pub use annotations::{
 pub use crs::CrsSettings;
 pub use digest::{content_digest, content_digest_cancellable};
 pub use document_composite::CompositeState;
-pub use document_source::{CmykEncodings, DocumentStateError, SourceState};
+pub use document_source::{
+    CmykEncodings, CmykMatch, CmykReadSettings, DocumentStateError, SourceState,
+};
 pub use edition::{Edition, Feature};
 pub use global_light::GlobalLight;
 pub use guides::{guide_near, Guide, GuideOrientation};
@@ -725,10 +727,8 @@ pub struct SourceChannels {
     /// holds the color channels, `-1` transparency, `-2` mask, and unmodeled
     /// ids; an 8-bit Lab store holds only the color channels (`0..3`).
     pub planes: Vec<(i16, Samples)>,
-    /// Identity tokens of the three working RGB planes captured after mode
-    /// normalization. Zero means unknown. This is a cache hint: equality below
-    /// ignores it so document equality still depends only on bytes and rect.
-    pub working_idents: [u64; 3],
+    /// Optional read-time evidence, excluded from equality and file output.
+    pub cmyk_match: Option<std::sync::Arc<CmykMatch>>,
 }
 
 impl PartialEq for SourceChannels {
@@ -746,7 +746,7 @@ impl SourceChannels {
             depth,
             rect,
             planes,
-            working_idents: [0; 3],
+            cmyk_match: None,
         }
     }
 }

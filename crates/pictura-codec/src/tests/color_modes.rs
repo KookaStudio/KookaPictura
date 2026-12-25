@@ -1,6 +1,7 @@
 //! Non-RGB color-mode read tests, split out of `tests.rs` to stay under
 //! the file-size cap.
 
+mod retained;
 mod state;
 
 use super::*;

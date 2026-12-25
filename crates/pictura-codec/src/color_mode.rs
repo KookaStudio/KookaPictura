@@ -7,7 +7,7 @@ use crate::read::cancel;
 
 use pictura_color::{dither_plane, model, ConversionOptions, Profile};
 use pictura_core::{
-    BitDepth, Channel, ColorMode, Document, Layer, LayerStack, Samples, SourceChannels,
+    BitDepth, Channel, CmykMatch, ColorMode, Document, Layer, LayerStack, Samples, SourceChannels,
 };
 
 /// Expand a depth-1 Bitmap plane into planar RGB. Rows are `ceil(width / 8)`
@@ -84,9 +84,9 @@ pub fn cmyk_to_rgb(cmyk: &[u8]) -> Vec<u8> {
     let (y, k) = rest.split_at(plane);
     let mut out = vec![0u8; plane * 3];
     for i in 0..plane {
-        out[i] = (c[i] as u16 * k[i] as u16 / 255) as u8;
-        out[plane + i] = (m[i] as u16 * k[i] as u16 / 255) as u8;
-        out[2 * plane + i] = (y[i] as u16 * k[i] as u16 / 255) as u8;
+        out[i] = CmykMatch::component(c[i], k[i]);
+        out[plane + i] = CmykMatch::component(m[i], k[i]);
+        out[2 * plane + i] = CmykMatch::component(y[i], k[i]);
     }
     out
 }
@@ -151,7 +151,7 @@ pub fn cmyk_to_rgb_with_profile(
     )
     .ok()?;
     let mut planar = interleaved_to_planar(&out, 3)?;
-    if options.dither {
+    if options.dither && !planar.is_empty() {
         let n = planar.len() / 3;
         for plane in planar.chunks_exact_mut(n) {
             dither_plane(plane, n);
@@ -503,38 +503,6 @@ pub(crate) fn retain_indexed_layer_planes(layers: &mut LayerStack, depth: u16) {
     }
 }
 
-/// The retained native composite plane at `index`, narrowed to 8-bit.
-///
-/// `native_plane` (`write.rs`) borrows a retained native plane only when
-/// narrowing it reproduces the plane the builder passes as `current`. For
-/// Lab/CMYK the planes are color-encoded and the 8-bit store is the *narrowed*
-/// encoding, so `current` must be this narrowed-retained plane, not
-/// `rgb_to_lab`/`rgb_to_cmyk` of the working RGB. At depth 8 the store is
-/// already 8-bit, so this is the identity.
-pub(crate) fn composite_retained_8(doc: &Document, depth: u16, index: usize) -> Option<Vec<u8>> {
-    let retained = crate::write::composite_retained(doc, depth, index)?;
-    if retained.len() != doc.width as usize * doc.height as usize {
-        return None;
-    }
-    Some(retained.narrow_to_u8())
-}
-
-/// The retained native layer channel `id`, narrowed to 8-bit (identity at
-/// depth 8). See [`composite_retained_8`].
-///
-/// A hand-built or corrupt store can carry a plane shorter than the layer rect
-/// demands; rejecting it here keeps `narrow_channel` in bounds and lets the
-/// caller fall back to re-encoding, matching the old typed-error behavior.
-pub(crate) fn layer_retained_8(layer: &Layer, depth: u16, id: i16) -> Option<Vec<u8>> {
-    let retained = crate::write::layer_retained(layer, depth, id)?;
-    let width = layer.rect.width().max(0) as usize;
-    let height = layer.rect.height().max(0) as usize;
-    if retained.len() != width * height {
-        return None;
-    }
-    Some(retained.narrow_to_u8())
-}
-
 /// Replace a layer's color channels (`0..color_channels`) with converted RGB
 /// planes, then recurse into the layer's children so a pixel layer nested in a
 /// group is converted too (not just a top-level one). Non-color channels are
@@ -635,20 +603,19 @@ fn convert_one_layer(
         })
         .collect();
     channels.extend(others);
-    *layer.channels_mut() = channels;
-    let ids = [0i16, 1, 2].map(|id| {
-        layer
-            .channels()
+    if mode == ColorMode::Cmyk
+        && cmyk_profile.is_none()
+        && positions
             .iter()
-            .find(|channel| channel.id == id)
-            .map(|channel| channel.data.ident())
-            .unwrap_or(0)
-    });
-    if ids.iter().all(|&id| id != 0) {
+            .enumerate()
+            .all(|(id, &index)| layer.channels()[index].id == id as i16)
+    {
+        let working = std::array::from_fn(|i| &channels[i].data);
         if let Some(store) = &mut layer.source_channels {
-            store.working_idents = ids;
+            store.remember_cmyk(working);
         }
     }
+    *layer.channels_mut() = channels;
     Ok(())
 }
 
