@@ -38,6 +38,7 @@ private slots:
     void warnsAboutSkippedContent();
     void refusesMalformedFiles();
     void openAsForcesTheImporter();
+    void longHeadersAreRecognized();
 
 private:
     QString write(const QString& name, const QByteArray& bytes);
@@ -148,6 +149,18 @@ void SvgImportTest::openAsForcesTheImporter()
     QCOMPARE(window_->statusBar()->currentMessage(),
              QStringLiteral("Could not open photo.png: format mismatch or damaged file."));
     QCOMPARE(window_->documentCount(), 1);
+}
+
+void SvgImportTest::longHeadersAreRecognized()
+{
+    const QByteArray licence = "<!-- " + QByteArray(5000, 'x') + " -->";
+    const QString path = write(QStringLiteral("licensed"), licence + QByteArray(kShapes).replace("%1", ""));
+    const int format = int(openAsFileFilters().indexOf(QStringLiteral("SVG (*.SVG)")));
+    QVERIFY(window_->openAsPath(path, format));
+    QCOMPARE(window_->activeView()->layer_count(), 2);
+    QVERIFY(window_->openDocumentAtPath(path, true));
+    QCOMPARE(window_->activeView()->layer_count(), 2);
+    QCOMPARE(window_->documentCount(), 2);
 }
 
 PICTURA_QT_TEST_MAIN(SvgImportTest)

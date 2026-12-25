@@ -5,12 +5,14 @@
 //! else is rendered alone by `resvg` into a cropped pixel layer. Constructs
 //! that are skipped are reported, and no other file is ever read.
 
+mod fonts;
 mod geometry;
 mod gradient;
 mod scan;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use pictura_codec::ImageBudget;
 use pictura_core::path::Subpath;
@@ -80,21 +82,18 @@ pub fn import_svg(bytes: &[u8], budget: ImageBudget) -> Result<SvgImport, String
         return Err("the SVG is too large".into());
     }
     let text = std::str::from_utf8(bytes).map_err(|_| "the SVG is not UTF-8 text".to_string())?;
-    let xml = roxmltree::Document::parse_with_options(
-        text,
-        roxmltree::ParsingOptions {
-            allow_dtd: true,
-            nodes_limit: MAX_NODES,
-            ..Default::default()
-        },
-    )
-    .map_err(|error| format!("the SVG is damaged: {error}"))?;
+    let xml = parse_xml(text).map_err(|error| format!("the SVG is damaged: {error}"))?;
 
     let mut warnings = scan::skipped(&xml);
-    let refused_image = AtomicBool::new(false);
-    let tree = parse(&xml, budget, &refused_image)?;
+    let skipped = Skipped::default();
+    let tree = parse(&xml, budget, &skipped)?;
     drop(xml);
-    if refused_image.load(Ordering::Relaxed) {
+    for warning in skipped.embedded.into_inner().unwrap_or_default() {
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
+    }
+    if skipped.image.load(Ordering::Relaxed) {
         warnings.push("Embedded images that could not be read were skipped.".into());
     }
 
@@ -104,7 +103,7 @@ pub fn import_svg(bytes: &[u8], budget: ImageBudget) -> Result<SvgImport, String
         raster_bytes_left: budget.max_alloc_bytes,
         layers: 0,
         names: HashMap::new(),
-        text_without_font: false,
+        text_without_font: skipped.font.load(Ordering::Relaxed),
         plus_lighter: false,
     };
     let mut layers = builder.children(tree.root(), 0)?;
@@ -129,10 +128,32 @@ pub fn import_svg(bytes: &[u8], budget: ImageBudget) -> Result<SvgImport, String
     Ok(SvgImport { document, warnings })
 }
 
+/// What `usvg` left out while it built the tree.
+#[derive(Default)]
+struct Skipped {
+    /// An embedded image was refused or unreadable.
+    image: AtomicBool,
+    /// A text got no font.
+    font: AtomicBool,
+    /// `scan`'s report on the embedded SVG images.
+    embedded: Mutex<Vec<String>>,
+}
+
+fn parse_xml(text: &str) -> Result<roxmltree::Document<'_>, roxmltree::Error> {
+    roxmltree::Document::parse_with_options(
+        text,
+        roxmltree::ParsingOptions {
+            allow_dtd: true,
+            nodes_limit: MAX_NODES,
+            ..Default::default()
+        },
+    )
+}
+
 fn parse(
     xml: &roxmltree::Document,
     budget: ImageBudget,
-    refused_image: &AtomicBool,
+    skipped: &Skipped,
 ) -> Result<usvg::Tree, String> {
     let options = usvg::Options {
         max_depth: MAX_NESTING,
@@ -140,7 +161,7 @@ fn parse(
     };
     let decode = usvg::ImageHrefResolver::default_data_resolver();
     let depth = AtomicUsize::new(0);
-    let fonts = usvg::FontdbResolver::system();
+    let fonts = fonts::Fonts::new(&skipped.font, |db| db.load_system_fonts());
     let resolvers = usvg::Resolvers {
         image_href: usvg::ImageHrefResolver {
             resolve_data: Box::new(move |mime, data, options, resolvers| {
@@ -155,12 +176,18 @@ fn parse(
                 // resvg allocates whatever size a raster declares.
                 let safe = vector || pictura_codec::probe_image(&data, budget).is_ok();
                 let level = depth.fetch_add(1, Ordering::Relaxed);
+                let report = (vector && level < MAX_EMBEDDED_DEPTH)
+                    .then(|| parse_xml(std::str::from_utf8(&data).ok()?).ok())
+                    .flatten()
+                    .map(|xml| scan::skipped(&xml));
                 let image = (safe && level < MAX_EMBEDDED_DEPTH)
                     .then(|| decode(kind, data, options, resolvers))
                     .flatten();
                 depth.fetch_sub(1, Ordering::Relaxed);
                 if image.is_none() {
-                    refused_image.store(true, Ordering::Relaxed);
+                    skipped.image.store(true, Ordering::Relaxed);
+                } else if let (Some(report), Ok(mut embedded)) = (report, skipped.embedded.lock()) {
+                    embedded.extend(report);
                 }
                 image
             }),
@@ -210,6 +237,9 @@ impl Builder {
                 Node::Text(text) => {
                     if text.flattened().children().is_empty() {
                         self.text_without_font = true;
+                        continue;
+                    }
+                    if !is_visible(text.flattened()) {
                         continue;
                     }
                     let name = self.name(text.id(), "Text");
@@ -300,7 +330,7 @@ impl Builder {
         blend: BlendMode,
         out: &mut Vec<Layer>,
     ) -> Result<(), String> {
-        let name = self.name(group.id(), "Group");
+        let name = self.name(raster_id(group), "Group");
         if let Some(mut layer) = self.raster(node, parent, name)? {
             // The render holds the group's opacity; alone, it has no backdrop
             // to blend with.
@@ -373,8 +403,14 @@ impl Builder {
 
         if let Some(stroke) = path.stroke() {
             let over_fill = path.paint_order() == usvg::PaintOrder::FillAndStroke;
-            if let Some(effect) =
-                effect_stroke(stroke, transform, &outline).filter(|_| fill.is_none() || over_fill)
+            if let Some(effect) = effect_stroke(
+                stroke,
+                transform,
+                &outline,
+                rule,
+                (self.doc.width, self.doc.height),
+            )
+            .filter(|_| fill.is_none() || over_fill)
             {
                 let paint = match fill {
                     Some(fill) => {
@@ -577,6 +613,28 @@ impl Builder {
     }
 }
 
+/// The `id` for a rasterized group. `usvg` wraps a masked or filtered element
+/// in an unnamed group of its own.
+fn raster_id(mut group: &Group) -> &str {
+    while group.id().is_empty() {
+        match group.children() {
+            [Node::Group(inner)] => group = inner,
+            [only] => return only.id(),
+            _ => break,
+        }
+    }
+    group.id()
+}
+
+fn is_visible(group: &Group) -> bool {
+    group.children().iter().any(|node| match node {
+        Node::Group(inner) => is_visible(inner),
+        Node::Path(path) => path.is_visible(),
+        Node::Image(image) => image.is_visible(),
+        Node::Text(text) => is_visible(text.flattened()),
+    })
+}
+
 fn fill_rule(rule: Option<usvg::FillRule>) -> VectorFillRule {
     match rule {
         Some(usvg::FillRule::EvenOdd) => VectorFillRule::EvenOdd,
@@ -586,11 +644,14 @@ fn fill_rule(rule: Option<usvg::FillRule>) -> VectorFillRule {
 
 /// `stroke` as a Stroke layer effect when the two paint the same pixels. The
 /// effect grows the matte with a square kernel of whole pixels, half to each
-/// side, which is a mitred stroke only along horizontal and vertical edges.
+/// side, which is a mitred stroke only along horizontal and vertical edges of
+/// the filled area, and only where neither side leaves the canvas.
 fn effect_stroke(
     stroke: &usvg::Stroke,
     transform: Transform,
     outline: &[Subpath],
+    rule: VectorFillRule,
+    canvas: (u32, u32),
 ) -> Option<ShapeStroke> {
     let usvg::Paint::Color(color) = stroke.paint() else {
         return None;
@@ -604,7 +665,9 @@ fn effect_stroke(
         && stroke.opacity().to_u8() == 255
         && stroke.dasharray().is_none()
         && stroke.linejoin() == usvg::LineJoin::Miter
-        && geometry::is_axis_aligned(outline);
+        && geometry::is_axis_aligned(outline)
+        && geometry::is_inside(outline, pixels / 2.0, canvas)
+        && geometry::edges_bound_fill(outline, rule);
     matches.then(|| {
         ShapeStroke::solid(
             [color.red, color.green, color.blue],

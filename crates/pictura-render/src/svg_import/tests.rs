@@ -347,3 +347,132 @@ fn an_exported_raster_layer_round_trips() {
     assert_eq!(imported.document.layers.len(), 1);
     assert_close(&on_white(&imported.document), &on_white(&source), 0.0);
 }
+
+#[test]
+fn a_stroke_effect_is_used_only_where_it_matches() {
+    let paint = r##"fill="#ffc000" stroke="#000" stroke-width="4""##;
+    for (name, shape, effect) in [
+        ("inset", r#"<rect x="2" y="2" width="76" height="56""#, true),
+        (
+            "hole",
+            r#"<path fill-rule="evenodd" d="M10 10H60V50H10Z M20 20H50V40H20Z""#,
+            true,
+        ),
+        (
+            "reversed hole",
+            r#"<path d="M10 10H60V50H10Z M20 20V40H50V20Z""#,
+            true,
+        ),
+        (
+            "two boxes",
+            r#"<path d="M10 10H30V50H10Z M40 10H60V50H40Z""#,
+            true,
+        ),
+        ("notched", r#"<path d="M10 10H60V50H40V30H30V50H10Z""#, true),
+        ("full canvas", r#"<rect width="80" height="60""#, false),
+        ("one edge", r#"<rect y="10" width="40" height="30""#, false),
+        (
+            "over the edge",
+            r#"<rect x="60" y="10" width="40" height="30""#,
+            false,
+        ),
+        (
+            "nested",
+            r#"<path d="M10 10H60V50H10Z M20 20H50V40H20Z""#,
+            false,
+        ),
+        (
+            "overlapping",
+            r#"<path d="M10 10H40V40H10Z M25 25H60V50H25Z""#,
+            false,
+        ),
+        (
+            "self-crossing",
+            r#"<path d="M10 10H50V40H20V20H60V50H10Z""#,
+            false,
+        ),
+        (
+            "touching",
+            r#"<path d="M10 10H30V40H10Z M30 10H50V40H30Z""#,
+            false,
+        ),
+    ] {
+        let text = svg(&format!("{shape} {paint}/>"));
+        let doc = import(&text).document;
+        assert!(doc.layers.iter().all(is_shape), "{name}");
+        assert_eq!(decode_stroke(&doc.layers[0]).is_some(), effect, "{name}");
+        assert_matches_resvg(&text, &doc);
+    }
+    let text =
+        svg(r##"<rect width="80" height="60" fill="none" stroke="#000" stroke-width="4"/>"##);
+    assert_matches_resvg(&text, &import(&text).document);
+}
+
+#[test]
+fn a_loop_of_one_curve_is_kept() {
+    for path in [
+        "M 50 50 C 0 0, 100 0, 50 50 Z",
+        "M 50 50 C 0 0, 100 0, 50 50 Z M5 40H20V55H5Z",
+        "M 40 50 Q 0 0, 40 50 Z",
+    ] {
+        let text = svg(&format!(r#"<path d="{path}"/>"#));
+        let doc = import(&text).document;
+        assert!(is_shape(&doc.layers[0]), "{path}");
+        assert_matches_resvg(&text, &doc);
+    }
+}
+
+#[test]
+fn text_never_vanishes_silently() {
+    for family in ["", r#"font-family="No Such Font""#] {
+        let text = svg(&format!(
+            r#"<text id="t" y="30" font-size="20" {family}>x</text>"#
+        ));
+        let imported = import(&text);
+        let drawn = names(&imported.document.layers) == ["t"];
+        let warned = imported.warnings == ["Text without a usable font was skipped."];
+        assert!(drawn != warned, "{family}: {:?}", imported.warnings);
+    }
+    let missing = AtomicBool::new(false);
+    let resolver = fonts::Fonts::new(&missing, |_| {});
+    let options = usvg::Options::default();
+    let resolvers = usvg::Resolvers {
+        font: &resolver,
+        ..Default::default()
+    };
+    usvg::Tree::from_str(&svg(r#"<text y="30">x</text>"#), &options, &resolvers).unwrap();
+    assert!(missing.load(Ordering::Relaxed));
+}
+
+#[test]
+fn hidden_text_makes_no_layer() {
+    let imported = import(&svg(
+        r#"<rect id="r" width="9" height="9"/><text visibility="hidden" y="20">x</text>"#,
+    ));
+    assert_eq!(names(&imported.document.layers), ["r"]);
+}
+
+#[test]
+fn a_rasterized_element_keeps_its_id() {
+    let doc = import(&svg(
+        r##"<filter id="f"><feGaussianBlur stdDeviation="2"/></filter>
+        <mask id="m"><rect width="30" height="60" fill="#fff"/></mask>
+        <rect id="glow" x="20" y="20" width="20" height="20" filter="url(#f)"/>
+        <rect id="cut" x="20" y="20" width="20" height="20" mask="url(#m)"/>"##,
+    ))
+    .document;
+    assert_eq!(names(&doc.layers), ["glow", "cut"]);
+}
+
+#[test]
+fn content_skipped_in_an_embedded_svg_is_reported() {
+    let inner = "%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Cscript%3E1%3C/script%3E%3Cimage width='9' height='9' href='a.png'/%3E%3Crect width='20' height='20'/%3E%3C/svg%3E";
+    let imported = import(&svg(&format!(
+        r#"<script>1</script><image width="20" height="20" href="data:image/svg+xml,{inner}"/>"#
+    )));
+    assert_eq!(imported.document.layers.len(), 1);
+    assert_eq!(
+        imported.warnings,
+        ["Scripts were ignored.", "Linked images were not loaded."]
+    );
+}

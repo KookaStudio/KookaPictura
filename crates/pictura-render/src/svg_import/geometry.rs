@@ -1,6 +1,7 @@
 //! `tiny-skia` paths as document-space subpaths.
 
 use pictura_core::path::{PathPoint, Subpath};
+use pictura_core::VectorFillRule;
 use resvg::tiny_skia::{Path, PathSegment, PathStroker, Point, Transform};
 use resvg::usvg;
 
@@ -91,6 +92,10 @@ fn finish(out: &mut Vec<Subpath>, mut subpath: Subpath) {
             subpath.points.pop();
             subpath.points[0].in_handle = last.in_handle;
         }
+        if let [knot] = subpath.points.as_mut_slice() {
+            let middle = split_loop(knot);
+            subpath.points.extend(middle);
+        }
     }
     if subpath.points.len() < 2 {
         return;
@@ -104,6 +109,30 @@ fn finish(out: &mut Vec<Subpath>, mut subpath: Subpath) {
         }
     }
     out.push(subpath);
+}
+
+/// Halve a curve that starts and ends at `knot`: one knot is no segment.
+/// Returns the knot halfway, or `None` when there is no curve.
+fn split_loop(knot: &mut PathPoint) -> Option<PathPoint> {
+    if knot.in_handle.is_none() && knot.out_handle.is_none() {
+        return None;
+    }
+    let mid = |a: (f64, f64), b: (f64, f64)| ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+    let end = knot.anchor;
+    let (c1, c2) = (
+        knot.out_handle.unwrap_or(end),
+        knot.in_handle.unwrap_or(end),
+    );
+    let (first, inner, last) = (mid(end, c1), mid(c1, c2), mid(c2, end));
+    let (before, after) = (mid(first, inner), mid(inner, last));
+    knot.out_handle = Some(first);
+    knot.in_handle = Some(last);
+    Some(PathPoint {
+        anchor: mid(before, after),
+        in_handle: Some(before),
+        out_handle: Some(after),
+        smooth: true,
+    })
 }
 
 /// The outline as SVG fills it: every subpath closed.
@@ -149,4 +178,89 @@ pub(super) fn is_axis_aligned(outline: &[Subpath]) -> bool {
                 })
             })
     })
+}
+
+/// Whether `outline` stays at least `margin` inside a canvas of `size`.
+pub(super) fn is_inside(outline: &[Subpath], margin: f64, size: (u32, u32)) -> bool {
+    let fits = |v: f64, limit: u32| v >= margin - JOIN && v <= f64::from(limit) - margin + JOIN;
+    outline
+        .iter()
+        .flat_map(|subpath| &subpath.points)
+        .all(|point| fits(point.anchor.0, size.0) && fits(point.anchor.1, size.1))
+}
+
+/// More edges than this are not compared pair by pair.
+const MAX_COMPARED_EDGES: usize = 512;
+
+/// Whether every edge of an axis-aligned `outline` is also an edge of its
+/// filled area: no two edges cross or touch, and each subpath has fill on
+/// exactly one side.
+pub(super) fn edges_bound_fill(outline: &[Subpath], rule: VectorFillRule) -> bool {
+    struct Edge {
+        subpath: usize,
+        index: usize,
+        from: (f64, f64),
+        to: (f64, f64),
+    }
+    let mut edges = Vec::new();
+    for (subpath, path) in outline.iter().enumerate() {
+        for index in 0..path.segment_count() {
+            let Some([from, _, _, to]) = path.segment(index) else {
+                return false;
+            };
+            edges.push(Edge {
+                subpath,
+                index,
+                from,
+                to,
+            });
+        }
+    }
+    if edges.len() > MAX_COMPARED_EDGES {
+        return false;
+    }
+    let apart = edges.iter().enumerate().all(|(at, a)| {
+        edges[at + 1..].iter().all(|b| {
+            let shared = |a0: f64, a1: f64, b0: f64, b1: f64| {
+                a0.max(a1).min(b0.max(b1)) - a0.min(a1).max(b0.min(b1))
+            };
+            let x = shared(a.from.0, a.to.0, b.from.0, b.to.0);
+            let y = shared(a.from.1, a.to.1, b.from.1, b.to.1);
+            let last = outline[a.subpath].segment_count() - 1;
+            let neighbours = a.subpath == b.subpath
+                && (b.index == a.index + 1 || (a.index == 0 && b.index == last));
+            if neighbours {
+                // They meet in their common knot and nowhere else.
+                x < JOIN && y < JOIN
+            } else {
+                x < -JOIN || y < -JOIN
+            }
+        })
+    });
+    // With no edge meeting another, the winding beside a subpath is the same
+    // all along it.
+    apart
+        && outline.iter().enumerate().all(|(index, path)| {
+            let Some(start) = path.points.first().map(|point| point.anchor) else {
+                return false;
+            };
+            let outside: i32 = edges
+                .iter()
+                .filter(|edge| edge.subpath != index && edge.from.0 > start.0)
+                .map(|edge| {
+                    let (from, to) = (edge.from.1 <= start.1, edge.to.1 <= start.1);
+                    i32::from(from) - i32::from(to)
+                })
+                .sum();
+            let area: f64 = edges
+                .iter()
+                .filter(|edge| edge.subpath == index)
+                .map(|edge| edge.from.0 * edge.to.1 - edge.to.0 * edge.from.1)
+                .sum();
+            let inside = outside + if area > 0.0 { 1 } else { -1 };
+            match rule {
+                VectorFillRule::NonZero => (outside == 0) != (inside == 0),
+                VectorFillRule::EvenOdd => true,
+            }
+        })
 }

@@ -42,15 +42,19 @@ pub(super) fn password(text: &QString) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// How much of a file is searched for an SVG root, past a licence comment.
+const SNIFF_BYTES: u64 = 64 << 10;
+
 pub fn vector_sniff(path: &QString) -> QString {
-    let mut head = [0u8; 1024];
-    let read = std::fs::File::open(path.to_string())
-        .and_then(|mut f| std::io::Read::read(&mut f, &mut head))
-        .unwrap_or(0);
-    QString::from(match pictura_codec::sniff_vector(&head[..read]) {
+    let mut head = Vec::new();
+    if let Ok(file) = std::fs::File::open(path.to_string()) {
+        // A failed read leaves what it got, which then matches nothing.
+        std::io::Read::read_to_end(&mut std::io::Read::take(file, SNIFF_BYTES), &mut head).ok();
+    }
+    QString::from(match pictura_codec::sniff_vector(&head) {
         Some(VectorKind::Pdf) => "pdf",
         Some(VectorKind::Eps) => "eps",
-        None if pictura_render::sniff_svg(&head[..read]) => "svg",
+        None if pictura_render::sniff_svg(&head) => "svg",
         None => "",
     })
 }

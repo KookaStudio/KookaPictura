@@ -14,6 +14,11 @@ The application SHALL recognize an SVG by its content or by the `.svg` suffix in
 - **WHEN** the leading bytes hold an `<svg` root after a byte-order mark, XML declaration, comment, or doctype
 - **THEN** the file is recognized as SVG, and an HTML page or a raster file is not
 
+#### Scenario: A long header does not hide an SVG [svg_long_header]
+
+- **WHEN** an SVG without a suffix has a 5,000-byte comment before its root and is opened, or opened with Open As
+- **THEN** it imports as layers
+
 ### Requirement: Paths and basic shapes become shape layers
 
 Paths, rectangles, circles, ellipses, lines, polylines, and polygons with a solid fill SHALL become shape layers with the element's geometry, transforms, fill rule, and colour. Fill opacity SHALL become the layer's Fill. An `id` SHALL become the layer name. A linear gradient with opaque stops and pad spread, and a circular radial gradient centred on the canvas, SHALL become a gradient fill.
@@ -28,6 +33,11 @@ Paths, rectangles, circles, ellipses, lines, polylines, and polygons with a soli
 - **WHEN** two nested outlines are filled with `evenodd` and with `nonzero`
 - **THEN** the inner area is empty for the first and filled for the second
 
+#### Scenario: A loop of one curve is kept [svg_loop]
+
+- **WHEN** a closed subpath is one curve that returns to its start, alone or beside another subpath
+- **THEN** it is part of the shape layer and the composite matches a render of the SVG
+
 #### Scenario: Gradients stay editable [svg_gradient]
 
 - **WHEN** a shape has a linear gradient whose midpoint is away from the canvas centre
@@ -35,12 +45,17 @@ Paths, rectangles, circles, ellipses, lines, polylines, and polygons with a soli
 
 ### Requirement: Strokes stay vector
 
-A solid, opaque, undashed, mitred stroke of an even whole-pixel width up to 250 on a closed axis-aligned outline SHALL become a centred Stroke effect. Any other solid or gradient stroke SHALL become a separate shape layer holding the stroke's outline, in paint order.
+A solid, opaque, undashed, mitred stroke of an even whole-pixel width up to 250 on a closed axis-aligned outline SHALL become a centred Stroke effect when the whole stroke lies inside the canvas and every edge of the outline bounds the filled area. Any other solid or gradient stroke SHALL become a separate shape layer holding the stroke's outline, in paint order.
 
 #### Scenario: Strokes import as an effect or an outline [svg_stroke]
 
 - **WHEN** an SVG holds a rectangle with a 4-pixel stroke and an open curve with a round-capped dashed stroke
 - **THEN** the rectangle has a centred 4-pixel Stroke effect, the curve is a shape layer of its stroke outline, and the composite matches a render of the SVG
+
+#### Scenario: The effect is used only where it matches [svg_stroke_limits]
+
+- **WHEN** a stroked outline reaches the canvas edge, crosses or touches itself, or has an edge inside the filled area
+- **THEN** its stroke is an outline shape layer and the composite matches a render of the SVG
 
 ### Requirement: Groups become layer groups
 
@@ -54,12 +69,27 @@ holds one layer SHALL fold its opacity and blend mode into that layer.
 
 ### Requirement: Other content is rasterized alone
 
-Text, embedded raster images, pattern fills, masked or filtered groups, and any paint the shape model cannot hold SHALL be rendered at document resolution into a pixel layer cropped to the element, leaving its siblings as shape layers.
+Text, embedded raster images, pattern fills, masked or filtered groups, and any paint the shape model cannot hold SHALL be rendered at document resolution into a pixel layer cropped to the element, leaving its siblings as shape layers. The layer SHALL keep the element's `id` as its name, and hidden text SHALL make no layer. Text whose font is not installed SHALL be drawn with an installed font.
 
 #### Scenario: Only the inexpressible element is rasterized [svg_raster_fallback]
 
 - **WHEN** an SVG holds a plain rectangle, a pattern-filled rectangle, and a blurred group with a transform
 - **THEN** the first is a shape layer, the others are pixel layers at their place, and the composite matches a render of the SVG
+
+#### Scenario: A rasterized element keeps its name [svg_raster_name]
+
+- **WHEN** a rectangle with an `id` is filtered or masked
+- **THEN** its pixel layer has that name
+
+#### Scenario: Hidden text is left out [svg_hidden_text]
+
+- **WHEN** a text has `visibility="hidden"`
+- **THEN** no layer is made for it
+
+#### Scenario: Text without its font is still drawn [svg_text_font]
+
+- **WHEN** a text names no font or one that is not installed
+- **THEN** it is drawn with an installed font, or a warning says it was skipped when there is none
 
 ### Requirement: Unsupported constructs are skipped and reported
 
@@ -69,6 +99,11 @@ The importer SHALL skip scripts, animation, embedded HTML, linked images, extern
 
 - **WHEN** an SVG with a shape, two scripts, an animation, and an image linked to an existing local file is opened
 - **THEN** the shape opens, the linked image's pixels do not appear, and one warning names each kind once
+
+#### Scenario: Embedded SVG images are included [svg_embedded_warning]
+
+- **WHEN** an SVG image embedded in the file holds a script and a linked image
+- **THEN** the warning names both kinds
 
 ### Requirement: Unsafe or malformed files are refused
 
