@@ -115,7 +115,7 @@ pub(super) fn picture_stats(
     stats.finish()
 }
 
-/// The six statistics doubles, or `None` (with `filter_error` set) when the
+/// The six statistics doubles, or `None` with a filter error when the
 /// dialog handed over a malformed vector — it cannot happen through the
 /// bridge's own stats calls.
 pub(super) fn parse_stats(values: &[f64]) -> Option<MatchColorStats> {

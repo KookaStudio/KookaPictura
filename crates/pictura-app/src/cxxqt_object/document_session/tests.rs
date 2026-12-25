@@ -649,6 +649,8 @@ fn replacement_preserves_filter_and_clears_preview_caches() {
     let mut view = view();
     let filter = ("blur".to_string(), vec![2.0]);
     view.filters.set_last(Some(filter.clone()));
+    view.paths.set_selection_focus(true);
+    view.paths.set_on_layer(true);
     view.movement.seed_base((3, 5), "");
     view.placement
         .begin(crate::cxxqt_object::state::PendingVectorPlace {
@@ -667,6 +669,8 @@ fn replacement_preserves_filter_and_clears_preview_caches() {
         None,
     );
     assert_eq!(view.filters.last().as_ref(), Some(&filter));
+    assert!(view.paths.selection_focus());
+    assert!(!view.paths.on_layer());
     assert!(view.movement.base_origin().is_none());
     assert!(!view.selection_cache.has_count());
     assert!(view.placement.pending().is_none());

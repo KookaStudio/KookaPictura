@@ -220,8 +220,8 @@ pub(super) enum ActiveOp {
 /// (re-applied from the pre-preview pixels, restricted to `preview_region`)
 /// or a commit. `ignore_selection` skips the selection confinement, so the
 /// whole layer is adjusted (Match Color's "Ignore Selection When Applying
-/// Adjustment"). Returns the region to refresh; `None` with
-/// `filter_error` set when refused.
+/// Adjustment"). Returns the region to refresh or `None` with the refusal
+/// reason in `rust.filters.error()`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_op_active_region(
     rust: &mut PictureViewRust,
@@ -474,8 +474,8 @@ pub(super) fn apply_op_active_region(
 }
 
 /// The panel path of the active pixel layer a filter may change, or `None`
-/// with `filter_error` set: no document, a hidden or pixel-locked layer, no
-/// single pixel layer, or an open preview on another target.
+/// with the reason in `rust.filters.error()` for a missing document, a hidden
+/// or pixel-locked layer, no single pixel layer, or a conflicting preview.
 pub(super) fn pixel_filter_target(rust: &mut PictureViewRust) -> Option<String> {
     let Some(doc) = rust.session.doc.as_ref() else {
         rust.filters

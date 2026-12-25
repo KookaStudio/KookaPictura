@@ -267,8 +267,8 @@ fn filter_mask_layer(
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))
 }
 
-/// Start a commit of `filters` on a worker; `false` with `filter_error` set
-/// when refused.
+/// Start a commit of `filters` on a worker. On refusal, return `false` and
+/// record the reason in the filter session.
 pub(in crate::cxxqt_object) fn commit_start(
     rust: &mut PictureViewRust,
     filters: Vec<Filter>,
@@ -278,8 +278,8 @@ pub(in crate::cxxqt_object) fn commit_start(
     commit_op_start(rust, ActiveOp::Filters(filters), label, last_filter)
 }
 
-/// Start a commit of `op` on a worker; `false` with `filter_error` set when
-/// refused.
+/// Start a commit of `op` on a worker. On refusal, return `false` and
+/// record the reason in the filter session.
 pub(in crate::cxxqt_object) fn commit_op_start(
     rust: &mut PictureViewRust,
     op: ActiveOp,
@@ -886,7 +886,7 @@ pub(super) use gui_test_support::{
 /// Wait for the started commit and swap its document and history in, patching
 /// level 0 for a bounded refresh. The presenter owns the rebuild, dirty,
 /// revision, and notification. `Ok(None)` when no commit was running; `Err`
-/// (with `filter_error` set) when the worker refused.
+/// with the reason in `rust.filters.error()` when the worker refused.
 pub(in crate::cxxqt_object) fn commit_finish(
     rust: &mut PictureViewRust,
 ) -> Result<Option<Presentation>, ()> {

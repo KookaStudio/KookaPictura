@@ -138,7 +138,11 @@ impl PathState {
     }
 
     pub(in crate::cxxqt_object) fn reset_for_document(&mut self) {
-        *self = Self::default();
+        // The active tool owns focus across document changes.
+        *self = Self {
+            selection_focus: self.selection_focus,
+            ..Self::default()
+        };
     }
     pub(in crate::cxxqt_object) fn on_layer(&self) -> bool {
         self.on_layer

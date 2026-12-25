@@ -124,7 +124,7 @@ pub(in crate::cxxqt_object) fn stack_steps(
     (at == params.len() && !steps.is_empty()).then_some(steps)
 }
 
-/// The record for `steps`, or `None` with `filter_error` set.
+/// The record for `steps`, or `None` with the reason in `rust.filters.error()`.
 fn record(rust: &mut PictureViewRust, steps: &[FilterStep], gallery: bool) -> Option<SmartFilter> {
     if let Some(reason) = steps.iter().find_map(|s| smart_refusal(&s.kind, rust)) {
         rust.filters.set_error(Some(reason));
@@ -160,8 +160,8 @@ pub(in crate::cxxqt_object) fn clear_selection_after_smart_filter(rust: &mut Pic
     }
 }
 
-/// The target path, or `None` with `filter_error` set: a linked or legacy
-/// object, a pending transform, or a preview open elsewhere.
+/// Returns the target path or records the refusal in `rust.filters.error()`
+/// for linked or legacy objects, pending transforms and conflicting previews.
 fn target(rust: &mut PictureViewRust) -> Option<String> {
     rust.filters.set_error(None);
     if rust.modal_transform_blocks_edit() {
@@ -284,8 +284,7 @@ pub(in crate::cxxqt_object) fn edit_end(rust: &mut PictureViewRust) {
 /// the selection) is pushed onto the typed view only, and the compositor's
 /// chain key re-renders it. While a filter is re-edited the record stands in
 /// for it and the filters above it are left out, as CS6 does. Cancel restores
-/// the layer. Returns the region to refresh; `None` with `filter_error` set
-/// when refused.
+/// the layer.
 pub(in crate::cxxqt_object) struct SmartPreviewPlan {
     path: String,
     record: SmartFilter,
@@ -355,9 +354,8 @@ pub(in crate::cxxqt_object) fn smart_preview(
 }
 
 /// Append `steps` as one Smart Filter to the active Smart Object (or, while a
-/// filter is re-edited, replace it), putting an open preview back first;
-/// `false` with `filter_error` set when refused. Lens Correction attaches its
-/// own record, replacing an existing one.
+/// filter is re-edited, replace it), putting an open preview back first.
+/// Lens Correction attaches its own record, replacing an existing one.
 pub(in crate::cxxqt_object) struct SmartCommitPlan {
     path: String,
     record: Option<SmartFilter>,
@@ -595,8 +593,8 @@ pub(in crate::cxxqt_object) fn preview_adjustment(
     Some(step.and_then(|step| smart_preview(rust, &[step], false)))
 }
 
-/// `None` off a Smart Object; else the adjustment's step, or `None` inside
-/// with `filter_error` set when it cannot be a Smart Filter.
+/// Returns `None` off a Smart Object. An unsupported adjustment returns
+/// `Some(None)` with the reason in `rust.filters.error()`.
 fn adjustment_step_on_smart_object(
     rust: &mut PictureViewRust,
     adjustment: &Adjustment,
