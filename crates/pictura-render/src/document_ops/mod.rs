@@ -66,7 +66,7 @@ pub use layer_ops::{
     lock_group_layers, mask_coverage_layer, mask_document, mask_document_coverage, merge_lifted,
     merge_scope, move_layer_effects, move_mask_selection_content, move_path, move_path_to,
     move_path_to_result, move_selection_content, neutral_color, new_smart_object_via_copy,
-    next_layer_name, open_as_smart_object, parent_path, paste_clip, paste_layer_style,
+    next_layer_name, open_as_smart_object, parent_path, parse_path, paste_clip, paste_layer_style,
     paste_shape_attributes, perspective_crop, perspective_crop_refusal, perspective_crop_size,
     perspective_crop_sized, place_copies, place_embedded_raster, place_smart_object,
     plan_auto_align, plan_auto_blend, plane_has_coverage, prune_layer_comp_warnings,

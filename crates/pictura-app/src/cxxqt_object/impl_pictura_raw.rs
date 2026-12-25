@@ -10,7 +10,7 @@
 //! `start_pictura_raw_job` runs the same apply as a document job (#1204), which
 //! the menu command uses so a large layer does not freeze the window.
 
-use super::helpers_composite::buffer_to_image;
+use super::image_view::buffer_to_image;
 use super::impl_core::Outcome;
 use super::qobject;
 use crate::cxxqt_object::edit::{structural, Edit};

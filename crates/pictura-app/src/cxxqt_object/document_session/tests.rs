@@ -1240,7 +1240,7 @@ fn one_constructor_installs_a_layer_stroke() {
     assert_eq!(session.stroke_label, "Brush");
     assert_eq!(
         session.paint_pad,
-        crate::cxxqt_object::helpers::paint_pad_for(
+        crate::cxxqt_object::geometry::paint_pad_for(
             view.session.doc.as_ref().expect("document"),
             "0"
         )

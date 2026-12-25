@@ -1,10 +1,15 @@
+pub(super) mod masks;
 use super::helpers::paint_timing;
+use super::hit_testing::layer_pixel;
 use cxx_qt_lib::{QImage, QImageFormat};
 use pictura_codec::buffer_to_srgb;
-use pictura_core::{BlendMode, Document, Layer, LayerMask, PixelBuffer, PsdRect};
-use pictura_paint::stamp::{layer_surface, sample_scope, surface_from_composite, CloneSampling};
+use pictura_core::{Document, Layer, LayerMask, PixelBuffer, PsdRect};
+use pictura_render::planar::{
+    buffer_to_rgba_bytes, display_rgba_bytes, layer_buffer_within, sample_planar_argb,
+};
 use pictura_render::PyramidLevel;
 use std::time::Instant;
+
 /// The pure half of a region refresh: the clamped origin, the working-space
 /// buffer and its straight-sRGB frame. Patching the view is the caller's.
 pub(super) struct RegionComposite {
@@ -89,35 +94,6 @@ pub(super) fn composite_regions(
     out
 }
 
-/// The `w × h` region of planar `buffer` at `(x0, y0)`, every channel kept.
-/// The caller clamps the region to the buffer.
-pub(super) fn crop_planar(buffer: &PixelBuffer, x0: i32, y0: i32, w: u32, h: u32) -> PixelBuffer {
-    let (fw, plane) = (buffer.width as usize, buffer.pixel_count());
-    let (x0, y0, w, h) = (x0 as usize, y0 as usize, w as usize, h as usize);
-    let fh = plane.checked_div(fw).unwrap_or(0);
-    let mut data = Vec::with_capacity(w * h * buffer.channels as usize);
-    for c in 0..buffer.channels as usize {
-        for y in y0..y0 + h {
-            // Read the region of the stacked row, not the whole plane: a
-            // tiled composite plane must not be materialized just to crop.
-            let row = c * fh + y;
-            if y >= fh || x0 + w > fw || (row + 1) * fw > buffer.data.len() {
-                continue;
-            }
-            let at = data.len();
-            data.resize(at + w, 0);
-            buffer
-                .data
-                .read_rect_into(x0..x0 + w, row..row + 1, fw, &mut data[at..]);
-        }
-    }
-    PixelBuffer {
-        width: w as u32,
-        height: h as u32,
-        channels: buffer.channels,
-        data: data.into(),
-    }
-}
 /// The mask a new fill or adjustment layer receives when the matching default
 /// is enabled: the active selection when there is one, else a white
 /// document-sized reveal-all mask.
@@ -228,10 +204,6 @@ pub(super) fn document_to_image(doc: &Document, gpu_compute: bool) -> QImage {
     let buffer = current_buffer(doc, gpu_compute);
     buffer_to_image(&buffer_to_srgb(doc, &buffer))
 }
-/// The 4-byte PSD blend key as a `String` (e.g. `"mul "`).
-pub(super) fn blend_key(mode: BlendMode) -> String {
-    String::from_utf8_lossy(&mode.to_psd_key()).into_owned()
-}
 /// Convert a pixel layer's planar channels to an RGBA `QImage`, or `None` for an
 /// empty rect, a missing/wrong-sized color channel, or an alpha mismatch.
 pub(super) fn layer_image(layer: &Layer) -> Option<QImage> {
@@ -242,95 +214,6 @@ pub(super) fn layer_image(layer: &Layer) -> Option<QImage> {
 /// costs the mark (#1207).
 pub(super) fn layer_image_within(layer: &Layer, rect: PsdRect) -> Option<QImage> {
     layer_buffer_within(layer, rect).map(|buffer| buffer_to_image(&buffer))
-}
-/// A pixel layer's planar channels as a gray+alpha (2) or RGBA (4) buffer, with
-/// [`layer_image`]'s refusals.
-pub(super) fn layer_buffer(layer: &Layer) -> Option<PixelBuffer> {
-    layer_buffer_within(layer, layer.rect)
-}
-/// [`layer_buffer`] of the part of the layer inside `rect`. The planes are read
-/// row by row: reading a banded plane whole would materialize and keep a copy
-/// of it until its next write (#1207).
-pub(super) fn layer_buffer_within(layer: &Layer, rect: PsdRect) -> Option<PixelBuffer> {
-    let own = layer.rect;
-    let rect = rect.intersect(own)?;
-    let (lw, lh) = (own.width() as usize, own.height() as usize);
-    let (width, height) = (rect.width() as usize, rect.height() as usize);
-    let (x0, y0) = (
-        (rect.left - own.left) as usize,
-        (rect.top - own.top) as usize,
-    );
-    let full = lw * lh;
-    let plane = width * height;
-    let channel = |id: i16| {
-        layer
-            .channels()
-            .iter()
-            .find(|c| c.id == id)
-            .map(|c| &c.data)
-    };
-    let job = pictura_core::job::current();
-    let copy = |src: &pictura_core::Plane<u8>, dst: &mut [u8]| {
-        for (y, row) in dst.chunks_exact_mut(width).enumerate() {
-            let start = (y0 + y) * lw + x0;
-            for (i, dst) in row.chunks_mut(4096).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) {
-                    return None;
-                }
-                src.read_into(start + i * 4096, dst);
-            }
-        }
-        Some(())
-    };
-
-    let alpha = channel(-1);
-    if alpha.is_some_and(|a| a.len() != full) {
-        return None;
-    }
-    let colour: Vec<&pictura_core::Plane<u8>> = if channel(1).is_none() && channel(2).is_none() {
-        vec![channel(0)?]
-    } else {
-        vec![channel(0)?, channel(1)?, channel(2)?]
-    };
-    if colour.iter().any(|c| c.len() != full) {
-        return None;
-    }
-    let channels = colour.len() + 1;
-    let len = plane.checked_mul(channels)?;
-    let mut data = if job.is_none() {
-        vec![0u8; len]
-    } else {
-        let mut data = Vec::new();
-        data.try_reserve_exact(len).ok()?;
-        while data.len() < len {
-            if job.as_ref().is_some_and(|job| job.cancelled()) {
-                return None;
-            }
-            data.resize(data.len().saturating_add(4096).min(len), 0);
-        }
-        data
-    };
-    for (k, src) in colour.iter().enumerate() {
-        copy(src, &mut data[k * plane..(k + 1) * plane])?;
-    }
-    let last = &mut data[colour.len() * plane..];
-    match alpha {
-        Some(a) => copy(a, last)?,
-        None => {
-            for chunk in last.chunks_mut(4096) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) {
-                    return None;
-                }
-                chunk.fill(255);
-            }
-        }
-    }
-    Some(PixelBuffer {
-        width: width as u32,
-        height: height as u32,
-        channels: channels as u8,
-        data: data.into(),
-    })
 }
 /// Downsample a pixel layer's planar channels straight into a `size`-bounded
 /// RGBA `QImage` (long edge `size`, aspect kept), without first materializing a
@@ -406,156 +289,6 @@ pub(super) fn layer_thumbnail_image(layer: &Layer, size: u32) -> Option<QImage> 
     }
     Some(rgba_image(rgba, tw as i32, th as i32))
 }
-/// Sample a pixel layer's RGBA at layer-local `(x, y)`, or `None` when the
-/// layer's channels are absent/misshaped or the coordinate is out of bounds.
-pub(super) fn layer_pixel(layer: &Layer, x: u32, y: u32) -> Option<[u8; 4]> {
-    let width = layer.rect.width();
-    let height = layer.rect.height();
-    if width <= 0 || height <= 0 {
-        return None;
-    }
-    let (width, height) = (width as u32, height as u32);
-    if x >= width || y >= height {
-        return None;
-    }
-    let plane = (width * height) as usize;
-    let at = (y * width + x) as usize;
-    let channel = |id: i16| {
-        layer
-            .channels()
-            .iter()
-            .find(|c| c.id == id)
-            .map(|c| &c.data)
-    };
-    let c0 = channel(0)?;
-    if c0.len() != plane {
-        return None;
-    }
-    let (r, g, b) = if channel(1).is_none() && channel(2).is_none() {
-        let v = c0.sample(at)?;
-        (v, v, v)
-    } else {
-        let (c1, c2) = (channel(1)?, channel(2)?);
-        if c1.len() != plane || c2.len() != plane {
-            return None;
-        }
-        (c0.sample(at)?, c1.sample(at)?, c2.sample(at)?)
-    };
-    let a = match channel(-1) {
-        Some(a) if a.len() == plane => a.sample(at)?,
-        Some(_) => return None,
-        None => 255,
-    };
-    Some([r, g, b, a])
-}
-
-/// True when `path` is inside the isolation scope: the path equals a set
-/// member or is a descendant of one. `None` means no isolation, so every path
-/// is in.
-fn in_isolation(isolation: Option<&[String]>, path: &str) -> bool {
-    isolation.is_none_or(|set| {
-        set.iter()
-            .any(|m| path == m || path.strip_prefix(m).is_some_and(|r| r.starts_with('/')))
-    })
-}
-
-/// Collect the panel paths of every Auto-Select hit at `(x, y)`, topmost
-/// first. A hit is a visible, non-zero-opacity, non-adjustment pixel layer
-/// whose rect covers the point and whose own channel alpha there is non-zero,
-/// scoped to `isolation`. Stops after `limit` hits (`0` = all).
-///
-/// ponytail: layer masks, clipping, effects, and live type/shape rendering are
-/// ignored; the layer's own channel alpha decides.
-fn collect_hits(
-    layers: &[Layer],
-    prefix: &str,
-    x: i32,
-    y: i32,
-    isolation: Option<&[String]>,
-    limit: usize,
-    out: &mut Vec<String>,
-) {
-    for (i, layer) in layers.iter().enumerate().rev() {
-        if limit != 0 && out.len() >= limit {
-            return;
-        }
-        if !layer.visible || layer.opacity == 0 {
-            continue;
-        }
-        let path = if prefix.is_empty() {
-            i.to_string()
-        } else {
-            format!("{prefix}/{i}")
-        };
-        if layer.is_group() {
-            collect_hits(layer.children(), &path, x, y, isolation, limit, out);
-            continue;
-        }
-        if layer.has_adjustment_content() {
-            continue;
-        }
-        let lx = x - layer.rect.left;
-        let ly = y - layer.rect.top;
-        if lx < 0 || ly < 0 {
-            continue;
-        }
-        if in_isolation(isolation, &path)
-            && layer_pixel(layer, lx as u32, ly as u32).is_some_and(|px| px[3] > 0)
-        {
-            out.push(path);
-        }
-    }
-}
-
-/// The panel path of the topmost visible pixel layer covering document
-/// `(x, y)`, or `None`. `group` resolves a nested hit to its top-level
-/// ancestor. When `isolation` is `Some`, only a layer in the set (or a
-/// descendant of one) is a hit, so the Layers panel's Selected filter scopes
-/// Auto-Select.
-pub(super) fn auto_select_path(
-    doc: &Document,
-    x: i32,
-    y: i32,
-    group: bool,
-    isolation: Option<&[String]>,
-) -> Option<String> {
-    let mut hits = Vec::new();
-    collect_hits(&doc.layers, "", x, y, isolation, 1, &mut hits);
-    let hit = hits.into_iter().next()?;
-    if !group {
-        return Some(hit);
-    }
-    // Group mode resolves to a group. With no isolation that is the top-level
-    // ancestor; with isolation it is the shortest ancestor-or-self that is in
-    // the set, so the pick never escapes the isolated set (a child-only set
-    // keeps the child rather than its unisolated parent).
-    if let Some(set) = isolation {
-        for (i, _) in hit.match_indices('/') {
-            let prefix = &hit[..i];
-            if set.iter().any(|m| m == prefix) {
-                return Some(prefix.to_string());
-            }
-        }
-        return Some(hit);
-    }
-    Some(hit.split('/').next().unwrap_or(&hit).to_string())
-}
-
-/// Every layer path the Auto-Select hit test considers a hit at `(x, y)`,
-/// topmost first. The same rules as [`auto_select_path`] without group
-/// resolution; used by the Move tool's canvas context menu to list the layers
-/// under the pointer.
-pub(super) fn layers_under_point(
-    doc: &Document,
-    x: i32,
-    y: i32,
-    isolation: Option<&[String]>,
-) -> Vec<String> {
-    let mut out = Vec::new();
-    collect_hits(&doc.layers, "", x, y, isolation, 0, &mut out);
-    out
-}
-
 /// The `size`-bounded extent (long edge `size`, short edge proportional) that
 /// preserves `width`:`height` and is never more extreme than 3:1: round the
 /// proportional short edge, then raise it if it is below one third of the long
@@ -706,184 +439,6 @@ pub(super) fn fill_thumbnail_image(
     Some(rgba_image(rgba, tw as i32, th as i32))
 }
 
-/// The `0xAARRGGBB` value of a planar buffer pixel, or 0 out of bounds.
-///
-/// Mirrors [`buffer_to_image`]'s plane rules: 1 plane is opaque grey, 2 is grey
-/// plus alpha, 3 is opaque RGB, 4 is RGBA.
-pub(super) fn sample_planar_argb(buffer: &PixelBuffer, x: i32, y: i32) -> u32 {
-    if x < 0 || y < 0 || x >= buffer.width as i32 || y >= buffer.height as i32 {
-        return 0;
-    }
-    let plane = buffer.width as usize * buffer.height as usize;
-    let i = y as usize * buffer.width as usize + x as usize;
-    // One sample read from its band: indexing the plane would materialize a whole
-    // diverged composite for a single pixel, seconds on a very large document.
-    let at = |i: usize| buffer.data.sample(i).unwrap_or(0);
-    let (r, g, b, a) = match buffer.channels {
-        0 => return 0,
-        1 => {
-            let v = at(i);
-            (v, v, v, 255)
-        }
-        2 => {
-            let v = at(i);
-            (v, v, v, at(plane + i))
-        }
-        channels if channels >= 4 => (at(i), at(plane + i), at(2 * plane + i), at(3 * plane + i)),
-        _ => (at(i), at(plane + i), at(2 * plane + i), 255),
-    };
-    ((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32)
-}
-
-/// Average the `size`×`size` box centred on `(x, y)` from the eyedropper
-/// `scope`: 0 Current Layer, 1 Current & Below, 2 All Layers, 3 All Layers No
-/// Adjustments, 4 Current & Below No Adjustments. `0` when nothing is sampled.
-pub(super) fn sample_argb_scoped(
-    doc: &Document,
-    path: &str,
-    x: i32,
-    y: i32,
-    size: i32,
-    scope: i32,
-) -> u32 {
-    let Some(image) = eyedropper_surface(doc, path, scope) else {
-        return 0;
-    };
-    let radius = (size.clamp(1, 101) - 1) / 2;
-    let (mut r, mut g, mut b, mut a, mut n) = (0u32, 0u32, 0u32, 0u32, 0u32);
-    for sy in (y - radius).max(0)..=(y + radius).min(image.height - 1) {
-        for sx in (x - radius).max(0)..=(x + radius).min(image.width - 1) {
-            let p = image.data[(sy * image.width + sx) as usize];
-            r += p[0] as u32;
-            g += p[1] as u32;
-            b += p[2] as u32;
-            a += p[3] as u32;
-            n += 1;
-        }
-    }
-    if n == 0 {
-        return 0;
-    }
-    ((a / n) << 24) | ((r / n) << 16) | ((g / n) << 8) | (b / n)
-}
-
-// The sampling surface for one scope; `None` when the scope cannot be read
-// (no such layer, or a group/adjustment for Current Layer).
-fn eyedropper_surface(
-    doc: &Document,
-    path: &str,
-    scope: i32,
-) -> Option<pictura_paint::healing::RgbaImage> {
-    match scope {
-        0 => layer_surface(doc, path),
-        4 => {
-            let mut scope_doc = doc.clone();
-            truncate_above(&mut scope_doc.layers, &parse_layer_path(path)?);
-            strip_adjustments(&mut scope_doc.layers);
-            Some(surface_from_composite(&pictura_render::composite_rgba(
-                &scope_doc,
-            )))
-        }
-        _ => {
-            let sampling = if scope == 1 {
-                CloneSampling::CurrentAndBelow
-            } else {
-                CloneSampling::AllLayers
-            };
-            let scope_doc = sample_scope(doc, path, sampling, scope == 3)?;
-            Some(surface_from_composite(&pictura_render::composite_rgba(
-                &scope_doc,
-            )))
-        }
-    }
-}
-
-fn parse_layer_path(path: &str) -> Option<Vec<usize>> {
-    if path.is_empty() {
-        return None;
-    }
-    path.split('/').map(|s| s.parse::<usize>().ok()).collect()
-}
-
-fn truncate_above(layers: &mut pictura_core::LayerStack, path: &[usize]) {
-    fn walk(layers: &mut pictura_core::LayerStack, parent: &mut Vec<usize>, path: &[usize]) {
-        let Some((&index, rest)) = path.split_first() else {
-            return;
-        };
-        layers.truncate(parent, index + 1);
-        if rest.is_empty() {
-            return;
-        }
-        parent.push(index);
-        walk(layers, parent, rest);
-        parent.pop();
-    }
-    walk(layers, &mut Vec::new(), path);
-}
-
-fn strip_adjustments(layers: &mut pictura_core::LayerStack) {
-    layers.retain_tree(&[], &mut |layer| !layer.has_adjustment_content());
-}
-
-/// Pixels `start .. start + out.len()` of a planar 8-bit buffer (1 = gray,
-/// 2 = gray+alpha, 3 = RGB, 4 = RGBA) as straight RGBA, read channel by
-/// channel in place so a tiled plane is never materialized. Gray replicates
-/// across RGB; RGB gets opaque alpha.
-fn rgba_run(buffer: &PixelBuffer, start: usize, out: &mut [[u8; 4]]) {
-    let plane = buffer.pixel_count();
-    let channels = buffer.channels as usize;
-    let n = out.len();
-    let read = |c: usize| {
-        let mut run = vec![0u8; n];
-        buffer.data.read_into(c * plane + start, &mut run);
-        run
-    };
-    let (r, g, b, a) = match channels {
-        0 | 1 => {
-            let v = read(0);
-            (v.clone(), v.clone(), v, vec![255; n])
-        }
-        2 => {
-            let v = read(0);
-            (v.clone(), v.clone(), v, read(1))
-        }
-        3 => (read(0), read(1), read(2), vec![255; n]),
-        _ => (read(0), read(1), read(2), read(3)),
-    };
-    for (k, px) in out.iter_mut().enumerate() {
-        *px = [r[k], g[k], b[k], a[k]];
-    }
-}
-
-/// Pixels per run of the RGBA conversions.
-const RGBA_RUN: usize = 1 << 16;
-
-/// Convert a planar 8-bit buffer (1 = gray, 2 = gray+alpha, 3 = RGB, 4 = RGBA)
-/// to interleaved RGBA8888. Gray replicates across RGB; RGB gets opaque alpha.
-pub(super) fn buffer_to_rgba_bytes(buffer: &PixelBuffer) -> Vec<u8> {
-    let plane = buffer.pixel_count();
-    let mut rgba = vec![0u8; plane * 4];
-    for (run, out) in rgba.chunks_mut(RGBA_RUN * 4).enumerate() {
-        rgba_run(buffer, run * RGBA_RUN, out.as_chunks_mut::<4>().0);
-    }
-    rgba
-}
-pub(super) fn write_job_rgba_bytes(buffer: &PixelBuffer, rgba: &mut [u8]) -> Option<()> {
-    let len = buffer.pixel_count().checked_mul(4)?;
-    if rgba.len() != len {
-        return None;
-    }
-    let job = pictura_core::job::current();
-    const PIXELS_PER_CHUNK: usize = 4096;
-    for (run, out) in rgba.chunks_mut(PIXELS_PER_CHUNK * 4).enumerate() {
-        if job.as_ref().is_some_and(|job| job.cancelled()) {
-            return None;
-        }
-        rgba_run(buffer, run * PIXELS_PER_CHUNK, out.as_chunks_mut::<4>().0);
-    }
-    Some(())
-}
-
 /// Convert a planar 8-bit buffer to an `RGBA8888` `QImage`.
 pub(super) fn buffer_to_image(buffer: &PixelBuffer) -> QImage {
     let width = buffer.width as i32;
@@ -897,32 +452,6 @@ pub(super) fn buffer_to_image(buffer: &PixelBuffer) -> QImage {
 pub(super) fn rgba_image(rgba: Vec<u8>, width: i32, height: i32) -> QImage {
     // SAFETY: `rgba` is exactly width*height RGBA8888 bytes.
     unsafe { QImage::from_raw_bytes(rgba, width, height, QImageFormat::Format_RGBA8888) }
-}
-/// Premultiply one straight-alpha sample: `round(c * a / 255)`.
-fn premul(c: u8, a: u8) -> u8 {
-    ((c as u32 * a as u32 + 127) / 255) as u8
-}
-/// Convert a planar 8-bit buffer to interleaved premultiplied RGBA8888 for
-/// display. Qt then paints it without a per-frame conversion and averages
-/// transparent edges correctly. [`buffer_to_rgba_bytes`] stays straight alpha
-/// for the export encoder.
-pub(super) fn display_rgba_bytes(buffer: &PixelBuffer) -> Vec<u8> {
-    use rayon::prelude::*;
-    let plane = buffer.pixel_count();
-    let mut rgba = vec![0u8; plane * 4];
-    // A full-document frame is hundreds of megabytes on a large image; spread
-    // it over every core in runs of pixels.
-    rgba.par_chunks_mut(RGBA_RUN * 4)
-        .enumerate()
-        .for_each(|(run, out)| {
-            let px = out.as_chunks_mut::<4>().0;
-            rgba_run(buffer, run * RGBA_RUN, px);
-            for p in px.iter_mut() {
-                let [r, g, b, a] = *p;
-                *p = [premul(r, a), premul(g, a), premul(b, a), a];
-            }
-        });
-    rgba
 }
 /// Convert a planar 8-bit buffer to a premultiplied `RGBA8888` `QImage`.
 pub(super) fn premultiplied_display_image(buffer: &PixelBuffer) -> QImage {
@@ -967,15 +496,6 @@ pub(super) fn planes_of(buffer: &PixelBuffer) -> Option<pictura_render::Planes<'
         return None;
     }
     pictura_render::Planes::planar(buffer.width, buffer.height, &buffer.data)
-}
-/// Expand an owned rendered buffer to a 4-plane RGBA frame, taking it over
-/// without a copy when it is already RGBA.
-pub(super) fn into_rgba_frame(rendered: PixelBuffer) -> PixelBuffer {
-    if rendered.channels == 4 {
-        rendered
-    } else {
-        pictura_render::rgba_frame(&rendered)
-    }
 }
 /// Deterministic gradient so the window always has something to show.
 pub(super) fn test_image() -> QImage {
@@ -1026,8 +546,11 @@ mod tests {
 
 #[cfg(test)]
 mod bundle_tests {
-    use super::super::helpers_masks::mask_thumbnail_positioned;
-    use super::*;
+    use super::masks::mask_thumbnail_positioned;
+    use super::{
+        default_layer_mask, layer_pixel, layer_thumbnail_image, layer_thumbnail_positioned,
+        Document, Layer, LayerMask, PsdRect,
+    };
 
     #[test]
     fn white_default_mask_has_a_thumbnail() {

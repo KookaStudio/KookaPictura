@@ -1,5 +1,5 @@
 use super::*;
-use crate::cxxqt_object::helpers_composite::buffer_to_image;
+use crate::cxxqt_object::image_view::buffer_to_image;
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
 

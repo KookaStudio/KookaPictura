@@ -4,7 +4,7 @@
 //! see the solo mask. The solo mask is served by [`canvas_present_image`],
 //! which only the canvas provider reads.
 
-use super::super::helpers_composite::level_display_image_data;
+use super::super::image_view::level_display_image_data;
 use crate::cxxqt_object::qobject;
 use crate::cxxqt_object::state::PictureViewRust;
 use cxx_qt::CxxQtType;

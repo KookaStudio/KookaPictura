@@ -249,7 +249,7 @@ pub(super) fn controls_box_extents(view: &PictureView, path: &QString) -> Vec<i3
     // A mask edit target under a selection keeps no box, as before the box
     // showed with selections.
     if rust.session.selection.is_some()
-        && super::super::super::helpers::active_mask_target(rust).is_some()
+        && super::super::super::hit_testing::active_mask_target(rust).is_some()
     {
         return Vec::new();
     }

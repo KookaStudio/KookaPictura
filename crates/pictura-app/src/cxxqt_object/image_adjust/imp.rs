@@ -1,14 +1,16 @@
 use super::*;
 
 use super::super::adjustment_edit::{format_points, page_rows, parse_points};
-use super::super::helpers::{active_pixel_layer, mask_editing};
-use super::super::helpers_composite::{level_display_image, sample_planar_argb};
+use super::super::hit_testing::mask_editing;
+use super::super::image_view::level_display_image;
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
+use super::super::layer_codec::active_pixel_layer;
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString, QStringList};
 use pictura_core::{AdjustmentData, ColorMode, Layer, PsdRect};
+use pictura_render::planar::sample_planar_argb;
 use pictura_render::Adjustment;
 use pictura_select::Selection;
 

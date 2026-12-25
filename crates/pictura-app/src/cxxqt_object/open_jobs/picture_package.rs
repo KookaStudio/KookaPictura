@@ -18,7 +18,7 @@ use crate::cxxqt_object::contact_sheet_bridge::install_generated_page;
 use crate::cxxqt_object::helpers::automate_raster::{
     decode_srgb, photo_extension, photo_folder, DecodedRaster,
 };
-use crate::cxxqt_object::helpers::list_of_strings;
+use crate::cxxqt_object::layer_codec::list_of_strings;
 
 const MAX_PAGES: usize = 48;
 const MAX_PLACEMENTS: usize = 256;

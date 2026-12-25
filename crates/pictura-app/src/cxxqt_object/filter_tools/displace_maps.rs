@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use pictura_core::ColorMode;
 use pictura_filters::DisplaceMap;
 
-use super::super::helpers_composite::current_buffer;
+use super::super::image_view::current_buffer;
 
 /// ponytail: the eight most recent maps stay in memory for the process; a
 /// Last Filter that names an older one is refused, and none survive a restart.

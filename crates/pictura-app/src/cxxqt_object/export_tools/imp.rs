@@ -296,7 +296,7 @@ fn apply_icc(doc: &mut Document, include: bool) {
 
 fn raster_file(doc: &Document, format: &str, include_icc: bool, path: &str) -> bool {
     let buffer = doc.composite.buffer();
-    let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(buffer);
+    let rgba = pictura_render::planar::buffer_to_rgba_bytes(buffer);
     let mut metadata = pictura_codec::raster_metadata(doc);
     if include_icc {
         metadata.icc = Some(effective_icc(doc));

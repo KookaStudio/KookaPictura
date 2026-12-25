@@ -1,4 +1,4 @@
-use super::super::helpers::rgba_from_argb;
+use super::super::layer_codec::rgba_from_argb;
 use super::ffi::PaintTip;
 use super::imp::{begin_native, color_replacement_available, tip_config};
 use super::PictureView;

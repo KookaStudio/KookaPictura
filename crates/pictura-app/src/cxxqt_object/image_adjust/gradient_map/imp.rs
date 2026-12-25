@@ -1,4 +1,4 @@
-use super::super::super::helpers::rgba_from_argb;
+use super::super::super::layer_codec::rgba_from_argb;
 use super::super::{from_block, to_block};
 use cxx_qt_lib::QString;
 use pictura_paint::gradient;

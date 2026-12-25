@@ -59,7 +59,7 @@ fn load_replacement(file: &str, folder: Option<&Path>) -> Result<ReplacementImag
         let frame = pictura_render::composite_rgba(&doc);
         let srgb = pictura_codec::buffer_to_srgb(&doc, &frame);
         return Ok(ReplacementImage {
-            rgba: super::super::helpers_composite::buffer_to_rgba_bytes(&srgb),
+            rgba: pictura_render::planar::buffer_to_rgba_bytes(&srgb),
             width: doc.width,
             height: doc.height,
         });
@@ -376,11 +376,8 @@ fn mutate_template(doc: &mut Document, action: &str, input: &Json) -> Result<(),
                 "pixels" => VariableKind::Pixels,
                 _ => return Err("Invalid variable type".into()),
             };
-            let path = text(input, "path")
-                .split('/')
-                .map(str::parse::<usize>)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|_| "Invalid layer path")?;
+            let path = crate::cxxqt_object::layer_codec::numeric_path(text(input, "path"))
+                .ok_or("Invalid layer path")?;
             if action == "bind" {
                 doc.bind_variable(&path, name, kind, placement(input)?)
             } else {

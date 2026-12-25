@@ -4,7 +4,7 @@
 //! [`PictureView`]: super::super::qobject::PictureView
 
 use super::super::edit::Edit;
-use super::super::helpers::combine_mode_from;
+use super::super::layer_codec::combine_mode_from;
 use super::super::picture::sample_tiles;
 use super::super::qobject;
 use core::pin::Pin;
@@ -263,7 +263,7 @@ impl qobject::PictureView {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::helpers::feathered_within;
+    use super::super::super::geometry::feathered_within;
     use super::super::super::state::PictureViewRust;
     use super::*;
 

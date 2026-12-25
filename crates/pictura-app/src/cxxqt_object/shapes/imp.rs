@@ -4,8 +4,9 @@ mod helpers;
 pub(super) use helpers::shape_replace_active_outline_and_clear_work_path;
 use helpers::{apply_shape_appearance, prepare_shape_patterns};
 
-use super::super::helpers::{paint_timing, rgba_from_argb};
-use super::super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
+use super::super::helpers::paint_timing;
+use super::super::image_view::{aspect_thumbnail_extent, rgba_image};
+use super::super::layer_codec::rgba_from_argb;
 use super::super::paint_tools::fills::{apply, refresh_edit};
 use crate::cxxqt_object::edit::{structural, Edit};
 use crate::cxxqt_object::layer_style::apply_style_preset_to_layer;

@@ -1,8 +1,8 @@
 use super::super::helpers::memory_gate;
 use super::super::state::PictureViewRust;
 use super::super::{
-    helpers::active_mask_target,
-    helpers_composite::{buffer_to_image, document_to_image, rgba_image},
+    hit_testing::active_mask_target,
+    image_view::{buffer_to_image, document_to_image, rgba_image},
     qobject,
 };
 use crate::cxxqt_object::edit::Edit;

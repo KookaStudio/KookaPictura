@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers_composite::current_buffer;
+use super::super::image_view::current_buffer;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;

@@ -3,13 +3,14 @@
 //! on-screen part and the moving pixels around the view, both at the level the
 //! canvas presents. The work follows the view, not the document.
 
-use super::super::super::helpers::layer_has_effects;
-use super::super::super::helpers_composite::{buffer_to_image, current_buffer, into_rgba_frame};
+use super::super::super::geometry::layer_has_effects;
+use super::super::super::image_view::{buffer_to_image, current_buffer};
 use super::preview::{moving_group_pixels, moving_layer_pixels};
 use cxx_qt_lib::QImage;
 use pictura_core::{
     BlendMode, Channel, Document, Knockout, Layer, LayerStack, PixelBuffer, Plane, PsdRect,
 };
+use pictura_render::planar::into_rgba_frame;
 use pictura_render::{CompositeRequest, ContentRoute, FilterProxy, PyramidLevel};
 
 /// Content above this many pixels is previewed from the view. Below it the

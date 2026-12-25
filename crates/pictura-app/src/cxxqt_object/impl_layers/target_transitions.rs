@@ -2,8 +2,8 @@
 //! need the pre-operation structure to choose deterministic survivors and
 //! remap the paths the operation moved.
 
-use super::super::helpers::{
-    as_str_slice, join_path, list_of_strings, survivor_after_delete, topmost_path,
+use super::super::layer_codec::{
+    as_str_slice, join_path, leaf_index, list_of_strings, survivor_after_delete, topmost_path,
 };
 use super::super::qobject;
 use crate::cxxqt_object::edit::{structural_before, structural_paths, Edit};
@@ -106,11 +106,7 @@ impl qobject::PictureView {
                         continue;
                     };
                     let parent = pictura_render::parent_path(path).unwrap_or("").to_string();
-                    let index = path
-                        .rsplit('/')
-                        .next()
-                        .and_then(|segment| segment.parse::<usize>().ok())
-                        .unwrap_or(0);
+                    let index = leaf_index(path).unwrap_or(0);
                     if layer.is_group()
                         && !layer.lock.is_all()
                         && !layer.lock.contains(pictura_core::LockFlags::NESTING)
@@ -128,11 +124,7 @@ impl qobject::PictureView {
                         continue;
                     };
                     let parent = pictura_render::parent_path(path).unwrap_or("").to_string();
-                    let index = path
-                        .rsplit('/')
-                        .next()
-                        .and_then(|segment| segment.parse::<usize>().ok())
-                        .unwrap_or(0);
+                    let index = leaf_index(path).unwrap_or(0);
                     if !layer.is_group() {
                         survivors.push((parent, index));
                     }
@@ -278,10 +270,7 @@ impl PictureViewRust {
             .collect();
         let anchor = topmost_path(group_paths.iter().map(String::as_str)).and_then(|path| {
             let parent = pictura_render::parent_path(path).unwrap_or("");
-            let index = path
-                .rsplit('/')
-                .next()
-                .and_then(|segment| segment.parse::<usize>().ok())?;
+            let index = leaf_index(path)?;
             Some(join_path(parent, shifted(parent, index)))
         });
         target_paths.dedup();
@@ -329,15 +318,8 @@ fn group_target_paths(
         return paths;
     };
     let parent = pictura_render::parent_path(first).unwrap_or("").to_string();
-    let indices: Vec<usize> = grouped
-        .iter()
-        .filter_map(|path| path.rsplit('/').next().and_then(|s| s.parse().ok()))
-        .collect();
-    let group_at = group_path
-        .rsplit('/')
-        .next()
-        .and_then(|s| s.parse::<usize>().ok())
-        .unwrap_or(0);
+    let indices: Vec<usize> = grouped.iter().filter_map(|path| leaf_index(path)).collect();
+    let group_at = leaf_index(group_path).unwrap_or(0);
     for path in selected {
         if grouped.iter().any(|grouped| grouped == path) {
             continue;
@@ -351,11 +333,7 @@ fn group_target_paths(
         {
             format!("{group_path}/{suffix}")
         } else if pictura_render::parent_path(path).unwrap_or("") == parent {
-            let index = path
-                .rsplit('/')
-                .next()
-                .and_then(|s| s.parse::<usize>().ok())
-                .unwrap_or(0);
+            let index = leaf_index(path).unwrap_or(0);
             let below = indices.iter().filter(|&&at| at < index).count();
             let shifted = index - below;
             join_path(&parent, shifted + usize::from(shifted >= group_at))

@@ -9,7 +9,6 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 use super::helpers::{decode_import, memory_gate};
-use super::helpers_composite::buffer_to_rgba_bytes;
 use super::open_jobs::convert_placed_rgba;
 use super::qobject::PictureView;
 use crate::history::History;
@@ -18,6 +17,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QList, QString, QStringList};
 use pictura_core::{BitDepth, ColorMode, Document};
+use pictura_render::planar::buffer_to_rgba_bytes;
 use pictura_render::{
     apply_auto_align, can_auto_align, plan_auto_align, AutoAlignOptions, AutoAlignProjection,
     CompositeScope, DocumentComposite,
@@ -136,7 +136,7 @@ pub fn load_files_into_stack(
     let policy = view.rust().colors.color_policy();
     let mut images = Vec::new();
     let mut failed = Vec::new();
-    for path in super::helpers::list_of_strings(paths) {
+    for path in super::layer_codec::list_of_strings(paths) {
         match decode_file(&path, policy) {
             Some(image) => images.push(image),
             None => failed.push(path),

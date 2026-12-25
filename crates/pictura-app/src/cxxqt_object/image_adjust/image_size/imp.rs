@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::super::helpers::{parse_anchor, parse_resample};
+use super::super::super::layer_codec::{parse_anchor, parse_resample};
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::impl_core::{document_engine_error, JobBar, Outcome};
 use core::pin::Pin;
@@ -244,7 +244,7 @@ pub(super) fn canvas_size_apply(
 }
 
 pub(super) fn preview_image(view: &PictureView, max_side: i32) -> cxx_qt_lib::QImage {
-    use crate::cxxqt_object::helpers_composite::premultiplied_display_image;
+    use crate::cxxqt_object::image_view::premultiplied_display_image;
     let rust = view.rust();
     let Some(doc) = rust.session.doc.as_ref() else {
         return cxx_qt_lib::QImage::default();

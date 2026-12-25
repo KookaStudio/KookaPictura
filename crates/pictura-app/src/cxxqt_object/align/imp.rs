@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers::list_of_strings;
+use super::super::layer_codec::list_of_strings;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QStringList;

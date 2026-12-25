@@ -1,8 +1,9 @@
 mod display;
 mod purge;
 
-use super::helpers::{clamp_region, memory_gate, paint_timing};
-use super::helpers_composite::{crop_planar, current_buffer, into_rgba_frame};
+use super::geometry::clamp_region;
+use super::helpers::{memory_gate, paint_timing};
+use super::image_view::current_buffer;
 use super::presentation::{Dirty, Presentation, Rebuild};
 use super::{qobject, PictureViewRust};
 use crate::history::{History, Restored, Snapshot};
@@ -11,6 +12,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_core::{Document, PsdRect};
+use pictura_render::planar::{crop_planar, into_rgba_frame};
 use pictura_render::DocumentComposite;
 use pictura_select::Selection;
 use std::time::Instant;

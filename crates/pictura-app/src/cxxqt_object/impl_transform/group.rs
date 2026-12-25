@@ -5,7 +5,7 @@
 //! path.
 
 use super::super::document_session::{RepeatTransform, TransformSession};
-use super::super::helpers::layer_has_effects;
+use super::super::geometry::layer_has_effects;
 use super::geometry::{apply_session_transform, source_corners, MapParams};
 use super::link_members;
 use crate::cxxqt_object::edit::Edit;

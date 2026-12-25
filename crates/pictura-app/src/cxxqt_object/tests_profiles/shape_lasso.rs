@@ -2,7 +2,7 @@
 //! (#1185): the polygon fill, its feather and combine, the Magnetic Lasso's
 //! edge field, a shape layer's region composite, and a Fill Pixels shape.
 
-use super::super::helpers::feathered_within;
+use super::super::geometry::feathered_within;
 use super::super::impl_selection::ShapeBox;
 use super::{ms, pixel_layer, PictureViewRust};
 use pictura_core::shape::{coverage_box, outline_in_box, ShapeKind, ShapeOptions};

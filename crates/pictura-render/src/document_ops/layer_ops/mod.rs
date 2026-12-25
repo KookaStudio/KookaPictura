@@ -157,7 +157,9 @@ pub use move_content::{
 pub use neutral::{
     duplicate_is_content_neutral, insertion_is_content_neutral, move_is_content_neutral,
 };
-pub use paths::{flatten_rows, is_background, parent_path, resolve_path, resolve_path_mut};
+pub use paths::{
+    flatten_rows, is_background, parent_path, parse_path, resolve_path, resolve_path_mut,
+};
 pub use perspective_crop::{
     perspective_crop, perspective_crop_refusal, perspective_crop_size, perspective_crop_sized,
 };

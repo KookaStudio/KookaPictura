@@ -2,9 +2,9 @@
 //! (#1274).
 
 use super::*;
-use crate::cxxqt_object::helpers_composite::crop_planar;
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, Knockout, LayerStack};
+use pictura_render::planar::crop_planar;
 
 fn at(mut layer: pictura_core::Layer, left: i32, top: i32) -> pictura_core::Layer {
     let (w, h) = (layer.rect.width(), layer.rect.height());

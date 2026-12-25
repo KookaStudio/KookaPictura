@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::helpers::layer_kind_str;
+use super::super::layer_codec::layer_kind_str;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 

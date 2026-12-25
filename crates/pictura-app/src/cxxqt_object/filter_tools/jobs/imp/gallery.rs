@@ -1,4 +1,4 @@
-use super::super::super::super::helpers_composite::buffer_to_image;
+use super::super::super::super::image_view::buffer_to_image;
 use super::super::super::canvas_proxy::scaled_stack_params;
 use super::*;
 use crate::cxxqt_object::filter_tools::{

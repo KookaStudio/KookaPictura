@@ -11,7 +11,7 @@ use pictura_filters::{
     VpSnapshotStamp, VP_DEFAULT_GRID,
 };
 
-use super::super::super::helpers::active_pixel_layer;
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::document_supported;
 use super::super::jobs::{workspace_preview_checkpoint, workspace_preview_hold};
 use super::lifecycle::{self, Finish, Open, Poll, Stamp};
@@ -501,7 +501,7 @@ pub(super) fn vp_preview_take() -> cxx_qt_lib::QImage {
         ) else {
             return cxx_qt_lib::QImage::default();
         };
-        super::super::super::helpers_composite::rgba_image(frame.rgba, w, h)
+        super::super::super::image_view::rgba_image(frame.rgba, w, h)
     })
 }
 

@@ -1,11 +1,12 @@
 //! Native Files panel backend: reduced-size thumbnails and read-only metadata
 //! for files on disk, using the existing codec/decode pipeline.
 
-use super::super::helpers_composite::{buffer_to_rgba_bytes, rgba_image};
+use super::super::image_view::rgba_image;
 use super::{decode_import, safe_io};
 use cxx_qt_lib::{QImage, QString, QStringList};
 use pictura_codec::{DocumentMetadata, ImageBudget, ImageFormat, OpenOptions};
 use pictura_core::{Document, PsdRect};
+use pictura_render::planar::buffer_to_rgba_bytes;
 
 fn mode_name(mode: pictura_core::ColorMode) -> &'static str {
     use pictura_core::ColorMode;

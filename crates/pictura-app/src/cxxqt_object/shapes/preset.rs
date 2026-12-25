@@ -1,4 +1,4 @@
-use super::super::helpers_composite::rgba_image;
+use super::super::image_view::rgba_image;
 use super::ffi::ShapeSpec;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::preset_library::{decode, Format, Kind, Payload, Shape, ShapeMetadata};

@@ -5,7 +5,7 @@
 use super::*;
 use crate::cxxqt_object::document_session::DocumentSession;
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::helpers_composite::planes_of;
+use crate::cxxqt_object::image_view::planes_of;
 use crate::cxxqt_object::impl_core::mask_display_plane;
 use crate::cxxqt_object::presentation::present_core;
 use crate::history::History;

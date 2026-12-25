@@ -1,4 +1,5 @@
 use super::*;
+use crate::cxxqt_object::image_view::default_layer_mask;
 
 #[test]
 fn selection_becomes_full_frame_mask_that_confines_adjustment() {

@@ -194,8 +194,8 @@ fn hidden_whole(doc: &Document, path: &str) -> PixelBuffer {
 /// equals that crop of the whole composite with the layer hidden (#1274).
 #[test]
 fn liquify_backdrop_reads_its_frame() {
-    use crate::cxxqt_object::helpers_composite::crop_planar;
     use crate::cxxqt_object::picture::readers_fixture::{layered, rect};
+    use pictura_render::planar::crop_planar;
 
     let mut doc = layered(613, 541, false);
     let reference = hidden_whole(&doc, "1");
@@ -226,8 +226,8 @@ fn liquify_backdrop_reads_its_frame() {
 /// whole hidden-layer composite converted (#1274).
 #[test]
 fn vanishing_point_backdrop_streams() {
-    use crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes;
     use crate::cxxqt_object::picture::readers_fixture::layered;
+    use pictura_render::planar::buffer_to_rgba_bytes;
 
     let mut doc = layered(613, 541, true);
     let reference = hidden_whole(&doc, "1");

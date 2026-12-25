@@ -1,7 +1,9 @@
 use super::*;
+use crate::cxxqt_object::image_view::{buffer_to_image, current_buffer};
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::shape::{outline_in_box, ShapeKind, ShapeOptions};
 use pictura_core::{BitDepth, ColorMode, Layer, LayerMask, LayerStack};
+use pictura_render::planar::into_rgba_frame;
 use pictura_render::{ShapeStroke, StrokePosition};
 
 const W: u32 = 2400;

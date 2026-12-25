@@ -1,6 +1,7 @@
 //! Tests for the destructive filter/adjustment application in `impl_filters`.
 
 use super::*;
+use crate::cxxqt_object::layer_codec::adjustment_layer;
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{
     BitDepth, ColorMode, Document, Layer, LockFlags, PsdRect, Samples, SourceChannels,

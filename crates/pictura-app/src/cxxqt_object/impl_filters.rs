@@ -4,7 +4,11 @@ pub(super) use adjustment::NewLayerOptions;
 
 use super::document_session::{FilterPreview, PreviewBaseline};
 use super::filter_map::filter_from_kind_params;
-use super::helpers::*;
+use super::geometry::layer_has_effects;
+use super::hit_testing::active_mask_target;
+use super::layer_codec::{
+    active_layer_visible, active_pixel_layer, active_pixel_layer_mut, filter_from_kind,
+};
 use super::qobject;
 use super::state::PictureViewRust;
 use crate::cxxqt_object::edit::Edit;
@@ -580,7 +584,7 @@ fn apply_mask_op(
         .mask_filter_preview()
         .filter(|(p, _)| p.as_str() == path)
         .map(|(_, coverage)| coverage.clone());
-    let base_path = super::helpers::mask_target_base(path);
+    let base_path = super::hit_testing::mask_target_base(path);
     let (mut mask, selection, original) = {
         let current = rust.session.doc.as_ref()?;
         let original = baseline
@@ -685,7 +689,7 @@ pub(super) fn cancel_filter_preview_session(
                 right: doc.width as i32,
                 bottom: doc.height as i32,
             };
-            let base = super::helpers::mask_target_base(&path);
+            let base = super::hit_testing::mask_target_base(&path);
             *pictura_render::resolve_path_mut(doc, base)? = *original;
             Some(Some(rect))
         }

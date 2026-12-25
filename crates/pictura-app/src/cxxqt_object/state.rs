@@ -184,7 +184,7 @@ impl PictureViewRust {
             .layers
             .edit_target()
             .as_deref()
-            .map(super::helpers::mask_target_base);
+            .map(super::hit_testing::mask_target_base);
         if target_base != target.anchor() {
             self.layers.set_edit_target(None);
         }

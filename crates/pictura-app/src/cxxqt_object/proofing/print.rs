@@ -1,5 +1,5 @@
 use super::*;
-use crate::cxxqt_object::{helpers_composite, picture};
+use crate::cxxqt_object::picture;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use ffi::PrintRaster;
@@ -55,7 +55,7 @@ pub(super) fn print_source_preview(view: &PictureView, max_side: u32) -> PrintRa
     rgb_raster(
         buffer.width,
         buffer.height,
-        helpers_composite::buffer_to_rgba_bytes(&buffer),
+        pictura_render::planar::buffer_to_rgba_bytes(&buffer),
     )
 }
 
@@ -442,7 +442,7 @@ pub(super) fn print_document_raster(
     } else {
         picture::stream_picture(doc, view, picture::whole(doc), |_, band| {
             conversion.append(
-                &helpers_composite::buffer_to_rgba_bytes(&band),
+                &pictura_render::planar::buffer_to_rgba_bytes(&band),
                 &mut samples,
             );
         });
@@ -556,7 +556,7 @@ pub(super) fn print_document_preview(
         }
         pixels
     } else {
-        conversion.flatten(&helpers_composite::buffer_to_rgba_bytes(&reduced))
+        conversion.flatten(&pictura_render::planar::buffer_to_rgba_bytes(&reduced))
     };
     conversion.append_pixels(&pixels, &mut samples);
     let settings = parse(settings);

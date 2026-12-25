@@ -1,8 +1,8 @@
 //! Whole-layer area operations from Path Selection's options bar.
 
 use super::*;
-use crate::cxxqt_object::helpers::container_slice;
 use crate::cxxqt_object::impl_layers_select::{remap_links_after_delete, remap_path_after_delete};
+use crate::cxxqt_object::layer_codec::container_slice;
 use pictura_core::Layer;
 use pictura_select::PathAreaOperation;
 
@@ -33,7 +33,7 @@ fn eligible_layers<'a>(
         if pictura_render::parent_path(path) != parent {
             return None;
         }
-        let index = path.rsplit('/').next()?.parse::<usize>().ok()?;
+        let index = crate::cxxqt_object::layer_codec::leaf_index(path)?;
         let layer = siblings.get(index)?;
         let mask = layer.vector_mask.as_ref()?;
         if layer.clipping

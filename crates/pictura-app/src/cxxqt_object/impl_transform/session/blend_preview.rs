@@ -9,7 +9,7 @@
 //! rectangle, drawn with source composition over the live canvas.
 
 use super::preview;
-use crate::cxxqt_object::helpers_composite::buffer_to_image;
+use crate::cxxqt_object::image_view::buffer_to_image;
 use cxx_qt_lib::QImage;
 use pictura_core::{
     BlendMode, Channel, ColorLabel, Document, Layer, LayerParts, LayerStack, LockFlags,

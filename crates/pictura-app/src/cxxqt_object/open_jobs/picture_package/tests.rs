@@ -149,8 +149,8 @@ fn package_outputs_profiled_transparency_white_and_print_resolution() {
         pictura_codec::document_resolution(document).unwrap().ppi,
         72.0
     );
-    let current = crate::cxxqt_object::helpers_composite::current_buffer(document, false);
-    let rgba = crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes(&current);
+    let current = crate::cxxqt_object::image_view::current_buffer(document, false);
+    let rgba = pictura_render::planar::buffer_to_rgba_bytes(&current);
     assert!(rgba
         .as_chunks::<4>()
         .0

@@ -14,7 +14,7 @@ use pictura_filters::catalogue;
 use pictura_render::Adjustment;
 
 use super::super::document_session::{FilterPreview, PreviewBaseline};
-use super::super::helpers::layer_has_effects;
+use super::super::geometry::layer_has_effects;
 use super::super::qobject::PictureView;
 use super::super::state::PictureViewRust;
 use crate::cxxqt_object::edit::structural;
@@ -23,7 +23,7 @@ use crate::cxxqt_object::edit::structural;
 /// carrying a smart object, with no layer mask targeted. Linked and legacy
 /// objects count, so the destructive paths refuse them.
 pub(in crate::cxxqt_object) fn on_smart_object(rust: &PictureViewRust) -> bool {
-    !crate::cxxqt_object::helpers::mask_editing(rust)
+    !crate::cxxqt_object::hit_testing::mask_editing(rust)
         && rust
             .session
             .doc
@@ -35,7 +35,7 @@ pub(in crate::cxxqt_object) fn on_smart_object(rust: &PictureViewRust) -> bool {
 
 /// The path of the embedded Smart Object a Smart Filter can attach to.
 pub(in crate::cxxqt_object) fn smart_filter_target(rust: &PictureViewRust) -> Option<String> {
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return None;
     }
     let doc = rust.session.doc.as_ref()?;

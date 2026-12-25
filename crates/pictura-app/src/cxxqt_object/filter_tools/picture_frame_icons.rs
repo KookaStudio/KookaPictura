@@ -6,9 +6,10 @@ use cxx_qt_lib::QImage;
 use pictura_core::{job::JobProgress, PixelBuffer};
 use pictura_filters::{catalogue::default_filter, Filter, FilterKind};
 
-use super::super::helpers_composite::{rgba_image, write_job_rgba_bytes};
+use super::super::image_view::rgba_image;
 use super::jobs::check_job;
 use super::workspace_render::{Frame, Queue};
+use pictura_render::planar::write_job_rgba_bytes;
 
 static ICONS: LazyLock<Mutex<Queue>> = LazyLock::new(|| Mutex::new(Queue::default()));
 
@@ -61,10 +62,10 @@ pub(super) fn filter_picture_frame_icons_cancel() {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::helpers_composite::buffer_to_rgba_bytes;
     use super::super::jobs::workspace_pause_once;
     use super::*;
     use pictura_core::job;
+    use pictura_render::planar::buffer_to_rgba_bytes;
 
     #[test]
     fn picture_frame_picker_matches_icons_and_cancels_partial_atlas() {

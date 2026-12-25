@@ -1,7 +1,6 @@
-use super::super::helpers::{
-    active_layer_visible, active_pixel_layer, mask_editing, rgba_from_argb,
-};
+use super::super::hit_testing::mask_editing;
 use super::super::impl_paint::tool_recording;
+use super::super::layer_codec::{active_layer_visible, active_pixel_layer, rgba_from_argb};
 use super::brush_tip::sampled_tip;
 use super::imp::{restricted_depth, sampled_surface, unlocked_background};
 use super::PictureView;

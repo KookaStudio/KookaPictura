@@ -12,14 +12,16 @@ use pictura_core::{PixelBuffer, PsdRect};
 use pictura_filters::{LiquifyBrush, LiquifyMesh, LiquifySource, LiquifyTool};
 use pictura_select::Selection;
 
-use super::super::super::helpers::active_pixel_layer;
-use super::super::super::helpers_composite::{layer_buffer_within, rgba_image};
+use super::super::super::hit_testing::mask_editing;
+use super::super::super::image_view::rgba_image;
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::hidden_layer_region;
 use super::super::jobs::{
     commit_source_state, filter_display_buffer, workspace_preview_checkpoint,
     workspace_preview_hold, SourceState,
 };
 use super::super::workspace_render::{Frame, Queue};
+use pictura_render::planar::layer_buffer_within;
 
 /// ponytail: the eight most recent meshes stay in memory for the process; a
 /// Last Filter that names an older one is refused, and none survive a
@@ -207,7 +209,7 @@ pub(super) const TOOLS: [LiquifyTool; 10] = [
 
 pub(super) fn liquify_begin(view: &PictureView) -> bool {
     let rust = view.rust();
-    if crate::cxxqt_object::helpers::mask_editing(rust) && !quick_mask_layer_target(rust) {
+    if mask_editing(rust) && !quick_mask_layer_target(rust) {
         return false;
     }
     let Some(doc) = rust.session.doc.as_ref() else {
