@@ -40,7 +40,9 @@
 #include "workspace_store.h"
 
 #include <QtCore/QRect>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QResizeEvent>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QMenu>
@@ -62,6 +64,24 @@ namespace {
 // metric.
 constexpr int kWorkspaceMinWidth = 160;
 constexpr int kWorkspaceFrameWidth = 3;
+
+bool isPanelKeyPress(const QKeyEvent* event)
+{
+    // A tab click can leave keyboard focus in another group. Opening the
+    // menu with Alt or F10 must not reactivate that focus owner.
+    switch (event->key()) {
+    case Qt::Key_Shift:
+    case Qt::Key_Control:
+    case Qt::Key_Meta:
+    case Qt::Key_Alt:
+    case Qt::Key_AltGr:
+    case Qt::Key_F10:
+    case Qt::Key_Menu:
+        return false;
+    default:
+        return !event->modifiers().testFlag(Qt::AltModifier);
+    }
+}
 
 } // namespace
 
@@ -139,9 +159,43 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
             }
         });
     }
+    qApp->installEventFilter(this);
 }
 
 PanelHost::~PanelHost() = default;
+
+bool PanelHost::eventFilter(QObject* watched, QEvent* event)
+{
+    // An already-selected tab and controls inside a panel can both receive
+    // input without changing the tab index. Hiding a tab can change it silently.
+    if (event->type() == QEvent::MouseButtonPress
+        || (event->type() == QEvent::KeyPress && isPanelKeyPress(static_cast<QKeyEvent*>(event)))) {
+        for (auto* widget = qobject_cast<QWidget*>(watched); widget; widget = widget->parentWidget()) {
+            if (auto* group = qobject_cast<PanelGroup*>(widget)) {
+                activatePanelGroup(group);
+                break;
+            }
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void PanelHost::activatePanelGroup(PanelGroup* group)
+{
+    if (group != activeGroup_ && workspaceColumnForGroup(group)) {
+        activeGroup_ = group;
+    }
+}
+
+PanelColumn* PanelHost::workspaceColumnForGroup(PanelGroup* group) const
+{
+    if (!group || group->visibleTitles().isEmpty()) {
+        return nullptr;
+    }
+    const QString name = group->currentPanelName();
+    PanelColumn* owner = columnForPanel(name);
+    return owner && !owner->isFooter() && owner->resolveFlyoutGroup(name) == group ? owner : nullptr;
+}
 
 void PanelHost::buildFrameLines()
 {
@@ -847,12 +901,21 @@ void PanelHost::setPanelVisible(const QString& objectName, bool visible)
     }
     if (owner) {
         const bool openingFooter = visible && owner == footerColumn_ && owner->isHidden();
+        if (visible && !owner->isFooter() && !owner->isPanelVisible(objectName)) {
+            if (PanelColumn* target = workspaceColumnForGroup(activeGroup_)) {
+                owner->moveHiddenPanel(objectName, target, activeGroup_);
+                // Empty-column cleanup may have rehomed a floating destination.
+                owner = columnForPanel(objectName);
+                if (!owner) {
+                    return;
+                }
+            }
+        }
         owner->showPanel(objectName, visible);
         if (openingFooter && !owner->isHidden()) {
             resizeMeasurementLogFooter();
         }
-        if (visible && panelChromeVisible_ && measurementLogPanel_
-            && objectName == measurementLogPanel_->objectName()) {
+        if (visible && panelChromeVisible_) {
             owner->revealPanelContent(objectName);
         }
     }

@@ -163,6 +163,9 @@ public:
     // floated panel has left `groups_`, so close/show/Window-menu lookups must
     // consult this before concluding the panel is unknown.
     PanelFloat* floatForPanel(const QString& objectName) const;
+    // Phase 7: a compact icon lives either in a docked group (`groups_`) or in a
+    // live float, so the flyout resolves both before it opens.
+    PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
     QList<PanelGroup*> groups() const { return groups_; }
 
     // M43 multi-column host. `side` is derived from the splitter order relative
@@ -170,6 +173,7 @@ public:
     PanelSide side() const;
 
     bool showPanel(const QString& objectName, bool visible);
+    void moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination);
     void togglePanelPresentation(const QString& objectName, bool keepDocked = false);
     bool isPanelVisible(const QString& objectName) const;
     void closeGroup(PanelGroup* group);
@@ -496,10 +500,8 @@ private:
     void clearIconStrip();
     void updateIconStripLabels();
     void ensureFlyout();
-    void openIconFlyout(const QString& objectName, const QPoint& globalPos);
-    // Phase 7: a compact icon lives either in a docked group (`groups_`) or in a
-    // live float, so the flyout resolves both before it opens.
-    PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
+    void openIconFlyout(const QString& objectName, const QPoint& globalPos,
+                        bool activateGroup = true);
     void closeIconFlyout();
     // Remove a group from the flyout without restoring it (it is being dragged
     // out into its own overlay).

@@ -805,6 +805,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] **Dockable panels**, a dark theme, a remembered layout, and the
       Essentials, Painting, Photography and Typography workspaces.
       `crates/pictura-app/cpp/panel_host_workspaces.cpp`.
+- [x] Window and Type menus reopen hidden panels in the last active group (#928).
 - [x] **The toolbox, the options bar, and the keyboard-shortcuts editor.**
       `crates/pictura-app/cpp/toolbox.cpp`.
 - [x] The Adjustments panel icon grid (#509)
