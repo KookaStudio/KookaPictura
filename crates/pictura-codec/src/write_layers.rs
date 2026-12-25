@@ -748,7 +748,11 @@ mod tests {
         assert_eq!(emitted, expected);
 
         let edited = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
-        for (channel, plane) in layer.channels_mut().iter_mut().zip(edited.as_chunks::<4>().0) {
+        for (channel, plane) in layer
+            .channels_mut()
+            .iter_mut()
+            .zip(edited.as_chunks::<4>().0)
+        {
             channel.data = plane.to_vec().into();
         }
         let planes = crate::source_planes::lab_layer_color_planes(&layer, 8);
