@@ -1,3 +1,4 @@
+use crate::adjustment_params::fields as loc;
 use crate::layer_content_budget::ContentAlloc;
 use crate::DescValue;
 use pictura_core::{
@@ -67,7 +68,7 @@ pub fn decode_levels(d: &[u8]) -> Option<Adjustment> {
     // A short block (some writers stop after the composite) or a zero-filled
     // record has no channel adjustment.
     let channel = |k: usize| {
-        let record = d.get(2 + 10 * k..2 + 10 * (k + 1));
+        let record = d.get(loc::levels_start(k)..loc::levels_start(k + 1));
         if record.is_none_or(|bytes| bytes.iter().all(|&b| b == 0)) {
             return Some(None);
         }
@@ -96,12 +97,12 @@ const LEVELS_IDENTITY: LevelsChannel = LevelsChannel {
 
 /// `levl` record `k`, or `None` when it is out of range or invalid.
 fn levels_record(d: &[u8], k: usize) -> Option<LevelsChannel> {
-    let at = 2 + 10 * k;
-    let input_black = be_u16(d, at)?;
-    let input_white = be_u16(d, at + 2)?;
-    let output_black = be_u16(d, at + 4)?;
-    let output_white = be_u16(d, at + 6)?;
-    let gamma = be_u16(d, at + 8)?;
+    let [ib, iw, ob, ow, g] = loc::levels(k);
+    let input_black = ib.read(d)?;
+    let input_white = iw.read(d)?;
+    let output_black = ob.read(d)?;
+    let output_white = ow.read(d)?;
+    let gamma = g.read(d)?;
     if input_black >= input_white || gamma == 0 {
         return None;
     }
@@ -142,11 +143,11 @@ pub(crate) fn decode_hue_saturation_using(
     if be_u16(d, 0)? != 2 {
         return None;
     }
-    let flag = *d.get(2)? != 0;
-    let marker = *d.get(3)?;
-    let colorize_hue = be_i16(d, 4)?;
-    let colorize_saturation = be_i16(d, 6)?;
-    let colorize_lightness = be_i16(d, 8)?;
+    let flag = *d.get(loc::COLORIZE_FLAG)? != 0;
+    let marker = *d.get(loc::COLORIZE_MARKER)?;
+    let colorize_hue = loc::COLORIZE[0].read(d)?;
+    let colorize_saturation = loc::COLORIZE[1].read(d)?;
+    let colorize_lightness = loc::COLORIZE[2].read(d)?;
     let colorize = flag
         && (marker == HUE2_COLORIZE_MARKER
             || [colorize_hue, colorize_saturation, colorize_lightness] != [0, 0, 0]);
@@ -157,9 +158,10 @@ pub(crate) fn decode_hue_saturation_using(
     {
         return None;
     }
-    let hue = be_i16(d, 10)?;
-    let saturation = be_i16(d, 12)?;
-    let lightness = be_i16(d, 14)?;
+    let master = loc::hue_settings(0);
+    let hue = master[0].read(d)?;
+    let saturation = master[1].read(d)?;
+    let lightness = master[2].read(d)?;
     if !(-180..=180).contains(&hue)
         || !(-100..=100).contains(&saturation)
         || !(-100..=100).contains(&lightness)
@@ -168,13 +170,14 @@ pub(crate) fn decode_hue_saturation_using(
     }
     let mut ranges = Vec::new();
     for (k, default) in HUE_RANGE_BANDS.iter().enumerate() {
-        let at = 16 + 14 * k;
+        let at = loc::hue_range(k);
         // An older or truncated block stops after Master.
         let Some(record) = d.get(at..at + 14) else {
             break;
         };
         let v = |i: usize| i16::from_be_bytes([record[2 * i], record[2 * i + 1]]);
-        let (hue, saturation, lightness) = (v(4), v(5), v(6));
+        let [h, s, l] = loc::hue_settings(k + 1);
+        let (hue, saturation, lightness) = (h.read(d)?, s.read(d)?, l.read(d)?);
         let band = if record[..8].iter().all(|&b| b == 0) {
             *default
         } else {
@@ -237,7 +240,7 @@ pub fn hue_saturation_band(data: &AdjustmentData, range: usize) -> Option<[i16; 
     if !matches!(&data.key, b"hue2" | b"hue ") || range >= HUE_RANGE_BANDS.len() {
         return None;
     }
-    let at = 16 + 14 * range;
+    let at = loc::hue_range(range);
     let record = data.data.get(at..at + 8)?;
     if record.iter().all(|&b| b == 0) {
         return Some(HUE_RANGE_BANDS[range]);
@@ -259,7 +262,7 @@ pub fn set_hue_saturation_band(
         return None;
     }
     decode_hue_saturation(&data.data)?;
-    let at = 16 + 14 * range;
+    let at = loc::hue_range(range);
     if data.data.len() < at + 8
         || band.iter().any(|v| !(0..=360).contains(v))
         || band == [0, 0, 0, 0]
@@ -286,9 +289,9 @@ pub fn decode_exposure(d: &[u8]) -> Option<Adjustment> {
     if be_u16(d, 0)? != 1 {
         return None;
     }
-    let exposure = be_f32(d, 2)? as f64;
-    let offset = be_f32(d, 6)? as f64;
-    let gamma = be_f32(d, 10)? as f64;
+    let exposure = loc::floats(0).read(d)? as f64;
+    let offset = loc::floats(1).read(d)? as f64;
+    let gamma = loc::floats(2).read(d)? as f64;
     if !exposure.is_finite() || !offset.is_finite() || !gamma.is_finite() || gamma <= 0.0 {
         return None;
     }
@@ -309,25 +312,22 @@ pub fn decode_exposure(d: &[u8]) -> Option<Adjustment> {
 /// are read, so an unpadded 17–19 byte payload still decodes while 20-byte
 /// writers round-trip.
 pub fn decode_photo_filter(d: &[u8]) -> Option<Adjustment> {
-    let (color, density, preserve_luminosity) = match be_u16(d, 0)? {
+    let version = be_u16(d, 0)?;
+    let color = match version {
         2 => {
-            let component = |at: usize| -> Option<u8> {
-                let v = be_u16(d, at)?;
-                (v <= 255).then_some(v as u8)
-            };
-            (
-                [component(4)?, component(6)?, component(8)?],
-                be_u32(d, 12)?,
-                *d.get(16)? != 0,
-            )
+            let [r, g, b] = loc::PHOTO_RGB;
+            [
+                u8::try_from(r.read(d)?).ok()?,
+                u8::try_from(g.read(d)?).ok()?,
+                u8::try_from(b.read(d)?).ok()?,
+            ]
         }
-        3 => (
-            xyz_d50_to_srgb_u8([be_u32(d, 2)?, be_u32(d, 6)?, be_u32(d, 10)?]),
-            be_u32(d, 14)?,
-            *d.get(18)? != 0,
-        ),
+        3 => xyz_d50_to_srgb_u8([be_u32(d, 2)?, be_u32(d, 6)?, be_u32(d, 10)?]),
         _ => return None,
     };
+    let (amount, preserve) = loc::photo_filter(version == 3);
+    let density = amount.read(d)?;
+    let preserve_luminosity = *d.get(preserve)? != 0;
     if density > 100 {
         return None;
     }
@@ -355,8 +355,8 @@ pub fn decode_vibrance(d: &[u8]) -> Option<Adjustment> {
 }
 
 pub fn vibrance_from_desc(obj: &DescValue) -> Option<Adjustment> {
-    let vibrance = desc_long_or(obj, b"vibrance", 0.0)?;
-    let saturation = desc_long_or(obj, b"Strt", 0.0)?;
+    let vibrance = desc_long_or(obj, loc::VIBRANCE, 0.0)?;
+    let saturation = desc_long_or(obj, loc::SATURATION, 0.0)?;
     if !(-100.0..=100.0).contains(&vibrance) || !(-100.0..=100.0).contains(&saturation) {
         return None;
     }
@@ -370,8 +370,8 @@ pub fn vibrance_from_desc(obj: &DescValue) -> Option<Adjustment> {
 /// `0..=100`. An out-of-range amount is rejected so a corrupt file cannot render
 /// a different adjustment.
 pub fn decode_shadows_highlights(d: &[u8]) -> Option<Adjustment> {
-    let shadows = be_u16(d, 0)?;
-    let highlights = be_u16(d, 2)?;
+    let shadows = loc::SHADOW_AMOUNT.read(d)?;
+    let highlights = loc::HIGHLIGHT_AMOUNT.read(d)?;
     if shadows > 100 || highlights > 100 {
         return None;
     }
@@ -387,21 +387,19 @@ pub fn decode_shadows_highlights_local(d: &[u8]) -> Option<Adjustment> {
     if d.len() != 24 || be_u16(d, 4)? != 1 {
         return None;
     }
-    let unsigned = |offset| be_u16(d, offset).map(f64::from);
-    let signed = |offset| be_u16(d, offset).map(|v| f64::from(v as i16));
     let params = ShadowsHighlightsParams {
-        shadows_amount: unsigned(0)?,
-        highlights_amount: unsigned(2)?,
+        shadows_amount: f64::from(loc::SHADOW_AMOUNT.read(d)?),
+        highlights_amount: f64::from(loc::HIGHLIGHT_AMOUNT.read(d)?),
         local: Some(ShadowsHighlightsOptions {
-            shadows_width: unsigned(6)?,
-            shadows_radius: unsigned(8)?,
-            highlights_width: unsigned(10)?,
-            highlights_radius: unsigned(12)?,
-            brightness: signed(14)?,
-            color_correction: signed(16)?,
-            midtone_contrast: signed(18)?,
-            black_clip: unsigned(20)? / 100.0,
-            white_clip: unsigned(22)? / 100.0,
+            shadows_width: f64::from(loc::SHADOW_WIDTH.read(d)?),
+            shadows_radius: f64::from(loc::SHADOW_RADIUS.read(d)?),
+            highlights_width: f64::from(loc::HIGHLIGHT_WIDTH.read(d)?),
+            highlights_radius: f64::from(loc::HIGHLIGHT_RADIUS.read(d)?),
+            brightness: f64::from(loc::LOCAL_BRIGHTNESS.read(d)?),
+            color_correction: f64::from(loc::COLOR_CORRECTION.read(d)?),
+            midtone_contrast: f64::from(loc::MIDTONE_CONTRAST.read(d)?),
+            black_clip: f64::from(loc::BLACK_CLIP.read(d)?) / 100.0,
+            white_clip: f64::from(loc::WHITE_CLIP.read(d)?) / 100.0,
         }),
     };
     params
@@ -419,24 +417,21 @@ pub fn decode_black_white(d: &[u8]) -> Option<Adjustment> {
 }
 
 pub fn black_white_from_desc(obj: &DescValue) -> Option<Adjustment> {
-    let red = desc_long_or(obj, b"Rd  ", 40.0)?;
-    let yellow = desc_long_or(obj, b"Yllw", 60.0)?;
-    let green = desc_long_or(obj, b"Grn ", 40.0)?;
-    let cyan = desc_long_or(obj, b"Cyn ", 60.0)?;
-    let blue = desc_long_or(obj, b"Bl  ", 20.0)?;
-    let magenta = desc_long_or(obj, b"Mgnt", 80.0)?;
+    let channel = |(key, default)| desc_long_or(obj, key, default);
+    let [r, y, g, c, b, m] = loc::BW.map(channel);
+    let [red, yellow, green, cyan, blue, magenta] = [r?, y?, g?, c?, b?, m?];
     if [red, yellow, green, cyan, blue, magenta]
         .into_iter()
         .any(|v| !(-200.0..=300.0).contains(&v))
     {
         return None;
     }
-    let tint = match desc_item(obj, b"useTint") {
+    let tint = match desc_item(obj, loc::TINT) {
         Some(DescValue::Bool(b)) => *b,
         Some(_) => return None,
         None => false,
     };
-    let tint_color = match desc_item(obj, b"tintColor") {
+    let tint_color = match desc_item(obj, loc::TINT_COLOR) {
         Some(value) => decode_tint_color(value)?,
         None => [0, 0, 0],
     };

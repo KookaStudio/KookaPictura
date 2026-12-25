@@ -6,9 +6,10 @@
 //! Light layer is unknown without a CC-saved file, so Photoshop does not read
 //! this block; the file's composite still shows the adjustment.
 
+use crate::adjustment_params::fields as loc;
 use pictura_core::{Adjustment, AdjustmentData, LightParams};
 
-use super::basic::{be_f32, be_u16};
+use super::basic::be_u16;
 
 const VERSION: u16 = 1;
 const LEN: usize = 2 + 6 * 4;
@@ -32,7 +33,7 @@ pub fn decode_light(d: &[u8]) -> Option<Adjustment> {
     }
     let mut v = [0.0; 6];
     for (i, slot) in v.iter_mut().enumerate() {
-        let x = be_f32(d, 2 + 4 * i)? as f64;
+        let x = loc::floats(i).read(d)? as f64;
         let limit = if i == 0 { 5.0 } else { 100.0 };
         if !x.is_finite() || x.abs() > limit {
             return None;

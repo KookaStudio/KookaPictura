@@ -13,21 +13,22 @@
 //! zero bytes. The CMYK interpretation is inferred: no independent decoder
 //! models it, so it is covered by round-trip and hand-built bytes only.
 
+use crate::adjustment_params::fields as loc;
 use pictura_core::AdjustmentData;
 use pictura_core::{Adjustment, ChannelMixerParams};
 
-use super::basic::{be_i16, be_u16};
+use super::basic::be_i16;
 
-fn read_row(d: &[u8], at: usize) -> Option<([f64; 4], f64)> {
+fn read_row(d: &[u8], output: usize) -> Option<([f64; 4], f64)> {
     let mut sources = [0.0f64; 4];
     for (i, source) in sources.iter_mut().enumerate() {
-        let value = be_i16(d, at + i * 2)?;
+        let value = loc::mixer(output, i).read(d)?;
         if !(-200..=200).contains(&value) {
             return None;
         }
         *source = value as f64;
     }
-    let constant = be_i16(d, at + 8)?;
+    let constant = loc::mixer(output, 4).read(d)?;
     if !(-200..=200).contains(&constant) {
         return None;
     }
@@ -45,9 +46,9 @@ pub fn decode_channel_mixer(d: &[u8]) -> Option<Adjustment> {
     if be_i16(d, 0)? != 1 {
         return None;
     }
-    let monochrome = be_u16(d, 2)? != 0;
+    let monochrome = loc::MONOCHROME.read(d)? != 0;
     if monochrome {
-        let (gray, gray_constant) = read_row(d, 4)?;
+        let (gray, gray_constant) = read_row(d, 0)?;
         return Some(Adjustment::ChannelMixer(ChannelMixerParams {
             monochrome: true,
             red: [gray[0], gray[1], gray[2]],
@@ -60,7 +61,7 @@ pub fn decode_channel_mixer(d: &[u8]) -> Option<Adjustment> {
     let mut rows = [[0.0f64; 4]; 4];
     let mut constants = [0.0f64; 4];
     for (index, (row, constant)) in rows.iter_mut().zip(constants.iter_mut()).enumerate() {
-        (*row, *constant) = read_row(d, 4 + index * 10)?;
+        (*row, *constant) = read_row(d, index)?;
     }
     Some(Adjustment::ChannelMixer(ChannelMixerParams {
         monochrome: false,

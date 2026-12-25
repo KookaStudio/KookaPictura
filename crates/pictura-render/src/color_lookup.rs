@@ -12,12 +12,14 @@
 
 use pictura_adjust::{Adjustment, ColorLookupKind};
 pub use pictura_codec::layer_content::color_lookup::{encode_color_lookup, identity_cube};
+#[cfg(test)]
 use pictura_codec::DescValue;
 use pictura_core::AdjustmentData;
 #[cfg(test)]
 use pictura_core::ColorLookupParams;
 
 use crate::color_lookup_presets::{preset_cube, COLOR_LOOKUP_PRESETS};
+#[cfg(test)]
 use crate::composite::desc_item;
 #[cfg(test)]
 use pictura_codec::layer_content::color_lookup::decode_color_lookup;
@@ -26,12 +28,7 @@ use pictura_codec::layer_content::color_lookup::decode_color_lookup;
 /// when `d` does not carry a preset name (a hand-authored file, or a block that
 /// is not a Color Lookup).
 pub fn color_lookup_preset_index(d: &AdjustmentData) -> Option<usize> {
-    let obj = pictura_codec::read_descriptor(d.data.get(2..)?).ok()?;
-    let name = match desc_item(&obj, b"Nm  ")? {
-        DescValue::Text(s) => s.as_str(),
-        _ => return None,
-    };
-    COLOR_LOOKUP_PRESETS.iter().position(|p| *p == name)
+    pictura_codec::adjustment_params::preset_index(d, &COLOR_LOOKUP_PRESETS)
 }
 
 /// A Color Lookup block `d` with its lookup replaced by preset `index`'s

@@ -45,10 +45,12 @@ pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
     let d = &data.data;
     match &data.key {
         b"nvrt" | b"invr" => Some(Adjustment::Invert),
-        b"post" => basic::be_u16(d, 0)
+        b"post" => crate::adjustment_params::fields::POSTERIZE_LEVELS
+            .read(d)
             .filter(|v| (2..=255).contains(v))
             .map(|v| Adjustment::Posterize(v as u8)),
-        b"thrs" => basic::be_u16(d, 0)
+        b"thrs" => crate::adjustment_params::fields::THRESHOLD_LEVEL
+            .read(d)
             .filter(|v| (1..=255).contains(v))
             .map(|v| Adjustment::Threshold(v as u8)),
         b"brit" => brightness_contrast::decode_brit(d),
