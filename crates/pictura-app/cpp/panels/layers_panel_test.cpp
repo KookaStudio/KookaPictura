@@ -2,7 +2,9 @@
 
 #include "layers_filter_bar.h"
 #include "layers_filter_proxy.h"
+#include "layer_row_delegate.h"
 #include "layers_panel_internal.h"
+#include "layers_tree_view.h"
 #include "percent_field.h"
 
 #include "api/layers_bridge.h"

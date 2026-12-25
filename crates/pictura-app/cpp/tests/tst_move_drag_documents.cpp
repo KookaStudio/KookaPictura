@@ -23,7 +23,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "move_drag.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_drag_mime.h"
 #include "tools.h"
 
 #include "api/document_bridge.h"

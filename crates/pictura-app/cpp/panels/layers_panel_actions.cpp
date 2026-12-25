@@ -1,6 +1,6 @@
 #include "layers_panel.h"
 
-#include "layers_panel_internal.h"
+#include "layers_panel_model.h"
 #include "command_ids.h"
 #include "commands.h"
 #include "dialogs.h"

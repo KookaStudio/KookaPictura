@@ -4,7 +4,8 @@
 
 #include "layers_panel.h"
 
-#include "layers_panel_internal.h"
+#include "layer_row_delegate.h"
+#include "layers_tree_view.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QModelIndex>

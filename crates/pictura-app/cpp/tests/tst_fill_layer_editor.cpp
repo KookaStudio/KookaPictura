@@ -18,6 +18,7 @@
 #include "panels/adjustments_panel.h"
 #include "panels/color_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/layer_label_color.h"
 #include "panels/layers_panel_model.h"
 #include "panels/swatches_panel.h"
 #include "pattern_fill_dialog.h"

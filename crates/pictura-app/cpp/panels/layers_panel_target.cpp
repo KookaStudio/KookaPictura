@@ -1,6 +1,7 @@
 #include "layers_panel.h"
 
 #include "layers_panel_model.h"
+#include "layers_tree_view.h"
 
 #include "api/layers_bridge.h"
 #include "api/transform_bridge.h"

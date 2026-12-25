@@ -8,7 +8,10 @@
 
 #include "export_as_dialog.h"
 #include "layer_style_dialog.h"
-#include "layers_panel_internal.h"
+#include "layer_row_delegate.h"
+#include "layer_label_color.h"
+#include "layers_panel_model.h"
+#include "layers_tree_view.h"
 #include "layers_row_actions.h"
 #include "smart_filter_blending_dialog.h"
 

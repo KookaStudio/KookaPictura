@@ -7,7 +7,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_drag_mime.h"
 #include "api/layers_bridge.h"
 
 #include <QtCore/QCoreApplication>
@@ -15,6 +15,7 @@
 #include <QtGui/QColor>
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QDropEvent>
+#include <QtWidgets/QApplication>
 
 #include <memory>
 

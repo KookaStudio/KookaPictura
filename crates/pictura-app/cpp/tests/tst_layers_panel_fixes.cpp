@@ -36,7 +36,9 @@
 #include "frame.h"
 #include "panels/color_panel.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_row_delegate.h"
+#include "panels/layer_label_color.h"
+#include "panels/layers_panel_model.h"
 #include "panels/percent_field.h"
 #include "selftest_paint_fixture.h"
 

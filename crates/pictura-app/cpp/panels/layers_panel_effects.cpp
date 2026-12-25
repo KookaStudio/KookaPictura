@@ -7,6 +7,7 @@
 #include "api/layers_bridge.h"
 #include "layer_style_dialog.h"
 #include "layers_panel_model.h"
+#include "layers_tree_view.h"
 #include "styles_panel.h"
 
 #include <QtCore/QSet>

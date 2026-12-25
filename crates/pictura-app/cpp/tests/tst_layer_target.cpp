@@ -24,7 +24,7 @@
 #include "frame.h"
 #include "panels/history_panel.h"
 #include "panels/layers_panel.h"
-#include "panels/layers_panel_internal.h"
+#include "panels/layer_drag_mime.h"
 #include "panels/properties_panel.h"
 
 #include "api/layers_bridge.h"
