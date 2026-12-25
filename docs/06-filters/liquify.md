@@ -154,7 +154,7 @@ Pictura's mesh file is little-endian and unpadded:
 | 0 | 8 bytes | magic `KPLQMESH` |
 | 8 | u32 | version, `1` |
 | 12, 16 | u32, u32 | layer width and height, each 1–300,000 |
-| 20 | u32 | layer pixels per node, 1–64 |
+| 20 | u32 | layer pixels per node: 2 up to 4.2 million layer pixels, 4 up to 32 million, else 8 |
 | 24, 28 | u32, u32 | columns and rows, each `ceil(side / cell) + 2` |
 | 32 | f32 pairs | inverse offset `(dx, dy)` per node, row-major |
 
