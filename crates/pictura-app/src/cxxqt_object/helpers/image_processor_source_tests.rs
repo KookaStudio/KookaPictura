@@ -147,3 +147,20 @@ fn psd_source_uses_bounded_document_decode() {
     assert_eq!((source.document.width, source.document.height), (3, 2));
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn file_open_applies_jpeg_orientation_once() {
+    let metadata = pictura_codec::RasterMetadata {
+        exif: Some(exif_orientation(6)),
+        ..Default::default()
+    };
+    let encoded = pictura_codec::embed_raster_metadata(&jpeg_fixture(), "jpeg", &metadata).unwrap();
+    let path = temp_jpeg(&encoded, "file-open");
+    let opened =
+        super::super::super::open_jobs::decode_image(path.to_str().unwrap(), false, &|_, _| {})
+            .unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!((opened.doc.width, opened.doc.height), (2, 3));
+    let saved = pictura_codec::raster_metadata(&opened.doc);
+    assert_eq!(saved.exif, Some(exif_orientation(1)));
+}

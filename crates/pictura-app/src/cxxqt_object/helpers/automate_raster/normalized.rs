@@ -174,7 +174,11 @@ pub(in crate::cxxqt_object) fn decode_oriented_with_profile(
     let (width, height) = probe(bytes, extension)?;
     let info = ImageInfo::inspect(bytes)?;
     let rotation = info.exif.map(orientation).transpose()?.unwrap_or(1);
-    let exif = info.exif.map(normalized_exif).transpose()?;
+    let exif = if bytes.starts_with(&[0xff, 0xd8]) {
+        info.exif.and_then(pictura_codec::imported_jpeg_exif)
+    } else {
+        info.exif.map(normalized_exif).transpose()?
+    };
     let icc = info.profile_bytes(bytes)?;
     if let Some(ref profile) = icc {
         let channels = Profile::from_icc(profile)
@@ -508,7 +512,12 @@ fn to_srgb(
     }
 }
 
-fn orient(input: Vec<u8>, width: u32, height: u32, orientation: u8) -> (Vec<u8>, u32, u32) {
+pub(in crate::cxxqt_object) fn orient(
+    input: Vec<u8>,
+    width: u32,
+    height: u32,
+    orientation: u8,
+) -> (Vec<u8>, u32, u32) {
     if orientation == 1 {
         return (input, width, height);
     }

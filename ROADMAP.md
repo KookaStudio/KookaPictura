@@ -58,7 +58,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   `crates/pictura-app/cpp/save_for_web_dialog.cpp`.
 - [x] **Print.** A print dialog over `QPrinter`, with printer-managed colour and
   a "Save as PDF" option. `crates/pictura-app/cpp/print_dialog.cpp`.
-- [x] **Metadata.** EXIF, IPTC and XMP reading, fourteen editable IPTC and
+- [x] **Metadata.** EXIF, IPTC and XMP reading, GPS and Interoperability
+  retention across JPEG, PSD and TIFF saves, fourteen editable IPTC and
   IPTC Extension fields, File Info with Description, IPTC, Origin, IPTC
   Extension, Photoshop and editable raw XMP tabs, and XMP metadata templates.
   `crates/pictura-codec/src/exif.rs`, `crates/pictura-codec/src/xmp/mod.rs`.

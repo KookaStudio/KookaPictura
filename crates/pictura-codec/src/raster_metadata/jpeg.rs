@@ -25,12 +25,18 @@ pub(super) fn embed(bytes: &[u8], metadata: &RasterMetadata) -> Result<Vec<u8>, 
     let mut out = Vec::with_capacity(bytes.len() + 4096);
     out.extend_from_slice(&bytes[..2]);
     if let Some(exif) = &metadata.exif {
-        let mut payload = Vec::with_capacity(exif.len() + 6);
-        if !exif.starts_with(b"Exif\0\0") {
-            payload.extend_from_slice(b"Exif\0\0");
+        const MAX_EXIF: usize = u16::MAX as usize - 2 - 6;
+        let raw = exif.strip_prefix(b"Exif\0\0").unwrap_or(exif);
+        let compact;
+        let packet = if raw.len() > MAX_EXIF {
+            compact = super::tiff::exif_packet(raw, super::tiff::Transfer::CompactJpeg);
+            compact.as_deref().filter(|data| data.len() <= MAX_EXIF)
+        } else {
+            Some(raw)
+        };
+        if let Some(packet) = packet {
+            push_segment(&mut out, 0xE1, &[b"Exif\0\0".as_slice(), packet].concat())?;
         }
-        payload.extend_from_slice(exif);
-        push_segment(&mut out, 0xE1, &payload)?;
     }
     if let Some(xmp) = &metadata.xmp {
         let mut payload = Vec::with_capacity(XMP_SIGNATURE.len() + xmp.len());

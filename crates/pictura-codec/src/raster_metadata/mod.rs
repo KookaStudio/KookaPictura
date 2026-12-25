@@ -5,7 +5,11 @@
 //! File Info oracle checks.
 
 mod jpeg;
+#[cfg(test)]
+mod subifds;
 mod tiff;
+
+pub use tiff::imported_jpeg_exif;
 
 pub const JPEG_XMP_MAX_BYTES: usize = jpeg::XMP_MAX_BYTES;
 
@@ -85,7 +89,9 @@ pub fn raster_metadata(document: &Document) -> RasterMetadata {
             .map(|i| resources[i].data.clone())
             .filter(|data| !data.is_empty())
     };
-    metadata.exif = picked(MetadataKind::Exif);
+    // Existing PSDs can still contain an original thumbnail and source geometry.
+    metadata.exif = metadata_resource(&resources, MetadataKind::Exif)
+        .and_then(|i| imported_jpeg_exif(&resources[i].data));
     metadata.iptc = picked(MetadataKind::Iptc);
     metadata.xmp = picked(MetadataKind::Xmp);
     for resource in resources {
@@ -174,28 +180,79 @@ pub fn raster_ev100(bytes: &[u8]) -> Option<f64> {
     ev100.is_finite().then_some(ev100)
 }
 
-/// JPEG/TIFF Photoshop resources with the standard container XMP packet in
-/// resource 1060. The imported pixels have their own profile policy, so an ICC
+/// Orientation to apply to decoded pixels before installing raster resources.
+pub fn raster_orientation(bytes: &[u8]) -> u8 {
+    let read = || {
+        let block = if bytes.starts_with(&[0xff, 0xd8]) {
+            let resources = jpeg::resources(bytes)?;
+            if let Some(value) = resources.exif.and_then(tiff::orientation) {
+                return Some(value);
+            }
+            resources.photoshop?
+        } else {
+            if let Some(value) = tiff::orientation(bytes) {
+                return Some(value);
+            }
+            tiff::photoshop_block(bytes)?
+        };
+        let (resources, _) = decode_section(&block);
+        let index = metadata_resource(&resources, MetadataKind::Exif)?;
+        tiff::orientation(&resources[index].data)
+    };
+    read().unwrap_or(1)
+}
+
+/// JPEG/TIFF Photoshop resources with standard Exif and XMP packets. The imported pixels have their own profile policy, so an ICC
 /// resource in the Photoshop block is left out. Unparsed bytes stay at the end.
 pub fn raster_image_resources(bytes: &[u8]) -> Option<Vec<u8>> {
-    let (section, xmp) = if bytes.starts_with(&[0xFF, 0xD8]) {
+    let (section, xmp, exif) = if bytes.starts_with(&[0xFF, 0xD8]) {
         let resources = jpeg::resources(bytes)?;
-        (resources.photoshop, resources.xmp.map(<[u8]>::to_vec))
+        (
+            resources.photoshop,
+            resources.xmp.map(<[u8]>::to_vec),
+            resources.exif.and_then(imported_jpeg_exif),
+        )
     } else {
-        (tiff::photoshop_block(bytes), tiff::xmp_packet(bytes))
+        (
+            tiff::photoshop_block(bytes),
+            tiff::xmp_packet(bytes),
+            tiff::exif_packet(bytes, tiff::Transfer::TiffImport),
+        )
     };
-    if section.is_none() && xmp.is_none() {
+    if section.is_none() && xmp.is_none() && exif.is_none() {
         return None;
     }
     let section = section.unwrap_or_default();
     let (resources, consumed) = decode_section(&section);
-    if xmp.is_none() && !resources.iter().any(|r| r.id == ICC_PROFILE) {
+    if exif.is_none()
+        && xmp.is_none()
+        && !resources
+            .iter()
+            .any(|r| matches!(r.id, ICC_PROFILE | EXIF_DATA_1 | EXIF_DATA_3))
+    {
         return Some(section);
     }
     let mut kept: Vec<_> = resources
         .into_iter()
         .filter(|r| r.id != ICC_PROFILE && (xmp.is_none() || r.id != XMP_METADATA))
+        .filter_map(|resource| {
+            if !matches!(resource.id, EXIF_DATA_1 | EXIF_DATA_3) {
+                return Some(resource);
+            }
+            // PSD writes every resource's raw framing, including duplicate EXIF.
+            let cleaned = imported_jpeg_exif(&resource.data)?;
+            if cleaned == resource.data {
+                Some(resource)
+            } else {
+                Some(frame_image_resource(resource.id, &resource.name, &cleaned))
+            }
+        })
         .collect();
+    if let Some(raw) = exif {
+        // Prefer standard container metadata. Keep Photoshop resources as
+        // fallback when a malformed APP1 decodes to no entries.
+        kept.insert(0, frame_image_resource(EXIF_DATA_1, "", &raw));
+    }
     if let Some(packet) = xmp {
         kept.push(frame_image_resource(XMP_METADATA, "", &packet));
     }

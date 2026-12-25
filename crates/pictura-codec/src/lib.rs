@@ -243,8 +243,8 @@ pub use profile_probe::{
     probe_tiff_profile, ProfileProbe,
 };
 pub use raster_metadata::{
-    embed_raster_metadata, raster_ev100, raster_image_resources, raster_metadata, RasterMetadata,
-    JPEG_XMP_MAX_BYTES,
+    embed_raster_metadata, imported_jpeg_exif, raster_ev100, raster_image_resources,
+    raster_metadata, raster_orientation, RasterMetadata, JPEG_XMP_MAX_BYTES,
 };
 pub use read::{
     read_psd, read_psd_with, read_psd_with_options, read_psd_within, read_psd_within_options,

@@ -3,7 +3,8 @@
 mod normalized;
 pub(in crate::cxxqt_object) use normalized::{
     decode_oriented_with_profile, decode_srgb, decode_srgb_with_admission,
-    decode_with_profile_policy, photo_extension, photo_folder, DecodedRaster, OrientedRaster,
+    decode_with_profile_policy, orient, photo_extension, photo_folder, DecodedRaster,
+    OrientedRaster,
 };
 
 pub(in crate::cxxqt_object) const MAX_SOURCE_PIXELS: u64 = 16_000_000;
