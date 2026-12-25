@@ -1,3 +1,4 @@
+#include "filter_commands.h"
 #include "lighting_rig.h"
 
 #include <QtCore/QtMath>
@@ -60,14 +61,33 @@ const QColor kGreen(60, 220, 80);
 
 QList<double> LightingRig::toSlots() const
 {
-    QList<double> params = {double(colorize.red()), double(colorize.green()),
-                           double(colorize.blue()), exposure, gloss, metallic, ambience,
-                           double(texture), height};
+    const auto& spec = *filterCommandForKind(QStringLiteral("lighting-effects"));
+    QList<double> params(kLightingRigSlots + lights.size() * kLightingLightSlots);
+    params[spec.slot(QStringLiteral("colorize"))] = colorize.red();
+    params[spec.slot(QStringLiteral("colorize")) + 1] = colorize.green();
+    params[spec.slot(QStringLiteral("colorize")) + 2] = colorize.blue();
+    params[spec.slot(QStringLiteral("exposure"))] = exposure;
+    params[spec.slot(QStringLiteral("gloss"))] = gloss;
+    params[spec.slot(QStringLiteral("metallic"))] = metallic;
+    params[spec.slot(QStringLiteral("ambience"))] = ambience;
+    params[spec.slot(QStringLiteral("texture"))] = texture;
+    params[spec.slot(QStringLiteral("height"))] = height;
+    qsizetype offset = 0;
     for (const LightSpec& light : lights) {
-        params << double(int(light.kind)) << (light.on ? 1.0 : 0.0) << double(light.color.red())
-              << double(light.color.green()) << double(light.color.blue()) << light.intensity
-              << light.hotspot << light.center.x() << light.center.y() << light.angle
-              << light.size << light.width << light.elevation;
+        params[spec.slot(QStringLiteral("light_type")) + offset] = double(int(light.kind));
+        params[spec.slot(QStringLiteral("visible")) + offset] = light.on ? 1.0 : 0.0;
+        params[spec.slot(QStringLiteral("color")) + offset] = light.color.red();
+        params[spec.slot(QStringLiteral("color")) + offset + 1] = light.color.green();
+        params[spec.slot(QStringLiteral("color")) + offset + 2] = light.color.blue();
+        params[spec.slot(QStringLiteral("intensity")) + offset] = light.intensity;
+        params[spec.slot(QStringLiteral("hotspot")) + offset] = light.hotspot;
+        params[spec.slot(QStringLiteral("light_center")) + offset] = light.center.x();
+        params[spec.slot(QStringLiteral("light_center")) + offset + 1] = light.center.y();
+        params[spec.slot(QStringLiteral("angle")) + offset] = light.angle;
+        params[spec.slot(QStringLiteral("size")) + offset] = light.size;
+        params[spec.slot(QStringLiteral("width")) + offset] = light.width;
+        params[spec.slot(QStringLiteral("elevation")) + offset] = light.elevation;
+        offset += kLightingLightSlots;
     }
     return params;
 }
@@ -79,28 +99,29 @@ bool LightingRig::fromSlots(const QList<double>& params, LightingRig* out)
     if (lightSlots <= 0 || lightSlots % kLightingLightSlots != 0 || count > kMaxLights) {
         return false;
     }
+    const auto& spec = *filterCommandForKind(QStringLiteral("lighting-effects"));
     auto channel = [](double v) { return std::clamp(qRound(v), 0, 255); };
     LightingRig rig;
-    rig.colorize = QColor(channel(params[0]), channel(params[1]), channel(params[2]));
-    rig.exposure = params[3];
-    rig.gloss = params[4];
-    rig.metallic = params[5];
-    rig.ambience = params[6];
-    rig.texture = std::clamp(qRound(params[7]), 0, 3);
-    rig.height = params[8];
+    rig.colorize = QColor(channel(params.at(spec.slot(QStringLiteral("colorize")))), channel(params.at(spec.slot(QStringLiteral("colorize")) + 1)), channel(params.at(spec.slot(QStringLiteral("colorize")) + 2)));
+    rig.exposure = params.at(spec.slot(QStringLiteral("exposure")));
+    rig.gloss = params.at(spec.slot(QStringLiteral("gloss")));
+    rig.metallic = params.at(spec.slot(QStringLiteral("metallic")));
+    rig.ambience = params.at(spec.slot(QStringLiteral("ambience")));
+    rig.texture = std::clamp(qRound(params.at(spec.slot(QStringLiteral("texture")))), 0, 3);
+    rig.height = params.at(spec.slot(QStringLiteral("height")));
     for (qsizetype i = 0; i < count; ++i) {
-        const double* s = params.constData() + kLightingRigSlots + i * kLightingLightSlots;
+        const qsizetype offset = i * kLightingLightSlots;
         LightSpec light;
-        light.kind = LightKind(std::clamp(qRound(s[0]), 0, 2));
-        light.on = s[1] >= 0.5;
-        light.color = QColor(channel(s[2]), channel(s[3]), channel(s[4]));
-        light.intensity = s[5];
-        light.hotspot = s[6];
-        light.center = QPointF(s[7], s[8]);
-        light.angle = s[9];
-        light.size = s[10];
-        light.width = s[11];
-        light.elevation = s[12];
+        light.kind = LightKind(std::clamp(qRound(params.at(spec.slot(QStringLiteral("light_type")) + offset)), 0, 2));
+        light.on = params.at(spec.slot(QStringLiteral("visible")) + offset) >= 0.5;
+        light.color = QColor(channel(params.at(spec.slot(QStringLiteral("color")) + offset)), channel(params.at(spec.slot(QStringLiteral("color")) + offset + 1)), channel(params.at(spec.slot(QStringLiteral("color")) + offset + 2)));
+        light.intensity = params.at(spec.slot(QStringLiteral("intensity")) + offset);
+        light.hotspot = params.at(spec.slot(QStringLiteral("hotspot")) + offset);
+        light.center = QPointF(params.at(spec.slot(QStringLiteral("light_center")) + offset), params.at(spec.slot(QStringLiteral("light_center")) + offset + 1));
+        light.angle = params.at(spec.slot(QStringLiteral("angle")) + offset);
+        light.size = params.at(spec.slot(QStringLiteral("size")) + offset);
+        light.width = params.at(spec.slot(QStringLiteral("width")) + offset);
+        light.elevation = params.at(spec.slot(QStringLiteral("elevation")) + offset);
         rig.lights.append(light);
     }
     *out = rig;

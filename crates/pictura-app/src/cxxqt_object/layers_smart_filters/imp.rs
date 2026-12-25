@@ -362,7 +362,9 @@ pub(super) fn layer_smart_filter_params(
         // them for the re-edit and name them by id, as the dialog's slots do.
         if step.kind == "adaptive-wide-angle" {
             match (
-                slots.get_mut(6),
+                pictura_filters::FilterKind::AdaptiveWideAngle
+                    .spec()
+                    .value_mut(&mut slots, "constraints_id"),
                 crate::cxxqt_object::filter_tools::adaptive_wide_angle::awa_register_records(
                     &step.resources,
                 ),

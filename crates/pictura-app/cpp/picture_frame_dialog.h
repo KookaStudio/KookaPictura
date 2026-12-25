@@ -65,8 +65,8 @@ private:
     QListWidget* picker_ = nullptr;
     QTimer* pickerPoll_ = nullptr;
     QLabel* pad_ = nullptr;
-    FilterParamControls* basic_ = nullptr;
-    FilterParamControls* advanced_ = nullptr;
+    FilterParamControls* controls_ = nullptr;
+    QWidget* lines_ = nullptr;
     QCheckBox* preview_ = nullptr;
     // The picture shrunk to the pad, taken before any canvas preview so the
     // frame is never drawn twice.

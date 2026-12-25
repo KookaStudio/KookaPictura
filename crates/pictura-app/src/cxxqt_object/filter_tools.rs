@@ -72,6 +72,7 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     struct FilterParamRow {
+        key: QString,
         control: i32,
         label: QString,
         minimum: f64,

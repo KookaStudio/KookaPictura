@@ -6,12 +6,42 @@
 
 namespace pictura {
 
+int FilterCommandSpec::controlIndex(const QString& key) const
+{
+    for (int i = 0; i < params.size(); ++i) {
+        if (params.at(i).key == key) {
+            return i;
+        }
+    }
+    qFatal("Unknown filter parameter %s.%s", qPrintable(kind), qPrintable(key));
+}
+
+int FilterCommandSpec::slot(const QString& key) const
+{
+    const int index = controlIndex(key);
+    int offset = 0;
+    for (int i = 0; i < index; ++i) {
+        offset += params.at(i).slotCount;
+    }
+    return offset;
+}
+
+int FilterCommandSpec::slotCount() const
+{
+    int count = 0;
+    for (const auto& param : params) {
+        count += param.slotCount;
+    }
+    return count;
+}
+
 namespace {
 
 FilterParamSpec paramFromRow(const FilterParamRow& row)
 {
     FilterParamSpec param;
     param.control = static_cast<FilterControl>(row.control);
+    param.key = row.key;
     param.label = row.label;
     param.minimum = row.minimum;
     param.maximum = row.maximum;

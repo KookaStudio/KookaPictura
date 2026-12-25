@@ -4,18 +4,19 @@
 //! back — plus the alpha plane for a moving kernel (see
 //! [`Filter::moves_alpha`]) on a four-channel buffer.
 
-use std::ops::RangeInclusive;
+mod validation;
 
 use pictura_core::PixelBuffer;
 
+use self::validation::{
+    check_brush, check_f, check_shear_curve, check_slot, check_texture, check_wave,
+};
 use super::pixmap::{Pixmap, Rgba8};
 use super::{
     add_noise, artistic, brush_strokes, convolve, displace, distort, pixelate, sharpen, sketch,
     stylize, texture, with_seed_cancellable,
 };
-use crate::{
-    Filter, FilterError, LightDirection, NoiseDistribution, PolarKind, ShearFill, TextureOptions,
-};
+use crate::{Filter, FilterError, LightDirection, NoiseDistribution, PolarKind, ShearFill};
 
 type Run = Box<dyn FnOnce(&mut Pixmap)>;
 
@@ -49,50 +50,6 @@ pub(crate) fn apply(filter: &Filter, buf: &mut PixelBuffer) -> Option<Result<(),
         return Some(Err(FilterError::Cancelled));
     }
     Some(Ok(()))
-}
-
-fn bad(what: &str) -> FilterError {
-    FilterError::InvalidParams(format!("{what} is out of range"))
-}
-
-fn check<T: PartialOrd + Copy>(
-    what: &str,
-    v: T,
-    range: RangeInclusive<T>,
-) -> Result<(), FilterError> {
-    if range.contains(&v) {
-        Ok(())
-    } else {
-        Err(bad(what))
-    }
-}
-
-fn check_f(what: &str, v: f64, range: RangeInclusive<f64>) -> Result<(), FilterError> {
-    if v.is_finite() && range.contains(&v) {
-        Ok(())
-    } else {
-        Err(bad(what))
-    }
-}
-
-fn check_slot(filter: &Filter, slot: usize, value: f64) -> Result<(), FilterError> {
-    let range = filter
-        .kind()
-        .spec()
-        .range_for_slot(slot)
-        .ok_or_else(|| bad("parameter slot"))?;
-    if value.is_finite() && range.contains(&value) {
-        Ok(())
-    } else {
-        Err(bad("filter parameter"))
-    }
-}
-
-/// Texture options: `scaling 50..=200`, `relief 0..=50`, light `0..=7`.
-fn check_texture(t: &TextureOptions) -> Result<(), FilterError> {
-    check("texture scaling", t.scaling, 50..=200)?;
-    check("texture relief", t.relief, 0..=50)?;
-    check("texture light direction", t.light_direction, 0..=7)
 }
 
 /// The dialog's light index (Bottom, Bottom Left, … Bottom Right).
@@ -131,32 +88,38 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             distribution,
             monochromatic,
             seed,
-        } => check_slot(filter, 0, amount).map(|()| {
+        } => check_slot(filter, "amount", amount).map(|()| {
             let gaussian = distribution == NoiseDistribution::Gaussian;
             let run: Run = Box::new(move |p| add_noise(p, amount as f32, monochromatic, gaussian));
             (seed, run)
         }),
-        Filter::DustAndScratches { radius, threshold } => check_slot(filter, 0, f64::from(radius))
-            .and(check_slot(filter, 1, f64::from(threshold)))
-            .map(|()| unseeded(move |p| convolve::dust_and_scratches(p, radius, threshold))),
+        Filter::DustAndScratches { radius, threshold } => {
+            check_slot(filter, "radius", f64::from(radius))
+                .and(check_slot(filter, "threshold", f64::from(threshold)))
+                .map(|()| unseeded(move |p| convolve::dust_and_scratches(p, radius, threshold)))
+        }
         Filter::Average => Ok(unseeded(convolve::average)),
         // --- Render -------------------------------------------------------
         Filter::PictureFrame { options } => options
             .validate()
             .map(|()| unseeded(move |p| crate::render::picture_frame(p, &options))),
         // --- Blur / Sharpen -----------------------------------------------
-        Filter::SurfaceBlur { radius, threshold } => check_slot(filter, 0, f64::from(radius))
-            .and(check_slot(filter, 1, f64::from(threshold)))
-            .map(|()| unseeded(move |p| convolve::surface_blur(p, radius, u32::from(threshold)))),
+        Filter::SurfaceBlur { radius, threshold } => {
+            check_slot(filter, "radius", f64::from(radius))
+                .and(check_slot(filter, "threshold", f64::from(threshold)))
+                .map(|()| {
+                    unseeded(move |p| convolve::surface_blur(p, radius, u32::from(threshold)))
+                })
+        }
         Filter::SharpenEdges => Ok(unseeded(sharpen::sharpen_edges)),
         // --- Stylize ------------------------------------------------------
         Filter::Emboss {
             angle,
             height,
             amount,
-        } => check_slot(filter, 0, angle)
-            .and(check_slot(filter, 1, height))
-            .and(check_slot(filter, 2, amount))
+        } => check_slot(filter, "angle", angle)
+            .and(check_slot(filter, "height", height))
+            .and(check_slot(filter, "amount", amount))
             .map(|()| {
                 unseeded(move |p| stylize::emboss(p, angle as f32, height as f32, amount as f32))
             }),
@@ -166,9 +129,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             width,
             brightness,
             smoothness,
-        } => check_slot(filter, 0, f64::from(width))
-            .and(check_slot(filter, 1, f64::from(brightness)))
-            .and(check_slot(filter, 2, f64::from(smoothness)))
+        } => check_slot(filter, "edge_width", f64::from(width))
+            .and(check_slot(filter, "edge_brightness", f64::from(brightness)))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| unseeded(move |p| stylize::glowing_edges(p, width, brightness, smoothness))),
         Filter::Extrude {
             kind,
@@ -177,8 +140,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             level_based,
             solid_front,
             mask_incomplete,
-        } => check_slot(filter, 1, f64::from(size))
-            .and(check_slot(filter, 2, f64::from(depth)))
+        } => check_slot(filter, "size", f64::from(size))
+            .and(check_slot(filter, "depth", f64::from(depth)))
             .map(|()| {
                 let opt = stylize::ExtrudeOptions {
                     kind,
@@ -196,8 +159,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             fill,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(count))
-            .and(check_slot(filter, 1, f64::from(offset)))
+        } => check_slot(filter, "number_of_tiles", f64::from(count))
+            .and(check_slot(filter, "maximum_offset", f64::from(offset)))
             .map(|()| {
                 let opt = stylize::TileOptions {
                     count,
@@ -215,15 +178,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             Ok(unseeded(move |p| stylize::wind(p, method, from_right)))
         }
         // --- Pixelate -----------------------------------------------------
-        Filter::Mosaic { cell_size } => check_slot(filter, 0, f64::from(cell_size))
+        Filter::Mosaic { cell_size } => check_slot(filter, "cell_size", f64::from(cell_size))
             .map(|()| unseeded(move |p| pixelate::mosaic(p, cell_size))),
-        Filter::Crystallize { cell_size, seed } => check_slot(filter, 0, f64::from(cell_size))
-            .map(|()| seeded(seed, move |p| pixelate::crystallize(p, cell_size))),
+        Filter::Crystallize { cell_size, seed } => {
+            check_slot(filter, "cell_size", f64::from(cell_size))
+                .map(|()| seeded(seed, move |p| pixelate::crystallize(p, cell_size)))
+        }
         Filter::Pointillize {
             cell_size,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(cell_size)).map(|()| {
+        } => check_slot(filter, "cell_size", f64::from(cell_size)).map(|()| {
             seeded(seed, move |p| {
                 pixelate::pointillize(p, cell_size, rgb(background))
             })
@@ -232,7 +197,7 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
         Filter::Fragment => Ok(unseeded(pixelate::fragment)),
         Filter::Mezzotint { kind, seed } => Ok(seeded(seed, move |p| pixelate::mezzotint(p, kind))),
         Filter::ColorHalftone { max_radius, angles } => {
-            check_slot(filter, 0, f64::from(max_radius))
+            check_slot(filter, "max_radius", f64::from(max_radius))
                 .and(
                     angles
                         .iter()
@@ -244,13 +209,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
                 })
         }
         // --- Distort ------------------------------------------------------
-        Filter::Twirl { angle } => check_slot(filter, 0, angle)
+        Filter::Twirl { angle } => check_slot(filter, "angle", angle)
             .map(|()| unseeded(move |p| distort::twirl(p, angle as f32))),
-        Filter::Pinch { amount } => check_slot(filter, 0, amount)
+        Filter::Pinch { amount } => check_slot(filter, "amount", amount)
             .map(|()| unseeded(move |p| distort::pinch(p, amount as f32))),
-        Filter::Spherize { amount, mode } => check_slot(filter, 0, amount)
+        Filter::Spherize { amount, mode } => check_slot(filter, "amount", amount)
             .map(|()| unseeded(move |p| distort::spherize(p, amount as f32, mode))),
-        Filter::Ripple { amount, size } => check_slot(filter, 0, amount)
+        Filter::Ripple { amount, size } => check_slot(filter, "amount", amount)
             .map(|()| unseeded(move |p| distort::ripple(p, amount as f32, size))),
         Filter::PolarCoordinates { kind } => {
             let to_polar = kind == PolarKind::RectangularToPolar;
@@ -293,8 +258,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             amount,
             ridges,
             style,
-        } => check_slot(filter, 0, amount)
-            .and(check_slot(filter, 1, f64::from(ridges)))
+        } => check_slot(filter, "amount", amount)
+            .and(check_slot(filter, "ridges", f64::from(ridges)))
             .map(|()| unseeded(move |p| distort::zigzag(p, amount as f32, ridges, style))),
         Filter::Wave {
             generators,
@@ -320,9 +285,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             paper_brightness,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(pencil_width))
-            .and(check_slot(filter, 1, f64::from(stroke_pressure)))
-            .and(check_slot(filter, 2, f64::from(paper_brightness)))
+        } => check_slot(filter, "pencil_width", f64::from(pencil_width))
+            .and(check_slot(
+                filter,
+                "stroke_pressure",
+                f64::from(stroke_pressure),
+            ))
+            .and(check_slot(
+                filter,
+                "paper_brightness",
+                f64::from(paper_brightness),
+            ))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::colored_pencil(
@@ -338,9 +311,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             levels,
             edge_simplicity,
             edge_fidelity,
-        } => check_slot(filter, 0, f64::from(levels))
-            .and(check_slot(filter, 1, f64::from(edge_simplicity)))
-            .and(check_slot(filter, 2, f64::from(edge_fidelity)))
+        } => check_slot(filter, "levels", f64::from(levels))
+            .and(check_slot(
+                filter,
+                "edge_simplicity",
+                f64::from(edge_simplicity),
+            ))
+            .and(check_slot(
+                filter,
+                "edge_fidelity",
+                f64::from(edge_fidelity),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     artistic::cutout(p, u(levels), u(edge_simplicity), u(edge_fidelity))
@@ -371,9 +352,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             highlight_area,
             intensity,
             seed,
-        } => check_slot(filter, 0, f64::from(grain))
-            .and(check_slot(filter, 1, f64::from(highlight_area)))
-            .and(check_slot(filter, 2, f64::from(intensity)))
+        } => check_slot(filter, "grain", f64::from(grain))
+            .and(check_slot(
+                filter,
+                "highlight_area",
+                f64::from(highlight_area),
+            ))
+            .and(check_slot(filter, "intensity", f64::from(intensity)))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::film_grain(p, u(grain), u(highlight_area), u(intensity))
@@ -383,8 +368,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             glow_size,
             glow_brightness,
             glow_color,
-        } => check_slot(filter, 0, f64::from(glow_size))
-            .and(check_slot(filter, 1, f64::from(glow_brightness)))
+        } => check_slot(filter, "glow_size", f64::from(glow_size))
+            .and(check_slot(
+                filter,
+                "glow_brightness",
+                f64::from(glow_brightness),
+            ))
             .map(|()| {
                 // ponytail: CS6 tints with the document foreground and
                 // background; the variant carries no colours yet, so the
@@ -405,8 +394,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             sharpness,
             brush_type,
             seed,
-        } => check_slot(filter, 0, f64::from(brush_size))
-            .and(check_slot(filter, 1, f64::from(sharpness)))
+        } => check_slot(filter, "brush_size", f64::from(brush_size))
+            .and(check_slot(filter, "sharpness", f64::from(sharpness)))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::paint_daubs(p, u(brush_size), u(sharpness), brush_type)
@@ -416,9 +405,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             stroke_size,
             stroke_detail,
             softness,
-        } => check_slot(filter, 0, f64::from(stroke_size))
-            .and(check_slot(filter, 1, f64::from(stroke_detail)))
-            .and(check_slot(filter, 2, f64::from(softness)))
+        } => check_slot(filter, "stroke_size", f64::from(stroke_size))
+            .and(check_slot(
+                filter,
+                "stroke_detail",
+                f64::from(stroke_detail),
+            ))
+            .and(check_slot(filter, "softness", f64::from(softness)))
             .map(|()| {
                 unseeded(move |p| {
                     artistic::palette_knife(p, u(stroke_size), u(stroke_detail), u(softness))
@@ -428,9 +421,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             highlight_strength,
             detail,
             smoothness,
-        } => check_slot(filter, 0, f64::from(highlight_strength))
-            .and(check_slot(filter, 1, f64::from(detail)))
-            .and(check_slot(filter, 2, f64::from(smoothness)))
+        } => check_slot(filter, "highlight_strength", f64::from(highlight_strength))
+            .and(check_slot(filter, "detail", f64::from(detail)))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 unseeded(move |p| {
                     artistic::plastic_wrap(p, u(highlight_strength), u(detail), u(smoothness))
@@ -440,9 +433,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             edge_thickness,
             edge_intensity,
             posterization,
-        } => check_slot(filter, 0, f64::from(edge_thickness))
-            .and(check_slot(filter, 1, f64::from(edge_intensity)))
-            .and(check_slot(filter, 2, f64::from(posterization)))
+        } => check_slot(filter, "edge_thickness", f64::from(edge_thickness))
+            .and(check_slot(
+                filter,
+                "edge_intensity",
+                f64::from(edge_intensity),
+            ))
+            .and(check_slot(
+                filter,
+                "posterization",
+                f64::from(posterization),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     artistic::poster_edges(
@@ -458,8 +459,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             stroke_detail,
             texture,
             seed,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(stroke_detail)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(
+                filter,
+                "stroke_detail",
+                f64::from(stroke_detail),
+            ))
             .and(check_texture(&texture))
             .map(|()| {
                 seeded(seed, move |p| {
@@ -480,9 +485,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             highlight_area,
             intensity,
             seed,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(highlight_area)))
-            .and(check_slot(filter, 2, f64::from(intensity)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(
+                filter,
+                "highlight_area",
+                f64::from(highlight_area),
+            ))
+            .and(check_slot(filter, "intensity", f64::from(intensity)))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::smudge_stick(p, u(stroke_length), u(highlight_area), u(intensity))
@@ -493,9 +502,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             definition,
             smoothness,
             seed,
-        } => check_slot(filter, 0, f64::from(brush_size))
-            .and(check_slot(filter, 1, f64::from(definition)))
-            .and(check_slot(filter, 2, f64::from(smoothness)))
+        } => check_slot(filter, "brush_size", f64::from(brush_size))
+            .and(check_slot(filter, "definition", f64::from(definition)))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::sponge(p, u(brush_size), u(definition), u(smoothness))
@@ -506,8 +515,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             texture_coverage,
             texture,
             seed,
-        } => check_slot(filter, 0, f64::from(brush_size))
-            .and(check_slot(filter, 1, f64::from(texture_coverage)))
+        } => check_slot(filter, "brush_size", f64::from(brush_size))
+            .and(check_slot(
+                filter,
+                "texture_coverage",
+                f64::from(texture_coverage),
+            ))
             .and(check_texture(&texture))
             .map(|()| {
                 seeded(seed, move |p| {
@@ -528,9 +541,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             shadow_intensity,
             texture,
             seed,
-        } => check_slot(filter, 0, f64::from(brush_detail))
-            .and(check_slot(filter, 1, f64::from(shadow_intensity)))
-            .and(check_slot(filter, 2, f64::from(texture)))
+        } => check_slot(filter, "brush_detail", f64::from(brush_detail))
+            .and(check_slot(
+                filter,
+                "shadow_intensity",
+                f64::from(shadow_intensity),
+            ))
+            .and(check_slot(filter, "texture", f64::from(texture)))
             .map(|()| {
                 seeded(seed, move |p| {
                     artistic::watercolor(p, u(brush_detail), u(shadow_intensity), u(texture))
@@ -540,9 +557,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             edge_width,
             edge_brightness,
             smoothness,
-        } => check_slot(filter, 0, f64::from(edge_width))
-            .and(check_slot(filter, 1, f64::from(edge_brightness)))
-            .and(check_slot(filter, 2, f64::from(smoothness)))
+        } => check_slot(filter, "edge_width", f64::from(edge_width))
+            .and(check_slot(
+                filter,
+                "edge_brightness",
+                f64::from(edge_brightness),
+            ))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::accented_edges(
@@ -557,9 +578,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             direction_balance,
             stroke_length,
             sharpness,
-        } => check_slot(filter, 0, f64::from(direction_balance))
-            .and(check_slot(filter, 1, f64::from(stroke_length)))
-            .and(check_slot(filter, 2, f64::from(sharpness)))
+        } => check_slot(filter, "direction_balance", f64::from(direction_balance))
+            .and(check_slot(
+                filter,
+                "stroke_length",
+                f64::from(stroke_length),
+            ))
+            .and(check_slot(filter, "sharpness", f64::from(sharpness)))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::angled_strokes(
@@ -574,9 +599,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             stroke_length,
             sharpness,
             strength,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(sharpness)))
-            .and(check_slot(filter, 2, f64::from(strength)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(filter, "sharpness", f64::from(sharpness)))
+            .and(check_slot(filter, "strength", f64::from(strength)))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::crosshatch(p, u(stroke_length), u(sharpness), u(strength))
@@ -586,9 +611,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             balance,
             black_intensity,
             white_intensity,
-        } => check_slot(filter, 0, f64::from(balance))
-            .and(check_slot(filter, 1, f64::from(black_intensity)))
-            .and(check_slot(filter, 2, f64::from(white_intensity)))
+        } => check_slot(filter, "balance", f64::from(balance))
+            .and(check_slot(
+                filter,
+                "black_intensity",
+                f64::from(black_intensity),
+            ))
+            .and(check_slot(
+                filter,
+                "white_intensity",
+                f64::from(white_intensity),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::dark_strokes(
@@ -603,9 +636,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             stroke_length,
             dark_intensity,
             light_intensity,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(dark_intensity)))
-            .and(check_slot(filter, 2, f64::from(light_intensity)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(
+                filter,
+                "dark_intensity",
+                f64::from(dark_intensity),
+            ))
+            .and(check_slot(
+                filter,
+                "light_intensity",
+                f64::from(light_intensity),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::ink_outlines(
@@ -620,8 +661,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             spray_radius,
             smoothness,
             seed,
-        } => check_slot(filter, 0, f64::from(spray_radius))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
+        } => check_slot(filter, "spray_radius", f64::from(spray_radius))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 seeded(seed, move |p| {
                     brush_strokes::spatter(p, u(spray_radius), u(smoothness))
@@ -632,8 +673,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             spray_radius,
             direction,
             seed,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(spray_radius)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(filter, "spray_radius", f64::from(spray_radius)))
             .map(|()| {
                 seeded(seed, move |p| {
                     brush_strokes::sprayed_strokes(p, u(stroke_length), u(spray_radius), direction)
@@ -643,9 +684,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             stroke_width,
             stroke_pressure,
             contrast,
-        } => check_slot(filter, 0, f64::from(stroke_width))
-            .and(check_slot(filter, 1, f64::from(stroke_pressure)))
-            .and(check_slot(filter, 2, f64::from(contrast)))
+        } => check_slot(filter, "stroke_width", f64::from(stroke_width))
+            .and(check_slot(
+                filter,
+                "stroke_pressure",
+                f64::from(stroke_pressure),
+            ))
+            .and(check_slot(filter, "contrast", f64::from(contrast)))
             .map(|()| {
                 unseeded(move |p| {
                     brush_strokes::sumi_e(p, u(stroke_width), u(stroke_pressure), u(contrast))
@@ -658,8 +703,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             light_direction,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(detail))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
+        } => check_slot(filter, "detail", f64::from(detail))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 unseeded(move |p| {
                     sketch::bas_relief(
@@ -679,9 +724,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             foreground,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(charcoal_area))
-            .and(check_slot(filter, 1, f64::from(chalk_area)))
-            .and(check_slot(filter, 2, f64::from(stroke_pressure)))
+        } => check_slot(filter, "charcoal_area", f64::from(charcoal_area))
+            .and(check_slot(filter, "chalk_area", f64::from(chalk_area)))
+            .and(check_slot(
+                filter,
+                "stroke_pressure",
+                f64::from(stroke_pressure),
+            ))
             .map(|()| {
                 seeded(seed, move |p| {
                     sketch::chalk_and_charcoal(
@@ -701,9 +750,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             foreground,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(thickness))
-            .and(check_slot(filter, 1, f64::from(detail)))
-            .and(check_slot(filter, 2, f64::from(light_dark_balance)))
+        } => check_slot(filter, "thickness", f64::from(thickness))
+            .and(check_slot(filter, "detail", f64::from(detail)))
+            .and(check_slot(
+                filter,
+                "light_dark_balance",
+                f64::from(light_dark_balance),
+            ))
             .map(|()| {
                 seeded(seed, move |p| {
                     sketch::charcoal(
@@ -716,8 +769,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
                     )
                 })
             }),
-        Filter::Chrome { detail, smoothness } => check_slot(filter, 0, f64::from(detail))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
+        Filter::Chrome { detail, smoothness } => check_slot(filter, "detail", f64::from(detail))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| unseeded(move |p| sketch::chrome(p, u(detail), u(smoothness)))),
         Filter::ConteCrayon {
             foreground_level,
@@ -726,8 +779,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             foreground,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(foreground_level))
-            .and(check_slot(filter, 1, f64::from(background_level)))
+        } => check_slot(filter, "foreground_level", f64::from(foreground_level))
+            .and(check_slot(
+                filter,
+                "background_level",
+                f64::from(background_level),
+            ))
             .and(check_texture(&texture))
             .map(|()| {
                 seeded(seed, move |p| {
@@ -751,8 +808,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             direction,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(stroke_length))
-            .and(check_slot(filter, 1, f64::from(light_dark_balance)))
+        } => check_slot(filter, "stroke_length", f64::from(stroke_length))
+            .and(check_slot(
+                filter,
+                "light_dark_balance",
+                f64::from(light_dark_balance),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     sketch::graphic_pen(
@@ -769,8 +830,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             size,
             contrast,
             pattern,
-        } => check_slot(filter, 0, f64::from(size))
-            .and(check_slot(filter, 1, f64::from(contrast)))
+        } => check_slot(filter, "size", f64::from(size))
+            .and(check_slot(filter, "contrast", f64::from(contrast)))
             .map(|()| {
                 // ponytail: CS6 draws with the document foreground and
                 // background; the variant carries no colours yet, so CS6's
@@ -791,9 +852,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             graininess,
             relief,
             seed,
-        } => check_slot(filter, 0, f64::from(image_balance))
-            .and(check_slot(filter, 1, f64::from(graininess)))
-            .and(check_slot(filter, 2, f64::from(relief)))
+        } => check_slot(filter, "image_balance", f64::from(image_balance))
+            .and(check_slot(filter, "graininess", f64::from(graininess)))
+            .and(check_slot(filter, "relief", f64::from(relief)))
             .map(|()| {
                 // ponytail: CS6 draws with the document foreground and
                 // background; the variant carries no colours yet, so CS6's
@@ -809,8 +870,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
                     )
                 })
             }),
-        Filter::Photocopy { detail, darkness } => check_slot(filter, 0, f64::from(detail))
-            .and(check_slot(filter, 1, f64::from(darkness)))
+        Filter::Photocopy { detail, darkness } => check_slot(filter, "detail", f64::from(detail))
+            .and(check_slot(filter, "darkness", f64::from(darkness)))
             .map(|()| {
                 // ponytail: CS6 draws with the document foreground and
                 // background; the variant carries no colours yet, so CS6's
@@ -825,8 +886,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             light_direction,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(image_balance))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
+        } => check_slot(filter, "image_balance", f64::from(image_balance))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 unseeded(move |p| {
                     sketch::plaster(
@@ -846,9 +907,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             foreground,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(density))
-            .and(check_slot(filter, 1, f64::from(black_level)))
-            .and(check_slot(filter, 2, f64::from(white_level)))
+        } => check_slot(filter, "density", f64::from(density))
+            .and(check_slot(filter, "black_level", f64::from(black_level)))
+            .and(check_slot(filter, "white_level", f64::from(white_level)))
             .map(|()| {
                 seeded(seed, move |p| {
                     sketch::reticulation(
@@ -866,8 +927,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             smoothness,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(light_dark_balance))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
+        } => check_slot(filter, "light_dark_balance", f64::from(light_dark_balance))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
             .map(|()| {
                 unseeded(move |p| {
                     sketch::stamp(
@@ -885,9 +946,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             contrast,
             foreground,
             background,
-        } => check_slot(filter, 0, f64::from(image_balance))
-            .and(check_slot(filter, 1, f64::from(smoothness)))
-            .and(check_slot(filter, 2, f64::from(contrast)))
+        } => check_slot(filter, "image_balance", f64::from(image_balance))
+            .and(check_slot(filter, "smoothness", f64::from(smoothness)))
+            .and(check_slot(filter, "contrast", f64::from(contrast)))
             .map(|()| {
                 unseeded(move |p| {
                     sketch::torn_edges(
@@ -905,9 +966,9 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             brightness,
             contrast,
             seed,
-        } => check_slot(filter, 0, f64::from(fiber_length))
-            .and(check_slot(filter, 1, f64::from(brightness)))
-            .and(check_slot(filter, 2, f64::from(contrast)))
+        } => check_slot(filter, "fiber_length", f64::from(fiber_length))
+            .and(check_slot(filter, "brightness", f64::from(brightness)))
+            .and(check_slot(filter, "contrast", f64::from(contrast)))
             .map(|()| {
                 seeded(seed, move |p| {
                     sketch::water_paper(p, u(fiber_length), u(brightness), u(contrast))
@@ -917,9 +978,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             crack_spacing,
             crack_depth,
             crack_brightness,
-        } => check_slot(filter, 0, f64::from(crack_spacing))
-            .and(check_slot(filter, 1, f64::from(crack_depth)))
-            .and(check_slot(filter, 2, f64::from(crack_brightness)))
+        } => check_slot(filter, "crack_spacing", f64::from(crack_spacing))
+            .and(check_slot(filter, "crack_depth", f64::from(crack_depth)))
+            .and(check_slot(
+                filter,
+                "crack_brightness",
+                f64::from(crack_brightness),
+            ))
             .map(|()| {
                 unseeded(move |p| {
                     texture::craquelure(p, u(crack_spacing), u(crack_depth), u(crack_brightness))
@@ -931,8 +996,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             grain_type,
             background,
             seed,
-        } => check_slot(filter, 0, f64::from(intensity))
-            .and(check_slot(filter, 1, f64::from(contrast)))
+        } => check_slot(filter, "intensity", f64::from(intensity))
+            .and(check_slot(filter, "contrast", f64::from(contrast)))
             .map(|()| {
                 seeded(seed, move |p| {
                     texture::grain(
@@ -950,9 +1015,13 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             grout_width,
             lighten_grout,
             seed,
-        } => check_slot(filter, 0, f64::from(tile_size))
-            .and(check_slot(filter, 1, f64::from(grout_width)))
-            .and(check_slot(filter, 2, f64::from(lighten_grout)))
+        } => check_slot(filter, "tile_size", f64::from(tile_size))
+            .and(check_slot(filter, "grout_width", f64::from(grout_width)))
+            .and(check_slot(
+                filter,
+                "lighten_grout",
+                f64::from(lighten_grout),
+            ))
             .map(|()| {
                 seeded(seed, move |p| {
                     texture::mosaic_tiles(p, u(tile_size), u(grout_width), u(lighten_grout))
@@ -962,8 +1031,8 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             square_size,
             relief,
             seed,
-        } => check_slot(filter, 0, f64::from(square_size))
-            .and(check_slot(filter, 1, f64::from(relief)))
+        } => check_slot(filter, "square_size", f64::from(square_size))
+            .and(check_slot(filter, "relief", f64::from(relief)))
             .map(|()| {
                 seeded(seed, move |p| {
                     texture::patchwork(p, u(square_size), u(relief))
@@ -975,9 +1044,17 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
             light_intensity,
             foreground,
             seed,
-        } => check_slot(filter, 0, f64::from(cell_size))
-            .and(check_slot(filter, 1, f64::from(border_thickness)))
-            .and(check_slot(filter, 2, f64::from(light_intensity)))
+        } => check_slot(filter, "cell_size", f64::from(cell_size))
+            .and(check_slot(
+                filter,
+                "border_thickness",
+                f64::from(border_thickness),
+            ))
+            .and(check_slot(
+                filter,
+                "light_intensity",
+                f64::from(light_intensity),
+            ))
             .map(|()| {
                 seeded(seed, move |p| {
                     texture::stained_glass(
@@ -1050,67 +1127,12 @@ fn plan(filter: &Filter) -> Option<Result<(u64, Run), FilterError>> {
     Some(plan)
 }
 
-fn check_wave(
-    generators: u32,
-    wavelength: (f64, f64),
-    amplitude: (f64, f64),
-    scale: (f64, f64),
-) -> Result<(), FilterError> {
-    check("wave generators", generators, 1..=999)?;
-    check_f("wave wavelength", wavelength.0, 1.0..=998.0)?;
-    check_f("wave amplitude", amplitude.0, 1.0..=998.0)?;
-    check_f(
-        "wave wavelength max",
-        wavelength.1,
-        wavelength.0 + 1.0..=999.0,
-    )?;
-    check_f("wave amplitude max", amplitude.1, amplitude.0 + 1.0..=999.0)?;
-    check_f("wave scale", scale.0, 1.0..=100.0)?;
-    check_f("wave scale", scale.1, 1.0..=100.0)
-}
-
-/// Shear's control-point curve: at least two finite `(position, offset)`
-/// points, both in `-1..=1`, with `position` strictly increasing top to
-/// bottom.
-fn check_shear_curve(curve: &[(f64, f64)]) -> Result<(), FilterError> {
-    if curve.len() < 2 {
-        return Err(FilterError::InvalidParams(format!(
-            "shear curve needs at least two points, got {}",
-            curve.len()
-        )));
-    }
-    for (i, &(position, offset)) in curve.iter().enumerate() {
-        if !position.is_finite() || !offset.is_finite() {
-            return Err(FilterError::InvalidParams(format!(
-                "shear curve point {i} must be finite"
-            )));
-        }
-        if !(-1.0..=1.0).contains(&position) || !(-1.0..=1.0).contains(&offset) {
-            return Err(FilterError::InvalidParams(format!(
-                "shear curve point {i} must have position and offset within -1.0..=1.0"
-            )));
-        }
-        if i > 0 && position <= curve[i - 1].0 {
-            return Err(FilterError::InvalidParams(format!(
-                "shear curve position must strictly increase at point {i}"
-            )));
-        }
-    }
-    Ok(())
-}
-
 fn unseeded(f: impl FnOnce(&mut Pixmap) + 'static) -> (u64, Run) {
     (0, Box::new(f))
 }
 
 fn seeded(seed: u64, f: impl FnOnce(&mut Pixmap) + 'static) -> (u64, Run) {
     (seed, Box::new(f))
-}
-
-fn check_brush(size: u8, detail: u8, texture: u8) -> Result<(), FilterError> {
-    check("brush size", size, 0..=10)?;
-    check("brush detail", detail, 0..=10)?;
-    check("brush texture", texture, 1..=3)
 }
 
 #[cfg(test)]

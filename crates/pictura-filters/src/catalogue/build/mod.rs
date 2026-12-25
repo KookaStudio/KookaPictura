@@ -1,9 +1,7 @@
 //! Slot-to-filter builders. Each catalogue row points at the builder for its
 //! kind; the shared helpers here decode scalar slots and nested records.
 
-pub(crate) use crate::catalogue::{
-    BuildCtx, LIGHTING_LIGHT_SLOTS, LIGHTING_RIG_SLOTS, SHEAR_SLOTS,
-};
+pub(crate) use crate::catalogue::{BuildCtx, LIGHTING_LIGHT_SLOTS, LIGHTING_RIG_SLOTS};
 pub(crate) use crate::filter::Filter;
 pub(crate) use crate::{
     AwaCorrection, AwaParams, ChannelDetail, FrameOptions, LensCorrectionParams, Light, Lighting,
@@ -49,33 +47,29 @@ pub(crate) fn awa_correction(value: f64) -> AwaCorrection {
     }
 }
 
-pub(crate) fn pick<T: Copy>(all: &[T], ctx: &BuildCtx, i: usize, d: usize) -> T {
+pub(crate) fn pick<T: Copy>(all: &[T], ctx: &BuildCtx, i: &str, d: usize) -> T {
     ctx.pick(all, i, d)
 }
 
-pub(crate) fn rgb(ctx: &BuildCtx, base: usize, _default: [f64; 3]) -> [u8; 3] {
-    ctx.rgb(base)
-}
-
-pub(crate) fn texture(ctx: &BuildCtx, base: usize) -> TextureOptions {
+pub(crate) fn texture(ctx: &BuildCtx) -> TextureOptions {
     TextureOptions {
         surface: ctx.pick(
             &TEXTURE_SURFACES,
-            base,
-            ctx.d(base).round().max(0.0) as usize,
+            "texture",
+            ctx.d("texture").round().max(0.0) as usize,
         ),
-        scaling: ctx.u8v(base + 1),
-        relief: ctx.u8v(base + 2),
-        light_direction: ctx.u8v(base + 3),
-        invert: ctx.flag(base + 4),
+        scaling: ctx.u8v("scaling"),
+        relief: ctx.u8v("relief"),
+        light_direction: ctx.u8v("light_direction"),
+        invert: ctx.flag("invert"),
     }
 }
 
-pub(crate) fn tonal_fade(ctx: &BuildCtx, base: usize) -> TonalFade {
+pub(crate) fn tonal_fade(ctx: &BuildCtx, amount: &str, width: &str, radius: &str) -> TonalFade {
     TonalFade {
-        amount: ctx.u8v(base),
-        width: ctx.u8v(base + 1),
-        radius: ctx.u32v(base + 2),
+        amount: ctx.u8v(amount),
+        width: ctx.u8v(width),
+        radius: ctx.u32v(radius),
     }
 }
 
@@ -89,52 +83,45 @@ pub(crate) fn lighting(ctx: &BuildCtx) -> Option<Lighting> {
     if count == 0 || count > MAX_LIGHTS || light_slots % LIGHTING_LIGHT_SLOTS != 0 {
         return None;
     }
-    let base = LIGHTING_RIG_SLOTS;
-    let light = |s: &[f64]| Light {
-        kind: pick_slice(&LIGHT_TYPES, s, 0, ctx.d(base).round().max(0.0) as usize),
-        on: s.get(1).copied().unwrap_or(ctx.d(base + 1)) >= 0.5,
-        color: rgb_slice(s, 2, [ctx.d(base + 2), ctx.d(base + 3), ctx.d(base + 4)]),
-        intensity: s.get(5).copied().unwrap_or(ctx.d(base + 5)) as f32,
-        hotspot: s.get(6).copied().unwrap_or(ctx.d(base + 6)) as f32,
-        center: (
-            s.get(7).copied().unwrap_or(ctx.d(base + 7)) as f32,
-            s.get(8).copied().unwrap_or(ctx.d(base + 8)) as f32,
-        ),
-        angle: s.get(9).copied().unwrap_or(ctx.d(base + 9)) as f32,
-        size: s.get(10).copied().unwrap_or(ctx.d(base + 10)) as f32,
-        width: s.get(11).copied().unwrap_or(ctx.d(base + 11)) as f32,
-        elevation: s.get(12).copied().unwrap_or(ctx.d(base + 12)) as f32,
+    let light = |index: usize| {
+        let value = |key: &str| {
+            ctx.spec
+                .value(&params[index * LIGHTING_LIGHT_SLOTS..], key)
+                .expect("validated light")
+        };
+        let component = |key: &str, i: usize| {
+            params[index * LIGHTING_LIGHT_SLOTS + ctx.spec.span(key).unwrap().start + i]
+        };
+        Light {
+            kind: *LIGHT_TYPES
+                .get(value("light_type").round().max(0.0) as usize)
+                .unwrap_or(&LIGHT_TYPES[ctx.d("light_type") as usize]),
+            on: value("visible") >= 0.5,
+            color: std::array::from_fn(|i| component("color", i).clamp(0.0, 255.0).round() as u8),
+            intensity: value("intensity") as f32,
+            hotspot: value("hotspot") as f32,
+            center: (
+                value("light_center") as f32,
+                component("light_center", 1) as f32,
+            ),
+            angle: value("angle") as f32,
+            size: value("size") as f32,
+            width: value("width") as f32,
+            elevation: value("elevation") as f32,
+        }
     };
     Some(Lighting {
-        colorize: ctx.rgb(0),
-        exposure: ctx.f(3) as f32,
-        gloss: ctx.f(4) as f32,
-        metallic: ctx.f(5) as f32,
-        ambience: ctx.f(6) as f32,
-        texture: ctx.pick(&TEXTURE_CHANNELS, 7, ctx.d(7).round().max(0.0) as usize),
-        height: ctx.f(8) as f32,
-        lights: params[LIGHTING_RIG_SLOTS..]
-            .as_chunks::<LIGHTING_LIGHT_SLOTS>()
-            .0
-            .iter()
-            .map(|s| light(s))
-            .collect(),
+        colorize: ctx.rgb("colorize"),
+        exposure: ctx.f("exposure") as f32,
+        gloss: ctx.f("gloss") as f32,
+        metallic: ctx.f("metallic") as f32,
+        ambience: ctx.f("ambience") as f32,
+        texture: ctx.pick(
+            &TEXTURE_CHANNELS,
+            "texture",
+            ctx.d("texture").round().max(0.0) as usize,
+        ),
+        height: ctx.f("height") as f32,
+        lights: (0..count).map(light).collect(),
     })
-}
-
-fn pick_slice<T: Copy>(all: &[T], s: &[f64], i: usize, d: usize) -> T {
-    let j = s.get(i).map(|v| v.round().max(0.0) as usize).unwrap_or(d);
-    *all.get(j).unwrap_or(&all[d])
-}
-
-fn rgb_slice(s: &[f64], base: usize, d: [f64; 3]) -> [u8; 3] {
-    [
-        u8_slice(s, base, d[0]),
-        u8_slice(s, base + 1, d[1]),
-        u8_slice(s, base + 2, d[2]),
-    ]
-}
-
-fn u8_slice(s: &[f64], i: usize, d: f64) -> u8 {
-    s.get(i).copied().unwrap_or(d).clamp(0.0, 255.0).round() as u8
 }

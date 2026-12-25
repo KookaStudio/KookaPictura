@@ -70,6 +70,7 @@ struct FilterParamSpec {
     QList<double> initial;
     // The value is a distance in document pixels, so a reduced proxy scales it.
     bool measuresPixels = false;
+    QString key;
 };
 
 // One implemented Filter-menu leaf: its menu path, the `kind` the bridge maps,
@@ -94,6 +95,10 @@ struct FilterCommandSpec {
     bool livePreview = true;
     // Gallery order; -1 when the filter is not in the gallery.
     int galleryRank = -1;
+
+    int controlIndex(const QString& key) const;
+    int slot(const QString& key) const;
+    int slotCount() const;
 };
 
 // Every Filter-menu leaf that has an engine kernel, in table order.

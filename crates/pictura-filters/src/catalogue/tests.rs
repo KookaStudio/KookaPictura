@@ -132,7 +132,7 @@ fn morphology_warning_appears_above_one_hundred() {
 #[test]
 fn add_noise_amount_has_one_range() {
     let spec = descriptor("add-noise").expect("Add Noise row");
-    assert_eq!(spec.range_for_slot(0), Some(0.1..=400.0));
+    assert_eq!(spec.range_for_key("amount"), Some(0.1..=400.0));
 
     let mut buffer = PixelBuffer::new(4, 4, 4);
     buffer.data.fill(128);
@@ -156,7 +156,7 @@ fn add_noise_amount_has_one_range() {
 #[test]
 fn surface_blur_threshold_has_one_range() {
     let spec = descriptor("surface-blur").expect("Surface Blur row");
-    assert_eq!(spec.range_for_slot(1), Some(1.0..=255.0));
+    assert_eq!(spec.range_for_key("threshold"), Some(1.0..=255.0));
 
     let accepted = Filter::SurfaceBlur {
         radius: 1,
@@ -305,4 +305,27 @@ fn smart_capable_excludes_cs6_list() {
         assert!(smart_capable(id), "{id} is smart-capable");
     }
     assert!(!smart_capable("not-a-filter"));
+}
+
+#[test]
+fn named_parameters_round_trip() {
+    for spec in all() {
+        let expected: Vec<_> = (1..=spec.slots()).map(|i| i as f64).collect();
+        let mut values = vec![0.0; spec.slots()];
+        let mut offset = 0;
+        for param in spec.params {
+            assert!(!param.key.is_empty(), "{}", spec.id);
+            let end = offset + param.slots();
+            let span = spec.span(param.key).unwrap();
+            assert_eq!(span, offset..end, "{} {}", spec.id, param.key);
+            *spec.value_mut(&mut values, param.key).unwrap() = expected[offset];
+            values[span.start + 1..span.end].copy_from_slice(&expected[offset + 1..end]);
+            assert_eq!(spec.value(&values, param.key), Some(expected[offset]));
+            offset = end;
+        }
+        assert_eq!(values, expected);
+        assert!(spec.span("").is_none());
+        assert_eq!(spec.value(&values, "unknown"), None);
+        assert!(spec.value_mut(&mut values, "unknown").is_none());
+    }
 }

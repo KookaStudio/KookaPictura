@@ -50,8 +50,11 @@ pub(crate) fn is_filter_command(kind: &str) -> bool {
 /// (docs `FILT-010` edge case).
 pub(crate) fn commit_params(kind: &str, params: &[f64]) -> Vec<f64> {
     let mut params = params.to_vec();
-    if kind == "lens-blur" && params.len() == descriptor::arity(kind).unwrap_or(0) {
-        params[0] = 1.0;
+    let spec = pictura_filters::FilterKind::LensBlur.spec();
+    if kind == spec.id && params.len() == spec.slots() {
+        *spec
+            .value_mut(&mut params, "preview")
+            .expect("validated Lens Blur") = 1.0;
     }
     params
 }

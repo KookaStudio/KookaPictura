@@ -29,8 +29,6 @@ namespace {
 
 const int kPadSize = 250;
 
-// The spec's slots, in order: Brightness, Flare Center (x, y), Lens Type.
-enum Param { kBrightness, kCenter, kLens };
 
 } // namespace
 
@@ -148,9 +146,9 @@ LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spe
     : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
-    const FilterParamSpec& brightness = spec_.params.at(kBrightness);
-    const FilterParamSpec& center = spec_.params.at(kCenter);
-    const FilterParamSpec& lens = spec_.params.at(kLens);
+    const FilterParamSpec& brightness = spec_.params.at(spec_.controlIndex(QStringLiteral("brightness")));
+    const FilterParamSpec& center = spec_.params.at(spec_.controlIndex(QStringLiteral("flare_center")));
+    const FilterParamSpec& lens = spec_.params.at(spec_.controlIndex(QStringLiteral("lens_type")));
 
     pad_ = new FlareCenterPad(this);
     if (view_ && view_->has_document()) {
@@ -258,8 +256,13 @@ LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spe
 QList<double> LensFlareDialog::values() const
 {
     const QPointF at = pad_->center();
-    return {static_cast<double>(brightness_->value()), at.x(), at.y(),
-            static_cast<double>(qMax(0, lens_->checkedId()))};
+    QList<double> result(spec_.slotCount());
+    result[spec_.slot(QStringLiteral("brightness"))] = brightness_->value();
+    const int center = spec_.slot(QStringLiteral("flare_center"));
+    result[center] = at.x();
+    result[center + 1] = at.y();
+    result[spec_.slot(QStringLiteral("lens_type"))] = qMax(0, lens_->checkedId());
+    return result;
 }
 
 void LensFlareDialog::setValues(const QList<double>& values)
@@ -267,15 +270,18 @@ void LensFlareDialog::setValues(const QList<double>& values)
     QSignalBlocker blockSpin(brightness_);
     QSignalBlocker blockSlider(slider_);
     QSignalBlocker blockLens(lens_);
-    if (values.size() > 0) {
-        brightness_->setValue(static_cast<int>(values.at(0)));
+    const int brightness = spec_.slot(QStringLiteral("brightness"));
+    const int center = spec_.slot(QStringLiteral("flare_center"));
+    const int lens = spec_.slot(QStringLiteral("lens_type"));
+    if (values.size() > brightness) {
+        brightness_->setValue(static_cast<int>(values.at(brightness)));
         slider_->setValue(brightness_->value());
     }
-    if (values.size() > 2) {
-        pad_->setCenter(QPointF(values.at(1), values.at(2)));
+    if (values.size() > center + 1) {
+        pad_->setCenter(QPointF(values.at(center), values.at(center + 1)));
     }
-    if (values.size() > 3) {
-        if (QAbstractButton* button = lens_->button(static_cast<int>(values.at(3)))) {
+    if (values.size() > lens) {
+        if (QAbstractButton* button = lens_->button(static_cast<int>(values.at(lens)))) {
             button->setChecked(true);
         }
     }

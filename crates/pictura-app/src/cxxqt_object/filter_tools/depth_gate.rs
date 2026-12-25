@@ -187,8 +187,10 @@ pub(in crate::cxxqt_object) fn filter_params_allowed(
             crate::cxxqt_object::helpers::effective_document_depth(doc) == BitDepth::ThirtyTwo
         })
     {
-        return params.get(6).copied().unwrap_or(0.0) == 0.0
-            && params.get(9).copied().unwrap_or(0.0) == 0.0;
+        let spec = pictura_filters::FilterKind::SmartSharpen.spec();
+        return ["shadow_amount", "highlight_amount"]
+            .iter()
+            .all(|key| spec.value(params, key).unwrap_or_default() == 0.0);
     }
     true
 }

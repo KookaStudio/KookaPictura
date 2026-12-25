@@ -38,8 +38,8 @@ pub(crate) const DE_INTERLACE: FilterSpec = FilterSpec {
     menu: true,
     label: "De-Interlace",
     params: &[
-        FilterParam { control: FilterControl::Radio, label: "Eliminate:", minimum: 0.0, maximum: 1.0, value: 0.0, decimals: 0, suffix: "", pixel_distance: false, choices: &["Odd Fields", "Even Fields"], initial: &[] },
-        FilterParam { control: FilterControl::Radio, label: "Create New Fields by:", minimum: 0.0, maximum: 1.0, value: 0.0, decimals: 0, suffix: "", pixel_distance: false, choices: &["Interpolation", "Duplication"], initial: &[] },
+        FilterParam { key: "eliminate", control: FilterControl::Radio, label: "Eliminate:", minimum: 0.0, maximum: 1.0, value: 0.0, decimals: 0, suffix: "", pixel_distance: false, choices: &["Odd Fields", "Even Fields"], initial: &[] },
+        FilterParam { key: "create_new_fields_by", control: FilterControl::Radio, label: "Create New Fields by:", minimum: 0.0, maximum: 1.0, value: 0.0, decimals: 0, suffix: "", pixel_distance: false, choices: &["Interpolation", "Duplication"], initial: &[] },
     ],
     whole_layer: true,
     dialog: DialogKind::Shared,

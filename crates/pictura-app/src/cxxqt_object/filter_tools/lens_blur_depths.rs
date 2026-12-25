@@ -15,11 +15,6 @@ use super::super::state::PictureViewRust;
 #[cfg(test)]
 use crate::layer_target::LayerTarget;
 
-/// Preview, Source, Blur Focal Distance, Invert, Shape, Radius, Blade
-/// Curvature, Rotation, Specular Brightness, Specular Threshold, Noise Amount,
-/// Distribution, Monochromatic, the depth-map id, and the noise seed.
-pub(in crate::cxxqt_object) const LENS_BLUR_SLOTS: usize = 15;
-
 /// ponytail: the eight most recent maps stay in memory for the process; a Last
 /// Filter that names an older one is refused, and none survive a restart.
 const KEPT: usize = 8;
@@ -63,8 +58,15 @@ pub(in crate::cxxqt_object) fn commit_slots(
     params: &[f64],
 ) -> Vec<f64> {
     let mut params = params.to_vec();
-    if kind == "lens-blur" && params.len() == LENS_BLUR_SLOTS && params[1] >= 0.5 {
-        params[13] = match materialize(rust, params[1] as i32) {
+    let spec = pictura_filters::FilterKind::LensBlur.spec();
+    if kind == spec.id && params.len() == spec.slots() {
+        let source = spec.value(&params, "source").unwrap_or_default();
+        if source.is_nan() || source < 0.5 {
+            return params;
+        }
+        *spec
+            .value_mut(&mut params, "depth_map_id")
+            .expect("validated Lens Blur") = match materialize(rust, source as i32) {
             Some(map) => f64::from(register(map)),
             None => 0.0,
         };
@@ -279,7 +281,7 @@ mod tests {
             id: -1,
             data: (0..48u8).collect::<Vec<_>>().into(),
         });
-        let mut params = vec![0.0; LENS_BLUR_SLOTS];
+        let mut params = pictura_filters::FilterKind::LensBlur.spec().defaults();
         params[1] = 1.0; // Transparency
         let slots = commit_slots("lens-blur", &rust, &params);
         assert!(slots[13] > 0.0, "the source was not materialized");

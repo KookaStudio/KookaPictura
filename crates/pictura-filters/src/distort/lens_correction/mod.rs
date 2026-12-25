@@ -177,10 +177,31 @@ impl LensCorrectionParams {
         if values.len() != Self::SLOTS || values.iter().any(|v| !v.is_finite()) {
             return None;
         }
-        let on = |i: usize| values[i] >= 0.5;
-        let id = values[5].round();
-        let stored = if on(Self::PROFILE_SLOTS + 1) {
-            LensModel::from_slots(&values[Self::PROFILE_SLOTS + 2..])
+        let spec = crate::FilterKind::LensCorrection.spec();
+        let value = |key: &str| spec.value(values, key).expect("validated lens settings");
+        let on = |key: &str| value(key) >= 0.5;
+        let id = value("profile_id").round();
+        let stored = if on("stored") {
+            LensModel::from_slots(&[
+                value("distortion_a"),
+                value("distortion_b"),
+                value("distortion_c"),
+                value("distortion_d"),
+                value("distortion_e"),
+                value("distortion_f"),
+                value("red_a"),
+                value("red_b"),
+                value("red_c"),
+                value("green_a"),
+                value("green_b"),
+                value("green_c"),
+                value("blue_a"),
+                value("blue_b"),
+                value("blue_c"),
+                value("vignette_a"),
+                value("vignette_b"),
+                value("vignette_c"),
+            ])
         } else if id <= 0.0 {
             None
         } else if id == 1.0 {
@@ -189,23 +210,35 @@ impl LensCorrectionParams {
             return None;
         };
         let profile = stored.map(|p| LensModel {
-            distortion: if on(0) { p.distortion } else { [0.0; 6] },
-            ca: if on(1) { p.ca } else { LensModel::NONE.ca },
-            vignette: if on(2) { p.vignette } else { [0.0; 3] },
+            distortion: if on("geometric") {
+                p.distortion
+            } else {
+                [0.0; 6]
+            },
+            ca: if on("chromatic") {
+                p.ca
+            } else {
+                LensModel::NONE.ca
+            },
+            vignette: if on("vignette") { p.vignette } else { [0.0; 3] },
         });
-        let slider = |i: usize| values[i].clamp(-100.0, 100.0);
+        let slider = |key: &str| value(key).clamp(-100.0, 100.0);
         Some(Self {
             profile,
-            distortion: slider(6),
-            fringe: [slider(7), slider(8), slider(9)],
-            vignette_amount: slider(10),
-            vignette_midpoint: values[11].clamp(0.0, 100.0),
-            vertical: slider(12),
-            horizontal: slider(13),
-            angle: values[14].rem_euclid(360.0),
-            scale: values[15].clamp(50.0, 150.0) / 100.0,
-            auto_scale: on(3),
-            edge: match values[4].round() as i64 {
+            distortion: slider("distortion"),
+            fringe: [
+                slider("red_fringe"),
+                slider("green_fringe"),
+                slider("blue_fringe"),
+            ],
+            vignette_amount: slider("vignette_amount"),
+            vignette_midpoint: value("vignette_midpoint").clamp(0.0, 100.0),
+            vertical: slider("vertical"),
+            horizontal: slider("horizontal"),
+            angle: value("angle").rem_euclid(360.0),
+            scale: value("scale").clamp(50.0, 150.0) / 100.0,
+            auto_scale: on("auto_scale"),
+            edge: match value("edge").round() as i64 {
                 0 => LensEdge::Extension,
                 2 => LensEdge::Black,
                 3 => LensEdge::White,
