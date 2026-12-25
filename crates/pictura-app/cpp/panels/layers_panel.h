@@ -1,5 +1,7 @@
 #pragma once
 
+#include "adjustment_target.h"
+
 #include <QtGui/QCursor>
 
 #include <QtCore/QElapsedTimer>
@@ -301,7 +303,12 @@ public:
     // Click the vector link glyph / Shift-click the vector thumbnail of
     // `path`'s row as a user would; false when the row shows no vector mask.
     bool clickVectorLinkGlyphForTest(const QString& path);
-    bool shiftClickVectorMaskThumbnailForTest(const QString& path);
+    bool clickVectorMaskThumbnailForTest(const QString& path,
+                                         Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+    bool shiftClickVectorMaskThumbnailForTest(const QString& path)
+    {
+        return clickVectorMaskThumbnailForTest(path, Qt::ShiftModifier);
+    }
     bool rowPlacedForTest(const QString& path) const;
     bool rowShapeForTest(const QString& path) const;
     bool rowWarpedForTest(const QString& path) const;
@@ -466,9 +473,11 @@ public:
     // Delete the current mask edit target's mask (no confirmation dialog). The
     // Delete key and the mask-thumbnail menu's Delete Layer Mask route here.
     void deleteActiveMask();
+    void selectAdjustmentTarget(const QString& path, AdjustmentTarget target);
 
 signals:
     void selectionChanged();
+    void thumbnailActivated(const QString& path, AdjustmentTarget target);
     // The edit target moved between the active layer's pixels and its mask.
     void editTargetChanged(bool mask);
     // A smart-object contents command chosen from a row's context menu, to be

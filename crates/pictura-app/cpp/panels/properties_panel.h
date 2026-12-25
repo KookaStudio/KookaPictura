@@ -6,6 +6,7 @@
 #include <QtGui/QColor>
 #include <QtWidgets/QWidget>
 
+#include "adjustment_target.h"
 #include "api/layers_api.h"
 #include "panels/properties_dynamic_text.h"
 
@@ -66,6 +67,7 @@ public:
     void updateLevelsClipping();
     void setTools(ToolController* tools);
     void refresh();
+    void thumbnailActivated(const QString& path, AdjustmentTarget target);
     void scheduleThresholdSelectionRefresh();
     // Commit a pending live edit before a footer command changes the layer.
     void flushPending() { commit(); }
@@ -115,6 +117,7 @@ public:
     }
 
 signals:
+    void adjustmentTargetRequested(const QString& path, AdjustmentTarget target);
     // The Canvas section's Mode / Bits per Channel menus; the window runs the
     // Image ▸ Mode conversion (with its dialogs) and refreshes.
     void modeRequested(const QString& mode);
@@ -127,6 +130,7 @@ signals:
 private:
     // The selected layer's path and its Layers-panel row, or empty / -1.
     QString activePath() const;
+    void finishAdjustment();
     void showNothing();
     void showLayer(const pictura::layers_api::LayerRow& row);
     void showAdjustment(const QStringList& page);
@@ -178,6 +182,9 @@ private:
     QLabel* header_ = nullptr;
     QToolButton* pictureTab_ = nullptr;
     QToolButton* maskTab_ = nullptr;
+    QToolButton* vectorTab_ = nullptr;
+    bool adjustmentTabs_ = false;
+    AdjustmentTarget adjustmentTarget_ = AdjustmentTarget::Content;
     QButtonGroup* layerTabs_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QTimer* commitTimer_ = nullptr;

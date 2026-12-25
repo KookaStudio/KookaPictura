@@ -242,6 +242,22 @@ bool LayersPanel::rowControlAt(const QModelIndex& index, const QPoint& pos) cons
         || delegate_->listToggleRect(vr, index).contains(pos);
 }
 
+void LayersPanel::selectAdjustmentTarget(const QString& path, AdjustmentTarget target)
+{
+    if (!view_ || path.isEmpty() || path != layer_selection_anchor(*view_)) return;
+    const bool vector = target == AdjustmentTarget::VectorMask;
+    const bool mask = target == AdjustmentTarget::LayerMask
+        || (vector && mask_edit_target_get(*view_) == path);
+    if (vector && paths_active(*view_) != -4 && !paths_set_active(*view_, -4)) return;
+    if (!mask_edit_target_set(*view_, mask ? path : QString())) return;
+    mask_solo_set(*view_, QString());
+    const int vectorBit = vector ? ActiveThumbVector
+                                 : (activeThumbByPath_.value(path, 0) & ActiveThumbVector);
+    setActiveThumb(path, vectorBit | (mask ? ActiveThumbMask : ActiveThumbContent));
+    emit thumbnailActivated(path, target);
+    refresh();
+}
+
 bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == tree_ && filterOpacityShortcut(tree_, event)) {
@@ -511,6 +527,7 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                     }
                     setActiveThumb(rowPath, (start & ActiveThumbVector) | ActiveThumbMask);
                     mask_edit_target_set(*view_, rowPath);
+                    emit thumbnailActivated(rowPath, AdjustmentTarget::LayerMask);
                     if (alt) {
                         // Alt toggles the mask solo view on this thumbnail; a
                         // second Alt-click on the same mask restores.
@@ -557,6 +574,10 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                         }
                     }
                     mask_edit_target_set(*view_, (next & ActiveThumbMask) ? rowPath : QString());
+                    emit thumbnailActivated(rowPath, (next & ActiveThumbVector)
+                            ? AdjustmentTarget::VectorMask
+                            : (next & ActiveThumbMask) ? AdjustmentTarget::LayerMask
+                                                       : AdjustmentTarget::Content);
                     mask_solo_set(*view_, QString());
                     syncEditTarget();
                     return true;
@@ -577,6 +598,7 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                     mask_solo_set(*view_, QString());
                     setActiveThumb(rowPath,
                                    (start & ActiveThumbVector) | ActiveThumbContent);
+                    emit thumbnailActivated(rowPath, AdjustmentTarget::Content);
                     return false;
                 }
             }
@@ -674,6 +696,7 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                 mask_solo_set(*view_, QString());
                 setActiveThumb(rowPath, ActiveThumbContent);
                 syncEditTarget();
+                emit thumbnailActivated(rowPath, AdjustmentTarget::Content);
             }
         }
     }

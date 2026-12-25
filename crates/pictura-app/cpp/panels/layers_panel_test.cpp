@@ -1156,7 +1156,8 @@ bool LayersPanel::clickVectorLinkGlyphForTest(const QString& path)
     return true;
 }
 
-bool LayersPanel::shiftClickVectorMaskThumbnailForTest(const QString& path)
+bool LayersPanel::clickVectorMaskThumbnailForTest(const QString& path,
+                                                  Qt::KeyboardModifiers modifiers)
 {
     const QModelIndex index = proxyIndexForPath(path);
     if (!index.isValid() || !delegate_ || !tree_) {
@@ -1168,7 +1169,7 @@ bool LayersPanel::shiftClickVectorMaskThumbnailForTest(const QString& path)
     }
     const QPoint at = mask.center();
     QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
-                      Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+                      Qt::LeftButton, Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &press);
     return true;
 }
