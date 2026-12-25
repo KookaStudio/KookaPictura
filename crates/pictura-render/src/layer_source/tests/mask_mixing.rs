@@ -40,12 +40,12 @@ fn masked_smart_filter_prepares_only_the_requested_region() {
             composited_source(layer, &d, RasterRoute::SmartFiltered, Some(region)).unwrap();
         assert_eq!(cropped.rect, region);
         assert!(!cropped.retain);
-        let expected = crop_buffer(&whole.buffer, whole.rect, region).unwrap();
+        let expected = crop_buffer(&whole.buffer, whole.rect, region, || false).unwrap();
         assert_eq!(cropped.buffer.data, expected.data);
 
         let whole = crate::composite_rgba(&d);
         let cropped = crate::composite_region(&d, region);
-        let expected = crop_buffer(&whole, rect(0, 0, 4, 4), region).unwrap();
+        let expected = crop_buffer(&whole, rect(0, 0, 4, 4), region, || false).unwrap();
         assert_eq!(cropped.data, expected.data);
     }
 }

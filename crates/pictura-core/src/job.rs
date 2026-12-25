@@ -9,6 +9,9 @@
 //! loop from inside its own rayon task must capture [`current`] first and
 //! re-install it there with [`scope`].
 
+#[doc(hidden)]
+pub mod profile;
+
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};

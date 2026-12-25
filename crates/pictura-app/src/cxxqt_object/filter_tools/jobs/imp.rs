@@ -375,6 +375,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let retiring = rust.filter_jobs.take_retiring_preview();
     let worker_retiring = retiring.clone();
     let worker_token = token.clone();
+    let profile = pictura_core::job::profile::worker("filter-commit", &token);
     let gui_worker = rust
         .filter_jobs
         .commit_hold
@@ -397,6 +398,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
         std::thread::Builder::new()
             .name(crate::worker_threads::FILTER.into())
             .spawn(move || {
+                let _profile = profile;
                 let _gui_worker = gui_worker;
                 #[cfg(test)]
                 let _test_worker = test_worker;
@@ -1114,10 +1116,23 @@ pub(super) fn filter_section_image(
     })
 }
 
+pub(super) fn filter_cancel_profile_arm_for_test(scope: &QString, stage: &QString) -> bool {
+    pictura_core::job::profile::arm(scope.to_string(), stage.to_string())
+}
+
+pub(super) fn filter_cancel_profile_sample_for_test() -> Vec<i64> {
+    pictura_core::job::profile::sample()
+}
+
+pub(super) fn filter_cancel_profile_clear_for_test() {
+    pictura_core::job::profile::clear();
+}
+
 pub(in crate::cxxqt_object) fn check_job(stage: &'static str) -> Result<(), Error> {
     let job = pictura_core::job::current();
     if let Some(job) = &job {
         gui_test_support::checkpoint(job, stage);
+        pictura_core::job::profile::checkpoint(job, stage, 1);
     }
     #[cfg(test)]
     if let Some(job) = &job {

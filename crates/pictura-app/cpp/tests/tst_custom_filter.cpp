@@ -128,6 +128,7 @@ void CustomFilterTest::menuOpensPreviewsAndCommits()
     const QImage before = view->image();
     auto* canvas = window_->imageView();
     QVERIFY(canvas);
+    canvas->actualPixels();
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -145,7 +146,7 @@ void CustomFilterTest::menuOpensPreviewsAndCommits()
         boxes.at(1)->setValue(255);
         previewed = QTest::qWaitFor([&] {
             const auto& picture = canvas->filterPreviewImageForTest();
-            return picture.rect().contains(QPoint(5, 9))
+            return picture.size() == before.size() && picture.rect().contains(QPoint(5, 9))
                    && picture.pixelColor(5, 9) != before.pixelColor(5, 9);
         }, 5000);
         if (previewed) {
