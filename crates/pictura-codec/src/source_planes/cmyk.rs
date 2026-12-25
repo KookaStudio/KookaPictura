@@ -2,8 +2,30 @@
 
 use std::collections::HashMap;
 
-use pictura_color::ConversionOptions;
+use pictura_color::{ConversionOptions, Intent, Profile};
 use pictura_core::{Document, Layer};
+
+/// Use the decode settings only while the profile still matches. Encoding
+/// edits and validating recorded colour mappings remain undithered.
+pub(crate) fn read_options(doc: &Document, profile: Option<&Profile>) -> ConversionOptions {
+    let (Some(settings), Some(profile)) = (doc.source.cmyk_read(), profile) else {
+        return no_dither();
+    };
+    if profile.to_icc() != settings.profile.as_slice() {
+        return no_dither();
+    }
+    ConversionOptions {
+        intent: match settings.intent {
+            0 => Intent::Perceptual,
+            1 => Intent::RelativeColorimetric,
+            2 => Intent::Saturation,
+            3 => Intent::AbsoluteColorimetric,
+            _ => return no_dither(),
+        },
+        black_point_compensation: settings.black_point_compensation,
+        dither: settings.dither,
+    }
+}
 
 /// The CMYK bytes to emit for a CMYK output's composite color planes: the four
 /// retained source planes exactly when their forward RGB conversion still matches
@@ -27,7 +49,10 @@ pub(crate) fn cmyk_composite_planes(doc: &Document, depth: u16, plane: usize) ->
         current,
         retained,
         None,
-        |plates| decode(plates, profile.as_ref(), options),
+        |plates| {
+            let options = read_options(doc, profile.as_ref());
+            decode(plates, profile.as_ref(), options)
+        },
         |partial| {
             let known = exact_encodings(doc, profile.as_ref());
             let mut out = encode(current, profile.as_ref(), options, &known);
@@ -86,19 +111,21 @@ pub(crate) fn cmyk_layer_color_planes(
     layer: &Layer,
     depth: u16,
     profile: Option<&pictura_color::Profile>,
+    options: ConversionOptions,
     known: &HashMap<[u8; 3], [u8; 4]>,
 ) -> Vec<Vec<u8>> {
-    let Some((_, current)) = super::layer_rgb(layer) else {
+    let Some((positions, current)) = super::layer_rgb(layer) else {
         return Vec::new();
     };
     let plane = current.len() / 3;
     let retained = super::color_planes(4, |id| super::layer_retained_8(layer, depth, id as i16))
         .filter(|flat| flat.len() == 4 * plane);
     let evidence = if profile.is_none() {
+        let rgb = positions.map(|i| &layer.channels()[i].data);
         layer
             .source_channels
             .as_ref()
-            .and_then(|store| store.profile_free_cmyk_matches(&current))
+            .and_then(|store| store.profile_free_cmyk_matches(rgb))
     } else {
         None
     };
@@ -109,7 +136,7 @@ pub(crate) fn cmyk_layer_color_planes(
         |plates| {
             #[cfg(test)]
             FORWARD_CONVERSIONS.set(FORWARD_CONVERSIONS.get() + 1);
-            decode(plates, profile, no_dither())
+            decode(plates, profile, options)
         },
         |_| encode(&current, profile, no_dither(), known),
     );

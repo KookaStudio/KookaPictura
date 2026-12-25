@@ -151,7 +151,7 @@ pub fn cmyk_to_rgb_with_profile(
     )
     .ok()?;
     let mut planar = interleaved_to_planar(&out, 3)?;
-    if options.dither {
+    if options.dither && !planar.is_empty() {
         let n = planar.len() / 3;
         for plane in planar.chunks_exact_mut(n) {
             dither_plane(plane, n);
@@ -610,7 +610,7 @@ fn convert_one_layer(
             .enumerate()
             .all(|(id, &index)| layer.channels()[index].id == id as i16)
     {
-        let working = std::array::from_fn(|i| channels[i].data.clone());
+        let working = std::array::from_fn(|i| &channels[i].data);
         if let Some(store) = &mut layer.source_channels {
             store.remember_cmyk(working);
         }

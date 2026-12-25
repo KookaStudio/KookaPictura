@@ -198,6 +198,27 @@ pub(super) fn normalize(
                     .set_original_profile(source_bytes.map(Into::into));
             }
         }
+        // A Convert pass rewrites 8-bit plates and regenerates RGB in the
+        // destination profile. Native-depth plates remain in the source space.
+        let profile = if cmyk_policy == Policy::Convert && depth == 8 {
+            working_cmyk.as_ref().or(decode_profile)
+        } else {
+            decode_profile
+        };
+        if let Some(profile) = profile {
+            use pictura_color::Intent;
+            doc.source.set_cmyk_read(pictura_core::CmykReadSettings {
+                profile: profile.to_icc().into(),
+                intent: match options.conversion.intent {
+                    Intent::Perceptual => 0,
+                    Intent::RelativeColorimetric => 1,
+                    Intent::Saturation => 2,
+                    Intent::AbsoluteColorimetric => 3,
+                },
+                black_point_compensation: options.conversion.black_point_compensation,
+                dither: options.conversion.dither,
+            });
+        }
     }
     cancel::check()?;
     Ok(doc)

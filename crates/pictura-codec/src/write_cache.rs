@@ -476,6 +476,7 @@ mod tests {
             layer,
             8,
             profile.as_ref(),
+            Default::default(),
             &Default::default(),
         );
         assert_eq!(planes, retained);
@@ -498,6 +499,7 @@ mod tests {
             &layer,
             8,
             profile.as_ref(),
+            Default::default(),
             &Default::default(),
         );
         assert_ne!(planes, retained, "the edited layer is converted");

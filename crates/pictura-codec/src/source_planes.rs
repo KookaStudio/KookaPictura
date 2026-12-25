@@ -57,6 +57,7 @@ impl LayerModes {
         } else {
             None
         };
+        let options = cmyk::read_options(doc, profile.as_ref());
         let known = if self.cmyk {
             cmyk::exact_encodings(doc, profile.as_ref())
         } else {
@@ -67,8 +68,13 @@ impl LayerModes {
             if self.lab {
                 colors.aligned = lab_layer_color_planes(layer, self.depth);
             } else if self.cmyk {
-                colors.replacement =
-                    cmyk::cmyk_layer_color_planes(layer, self.depth, profile.as_ref(), &known);
+                colors.replacement = cmyk::cmyk_layer_color_planes(
+                    layer,
+                    self.depth,
+                    profile.as_ref(),
+                    options,
+                    &known,
+                );
             } else if self.indexed {
                 if let Some(index) = indexed::index_layer_plane(layer, self.depth) {
                     colors.replacement.push(index);

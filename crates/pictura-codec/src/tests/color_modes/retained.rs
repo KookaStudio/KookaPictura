@@ -35,12 +35,16 @@ fn equal_pixels_keep_source_encoding() {
 
 #[test]
 fn stale_cmyk_evidence_cannot_select_planes() {
+    assert!(
+        !std::mem::needs_drop::<CmykMatch>(),
+        "cache must not own planes"
+    );
     for profile_change in [false, true] {
         let mut doc = converted(4);
         let original = doc.layers[0].source_channels.as_ref().unwrap();
         assert!(original.cmyk_match.is_some());
         let mut forged = original.clone();
-        forged.remember_cmyk(std::array::from_fn(|_| vec![255].into()));
+        forged.remember_cmyk([&vec![255].into(); 3]);
         assert!(forged.cmyk_match.is_none());
         assert_eq!(&forged, original, "cache metadata is outside equality");
         if profile_change {

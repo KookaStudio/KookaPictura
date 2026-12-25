@@ -421,3 +421,34 @@ fn convert_does_not_reinterpret_native_cmyk_layers_as_rgb() {
         "Convert must not transform the retained CMYK layer store as RGB"
     );
 }
+
+#[test]
+fn profiled_cmyk_preserves_read_conversion_at_every_depth() {
+    for depth in [8, 16, 32] {
+        let samples = [128_u8, 64, 32, 200].map(|value| match depth {
+            8 => vec![value],
+            16 => vec![value, 37],
+            _ => ((f32::from(value) + 0.25) / 256.0).to_be_bytes().to_vec(),
+        });
+        let planes = samples.each_ref().map(Vec::as_slice);
+        let channels = [0_i16, 1, 2, 3].map(|id| (id, planes[id as usize]));
+        let psd = with_icc(
+            layered_psd_depth(depth, 4, 4, &planes, &channels),
+            Profile::coated_cmyk_icc(),
+        );
+        let app = read_psd_with_options(&psd, &OpenOptions::default()).unwrap();
+        let plain = read_psd_with_options(&psd, &profile_options(Policy::Preserve)).unwrap();
+        assert_ne!(app.composite.data, plain.composite.data);
+        assert_ne!(native_layer_rgb(&app), native_layer_rgb(&plain));
+        for doc in [app, read_psd(&psd).unwrap()] {
+            for bytes in [write_psd(&doc).unwrap(), write_psb(&doc).unwrap()] {
+                let back = read_psd(&bytes).unwrap();
+                assert_eq!(back.source.planes(), doc.source.planes());
+                assert_eq!(
+                    back.layers[0].source_channels,
+                    doc.layers[0].source_channels
+                );
+            }
+        }
+    }
+}
