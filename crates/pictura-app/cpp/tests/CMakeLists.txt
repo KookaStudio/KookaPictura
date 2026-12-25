@@ -379,6 +379,7 @@ set(PICTURA_QT_TEST_DRIVER_filters
     tst_path_blur
     tst_spin_blur
     tst_liquify_dialog
+    tst_liquify_workspace
     tst_adaptive_wide_angle
     tst_lens_correction
     tst_lens_profiles

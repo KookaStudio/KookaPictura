@@ -54,7 +54,8 @@ pub use distort::lens_correction::{
     SubProfile,
 };
 pub use distort::liquify::{
-    LiquifyBrush, LiquifyMesh, LiquifySource, LiquifyTool, LIQUIFY_MAX_BRUSH,
+    FreezeCombine, LiquifyBrush, LiquifyMesh, LiquifyMeshFileError, LiquifySource, LiquifyTool,
+    LIQUIFY_MAX_BRUSH,
 };
 pub use distort::vanishing_point::{
     vp_reap_canvas_snapshots, DragMode as VpDragMode, VpCanvas, VpCanvasSnapshot,

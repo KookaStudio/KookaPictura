@@ -10,15 +10,16 @@
 // View Options (Advanced) show or hide the picture, draw the mesh (Small /
 // Medium / Large, a colour), tint the freeze mask, and lay a backdrop of all
 // other layers or one layer in front of, behind, or blended with it.
-// ponytail: no Save/Load Mesh files (CS6's format is closed), no mask from a
-// selection/channel, no Show Guides, and Reconstruct's amount is applied on
-// OK rather than previewed live.
+// Mask Options also freeze from the selection, layer mask, transparency or
+// Quick Mask, and Save / Load Mesh use Pictura's own file format, as Adobe's
+// is closed (`liquify_dialog_options.cpp`).
 
 #include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
+class QBoxLayout;
 class QTimer;
 class QButtonGroup;
 class QCheckBox;
@@ -65,6 +66,12 @@ public:
     // baseline.
     bool loadMesh(int id, bool record = true);
 
+    // Write the distortion to `path`; false when it could not be written.
+    bool saveMeshFile(const QString& path);
+    // Replace the distortion with the file's, as one undo step. Returns why it
+    // was refused, or an empty string.
+    QString loadMeshFile(const QString& path);
+
     bool advanced() const;
     void setAdvanced(bool on);
     int tool() const;
@@ -92,7 +99,13 @@ private:
     // `refetch`: Show Backdrop or Use changed, so the picture is read again.
     void backdropChanged(bool refetch);
     void pollBackdrop();
+    // The Revert Reconstruction prompt; the preview follows its amount.
     void reconstructWithAmount();
+    // The five combine buttons, each with a menu of mask sources.
+    void addMaskSources(QBoxLayout* layout);
+    void guidesChanged();
+    void saveMesh();
+    void openMesh();
     void undo();
     void redo();
     void updateZoomLabel();
@@ -115,11 +128,14 @@ private:
     QSpinBox* rate_ = nullptr;
     QSpinBox* jitter_ = nullptr;
     QCheckBox* stylus_ = nullptr;
+    QCheckBox* pinEdges_ = nullptr;
+    QWidget* meshFiles_ = nullptr;
     QPushButton* reconstruct_ = nullptr;
     QGroupBox* maskBox_ = nullptr;
     QGroupBox* viewBox_ = nullptr;
     QCheckBox* showImage_ = nullptr;
     QCheckBox* showMesh_ = nullptr;
+    QCheckBox* showGuides_ = nullptr;
     QComboBox* meshSize_ = nullptr;
     QComboBox* meshColor_ = nullptr;
     QList<QWidget*> meshControls_;

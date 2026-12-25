@@ -56,6 +56,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/liquify_canvas.h
     crates/pictura-app/cpp/liquify_dialog.cpp
     crates/pictura-app/cpp/liquify_dialog.h
+    crates/pictura-app/cpp/liquify_dialog_options.cpp
     crates/pictura-app/cpp/match_color_dialog.cpp
     crates/pictura-app/cpp/match_color_dialog.h
     crates/pictura-app/cpp/pattern_fill_dialog.cpp

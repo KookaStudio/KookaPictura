@@ -67,7 +67,8 @@ pub mod ffi {
 
         /// The brush the following strokes use. `tool` indexes Forward Warp,
         /// Reconstruct, Twirl, Pucker, Bloat, Push Left, Mirror, Turbulence,
-        /// Freeze Mask, Thaw Mask.
+        /// Freeze Mask, Thaw Mask. `pin_edges` holds the preview frame's
+        /// border pixels in place.
         #[allow(clippy::too_many_arguments)]
         fn liquify_set_brush(
             tool: i32,
@@ -77,6 +78,7 @@ pub mod ffi {
             rate: f64,
             jitter: f64,
             reverse: bool,
+            pin_edges: bool,
         );
 
         /// Start a stroke at layer point `(x, y)` with stylus `pressure`
@@ -99,14 +101,32 @@ pub mod ffi {
         /// redo.
         fn liquify_redo() -> bool;
 
-        /// The Reconstruct button: restore unfrozen areas by `amount` percent.
-        fn liquify_reconstruct(amount: f64);
+        /// The Reconstruct button's prompt: show unfrozen areas restored by
+        /// `amount` percent of the mesh the prompt opened on.
+        fn liquify_reconstruct_preview(amount: f64);
+
+        /// Close the prompt: keep the previewed amount as one undo step, or
+        /// put the mesh back.
+        fn liquify_reconstruct_finish(keep: bool);
 
         /// Restore All: drop every distortion, frozen areas included.
         fn liquify_restore_all();
 
         /// Mask None (0), Mask All (1), Invert All (2).
         fn liquify_mask(op: i32);
+
+        /// Whether the document has mask `source`: Selection (0), Layer Mask
+        /// (1), Transparency (2), Quick Mask (3).
+        fn liquify_mask_source_available(view: &PictureView, source: i32) -> bool;
+
+        /// Combine mask `source` with the freeze mask: Replace (0), Add To
+        /// (1), Subtract From (2), Intersect With (3), Invert (4). False when
+        /// the document does not have the source.
+        fn liquify_mask_from(view: &PictureView, source: i32, combine: i32) -> bool;
+
+        /// The document's guides as `[vertical (1 or 0), position]` pairs in
+        /// the active layer's coordinates.
+        fn liquify_guides(view: &PictureView) -> Vec<f64>;
 
         /// Tint frozen areas with `(r, g, b)` in the view, or not.
         fn liquify_set_mask_overlay(show: bool, r: i32, g: i32, b: i32);
@@ -123,6 +143,15 @@ pub mod ffi {
         /// load in the undo history; the dialog's initial mesh is the session's
         /// baseline and is not recorded. False when the id is not kept.
         fn liquify_load_mesh(id: i32, record: bool) -> bool;
+
+        /// Save Mesh: write the distortion to `path`. False when it could not
+        /// be written.
+        fn liquify_save_mesh(path: &QString) -> bool;
+
+        /// Load Mesh: replace the distortion with the file's, stretched to fit,
+        /// as one undo step. 0 when loaded; otherwise unreadable (1), not a
+        /// Pictura mesh (2), a newer version (3), or damaged (4).
+        fn liquify_open_mesh(path: &QString) -> i32;
 
         /// End the session. With `keep` and a mesh that moves something, keep
         /// it (and remember it for Load Last Mesh) and return its id for the

@@ -47,6 +47,14 @@ pub(in crate::cxxqt_object) fn native_target_refusal(
     {
         return None;
     }
+    layer_native_refusal(rust)
+}
+
+/// Why the active layer's native channels cannot be filtered, whatever mask is
+/// being edited.
+pub(super) fn layer_native_refusal(
+    rust: &crate::cxxqt_object::state::PictureViewRust,
+) -> Option<String> {
     let doc = rust.session.doc.as_ref()?;
     let path = rust.layer_target.single()?;
     native_filter_refusal(doc, path)

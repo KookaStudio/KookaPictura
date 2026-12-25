@@ -20,6 +20,8 @@
 
 use pictura_core::PsdRect;
 
+mod file;
+mod freeze;
 mod nodes;
 use nodes::Nodes;
 
@@ -27,7 +29,11 @@ mod resample;
 #[cfg(test)]
 mod tests;
 mod view;
+#[cfg(test)]
+mod workspace_tests;
 
+pub use file::LiquifyMeshFileError;
+pub use freeze::FreezeCombine;
 pub use resample::liquify;
 pub use view::LiquifySource;
 
@@ -76,6 +82,9 @@ pub struct LiquifyBrush {
     /// `Alt`: Twirl turns counterclockwise, Pucker bloats and Bloat puckers,
     /// Push Left pushes right, Mirror reflects the other side.
     pub reverse: bool,
+    /// Pin Edges: the distortion tools leave the border pixels of the
+    /// processing rectangle where they are.
+    pub pin_edges: bool,
 }
 
 impl LiquifyBrush {
@@ -88,6 +97,7 @@ impl LiquifyBrush {
             rate: 80.0,
             jitter: 50.0,
             reverse: false,
+            pin_edges: false,
         }
     }
 
@@ -197,6 +207,29 @@ impl LiquifyMesh {
             }
             None => true,
         }
+    }
+
+    /// Pin Edges' weight at node position `p`: zero wherever the Catmull-Rom
+    /// read of a border pixel can reach, easing to one over `ramp`.
+    fn edge_weight(&self, p: [f64; 2], ramp: f64) -> f64 {
+        let (left, top, right, bottom) = self.clip.map_or(
+            (0.0, 0.0, f64::from(self.width), f64::from(self.height)),
+            |c| {
+                (
+                    f64::from(c.left),
+                    f64::from(c.top),
+                    f64::from(c.right),
+                    f64::from(c.bottom),
+                )
+            },
+        );
+        let inside = (p[0] - left)
+            .min(right - p[0])
+            .min(p[1] - top)
+            .min(bottom - p[1])
+            - 0.5;
+        let t = ((inside - 2.0 * self.cell) / ramp).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
     }
 
     pub fn is_identity(&self) -> bool {
@@ -501,6 +534,9 @@ impl LiquifyMesh {
         let old =
             |gx: f64, gy: f64| -> [f64; 2] { before.sample(&self.d, self.cols, self.rows, gx, gy) };
         let inv_cell = 1.0 / self.cell;
+        // ponytail: the ramp is tuned by eye.
+        let pin_ramp = (brush.pin_edges && brush.tool != LiquifyTool::Reconstruct)
+            .then(|| (r / 2.0).max(4.0 * self.cell));
         let mut writes: Vec<(usize, [f32; 2], f32)> = Vec::new();
         for j in j0..=j1 {
             for i in i0..=i1 {
@@ -526,7 +562,8 @@ impl LiquifyMesh {
                     writes.push((idx, self.d[idx], v as f32));
                     continue;
                 }
-                let k = k_raw * (1.0 - f64::from(self.freeze[idx]));
+                let pin = pin_ramp.map_or(1.0, |ramp| self.edge_weight(p, ramp));
+                let k = k_raw * (1.0 - f64::from(self.freeze[idx])) * pin;
                 if k <= 0.0 {
                     continue;
                 }

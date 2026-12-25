@@ -1,5 +1,8 @@
 use super::*;
 
+mod workspace;
+pub(in crate::cxxqt_object) use workspace::*;
+
 use std::collections::VecDeque;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -20,8 +23,7 @@ use super::super::workspace_render::{Frame, Queue};
 
 /// ponytail: the eight most recent meshes stay in memory for the process; a
 /// Last Filter that names an older one is refused, and none survive a
-/// restart. Saving meshes to files (CS6's `.msh`, a closed format) is not
-/// offered.
+/// restart unless Save Mesh wrote them to a file.
 pub(super) const KEPT: usize = 8;
 
 /// CS6's default History States: how many Liquify actions the dialog can undo.
@@ -119,6 +121,8 @@ pub(super) struct Session {
     /// The mesh as it was when the current stroke began; the first dab that
     /// changes anything records it, so a whole stroke is one undo step.
     stroke_base: Option<LiquifyMesh>,
+    /// The mesh the open Revert Reconstruction prompt previews from.
+    reconstruct_base: Option<LiquifyMesh>,
 }
 
 pub(super) static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -203,7 +207,7 @@ pub(super) const TOOLS: [LiquifyTool; 10] = [
 
 pub(super) fn liquify_begin(view: &PictureView) -> bool {
     let rust = view.rust();
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::helpers::mask_editing(rust) && !quick_mask_layer_target(rust) {
         return false;
     }
     let Some(doc) = rust.session.doc.as_ref() else {
@@ -254,6 +258,7 @@ pub(super) fn liquify_begin(view: &PictureView) -> bool {
         clip,
         history: History::default(),
         stroke_base: None,
+        reconstruct_base: None,
     };
     *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
     true
@@ -521,6 +526,7 @@ pub(super) fn liquify_set_brush(
     rate: f64,
     jitter: f64,
     reverse: bool,
+    pin_edges: bool,
 ) {
     with_session((), |s| {
         s.brush = LiquifyBrush {
@@ -531,6 +537,7 @@ pub(super) fn liquify_set_brush(
             rate,
             jitter,
             reverse,
+            pin_edges,
         };
     });
 }
@@ -584,10 +591,6 @@ pub(super) fn liquify_redo() -> bool {
     })
 }
 
-pub(super) fn liquify_reconstruct(amount: f64) {
-    with_session((), |s| edit_mesh(s, |mesh| mesh.reconstruct(amount)));
-}
-
 pub(super) fn liquify_restore_all() {
     with_session((), |s| edit_mesh(s, LiquifyMesh::restore_all));
 }
@@ -620,6 +623,25 @@ pub(super) fn liquify_last_mesh_id() -> i32 {
     }
 }
 
+/// Replace the session's distortion with `kept`, stretched to fit the layer.
+/// The freeze mask stays.
+fn install_mesh(s: &mut Session, kept: &LiquifyMesh, record: bool) -> bool {
+    let mut mesh = kept.scaled_to(s.mesh.width(), s.mesh.height());
+    mesh.copy_freeze_from(&s.mesh);
+    // The session's selection decides where the mesh may act, not the one
+    // the kept mesh was committed under.
+    mesh.set_clip(s.clip);
+    if record {
+        edit_mesh(s, |current| *current = mesh);
+    } else {
+        // The dialog's initial mesh is where undo starts, not an action.
+        s.stroke_base = None;
+        s.history = History::default();
+        s.mesh = mesh;
+    }
+    true
+}
+
 pub(super) fn liquify_load_mesh(id: i32, record: bool) -> bool {
     let kept = match u32::try_from(id) {
         Ok(id) if id != 0 => liquify_mesh(id),
@@ -628,22 +650,7 @@ pub(super) fn liquify_load_mesh(id: i32, record: bool) -> bool {
     let Some(kept) = kept else {
         return false;
     };
-    with_session(false, |s| {
-        let mut mesh = kept.scaled_to(s.mesh.width(), s.mesh.height());
-        mesh.copy_freeze_from(&s.mesh);
-        // The session's selection decides where the mesh may act, not the one
-        // the kept mesh was committed under.
-        mesh.set_clip(s.clip);
-        if record {
-            edit_mesh(s, |current| *current = mesh);
-        } else {
-            // The dialog's initial mesh is where undo starts, not an action.
-            s.stroke_base = None;
-            s.history = History::default();
-            s.mesh = mesh;
-        }
-        true
-    })
+    with_session(false, |s| install_mesh(s, &kept, record))
 }
 
 pub(super) fn liquify_finish(keep: bool) -> i32 {

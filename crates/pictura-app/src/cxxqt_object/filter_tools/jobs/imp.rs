@@ -626,7 +626,9 @@ pub(super) fn commit_filters(
         return false;
     }
     let mut rust = view.as_mut().rust_mut();
-    if rust.session.quick_mask.active {
+    let on_layer = matches!(filters[..], [Filter::Liquify { .. }])
+        && super::super::liquify::quick_mask_layer_target(&rust);
+    if rust.session.quick_mask.active && !on_layer {
         quick_mask::commit_start(&mut rust, filters, label, last_filter)
     } else {
         commit_start(&mut rust, filters, label, last_filter)
@@ -935,6 +937,11 @@ pub(in crate::cxxqt_object) fn commit_finish(
     let published = job.token.commit_if_active(|| {
         let old_history = std::mem::replace(&mut rust.session.history, history);
         let old_doc = rust.session.doc.replace(doc);
+        if quick_mask.is_none() && rust.session.quick_mask.active {
+            // A layer commit under Quick Mask: undo and redo keep the mask.
+            let coverage = rust.session.quick_mask.coverage.clone();
+            rust.session.history.set_current_quick_mask(Some(coverage));
+        }
         if job.deselect_on_commit {
             super::super::smart_apply::clear_selection_after_smart_filter(rust);
         }
