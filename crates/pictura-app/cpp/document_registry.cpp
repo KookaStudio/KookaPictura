@@ -33,6 +33,23 @@
 
 namespace pictura {
 
+namespace {
+
+class LoadingPage final : public QWidget {
+public:
+    using QWidget::QWidget;
+
+    QSize minimumSizeHint() const override
+    {
+        QSize minimum = QWidget::minimumSizeHint();
+        // Keep the entire card visible even when the workspace is narrow and short.
+        minimum.setHeight(qMax(minimum.height(), heightForWidth(minimum.width())));
+        return minimum;
+    }
+};
+
+} // namespace
+
 DocumentRegistry::DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent)
     : QObject(parent)
     , hooks_(std::move(hooks))
@@ -361,15 +378,13 @@ int DocumentRegistry::addLoadingDocument(PictureView* view, const QString& path,
                      hooks_.loadingPageColor ? hooks_.loadingPageColor() : QColor());
     window->page->setPalette(palette);
     auto* stack = new QStackedLayout(window->page);
-    auto* cardPage = new QWidget(window->page);
+    auto* cardPage = new LoadingPage(window->page);
     auto* cardLayout = new QVBoxLayout(cardPage);
     cardLayout->setContentsMargins(0, 0, 0, 0);
-    cardLayout->setSpacing(0);
-    cardLayout->addStretch();
     const QString name = displayName.isEmpty() ? QFileInfo(path).fileName() : displayName;
     window->card = new LoadingCard(name, cardPage);
-    cardLayout->addWidget(window->card, 0, Qt::AlignHCenter);
-    cardLayout->addStretch();
+    // Center on both axes so Qt measures the wrapped text at the card's final width.
+    cardLayout->addWidget(window->card, 0, Qt::AlignCenter);
     stack->addWidget(cardPage);
     connect(window->card, &LoadingCard::cancelRequested, this,
             [this, guard = QPointer<PictureView>(view)] {
