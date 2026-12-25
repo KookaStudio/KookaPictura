@@ -417,6 +417,37 @@ fn pattern() -> pictura_core::PatternFillParams {
     }
 }
 
+fn dense_curves() -> pictura_core::CurvesParams {
+    pictura_core::CurvesParams {
+        points: (0..=255).map(|x| (x, 255 - x)).collect(),
+        red: None,
+        green: None,
+        blue: None,
+        black: None,
+    }
+}
+
+fn gradient_map_params() -> pictura_core::GradientMapParams {
+    use pictura_core::{GradientMapParams, GradientStop, OpacityStop};
+    GradientMapParams {
+        stops: vec![
+            GradientStop {
+                location: 0,
+                color: [0; 3],
+            },
+            GradientStop {
+                location: 4096,
+                color: [255; 3],
+            },
+        ],
+        reverse: false,
+        transparency: vec![OpacityStop {
+            location: 0,
+            opacity: 50,
+        }],
+    }
+}
+
 #[test]
 fn admitted_layer_content_matches_compatibility() {
     use crate::layer_content::*;
@@ -427,12 +458,48 @@ fn admitted_layer_content_matches_compatibility() {
     };
 
     let mut limit = budget(1 << 20, 1 << 20);
-    let invert = encode_invert();
-    assert_eq!(decode_adjustment(&invert), Some(Adjustment::Invert));
-    assert_eq!(
-        decode_adjustment_within(&invert, &mut limit).unwrap(),
-        Some(Adjustment::Invert)
-    );
+    let curves = dense_curves();
+    let hue = pictura_core::HueSaturationParams {
+        hue: 10,
+        saturation: 20,
+        lightness: -30,
+        colorize: true,
+        colorize_hue: 210,
+        colorize_saturation: 25,
+        colorize_lightness: -10,
+        ranges: vec![pictura_core::HueRange {
+            slot: 0,
+            begin_ramp: 300,
+            begin_sustain: 330,
+            end_sustain: 0,
+            end_ramp: 30,
+            hue: 12,
+            saturation: -5,
+            lightness: 3,
+        }],
+    };
+    let map = gradient_map_params();
+    for (raw, expected) in [
+        (encode_invert(), Adjustment::Invert),
+        (
+            curves::encode_curves_params(&curves, None),
+            Adjustment::Curves(curves),
+        ),
+        (
+            encode_hue_saturation_params(&hue).unwrap(),
+            Adjustment::HueSaturation(hue),
+        ),
+        (
+            encode_gradient_map(&map, false),
+            Adjustment::GradientMap(map),
+        ),
+    ] {
+        assert_eq!(decode_adjustment(&raw).as_ref(), Some(&expected));
+        assert_eq!(
+            decode_adjustment_within(&raw, &mut limit).unwrap(),
+            Some(expected)
+        );
+    }
 
     let defaults = |key| AdjustmentData {
         key,
@@ -599,24 +666,16 @@ fn layer_content_refusal_propagates() {
     ));
     assert!(error.contains("pattern fill id"));
 
-    use pictura_core::{GradientMapParams, GradientStop, OpacityStop};
-    let map = GradientMapParams {
-        stops: vec![
-            GradientStop {
-                location: 0,
-                color: [0; 3],
-            },
-            GradientStop {
-                location: 4096,
-                color: [255; 3],
-            },
-        ],
-        reverse: false,
-        transparency: vec![OpacityStop {
-            location: 0,
-            opacity: 50,
-        }],
-    };
+    let raw = curves::encode_curves_params(&dense_curves(), None);
+    let table_bytes = (256 * size_of::<(u8, u8)>()) as u64;
+    let error = resource_error(decode_adjustment_within(
+        &raw,
+        &mut budget(table_bytes - 1, 4096),
+    ));
+    assert!(error.contains("dense curve points"));
+
+    use pictura_core::GradientStop;
+    let map = gradient_map_params();
     let raw = encode_gradient_map(&map, false);
     let colors = (map.stops.len() * size_of::<GradientStop>()) as u64;
     let error = resource_error(decode_adjustment_within(&raw, &mut budget(1024, colors)));
