@@ -44,7 +44,16 @@ mod preview_tests;
 #[cfg(test)]
 mod stack_tests;
 #[cfg(test)]
+mod test_support;
+#[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+use test_support::{
+    cache_has_key, cache_kind_count, cache_len, restore_budget_for_test, set_budget_for_test,
+};
+#[cfg(test)]
+pub(crate) use test_support::{note_pass_build, pass_build_count, pass_cache_len, TestBudget};
 
 /// The default resident-byte budget.
 const DEFAULT_BUDGET: usize = 256 * 1024 * 1024;
@@ -1104,96 +1113,6 @@ pub(crate) fn effect_passes_with(
     passes
 }
 
-#[cfg(test)]
-pub(crate) struct TestBudget(usize);
-
-#[cfg(test)]
-impl TestBudget {
-    pub(crate) fn new(bytes: usize) -> Self {
-        Self(BUDGET.swap(bytes, Ordering::Relaxed))
-    }
-}
-
-#[cfg(test)]
-impl Drop for TestBudget {
-    fn drop(&mut self) {
-        BUDGET.store(self.0, Ordering::Relaxed);
-        purge_source_cache();
-    }
-}
-
 fn rect_key(rect: PsdRect) -> [i32; 4] {
     [rect.left, rect.top, rect.right, rect.bottom]
-}
-
-#[cfg(test)]
-fn cache_len() -> usize {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .len()
-}
-
-#[cfg(test)]
-fn cache_has_key(key: Key) -> bool {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .iter()
-        .any(|entry| entry.key == key)
-}
-
-/// Pass-cache entries for one layer's content key, so a test that asserts a
-/// single pass is not racing every other test that builds a styled layer.
-#[cfg(test)]
-fn pass_builds() -> &'static Mutex<std::collections::HashMap<u64, usize>> {
-    static BUILDS: OnceLock<Mutex<std::collections::HashMap<u64, usize>>> = OnceLock::new();
-    BUILDS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
-}
-
-/// Test-only: count one built pass group, cached or transient, by content key.
-#[cfg(test)]
-pub(crate) fn note_pass_build(layer: &Layer, doc: &Document) {
-    let mut builds = pass_builds().lock().unwrap_or_else(|e| e.into_inner());
-    *builds.entry(pass_key_hash(layer, doc)).or_insert(0) += 1;
-}
-
-/// How many times `layer`'s whole-layer pass was actually built, so a test
-/// that asserts one build is not racing every other cache test's purge.
-#[cfg(test)]
-pub(crate) fn pass_build_count(layer: &Layer, doc: &Document) -> usize {
-    pass_builds()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&pass_key_hash(layer, doc))
-        .copied()
-        .unwrap_or(0)
-}
-
-#[cfg(test)]
-pub(crate) fn pass_cache_len() -> usize {
-    cache_kind_count(Kind::Passes)
-}
-
-#[cfg(test)]
-fn cache_kind_count(kind: Kind) -> usize {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .iter()
-        .filter(|entry| entry.key.kind == kind)
-        .count()
-}
-
-#[cfg(test)]
-fn set_budget_for_test(bytes: usize) {
-    BUDGET.store(bytes, Ordering::Relaxed);
-}
-
-#[cfg(test)]
-fn restore_budget_for_test() {
-    BUDGET.store(DEFAULT_BUDGET, Ordering::Relaxed);
 }
