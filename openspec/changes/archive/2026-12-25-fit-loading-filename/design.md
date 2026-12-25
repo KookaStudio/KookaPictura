@@ -6,12 +6,13 @@ The registry centers the card horizontally between vertical stretches. Its paren
 
 ## Goals / Non-Goals
 
-Preserve the width limits, typography and progress controls. Leave line breaking, document decoding and cancellation semantics unchanged.
+Preserve the width limits, typography and progress controls. Leave document decoding and cancellation semantics unchanged.
 
 ## Decisions
 
-- Keep [QLabel word wrapping](https://doc.qt.io/qt-6/qlabel.html#wordWrap-prop). Use a flexible [size policy](https://doc.qt.io/qt-6/qsizepolicy.html#Policy-enum) so the card can grow or shrink with its contents. Reserving two lines would waste space for short names and fail for longer ones.
+- Display the filename as plain text. Use the same QTextLayout for measurement and painting with WrapAtWordBoundaryOrAnywhere so long tokens can split while ordinary names wrap at words. Use a flexible [size policy](https://doc.qt.io/qt-6/qsizepolicy.html#Policy-enum) so the card can grow or shrink with its contents. Reserving two lines would waste space for short names and fail for longer ones.
 - Center the card on both axes in the whole page. Qt [applies horizontal alignment before computing height](https://codebrowser.dev/qt6/qtbase/src/widgets/kernel/qlayoutitem.cpp.html#439), and [QWidget delegates that calculation to its layout](https://doc.qt.io/qt-6/qwidget.html#heightForWidth). This accounts for the text, controls and margins without duplicating font calculations.
+- Base the loading page minimum height on the narrowest card width. This keeps the controls visible in a short workspace without forcing a taller card on wider pages.
 
 ## Risks / Trade-offs
 

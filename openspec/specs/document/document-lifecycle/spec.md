@@ -879,7 +879,7 @@ the document filled with the chosen color as its locked Background layer.
 
 ### Requirement: The loading card fits the filename
 
-The centered loading card SHALL fit every wrapped line of the filename at its displayed width. The phase, progress bar, percentage and Cancel button SHALL remain visible without overlap. A short filename SHALL occupy only one line.
+The centered loading card SHALL display the literal filename and fit every wrapped line at its displayed width, including names with no word breaks. The phase, progress bar, percentage and Cancel button SHALL remain visible without overlap. A short filename SHALL occupy only one line.
 
 #### Scenario: Filename wraps [lt_wrapped_name]
 

@@ -462,6 +462,10 @@ void LoadingTabTest::progressCardFitsFilename_data()
     QTest::newRow("several-lines")
         << (QStringLiteral("Mountain landscape panorama with evening clouds and ").repeated(3)
             + QStringLiteral("snow.psd")) << 3;
+    QTest::newRow("unbroken")
+        << QStringLiteral("Mountain_landscape_panorama_with_evening_clouds_and_snow_final_v2.psd")
+        << 2;
+    QTest::newRow("markup") << QStringLiteral("<b>draft.psd") << 1;
     QTest::newRow("short") << QStringLiteral("snow.psd") << 1;
 }
 
@@ -498,7 +502,10 @@ void LoadingTabTest::progressCardFitsFilename()
         QVERIFY(card->rect().contains(control->geometry()));
     }
 
+    QCOMPARE(name->textFormat(), Qt::PlainText);
     QCOMPARE(name->text(), filename);
+    QVERIFY(card->parentWidget()->minimumSizeHint().height()
+            >= card->heightForWidth(card->minimumWidth()));
     const int required = name->heightForWidth(name->width());
     const int singleLine = name->heightForWidth(QWIDGETSIZE_MAX);
     if (minimumLines == 1) {
