@@ -73,6 +73,7 @@ private slots:
     void viewOptionsFollowCs6();
     void showMeshTracesTheDistortion();
     void showBackdropLaysOtherLayersOverOrUnder();
+    void blendBackdropMultipliesTheLayer();
     void backdropDropsStaleAndClosedWork();
     void aSelectionConfinesThePreviewAndCommitToItsBounds();
     void aNonRectangularSelectionProcessesItsBoundingBox();
@@ -639,6 +640,50 @@ void LiquifyDialogTest::showBackdropLaysOtherLayersOverOrUnder()
     mode->setCurrentIndex(2);
     opacity->setValue(100);
     QVERIFY(dialog.canvas()->grab().toImage() != distorted);
+    dialog.reject();
+}
+
+void LiquifyDialogTest::blendBackdropMultipliesTheLayer()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(window->openDocumentAtPath(dir_.filePath(QStringLiteral("stripes.png"))));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    QVERIFY(view->duplicate_layer(0) >= 0);
+    LiquifyDialog dialog(view, QStringLiteral("stripes.png"));
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    dialog.setAdvanced(true);
+    QTRY_VERIFY(!dialog.canvas()->previewPendingForTest());
+
+    // The middles of two neighbouring stripes.
+    const QList<QPoint> points = {dialog.canvas()->toWidget(QPointF(81, 60)).toPoint(),
+                                  dialog.canvas()->toWidget(QPointF(87, 60)).toPoint()};
+    const QImage plain = dialog.canvas()->grab().toImage();
+    QVERIFY(plain.pixelColor(points[0]) != plain.pixelColor(points[1]));
+    const auto multiplied = [&](double opacity) {
+        const QImage shown = dialog.canvas()->grab().toImage();
+        const auto matches = [&](int layer, int actual) {
+            const double product = layer * layer / 255.0;
+            return std::abs(actual - (layer + (product - layer) * opacity)) <= 2.0;
+        };
+        return std::all_of(points.begin(), points.end(), [&](const QPoint& at) {
+            const QColor layer = plain.pixelColor(at);
+            const QColor actual = shown.pixelColor(at);
+            return matches(layer.red(), actual.red()) && matches(layer.green(), actual.green())
+                && matches(layer.blue(), actual.blue());
+        });
+    };
+
+    auto* opacity = dialog.findChild<QSpinBox*>(QStringLiteral("liquifyBackdropOpacity"));
+    dialog.findChild<QComboBox*>(QStringLiteral("liquifyBackdropMode"))
+        ->setCurrentText(QStringLiteral("Blend"));
+    opacity->setValue(100);
+    dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowBackdrop"))->setChecked(true);
+    QTRY_VERIFY(multiplied(1.0));
+    opacity->setValue(50);
+    QVERIFY(multiplied(0.5));
     dialog.reject();
 }
 
