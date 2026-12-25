@@ -347,6 +347,7 @@ void MatchColorDialog::applyPreview()
                                   fadeSpin_->value(), visible.x(), visible.y(),
                                   visible.width(), visible.height())) {
         previewing_ = true;
+        emit previewChanged();
     } else {
         cancelPreview();
     }
@@ -356,6 +357,7 @@ void MatchColorDialog::cancelPreview()
 {
     if (hasOriginalDocument() && previewing_) {
         filter_preview_cancel(*view_);
+        emit previewChanged();
     }
     previewing_ = false;
 }

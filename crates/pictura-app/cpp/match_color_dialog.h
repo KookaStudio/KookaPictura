@@ -49,6 +49,9 @@ public:
     void accept() override;
     void reject() override;
 
+signals:
+    void previewChanged();
+
 private:
     void buildUi();
     void rebuildLayerCombo();
