@@ -54,9 +54,8 @@ pub mod ffi {
         /// Flip (`horizontal`) or Flop the floating selection.
         fn vp_mirror(horizontal: bool) -> bool;
 
-        /// Put the floating selection down into the layer.
-        fn vp_drop_float() -> bool;
-        /// Drop the floating selection and clear the marquee (Ctrl+D).
+        fn vp_marquee_composites_float(x: f64, y: f64, alt: bool) -> bool;
+        /// Clear the marquee when no floating selection needs compositing.
         fn vp_deselect();
 
         /// Alt-click with the Stamp: clone from `(x, y)`.

@@ -9,6 +9,9 @@ Cancelling a long filter currently discards its result but leaves the worker com
 - Carry cancellation through filter work and check it at bounded work boundaries, including multi-stage filters and CPU/GPU execution.
 - Stop superseded or cancelled preview and commit work, preserve reuse of a matching preview, and discard incomplete results without changing the document or history.
 - Verify unchanged successful output and measure worker cancellation latency against the 100 ms target.
+- Stage Vanishing Point float compositing on a cancellable worker when a tool, selection action or gesture puts down the float or a copy.
+- Add opt-in, stage-active cancellation and recovery samples for specialized workspaces and masked output.
+- Add opt-in stage measurements and repeatable fixtures for Adaptive Wide Angle and Vanishing Point workspace operations that the filter-kernel and commit profiles do not reach.
 
 ## Capabilities
 

@@ -38,10 +38,15 @@ pub(super) fn vp_paste_clipboard() -> i32 {
     else {
         return 2;
     };
-    with_session(1, |s| match s.editor.paste(tex) {
-        Ok(()) => 0,
-        Err(VpPasteError::NoPlane) => 1,
-        Err(VpPasteError::Empty) => 2,
+    with_session(1, |s| {
+        if s.editor.has_float() {
+            return 1;
+        }
+        match s.editor.paste(tex) {
+            Ok(()) => 0,
+            Err(VpPasteError::NoPlane) => 1,
+            Err(VpPasteError::Empty) => 2,
+        }
     })
 }
 
@@ -66,7 +71,9 @@ pub(super) fn vp_float_corners() -> Vec<f64> {
 }
 
 pub(super) fn vp_marquee_press(x: f64, y: f64, alt: bool, ctrl: bool) -> bool {
-    with_session(false, |s| s.editor.marquee_press((x, y), alt, ctrl))
+    with_session(false, |s| {
+        !s.editor.marquee_composites_float((x, y), alt) && s.editor.marquee_press((x, y), alt, ctrl)
+    })
 }
 
 pub(super) fn vp_marquee_drag(x: f64, y: f64, square: bool) {
@@ -93,12 +100,16 @@ pub(super) fn vp_mirror(horizontal: bool) -> bool {
     with_session(false, |s| s.editor.mirror(horizontal))
 }
 
-pub(super) fn vp_drop_float() -> bool {
-    with_session(false, |s| s.editor.drop_float())
+pub(super) fn vp_marquee_composites_float(x: f64, y: f64, alt: bool) -> bool {
+    with_session(false, |s| s.editor.marquee_composites_float((x, y), alt))
 }
 
 pub(super) fn vp_deselect() {
-    with_session((), |s| s.editor.deselect());
+    with_session((), |s| {
+        if !s.editor.has_float() {
+            s.editor.deselect();
+        }
+    });
 }
 
 pub(super) fn vp_stamp_source(x: f64, y: f64) -> bool {
@@ -110,7 +121,9 @@ pub(super) fn vp_has_stamp_source() -> bool {
 }
 
 pub(super) fn vp_stroke_press(brush: bool, x: f64, y: f64) -> bool {
-    with_session(false, |s| s.editor.stroke_press(brush, (x, y)))
+    with_session(false, |s| {
+        !s.editor.has_float() && s.editor.stroke_press(brush, (x, y))
+    })
 }
 
 pub(super) fn vp_stroke_drag(x: f64, y: f64) {

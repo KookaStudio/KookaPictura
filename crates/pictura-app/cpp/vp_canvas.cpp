@@ -1,5 +1,7 @@
 #include "vp_canvas.h"
 #include "icons.h"
+#include "theme.h"
+#include "filter_workspace_profile.h"
 
 #include <QtCore/QTimer>
 #include <QtCore/QCoreApplication>
@@ -48,12 +50,43 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
+    QPalette surround = palette();
+    surround.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-recessed")));
+    setPalette(surround);
     setMinimumSize(320, 240);
     auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, [this] {
-        if (!previewActive_) { return; }
+    timer->setObjectName(QStringLiteral("vpPreviewTimer"));
+    constexpr int frameInterval = 16;
+    connect(timer, &QTimer::timeout, this, [this, timer] {
+        if (!previewActive_ || floatEditPending_) {
+            if (timer->interval() != frameInterval) { timer->setInterval(frameInterval); }
+            return;
+        }
         advancePlanes();
-        vp_preview_poll();
+        bool capturing;
+        if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
+            const FilterWorkspaceStage profile("vp-preview-capture", 1);
+            capturing = vp_preview_poll();
+        } else {
+            capturing = vp_preview_poll();
+        }
+        // Yield to input between copy batches without waiting a whole display frame.
+        const int interval = capturing ? 1 : frameInterval;
+        if (timer->interval() != interval) { timer->setInterval(interval); }
+        const auto publishFrame = [this](QImage frame) {
+            if (!vp_preview_present()) {
+                VpPreviewMerge::retireImage(std::move(frame));
+                return;
+            }
+            FilterWorkspaceStage profile("vp-preview-publish", 1);
+            VpPreviewMerge::retireImage(std::move(view_));
+            view_ = std::move(frame);
+            previewPending_ = false;
+            previewFailed_ = false;
+            profile.finish();
+            advancePlanes();
+            update();
+        };
         if ((!planesPending_ || nextPlane_ == planeCount_) && previewMerge_.finished()) {
             bool failed = false;
             QImage merged = previewMerge_.take(&failed);
@@ -61,16 +94,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 previewFailed_ = true;
                 if (notice) { notice(tr("Preview unavailable")); }
             } else if (!merged.isNull()) {
-                if (vp_preview_present()) {
-                    VpPreviewMerge::retireImage(std::move(view_));
-                    view_ = std::move(merged);
-                    previewPending_ = false;
-                    previewFailed_ = false;
-                    advancePlanes();
-                    update();
-                } else {
-                    VpPreviewMerge::retireImage(std::move(merged));
-                }
+                publishFrame(std::move(merged));
             }
             mergingRect_ = QRect();
         }
@@ -81,16 +105,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 const QRect area(rect[0], rect[1], rect[2], rect[3]);
                 const QRect full(0, 0, docWidth_, docHeight_);
                 if (area == full) {
-                    if (vp_preview_present()) {
-                        VpPreviewMerge::retireImage(std::move(view_));
-                        view_ = std::move(patch);
-                        previewPending_ = false;
-                        previewFailed_ = false;
-                        advancePlanes();
-                        update();
-                    } else {
-                        VpPreviewMerge::retireImage(std::move(patch));
-                    }
+                    publishFrame(std::move(patch));
                 } else if (!view_.isNull() && previewMerge_.start(view_, patch, area)) {
                     mergingRect_ = area;
                 } else {
@@ -105,7 +120,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
             if (notice) { notice(tr("Preview unavailable")); }
         }
     });
-    timer->start(16);
+    timer->start(frameInterval);
     updateCursor();
 }
 
@@ -144,6 +159,18 @@ void VpCanvas::syncView()
 void VpCanvas::cancelPreview()
 {
     previewActive_ = false;
+    floatEditPending_ = false;
+    floatMarqueePending_ = false;
+    replayingFloatInput_ = false;
+    deferredZoomRelease_ = false;
+    floatPress_.reset();
+    floatInput_.clear();
+    drag_ = Drag::None;
+    spaceHeld_ = false;
+    if (heldZoom_ != 0.0) {
+        zoom_ = std::exchange(heldZoom_, 0.0);
+        clampOffset();
+    }
     planesPending_ = false;
     pendingDelete_ = -1;
     retirePlanes(std::move(pendingPlanes_));
@@ -213,6 +240,7 @@ void VpCanvas::advancePlanes()
 {
     if (!planesPending_) { return; }
     const int end = std::min(nextPlane_ + 4, planeCount_);
+    FilterWorkspaceStage profile("vp-grid-prepare", end - nextPlane_);
     while (nextPlane_ < end) {
         const int i = nextPlane_++;
         Plane plane;
@@ -225,6 +253,7 @@ void VpCanvas::advancePlanes()
         }
         pendingPlanes_.append(std::move(plane));
     }
+    profile.finish();
     if (nextPlane_ == planeCount_ && !previewPending_ && !previewFailed_) {
         retirePlanes(std::move(planes_));
         planes_ = std::move(pendingPlanes_);
@@ -234,6 +263,7 @@ void VpCanvas::advancePlanes()
         floatCorners_ = std::move(pendingFloatCorners_);
         planesPending_ = false;
         planeInputBlocked_ = false;
+        floatMarqueePending_ = false;
         flushPendingDelete();
         update();
     }
@@ -241,6 +271,7 @@ void VpCanvas::advancePlanes()
 
 void VpCanvas::setMode(Mode mode)
 {
+    if (mode != mode_) { floatMarqueePending_ = false; }
     mode_ = mode;
     if (mode != Mode::CreatePlane) {
         cancelPending();
@@ -264,13 +295,14 @@ void VpCanvas::zoomBy(double factor)
     setZoom(zoom_ * factor);
 }
 
-void VpCanvas::fitInView()
+void VpCanvas::fitInView(bool capAtActualPixels)
 {
     if (docWidth_ <= 0 || docHeight_ <= 0) {
         return;
     }
-    const double fit = std::min({(width() - 2 * kMargin) / docWidth_,
-                                 (height() - 2 * kMargin) / docHeight_, 1.0});
+    double fit = std::min((width() - 2 * kMargin) / docWidth_,
+                          (height() - 2 * kMargin) / docHeight_);
+    if (capAtActualPixels) { fit = std::min(fit, 1.0); }
     zoom_ = std::clamp(fit, kMinZoom, kMaxZoom);
     offset_ = QPointF((width() - docWidth_ * zoom_) / 2.0, (height() - docHeight_ * zoom_) / 2.0);
     viewChanged();
@@ -307,7 +339,7 @@ QColor VpCanvas::validityColor(int validity)
 void VpCanvas::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(0xa8, 0xa8, 0xa8));
+    painter.fillRect(rect(), palette().color(QPalette::Window));
     if (docWidth_ <= 0) {
         return;
     }
@@ -347,6 +379,7 @@ void VpCanvas::paintEvent(QPaintEvent*)
         painter.setPen(dash);
         painter.drawPolyline(line);
     };
+    FilterWorkspaceStage profile("vp-grid-draw", planes_.size());
     for (int i = 0; i < planes_.size(); ++i) {
         const Plane& plane = planes_.at(i);
         const QColor color = validityColor(plane.validity);
@@ -360,6 +393,8 @@ void VpCanvas::paintEvent(QPaintEvent*)
         painter.setBrush(Qt::NoBrush);
         painter.drawPolygon(widgetPolygon(plane.corners));
     }
+
+    profile.finish();
 
     // Create Plane: the corners so far, and the next edge to the pointer.
     if (!pending_.isEmpty()) {
@@ -426,7 +461,9 @@ void VpCanvas::resizeEvent(QResizeEvent* event)
 bool VpCanvas::beginPlaneGesture(const QPointF& pos, Qt::KeyboardModifiers modifiers)
 {
     const QPointF doc = toDocument(pos);
+    FilterWorkspaceStage profile("vp-plane-hit");
     const ::rust::Vec<int32_t> hit = vp_hit(doc.x(), doc.y(), kHit / zoom_);
+    profile.finish();
     const bool ctrl = modifiers & Qt::ControlModifier;
     const bool alt = modifiers & Qt::AltModifier;
     if (hit.size() != 3) {
@@ -442,12 +479,16 @@ bool VpCanvas::beginPlaneGesture(const QPointF& pos, Qt::KeyboardModifiers modif
     const int nodeIndex = hit[2];
     // Ctrl on an edge node tears off; Ctrl elsewhere walks overlapping planes.
     if (ctrl && part != 1) {
+        FilterWorkspaceStage cycle("vp-plane-cycle");
         vp_cycle(doc.x(), doc.y());
+        cycle.finish();
         changed();
         return false;
     }
     const int mode = ctrl ? 1 : (alt && part == 1 ? 2 : 0);
+    FilterWorkspaceStage begin("vp-plane-press");
     const bool started = vp_drag_begin(plane, part, nodeIndex, mode, doc.x(), doc.y());
+    begin.finish();
     changed();
     return started;
 }
@@ -475,6 +516,7 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 {
     const bool alt = modifiers & Qt::AltModifier;
     const bool ctrl = modifiers & Qt::ControlModifier;
+    const FilterWorkspaceStage profile("vp-tool-press", static_cast<int>(mode), "tool");
     switch (mode) {
     case Mode::Marquee:
         return vp_marquee_press(doc.x(), doc.y(), alt, ctrl);
@@ -503,6 +545,10 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 
 void VpCanvas::mousePressEvent(QMouseEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, false);
+        return;
+    }
     setFocus(Qt::MouseFocusReason);
     const QPointF pos = event->position();
     const Mode mode = event->button() == Qt::MiddleButton ? Mode::Hand : effectiveMode();
@@ -516,7 +562,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
-    if (planesPending_ && mode != Mode::Zoom &&
+    if (planesPending_ && mode != Mode::Zoom && !(floatMarqueePending_ && mode == Mode::Marquee) &&
         (planeInputBlocked_ || (mode != Mode::Brush && mode != Mode::Stamp))) { return; }
     const QPointF doc = toDocument(pos);
     switch (mode) {
@@ -531,7 +577,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::CreatePlane: {
         // Existing nodes still drag while no corner is pending.
         if (pending_.isEmpty()) {
+            FilterWorkspaceStage profile("vp-plane-hit");
             const ::rust::Vec<int32_t> hit = vp_hit(doc.x(), doc.y(), kHit / zoom_);
+            profile.finish();
             if (hit.size() == 3 && hit[1] != 2) {
                 if (beginPlaneGesture(pos, event->modifiers())) {
                     drag_ = Drag::Plane;
@@ -543,7 +591,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
         return;
     }
     case Mode::Eyedropper: {
+        FilterWorkspaceStage profile("vp-eyedropper");
         const ::rust::Vec<int32_t> rgb = vp_sample(doc.x(), doc.y());
+        profile.finish();
         if (rgb.size() == 3 && colourPicked) {
             colourPicked(QColor(rgb[0], rgb[1], rgb[2]));
         }
@@ -553,6 +603,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::Transform:
     case Mode::Stamp:
     case Mode::Brush:
+        if (deferFloatGesture(mode, doc, event->modifiers())) {
+            return;
+        }
         if (beginToolGesture(mode, doc, event->modifiers())) {
             drag_ = Drag::Tool;
             dragMode_ = mode;
@@ -566,10 +619,19 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
 
 void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (planesPending_) { return; }
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, true);
+        return;
+    }
+    if (planesPending_ && !(floatMarqueePending_ && effectiveMode() == Mode::Marquee)) {
+        if (effectiveMode() == Mode::Brush || effectiveMode() == Mode::Stamp) { mousePressEvent(event); }
+        return;
+    }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
+        FilterWorkspaceStage profile("vp-select-plane");
         vp_select_plane(doc.x(), doc.y());
+        profile.finish();
         changed();
         return;
     }
@@ -583,28 +645,26 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     hovering_ = true;
     const QPointF doc = toDocument(pos);
     const bool shift = event->modifiers() & Qt::ShiftModifier;
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->buttons().testFlag(Qt::LeftButton) && acceptsFloatInput()) {
+            floatInput_.append(FloatInput{FloatInput::Move, doc, event->modifiers()});
+        }
+        return;
+    }
     switch (drag_) {
     case Drag::Pan:
         offset_ = panOffset_ + (pos - pressWidget_);
         viewChanged();
         return;
-    case Drag::Plane:
+    case Drag::Plane: {
+        FilterWorkspaceStage profile("vp-plane-drag");
         vp_drag_to(doc.x(), doc.y());
+        profile.finish();
         changed();
         return;
+    }
     case Drag::Tool:
-        switch (dragMode_) {
-        case Mode::Marquee:
-            vp_marquee_drag(doc.x(), doc.y(), shift);
-            break;
-        case Mode::Transform:
-            vp_transform_drag(doc.x(), doc.y(), shift);
-            break;
-        default:
-            vp_stroke_drag(doc.x(), doc.y());
-            break;
-        }
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+        moveToolGesture(doc, shift);
         return;
     case Drag::None:
         if (!pending_.isEmpty()) {
@@ -614,14 +674,24 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     }
 }
 
-void VpCanvas::mouseReleaseEvent(QMouseEvent*)
+void VpCanvas::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->button() == Qt::LeftButton && acceptsFloatInput()) {
+            floatInput_.append(FloatInput{FloatInput::Release, {}, {}});
+        }
+        return;
+    }
+    finishDrag();
+}
+
+void VpCanvas::finishDrag()
 {
     if (drag_ == Drag::Plane) {
         vp_drag_end();
         changed();
     } else if (drag_ == Drag::Tool) {
-        vp_gesture_release();
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+        releaseToolGesture();
     }
     drag_ = Drag::None;
     updateCursor();
@@ -629,6 +699,7 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent*)
 
 void VpCanvas::wheelEvent(QWheelEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) { return; }
     const QPoint delta = event->angleDelta();
     if (event->modifiers() & Qt::ControlModifier) {
         zoomAbout(zoom_ * (delta.y() > 0 ? 1.25 : 0.8), event->position());
@@ -642,6 +713,10 @@ void VpCanvas::wheelEvent(QWheelEvent* event)
 
 void VpCanvas::keyPressEvent(QKeyEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Space:
         if (!event->isAutoRepeat()) {
@@ -688,19 +763,33 @@ void VpCanvas::keyReleaseEvent(QKeyEvent* event)
         QWidget::keyReleaseEvent(event);
         return;
     }
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
+            deferredZoomRelease_ = true;
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Space) { spaceHeld_ = false; }
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
     if (event->key() == Qt::Key_Space) {
         spaceHeld_ = false;
         updateCursor();
         return;
     }
     if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
-        const double back = heldZoom_;
-        heldZoom_ = 0.0;
-        const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
-        zoomAbout(back, at);
+        restoreTemporaryZoom();
         return;
     }
     QWidget::keyReleaseEvent(event);
+}
+
+void VpCanvas::restoreTemporaryZoom()
+{
+    const double back = std::exchange(heldZoom_, 0.0);
+    const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
+    zoomAbout(back, at);
 }
 
 VpCanvas::Mode VpCanvas::effectiveMode() const

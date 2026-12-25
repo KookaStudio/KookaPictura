@@ -632,7 +632,10 @@ fn write_back_tiled(
     let mut row = vec![0u8; 1024];
     let mut coverage = vec![0u8; 1024];
     let rows = filtered.len() / at.cw;
+    let observe_mask = blend.is_some_and(|blend| blend.mask.is_some())
+        && pictura_core::job::profile::observing(job, "mask-blend");
     for y in 0..rows {
+        let mut fractional = false;
         if y > 0
             && (render_checkpoint(Some(job), "writeback-after-row", y as u64)
                 || (blend.is_some() && render_checkpoint(Some(job), "mask-blend", y as u64)))
@@ -662,6 +665,7 @@ fn write_back_tiled(
                     }
                     let cov = coverage[i];
                     if cov != 0 {
+                        fractional |= observe_mask && cov < 255;
                         let original = blend.source[index] as f64;
                         target[i] = (original
                             + (filtered[index] as f64 - original) * cov as f64 / 255.0)
@@ -678,6 +682,9 @@ fn write_back_tiled(
                 at.lw,
                 target,
             );
+        }
+        if fractional {
+            pictura_core::job::profile::checkpoint(job, "mask-blend", (y + 1) as u64);
         }
     }
     Ok(())

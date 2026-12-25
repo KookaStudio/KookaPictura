@@ -284,7 +284,7 @@ The dialog SHALL have:
 - a help line naming the tool's use, and OK / Cancel
 - the tools, in CS6's order, Edit Plane (V), Create Plane (C), Marquee (M),
   Stamp (S), Brush (B), Transform (T), Eyedropper (I), Hand (H) and Zoom
-  (Z), with the Extended-only Measure tool absent
+  (Z), with a disabled Measure icon between Eyedropper and Hand
 - options that follow the tool: Grid Size and Angle for the plane tools;
   Feather, Opacity, Heal and Move Mode for Marquee; Diameter, Hardness,
   Opacity, Heal and Aligned for Stamp; Diameter, Hardness, Opacity, Heal and
@@ -292,6 +292,13 @@ The dialog SHALL have:
   Eyedropper
 - the preview, with a zoom row and the title "Vanishing Point (name @
   zoom%)".
+
+The rail SHALL separate plane tools, Marquee, painting tools, Transform,
+the shared Eyedropper and Measure group, and navigation with five inset rules. The workspace SHALL use
+the panel surface around the controls and the recessed surface around the image.
+The lower left SHALL have minus and plus buttons, an editable percentage
+and a menu with grouped zoom levels and named views. Preview capture SHALL
+advance in bounded batches that yield for input between turns.
 
 It SHALL open in Create Plane when the document has no planes and in Edit
 Plane otherwise. Four Create Plane clicks SHALL make a plane and return to
@@ -302,7 +309,7 @@ Planes SHALL draw in their validity colour, with the active plane's nodes.
 
 - **WHEN** `tst_vanishing_point::opensWithControls` opens the dialog on a
   document with no planes
-- **THEN** the title, the nine tools in order (no Measure), Grid Size 100
+- **THEN** the title, the nine tools in order and a disabled Measure icon, Grid Size 100
   in 1–1000, Angle disabled, Show Edges on, Render Grids off and Create
   Plane selected are as stated
 
@@ -357,6 +364,16 @@ Planes SHALL draw in their validity colour, with the active plane's nodes.
 - **WHEN** `tst_vanishing_point::toolShortcuts` presses C, M, S, B, T, I,
   H, Z, V
 - **THEN** each selects its tool
+
+#### Scenario: Edit and choose zoom [vp_zoom_controls]
+
+- **WHEN** the user types a percentage or selects a preset or named view
+- **THEN** the view, field and title reflect the zoom, Actual Pixels sets 100%, Fit in View caps at 100%, and Fit on Screen may enlarge
+
+#### Scenario: Large previews advance in batches [vp_preview_batches]
+
+- **WHEN** a megapixel preview is requested
+- **THEN** bounded capture work advances across responsive turns without a fixed frame delay per copy unit and presents the correct image
 
 ### Requirement: Perspective editing space
 

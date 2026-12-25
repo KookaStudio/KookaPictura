@@ -238,6 +238,9 @@ impl VpEditor {
         let map = self.map_of(root).ok_or(PasteError::NoPlane)?;
         let corners = map.flat_corners(plane).ok_or(PasteError::NoPlane)?;
         self.drop_float();
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+            return Err(PasteError::NoPlane);
+        }
         let lo = corners.iter().fold((f64::INFINITY, f64::INFINITY), |a, c| {
             (a.0.min(c.0), a.1.min(c.1))
         });
@@ -321,20 +324,39 @@ impl VpEditor {
 
     /// Put `f` down into the canvas; the pixels it held before.
     fn composite(&mut self, f: &Floating) -> Option<PixelStep> {
-        let map = self.map_of(f.family)?;
+        let job = crate::cancel::current();
+        let map = if job.is_some() {
+            FamilyMap::new_cancellable(&self.state.planes, f.family)??
+        } else {
+            self.map_of(f.family)?
+        };
         let retouch = self.retouch.as_mut()?;
-        let rect = float::footprint(&map, &f.flat_corners(), Some(f.home))
-            .intersect(retouch.canvas.bounds());
+        let corners = f.flat_corners();
+        let rect = if job.is_some() {
+            float::footprint_cancellable(&map, &corners, Some(f.home))?
+        } else {
+            float::footprint(&map, &corners, Some(f.home))
+        }
+        .intersect(retouch.canvas.bounds());
         if rect.is_empty() {
             return None;
         }
         let o = retouch.marquee;
-        let (src, mask) = float::render(&map, f, o.feather, o.opacity, rect);
-        let step = PixelStep::capture(&retouch.canvas, rect);
-        // Heal reads a ring of fixed pixels round the footprint.
-        let (rect, src, mask) = pad(rect, &src, &mask);
-        blend(&mut retouch.canvas, rect, &src, &mask, o.heal);
-        self.touch(rect);
+        let (dirty, step) = if job.is_some() {
+            let (src, mask) = float::render_cancellable(&map, f, o.feather, o.opacity, rect)?;
+            let step = PixelStep::capture_cancellable(&retouch.canvas, rect)?;
+            let (rect, src, mask) = float::pad_cancellable(rect, &src, &mask)?;
+            super::heal::blend_cancellable(&mut retouch.canvas, rect, &src, &mask, o.heal)?;
+            (rect, step)
+        } else {
+            let (src, mask) = float::render(&map, f, o.feather, o.opacity, rect);
+            let step = PixelStep::capture(&retouch.canvas, rect);
+            // Heal reads a ring of fixed pixels round the footprint.
+            let (rect, src, mask) = pad(rect, &src, &mask);
+            blend(&mut retouch.canvas, rect, &src, &mask, o.heal);
+            (rect, step)
+        };
+        self.touch(dirty);
         Some(step)
     }
 
@@ -357,6 +379,11 @@ impl VpEditor {
             .then_some(flat)
     }
 
+    /// Whether this press can composite an existing float.
+    pub fn marquee_composites_float(&self, point: P2, alt: bool) -> bool {
+        self.has_float() && (alt || self.on_float(point).is_none())
+    }
+
     /// Marquee press: on the float, move it (Alt: leave a copy behind); in
     /// the marquee, Alt floats a copy, Ctrl or Source fills it from under
     /// the pointer, otherwise the marquee moves; elsewhere a new marquee
@@ -371,6 +398,9 @@ impl VpEditor {
                 let f = self.state.float.clone().expect("on_float found it");
                 if let Some(step) = self.composite(&f) {
                     self.record(before.clone(), Some(step));
+                }
+                if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+                    return false;
                 }
             }
             let centre = self.state.float.as_ref().expect("on_float found it").centre;
@@ -413,6 +443,9 @@ impl VpEditor {
             }
         }
         self.drop_float();
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+            return false;
+        }
         let before = self.state.clone();
         let Some((map, plane, flat)) = family_at(&self.state.planes, p, self.active) else {
             if self.state.marquee.take().is_some() {

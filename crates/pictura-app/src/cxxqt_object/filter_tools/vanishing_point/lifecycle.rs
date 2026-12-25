@@ -72,7 +72,7 @@ pub(super) struct Slot<T> {
 }
 
 impl<T: Send + 'static> Slot<T> {
-    const fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self {
             pending: None,
             running: None,
