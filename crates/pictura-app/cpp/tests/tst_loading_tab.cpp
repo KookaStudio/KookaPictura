@@ -158,6 +158,8 @@ private slots:
     void entryPointsShareThePath();
     void spinnerAnimates();
     void progressCardShowsPhases();
+    void progressCardFitsFilename_data();
+    void progressCardFitsFilename();
     void progressCardCancelCancels();
     void hoverSwapsToClose();
     void clickingSpinnerCancels();
@@ -449,6 +451,67 @@ void LoadingTabTest::progressCardShowsPhases()
 
     QTRY_VERIFY(!window_->isLoadingDocument(0));
     QTRY_VERIFY(window_->findChild<LoadingCard*>() == nullptr);
+}
+
+void LoadingTabTest::progressCardFitsFilename_data()
+{
+    QTest::addColumn<QString>("filename");
+    QTest::addColumn<int>("minimumLines");
+    QTest::newRow("wrapped")
+        << QStringLiteral("Mountain landscape panorama with evening clouds and snow.psd") << 2;
+    QTest::newRow("several-lines")
+        << (QStringLiteral("Mountain landscape panorama with evening clouds and ").repeated(3)
+            + QStringLiteral("snow.psd")) << 3;
+    QTest::newRow("short") << QStringLiteral("snow.psd") << 1;
+}
+
+void LoadingTabTest::progressCardFitsFilename()
+{
+    QFETCH(QString, filename);
+    QFETCH(int, minimumLines);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = makePsd(dir, filename);
+    QVERIFY(!path.isEmpty());
+    window_->setOpenDelayForTest(kSpinnerDelayMs);
+    window_->startOpenPath(path);
+    QTRY_VERIFY(window_->isLoadingDocument(0));
+    QTest::qWait(0);
+
+    auto* card = window_->findChild<LoadingCard*>();
+    QVERIFY(card);
+    const QRect page = card->parentWidget()->contentsRect();
+    QVERIFY(page.contains(card->geometry()));
+    const QPoint offset = card->geometry().center() - page.center();
+    QVERIFY(qAbs(offset.x()) <= 1);
+    QVERIFY(qAbs(offset.y()) <= 1);
+    QCOMPARE(card->height(), card->heightForWidth(card->width()));
+
+    auto* name = card->findChild<QLabel*>(QStringLiteral("loadingCardName"));
+    auto* phase = card->findChild<QLabel*>(QStringLiteral("loadingCardPhase"));
+    auto* bar = card->findChild<QWidget*>(QStringLiteral("loadingCardBar"));
+    auto* percent = card->findChild<QWidget*>(QStringLiteral("loadingCardPercent"));
+    auto* cancel = card->findChild<QWidget*>(QStringLiteral("loadingCardCancel"));
+    for (QWidget* control : QList<QWidget*>{name, phase, bar, percent, cancel}) {
+        QVERIFY(control);
+        QVERIFY(control->isVisible());
+        QVERIFY(card->rect().contains(control->geometry()));
+    }
+
+    QCOMPARE(name->text(), filename);
+    const int required = name->heightForWidth(name->width());
+    const int singleLine = name->heightForWidth(QWIDGETSIZE_MAX);
+    if (minimumLines == 1) {
+        QCOMPARE(required, singleLine);
+    } else {
+        QVERIFY(required > (minimumLines - 1) * singleLine);
+    }
+    QCOMPARE(name->height(), required);
+    QVERIFY(name->geometry().bottom() < phase->y());
+    QVERIFY(phase->geometry().bottom() < bar->y());
+    QVERIFY(bar->geometry().bottom() < percent->y());
+    QVERIFY(bar->geometry().bottom() < cancel->y());
+    QVERIFY(!percent->geometry().intersects(cancel->geometry()));
 }
 
 void LoadingTabTest::progressCardCancelCancels()

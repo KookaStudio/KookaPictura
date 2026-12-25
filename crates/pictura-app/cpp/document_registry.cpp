@@ -364,12 +364,10 @@ int DocumentRegistry::addLoadingDocument(PictureView* view, const QString& path,
     auto* cardPage = new QWidget(window->page);
     auto* cardLayout = new QVBoxLayout(cardPage);
     cardLayout->setContentsMargins(0, 0, 0, 0);
-    cardLayout->setSpacing(0);
-    cardLayout->addStretch();
     const QString name = displayName.isEmpty() ? QFileInfo(path).fileName() : displayName;
     window->card = new LoadingCard(name, cardPage);
-    cardLayout->addWidget(window->card, 0, Qt::AlignHCenter);
-    cardLayout->addStretch();
+    // Center on both axes so Qt measures the wrapped text at the card's final width.
+    cardLayout->addWidget(window->card, 0, Qt::AlignCenter);
     stack->addWidget(cardPage);
     connect(window->card, &LoadingCard::cancelRequested, this,
             [this, guard = QPointer<PictureView>(view)] {

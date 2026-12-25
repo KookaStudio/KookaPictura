@@ -17,7 +17,6 @@ LoadingCard::LoadingCard(const QString& fileName, QWidget* parent)
     setAttribute(Qt::WA_StyledBackground, true);
     setMaximumWidth(380);
     setMinimumWidth(280);
-    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 14, 16, 14);
