@@ -606,7 +606,12 @@ void MenuRegistrar::wireImageAdjustments()
             commandIdForPath({QStringLiteral("Image"), QStringLiteral("Adjustments"), leaf});
         commands_->setImplemented(id, true);
         commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
-        commands_->setHandler(id, [this]() {
+        // Color Range can rearm its sampler even when its current mode has none.
+        const auto colorDialogOpen = [this] {
+            return !replaceColorDialog_.isNull() || !colorRangeDialog_.isNull();
+        };
+        commands_->setHandler(id, [this, colorDialogOpen]() {
+            if (colorDialogOpen()) return;
             PictureView* view = activeView();
             if (!view || !filter_target_ready(*view)) {
                 if (view) {
@@ -639,7 +644,8 @@ void MenuRegistrar::wireImageAdjustments()
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, [this, compositeRgb]() {
+        commands_->setEnabledProvider(id, [this, compositeRgb, colorDialogOpen]() {
+            if (colorDialogOpen()) return false;
             PictureView* view = activeView();
             return view && filter_target_ready(*view) && !filter_target_smart(*view)
                 && adjustment_document_takes(*view, QStringLiteral("match-color"), false)

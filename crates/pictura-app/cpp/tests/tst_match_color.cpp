@@ -6,12 +6,14 @@
 #include <QtTest/QtTest>
 
 #include "canvas_ruler.h"
+#include "color_range_dialog.h"
 #include "commands.h"
 #include "frame.h"
 #include "icons.h"
 #include "image_view.h"
 #include "match_color_dialog.h"
 #include "panels/info_panel.h"
+#include "replace_color_dialog.h"
 #include "tools.h"
 
 #include "api/view_bridge.h"
@@ -38,6 +40,7 @@ private slots:
     void cleanup();
     void rowIsEnabledWithEllipsis();
     void canvasFeedback();
+    void preservesOpenColorDialogs();
     void cancelRestoresExactly();
     void neutralizeCommitsOneStateAndUndoRestores();
     void secondDocumentFeedsTheSource();
@@ -197,6 +200,70 @@ void MatchColorTest::canvasFeedback()
     }
     tools->setActiveTool(previous);
     window_->hide();
+}
+
+void MatchColorTest::preservesOpenColorDialogs()
+{
+    QVERIFY(openImage(QColor(100, 150, 200), QStringLiteral("sampler.png")));
+    auto* registry = window_->registry();
+    const auto match = pictura::commandIdForPath(
+        {QStringLiteral("Image"), QStringLiteral("Adjustments"), QStringLiteral("Match Color")});
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools && leaf() && leaf()->isEnabled());
+    const int history = view_->history_count();
+    for (bool range : {false, true}) {
+        const auto id = range
+            ? pictura::commandIdForPath({QStringLiteral("Select"), QStringLiteral("Color Range…")})
+            : pictura::commandIdForPath({QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                                         QStringLiteral("Replace Color")});
+        QVERIFY(registry->dispatch(id));
+        QPointer<QDialog> dialog = window_->findChild<QDialog*>(
+            range ? QStringLiteral("colorRangeDialog") : QStringLiteral("replaceColorDialog"));
+        QVERIFY(dialog && dialog->isVisible() && tools->canvasSamplerActive());
+        auto* fuzziness = dialog->findChild<QSpinBox*>(
+            range ? QStringLiteral("colorRangeFuzziness") : QStringLiteral("replaceColorFuzziness"));
+        QVERIFY(fuzziness);
+        fuzziness->setValue(73);
+        if (range) {
+            auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("colorRangeSelect"));
+            QVERIFY(mode);
+            mode->setCurrentIndex(mode->findData(8));
+            QVERIFY(!tools->canvasSamplerActive());
+        }
+        registry->refresh();
+        QVERIFY(!leaf()->isEnabled());
+
+        // Dispatch bypasses action enablement. Close an unexpected nested dialog on failure.
+        bool opened = false;
+        QTimer driver;
+        connect(&driver, &QTimer::timeout, this, [&] {
+            if (auto* unexpected = window_->findChild<pictura::MatchColorDialog*>()) {
+                opened = true;
+                unexpected->reject();
+            }
+        });
+        driver.start(10);
+        QVERIFY(registry->dispatch(match));
+        driver.stop();
+        QVERIFY(!opened);
+        QVERIFY(dialog && dialog->isVisible());
+        QCOMPARE(fuzziness->value(), 73);
+        if (range) {
+            auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("colorRangeSelect"));
+            mode->setCurrentIndex(mode->findData(0));
+        }
+        QVERIFY(tools->canvasSamplerActive());
+        emit window_->imageView()->mousePressed(QPointF(5, 5), Qt::LeftButton, 0);
+        const auto samples = range
+            ? qobject_cast<pictura::ColorRangeDialog*>(dialog.data())->samplesString()
+            : qobject_cast<pictura::ReplaceColorDialog*>(dialog.data())->samplesString();
+        QVERIFY(samples.startsWith(QStringLiteral("5,5,")));
+        QCOMPARE(view_->history_count(), history);
+        dialog->reject();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        registry->refresh();
+        QVERIFY(leaf()->isEnabled());
+    }
 }
 
 void MatchColorTest::cancelRestoresExactly()

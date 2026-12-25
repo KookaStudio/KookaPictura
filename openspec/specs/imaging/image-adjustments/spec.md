@@ -852,3 +852,8 @@ The Match Color command SHALL temporarily use the Eyedropper cursor on the targe
 
 - **WHEN** the user cancels or accepts Match Color
 - **THEN** the active tool resumes ordinary canvas handling and Info reflects the restored or committed image
+
+#### Scenario: Preserve an open color dialog
+
+- **WHEN** Replace Color or Color Range is open
+- **THEN** Match Color SHALL remain unavailable until the other dialog closes, preserving its pending edits and canvas sampling
