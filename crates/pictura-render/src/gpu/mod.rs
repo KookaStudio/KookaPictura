@@ -76,6 +76,9 @@ pub use select::{
     selected_backend, set_backend, set_safe_mode, GpuBackend, GpuBackendStatus, Platform,
     ProbeOutcome, ProbeReport,
 };
+use shader::mode_id;
+#[doc(hidden)]
+pub use shader::GPU_MODES;
 pub use stroke::{GpuPaintMode, GpuStroke, GpuStrokeParams};
 
 pub(crate) use backend::{device_lost, grid_2d, shared_device};
@@ -572,6 +575,9 @@ pub(crate) fn require_device(available: bool) {
 mod eligibility_tests;
 
 #[cfg(test)]
+mod blend_tests;
+
+#[cfg(test)]
 mod route_tests;
 
 #[cfg(test)]
@@ -579,42 +585,6 @@ mod oracle_tests;
 
 #[cfg(test)]
 mod request_tests;
-
-/// Blend mode ids shared with the WGSL `switch`. `PassThrough` is Normal here
-/// because the CPU isolated-group path treats it as Normal, and true
-/// pass-through groups never reach a dispatch.
-fn mode_id(mode: BlendMode) -> u32 {
-    match mode {
-        BlendMode::Normal | BlendMode::PassThrough => 1,
-        BlendMode::Darken => 2,
-        BlendMode::Multiply => 3,
-        BlendMode::ColorBurn => 4,
-        BlendMode::LinearBurn => 5,
-        BlendMode::DarkerColor => 6,
-        BlendMode::Lighten => 7,
-        BlendMode::Screen => 8,
-        BlendMode::ColorDodge => 9,
-        BlendMode::LinearDodge => 10,
-        BlendMode::LighterColor => 11,
-        BlendMode::Overlay => 12,
-        BlendMode::SoftLight => 13,
-        BlendMode::HardLight => 14,
-        BlendMode::VividLight => 15,
-        BlendMode::LinearLight => 16,
-        BlendMode::PinLight => 17,
-        BlendMode::HardMix => 18,
-        BlendMode::Difference => 19,
-        BlendMode::Exclusion => 20,
-        BlendMode::Subtract => 21,
-        BlendMode::Divide => 22,
-        BlendMode::Hue => 23,
-        BlendMode::Saturation => 24,
-        BlendMode::Color => 25,
-        BlendMode::Luminosity => 26,
-        // Rejected by `check_supported` before any dispatch.
-        BlendMode::Dissolve => 0,
-    }
-}
 
 #[cfg(test)]
 mod tests {

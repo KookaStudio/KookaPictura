@@ -1,4 +1,84 @@
-pub(super) const SHADER: &str = r#"
+use pictura_core::BlendMode;
+
+macro_rules! blend_case {
+    (sep, sep, $id:literal, $body:literal) => {
+        concat!("        case ", stringify!($id), "u: { ", $body, " }\n")
+    };
+    (blend, blend, $id:literal, $body:literal) => {
+        concat!("        case ", stringify!($id), "u: { ", $body, " }\n")
+    };
+    (sep, blend, $id:literal, $body:literal) => {
+        ""
+    };
+    (blend, sep, $id:literal, $body:literal) => {
+        ""
+    };
+}
+
+// Expand into string literals so the backend still borrows a static WGSL module.
+macro_rules! blend_modes {
+    ($($mode:ident $id:literal $route:ident $body:literal;)*) => {
+        pub(super) fn mode_id(mode: BlendMode) -> u32 {
+            match mode {
+                $(BlendMode::$mode => $id,)*
+                // Only isolated groups can reach dispatch with PassThrough.
+                BlendMode::PassThrough => mode_id(BlendMode::Normal),
+                BlendMode::Dissolve => 0,
+            }
+        }
+
+        /// Canonical compositor modes for the device-backed parity suite.
+        pub const GPU_MODES: &[BlendMode] = &[$(BlendMode::$mode,)*];
+
+        #[cfg(test)]
+        pub(super) const BLEND_ROUTES: &[(BlendMode, &str)] = &[
+            $((BlendMode::$mode, stringify!($route)),)*
+        ];
+
+        macro_rules! blend_ids {
+            () => { concat!($("const MODE_", stringify!($mode), " = ", stringify!($id), "u;\n",)*) };
+        }
+        macro_rules! scalar_cases {
+            () => { concat!($(blend_case!(sep, $route, $id, $body),)*) };
+        }
+        macro_rules! rgb_cases {
+            () => { concat!($(blend_case!(blend, $route, $id, $body),)*) };
+        }
+    };
+}
+
+blend_modes! {
+    Normal 1 sep "return cs;";
+    Darken 2 sep "return min(cb, cs);";
+    Multiply 3 sep "return cb * cs;";
+    ColorBurn 4 sep "return color_burn(cb, cs);";
+    LinearBurn 5 sep "return max(cb + cs - 1.0, 0.0);";
+    DarkerColor 6 blend "if (cb.x + cb.y + cb.z <= cs.x + cs.y + cs.z) { return cb; } return cs;";
+    Lighten 7 sep "return max(cb, cs);";
+    Screen 8 sep "return 1.0 - (1.0 - cb) * (1.0 - cs);";
+    ColorDodge 9 sep "return color_dodge(cb, cs);";
+    LinearDodge 10 sep "return min(cb + cs, 1.0);";
+    LighterColor 11 blend "if (cb.x + cb.y + cb.z >= cs.x + cs.y + cs.z) { return cb; } return cs;";
+    Overlay 12 sep "return hard_light(cs, cb);";
+    SoftLight 13 sep "return soft_light(cb, cs);";
+    HardLight 14 sep "return hard_light(cb, cs);";
+    VividLight 15 sep "return vivid_light(cb, cs);";
+    LinearLight 16 sep "return clamp(cb + 2.0 * cs - 1.0, 0.0, 1.0);";
+    PinLight 17 sep "return pin_light(cb, cs);";
+    HardMix 18 sep "if (cb + cs >= 1.0) { return 1.0; } return 0.0;";
+    Difference 19 sep "return abs(cb - cs);";
+    Exclusion 20 sep "return cb + cs - 2.0 * cb * cs;";
+    Subtract 21 sep "return max(cb - cs, 0.0);";
+    Divide 22 sep "if (cs == 0.0) { return 1.0; } return min(cb / cs, 1.0);";
+    Hue 23 blend "return set_lum(set_sat(cs, sat(cb)), lum(cb));";
+    Saturation 24 blend "return set_lum(set_sat(cb, sat(cs)), lum(cb));";
+    Color 25 blend "return set_lum(cs, lum(cb));";
+    Luminosity 26 blend "return set_lum(cb, lum(cs));";
+}
+
+pub(super) const SHADER: &str = concat!(
+    blend_ids!(),
+    r#"
 struct Params {
     mode: u32,
     opacity: f32,
@@ -94,32 +174,9 @@ fn pin_light(cb: f32, cs: f32) -> f32 {
 
 fn sep(mode: u32, cb: f32, cs: f32) -> f32 {
     switch mode {
-        case 2u: { return min(cb, cs); }
-        case 3u: { return cb * cs; }
-        case 4u: { return color_burn(cb, cs); }
-        case 5u: { return max(cb + cs - 1.0, 0.0); }
-        case 7u: { return max(cb, cs); }
-        case 8u: { return 1.0 - (1.0 - cb) * (1.0 - cs); }
-        case 9u: { return color_dodge(cb, cs); }
-        case 10u: { return min(cb + cs, 1.0); }
-        case 12u: { return hard_light(cs, cb); }
-        case 13u: { return soft_light(cb, cs); }
-        case 14u: { return hard_light(cb, cs); }
-        case 15u: { return vivid_light(cb, cs); }
-        case 16u: { return clamp(cb + 2.0 * cs - 1.0, 0.0, 1.0); }
-        case 17u: { return pin_light(cb, cs); }
-        case 18u: {
-            if (cb + cs >= 1.0) { return 1.0; }
-            return 0.0;
-        }
-        case 19u: { return abs(cb - cs); }
-        case 20u: { return cb + cs - 2.0 * cb * cs; }
-        case 21u: { return max(cb - cs, 0.0); }
-        case 22u: {
-            if (cs == 0.0) { return 1.0; }
-            return min(cb / cs, 1.0);
-        }
-        default: { return cs; }
+"#,
+    scalar_cases!(),
+    r#"        default: { return cs; }
     }
 }
 
@@ -160,19 +217,13 @@ fn set_sat(c: vec3<f32>, s: f32) -> vec3<f32> {
 }
 
 fn blend(mode: u32, cb: vec3<f32>, cs: vec3<f32>) -> vec3<f32> {
-    if (mode == 6u) {
-        if (cb.x + cb.y + cb.z <= cs.x + cs.y + cs.z) { return cb; }
-        return cs;
+    switch mode {
+"#,
+    rgb_cases!(),
+    r#"        default: {
+            return vec3<f32>(sep(mode, cb.x, cs.x), sep(mode, cb.y, cs.y), sep(mode, cb.z, cs.z));
+        }
     }
-    if (mode == 11u) {
-        if (cb.x + cb.y + cb.z >= cs.x + cs.y + cs.z) { return cb; }
-        return cs;
-    }
-    if (mode == 23u) { return set_lum(set_sat(cs, sat(cb)), lum(cb)); }
-    if (mode == 24u) { return set_lum(set_sat(cb, sat(cs)), lum(cb)); }
-    if (mode == 25u) { return set_lum(cs, lum(cb)); }
-    if (mode == 26u) { return set_lum(cb, lum(cs)); }
-    return vec3<f32>(sep(mode, cb.x, cs.x), sep(mode, cb.y, cs.y), sep(mode, cb.z, cs.z));
 }
 
 // --- adjustment helpers -----------------------------------------------------
@@ -418,19 +469,21 @@ fn adjust(kind: u32, rgb: vec3<f32>, p0: i32, p1: i32, p2: i32) -> vec3<f32> {
 // The CPU `BlendMode::fill_inside` set: Color/Linear Burn, Color/Linear Dodge,
 // Vivid/Linear Light, Hard Mix, Difference.
 fn fill_inside(mode: u32) -> bool {
-    return mode == 4u || mode == 5u || mode == 9u || mode == 10u || mode == 15u
-        || mode == 16u || mode == 18u || mode == 19u;
+    return mode == MODE_ColorBurn || mode == MODE_LinearBurn
+        || mode == MODE_ColorDodge || mode == MODE_LinearDodge
+        || mode == MODE_VividLight || mode == MODE_LinearLight
+        || mode == MODE_HardMix || mode == MODE_Difference;
 }
 
 // A port of `pictura_core::blend::blend_fill` for a fill-inside mode, f < 1.
 fn blend_fill(mode: u32, cb: vec3<f32>, cs: vec3<f32>, f: f32) -> vec3<f32> {
-    if (mode == 18u) {
+    if (mode == MODE_HardMix) {
         return clamp((cb - f * (vec3<f32>(1.0) - cs)) / (1.0 - f), vec3<f32>(0.0), vec3<f32>(1.0));
     }
     var toward = f * cs;
-    if (mode == 4u || mode == 5u) {
+    if (mode == MODE_ColorBurn || mode == MODE_LinearBurn) {
         toward = vec3<f32>(1.0) - f * (vec3<f32>(1.0) - cs);
-    } else if (mode == 15u || mode == 16u) {
+    } else if (mode == MODE_VividLight || mode == MODE_LinearLight) {
         toward = vec3<f32>(0.5) + f * (cs - vec3<f32>(0.5));
     }
     return blend(mode, cb, toward);
@@ -496,7 +549,8 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let co = ((1.0 - ab) * af * s.rgb + as_ * ab * b + (1.0 - as_) * ab * cb.rgb) / ao;
     canvas[i] = pack_word(co, ao);
 }
-"#;
+"#
+);
 
 /// Fused planar readback: one invocation de-interleaves four consecutive packed
 /// RGBA8 source pixels into one word of each of the four channel planes, so the

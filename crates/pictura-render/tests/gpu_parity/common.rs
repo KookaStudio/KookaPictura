@@ -10,37 +10,6 @@ use pictura_render::{composite, composite_rgba, Backend, CompositeRequest};
 
 pub(crate) const SIZE: u32 = 8;
 
-/// Normal + every blend mode the GPU implements, including the whole-RGB
-/// DarkerColor/LighterColor comparisons and the four non-separable modes.
-pub(crate) const GPU_MODES: &[BlendMode] = &[
-    BlendMode::Normal,
-    BlendMode::Darken,
-    BlendMode::Multiply,
-    BlendMode::ColorBurn,
-    BlendMode::LinearBurn,
-    BlendMode::DarkerColor,
-    BlendMode::Lighten,
-    BlendMode::Screen,
-    BlendMode::ColorDodge,
-    BlendMode::LinearDodge,
-    BlendMode::LighterColor,
-    BlendMode::Overlay,
-    BlendMode::SoftLight,
-    BlendMode::HardLight,
-    BlendMode::VividLight,
-    BlendMode::LinearLight,
-    BlendMode::PinLight,
-    BlendMode::HardMix,
-    BlendMode::Difference,
-    BlendMode::Exclusion,
-    BlendMode::Subtract,
-    BlendMode::Divide,
-    BlendMode::Hue,
-    BlendMode::Saturation,
-    BlendMode::Color,
-    BlendMode::Luminosity,
-];
-
 static GAMMA_LOCK: Mutex<()> = Mutex::new(());
 
 /// Serializes tests that read or mutate the process-wide text gamma.
