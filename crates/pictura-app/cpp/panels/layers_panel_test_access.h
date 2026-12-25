@@ -190,7 +190,12 @@ public:
     // Click the vector link glyph / Shift-click the vector thumbnail of
     // `path`'s row as a user would; false when the row shows no vector mask.
     bool clickVectorLinkGlyphForTest(const QString& path);
-    bool shiftClickVectorMaskThumbnailForTest(const QString& path);
+    bool clickVectorMaskThumbnailForTest(const QString& path,
+                                         Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+    bool shiftClickVectorMaskThumbnailForTest(const QString& path)
+    {
+        return clickVectorMaskThumbnailForTest(path, Qt::ShiftModifier);
+    }
     bool rowPlacedForTest(const QString& path) const;
     bool rowShapeForTest(const QString& path) const;
     bool rowWarpedForTest(const QString& path) const;
