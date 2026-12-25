@@ -77,7 +77,7 @@ pub fn graphic_pen(
                 return;
             }
             let i = y * w + x;
-            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let tone = pictura_color::rec601::luma_rgb8(px[0], px[1], px[2]) / 255.0;
             // How much of the sheet this tone wants inked: its darkness,
             // slid towards ink or paper by Balance and wound up by the
             // gain so that a dark area reaches solid.
@@ -229,7 +229,7 @@ pub fn halftone_pattern(
             if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
                 return;
             }
-            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let tone = pictura_color::rec601::luma_rgb8(px[0], px[1], px[2]) / 255.0;
             let darkness = 1.0 - tone;
             // The tone this pixel has to beat to take ink: little where a
             // mark falls, much where the paper is meant to show. Where
@@ -391,7 +391,7 @@ pub fn note_paper(
     // Paper or hole: the softened brightness against the cut. Image Balance
     // runs the cut from black at 0 to white at 50.
     let Some(mut tone) = sketch_pixels(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -568,7 +568,7 @@ pub fn photocopy(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let Some(tone) = sketch_pixels(pixmap, |p| {
-        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
     }) else {
         return;
     };
@@ -746,7 +746,7 @@ pub fn plaster(
     // The plaster: the softened brightness against the cut, 1 where it is
     // lighter. Image Balance runs the cut from black to white.
     let Some(mut tone) = sketch_pixels(pixmap, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };

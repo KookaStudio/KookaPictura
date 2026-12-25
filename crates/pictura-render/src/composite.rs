@@ -507,7 +507,8 @@ pub(crate) fn blend_if_factor(view: Option<&BlendIf>, cs: [f32; 3], backdrop: [f
         lower * upper
     };
     // Anchor the luma at green so neutral samples stay exact at hard thresholds.
-    let gray = |[r, g, b]: [f32; 3]| g + 0.299 * (r - g) + 0.114 * (b - g);
+    let [wr, _, wb] = pictura_color::rec601::LUMA_F32;
+    let gray = |[r, g, b]: [f32; 3]| g + wr * (r - g) + wb * (b - g);
     let mut factor =
         gate(view.composite_source, gray(cs)) * gate(view.composite_dest, gray(backdrop));
     for (i, (source, dest)) in view.channel_ranges.iter().enumerate().take(3) {
@@ -527,7 +528,7 @@ pub(crate) fn legacy_blend_if_factor(view: &BlendIf, cs: [f32; 3], backdrop: [f3
             1.0
         }
     };
-    let gray = |c: [f32; 3]| 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+    let gray = |[r, g, b]: [f32; 3]| pictura_color::rec601::luma_f32(r, g, b);
     let mut factor =
         gate(view.composite_source, gray(cs)) * gate(view.composite_dest, gray(backdrop));
     for (i, (source, dest)) in view.channel_ranges.iter().enumerate().take(3) {

@@ -95,7 +95,7 @@ impl ApplyImagePlanes {
     #[inline]
     pub fn gray(&self, i: usize) -> f32 {
         let [r, g, b] = self.rgb(i);
-        0.299 * r + 0.587 * g + 0.114 * b
+        pictura_color::rec601::luma_f32(r, g, b)
     }
 }
 

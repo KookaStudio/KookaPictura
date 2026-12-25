@@ -262,8 +262,8 @@ pub fn extend_background(
 fn background_fill(id: i16, color: [u8; 3], gray: bool) -> u8 {
     match id {
         0 if gray => {
-            let [r, g, b] = color.map(f64::from);
-            (0.299 * r + 0.587 * g + 0.114 * b).round() as u8
+            let [r, g, b] = color;
+            pictura_color::rec601::rec601_luma(r, g, b)
         }
         id @ 0..=2 => color[id as usize],
         -1 => 255,

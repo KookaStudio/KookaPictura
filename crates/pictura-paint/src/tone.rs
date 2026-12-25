@@ -360,7 +360,7 @@ pub(crate) fn sponge(rgb: [f32; 3], weight: f32, options: &ToneOptions) -> [f32;
 
 /// Rec. 601 luma.
 fn luminance(rgb: [f32; 3]) -> f32 {
-    0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+    pictura_color::rec601::luma_f32(rgb[0], rgb[1], rgb[2])
 }
 
 /// `rgb` with its luminance moved to `target` by **shifting** all three

@@ -80,9 +80,7 @@ impl Pixels {
                     let row = (y % side) * stride + x % side;
                     for (k, l) in out[done..done + run].iter_mut().enumerate() {
                         let i = (row + k) * 4;
-                        *l = 0.299 * tile[i] as f32
-                            + 0.587 * tile[i + 1] as f32
-                            + 0.114 * tile[i + 2] as f32;
+                        *l = pictura_color::rec601::luma_rgb8(tile[i], tile[i + 1], tile[i + 2]);
                     }
                     x += run;
                     done += run;
@@ -122,9 +120,7 @@ fn luma_row(buffer: &PixelBuffer, data: &[u8], y: usize, x0: usize, out: &mut [f
     for (x, l) in out.iter_mut().enumerate() {
         let i = row + x;
         *l = if buffer.channels >= 3 {
-            0.299 * data[i] as f32
-                + 0.587 * data[plane + i] as f32
-                + 0.114 * data[2 * plane + i] as f32
+            pictura_color::rec601::luma_rgb8(data[i], data[plane + i], data[2 * plane + i])
         } else {
             data[i] as f32
         };
@@ -676,9 +672,7 @@ mod tests {
         let luma: Vec<f32> = (0..plane)
             .map(|i| {
                 if buffer.channels >= 3 {
-                    0.299 * data[i] as f32
-                        + 0.587 * data[plane + i] as f32
-                        + 0.114 * data[2 * plane + i] as f32
+                    pictura_color::rec601::luma_rgb8(data[i], data[plane + i], data[2 * plane + i])
                 } else {
                     data[i] as f32
                 }

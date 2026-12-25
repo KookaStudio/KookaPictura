@@ -177,7 +177,7 @@ fn hue(color: [u8; 4]) -> f32 {
 }
 
 fn luminance(color: [u8; 4]) -> f32 {
-    0.299 * f32::from(color[0]) + 0.587 * f32::from(color[1]) + 0.114 * f32::from(color[2])
+    pictura_color::rec601::luma_rgb8(color[0], color[1], color[2])
 }
 
 #[cfg(test)]
@@ -196,6 +196,15 @@ mod tests {
             ],
             indices: vec![0, 1, 2, 3],
         }
+    }
+
+    #[test]
+    fn palette_sort_preserves_fractional_luma() {
+        let mut image = indexed();
+        image.palette[0] = [1, 0, 0, 255];
+        image.palette[1] = [0, 0, 1, 255];
+        let sorted = sort(&image, PaletteSort::Luminance);
+        assert_eq!(sorted.indices, vec![1, 0, 2, 3]);
     }
 
     #[test]

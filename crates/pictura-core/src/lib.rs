@@ -45,6 +45,8 @@ mod pixel_buffer;
 mod plane;
 mod raw_settings;
 mod raw_tools;
+pub mod rec601;
+pub use rec601::rec601_luma;
 mod samples;
 pub mod scratch;
 pub mod shape;
@@ -137,16 +139,6 @@ impl ColorMode {
             ColorMode::Multichannel => 0,
         }
     }
-}
-
-/// Rec. 601 luma of an 8-bit colour: the gray value it reads as.
-///
-/// The gray axis of the working space. A Grayscale document's fill takes a
-/// colour's luma, and a Grayscale gradient's ramp lies on this axis.
-pub fn rec601_luma(r: u8, g: u8, b: u8) -> u8 {
-    (0.299 * f64::from(r) + 0.587 * f64::from(g) + 0.114 * f64::from(b))
-        .round()
-        .clamp(0.0, 255.0) as u8
 }
 
 /// Bits per channel.

@@ -1,5 +1,5 @@
 //! Scalar colour-model conversions shared by every colour readout: sRGB to and
-//! from CIELAB in the D50 ICC connection space
+//! from CIELAB in the D50 ICC connection space or relative to D65
 //! (`docs/07-color-painting/color-models.md`).
 
 /// D50 reference white (ICC PCS), `Y = 1`.
@@ -21,6 +21,26 @@ const XYZ_D50_TO_LINEAR_SRGB: [[f64; 3]; 3] = [
     [0.0719453, -0.2289914, 1.4052427],
 ];
 
+/// Reference white for scalar Lab conversions. Match Color uses native sRGB
+/// D65 while ICC readouts use Bradford-adapted D50.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LabWhite {
+    D50,
+    D65,
+}
+
+const LINEAR_SRGB_TO_XYZ_D65: [[f64; 3]; 3] = [
+    [0.4124564, 0.3575761, 0.1804375],
+    [0.2126729, 0.7151522, 0.0721750],
+    [0.0193339, 0.1191920, 0.9503041],
+];
+
+const XYZ_D65_TO_LINEAR_SRGB: [[f64; 3]; 3] = [
+    [3.2404542, -1.5371385, -0.4985314],
+    [-0.9692660, 1.8760108, 0.0415560],
+    [0.0556434, -0.2040259, 1.0572252],
+];
+
 const EPSILON: f64 = 216.0 / 24389.0;
 const KAPPA: f64 = 24389.0 / 27.0;
 
@@ -35,11 +55,18 @@ pub fn srgb_to_lab(rgb: [u8; 3]) -> [f64; 3] {
 /// Unit sRGB (`0.0..=1.0`) → CIELAB D50, the f64 form the adjustment kernels
 /// share with [`srgb_to_lab`].
 pub fn srgb_unit_to_lab(rgb: [f64; 3]) -> [f64; 3] {
-    let linear = rgb.map(srgb_decode_unit);
-    let xyz = LINEAR_SRGB_TO_XYZ_D50.map(|row| dot(row, linear));
-    let fx = lab_fwd(xyz[0] / XN);
-    let fy = lab_fwd(xyz[1]);
-    let fz = lab_fwd(xyz[2] / ZN);
+    srgb_unit_to_lab_with_white(rgb, LabWhite::D50)
+}
+
+/// Unit sRGB to `[L*, a*, b*]` under the selected reference white.
+pub fn srgb_unit_to_lab_with_white(rgb: [f64; 3], white: LabWhite) -> [f64; 3] {
+    let (matrix, xn, zn) = match white {
+        LabWhite::D50 => (LINEAR_SRGB_TO_XYZ_D50, XN, ZN),
+        LabWhite::D65 => (LINEAR_SRGB_TO_XYZ_D65, 0.95047, 1.08883),
+    };
+    let linear = rgb.map(srgb_to_linear);
+    let [x, y, z] = matrix.map(|row| dot(row, linear));
+    let [fx, fy, fz] = [x / xn, y, z / zn].map(|t| lab_fwd(t, white));
     [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
 }
 
@@ -52,10 +79,22 @@ pub fn lab_to_srgb(lab: [f64; 3]) -> [u8; 3] {
 /// CIELAB D50 `[L, a, b]` → unit sRGB (`0.0..=1.0`), the f64 form the
 /// adjustment kernels share with [`lab_to_srgb`]; out-of-gamut channels clamp.
 pub fn lab_to_srgb_unit(lab: [f64; 3]) -> [f64; 3] {
+    lab_to_srgb_unit_with_white(lab, LabWhite::D50)
+}
+
+/// Lab under the selected reference white to clamped unit sRGB.
+pub fn lab_to_srgb_unit_with_white(lab: [f64; 3], white: LabWhite) -> [f64; 3] {
     let fy = (lab[0] + 16.0) / 116.0;
     let fx = fy + lab[1] / 500.0;
     let fz = fy - lab[2] / 200.0;
-    xyz_d50_to_srgb_unit([XN * lab_f(fx), lab_f(fy), ZN * lab_f(fz)])
+    let [x, y, z] = [fx, fy, fz].map(|t| lab_f(t, white));
+    match white {
+        LabWhite::D50 => xyz_d50_to_srgb_unit([XN * x, y, ZN * z]),
+        LabWhite::D65 => {
+            let xyz = [0.95047 * x, y, 1.08883 * z];
+            XYZ_D65_TO_LINEAR_SRGB.map(|row| srgb_encode_unit(dot(row, xyz)))
+        }
+    }
 }
 
 /// CIE XYZ (D50) → 8-bit sRGB through the same Bradford matrix as
@@ -73,38 +112,51 @@ fn dot(row: [f64; 3], v: [f64; 3]) -> f64 {
     row[0] * v[0] + row[1] * v[1] + row[2] * v[2]
 }
 
-fn lab_f(t: f64) -> f64 {
+// Keep the original grouping of the linear toe for each conversion.
+// Match Color accumulates these values before computing its variance.
+fn lab_f(t: f64, white: LabWhite) -> f64 {
     let t3 = t * t * t;
     if t3 > EPSILON {
         t3
     } else {
-        (116.0 * t - 16.0) / KAPPA
+        match white {
+            LabWhite::D50 => (116.0 * t - 16.0) / KAPPA,
+            LabWhite::D65 => (108.0 / 841.0) * (t - 4.0 / 29.0),
+        }
     }
 }
 
 /// The forward CIELAB `f` function: the exact inverse of [`lab_f`].
-fn lab_fwd(t: f64) -> f64 {
+fn lab_fwd(t: f64, white: LabWhite) -> f64 {
     if t > EPSILON {
         t.cbrt()
     } else {
-        (KAPPA * t + 16.0) / 116.0
+        match white {
+            LabWhite::D50 => (KAPPA * t + 16.0) / 116.0,
+            LabWhite::D65 => (841.0 / 108.0) * t + 4.0 / 29.0,
+        }
     }
 }
 
 fn srgb_encode_unit(linear: f64) -> f64 {
-    let value = if linear <= 0.0031308 {
+    linear_to_srgb(linear).clamp(0.0, 1.0)
+}
+
+/// Encode one linear channel without clipping extended values.
+pub fn linear_to_srgb(linear: f64) -> f64 {
+    if linear <= 0.0031308 {
         12.92 * linear
     } else {
         1.055 * linear.powf(1.0 / 2.4) - 0.055
-    };
-    value.clamp(0.0, 1.0)
+    }
 }
 
 fn srgb_byte(unit: f64) -> u8 {
     (unit.clamp(0.0, 1.0) * 255.0 + 0.5).floor() as u8
 }
 
-fn srgb_decode_unit(value: f64) -> f64 {
+/// Decode one normalized sRGB channel without clipping.
+pub fn srgb_to_linear(value: f64) -> f64 {
     if value <= 0.04045 {
         value / 12.92
     } else {

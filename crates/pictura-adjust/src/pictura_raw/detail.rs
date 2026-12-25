@@ -5,9 +5,7 @@ use pictura_core::Detail;
 
 use super::{box_blur, Planes};
 
-fn luma(r: f32, g: f32, b: f32) -> f32 {
-    0.299 * r + 0.587 * g + 0.114 * b
-}
+use pictura_color::rec601::luma_f32 as luma;
 
 pub(crate) fn apply(p: &mut Planes, d: &Detail) {
     let amount = d.sharpen_amount.unwrap_or(0);

@@ -34,7 +34,7 @@ pub(crate) fn median_pixel(source: &Pixmap, reach: i32) -> Option<Pixmap> {
                     for sx in left..=right {
                         let i = (sy * w + sx) as usize * 4;
                         let p = &source.as_bytes()[i..i + 3];
-                        let luma = 299 * p[0] as u32 + 587 * p[1] as u32 + 114 * p[2] as u32;
+                        let luma = pictura_color::rec601::luma_milli(p[0], p[1], p[2]);
                         samples.push((luma, i));
                     }
                 }
@@ -114,7 +114,7 @@ pub(crate) fn median_along(source: &Pixmap, along: (f32, f32), length: f32) -> O
                     }
                     let i = (sy * w + sx) as usize * 4;
                     let p = &source.as_bytes()[i..i + 3];
-                    let luma = 299 * p[0] as u32 + 587 * p[1] as u32 + 114 * p[2] as u32;
+                    let luma = pictura_color::rec601::luma_milli(p[0], p[1], p[2]);
                     samples.push((luma, i));
                 }
                 let mid = samples.len() / 2;

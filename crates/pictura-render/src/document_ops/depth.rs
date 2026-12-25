@@ -13,6 +13,7 @@
 //! layer tree can reproduce the tone-mapped merge on the next recomposite.
 
 use pictura_adjust::{tone_map, ExposureGamma, HdrToneMap};
+use pictura_color::rec601::luma;
 use pictura_core::{
     toning_histogram, BitDepth, Channel, ColorMode, Document, LayerStack, PixelBuffer, PsdRect,
     Samples, SourceChannels, SourcePlanes, ToningAxis,
@@ -241,10 +242,6 @@ pub fn hdr_toning_histogram(doc: &Document) -> (ToningAxis, [u32; 256]) {
             f64::from(d[2 * n + i]),
         ) / 255.0
     }))
-}
-
-fn luma(r: f64, g: f64, b: f64) -> f64 {
-    0.299 * r + 0.587 * g + 0.114 * b
 }
 
 /// The histogram of planar 32-bit samples, streamed: no luminance buffer.

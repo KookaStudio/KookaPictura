@@ -162,7 +162,7 @@ pub fn lens_blur(
         {
             return Err(FilterError::Cancelled);
         }
-        let l = 0.299 * src[i] as f32 + 0.587 * src[n + i] as f32 + 0.114 * src[2 * n + i] as f32;
+        let l = pictura_color::rec601::luma_rgb8(src[i], src[n + i], src[2 * n + i]);
         luma.push(l.round().clamp(0.0, 255.0) as u8);
     }
     let brightness = lens.specular_brightness as f32 / 100.0;

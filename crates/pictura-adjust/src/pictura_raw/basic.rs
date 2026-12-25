@@ -66,7 +66,7 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
         // radius is image-size relative and the reference's clarity kernel is closed.
         let radius = (w.min(h) / 8).clamp(1, 16);
         let yplane: Vec<f32> = (0..n)
-            .map(|i| 0.299 * r[i] + 0.587 * g[i] + 0.114 * b[i])
+            .map(|i| pictura_color::rec601::luma_f32(r[i], g[i], b[i]))
             .collect();
         let blurred = box_blur(&yplane, w, h, radius);
         let k = (clarity / 100.0) as f32;

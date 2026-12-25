@@ -104,7 +104,7 @@ pub fn accented_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothne
     }
 
     let Some(mut tone) = brush_pixels(pixmap, |p| {
-        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2])
     }) else {
         return;
     };
@@ -167,7 +167,7 @@ pub fn accented_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothne
                     return;
                 }
                 let accent = edges[y * w + x] * tint.abs();
-                let grey = 0.299 * b[0] as f32 + 0.587 * b[1] as f32 + 0.114 * b[2] as f32;
+                let grey = pictura_color::rec601::luma_rgb8(b[0], b[1], b[2]);
                 let vivid = if tint >= 0.0 {
                     1.0 + ACCENT_CHALK_SATURATION * accent
                 } else {
@@ -285,7 +285,7 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
     let (rising_lines, falling_lines) = (&rising_lines, &falling_lines);
 
     let Some(mut judged) = brush_pixels(&picture, |p| {
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };
@@ -366,8 +366,7 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
                     .zip(sharp.chunks_exact(4))
                     .zip(soft.chunks_exact(4))
                 {
-                    let luma =
-                        |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+                    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
                     let diff = luma(s) - luma(b);
                     let over = (diff.abs() - ANGLED_SHARP_FROM).max(0.0) * diff.signum();
                     let lift = (over * gain).clamp(-ANGLED_SHARP_MOST, ANGLED_SHARP_MOST);
@@ -659,7 +658,8 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
                     for c in 0..3 {
                         mean[c] = (r[c] as f32 + f[c] as f32) * 0.5;
                     }
-                    let lightness = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
+                    let lightness =
+                        pictura_color::rec601::luma_f32(mean[0], mean[1], mean[2]) / 255.0;
                     let i = y * w + x;
                     let busy = HATCH_DETAIL_FLOOR + (1.0 - HATCH_DETAIL_FLOOR) * detail[i];
                     let amp = HATCH_LINES
@@ -787,7 +787,7 @@ pub(crate) fn busyness(picture: &Pixmap) -> Option<Vec<f32>> {
     if brush_stopped() {
         return None;
     }
-    let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
     let mut detail = crate::cancel::collect_indexed(w * h, "crosshatch-detail", |i| {
         let start = i * 4;
         (luma(&picture.as_bytes()[start..]) - luma(&soft.as_bytes()[start..])).abs()
@@ -879,7 +879,7 @@ pub fn dark_strokes(pixmap: &mut Pixmap, balance: u32, black: u32, white: u32) {
         return;
     };
 
-    let luma = |p: &[u8]| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0;
     let Some(mut judged) = brush_pixels(pixmap, luma) else {
         return;
     };
@@ -923,7 +923,7 @@ pub fn dark_strokes(pixmap: &mut Pixmap, balance: u32, black: u32, white: u32) {
                     let v = l[c] as f32 * lit + d[c] as f32 * (1.0 - lit);
                     paint[c] = ((v - pivot) * contrast + pivot).clamp(0.0, 255.0);
                 }
-                let level = (0.299 * paint[0] + 0.587 * paint[1] + 0.114 * paint[2]) / 255.0;
+                let level = pictura_color::rec601::luma_f32(paint[0], paint[1], paint[2]) / 255.0;
                 // The midtones deepened on the way down: a power on the
                 // tone, fading out towards the lights.
                 let below = (1.0 - level / white_from.max(0.01)).clamp(0.0, 1.0);

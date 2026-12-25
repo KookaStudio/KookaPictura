@@ -497,8 +497,8 @@ fn estimate_coverage(
 
 /// The integer Rec.601 luma of pixel `(x, y)` the edge band reads.
 fn luma(image: &mut PixelReader<'_>, x: usize, y: usize) -> i32 {
-    let [r, g, b] = image.rgb(x, y).map(i32::from);
-    (r * 299 + g * 587 + b * 114) / 1000
+    let [r, g, b] = image.rgb(x, y);
+    (pictura_color::rec601::luma_milli(r, g, b) / 1000) as i32
 }
 
 /// Signed distance from the 50 % contour: positive inside, negative outside.

@@ -166,7 +166,7 @@ fn read_row(doc: &Document, layer: &Layer, y: usize, w: usize) -> Row {
         unit_row(doc, layer, 0, y, &mut luma, 0.0);
     } else {
         let mut channel = vec![0f32; w];
-        for (&id, weight) in ids.iter().zip([0.299f32, 0.587, 0.114]) {
+        for (&id, weight) in ids.iter().zip(pictura_color::rec601::LUMA_F32) {
             unit_row(doc, layer, id, y, &mut channel, 0.0);
             for (out, value) in luma.iter_mut().zip(&channel) {
                 *out += value * weight;

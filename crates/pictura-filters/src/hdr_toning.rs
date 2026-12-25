@@ -44,10 +44,11 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
     // photorust's blur treats its radius as the Gaussian sigma, so the preset
     // radii transfer unchanged.
     let luminance = |i: usize| {
-        (0.299 * buf.data[i] as f64
-            + 0.587 * buf.data[n + i] as f64
-            + 0.114 * buf.data[2 * n + i] as f64)
-            / 255.0
+        pictura_color::rec601::luma(
+            buf.data[i] as f64,
+            buf.data[n + i] as f64,
+            buf.data[2 * n + i] as f64,
+        ) / 255.0
     };
     let mut local = Vec::with_capacity(n);
     for start in (0..n).step_by(1024) {
@@ -80,10 +81,11 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
             if !opaque(&buf.data, i) {
                 continue;
             }
-            let l = (0.299 * buf.data[i] as f64
-                + 0.587 * buf.data[n + i] as f64
-                + 0.114 * buf.data[2 * n + i] as f64)
-                / 255.0;
+            let l = pictura_color::rec601::luma(
+                buf.data[i] as f64,
+                buf.data[n + i] as f64,
+                buf.data[2 * n + i] as f64,
+            ) / 255.0;
             sum += (l + EPS).ln();
             count += 1;
         }
@@ -111,7 +113,7 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
 
     let tone = |r: u8, g: u8, b: u8, local_lum: f64| -> [u8; 3] {
         let (r, g, b) = (r as f64 / 255.0, g as f64 / 255.0, b as f64 / 255.0);
-        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let lum = pictura_color::rec601::luma(r, g, b);
 
         // 1. Split into base (blurred) and detail (residual) in the log domain.
         let log_lum = (lum + EPS).ln();
@@ -233,7 +235,7 @@ fn apply_toning_curve(
     let channels = buf.channels as usize;
     let opaque = |data: &[u8], i: usize| channels < 4 || data[3 * n + i] != 0;
     let luma = |data: &[u8], i: usize| {
-        (0.299 * data[i] as f64 + 0.587 * data[n + i] as f64 + 0.114 * data[2 * n + i] as f64)
+        pictura_color::rec601::luma(data[i] as f64, data[n + i] as f64, data[2 * n + i] as f64)
             / 255.0
     };
     let mut stopped = false;
@@ -269,60 +271,7 @@ fn to_u8(v: f64) -> u8 {
     (v * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
-// Ported from pictura-adjust's private `common` helpers (not public there).
-fn rgb_to_hsl(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
-    if (max - min).abs() < 1e-12 {
-        return (0.0, 0.0, l);
-    }
-    let d = max - min;
-    let s = if l > 0.5 {
-        d / (2.0 - max - min)
-    } else {
-        d / (max + min)
-    };
-    let h = if max == r {
-        (g - b) / d
-    } else if max == g {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    } * 60.0;
-    (h.rem_euclid(360.0), s, l)
-}
-
-fn hsl_to_rgb(h: f64, s: f64, l: f64) -> (f64, f64, f64) {
-    if s <= 0.0 {
-        return (l, l, l);
-    }
-    let q = if l < 0.5 {
-        l * (1.0 + s)
-    } else {
-        l + s - l * s
-    };
-    let p = 2.0 * l - q;
-    let hk = h / 360.0;
-    (
-        hue2rgb(p, q, hk + 1.0 / 3.0),
-        hue2rgb(p, q, hk),
-        hue2rgb(p, q, hk - 1.0 / 3.0),
-    )
-}
-
-fn hue2rgb(p: f64, q: f64, t: f64) -> f64 {
-    let t = t.rem_euclid(1.0);
-    if t < 1.0 / 6.0 {
-        p + (q - p) * 6.0 * t
-    } else if t < 0.5 {
-        q
-    } else if t < 2.0 / 3.0 {
-        p + (q - p) * (2.0 / 3.0 - t) * 6.0
-    } else {
-        p
-    }
-}
+use pictura_color::cylindrical::{hsl_to_rgb, rgb_to_hsl};
 
 #[cfg(test)]
 mod tests {

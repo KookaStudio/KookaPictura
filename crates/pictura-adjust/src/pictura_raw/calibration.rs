@@ -49,7 +49,7 @@ pub(crate) fn apply(p: &mut Planes, c: &CameraCalibration) {
         // reference's shadow-tint curve is closed.
         let t = tint as f32 / 100.0 * 0.2;
         for i in 0..p.len() {
-            let luma = 0.299 * p.r[i] + 0.587 * p.g[i] + 0.114 * p.b[i];
+            let luma = pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]);
             let shadow = (1.0 - luma).clamp(0.0, 1.0);
             p.r[i] = (p.r[i] + t * shadow).clamp(0.0, 1.0);
             p.g[i] = (p.g[i] - t * shadow).clamp(0.0, 1.0);

@@ -1900,6 +1900,7 @@ name = "pictura-color"
 version = "0.5.0"
 dependencies = [
  "lcms2",
+ "pictura-core",
  "pictura-testkit",
  "thiserror 2.0.20",
 ]
@@ -1956,6 +1957,7 @@ dependencies = [
 name = "pictura-paint"
 version = "0.5.0"
 dependencies = [
+ "pictura-color",
  "pictura-core",
  "rayon",
 ]
@@ -1977,6 +1979,7 @@ dependencies = [
  "flate2",
  "pictura-adjust",
  "pictura-codec",
+ "pictura-color",
  "pictura-core",
  "pictura-filters",
  "pictura-ops",
@@ -2011,6 +2014,7 @@ name = "pictura-select"
 version = "0.5.0"
 dependencies = [
  "i_overlay",
+ "pictura-color",
  "pictura-core",
  "pictura-testkit",
  "rayon",

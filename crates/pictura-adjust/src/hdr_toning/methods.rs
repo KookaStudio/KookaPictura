@@ -18,7 +18,7 @@ pub(super) fn pixel_luma(samples: &[f32], i: usize, n: usize, channels: usize) -
     let r = f64::from(samples[i]);
     let g = f64::from(samples[n + i]);
     let b = f64::from(samples[2 * n + i]);
-    0.299 * r + 0.587 * g + 0.114 * b
+    pictura_color::rec601::luma(r, g, b)
 }
 
 /// Apply Exposure & Gamma to linear-light `f32` samples.

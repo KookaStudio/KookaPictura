@@ -405,7 +405,7 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     let shadow = shadow.clamp(*WATER_SHADOW.start(), *WATER_SHADOW.end()) as f32;
     let texture = texture.clamp(*WATER_TEXTURE.start(), *WATER_TEXTURE.end()) as f32;
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
-    let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
 
     // Granulation, under everything else.
     let Some(grain) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRAIN_SCALE, 61) else {
@@ -530,7 +530,7 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
                 let i = y * width + x;
                 let pale = around[i] / 255.0;
                 let lift = (tone[i] - around[i]) * WATER_LOCAL * pale * pale;
-                let grey = 0.299 * paint[0] + 0.587 * paint[1] + 0.114 * paint[2];
+                let grey = pictura_color::rec601::luma_f32(paint[0], paint[1], paint[2]);
                 let lifted = (grey + lift).max(0.0);
                 let ratio = lifted / grey.max(1.0);
                 for v in paint.iter_mut() {

@@ -251,8 +251,7 @@ pub fn apply_relief_weighted(
                 let dy =
                     (field[down * width + x] - field[up * width + x]) / (down - up).max(1) as f32;
                 // A slope that falls away from the light is lit.
-                let lightness =
-                    (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+                let lightness = pictura_color::rec601::luma_rgb8(px[0], px[1], px[2]) / 255.0;
                 let weight = 1.0 - finish.dark_bias * lightness;
                 let slope = -(dx * lx + dy * ly);
                 let slope = slope.signum() * slope.abs().powf(finish.crisp);
@@ -660,7 +659,7 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
     let stride = pixmap.stride();
     let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
         let p = &bytes[(i / width) * stride + (i % width) * 4..];
-        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+        pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0
     }) else {
         return;
     };

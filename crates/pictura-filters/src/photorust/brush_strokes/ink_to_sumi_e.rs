@@ -58,7 +58,7 @@ pub fn ink_outlines(pixmap: &mut Pixmap, length: u32, dark: u32, light: u32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
     let stroke = INK_LINE + length * INK_LINE_PER_STEP;
 
-    let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
     let Some(tone) = brush_pixels(pixmap, luma) else {
         return;
     };
@@ -361,7 +361,7 @@ pub fn spatter(pixmap: &mut Pixmap, radius: u32, smoothness: u32) {
         smoothness.clamp(*SPATTER_SMOOTHNESS.start(), *SPATTER_SMOOTHNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
+    let luma = |p: &[u8]| pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]);
     let Some(mut tone) = brush_pixels(pixmap, luma) else {
         return;
     };
@@ -767,7 +767,7 @@ pub fn sumi_e(pixmap: &mut Pixmap, width: u32, pressure: u32, contrast: u32) {
     let hard = 1.0 + contrast * SUMI_HARD_PER_STEP;
     let load = SUMI_LOAD + pressure * SUMI_LOAD_PER_STEP;
     let Some(mut ink) = brush_pixels(&washed, |p| {
-        let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+        let tone = pictura_color::rec601::luma_rgb8(p[0], p[1], p[2]) / 255.0;
         let d = ((paper_from - tone) / (paper_from - ink_full)).clamp(0.0, 1.0);
         let d = (d.powf(1.0 / hard) * load).clamp(0.0, 1.0);
         // Cut into a painter's handful of washes.

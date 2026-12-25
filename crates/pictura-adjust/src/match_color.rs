@@ -5,8 +5,7 @@
 //! (drop the source's chroma mean), `luminance` and `color_intensity` scales,
 //! and a `fade` blend toward the original. Adobe's kernel is closed; the
 //! transfer approximates it (the docs contract, ADJ-031, proposes this model).
-//! ponytail: the exact colour space is our choice; consolidating the Lab
-//! conversion into `pictura-color` can follow #269.
+//! Match Color retains its native D65 statistics across previews and apply.
 //!
 //! The statistics are computed by the caller over a whole layer or document
 //! (never the preview section, which the shared apply path crops), so this
@@ -16,51 +15,13 @@
 
 use pictura_core::PixelBuffer;
 
-use crate::common::{linear_to_srgb, map_rgb, srgb_to_linear};
+use crate::common::map_rgb;
 use crate::types::AdjustError;
+use pictura_color::model::{
+    lab_to_srgb_unit_with_white, srgb_unit_to_lab_with_white, LabWhite::D65,
+};
 
 pub use pictura_core::{MatchColorParams, MatchColorStats};
-
-/// sRGB (`0..=1`) to CIELAB D65 (`L` in `0..=100`).
-fn rgb_to_lab(rgb: [f64; 3]) -> [f64; 3] {
-    let lin = rgb.map(srgb_to_linear);
-    let x = 0.4124564 * lin[0] + 0.3575761 * lin[1] + 0.1804375 * lin[2];
-    let y = 0.2126729 * lin[0] + 0.7151522 * lin[1] + 0.0721750 * lin[2];
-    let z = 0.0193339 * lin[0] + 0.1191920 * lin[1] + 0.9503041 * lin[2];
-    let f = |t: f64| {
-        if t > 216.0 / 24389.0 {
-            t.cbrt()
-        } else {
-            (841.0 / 108.0) * t + 4.0 / 29.0
-        }
-    };
-    let (fx, fy, fz) = (f(x / 0.95047), f(y), f(z / 1.08883));
-    [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
-}
-
-/// The inverse of [`rgb_to_lab`]; out-of-gamut results clamp at the buffer.
-fn lab_to_rgb(lab: [f64; 3]) -> [f64; 3] {
-    let fy = (lab[0] + 16.0) / 116.0;
-    let fx = fy + lab[1] / 500.0;
-    let fz = fy - lab[2] / 200.0;
-    let finv = |t: f64| {
-        let t3 = t * t * t;
-        if t3 > 216.0 / 24389.0 {
-            t3
-        } else {
-            (108.0 / 841.0) * (t - 4.0 / 29.0)
-        }
-    };
-    let x = finv(fx) * 0.95047;
-    let y = finv(fy);
-    let z = finv(fz) * 1.08883;
-    let lin = [
-        3.2404542 * x - 1.5371385 * y - 0.4985314 * z,
-        -0.9692660 * x + 1.8760108 * y + 0.0415560 * z,
-        0.0556434 * x - 0.2040259 * y + 1.0572252 * z,
-    ];
-    lin.map(linear_to_srgb)
-}
 
 /// Lab statistics of an interleaved straight-alpha image, each pixel weighted
 /// by its alpha and, when a same-length selection plane is given, by that
@@ -93,7 +54,10 @@ impl MatchColorAccumulator {
             if w <= 0.0 {
                 continue;
             }
-            let lab = rgb_to_lab([px[0], px[1], px[2]].map(|v| f64::from(v) / 255.0));
+            let lab = srgb_unit_to_lab_with_white(
+                [px[0], px[1], px[2]].map(|v| f64::from(v) / 255.0),
+                D65,
+            );
             for (c, &v) in lab.iter().enumerate() {
                 self.sums[c] += w * v;
                 self.squares[c] += w * v * v;
@@ -204,7 +168,7 @@ pub(crate) fn match_color(
         ((o + (new - o) * (1.0 - keep)).clamp(0.0, 1.0) * 255.0 + 0.5) as u8
     };
     map_rgb(buf, n, |r, g, b| {
-        let lab = rgb_to_lab([r, g, b].map(|v| f64::from(v) / 255.0));
+        let lab = srgb_unit_to_lab_with_white([r, g, b].map(|v| f64::from(v) / 255.0), D65);
         let mut out = [0.0f64; 3];
         for c in 0..3 {
             out[c] = (lab[c] - p.target.mean[c]) * scale[c] + mean_s[c];
@@ -212,7 +176,7 @@ pub(crate) fn match_color(
         out[0] *= l_scale;
         out[1] *= c_scale;
         out[2] *= c_scale;
-        let rgb = lab_to_rgb(out).map(|v| v.clamp(0.0, 1.0));
+        let rgb = lab_to_srgb_unit_with_white(out, D65);
         [blend(r, rgb[0]), blend(g, rgb[1]), blend(b, rgb[2])]
     });
     Ok(())
@@ -221,6 +185,25 @@ pub(crate) fn match_color(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn match_color_preserves_d65_transfer() {
+        let source = match_color_stats(&[[255, 0, 0, 255]], None);
+        assert_eq!(source.mean.map(f64::round), [53.0, 80.0, 67.0]);
+        let target = [24, 80, 148, 193];
+        let params = MatchColorParams {
+            target: match_color_stats(&[target], None),
+            source,
+            neutralize: false,
+            luminance: 100.0,
+            color_intensity: 100.0,
+            fade: 25.0,
+        };
+        let mut buf = PixelBuffer::new(1, 1, 4);
+        buf.data.copy_from_slice(&target);
+        match_color(&params, &mut buf, 1).unwrap();
+        assert_eq!(&buf.data[..], &[197, 20, 37, 193]);
+    }
 
     /// Statistics fed band by band in pixel order equal one whole call bit for
     /// bit, with and without a selection (#1274).
@@ -253,7 +236,8 @@ mod tests {
     fn lab_round_trips_within_one_lsb() {
         for v in 0..=255u8 {
             let rgb = [f64::from(v) / 255.0; 3];
-            let back = lab_to_rgb(rgb_to_lab(rgb)).map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
+            let back = lab_to_srgb_unit_with_white(srgb_unit_to_lab_with_white(rgb, D65), D65)
+                .map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
             assert!(
                 back.iter().all(|c| c.abs_diff(v) <= 1),
                 "gray {v} round-tripped to {back:?}"
@@ -263,11 +247,11 @@ mod tests {
 
     #[test]
     fn lab_separates_luminance_and_chroma() {
-        let gray = rgb_to_lab([0.5, 0.5, 0.5]);
+        let gray = srgb_unit_to_lab_with_white([0.5, 0.5, 0.5], D65);
         // The decimal matrix rows do not sum to the white point exactly, so a
         // neutral pixel lands a few 1e-5 off zero, not at f64 epsilon.
         assert!(gray[1].abs() < 1e-3 && gray[2].abs() < 1e-3);
-        let red = rgb_to_lab([1.0, 0.0, 0.0]);
+        let red = srgb_unit_to_lab_with_white([1.0, 0.0, 0.0], D65);
         assert!(red[1] > 10.0 && red[2] > 10.0);
     }
 
@@ -284,7 +268,7 @@ mod tests {
         // red pixel selected it is exactly red.
         let mean_l = |stats: &MatchColorStats| stats.mean[0];
         assert!((mean_l(&full) - mean_l(&selected)).abs() > 1.0);
-        let red = rgb_to_lab([1.0, 0.0, 0.0]);
+        let red = srgb_unit_to_lab_with_white([1.0, 0.0, 0.0], D65);
         assert!((selected.mean[1] - red[1]).abs() < 1e-9);
         assert_eq!(match_color_stats(&[], None), MatchColorStats::ZERO);
     }

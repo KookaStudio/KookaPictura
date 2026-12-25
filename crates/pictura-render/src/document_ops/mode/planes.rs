@@ -2,6 +2,7 @@
 //! Grayscale <-> RGB reshape, the source-mode (CMYK/Lab) stores, and the
 //! retained native-depth stores a save re-emits.
 
+use pictura_color::rec601;
 use pictura_core::{
     BitDepth, Channel, ColorMode, Document, Layer, PixelBuffer, PsdRect, Sample, Samples,
     SourceChannels, SourcePlanes,
@@ -26,11 +27,11 @@ macro_rules! map_samples {
 /// weights are not published (IMG-004 marks them inferred), so this is the
 /// photorust Rec. 601 sum with rounding instead of truncation.
 pub(crate) fn luma_u8(r: u8, g: u8, b: u8) -> u8 {
-    ((299 * r as u32 + 587 * g as u32 + 114 * b as u32 + 500) / 1000) as u8
+    ((rec601::luma_milli(r, g, b) + 500) / 1000) as u8
 }
 
 fn luma_unit<T: Sample>(r: T, g: T, b: T) -> T {
-    T::from_unit(0.299 * r.to_unit() + 0.587 * g.to_unit() + 0.114 * b.to_unit())
+    T::from_unit(rec601::luma(r.to_unit(), g.to_unit(), b.to_unit()))
 }
 
 /// `[Y, extras..]` -> `[Y, Y, Y, extras..]` for a plane-major store.

@@ -1,14 +1,15 @@
 #[cfg(test)]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+pub(crate) use pictura_color::cylindrical::{hsl_to_rgb, rgb_to_hsl};
+pub(crate) use pictura_color::model::{linear_to_srgb, srgb_to_linear};
+pub(crate) use pictura_color::rec601::luma;
 use pictura_core::PixelBuffer;
 use rayon::prelude::*;
 
 use crate::types::AdjustError;
 
 const COLOR_CHANNELS: usize = 3;
-/// Rec.601 luma weights; the specs leave the exact set undocumented.
-const LUMA: [f64; 3] = [0.299, 0.587, 0.114];
 /// Pixels per parallel chunk. Every kernel is pointwise, so the chunk boundary
 /// is arbitrary; this keeps the task count in the thousands on a 16 MP image.
 const CHUNK: usize = 8192;
@@ -135,64 +136,6 @@ pub(crate) fn map_rgb(
         .for_each(|((r, g), b)| run(r, g, b));
 }
 
-pub(crate) fn luma(r: f64, g: f64, b: f64) -> f64 {
-    LUMA[0] * r + LUMA[1] * g + LUMA[2] * b
-}
-
-pub(crate) fn rgb_to_hsl(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let l = (max + min) / 2.0;
-    if (max - min).abs() < 1e-12 {
-        return (0.0, 0.0, l);
-    }
-    let d = max - min;
-    let s = if l > 0.5 {
-        d / (2.0 - max - min)
-    } else {
-        d / (max + min)
-    };
-    let h = if max == r {
-        (g - b) / d
-    } else if max == g {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    } * 60.0;
-    (h.rem_euclid(360.0), s, l)
-}
-
-pub(crate) fn hsl_to_rgb(h: f64, s: f64, l: f64) -> (f64, f64, f64) {
-    if s <= 0.0 {
-        return (l, l, l);
-    }
-    let q = if l < 0.5 {
-        l * (1.0 + s)
-    } else {
-        l + s - l * s
-    };
-    let p = 2.0 * l - q;
-    let hk = h / 360.0;
-    (
-        hue2rgb(p, q, hk + 1.0 / 3.0),
-        hue2rgb(p, q, hk),
-        hue2rgb(p, q, hk - 1.0 / 3.0),
-    )
-}
-
-pub(crate) fn hue2rgb(p: f64, q: f64, t: f64) -> f64 {
-    let t = t.rem_euclid(1.0);
-    if t < 1.0 / 6.0 {
-        p + (q - p) * 6.0 * t
-    } else if t < 0.5 {
-        q
-    } else if t < 2.0 / 3.0 {
-        p + (q - p) * (2.0 / 3.0 - t) * 6.0
-    } else {
-        p
-    }
-}
-
 /// Monotone cubic Hermite tangents (Fritsch–Carlson limiter).
 pub(crate) fn monotone_tangents(xs: &[f64], ys: &[f64]) -> Vec<f64> {
     let n = xs.len();
@@ -248,20 +191,4 @@ pub(crate) fn hermite_eval(xs: &[f64], ys: &[f64], ms: &[f64], x: f64) -> f64 {
         + (t3 - 2.0 * t2 + t) * h * ms[i]
         + (-2.0 * t3 + 3.0 * t2) * ys[i + 1]
         + (t3 - t2) * h * ms[i + 1]
-}
-
-pub(crate) fn srgb_to_linear(c: f64) -> f64 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-pub(crate) fn linear_to_srgb(c: f64) -> f64 {
-    if c <= 0.003_130_8 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    }
 }

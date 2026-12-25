@@ -187,7 +187,7 @@ impl TextureDynamics {
             .data
             .iter()
             .map(|&[r, g, b, a]| {
-                let luma = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) / 255.0;
+                let luma = pictura_color::rec601::luma_rgb8(r, g, b) / 255.0;
                 let alpha = a as f32 / 255.0;
                 // A transparent pattern pixel is a peak: it lets paint through.
                 let h = luma * alpha + (1.0 - alpha);

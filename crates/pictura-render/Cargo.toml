@@ -39,6 +39,7 @@ unicode-bidi = "0.3"
 # The built-in pattern set a Pattern Overlay offers; also the CPU stroke
 # engine the GPU stroke parity test checks against.
 pictura-paint = { path = "../pictura-paint" }
+pictura-color = { path = "../pictura-color" }
 pictura-core = { path = "../pictura-core" }
 # M4-B: decode adjustment-layer payloads into destructive Adjustment ops.
 pictura-adjust = { path = "../pictura-adjust" }
