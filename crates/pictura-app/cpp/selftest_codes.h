@@ -118,17 +118,14 @@
     PICTURA_SELFTEST_CODE(kCode119, 119, "session_roundtrip") \
     PICTURA_SELFTEST_CODE(kCode120, 120, "tabs_tabs") \
     PICTURA_SELFTEST_CODE(kCode121, 121, "width_toggle") \
-    PICTURA_SELFTEST_CODE(kCode122, 122, "iconic_strip") \
     PICTURA_SELFTEST_CODE(kCode124, 124, "minimize_min") \
     PICTURA_SELFTEST_CODE(kCode125, 125, "prefs_pages") \
     PICTURA_SELFTEST_CODE(kCode126, 126, "drag_reorder") \
-    PICTURA_SELFTEST_CODE(kCode127, 127, "tearoff_float") \
     PICTURA_SELFTEST_CODE(kCode128, 128, "session_v5") \
     PICTURA_SELFTEST_CODE(kCode130, 130, "tools_title") \
     PICTURA_SELFTEST_CODE(kCode131, 131, "minwidth_normal") \
     PICTURA_SELFTEST_CODE(kCode132, 132, "iconic_bigger") \
     PICTURA_SELFTEST_CODE(kCode133, 133, "dragstrip_reorder") \
-    PICTURA_SELFTEST_CODE(kCode134, 134, "flyout_side") \
     PICTURA_SELFTEST_CODE(kCode136, 136, "float_overlay_child") \
     PICTURA_SELFTEST_CODE(kCode137, 137, "fgbg_control") \
     PICTURA_SELFTEST_CODE(kCode140, 140, "tabdrag_tab") \
@@ -546,7 +543,7 @@ PICTURA_SELFTEST_CODES
 };
 
 inline constexpr int kRetiredCodes[] = {
-    25, 26, 110, 123, 129, 135, 138, 139, 200, 210,
+    25, 26, 110, 122, 123, 127, 129, 134, 135, 138, 139, 200, 210,
     211, 212, 213, 244, 525, 527, 529, 552, 553, 554,
 };
 }  // namespace pictura::selftest_codes

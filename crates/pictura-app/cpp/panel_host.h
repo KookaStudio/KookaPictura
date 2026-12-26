@@ -310,6 +310,11 @@ private:
     ActionsEngineBridge* actionsEngine_ = nullptr;
     Hooks hooks_;
 
+    void applyLayout(const QList<PanelLayoutModel::Snapshot>& entries, bool persist,
+                     const QList<PanelGroup*>& staged);
+    friend class PanelColumn;
+    void insertColumn(int splitterIndex, PanelColumn* column);
+    PanelLayoutModel panelLayout_;
     QSplitter* centerSplitter_ = nullptr;
     QSplitter* documentSplitter_ = nullptr;
     PanelColumn* footerColumn_ = nullptr;

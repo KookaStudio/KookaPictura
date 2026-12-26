@@ -122,7 +122,7 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
         centerSplitter_->addWidget(pane);
         pane->setMinimumWidth(kWorkspaceMinWidth);
     }
-    centerSplitter_->addWidget(panelColumn_);
+    insertColumn(centerSplitter_->count(), panelColumn_);
     centerSplitter_->setStretchFactor(0, 1);
     centerSplitter_->setStretchFactor(1, 0);
     centerSplitter_->setChildrenCollapsible(false);
@@ -262,7 +262,7 @@ PanelColumn* PanelHost::createToolsColumn()
     toolsColumn_->setHost(this);
     toolsColumn_->setObjectName(QStringLiteral("toolsColumn"));
     wirePanelColumn(toolsColumn_);
-    centerSplitter_->insertWidget(0, toolsColumn_);
+    insertColumn(0, toolsColumn_);
     connect(toolsColumn_, &PanelColumn::closeRequested, this, [this]() {
         setToolsVisible(false);
         if (commands_) {
@@ -289,7 +289,7 @@ void PanelHost::setToolsVisible(bool visible)
         const PanelSide side = toolsColumn_->side();
         toolsColumn_->cancelColumnFloat();
         if (centerSplitter_->indexOf(toolsColumn_) < 0) {
-            centerSplitter_->insertWidget(
+            insertColumn(
                 (side == PanelSide::Left) != (centerSplitter_->layoutDirection() == Qt::RightToLeft)
                     ? 0 : centerSplitter_->count(),
                 toolsColumn_);
@@ -310,7 +310,7 @@ PanelColumn* PanelHost::adoptToolsColumn(PanelColumn* column)
     toolsColumn_->setHost(this);
     wirePanelColumn(toolsColumn_);
     if (centerSplitter_->indexOf(toolsColumn_) < 0) {
-        centerSplitter_->insertWidget(0, toolsColumn_);
+        insertColumn(0, toolsColumn_);
     }
     return toolsColumn_;
 }
@@ -520,15 +520,28 @@ void PanelHost::updateColumnFrameEdges()
     }
 }
 
+void PanelHost::insertColumn(int splitterIndex, PanelColumn* column)
+{
+    // Splitter indices include the document. When moving a pane, calculate
+    // its new slot after taking the old one out.
+    int document = centerSplitter_->indexOf(documentPane());
+    const int old = centerSplitter_->indexOf(column);
+    if (old >= 0 && old < document) {
+        --document;
+    }
+    const bool left = document >= 0 && splitterIndex <= document;
+    const int at = splitterIndex - (document >= 0 && !left ? 1 : 0);
+    column->detached = false;
+    panelLayout_.insert(at, column, left ? PanelSide::Left : PanelSide::Right);
+    centerSplitter_->insertWidget(splitterIndex, column);
+}
+
 QList<PanelColumn*> PanelHost::panelColumns() const
 {
     QList<PanelColumn*> out;
-    if (!centerSplitter_) {
-        return out;
-    }
-    for (int i = 0; i < centerSplitter_->count(); ++i) {
-        if (auto* column = qobject_cast<PanelColumn*>(centerSplitter_->widget(i))) {
-            out << column;
+    for (auto* node : panelLayout_.columns()) {
+        if (!node->footer && !node->detached) {
+            out.append(static_cast<PanelColumn*>(node));
         }
     }
     return out;
@@ -536,17 +549,9 @@ QList<PanelColumn*> PanelHost::panelColumns() const
 
 QList<PanelColumn*> PanelHost::allPanelColumns() const
 {
-    QList<PanelColumn*> out = panelColumns();
-    if (footerColumn_) {
-        out.append(footerColumn_);
-    }
-    const QList<PanelFloat*> overlays =
-        shell_->findChildren<PanelFloat*>(Qt::FindDirectChildrenOnly);
-    for (PanelFloat* overlay : overlays) {
-        auto* column = overlay ? qobject_cast<PanelColumn*>(overlay->content()) : nullptr;
-        if (column && !out.contains(column)) {
-            out << column;
-        }
+    QList<PanelColumn*> out;
+    for (auto* node : panelLayout_.columns()) {
+        out.append(static_cast<PanelColumn*>(node));
     }
     return out;
 }
@@ -561,13 +566,8 @@ PanelSide PanelHost::sideOf(const PanelColumn* column) const
     if (!column || !centerSplitter_ || !documentPane()) {
         return PanelSide::Right;
     }
-    const int areaIndex = centerSplitter_->indexOf(documentPane());
-    const int index = centerSplitter_->indexOf(const_cast<PanelColumn*>(column));
-    if (index < 0 || areaIndex < 0) {
-        return PanelSide::Right;
-    }
-    const bool before = index < areaIndex;
-    const bool physicalLeft = before != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
+    const bool physicalLeft = (column->logicalSide == PanelSide::Left)
+        != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
     return physicalLeft ? PanelSide::Left : PanelSide::Right;
 }
 
@@ -579,16 +579,10 @@ PanelColumn* PanelHost::createPanelColumn(PanelSide side, PanelColumn* anchor)
     auto* column = new PanelColumn(shell_);
     column->setHost(this);
     wirePanelColumn(column);
-    int insertAt;
-    const bool before = (side == PanelSide::Left)
-        != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
-    const int anchorIndex = anchor ? centerSplitter_->indexOf(anchor) : -1;
-    if (anchorIndex >= 0) {
-        insertAt = before ? anchorIndex : anchorIndex + 1;
-    } else {
-        insertAt = before ? 0 : centerSplitter_->count();
-    }
-    centerSplitter_->insertWidget(insertAt, column);
+    const int insertAt = PanelLayoutModel::edgeIndex(
+        side, centerSplitter_->layoutDirection() == Qt::RightToLeft,
+        anchor ? centerSplitter_->indexOf(anchor) : -1, centerSplitter_->count());
+    insertColumn(insertAt, column);
     reapplyColumnStretch();
     column->setVisible(!panelsHidden_);
     refreshSharedFloor();
@@ -640,6 +634,7 @@ void PanelHost::removeColumnIfEmpty(PanelColumn* column)
         }
     }
     column->hide();
+    panelLayout_.remove(column);
     column->setParent(nullptr);
     refreshSharedFloor();
     column->deleteLater();
@@ -674,18 +669,8 @@ int PanelHost::newColumnSideAt(const QPoint& globalPos) const
     if (!central) {
         return -1;
     }
-    // ponytail: chosen constant band at the central area's outer edges, not a
-    // sourced CS6 metric. A screenshot can retune it.
-    constexpr int kNewColumnMargin = 28;
-    const int left = central->mapToGlobal(QPoint(0, 0)).x();
-    const int right = left + central->width();
-    if (globalPos.x() < left + kNewColumnMargin) {
-        return 0;
-    }
-    if (globalPos.x() > right - kNewColumnMargin) {
-        return 1;
-    }
-    return -1;
+    return PanelLayoutModel::workspaceEdge(
+        QRect(central->mapToGlobal(QPoint()), central->size()), globalPos);
 }
 
 int PanelHost::newColumnSideAtInsideWorkspace(const QPoint& globalPos) const
@@ -707,29 +692,15 @@ PanelColumn* PanelHost::columnEdgeAnchorAt(const QPoint& globalPos, const PanelC
     if (side) {
         *side = -1;
     }
-    // ponytail: chosen proximity band beside a column, not a sourced CS6 metric.
-    constexpr int kEdgeBand = 26;
-    constexpr int kEdgeInside = 0;
     for (PanelColumn* column : panelColumns()) {
         if (!column || column == exclude || !column->isVisible()) {
             continue;
         }
         const QRect r(column->mapToGlobal(QPoint(0, 0)), column->size());
-        if (!r.isValid() || r.width() <= kEdgeBand + kEdgeInside) {
-            continue;
-        }
-        if (globalPos.y() < r.top() || globalPos.y() > r.bottom()) {
-            continue;
-        }
-        if (globalPos.x() >= r.left() - kEdgeBand && globalPos.x() <= r.left() + kEdgeInside) {
+        const int edge = PanelLayoutModel::columnEdge(r, globalPos);
+        if (edge >= 0) {
             if (side) {
-                *side = 0;
-            }
-            return column;
-        }
-        if (globalPos.x() >= r.right() - kEdgeInside && globalPos.x() <= r.right() + kEdgeBand) {
-            if (side) {
-                *side = 1;
+                *side = edge;
             }
             return column;
         }
@@ -784,18 +755,13 @@ bool PanelHost::movePanelColumn(PanelColumn* column, int side, PanelColumn* anch
     }
     const int from = centerSplitter_->indexOf(column);
     const int count = centerSplitter_->count();
-    int target = -1;
-    const bool before = (side == 0)
-        != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
-    if (anchor && anchor != column) {
-        const int anchorIndex = centerSplitter_->indexOf(anchor);
-        if (anchorIndex < 0) {
-            return false;
-        }
-        target = before ? anchorIndex : anchorIndex + 1;
-    } else {
-        target = before ? 0 : count;
+    const int anchorIndex = anchor && anchor != column ? centerSplitter_->indexOf(anchor) : -1;
+    if (anchor && anchor != column && anchorIndex < 0) {
+        return false;
     }
+    int target = PanelLayoutModel::edgeIndex(
+        side == 0 ? PanelSide::Left : PanelSide::Right,
+        centerSplitter_->layoutDirection() == Qt::RightToLeft, anchorIndex, count);
     if (from >= 0) {
         if (from < target) {
             --target;
@@ -807,8 +773,9 @@ bool PanelHost::movePanelColumn(PanelColumn* column, int side, PanelColumn* anch
     } else {
         target = qBound(0, target, count);
     }
+    panelLayout_.remove(column);
     column->setParent(nullptr);
-    centerSplitter_->insertWidget(target, column);
+    insertColumn(target, column);
     column->setVisible(!panelsHidden_);
     reapplyColumnStretch();
     refreshSharedFloor();
@@ -838,6 +805,7 @@ void PanelHost::clearDynamicColumns()
         }
         column->rehomeFloatsTo(panelColumn_);
         column->hide();
+        panelLayout_.remove(column);
         column->setParent(nullptr);
         column->deleteLater();
         removedAny = true;

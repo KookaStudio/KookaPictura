@@ -66,25 +66,6 @@ QJsonObject presetColumn(const QString& railMode, int order, int width,
     return column;
 }
 
-QJsonArray rectJson(const QRect& rect)
-{
-    QJsonArray array;
-    array.append(rect.x());
-    array.append(rect.y());
-    array.append(rect.width());
-    array.append(rect.height());
-    return array;
-}
-
-QRect rectFromJson(const QJsonArray& array)
-{
-    if (array.size() != 4) {
-        return QRect();
-    }
-    return QRect(array.at(0).toInt(), array.at(1).toInt(), array.at(2).toInt(),
-                 array.at(3).toInt());
-}
-
 } // namespace
 
 QJsonArray workspacePresets(const QString& name)
@@ -260,6 +241,12 @@ void PanelHost::applyPendingFloatRestores()
 void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
                                 QList<PanelGroup*> staged)
 {
+    applyLayout(PanelLayoutModel::restore(columns), persist, staged);
+}
+
+void PanelHost::applyLayout(const QList<PanelLayoutModel::Snapshot>& entries, bool persist,
+                            const QList<PanelGroup*>& staged)
+{
     if (!panelColumn_ || !centerSplitter_) {
         return;
     }
@@ -328,25 +315,20 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
     // Group floats first, then whole-column overlays. A group float can belong
     // to a column that is itself floating; harvesting it before the column is
     // torn down prevents an owner pointer into a dying column.
-    const QList<PanelFloat*> floats =
-        shell_->findChildren<PanelFloat*>(Qt::FindDirectChildrenOnly);
-    for (PanelFloat* floatWindow : floats) {
-        if (!floatWindow) {
-            continue;
-        }
-        if (PanelGroup* group = floatWindow->group()) {
-            harvest(group);
-            if (floatWindow->onClose) {
-                floatWindow->onClose();
-            }
+    // A retired overlay can stay in the QObject tree until deleteLater runs.
+    // Only consult the model's live overlays, even on consecutive restores.
+    QList<PanelFloat*> floats;
+    for (auto* column : allPanelColumns()) {
+        floats.append(column->overlays());
+    }
+    for (auto* floatWindow : floats) {
+        harvest(floatWindow->group());
+        if (floatWindow->onClose) {
+            floatWindow->onClose();
         }
     }
-    for (PanelFloat* floatWindow : floats) {
-        if (!floatWindow || floatWindow->group()) {
-            continue;
-        }
-        auto* column = qobject_cast<PanelColumn*>(floatWindow->content());
-        if (!column || column->isToolsColumn()) {
+    for (auto* column : allPanelColumns()) {
+        if (!column->isColumnFloating() || column->isToolsColumn()) {
             continue;
         }
         for (PanelGroup* group : column->groups()) {
@@ -374,34 +356,16 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         }
     }
 
-    // Order the stored columns by `order` (a stable selection sort: at most a
-    // handful of entries).
-    QList<QJsonObject> entries;
-    for (const QJsonValue& value : columns) {
-        if (value.isObject()) {
-            entries.append(value.toObject());
-        }
-    }
-    for (int i = 0; i < entries.size(); ++i) {
-        for (int j = i + 1; j < entries.size(); ++j) {
-            if (entries.at(j).value(QStringLiteral("order")).toInt()
-                < entries.at(i).value(QStringLiteral("order")).toInt()) {
-                entries.swapItemsAt(i, j);
-            }
-        }
-    }
-
     QList<int> leftIndices;
     QList<int> rightIndices;
     int bottomIndex = -1;
     for (int i = 0; i < entries.size(); ++i) {
-        if (entries.at(i).value(QStringLiteral("tools")).toBool()) {
+        if (entries.at(i).tools) {
             continue;
         }
-        const QString side = entries.at(i).value(QStringLiteral("side")).toString();
-        if (side == QStringLiteral("bottom")) {
+        if (entries.at(i).footer) {
             bottomIndex = i;
-        } else if (side == QStringLiteral("left")) {
+        } else if (entries.at(i).logicalSide == PanelSide::Left) {
             leftIndices.append(i);
         } else {
             rightIndices.append(i);
@@ -417,20 +381,17 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
     struct BuiltGroup {
         PanelColumn* column = nullptr;
         PanelGroup* group = nullptr;
-        QJsonObject spec;
+        PanelLayoutModel::Group spec;
     };
     QList<BuiltGroup> built;
     QHash<int, PanelColumn*> builtColumns;
 
     auto buildInto = [&](PanelColumn* column, int entryIndex) {
-        const QJsonObject entry = entries.at(entryIndex);
+        const auto& entry = entries.at(entryIndex);
         builtColumns.insert(entryIndex, column);
-        for (const QJsonValue& value : entry.value(QStringLiteral("groups")).toArray()) {
-            const QJsonObject spec = value.toObject();
+        for (const auto& spec : entry.groups) {
             auto* group = new PanelGroup(shell_);
-            for (const QJsonValue& panelValue :
-                 spec.value(QStringLiteral("order")).toArray()) {
-                const QString name = panelValue.toString();
+            for (const QString& name : spec.order) {
                 const int idx = poolIndex.value(name, -1);
                 if (idx < 0 || used.contains(name)) {
                     continue;
@@ -446,9 +407,8 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
             column->addGroup(group);
             built.append({column, group, spec});
         }
-        column->setRailMode(entry.value(QStringLiteral("railMode")).toString()
-                            == QStringLiteral("iconic"));
-        const int width = entry.value(QStringLiteral("width")).toInt();
+        column->setRailMode(entry.iconic);
+        const int width = entry.normalWidth;
         if (width > 0 && !column->isFooter()) {
             column->setRestoredWidth(width);
         }
@@ -461,7 +421,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
     // The primary column survives a rebuild; re-attach it if a float detached it.
     if (centerSplitter_->indexOf(panelColumn_) < 0) {
-        centerSplitter_->insertWidget(centerSplitter_->count(), panelColumn_);
+        insertColumn(centerSplitter_->count(), panelColumn_);
     }
 
     const auto physicalSide = [this](PanelSide logical) {
@@ -539,49 +499,38 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
     for (const BuiltGroup& item : built) {
         // Hiding the last tab can remove this column and record a new slot,
         // even for an older layout that has no reopening metadata.
-        item.group->placement.restore(item.spec.value(QStringLiteral("reopen")).toObject());
-        QSet<QString> visible;
-        for (const QJsonValue& value :
-             item.spec.value(QStringLiteral("visible")).toArray()) {
-            visible.insert(value.toString());
-        }
+        item.group->placement = item.spec.placement;
+        const auto& visible = item.spec.visible;
         for (QWidget* panel : item.group->panels()) {
             if (panel) {
                 item.column->showPanel(panel->objectName(),
                                        visible.contains(panel->objectName()));
             }
         }
-        item.group->setMinimized(item.spec.value(QStringLiteral("minimized")).toBool(false));
-        item.group->setCollapsedToIcons(
-            item.spec.value(QStringLiteral("collapsed")).toBool(false));
+        item.group->setMinimized(item.spec.minimized);
+        item.group->setCollapsedToIcons(item.spec.collapsed);
         item.group->setCurrentToFirstVisible();
-        item.column->setRestoredGroupHeight(
-            item.group, item.spec.value(QStringLiteral("height")).toInt(0));
+        item.column->setRestoredGroupHeight(item.group, item.spec.savedHeight);
     }
 
     // Detach the stored floats after the docked layout is fully built. The
     // whole column goes first so its group overlays have a live, floating owner
     // and cannot trigger empty-column cleanup before the column is restored.
     for (auto it = builtColumns.cbegin(); it != builtColumns.cend(); ++it) {
-        const QJsonObject entry = entries.at(it.key());
-        if (!entry.value(QStringLiteral("floating")).toBool(false)) {
+        const auto& entry = entries.at(it.key());
+        if (!entry.detached) {
             continue;
         }
         PanelColumn* column = it.value();
         if (!column || column->isFooter() || column->groups().isEmpty()) {
             continue;
         }
-        const QRect rect =
-            rectFromJson(entry.value(QStringLiteral("floatGeometry")).toArray());
-        queueOrRestoreFloat(column, nullptr, rect);
+        queueOrRestoreFloat(column, nullptr, entry.floatGeometry);
     }
     for (const BuiltGroup& item : built) {
-        if (!item.spec.value(QStringLiteral("floating")).toBool(false)) {
-            continue;
+        if (item.spec.detached) {
+            queueOrRestoreFloat(item.column, item.group, item.spec.floatGeometry);
         }
-        const QRect rect =
-            rectFromJson(item.spec.value(QStringLiteral("floatGeometry")).toArray());
-        queueOrRestoreFloat(item.column, item.group, rect);
     }
 
     // `removeColumnIfEmpty` may have hidden the primary while its groups emptied;
@@ -607,51 +556,11 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
 QJsonArray PanelHost::serializeWorkspaceLayout() const
 {
-    // v10: the ordered per-column layout, in central-splitter order, each with
-    // its normal-mode width, rail mode, and floating state/geometry.
-    QJsonArray columns;
-    int order = 0;
-    for (PanelColumn* column : allPanelColumns()) {
-        if (!column) {
-            continue;
-        }
-        // A detached (cancelled-float) column is still reachable through its
-        // overlay until the event loop runs; it is not a live pane.
-        if (column != footerColumn_ && centerSplitter_->indexOf(column) < 0
-            && !column->isColumnFloating()) {
-            continue;
-        }
-        QJsonObject entry;
-        if (column == footerColumn_) {
-            entry.insert(QStringLiteral("side"), QStringLiteral("bottom"));
-            entry.insert(QStringLiteral("order"), order++);
-            entry.insert(QStringLiteral("groups"), column->savePanelState());
-            columns.append(entry);
-            continue;
-        }
-        const bool logicalLeft = (column->side() == PanelSide::Left)
-            != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
-        entry.insert(QStringLiteral("side"), logicalLeft ? QStringLiteral("left")
-                                                         : QStringLiteral("right"));
-        entry.insert(QStringLiteral("order"), order++);
-        entry.insert(QStringLiteral("width"), column->persistedWidth());
-        entry.insert(QStringLiteral("railMode"),
-                     column->railMode() ? QStringLiteral("iconic")
-                                        : QStringLiteral("normal"));
-        if (column->isColumnFloating()) {
-            entry.insert(QStringLiteral("floating"), true);
-            entry.insert(QStringLiteral("floatGeometry"),
-                         rectJson(column->columnFloatGeometry()));
-        }
-        if (column->isToolsColumn()) {
-            entry.insert(QStringLiteral("tools"), true);
-            entry.insert(QStringLiteral("groups"), QJsonArray());
-        } else {
-            entry.insert(QStringLiteral("groups"), column->savePanelState());
-        }
-        columns.append(entry);
+    QList<PanelLayoutModel::Snapshot> layout;
+    for (auto* column : allPanelColumns()) {
+        layout.append(column->layoutSnapshot());
     }
-    return columns;
+    return PanelLayoutModel::save(layout);
 }
 
 int PanelHost::workspaceIndexOf(const QString& name) const

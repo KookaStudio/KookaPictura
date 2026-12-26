@@ -3140,59 +3140,6 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             ST_FAIL(pictura::selftest_codes::kCode121, "column width toggle");
         }
 
-        // m41_iconic (122): iconic mode shows the icon strip with a divider,
-        // widening shows the labels, an icon opens a visible Qt::Popup flyout,
-        // and closing it restores the panel to its group.
-        if (panelColumnColumn) {
-            panelColumnColumn->setRailMode(true);
-            QCoreApplication::processEvents();
-        }
-        const bool panelColumnStrip = panelColumnColumn && panelColumnColumn->iconStripVisibleForTest();
-        const bool panelColumnDividers = panelColumnColumn && panelColumnColumn->dividerCountForTest() >= 1;
-        // Widening the column past the label threshold shows the panel labels.
-        // A temporary minimum forces the splitter to give the column the width.
-        if (panelColumnColumn) {
-            panelColumnColumn->setMinimumWidth(320);
-            QCoreApplication::processEvents();
-        }
-        const bool panelColumnLabels = panelColumnColumn && panelColumnColumn->iconLabelsShownForTest();
-        if (panelColumnColumn) {
-            panelColumnColumn->setMinimumWidth(0);
-            QCoreApplication::processEvents();
-        }
-        const bool panelColumnOpened =
-            panelColumnColumn && panelColumnColumn->openIconFlyoutForTest(QStringLiteral("layersPanel"));
-        for (int i = 0; i < 20 && !(panelColumnColumn && panelColumnColumn->iconFlyoutVisibleForTest()); ++i) {
-            QCoreApplication::processEvents();
-        }
-        const bool panelColumnPopup = panelColumnOpened && panelColumnColumn && panelColumnColumn->iconFlyoutVisibleForTest();
-        auto* panelColumnFlyout = panelColumnColumn
-            ? panelColumnColumn->findChild<QWidget*>(QStringLiteral("panelIconFlyout"))
-            : nullptr;
-        if (panelColumnFlyout) {
-            panelColumnFlyout->close();
-            QCoreApplication::processEvents();
-        }
-        pictura::PanelGroup* panelColumnLayerGroup =
-            panelColumnColumn ? panelColumnColumn->groupForPanel(QStringLiteral("layersPanel")) : nullptr;
-        const bool panelColumnRestore =
-            panelColumnLayerGroup && panelColumnLayerGroup->containsPanel(QStringLiteral("layersPanel"));
-        if (panelColumnColumn) {
-            panelColumnColumn->setRailMode(false);
-            QCoreApplication::processEvents();
-        }
-        const bool iconicOk = panelColumnStrip && panelColumnDividers && panelColumnLabels && panelColumnPopup && panelColumnRestore;
-        ST_BEGIN("iconic_strip");
-        ST_PASS("iconic strip=%d dividers=%d labels=%d popup=%d "
-                     "restore=%d", panelColumnStrip ? 1 : 0,
-                     panelColumnDividers ? 1 : 0,
-                     panelColumnLabels ? 1 : 0,
-                     panelColumnPopup ? 1 : 0,
-                     panelColumnRestore ? 1 : 0);
-        if (!iconicOk) {
-            ST_FAIL(pictura::selftest_codes::kCode122, "iconic strip");
-        }
-
         // m41_minimize (124): minimize hides the content but keeps the tab bar,
         // restores, and collapse-to-icons is a distinct state.
         pictura::PanelGroup* minGroup =
@@ -3359,50 +3306,6 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             ST_FAIL(pictura::selftest_codes::kCode126, "drag and drop");
         }
 
-        // m41_tearoff (127): tearing a group off the column creates a visible
-        // `panelFloat` holding the group's panels, and re-docking returns them
-        // to the column at the drop index and leaves no float behind.
-        bool tearFloat = false;
-        bool tearPanels = false;
-        bool panelColumnRedock = false;
-        bool tearEmpty = false;
-        if (panelColumnColumn) {
-            pictura::PanelGroup* source =
-                panelColumnColumn->groupForPanel(QStringLiteral("histogramPanel"));
-            QStringList expected;
-            if (source) {
-                for (QWidget* panel : source->panels()) {
-                    if (panel) {
-                        expected << panel->objectName();
-                    }
-                }
-            }
-            const int groupCount = panelColumnColumn->groups().size();
-            tearFloat = source
-                           && panelColumnColumn->tearOffForTest(source->objectName())
-                           && panelColumnColumn->floatCountForTest() == 1;
-            if (tearFloat) {
-                tearPanels = panelColumnColumn->floatPanelNamesForTest(0) == expected
-                                && !expected.isEmpty()
-                                && !panelColumnColumn->groupForPanel(QStringLiteral("histogramPanel"));
-                const bool redocked = panelColumnColumn->redockForTest(0, 1);
-                pictura::PanelGroup* back =
-                    panelColumnColumn->groupForPanel(QStringLiteral("histogramPanel"));
-                panelColumnRedock = redocked && back
-                            && back->containsPanel(QStringLiteral("histogramPanel"))
-                            && panelColumnColumn->groups().size() == groupCount;
-                tearEmpty = panelColumnColumn->floatCountForTest() == 0;
-            }
-        }
-        const bool tearoffOk = tearFloat && tearPanels && panelColumnRedock && tearEmpty;
-        ST_BEGIN("tearoff_float");
-        ST_PASS("tearoff float=%d panels=%d redock=%d empty=%d", tearFloat ? 1 : 0,
-                     tearPanels ? 1 : 0,
-                     panelColumnRedock ? 1 : 0,
-                     tearEmpty ? 1 : 0);
-        if (!tearoffOk) {
-            ST_FAIL(pictura::selftest_codes::kCode127, "tear-off and re-dock");
-        }
         if (panelColumnColumn) {
             panelColumnColumn->setMinimumWidth(0);
             QCoreApplication::processEvents();
@@ -3797,45 +3700,6 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
                      stripClear ? 1 : 0);
         if (!dragStripOk) {
             ST_FAIL(pictura::selftest_codes::kCode133, "strip drag");
-        }
-
-        // m42_flyout (134): the flyout opens on the inner side of the right-hand
-        // column, its header names the panel and carries the close chevron, the
-        // open icon renders active, and closing clears the active state.
-        bool flyoutSide = false;
-        bool flyoutActive = false;
-        bool flyoutGroup = false;
-        bool flyoutClose = false;
-        if (panelColumnColumn) {
-            panelColumnColumn->setRailMode(true);
-            QCoreApplication::processEvents();
-            flyoutSide = panelColumnColumn->flyoutSideForTest() == QStringLiteral("left");
-            const bool opened =
-                panelColumnColumn->openIconFlyoutForTest(QStringLiteral("layersPanel"));
-            for (int i = 0; i < 20 && !panelColumnColumn->iconFlyoutVisibleForTest(); ++i) {
-                QCoreApplication::processEvents();
-            }
-            flyoutActive = opened && panelColumnColumn->iconFlyoutVisibleForTest()
-                              && panelColumnColumn->activeIconNameForTest()
-                                     == QStringLiteral("layersPanel");
-            flyoutGroup =
-                panelColumnColumn->flyoutHeaderTitleForTest() == QStringLiteral("Layers")
-                && panelColumnColumn->flyoutHeaderCloseForTest();
-            const bool closed = panelColumnColumn->triggerFlyoutCloseForTest();
-            flyoutClose = closed && !panelColumnColumn->iconFlyoutVisibleForTest()
-                             && panelColumnColumn->activeIconNameForTest().isEmpty();
-            panelColumnColumn->setRailMode(false);
-            QCoreApplication::processEvents();
-        }
-        const bool panelMenusFlyoutOk =
-            flyoutSide && flyoutActive && flyoutGroup && flyoutClose;
-        ST_BEGIN("flyout_side");
-        ST_PASS("flyout side=%d active=%d group=%d close=%d", flyoutSide ? 1 : 0,
-                     flyoutActive ? 1 : 0,
-                     flyoutGroup ? 1 : 0,
-                     flyoutClose ? 1 : 0);
-        if (!panelMenusFlyoutOk) {
-            ST_FAIL(pictura::selftest_codes::kCode134, "compact flyout");
         }
 
         // m42_float_overlay (136): a torn-off group is a frameless tool window

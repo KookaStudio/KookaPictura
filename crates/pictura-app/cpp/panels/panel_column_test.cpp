@@ -121,7 +121,7 @@ bool PanelColumn::openIconFlyoutForTest(const QString& objectName)
         iconStrip_ ? iconStrip_->findChild<QToolButton*>(QStringLiteral("panelIcon_") + objectName)
                    : nullptr;
     if (!button) {
-        for (PanelGroup* group : groups_) {
+        for (PanelGroup* group : groups()) {
             button = group->findChild<QToolButton*>(QStringLiteral("panelGroupIcon_") + objectName);
             if (button) {
                 break;
@@ -129,7 +129,7 @@ bool PanelColumn::openIconFlyoutForTest(const QString& objectName)
         }
     }
     if (!button) {
-        for (PanelFloat* floatWindow : floats_) {
+        for (PanelFloat* floatWindow : overlays()) {
             PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
             if (!group) {
                 continue;
@@ -155,8 +155,8 @@ bool PanelColumn::iconFlyoutVisibleForTest() const
 QStringList PanelColumn::tabMenuActionsForTest() const
 {
     const PanelGroup* group = menuGroup_;
-    if (!group && !groups_.isEmpty()) {
-        group = groups_.first();
+    if (!group && !groups().isEmpty()) {
+        group = groups().first();
     }
     return tabMenuTextsFor(group);
 }
@@ -169,8 +169,8 @@ QStringList PanelColumn::tabMenuActionsForTest(const QString& groupObjectName) c
 bool PanelColumn::triggerTabMenuForTest(const QString& text)
 {
     PanelGroup* group = menuGroup_;
-    if (!group && !groups_.isEmpty()) {
-        group = groups_.first();
+    if (!group && !groups().isEmpty()) {
+        group = groups().first();
     }
     if (!group) {
         return false;
@@ -193,7 +193,7 @@ bool PanelColumn::beginTabDragForTest(const QString& objectName)
 {
     PanelGroup* group = groupForPanel(objectName);
     if (!group) {
-        for (PanelFloat* floatWindow : floats_) {
+        for (PanelFloat* floatWindow : overlays()) {
             PanelGroup* candidate = floatWindow ? floatWindow->group() : nullptr;
             if (candidate && candidate->containsPanel(objectName)) {
                 group = candidate;
@@ -212,7 +212,7 @@ bool PanelColumn::beginGroupDragForTest(const QString& panelName)
 {
     PanelGroup* group = groupForPanel(panelName);
     if (!group) {
-        for (PanelFloat* floatWindow : floats_) {
+        for (PanelFloat* floatWindow : overlays()) {
             PanelGroup* candidate = floatWindow ? floatWindow->group() : nullptr;
             if (candidate && candidate->containsPanel(panelName)) {
                 group = candidate;
@@ -491,24 +491,24 @@ bool PanelColumn::triggerFlyoutCloseForTest()
 
 int PanelColumn::floatCountForTest() const
 {
-    return floats_.size();
+    return overlays().size();
 }
 
 PanelFloat* PanelColumn::floatForTest(int index) const
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return nullptr;
     }
-    return floats_.at(index);
+    return overlays().at(index);
 }
 
 QStringList PanelColumn::floatPanelNamesForTest(int index) const
 {
     QStringList out;
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return out;
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
     if (group) {
         for (QWidget* panel : group->panels()) {
@@ -522,19 +522,19 @@ QStringList PanelColumn::floatPanelNamesForTest(int index) const
 
 bool PanelColumn::floatTabIndicatorVisibleForTest(int index) const
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return false;
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     return floatWindow && floatWindow->tabIndicatorVisibleForTest();
 }
 
 bool PanelColumn::floatIsToolWindowForTest(int index) const
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return false;
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     if (!floatWindow) {
         return false;
     }
@@ -548,10 +548,10 @@ bool PanelColumn::floatIsToolWindowForTest(int index) const
 
 QRect PanelColumn::floatGeometryForTest(int index) const
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return QRect();
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     return QRect(floatWindow->mapToGlobal(QPoint(0, 0)), floatWindow->size());
 }
 
@@ -564,10 +564,10 @@ QRect PanelColumn::floatHostRectForTest() const
 
 bool PanelColumn::floatClampedForTest(int index, const QPoint& globalTopLeft)
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return false;
     }
-    moveFloat(floats_.at(index), globalTopLeft);
+    moveFloat(overlays().at(index), globalTopLeft);
     QCoreApplication::processEvents();
     return floatHostRectForTest().contains(floatGeometryForTest(index));
 }
@@ -594,7 +594,7 @@ bool PanelColumn::tearOffPanelForTest(const QString& objectName)
 {
     PanelGroup* group = groupForPanel(objectName);
     if (!group) {
-        for (PanelFloat* floatWindow : floats_) {
+        for (PanelFloat* floatWindow : overlays()) {
             PanelGroup* candidate = floatWindow ? floatWindow->group() : nullptr;
             if (candidate && candidate->containsPanel(objectName)) {
                 group = candidate;
@@ -613,10 +613,10 @@ bool PanelColumn::tearOffPanelForTest(const QString& objectName)
 
 bool PanelColumn::redockForTest(int floatIndex, int boundaryIndex)
 {
-    if (floatIndex < 0 || floatIndex >= floats_.size()) {
+    if (floatIndex < 0 || floatIndex >= overlays().size()) {
         return false;
     }
-    PanelFloat* floatWindow = floats_.at(floatIndex);
+    PanelFloat* floatWindow = overlays().at(floatIndex);
     PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
     if (!group) {
         return false;
@@ -630,10 +630,10 @@ bool PanelColumn::redockForTest(int floatIndex, int boundaryIndex)
 
 bool PanelColumn::closeFloatForTest(int index)
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return false;
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
     QToolButton* close = group ? group->floatCloseButton() : nullptr;
     if (!close) {
@@ -646,10 +646,10 @@ bool PanelColumn::closeFloatForTest(int index)
 
 QToolButton* PanelColumn::floatCloseButtonForTest(int index) const
 {
-    if (index < 0 || index >= floats_.size()) {
+    if (index < 0 || index >= overlays().size()) {
         return nullptr;
     }
-    PanelFloat* floatWindow = floats_.at(index);
+    PanelFloat* floatWindow = overlays().at(index);
     PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
     return group ? group->floatCloseButton() : nullptr;
 }
@@ -726,7 +726,7 @@ bool PanelColumn::triggerColumnHeaderMenuForTest(const QString& text)
 
 bool PanelColumn::dragSourceGroupAliveForTest() const
 {
-    return dragSourceGroup_ && groups_.contains(dragSourceGroup_);
+    return dragSourceGroup_ && groups().contains(dragSourceGroup_);
 }
 
 QWidget* PanelColumn::dragHandleForTest(const QString& groupName) const

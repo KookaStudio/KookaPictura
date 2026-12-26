@@ -502,6 +502,7 @@ void PanelHost::buildMeasurementLogFooter()
         }
     });
     documentSplitter_->addWidget(footerColumn_);
+    panelLayout_.insert(panelColumns().size(), footerColumn_, PanelSide::Right);
     documentSplitter_->setStretchFactor(1, 0);
     footerColumn_->showPanel(measurementLogPanel_->objectName(), false);
 }

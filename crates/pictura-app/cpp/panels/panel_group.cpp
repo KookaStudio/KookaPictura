@@ -82,6 +82,9 @@ QString panelTitleSource(const QString& objectName)
 PanelGroup::PanelGroup(QWidget* parent)
     : QWidget(parent)
 {
+    connect(this, &QObject::objectNameChanged, this, [this](const QString& name) {
+        groupName = name;
+    });
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -103,7 +106,7 @@ PanelGroup::PanelGroup(QWidget* parent)
     floatToggle_->setAutoRaise(true);
     floatToggle_->setFixedSize(18, 18);
     connect(floatToggle_, &QToolButton::clicked, this,
-            [this]() { setCollapsedToIcons(!collapsedToIcons_); });
+            [this]() { setCollapsedToIcons(!Group::collapsed); });
     floatLayout->addWidget(floatToggle_);
     floatCloseButton_ = new QToolButton(floatHeader_);
     floatCloseButton_->setObjectName(QStringLiteral("panelFloatClose"));
@@ -243,12 +246,13 @@ void PanelGroup::addPanel(QWidget* panel, const QString& title, const QIcon& ico
         return;
     }
     panelIcons_.insert(panel->objectName(), icon);
+    insertTab(panel->objectName(), order.size());
     const int index = tabs_->addTab(panel, QIcon(), title);
     tabs_->setTabToolTip(index, title);
     if (tabs_->count() == 1) {
         setObjectName(QStringLiteral("panelGroup_") + panel->objectName());
     }
-    if (collapsedToIcons_) {
+    if (Group::collapsed) {
         rebuildIconRow();
     }
     updateHeaderMenu();
@@ -265,56 +269,33 @@ QStringList PanelGroup::titles() const
 
 void PanelGroup::setPanelOrder(const QStringList& order)
 {
-    const int count = tabs_->count();
-    QList<QWidget*> panels;
-    QStringList titles;
-    for (int i = 0; i < count; ++i) {
-        panels << tabs_->widget(i);
-        titles << tabs_->tabText(i);
-    }
-    QList<int> sequence;
-    for (const QString& name : order) {
-        for (int i = 0; i < panels.size(); ++i) {
-            if (panels.at(i) && panels.at(i)->objectName() == name && !sequence.contains(i)) {
-                sequence << i;
-                break;
-            }
-        }
-    }
-    for (int i = 0; i < panels.size(); ++i) {
-        if (!sequence.contains(i)) {
-            sequence << i;
-        }
-    }
-    // QTabBar::moveTab reorders the tab bar but not QTabWidget's page stack, so
-    // re-insert the pages to keep `panels()` and `titles()` in the same order.
+    const auto previous = Group::order;
+    reorder(order);
+    const auto pages = panels();
+    const auto labels = titles();
     for (int i = tabs_->count() - 1; i >= 0; --i) {
         tabs_->removeTab(i);
     }
-    for (int index : sequence) {
-        tabs_->addTab(panels.at(index), QIcon(), titles.at(index));
+    for (const auto& name : Group::order) {
+        const int index = previous.indexOf(name);
+        const int at = tabs_->addTab(pages.at(index), QIcon(), labels.at(index));
+        tabs_->setTabVisible(at, Group::visible.contains(name));
     }
-    if (collapsedToIcons_) {
+    if (Group::collapsed) {
         rebuildIconRow();
     }
 }
 
 bool PanelGroup::isPanelVisible(const QString& objectName) const
 {
-    for (int i = 0; i < tabs_->count(); ++i) {
-        QWidget* panel = tabs_->widget(i);
-        if (panel && panel->objectName() == objectName) {
-            return tabs_->isTabVisible(i);
-        }
-    }
-    return false;
+    return Group::visible.contains(objectName);
 }
 
 QStringList PanelGroup::visibleTitles() const
 {
     QStringList out;
     for (int i = 0; i < tabs_->count(); ++i) {
-        if (tabs_->isTabVisible(i)) {
+        if (Group::visible.contains(order.value(i))) {
             out << tabs_->tabText(i);
         }
     }
@@ -336,7 +317,7 @@ QList<QWidget*> PanelGroup::visiblePanels() const
 {
     QList<QWidget*> out;
     for (int i = 0; i < tabs_->count(); ++i) {
-        if (tabs_->isTabVisible(i)) {
+        if (Group::visible.contains(order.value(i))) {
             if (QWidget* panel = tabs_->widget(i)) {
                 out << panel;
             }
@@ -347,33 +328,24 @@ QList<QWidget*> PanelGroup::visiblePanels() const
 
 bool PanelGroup::containsPanel(const QString& objectName) const
 {
-    for (int i = 0; i < tabs_->count(); ++i) {
-        QWidget* panel = tabs_->widget(i);
-        if (panel && panel->objectName() == objectName) {
-            return true;
-        }
-    }
-    return false;
+    return order.contains(objectName);
 }
 
 bool PanelGroup::setPanelVisible(const QString& objectName, bool visible)
 {
-    for (int i = 0; i < tabs_->count(); ++i) {
-        QWidget* panel = tabs_->widget(i);
-        if (panel && panel->objectName() == objectName) {
-            tabs_->setTabVisible(i, visible);
-            if (visible) {
-                placement.unassigned.removeAll(objectName);
-                tabs_->setCurrentIndex(i);
-            }
-            setVisible(!visibleTitles().isEmpty());
-            if (collapsedToIcons_) {
-                rebuildIconRow();
-            }
-            return true;
-        }
+    if (!showTab(objectName, visible)) {
+        return false;
     }
-    return false;
+    const int index = order.indexOf(objectName);
+    tabs_->setTabVisible(index, visible);
+    if (visible) {
+        tabs_->setCurrentIndex(index);
+    }
+    setVisible(!Group::visible.isEmpty());
+    if (Group::collapsed) {
+        rebuildIconRow();
+    }
+    return true;
 }
 
 QString PanelGroup::currentPanelName() const
@@ -397,7 +369,7 @@ bool PanelGroup::setCurrentPanel(const QString& objectName)
 void PanelGroup::setCurrentToFirstVisible()
 {
     for (int i = 0; i < tabs_->count(); ++i) {
-        if (tabs_->isTabVisible(i)) {
+        if (Group::visible.contains(order.value(i))) {
             tabs_->setCurrentIndex(i);
             return;
         }
@@ -449,10 +421,9 @@ QWidget* PanelGroup::takePanel(const QString& objectName, QString* title, QIcon*
             if (index) {
                 *index = i;
             }
-            placement.unassigned.removeAll(objectName);
-            placement.closedTogether.removeAll(objectName);
+            takeTab(objectName);
             tabs_->removeTab(i);
-            if (collapsedToIcons_) {
+            if (Group::collapsed) {
                 rebuildIconRow();
             }
             return panel;
@@ -466,12 +437,12 @@ void PanelGroup::insertPanel(QWidget* panel, const QString& title, const QIcon& 
     if (!panel) {
         return;
     }
-    index = qBound(0, index, tabs_->count());
+    index = insertTab(panel->objectName(), index);
     panelIcons_.insert(panel->objectName(), icon);
     const int actual = tabs_->insertTab(index, panel, QIcon(), title);
     tabs_->setTabToolTip(actual, title);
     tabs_->setCurrentIndex(actual);
-    if (collapsedToIcons_) {
+    if (Group::collapsed) {
         rebuildIconRow();
     }
 }
@@ -483,13 +454,7 @@ QTabBar* PanelGroup::tabBar() const
 
 int PanelGroup::indexOfPanel(const QString& objectName) const
 {
-    for (int i = 0; i < tabs_->count(); ++i) {
-        QWidget* panel = tabs_->widget(i);
-        if (panel && panel->objectName() == objectName) {
-            return i;
-        }
-    }
-    return -1;
+    return order.indexOf(objectName);
 }
 
 QRect PanelGroup::tabBarGlobalRect() const
@@ -558,10 +523,10 @@ int PanelGroup::tabInsertionX(int index) const
 
 void PanelGroup::setMinimized(bool minimized)
 {
-    if (minimized_ == minimized) {
+    if (Group::minimized == minimized) {
         return;
     }
-    minimized_ = minimized;
+    Group::minimized = minimized;
     applyMinimize();
 }
 
@@ -600,7 +565,7 @@ void PanelGroup::applyUiScale()
     if (tabs_ && tabs_->tabBar()) {
         applyTabBarFont(tabs_->tabBar());
     }
-    if (collapsedToIcons_) {
+    if (Group::collapsed) {
         rebuildIconRow();
     }
     updateFloatToggle();
@@ -609,8 +574,8 @@ void PanelGroup::applyUiScale()
 
 void PanelGroup::applyMinimize()
 {
-    if (minimized_) {
-        if (collapsedToIcons_) {
+    if (Group::minimized) {
+        if (Group::collapsed) {
             setCollapsedToIcons(false);
         }
         savedMaxHeight_ = tabs_->maximumHeight();
@@ -637,13 +602,12 @@ void PanelGroup::applyMinimize()
 
 void PanelGroup::setCollapsedToIcons(bool collapsed)
 {
-    if (collapsedToIcons_ == collapsed) {
+    if (Group::collapsed == collapsed) {
         return;
     }
-    collapsedToIcons_ = collapsed;
+    const bool unminimized = collapse(collapsed);
     if (collapsed) {
-        if (minimized_) {
-            minimized_ = false;
+        if (unminimized) {
             applyMinimize();
         }
         rebuildIconRow();
@@ -661,7 +625,7 @@ void PanelGroup::updateFloatToggle()
     }
     // M47: mirror `PanelColumn::updateColumnToggle` — show the icon for the
     // action performed: collapse-to-icons when expanded, expand when collapsed.
-    const QIcon target = icon(collapsedToIcons_ ? QStringLiteral("panel.columnsOne")
+    const QIcon target = icon(Group::collapsed ? QStringLiteral("panel.columnsOne")
                                                 : QStringLiteral("panel.columnsTwo"));
     if (!target.isNull()) {
         floatToggle_->setIcon(target);
@@ -669,10 +633,10 @@ void PanelGroup::updateFloatToggle()
         floatToggle_->setText(QString());
     } else {
         floatToggle_->setIcon(QIcon());
-        floatToggle_->setText(collapsedToIcons_ ? QStringLiteral("\u00ab")
+        floatToggle_->setText(Group::collapsed ? QStringLiteral("\u00ab")
                                                 : QStringLiteral("\u00bb"));
     }
-    floatToggle_->setToolTip(collapsedToIcons_ ? tr("Expand panels")
+    floatToggle_->setToolTip(Group::collapsed ? tr("Expand panels")
                                                : tr("Collapse panels to icons"));
 }
 void PanelGroup::updateHeaderBand()
@@ -700,7 +664,7 @@ void PanelGroup::changeEvent(QEvent* event)
     QWidget::changeEvent(event);
     if (event->type() == QEvent::LanguageChange) {
         retranslateTitles();
-        if (collapsedToIcons_) {
+        if (Group::collapsed) {
             rebuildIconRow();
         }
     }

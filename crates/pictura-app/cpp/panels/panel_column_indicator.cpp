@@ -138,7 +138,7 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
     const bool newColumn =
         target.kind == DropKind::NewColumnLeft || target.kind == DropKind::NewColumnRight;
     const bool compactKind =
-        railMode_
+        Column::iconic
         && (target.kind == DropKind::IntoGroup || target.kind == DropKind::AboveGroup
             || target.kind == DropKind::BelowGroup)
         && target.stripIndex >= 0;
@@ -158,11 +158,11 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
                 below = target.kind == DropKind::BelowGroup;
             }
             if (!box) {
-                const int boundary = qBound(0, target.boundary, groups_.size());
-                if (boundary < groups_.size()) {
-                    box = stripGroupBoxFor(groups_.at(boundary));
-                } else if (!groups_.isEmpty()) {
-                    box = stripGroupBoxFor(groups_.last());
+                const int boundary = qBound(0, target.boundary, groups().size());
+                if (boundary < groups().size()) {
+                    box = stripGroupBoxFor(groups().at(boundary));
+                } else if (!groups().isEmpty()) {
+                    box = stripGroupBoxFor(groups().last());
                     below = true;
                 }
             }
@@ -240,8 +240,8 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
         };
         int prev = -1;
         int next = -1;
-        for (int i = 0; i < groups_.size(); ++i) {
-            PanelGroup* group = groups_.at(i);
+        for (int i = 0; i < groups().size(); ++i) {
+            PanelGroup* group = groups().at(i);
             if (!group || !group->isVisible()) {
                 continue;
             }
@@ -253,12 +253,12 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
         }
         int y = 0;
         if (prev >= 0 && next >= 0) {
-            const int bottom = topOf(groups_.at(prev)) + groups_.at(prev)->height();
-            y = (bottom + topOf(groups_.at(next))) / 2;
+            const int bottom = topOf(groups().at(prev)) + groups().at(prev)->height();
+            y = (bottom + topOf(groups().at(next))) / 2;
         } else if (next >= 0) {
-            y = topOf(groups_.at(next)) - 1;
+            y = topOf(groups().at(next)) - 1;
         } else if (prev >= 0) {
-            y = topOf(groups_.at(prev)) + groups_.at(prev)->height() + 1;
+            y = topOf(groups().at(prev)) + groups().at(prev)->height() + 1;
         }
         y = qBound(0, y, qMax(0, viewport->height() - 3));
         indicator_->setGeometry(QRect(0, y, viewport->width(), 3));

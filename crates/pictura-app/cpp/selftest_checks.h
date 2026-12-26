@@ -110,7 +110,6 @@ struct CheckSpec {
     PICTURA_SELFTEST_CHECK("floatdrag_active", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("floating_tools_toggle_resize", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("flyout_inner", kLegacySuite) \
-    PICTURA_SELFTEST_CHECK("flyout_side", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("flyout_tri", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("fresh_white", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("ghost_group_hidden", kLegacySuite) \
@@ -131,7 +130,6 @@ struct CheckSpec {
     PICTURA_SELFTEST_CHECK("icon_bigger", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("iconic_bigger", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("iconic_resizable_width", kLegacySuite) \
-    PICTURA_SELFTEST_CHECK("iconic_strip", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("icons", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("indexed_mode_open", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("indicator_bottom_bottom", kLegacySuite) \
@@ -440,7 +438,6 @@ struct CheckSpec {
     PICTURA_SELFTEST_CHECK("tc_hint_bar", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("tc_ring_outside", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("tc_space_pan", kLegacySuite) \
-    PICTURA_SELFTEST_CHECK("tearoff_float", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("tl", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("tool_switch_marquee", kLegacySuite) \
     PICTURA_SELFTEST_CHECK("toolbox_dock", kLegacySuite) \

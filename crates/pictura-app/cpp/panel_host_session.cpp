@@ -108,7 +108,7 @@ void PanelHost::applyPanelSession(const SessionState& state)
             }
             column->cancelColumnFloat();
             if (centerSplitter_->indexOf(column) < 0) {
-                centerSplitter_->insertWidget(centerSplitter_->count(), column);
+                insertColumn(centerSplitter_->count(), column);
             }
             column->setVisible(!panelsHidden_);
         }
@@ -132,8 +132,9 @@ void PanelHost::applyPanelSession(const SessionState& state)
         }
         if (toolsColumn_ && centerSplitter_) {
             toolsColumn_->cancelColumnFloat();
+            panelLayout_.remove(toolsColumn_);
             toolsColumn_->setParent(nullptr);
-            centerSplitter_->insertWidget(0, toolsColumn_);
+            insertColumn(0, toolsColumn_);
             toolsColumn_->setVisible(!panelsHidden_);
             reapplyColumnStretch();
         }
@@ -175,40 +176,9 @@ void PanelHost::applyPanelSession(const SessionState& state)
             }}},
         });
     }
-    int primaryIndex = -1;
-    int primaryOrder = (1 << 30);
-    for (int i = 0; i < layout.size(); ++i) {
-        const QJsonObject entry = layout.at(i).toObject();
-        if (entry.value(QStringLiteral("tools")).toBool()
-            || entry.value(QStringLiteral("side")).toString() == QStringLiteral("left")
-            || entry.value(QStringLiteral("side")).toString() == QStringLiteral("bottom")) {
-            continue;
-        }
-        const int order = entry.value(QStringLiteral("order")).toInt(0);
-        if (order < primaryOrder) {
-            primaryOrder = order;
-            primaryIndex = i;
-        }
-    }
-    for (int i = 0; i < layout.size(); ++i) {
-        QJsonObject entry = layout.at(i).toObject();
-        if (entry.value(QStringLiteral("tools")).toBool()
-            || entry.value(QStringLiteral("side")).toString() == QStringLiteral("bottom")) {
-            continue;
-        }
-        if (!entry.contains(QStringLiteral("railMode"))) {
-            entry.insert(QStringLiteral("railMode"), state.panelRailMode);
-        }
-        if (entry.value(QStringLiteral("width")).toInt() <= 0) {
-            entry.insert(QStringLiteral("width"),
-                         i == primaryIndex && state.railWidth > 0
-                             ? state.railWidth
-                             : PanelColumn::defaultNormalWidth());
-        }
-        layout.replace(i, entry);
-    }
-
-    regroupAndApply(layout, false);
+    const auto entries = PanelLayoutModel::restore(
+        layout, state.panelRailMode, state.railWidth, PanelColumn::defaultNormalWidth());
+    applyLayout(entries, false, {});
 
     // regroupAndApply creates fresh columns; re-apply the legacy global flags to
     // every docked and floating column.
@@ -223,37 +193,22 @@ void PanelHost::applyPanelSession(const SessionState& state)
     // The tools entry is skipped by regroupAndApply (workspace apply must leave
     // Tools untouched), so place it here and restore a floating Tools overlay
     // only on the session path.
-    bool haveTools = false;
-    bool toolsRight = false;
-    bool toolsFloating = false;
-    QRect toolsGeometry;
-    for (const QJsonValue& value : state.panelColumns) {
-        const QJsonObject entry = value.toObject();
-        if (!entry.value(QStringLiteral("tools")).toBool()) {
-            continue;
-        }
-        haveTools = true;
-        toolsRight = entry.value(QStringLiteral("side")).toString() == QStringLiteral("right");
-        toolsFloating = entry.value(QStringLiteral("floating")).toBool(false);
-        const QJsonArray geometry = entry.value(QStringLiteral("floatGeometry")).toArray();
-        if (geometry.size() == 4) {
-            toolsGeometry = QRect(geometry.at(0).toInt(), geometry.at(1).toInt(),
-                                  geometry.at(2).toInt(), geometry.at(3).toInt());
-        }
-        break;
-    }
+    const auto tools = std::find_if(entries.cbegin(), entries.cend(),
+                                    [](const auto& entry) { return entry.tools; });
+    const bool toolsRight = tools != entries.cend() && tools->logicalSide == PanelSide::Right;
     if (toolsColumn_ && centerSplitter_) {
         toolsColumn_->cancelColumnFloat();
+        panelLayout_.remove(toolsColumn_);
         toolsColumn_->setParent(nullptr);
         const int at = toolsRight ? centerSplitter_->count() : 0;
-        centerSplitter_->insertWidget(at, toolsColumn_);
+        insertColumn(at, toolsColumn_);
         toolsColumn_->setVisible(!panelsHidden_);
         if (toolsColumn_->toolsContentForTest()) {
             toolsColumn_->refreshToolsWidth();
         }
         reapplyColumnStretch();
-        if (haveTools && toolsFloating && toolsGeometry.isValid()) {
-            queueOrRestoreFloat(toolsColumn_, nullptr, toolsGeometry);
+        if (tools != entries.cend() && tools->detached && tools->floatGeometry.isValid()) {
+            queueOrRestoreFloat(toolsColumn_, nullptr, tools->floatGeometry);
         }
     }
 
