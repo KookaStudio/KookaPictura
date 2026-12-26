@@ -869,3 +869,11 @@ Match Color SHALL identify its destination, nest Image Options inside Destinatio
 #### Scenario: Switch statistics sources
 - **WHEN** a user switches from None to another document, chooses a layer and returns to None
 - **THEN** the thumbnail follows the source, Layer shows the disabled target layer for None and selection controls follow the available selections
+
+### Requirement: Match Color sampling with tiled documents
+
+Match Color SHALL keep the target active when the user clicks a different tiled canvas while sampling.
+
+#### Scenario: Click the tiled source before accepting
+- **WHEN** a user selects another tiled document as Source, clicks its canvas and accepts Match Color
+- **THEN** the original target stays active and receives one adjustment while the source stays unchanged

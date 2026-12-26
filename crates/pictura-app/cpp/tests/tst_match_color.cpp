@@ -43,6 +43,7 @@ private slots:
     void cleanup();
     void rowIsEnabledWithEllipsis();
     void canvasFeedback();
+    void tiledSourceClickKeepsTarget();
     void preservesOpenColorDialogs();
     void cancelRestoresExactly();
     void neutralizeCommitsOneStateAndUndoRestores();
@@ -204,6 +205,59 @@ void MatchColorTest::canvasFeedback()
         QVERIFY(showsRed(view_->composite_argb(5, 5)));
     }
     tools->setActiveTool(previous);
+    window_->hide();
+}
+
+void MatchColorTest::tiledSourceClickKeepsTarget()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("source.png")));
+    auto* source = view_;
+    QVERIFY(openImage(QColor(60, 60, 220), QStringLiteral("target.png")));
+    auto* target = view_;
+    auto* registry = window_->registry();
+    registry->refresh();
+    auto* tile = registry->action(QStringLiteral("window.arrange.tile.all.vertically"));
+    QVERIFY(tile && tile->isEnabled());
+    tile->trigger();
+    window_->setActiveDocumentIndex(1);
+    QCoreApplication::processEvents();
+    auto* otherCanvas = window_->canvasAt(0);
+    QVERIFY(otherCanvas && otherCanvas->isVisible());
+    QCOMPARE(window_->viewForCanvas(otherCanvas), source);
+    QCOMPARE(window_->activeView(), target);
+    QVERIFY(window_->imageView()->isVisible());
+    const int targetHistory = target->history_count();
+    const int sourceHistory = source->history_count();
+    const QRgb targetPixel = target->composite_argb(5, 5);
+    const QRgb sourcePixel = source->composite_argb(5, 5);
+
+    bool clicked = false;
+    QTimer driver;
+    connect(&driver, &QTimer::timeout, this, [&] {
+        auto* dialog = window_->findChild<pictura::MatchColorDialog*>();
+        if (!dialog || !dialog->isVisible()) return;
+        driver.stop();
+        auto* combo = dialog->findChild<QComboBox*>(QStringLiteral("matchColorSource"));
+        if (combo && combo->count() == 3) {
+            combo->setCurrentIndex(2);
+            QTest::mouseClick(otherCanvas, Qt::LeftButton, Qt::NoModifier,
+                              otherCanvas->imageToWidget({5.5, 5.5}).toPoint());
+            clicked = true;
+        }
+        dialog->accept();
+    });
+    registry->refresh();
+    QVERIFY(leaf() && leaf()->isEnabled());
+    driver.start(10);
+    leaf()->trigger();
+    QVERIFY(clicked);
+    QCOMPARE(window_->activeView(), target);
+    QCOMPARE(target->history_count(), targetHistory + 1);
+    QVERIFY(qRed(target->composite_argb(5, 5)) > qRed(targetPixel));
+    QCOMPARE(source->history_count(), sourceHistory);
+    QCOMPARE(source->composite_argb(5, 5), sourcePixel);
     window_->hide();
 }
 

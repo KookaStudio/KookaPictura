@@ -747,7 +747,9 @@ private:
         const bool left = event->type() == QEvent::MouseMove
                               ? !(mouse->buttons() & ~Qt::LeftButton)
                               : mouse->button() == Qt::LeftButton;
-        return left && overCanvas(widget);
+        // A press on another tile would activate it before the sampler runs.
+        auto* canvas = dialogCanvasView();
+        return left && canvas && (widget == canvas || canvas->isAncestorOf(widget));
     }
 
     static ImageView* canvasOf(QWidget* widget)
