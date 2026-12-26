@@ -21,7 +21,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
@@ -106,7 +106,7 @@ void LayerCommandsTest::duplicateNestedLayer()
     QVERIFY(!group.isEmpty() && !nested.isEmpty());
     QVERIFY(view->set_layer_name_path(nested, QStringLiteral("Nested")));
     layers->refresh();
-    layers->expandForTest(group);
+    layersTest(*layers).expandForTest(group);
     layers->selectPaths({nested}, nested);
     registry->refresh();
     QVERIFY2(duplicate->isEnabled(), "enabled for a nested selection");
@@ -265,7 +265,7 @@ void LayerCommandsTest::ctrlJDuplicatesGroup()
     QVERIFY(view->set_layer_name_path(group, QStringLiteral("Folder")));
     QVERIFY(view->set_layer_name_path(child, QStringLiteral("Kid")));
     layers->refresh();
-    layers->expandForTest(group);
+    layersTest(*layers).expandForTest(group);
     layers->selectPaths({group}, group);
     registry->refresh();
     QVERIFY2(!view->has_selection(), "no active selection");

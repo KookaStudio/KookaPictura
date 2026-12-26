@@ -24,7 +24,7 @@
 #include "panels/channels_panel.h"
 #include "panels/history_panel.h"
 #include "panels/histogram_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/navigator_panel.h"
 #include "panels/paths_panel.h"
 #include "api/document_bridge.h"
@@ -345,18 +345,18 @@ void EditRefreshTest::anEditRefreshesTheDockInPlace()
     QVERIFY(view && layers);
 
     const int retarget = window_->dockRetargetCountForTest();
-    const int base = layers->refreshCountForTest();
+    const int base = layersTest(*layers).refreshCountForTest();
     const QString layer = view->add_layer_in(QString());
     QVERIFY(!layer.isEmpty());
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), base + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), base + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), base + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
     QCOMPARE(window_->dockRetargetCountForTest(), retarget);
 
-    const int previewBase = layers->refreshCountForTest();
+    const int previewBase = layersTest(*layers).refreshCountForTest();
     QVERIFY(view->preview_layers_opacity(QStringList{layer}, 200) > 0);
-    QTRY_VERIFY_WITH_TIMEOUT(layers->refreshCountForTest() > previewBase, 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest() > previewBase, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
     QCOMPARE(window_->dockRetargetCountForTest(), retarget);
@@ -383,52 +383,52 @@ void EditRefreshTest::aDocumentSwitchRebindsTheDock()
     QVERIFY(layers);
 
     const int retargetA = window_->dockRetargetCountForTest();
-    const int layersA = layers->refreshCountForTest();
+    const int layersA = layersTest(*layers).refreshCountForTest();
     window_->setActiveDocumentIndex(0);
     QTRY_VERIFY_WITH_TIMEOUT(window_->dockRetargetCountForTest() > retargetA, 1000);
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), layersA + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), layersA + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), layersA + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), layersA + 1);
     QCOMPARE(paths->listForTest()->count(), 1);
 
     const int retargetB = window_->dockRetargetCountForTest();
-    const int layersB = layers->refreshCountForTest();
+    const int layersB = layersTest(*layers).refreshCountForTest();
     window_->setActiveDocumentIndex(1);
     QTRY_VERIFY_WITH_TIMEOUT(window_->dockRetargetCountForTest() > retargetB, 1000);
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), layersB + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), layersB + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), layersB + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), layersB + 1);
     QCOMPARE(paths->listForTest()->count(), 0);
 
     const int windows = window_->windowCountForTest(1);
     const int retargetWindow = window_->dockRetargetCountForTest();
-    const int layersBeforeWindow = layers->refreshCountForTest();
+    const int layersBeforeWindow = layersTest(*layers).refreshCountForTest();
     QVERIFY(window_->registry()->dispatch(QStringLiteral("window.arrange.new.window.for.file")));
     QTRY_COMPARE_WITH_TIMEOUT(window_->windowCountForTest(1), windows + 1, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(window_->dockRetargetCountForTest() > retargetWindow, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), layersBeforeWindow + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), layersBeforeWindow + 1);
 
-    const int windowSwitchA = layers->refreshCountForTest();
+    const int windowSwitchA = layersTest(*layers).refreshCountForTest();
     const int windowRetargetA = window_->dockRetargetCountForTest();
     window_->activateWindowForTest(1, 0);
     QTRY_VERIFY_WITH_TIMEOUT(window_->dockRetargetCountForTest() > windowRetargetA, 1000);
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), windowSwitchA + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), windowSwitchA + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), windowSwitchA + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), windowSwitchA + 1);
 
-    const int windowSwitchB = layers->refreshCountForTest();
+    const int windowSwitchB = layersTest(*layers).refreshCountForTest();
     const int windowRetargetB = window_->dockRetargetCountForTest();
     window_->activateWindowForTest(1, 1);
     QTRY_VERIFY_WITH_TIMEOUT(window_->dockRetargetCountForTest() > windowRetargetB, 1000);
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), windowSwitchB + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), windowSwitchB + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), windowSwitchB + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), windowSwitchB + 1);
 
     const int generationRetarget = window_->dockRetargetCountForTest();
     QVERIFY(window_->activeView()->new_document(512, 512, QStringLiteral("rgb"), 8,
@@ -449,14 +449,14 @@ void EditRefreshTest::aDocumentSwitchRebindsTheDock()
     QToolButton* pattern = adjustments->buttonByIdForTest(QStringLiteral("pattern"));
     QVERIFY(pattern);
     QTRY_VERIFY_WITH_TIMEOUT(pattern->isEnabled(), 1000);
-    QVERIFY(layers->patternActionEnabledForTest());
+    QVERIFY(layersTest(*layers).patternActionEnabledForTest());
 
     window_->setActiveDocumentIndex(1);
     // The built-in library keeps Pattern available on the blank document too;
     // the panels must stay bound to the active view.
-    QTRY_VERIFY(pattern->isEnabled() && layers->patternActionEnabledForTest());
+    QTRY_VERIFY(pattern->isEnabled() && layersTest(*layers).patternActionEnabledForTest());
     QVERIFY(pattern->isEnabled());
-    QVERIFY(layers->patternActionEnabledForTest());
+    QVERIFY(layersTest(*layers).patternActionEnabledForTest());
 
     // A document switch whose new view has a filter commit running defers the
     // bind until the commit lands.
@@ -499,13 +499,13 @@ void EditRefreshTest::aNewDocumentRefreshesLayersOnce()
     QTest::qWait(250);
     auto* layers = window_->layersPanelForTest();
     QVERIFY(layers);
-    const int base = layers->refreshCountForTest();
+    const int base = layersTest(*layers).refreshCountForTest();
 
     QVERIFY(window_->newDocument(QStringLiteral("Second"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), base + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
 }
 
 void EditRefreshTest::aDeferredBindSurvivesClosingTheBoundDocument()
@@ -570,12 +570,12 @@ void EditRefreshTest::aCommittedEditRefreshesLayersOnce()
     auto* layers = window_->layersPanelForTest();
     QVERIFY(layers);
 
-    const int base = layers->refreshCountForTest();
+    const int base = layersTest(*layers).refreshCountForTest();
     QVERIFY(!window_->activeView()->add_layer_in(QString()).isEmpty());
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), base + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), base + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), base + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
 
     QVERIFY(window_->newDocument(QStringLiteral("Background"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
@@ -587,18 +587,18 @@ void EditRefreshTest::aCommittedEditRefreshesLayersOnce()
     pictura::PictureView* active = window_->activeView();
     pictura::PictureView* background = window_->viewAt(1);
     QVERIFY(active && background);
-    const int beforeBackground = layers->refreshCountForTest();
+    const int beforeBackground = layersTest(*layers).refreshCountForTest();
     QVERIFY(!background->add_layer_in(QString()).isEmpty());
     // settle: drains the 120 ms panel refresh and dock retarget; no hook marks it
     QTest::qWait(250);
-    QVERIFY2(layers->refreshCountForTest() > beforeBackground,
+    QVERIFY2(layersTest(*layers).refreshCountForTest() > beforeBackground,
              "background change suppressed the active Layers panel");
-    const int beforeActive = layers->refreshCountForTest();
+    const int beforeActive = layersTest(*layers).refreshCountForTest();
     QVERIFY(!active->add_layer_in(QString()).isEmpty());
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), beforeActive + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), beforeActive + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), beforeActive + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), beforeActive + 1);
 
     closeAll(*window_);
 }
@@ -623,32 +623,32 @@ void EditRefreshTest::visibilityTogglePatchesRowsWithoutARebuild()
     // influence and presents through the region path.
     const QString target = QStringLiteral("0");
     const int top = 0;
-    QVERIFY(layers->rowVisibleForTest(target));
+    QVERIFY(layersTest(*layers).rowVisibleForTest(target));
 
     // The panel eye path: patch the row in place, never rebuild the snapshot.
-    const int panelBase = layers->refreshCountForTest();
+    const int panelBase = layersTest(*layers).refreshCountForTest();
     QVERIFY(view->set_layers_visible(QStringList{target}, false) > 0);
-    QCOMPARE(layers->rowVisibleForTest(target), false);
+    QCOMPARE(layersTest(*layers).rowVisibleForTest(target), false);
     QCOMPARE(view->layer_visible(top), false);
     // negative window: proves the debounce did not rebuild the snapshot
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), panelBase);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), panelBase);
 
     // The menu / Properties / control bridge path patches the same row.
-    const int bridgeBase = layers->refreshCountForTest();
+    const int bridgeBase = layersTest(*layers).refreshCountForTest();
     view->set_layer_visible(top, true);
-    QCOMPARE(layers->rowVisibleForTest(target), true);
+    QCOMPARE(layersTest(*layers).rowVisibleForTest(target), true);
     QCOMPARE(view->layer_visible(top), true);
     // negative window: proves the debounce did not rebuild the snapshot
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), bridgeBase);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), bridgeBase);
 
     // The skip is scoped to the visibility pass: the next edit rebuilds once.
     QVERIFY(view->set_layer_name_path(QStringLiteral("1"), QStringLiteral("Renamed")));
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), bridgeBase + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), bridgeBase + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), bridgeBase + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), bridgeBase + 1);
 
     closeAll(*window_);
 }
@@ -667,13 +667,13 @@ void EditRefreshTest::soloVisibilityRebuildsTheLayersPanel()
     QVERIFY(layers != nullptr);
 
     const QString target = QString::number(view->layer_count() - 1);
-    const int base = layers->refreshCountForTest();
+    const int base = layersTest(*layers).refreshCountForTest();
     // A solo edit changes every row, so the panel keeps its full rebuild.
     QVERIFY(view->apply_visibility(QStringList{target}, QStringLiteral("Solo")) > 0);
-    QTRY_COMPARE_WITH_TIMEOUT(layers->refreshCountForTest(), base + 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest(), base + 1, 1000);
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), base + 1);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
 
     closeAll(*window_);
 }
@@ -699,7 +699,7 @@ void EditRefreshTest::aStrokeCommitRefreshesPanels()
     view->set_gpu_compute(false);
     // settle: drains the 120 ms panel refresh and dock retarget; no hook marks it
     QTest::qWait(250);
-    const int layerBase = layers->refreshCountForTest();
+    const int layerBase = layersTest(*layers).refreshCountForTest();
     const int historyRows = historyList->count();
     const QVector<quint64> bins = histogramBins(histogram);
     const QImage navigatorBefore = navigator->thumbnailSourceImageForTest();
@@ -708,13 +708,13 @@ void EditRefreshTest::aStrokeCommitRefreshesPanels()
     QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 20, 100, 100, 0, 100, 100, 25,
                               QStringLiteral("normal"), false, false));
     QVERIFY(view->paint_dab(32.0, 32.0, 1.0));
-    const int midStroke = layers->refreshCountForTest();
+    const int midStroke = layersTest(*layers).refreshCountForTest();
     // negative window: proves no extra refresh or retarget lands after the debounce
     QTest::qWait(250);
-    QCOMPARE(layers->refreshCountForTest(), midStroke);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), midStroke);
     QVERIFY(view->end_paint());
 
-    QTRY_VERIFY_WITH_TIMEOUT(layers->refreshCountForTest() > layerBase, 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest() > layerBase, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(historyList->count() > historyRows, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(histogramBins(histogram) != bins, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(navigator->thumbnailSourceImageForTest() != navigatorBefore, 1000);
@@ -920,9 +920,9 @@ void EditRefreshTest::aRefreshWithoutTypeSkipsTheFontScan()
     QVERIFY(view != nullptr);
     auto* layers = window_->layersPanelForTest();
     QVERIFY(layers != nullptr);
-    const int base = layers->refreshCountForTest();
+    const int base = layersTest(*layers).refreshCountForTest();
     QVERIFY(!view->add_layer_in(QString()).isEmpty());
-    QTRY_VERIFY_WITH_TIMEOUT(layers->refreshCountForTest() > base, 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest() > base, 1000);
     // negative window: the debounced refresh after the edit has run
     QTest::qWait(250);
     QVERIFY(!pictura::typeFallbacksRegistered());

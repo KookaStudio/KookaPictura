@@ -1,4 +1,4 @@
-#include "layers_panel.h"
+#include "layers_panel_test_access.h"
 
 #include "layers_filter_bar.h"
 #include "layers_filter_proxy.h"
@@ -62,71 +62,71 @@ void setPercentForTest(PercentField* field, int pct)
 
 // --- M39 self-test hooks ----------------------------------------------------
 
-bool LayersPanel::rowHasMaskForTest(const QString& path) const
+bool LayersPanelTestAccess::rowHasMaskForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(HasMaskRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(HasMaskRole).toBool();
 }
 
-bool LayersPanel::rowHasAdjustmentForTest(const QString& path) const
+bool LayersPanelTestAccess::rowHasAdjustmentForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(HasAdjustmentRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(HasAdjustmentRole).toBool();
 }
 
-bool LayersPanel::rowClippingForTest(const QString& path) const
+bool LayersPanelTestAccess::rowClippingForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(ClippingRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(ClippingRole).toBool();
 }
 
-bool LayersPanel::rowClipBaseForTest(const QString& path) const
+bool LayersPanelTestAccess::rowClipBaseForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(ClipBaseRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(ClipBaseRole).toBool();
 }
 
-bool LayersPanel::rowExpandableForTest(const QString& path) const
+bool LayersPanelTestAccess::rowExpandableForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(ExpandableRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(ExpandableRole).toBool();
 }
 
-QString LayersPanel::rowToolTipForTest(const QString& path) const
+QString LayersPanelTestAccess::rowToolTipForTest(const QString& path) const
 {
-    return model_ ? model_->indexForPath(path).data(Qt::ToolTipRole).toString() : QString();
+    return panel_.model_ ? panel_.model_->indexForPath(path).data(Qt::ToolTipRole).toString() : QString();
 }
 
-bool LayersPanel::beginRenameForTest(const QString& path)
+bool LayersPanelTestAccess::beginRenameForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (!index.isValid()) {
         return false;
     }
-    tree_->setCurrentIndex(index);
-    tree_->edit(index);
+    panel_.tree_->setCurrentIndex(index);
+    panel_.tree_->edit(index);
     return true;
 }
 
-QLineEdit* LayersPanel::openRenameEditorForTest(const QString& path)
+QLineEdit* LayersPanelTestAccess::openRenameEditorForTest(const QString& path)
 {
     QCoreApplication::processEvents();
     // An editor a previous step left open keeps the view in EditingState, so
     // the edit below would be ignored.
     clearStaleEditorsForTest();
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (!index.isValid()) {
         return nullptr;
     }
-    tree_->setCurrentIndex(index);
-    tree_->edit(index);
+    panel_.tree_->setCurrentIndex(index);
+    panel_.tree_->edit(index);
     QCoreApplication::processEvents();
     // The editor the view registered for the row, not any editor the viewport
     // still holds: a stale one would be rejected by the delegate's commit.
-    return qobject_cast<QLineEdit*>(tree_->indexWidget(tree_->currentIndex()));
+    return qobject_cast<QLineEdit*>(panel_.tree_->indexWidget(panel_.tree_->currentIndex()));
 }
 
-void LayersPanel::clearStaleEditorsForTest()
+void LayersPanelTestAccess::clearStaleEditorsForTest()
 {
     // An editor a previous check left open keeps the view in EditingState,
     // which makes the next programmatic edit fail. Revert it and delete every
     // stale editor so findChild returns only the editor the next edit makes.
-    const QList<QLineEdit*> stale = tree_->viewport()->findChildren<QLineEdit*>();
+    const QList<QLineEdit*> stale = panel_.tree_->viewport()->findChildren<QLineEdit*>();
     for (QLineEdit* editor : stale) {
         if (editor->isVisible()) {
             QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -138,83 +138,83 @@ void LayersPanel::clearStaleEditorsForTest()
     // A model reset during an earlier edit can leave the view in EditingState
     // with no live editor, which wedges programmatic edits. There is no editor
     // to close at this point, so normalize the state.
-    if (tree_->editStateForTest() != 0) {
-        tree_->resetEditStateForTest();
+    if (panel_.tree_->editStateForTest() != 0) {
+        panel_.tree_->resetEditStateForTest();
     }
 }
 
-bool LayersPanel::selectRowForTest(const QString& path)
+bool LayersPanelTestAccess::selectRowForTest(const QString& path)
 {
-    if (!model_ || !model_->indexForPath(path).isValid()) {
+    if (!panel_.model_ || !panel_.model_->indexForPath(path).isValid()) {
         return false;
     }
-    selectPath(path);
-    syncControls();
+    panel_.selectPath(path);
+    panel_.syncControls();
     return true;
 }
 
-QObject* LayersPanel::itemDelegateForTest() const
+QObject* LayersPanelTestAccess::itemDelegateForTest() const
 {
-    return delegate_;
+    return panel_.delegate_;
 }
 
-void LayersPanel::toggleSoloForTest(const QString& path)
+void LayersPanelTestAccess::toggleSoloForTest(const QString& path)
 {
-    toggleSolo(path);
+    panel_.toggleSolo(path);
 }
 
-int LayersPanel::thumbSizeIndexForTest() const
+int LayersPanelTestAccess::thumbSizeIndexForTest() const
 {
-    return thumbSizeIndex_;
+    return panel_.thumbSizeIndex_;
 }
 
-int LayersPanel::thumbContentsForTest() const
+int LayersPanelTestAccess::thumbContentsForTest() const
 {
-    return thumbContents_;
+    return panel_.thumbContents_;
 }
 
-bool LayersPanel::expandNewEffectsForTest() const
+bool LayersPanelTestAccess::expandNewEffectsForTest() const
 {
-    return expandNewEffects_;
+    return panel_.expandNewEffects_;
 }
 
-void LayersPanel::setOptionsForTest(int size, int contents, bool expand)
+void LayersPanelTestAccess::setOptionsForTest(int size, int contents, bool expand)
 {
-    thumbSizeIndex_ = qBound(0, size, 3);
-    thumbContents_ = qBound(0, contents, 1);
-    expandNewEffects_ = expand;
-    thumbEntireDocument_ = thumbContents_ == 0;
-    if (delegate_) {
-        delegate_->setThumbnailSize(kThumbSizePx.at(thumbSizeIndex_));
+    panel_.thumbSizeIndex_ = qBound(0, size, 3);
+    panel_.thumbContents_ = qBound(0, contents, 1);
+    panel_.expandNewEffects_ = expand;
+    panel_.thumbEntireDocument_ = panel_.thumbContents_ == 0;
+    if (panel_.delegate_) {
+        panel_.delegate_->setThumbnailSize(kThumbSizePx.at(panel_.thumbSizeIndex_));
     }
-    persistOptions();
+    panel_.persistOptions();
 }
 
-bool LayersPanel::addCopyOnDuplicateForTest() const
+bool LayersPanelTestAccess::addCopyOnDuplicateForTest() const
 {
-    return addCopyOnDuplicate_;
+    return panel_.addCopyOnDuplicate_;
 }
 
-bool LayersPanel::useDefaultMasksOnFillForTest() const
+bool LayersPanelTestAccess::useDefaultMasksOnFillForTest() const
 {
-    return useDefaultMasksOnFill_;
+    return panel_.useDefaultMasksOnFill_;
 }
 
-void LayersPanel::setOptionFlagsForTest(bool addCopy, bool useDefaultMasks)
+void LayersPanelTestAccess::setOptionFlagsForTest(bool addCopy, bool useDefaultMasks)
 {
-    addCopyOnDuplicate_ = addCopy;
-    useDefaultMasksOnFill_ = useDefaultMasks;
-    if (view_) {
-        set_layers_panel_options(*view_, addCopyOnDuplicate_, useDefaultMasksOnFill_,
-                                 addMaskByDefault_);
+    panel_.addCopyOnDuplicate_ = addCopy;
+    panel_.useDefaultMasksOnFill_ = useDefaultMasks;
+    if (panel_.view_) {
+        set_layers_panel_options(*panel_.view_, panel_.addCopyOnDuplicate_, panel_.useDefaultMasksOnFill_,
+                                 panel_.addMaskByDefault());
     }
-    persistOptions();
+    panel_.persistOptions();
 }
 
-QStringList LayersPanel::rowMenuTextsForTest(const QString& kind)
+QStringList LayersPanelTestAccess::rowMenuTextsForTest(const QString& kind)
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(kind));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(kind));
     QStringList texts;
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator()) {
@@ -224,10 +224,10 @@ QStringList LayersPanel::rowMenuTextsForTest(const QString& kind)
     return texts;
 }
 
-QStringList LayersPanel::rowMenuCommandIdsForTest(const QString& kind)
+QStringList LayersPanelTestAccess::rowMenuCommandIdsForTest(const QString& kind)
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(kind));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(kind));
     QStringList ids;
     for (QAction* action : menu.actions()) {
         const QString id = action->data().toString();
@@ -238,10 +238,10 @@ QStringList LayersPanel::rowMenuCommandIdsForTest(const QString& kind)
     return ids;
 }
 
-bool LayersPanel::rowMenuEnabledForTest(const QString& kind, const QString& text)
+bool LayersPanelTestAccess::rowMenuEnabledForTest(const QString& kind, const QString& text)
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(kind));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(kind));
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator() && action->text() == text) {
             return action->isEnabled();
@@ -250,10 +250,10 @@ bool LayersPanel::rowMenuEnabledForTest(const QString& kind, const QString& text
     return false;
 }
 
-QString LayersPanel::rowMenuToolTipForTest(const QString& kind, const QString& text)
+QString LayersPanelTestAccess::rowMenuToolTipForTest(const QString& kind, const QString& text)
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(kind));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(kind));
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator() && action->text() == text) {
             return action->toolTip();
@@ -262,10 +262,10 @@ QString LayersPanel::rowMenuToolTipForTest(const QString& kind, const QString& t
     return QString();
 }
 
-QStringList LayersPanel::shapeRowMenuTextsForTest()
+QStringList LayersPanelTestAccess::shapeRowMenuTextsForTest()
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("adjustment"), true));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("adjustment"), true));
     QStringList texts;
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator()) {
@@ -275,10 +275,10 @@ QStringList LayersPanel::shapeRowMenuTextsForTest()
     return texts;
 }
 
-bool LayersPanel::shapeRowMenuEnabledForTest(const QString& text)
+bool LayersPanelTestAccess::shapeRowMenuEnabledForTest(const QString& text)
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("adjustment"), true));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("adjustment"), true));
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator() && action->text() == text) {
             return action->isEnabled();
@@ -287,10 +287,10 @@ bool LayersPanel::shapeRowMenuEnabledForTest(const QString& text)
     return false;
 }
 
-QStringList LayersPanel::smartRowMenuTextsForTest()
+QStringList LayersPanelTestAccess::smartRowMenuTextsForTest()
 {
     QMenu menu;
-    populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("pixel"), false, true));
+    panel_.populateRowMenu(menu, QString(), 0, syntheticRow(QStringLiteral("pixel"), false, true));
     QStringList texts;
     for (QAction* action : menu.actions()) {
         if (!action->isSeparator()) {
@@ -300,21 +300,21 @@ QStringList LayersPanel::smartRowMenuTextsForTest()
     return texts;
 }
 
-bool LayersPanel::lockToggleEnabledForTest(int flag) const
+bool LayersPanelTestAccess::lockToggleEnabledForTest(int flag) const
 {
     QToolButton* button = nullptr;
     switch (flag) {
     case 0:
-        button = lockTransparency_;
+        button = panel_.lockTransparency_;
         break;
     case 1:
-        button = lockPixels_;
+        button = panel_.lockPixels_;
         break;
     case 2:
-        button = lockPosition_;
+        button = panel_.lockPosition_;
         break;
     case 3:
-        button = lockAll_;
+        button = panel_.lockAll_;
         break;
     default:
         return false;
@@ -322,21 +322,21 @@ bool LayersPanel::lockToggleEnabledForTest(int flag) const
     return button && button->isEnabled();
 }
 
-bool LayersPanel::lockToggleCheckedForTest(int flag) const
+bool LayersPanelTestAccess::lockToggleCheckedForTest(int flag) const
 {
     QToolButton* button = nullptr;
     switch (flag) {
     case 0:
-        button = lockTransparency_;
+        button = panel_.lockTransparency_;
         break;
     case 1:
-        button = lockPixels_;
+        button = panel_.lockPixels_;
         break;
     case 2:
-        button = lockPosition_;
+        button = panel_.lockPosition_;
         break;
     case 3:
-        button = lockAll_;
+        button = panel_.lockAll_;
         break;
     default:
         return false;
@@ -344,10 +344,10 @@ bool LayersPanel::lockToggleCheckedForTest(int flag) const
     return button && button->isChecked();
 }
 
-QStringList LayersPanel::colorLabelTextsForTest()
+QStringList LayersPanelTestAccess::colorLabelTextsForTest()
 {
     QMenu menu;
-    addColorLabelActions(&menu, 0);
+    panel_.addColorLabelActions(&menu, 0);
     QStringList texts;
     for (QAction* action : menu.actions()) {
         texts.push_back(action->text());
@@ -355,59 +355,59 @@ QStringList LayersPanel::colorLabelTextsForTest()
     return texts;
 }
 
-int LayersPanel::lockButtonCountForTest() const
+int LayersPanelTestAccess::lockButtonCountForTest() const
 {
     return 5;
 }
 
-int LayersPanel::opacityPercentForTest() const
+int LayersPanelTestAccess::opacityPercentForTest() const
 {
-    return opacity_ ? opacity_->value() : 0;
+    return panel_.opacity_ ? panel_.opacity_->value() : 0;
 }
 
-int LayersPanel::fillPercentForTest() const
+int LayersPanelTestAccess::fillPercentForTest() const
 {
-    return fill_ ? fill_->value() : 0;
+    return panel_.fill_ ? panel_.fill_->value() : 0;
 }
 
-QRect LayersPanel::blendControlRectForTest() const
+QRect LayersPanelTestAccess::blendControlRectForTest() const
 {
-    return blend_ ? blend_->geometry() : QRect();
+    return panel_.blend_ ? panel_.blend_->geometry() : QRect();
 }
 
-QRect LayersPanel::opacityControlRectForTest() const
+QRect LayersPanelTestAccess::opacityControlRectForTest() const
 {
-    return opacity_ ? opacity_->geometry() : QRect();
+    return panel_.opacity_ ? panel_.opacity_->geometry() : QRect();
 }
 
-int LayersPanel::opacitySizeHintWidthForTest() const
+int LayersPanelTestAccess::opacitySizeHintWidthForTest() const
 {
-    return opacity_ ? opacity_->sizeHint().width() : 0;
+    return panel_.opacity_ ? panel_.opacity_->sizeHint().width() : 0;
 }
 
-void LayersPanel::setOpacityPercentForTest(int pct)
+void LayersPanelTestAccess::setOpacityPercentForTest(int pct)
 {
-    setPercentForTest(opacity_, pct);
+    setPercentForTest(panel_.opacity_, pct);
 }
 
-void LayersPanel::setFillPercentForTest(int pct)
+void LayersPanelTestAccess::setFillPercentForTest(int pct)
 {
-    setPercentForTest(fill_, pct);
+    setPercentForTest(panel_.fill_, pct);
 }
 
-QStringList LayersPanel::visiblePathsForTest() const
+QStringList LayersPanelTestAccess::visiblePathsForTest() const
 {
     QStringList paths;
-    if (!proxy_ || !tree_) {
+    if (!panel_.proxy_ || !panel_.tree_) {
         return paths;
     }
     std::function<void(const QModelIndex&)> walk = [this, &walk, &paths](
                                                       const QModelIndex& parent) {
-        const int rows = proxy_->rowCount(parent);
+        const int rows = panel_.proxy_->rowCount(parent);
         for (int row = 0; row < rows; ++row) {
-            const QModelIndex index = proxy_->index(row, 0, parent);
-            paths.push_back(pathForProxyIndex(index));
-            if (tree_->isExpanded(index)) {
+            const QModelIndex index = panel_.proxy_->index(row, 0, parent);
+            paths.push_back(panel_.pathForProxyIndex(index));
+            if (panel_.tree_->isExpanded(index)) {
                 walk(index);
             }
         }
@@ -416,230 +416,230 @@ QStringList LayersPanel::visiblePathsForTest() const
     return paths;
 }
 
-void LayersPanel::setFilterNameForTest(const QString& name, bool enabled)
+void LayersPanelTestAccess::setFilterNameForTest(const QString& name, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.name = name;
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-void LayersPanel::setFilterKindForTest(const QStringList& kinds, bool enabled)
+void LayersPanelTestAccess::setFilterKindForTest(const QStringList& kinds, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.kinds.clear();
     for (const QString& kind : kinds) {
         filter.kinds.insert(kind);
     }
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-void LayersPanel::setFilterModeForTest(const QString& key, bool enabled)
+void LayersPanelTestAccess::setFilterModeForTest(const QString& key, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.mode = key;
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-void LayersPanel::setFilterColorForTest(int label, bool enabled)
+void LayersPanelTestAccess::setFilterColorForTest(int label, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.color = label;
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-void LayersPanel::setFilterAttributeForTest(const QString& attr, bool enabled)
+void LayersPanelTestAccess::setFilterAttributeForTest(const QString& attr, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.attribute = attr;
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-int LayersPanel::filterDimensionForTest() const
+int LayersPanelTestAccess::filterDimensionForTest() const
 {
-    return filterBar_ ? filterBar_->dimensionIndexForTest() : -1;
+    return panel_.filterBar_ ? panel_.filterBar_->dimensionIndexForTest() : -1;
 }
 
-void LayersPanel::releaseIsolationForTest(const QString& path)
+void LayersPanelTestAccess::releaseIsolationForTest(const QString& path)
 {
-    releaseIsolationFor(path);
+    panel_.releaseIsolationFor(path);
 }
 
-void LayersPanel::setFilterEnabledForTest(bool on)
+void LayersPanelTestAccess::setFilterEnabledForTest(bool on)
 {
-    if (filterBar_) {
-        filterBar_->setFilterEnabled(on);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilterEnabled(on);
     }
 }
 
-bool LayersPanel::rowHasStyleForTest(const QString& path) const
+bool LayersPanelTestAccess::rowHasStyleForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(HasLayerStyleRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(HasLayerStyleRole).toBool();
 }
 
-QRect LayersPanel::rowFxRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowFxRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
-    return delegate_->fxRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    return panel_.delegate_->fxRect(QRect(0, 0, vr.width(), vr.height()), index);
 }
 
-void LayersPanel::altClickRowFxForTest(const QString& path)
+void LayersPanelTestAccess::altClickRowFxForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return;
     }
-    const QRect vr = tree_->visualRect(index);
-    const QRect fx = delegate_->fxRect(vr, index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    const QRect fx = panel_.delegate_->fxRect(vr, index);
     if (fx.isEmpty()) {
         return;
     }
     const QPoint at = fx.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::AltModifier);
-    QApplication::sendEvent(tree_->viewport(), &press);
+    QApplication::sendEvent(panel_.tree_->viewport(), &press);
 }
 
-bool LayersPanel::rowHasBlendIfForTest(const QString& path) const
+bool LayersPanelTestAccess::rowHasBlendIfForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(HasBlendIfRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(HasBlendIfRole).toBool();
 }
 
-QRect LayersPanel::rowBlendIfRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowBlendIfRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
-    return delegate_->blendIfRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    return panel_.delegate_->blendIfRect(QRect(0, 0, vr.width(), vr.height()), index);
 }
 
-void LayersPanel::setFilterEffectForTest(const QString& effect, bool enabled)
+void LayersPanelTestAccess::setFilterEffectForTest(const QString& effect, bool enabled)
 {
-    LayerFilter filter = filterBar_ ? filterBar_->filter() : LayerFilter{};
+    LayerFilter filter = panel_.filterBar_ ? panel_.filterBar_->filter() : LayerFilter{};
     filter.enabled = enabled;
     filter.effect = effect;
-    if (filterBar_) {
-        filterBar_->setFilter(filter);
+    if (panel_.filterBar_) {
+        panel_.filterBar_->setFilter(filter);
     }
-    applyFilter(filter);
+    panel_.applyFilter(filter);
 }
 
-bool LayersPanel::headerOrderOkForTest() const
+bool LayersPanelTestAccess::headerOrderOkForTest() const
 {
     const auto y = [this](const QWidget* widget) {
-        return widget ? widget->mapTo(this, QPoint(0, 0)).y() : -1;
+        return widget ? widget->mapTo(&panel_, QPoint(0, 0)).y() : -1;
     };
-    const int filterY = y(filterBar_);
-    const int opacityY = y(opacity_);
-    const int locksY = y(lockTransparency_);
-    const int treeY = y(tree_);
+    const int filterY = y(panel_.filterBar_);
+    const int opacityY = y(panel_.opacity_);
+    const int locksY = y(panel_.lockTransparency_);
+    const int treeY = y(panel_.tree_);
     return filterY >= 0 && filterY < opacityY && opacityY < locksY && locksY < treeY;
 }
 
-bool LayersPanel::opacityLabelPresentForTest() const
+bool LayersPanelTestAccess::opacityLabelPresentForTest() const
 {
-    return opacity_ && !opacity_->labelText().isEmpty();
+    return panel_.opacity_ && !panel_.opacity_->labelText().isEmpty();
 }
 
-bool LayersPanel::fillLabelPresentForTest() const
+bool LayersPanelTestAccess::fillLabelPresentForTest() const
 {
-    return fill_ && !fill_->labelText().isEmpty();
+    return panel_.fill_ && !panel_.fill_->labelText().isEmpty();
 }
 
-bool LayersPanel::hasPanelMenuButtonForTest() const
+bool LayersPanelTestAccess::hasPanelMenuButtonForTest() const
 {
-    return findChild<QToolButton*>(QStringLiteral("layersPanelMenu")) != nullptr;
+    return panel_.findChild<QToolButton*>(QStringLiteral("layersPanelMenu")) != nullptr;
 }
 
-bool LayersPanel::filterToggleOnForTest() const
+bool LayersPanelTestAccess::filterToggleOnForTest() const
 {
-    return filterBar_ && filterBar_->toggleOnForTest();
+    return panel_.filterBar_ && panel_.filterBar_->toggleOnForTest();
 }
 
-bool LayersPanel::filterToggleHasIconForTest() const
+bool LayersPanelTestAccess::filterToggleHasIconForTest() const
 {
-    return filterBar_ && filterBar_->toggleHasIconForTest();
+    return panel_.filterBar_ && panel_.filterBar_->toggleHasIconForTest();
 }
 
-int LayersPanel::eyeLeftForTest(const QString& path) const
+int LayersPanelTestAccess::eyeLeftForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return -1;
     }
-    return delegate_->eyeRect(tree_->visualRect(index), index).left();
+    return panel_.delegate_->eyeRect(panel_.tree_->visualRect(index), index).left();
 }
 
-bool LayersPanel::chevronClickExpandsForTest(const QString& path)
+bool LayersPanelTestAccess::chevronClickExpandsForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !index.data(ExpandableRole).toBool() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !index.data(ExpandableRole).toBool() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const bool before = tree_->isExpanded(index);
+    const bool before = panel_.tree_->isExpanded(index);
     const QPoint pos =
-        delegate_->chevronRect(tree_->visualRect(index), index).center();
-    QMouseEvent press(QEvent::MouseButtonPress, pos, tree_->viewport()->mapToGlobal(pos),
+        panel_.delegate_->chevronRect(panel_.tree_->visualRect(index), index).center();
+    QMouseEvent press(QEvent::MouseButtonPress, pos, panel_.tree_->viewport()->mapToGlobal(pos),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
-    return tree_->isExpanded(index) != before;
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
+    return panel_.tree_->isExpanded(index) != before;
 }
 
-QString LayersPanel::opacityLabelTextForTest() const
+QString LayersPanelTestAccess::opacityLabelTextForTest() const
 {
-    return opacity_ ? opacity_->labelText() : QString();
+    return panel_.opacity_ ? panel_.opacity_->labelText() : QString();
 }
 
-bool LayersPanel::opacitySuffixPresentForTest() const
+bool LayersPanelTestAccess::opacitySuffixPresentForTest() const
 {
-    return opacity_ && opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix")) != nullptr;
+    return panel_.opacity_ && panel_.opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix")) != nullptr;
 }
 
-bool LayersPanel::opacitySuffixInsideEditForTest() const
+bool LayersPanelTestAccess::opacitySuffixInsideEditForTest() const
 {
-    if (!opacity_) {
+    if (!panel_.opacity_) {
         return false;
     }
-    auto* edit = opacity_->findChild<QLineEdit*>(QStringLiteral("percentEdit"));
-    auto* suffix = opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix"));
+    auto* edit = panel_.opacity_->findChild<QLineEdit*>(QStringLiteral("percentEdit"));
+    auto* suffix = panel_.opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix"));
     if (!edit || !suffix) {
         return false;
     }
     return edit->rect().contains(QRect(suffix->mapTo(edit, QPoint(0, 0)), suffix->size()));
 }
 
-bool LayersPanel::opacityValueFitsForTest() const
+bool LayersPanelTestAccess::opacityValueFitsForTest() const
 {
-    if (!opacity_) {
+    if (!panel_.opacity_) {
         return false;
     }
-    auto* edit = opacity_->findChild<QLineEdit*>(QStringLiteral("percentEdit"));
-    auto* suffix = opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix"));
+    auto* edit = panel_.opacity_->findChild<QLineEdit*>(QStringLiteral("percentEdit"));
+    auto* suffix = panel_.opacity_->findChild<QLabel*>(QStringLiteral("percentSuffix"));
     if (!edit || !suffix) {
         return false;
     }
@@ -648,12 +648,12 @@ bool LayersPanel::opacityValueFitsForTest() const
     return edit->width() >= needed;
 }
 
-int LayersPanel::dragOpacitySliderForTest(int fromX1000, int toX1000)
+int LayersPanelTestAccess::dragOpacitySliderForTest(int fromX1000, int toX1000)
 {
-    if (!opacity_) {
+    if (!panel_.opacity_) {
         return -1;
     }
-    auto* slider = opacity_->findChild<QSlider*>();
+    auto* slider = panel_.opacity_->findChild<QSlider*>();
     if (!slider) {
         return -1;
     }
@@ -670,54 +670,54 @@ int LayersPanel::dragOpacitySliderForTest(int fromX1000, int toX1000)
     QMouseEvent move(QEvent::MouseMove, to, slider->mapToGlobal(to), Qt::NoButton,
                      Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(slider, &move);
-    const int value = opacity_->value();
+    const int value = panel_.opacity_->value();
     QMouseEvent release(QEvent::MouseButtonRelease, to, slider->mapToGlobal(to),
                         Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     QCoreApplication::sendEvent(slider, &release);
     return value;
 }
 
-int LayersPanel::lockBadgeLeftForTest(const QString& path) const
+int LayersPanelTestAccess::lockBadgeLeftForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || index.data(LockBadgeRole).toInt() == 0 || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || index.data(LockBadgeRole).toInt() == 0 || !panel_.delegate_ || !panel_.tree_) {
         return -1;
     }
-    return delegate_->lockRect(tree_->visualRect(index)).left();
+    return panel_.delegate_->lockRect(panel_.tree_->visualRect(index)).left();
 }
 
-bool LayersPanel::clickLockBadgeForTest(const QString& path)
+bool LayersPanelTestAccess::clickLockBadgeForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || index.data(LockBadgeRole).toInt() == 0 || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || index.data(LockBadgeRole).toInt() == 0 || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QPoint pos = delegate_->lockRect(tree_->visualRect(index)).center();
-    QMouseEvent press(QEvent::MouseButtonPress, pos, tree_->viewport()->mapToGlobal(pos),
+    const QPoint pos = panel_.delegate_->lockRect(panel_.tree_->visualRect(index)).center();
+    QMouseEvent press(QEvent::MouseButtonPress, pos, panel_.tree_->viewport()->mapToGlobal(pos),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-QImage LayersPanel::rowThumbnailForTest(const QString& path) const
+QImage LayersPanelTestAccess::rowThumbnailForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return QImage();
     }
-    const QRect thumb = delegate_->thumbRect(tree_->visualRect(index), index);
-    return thumb.isEmpty() ? QImage() : tree_->viewport()->grab(thumb).toImage();
+    const QRect thumb = panel_.delegate_->thumbRect(panel_.tree_->visualRect(index), index);
+    return thumb.isEmpty() ? QImage() : panel_.tree_->viewport()->grab(thumb).toImage();
 }
 
-bool LayersPanel::rowCheckStateForTest(const QString& path) const
+bool LayersPanelTestAccess::rowCheckStateForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(Qt::CheckStateRole).isValid();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(Qt::CheckStateRole).isValid();
 }
 
-bool LayersPanel::lockIconsPresentForTest() const
+bool LayersPanelTestAccess::lockIconsPresentForTest() const
 {
     const std::array<QToolButton*, 5> buttons = {
-        lockTransparency_, lockPixels_, lockPosition_, lockNesting_, lockAll_};
+        panel_.lockTransparency_, panel_.lockPixels_, panel_.lockPosition_, panel_.lockNesting_, panel_.lockAll_};
     for (QToolButton* button : buttons) {
         if (!button || button->icon().isNull()) {
             return false;
@@ -726,30 +726,30 @@ bool LayersPanel::lockIconsPresentForTest() const
     return true;
 }
 
-bool LayersPanel::treeDragEnabledForTest() const
+bool LayersPanelTestAccess::treeDragEnabledForTest() const
 {
-    return tree_ && tree_->dragEnabled() && tree_->acceptDrops();
+    return panel_.tree_ && panel_.tree_->dragEnabled() && panel_.tree_->acceptDrops();
 }
 
-bool LayersPanel::moveForTest(const QString& path, const QString& target, int mode)
+bool LayersPanelTestAccess::moveForTest(const QString& path, const QString& target, int mode)
 {
-    return view_ && view_->move_layer_to(path, target, mode);
+    return panel_.view_ && panel_.view_->move_layer_to(path, target, mode);
 }
 
-bool LayersPanel::canMoveForTest(const QString& path, const QString& target, int mode)
+bool LayersPanelTestAccess::canMoveForTest(const QString& path, const QString& target, int mode)
 {
-    return view_ && view_->can_move_layer_to(path, target, mode);
+    return panel_.view_ && panel_.view_->can_move_layer_to(path, target, mode);
 }
 
-bool LayersPanel::dropOnStripButtonForTest(const QString& buttonName, const QStringList& paths)
+bool LayersPanelTestAccess::dropOnStripButtonForTest(const QString& buttonName, const QStringList& paths)
 {
-    auto* button = findChild<QToolButton*>(buttonName);
+    auto* button = panel_.findChild<QToolButton*>(buttonName);
     if (!button) {
         return false;
     }
     QMimeData mime;
     mime.setData(kLayerMimeType, paths.join(QLatin1Char('\n')).toUtf8());
-    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
+    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(panel_.view_)));
     const QPointF local(5, 5);
     QDragEnterEvent enter(local.toPoint(), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(button, &enter);
@@ -761,67 +761,67 @@ bool LayersPanel::dropOnStripButtonForTest(const QString& buttonName, const QStr
     return drop.isAccepted();
 }
 
-bool LayersPanel::layerDragFlagsForTest(const QString& path) const
+bool LayersPanelTestAccess::layerDragFlagsForTest(const QString& path) const
 {
-    const QModelIndex index = model_ ? model_->indexForPath(path) : QModelIndex();
+    const QModelIndex index = panel_.model_ ? panel_.model_->indexForPath(path) : QModelIndex();
     if (!index.isValid()) {
         return false;
     }
-    const Qt::ItemFlags flags = model_->flags(index);
+    const Qt::ItemFlags flags = panel_.model_->flags(index);
     return flags.testFlag(Qt::ItemIsDragEnabled) && flags.testFlag(Qt::ItemIsDropEnabled);
 }
 
-QColor LayersPanel::rowGutterColorForTest(const QString& path, int x) const
+QColor LayersPanelTestAccess::rowGutterColorForTest(const QString& path, int x) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     if (vr.width() <= 4 || vr.height() <= 2 || x < 0 || x >= vr.width()) {
         return {};
     }
     QImage image(vr.size(), QImage::Format_ARGB32_Premultiplied);
-    image.fill(tree_->palette().color(QPalette::Base));
+    image.fill(panel_.tree_->palette().color(QPalette::Base));
     QPainter painter(&image);
     QStyleOptionViewItem option;
     option.rect = QRect(0, 0, vr.width(), vr.height());
-    option.palette = tree_->palette();
-    option.widget = tree_;
+    option.palette = panel_.tree_->palette();
+    option.widget = panel_.tree_;
     option.state = QStyle::State_Enabled;
-    if (tree_->selectionModel() && tree_->selectionModel()->isSelected(index)) {
+    if (panel_.tree_->selectionModel() && panel_.tree_->selectionModel()->isSelected(index)) {
         option.state |= QStyle::State_Selected;
     }
-    delegate_->paint(&painter, option, index);
+    panel_.delegate_->paint(&painter, option, index);
     painter.end();
     // Sample the visibility column above the glyph; x lets the caller check
     // both edges of the full-column label fill.
     return image.pixelColor(option.rect.left() + x, option.rect.top() + 1);
 }
 
-bool LayersPanel::editTriggersDisabledForTest() const
+bool LayersPanelTestAccess::editTriggersDisabledForTest() const
 {
-    return tree_ && tree_->editTriggers() == QAbstractItemView::NoEditTriggers;
+    return panel_.tree_ && panel_.tree_->editTriggers() == QAbstractItemView::NoEditTriggers;
 }
 
-bool LayersPanel::doubleClickAtForTest(const QString& path, bool atName)
+bool LayersPanelTestAccess::doubleClickAtForTest(const QString& path, bool atName)
 {
-    if (!delegate_ || !tree_) {
+    if (!panel_.delegate_ || !panel_.tree_) {
         return false;
     }
     clearStaleEditorsForTest();
 
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (!index.isValid()) {
         return false;
     }
-    const QRect vr = tree_->visualRect(index);
-    const QPoint pos = atName ? delegate_->nameRect(vr, index).center()
-                              : delegate_->eyeRect(vr, index).center();
-    QMouseEvent dbl(QEvent::MouseButtonDblClick, pos, tree_->viewport()->mapToGlobal(pos),
+    const QRect vr = panel_.tree_->visualRect(index);
+    const QPoint pos = atName ? panel_.delegate_->nameRect(vr, index).center()
+                              : panel_.delegate_->eyeRect(vr, index).center();
+    QMouseEvent dbl(QEvent::MouseButtonDblClick, pos, panel_.tree_->viewport()->mapToGlobal(pos),
                     Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &dbl);
-    QLineEdit* editor = tree_->viewport()->findChild<QLineEdit*>();
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &dbl);
+    QLineEdit* editor = panel_.tree_->viewport()->findChild<QLineEdit*>();
     const bool opened = editor != nullptr;
     if (editor) {
         QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -832,114 +832,114 @@ bool LayersPanel::doubleClickAtForTest(const QString& path, bool atName)
     return opened;
 }
 
-bool LayersPanel::layerRowDragSupportedForTest() const
+bool LayersPanelTestAccess::layerRowDragSupportedForTest() const
 {
-    if (!model_) {
+    if (!panel_.model_) {
         return false;
     }
-    return model_->mimeTypes().contains(QString::fromLatin1(kLayerMimeType))
-        && model_->supportedDropActions().testFlag(Qt::MoveAction)
-        && model_->canDropMimeData(nullptr, Qt::MoveAction, 0, 0, QModelIndex());
+    return panel_.model_->mimeTypes().contains(QString::fromLatin1(kLayerMimeType))
+        && panel_.model_->supportedDropActions().testFlag(Qt::MoveAction)
+        && panel_.model_->canDropMimeData(nullptr, Qt::MoveAction, 0, 0, QModelIndex());
 }
 
-bool LayersPanel::dropIndicatorShownForTest() const
+bool LayersPanelTestAccess::dropIndicatorShownForTest() const
 {
-    return tree_ && tree_->dropIndicatorShownForTest();
+    return panel_.tree_ && panel_.tree_->dropIndicatorShownForTest();
 }
 
-int LayersPanel::dragMoveModeAtForTest(const QString& source, const QString& hover, bool above)
+int LayersPanelTestAccess::dragMoveModeAtForTest(const QString& source, const QString& hover, bool above)
 {
-    if (!tree_) {
+    if (!panel_.tree_) {
         return -1;
     }
-    const QModelIndex index = proxyIndexForPath(hover);
+    const QModelIndex index = panel_.proxyIndexForPath(hover);
     if (!index.isValid()) {
         return -1;
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     const QPoint pos(vr.left() + 4, above ? vr.top() + 1 : vr.bottom() - 1);
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
-    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
+    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(panel_.view_)));
     QDragEnterEvent enter(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &enter);
     QDragMoveEvent move(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &move);
-    return tree_->dropModeAtForTest(pos);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &move);
+    return panel_.tree_->dropModeAtForTest(pos);
 }
 
-bool LayersPanel::dropAtForTest(const QString& source, const QString& hover, bool above,
+bool LayersPanelTestAccess::dropAtForTest(const QString& source, const QString& hover, bool above,
                                 Qt::KeyboardModifiers modifiers)
 {
-    if (!tree_) {
+    if (!panel_.tree_) {
         return false;
     }
-    const QModelIndex index = proxyIndexForPath(hover);
+    const QModelIndex index = panel_.proxyIndexForPath(hover);
     if (!index.isValid()) {
         return false;
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     const QPoint pos(vr.left() + 4, above ? vr.top() + 1 : vr.bottom() - 1);
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
-    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
+    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(panel_.view_)));
     QDragEnterEvent enter(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &enter);
     QDragMoveEvent move(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &move);
     QDropEvent drop(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &drop);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &drop);
     return drop.isAccepted();
 }
 
-bool LayersPanel::dropIntoForTest(const QString& source, const QString& hover,
+bool LayersPanelTestAccess::dropIntoForTest(const QString& source, const QString& hover,
                                   Qt::KeyboardModifiers modifiers)
 {
-    if (!tree_) {
+    if (!panel_.tree_) {
         return false;
     }
-    const QModelIndex index = proxyIndexForPath(hover);
+    const QModelIndex index = panel_.proxyIndexForPath(hover);
     if (!index.isValid()) {
         return false;
     }
-    const QPoint pos = tree_->visualRect(index).center();
+    const QPoint pos = panel_.tree_->visualRect(index).center();
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
-    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
+    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(panel_.view_)));
     QDragEnterEvent enter(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &enter);
     QDragMoveEvent move(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &move);
     QDropEvent drop(pos, Qt::MoveAction | Qt::CopyAction, &mime, Qt::LeftButton, modifiers);
-    QCoreApplication::sendEvent(tree_->viewport(), &drop);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &drop);
     return drop.isAccepted();
 }
 
-bool LayersPanel::ctrlClickThumbnailForTest(const QString& path)
+bool LayersPanelTestAccess::ctrlClickThumbnailForTest(const QString& path)
 {
-    if (!tree_ || !delegate_) {
+    if (!panel_.tree_ || !panel_.delegate_) {
         return false;
     }
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (!index.isValid()) {
         return false;
     }
-    const QRect thumb = delegate_->thumbRect(tree_->visualRect(index), index);
+    const QRect thumb = panel_.delegate_->thumbRect(panel_.tree_->visualRect(index), index);
     if (thumb.isEmpty()) {
         return false;
     }
     const QPoint pos = thumb.center();
-    QMouseEvent press(QEvent::MouseButtonPress, pos, tree_->viewport()->mapToGlobal(pos),
+    QMouseEvent press(QEvent::MouseButtonPress, pos, panel_.tree_->viewport()->mapToGlobal(pos),
                       Qt::LeftButton, Qt::LeftButton, Qt::ControlModifier);
-    return QCoreApplication::sendEvent(tree_->viewport(), &press);
+    return QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
 }
 
-bool LayersPanel::inlineEditorOpenForTest() const
+bool LayersPanelTestAccess::inlineEditorOpenForTest() const
 {
-    if (!tree_) {
+    if (!panel_.tree_) {
         return false;
     }
-    for (QLineEdit* editor : tree_->viewport()->findChildren<QLineEdit*>()) {
+    for (QLineEdit* editor : panel_.tree_->viewport()->findChildren<QLineEdit*>()) {
         if (editor->isVisible()) {
             return true;
         }
@@ -947,364 +947,364 @@ bool LayersPanel::inlineEditorOpenForTest() const
     return false;
 }
 
-bool LayersPanel::rootDropEnabledForTest() const
+bool LayersPanelTestAccess::rootDropEnabledForTest() const
 {
-    return model_ && model_->flags(QModelIndex()).testFlag(Qt::ItemIsDropEnabled);
+    return panel_.model_ && panel_.model_->flags(QModelIndex()).testFlag(Qt::ItemIsDropEnabled);
 }
 
-void LayersPanel::beginDragCursorForTest()
+void LayersPanelTestAccess::beginDragCursorForTest()
 {
-    if (tree_) {
-        tree_->enterDragCursor();
+    if (panel_.tree_) {
+        panel_.tree_->enterDragCursor();
     }
 }
 
-void LayersPanel::endDragCursorForTest()
+void LayersPanelTestAccess::endDragCursorForTest()
 {
-    if (tree_) {
-        tree_->leaveDragCursor();
+    if (panel_.tree_) {
+        panel_.tree_->leaveDragCursor();
     }
 }
 
-QCursor LayersPanel::dragCursorForTest() const
+QCursor LayersPanelTestAccess::dragCursorForTest() const
 {
-    return tree_ ? tree_->cursorForTest() : QCursor();
+    return panel_.tree_ ? panel_.tree_->cursorForTest() : QCursor();
 }
 
-bool LayersPanel::doubleClickChevronForTest(const QString& path)
+bool LayersPanelTestAccess::doubleClickChevronForTest(const QString& path)
 {
-    if (!delegate_ || !tree_) {
+    if (!panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (!index.isValid() || !index.data(ExpandableRole).toBool()) {
         return false;
     }
     const QPoint pos =
-        delegate_->chevronRect(tree_->visualRect(index), index).center();
-    QMouseEvent dbl(QEvent::MouseButtonDblClick, pos, tree_->viewport()->mapToGlobal(pos),
+        panel_.delegate_->chevronRect(panel_.tree_->visualRect(index), index).center();
+    QMouseEvent dbl(QEvent::MouseButtonDblClick, pos, panel_.tree_->viewport()->mapToGlobal(pos),
                     Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &dbl);
-    return tree_->viewport()->findChild<QLineEdit*>() != nullptr;
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &dbl);
+    return panel_.tree_->viewport()->findChild<QLineEdit*>() != nullptr;
 }
 
-void LayersPanel::setBackgroundConvertForTest(bool accept, const QString& name, int color)
+void LayersPanelTestAccess::setBackgroundConvertForTest(bool accept, const QString& name, int color)
 {
-    bgConvertArmed_ = true;
-    bgConvertAccept_ = accept;
-    bgConvertName_ = name;
-    bgConvertColor_ = color;
+    panel_.bgConvertArmed_ = true;
+    panel_.bgConvertAccept_ = accept;
+    panel_.bgConvertName_ = name;
+    panel_.bgConvertColor_ = color;
 }
 
-bool LayersPanel::lockNestingHiddenForTest() const
+bool LayersPanelTestAccess::lockNestingHiddenForTest() const
 {
-    return lockNesting_ && lockNesting_->isHidden();
+    return panel_.lockNesting_ && panel_.lockNesting_->isHidden();
 }
 
-bool LayersPanel::rowLinkedForTest(const QString& path) const
+bool LayersPanelTestAccess::rowLinkedForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(LayerRowLinkedRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(LayerRowLinkedRole).toBool();
 }
 
-bool LayersPanel::rowMaskLinkedForTest(const QString& path) const
+bool LayersPanelTestAccess::rowMaskLinkedForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(MaskLinkedRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(MaskLinkedRole).toBool();
 }
 
-bool LayersPanel::rowMaskDisabledForTest(const QString& path) const
+bool LayersPanelTestAccess::rowMaskDisabledForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(MaskDisabledRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(MaskDisabledRole).toBool();
 }
 
-bool LayersPanel::clickLinkGlyphForTest(const QString& path)
+bool LayersPanelTestAccess::clickLinkGlyphForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect glyph = delegate_->linkGlyphRect(tree_->visualRect(index), index);
+    const QRect glyph = panel_.delegate_->linkGlyphRect(panel_.tree_->visualRect(index), index);
     if (glyph.isEmpty()) {
         return false;
     }
     const QPoint at = glyph.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::shiftClickMaskThumbnailForTest(const QString& path)
+bool LayersPanelTestAccess::shiftClickMaskThumbnailForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect mask = delegate_->maskThumbRect(tree_->visualRect(index), index);
+    const QRect mask = panel_.delegate_->maskThumbRect(panel_.tree_->visualRect(index), index);
     if (mask.isEmpty()) {
         return false;
     }
     const QPoint at = mask.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::rowMaskTargetForTest(const QString& path) const
+bool LayersPanelTestAccess::rowMaskTargetForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(MaskTargetRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(MaskTargetRole).toBool();
 }
 
-int LayersPanel::rowActiveThumbForTest(const QString& path) const
+int LayersPanelTestAccess::rowActiveThumbForTest(const QString& path) const
 {
-    return model_ ? model_->indexForPath(path).data(ActiveThumbRole).toInt() : 0;
+    return panel_.model_ ? panel_.model_->indexForPath(path).data(ActiveThumbRole).toInt() : 0;
 }
 
-int LayersPanel::opacityLabelAlignmentForTest() const
+int LayersPanelTestAccess::opacityLabelAlignmentForTest() const
 {
-    if (!opacity_) {
+    if (!panel_.opacity_) {
         return 0;
     }
-    auto* label = opacity_->findChild<QLabel*>(QStringLiteral("percentLabel"));
+    auto* label = panel_.opacity_->findChild<QLabel*>(QStringLiteral("percentLabel"));
     return label ? static_cast<int>(label->alignment()) : 0;
 }
 
-int LayersPanel::opacityLabelRightForTest() const
+int LayersPanelTestAccess::opacityLabelRightForTest() const
 {
-    if (!opacity_) {
+    if (!panel_.opacity_) {
         return -1;
     }
-    auto* label = opacity_->findChild<QLabel*>(QStringLiteral("percentLabel"));
-    return label ? label->mapTo(opacity_, QPoint(label->width(), 0)).x() : -1;
+    auto* label = panel_.opacity_->findChild<QLabel*>(QStringLiteral("percentLabel"));
+    return label ? label->mapTo(panel_.opacity_, QPoint(label->width(), 0)).x() : -1;
 }
 
-QRect LayersPanel::rowLinkGlyphRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowLinkGlyphRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    return delegate_->linkGlyphRect(tree_->visualRect(index), index);
+    return panel_.delegate_->linkGlyphRect(panel_.tree_->visualRect(index), index);
 }
 
-int LayersPanel::linkIconSideForTest() const
+int LayersPanelTestAccess::linkIconSideForTest() const
 {
-    return delegate_ ? delegate_->linkSide(delegate_->thumbSize()) + 2 : 0;
+    return panel_.delegate_ ? panel_.delegate_->linkSide(panel_.delegate_->thumbSize()) + 2 : 0;
 }
 
-bool LayersPanel::clickMaskThumbnailForTest(const QString& path)
+bool LayersPanelTestAccess::clickMaskThumbnailForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect mask = delegate_->maskThumbRect(tree_->visualRect(index), index);
+    const QRect mask = panel_.delegate_->maskThumbRect(panel_.tree_->visualRect(index), index);
     if (mask.isEmpty()) {
         return false;
     }
     const QPoint at = mask.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::clickLayerThumbnailForTest(const QString& path)
+bool LayersPanelTestAccess::clickLayerThumbnailForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect thumb = delegate_->thumbRect(tree_->visualRect(index), index);
+    const QRect thumb = panel_.delegate_->thumbRect(panel_.tree_->visualRect(index), index);
     if (thumb.isEmpty()) {
         return false;
     }
     const QPoint at = thumb.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::rowHasVectorMaskForTest(const QString& path) const
+bool LayersPanelTestAccess::rowHasVectorMaskForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(HasVectorMaskRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(HasVectorMaskRole).toBool();
 }
 
-bool LayersPanel::rowVectorMaskLinkedForTest(const QString& path) const
+bool LayersPanelTestAccess::rowVectorMaskLinkedForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(VectorMaskLinkedRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(VectorMaskLinkedRole).toBool();
 }
 
-bool LayersPanel::rowVectorMaskDisabledForTest(const QString& path) const
+bool LayersPanelTestAccess::rowVectorMaskDisabledForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(VectorMaskDisabledRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(VectorMaskDisabledRole).toBool();
 }
 
-bool LayersPanel::clickVectorLinkGlyphForTest(const QString& path)
+bool LayersPanelTestAccess::clickVectorLinkGlyphForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect glyph = delegate_->vectorLinkGlyphRect(tree_->visualRect(index), index);
+    const QRect glyph = panel_.delegate_->vectorLinkGlyphRect(panel_.tree_->visualRect(index), index);
     if (glyph.isEmpty()) {
         return false;
     }
     const QPoint at = glyph.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::shiftClickVectorMaskThumbnailForTest(const QString& path)
+bool LayersPanelTestAccess::shiftClickVectorMaskThumbnailForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect mask = delegate_->vectorMaskThumbRect(tree_->visualRect(index), index);
+    const QRect mask = panel_.delegate_->vectorMaskThumbRect(panel_.tree_->visualRect(index), index);
     if (mask.isEmpty()) {
         return false;
     }
     const QPoint at = mask.center();
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::rowPlacedForTest(const QString& path) const
+bool LayersPanelTestAccess::rowPlacedForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(LayerRowPlacedRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(LayerRowPlacedRole).toBool();
 }
 
-void LayersPanel::altClickBelowRowForTest(const QString& path)
+void LayersPanelTestAccess::altClickBelowRowForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    const QRect row = tree_->visualRect(index);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    const QRect row = panel_.tree_->visualRect(index);
     const QPointF at(row.center().x(), row.bottom() - 1);
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::AltModifier);
-    QApplication::sendEvent(tree_->viewport(), &press);
+    QApplication::sendEvent(panel_.tree_->viewport(), &press);
 }
 
-bool LayersPanel::clickSmartFilterEyeForTest(const QString& path)
+bool LayersPanelTestAccess::clickSmartFilterEyeForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !tree_ || !delegate_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.tree_ || !panel_.delegate_) {
         return false;
     }
-    const QRect vr = tree_->visualRect(index);
-    const QRect eye = delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    const QRect eye = panel_.delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()), index);
     const QPointF at(vr.left() + eye.center().x(), vr.center().y());
-    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+    QMouseEvent press(QEvent::MouseButtonPress, at, panel_.tree_->viewport()->mapToGlobal(at),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &press);
     return true;
 }
 
-bool LayersPanel::rowShapeForTest(const QString& path) const
+bool LayersPanelTestAccess::rowShapeForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(LayerRowShapeRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(LayerRowShapeRole).toBool();
 }
 
-bool LayersPanel::rowWarpedForTest(const QString& path) const
+bool LayersPanelTestAccess::rowWarpedForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(LayerRowWarpedRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(LayerRowWarpedRole).toBool();
 }
 
-bool LayersPanel::rowSmartObjectForTest(const QString& path) const
+bool LayersPanelTestAccess::rowSmartObjectForTest(const QString& path) const
 {
-    return model_ && model_->indexForPath(path).data(SmartObjectRole).toBool();
+    return panel_.model_ && panel_.model_->indexForPath(path).data(SmartObjectRole).toBool();
 }
 
-bool LayersPanel::rowNameItalicForTest(const QString& path) const
+bool LayersPanelTestAccess::rowNameItalicForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    return index.isValid() && delegate_ && delegate_->nameFont(tree_->font(), index).italic();
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    return index.isValid() && panel_.delegate_ && panel_.delegate_->nameFont(panel_.tree_->font(), index).italic();
 }
 
-bool LayersPanel::rowNameUnderlineForTest(const QString& path) const
+bool LayersPanelTestAccess::rowNameUnderlineForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    return index.isValid() && delegate_ && delegate_->nameFont(tree_->font(), index).underline();
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    return index.isValid() && panel_.delegate_ && panel_.delegate_->nameFont(panel_.tree_->font(), index).underline();
 }
 
-int LayersPanel::rowHeightForTest() const
+int LayersPanelTestAccess::rowHeightForTest() const
 {
-    return delegate_ ? delegate_->rowHeight() : 0;
+    return panel_.delegate_ ? panel_.delegate_->rowHeight() : 0;
 }
 
-QRect LayersPanel::rowThumbRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowThumbRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
-    return delegate_->thumbRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    return panel_.delegate_->thumbRect(QRect(0, 0, vr.width(), vr.height()), index);
 }
 
-QRect LayersPanel::rowEyeRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowEyeRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
-    return delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    return panel_.delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()), index);
 }
 
-QRect LayersPanel::rowNameRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowNameRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
-    return delegate_->nameRect(QRect(0, 0, vr.width(), vr.height()), index);
+    const QRect vr = panel_.tree_->visualRect(index);
+    return panel_.delegate_->nameRect(QRect(0, 0, vr.width(), vr.height()), index);
 }
 
-QString LayersPanel::rowNameTextForTest(const QString& path) const
+QString LayersPanelTestAccess::rowNameTextForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     QString text;
-    delegate_->nameRect(QRect(0, 0, vr.width(), vr.height()), index, tree_->font(), &text);
+    panel_.delegate_->nameRect(QRect(0, 0, vr.width(), vr.height()), index, panel_.tree_->font(), &text);
     return text;
 }
 
-QRect LayersPanel::rowViewportRectForTest(const QString& path) const
+QRect LayersPanelTestAccess::rowViewportRectForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.tree_) {
         return {};
     }
-    tree_->scrollTo(index);
-    return tree_->visualRect(index);
+    panel_.tree_->scrollTo(index);
+    return panel_.tree_->visualRect(index);
 }
 
-bool LayersPanel::eyeGutterCentredForTest(const QString& path) const
+bool LayersPanelTestAccess::eyeGutterCentredForTest(const QString& path) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return false;
     }
-    const QRect vr = tree_->visualRect(index);
-    const QRect eye = delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()));
+    const QRect vr = panel_.tree_->visualRect(index);
+    const QRect eye = panel_.delegate_->eyeRect(QRect(0, 0, vr.width(), vr.height()));
     const int leftPad = eye.left();
     const int rightPad = LayerRowDelegate::kEyeColumn - eye.right() - 1;
     return leftPad > 0 && leftPad == rightPad;
 }
 
-bool LayersPanel::eyeSeparatorPresentForTest(const QString& path) const
+bool LayersPanelTestAccess::eyeSeparatorPresentForTest(const QString& path) const
 {
-    if (!delegate_) {
+    if (!panel_.delegate_) {
         return false;
     }
     const QImage image = rowImageForTest(path);
@@ -1321,15 +1321,15 @@ bool LayersPanel::eyeSeparatorPresentForTest(const QString& path) const
         && separator.red() < 128;
 }
 
-int LayersPanel::dropIndicatorForTest(const QString& source, const QString& hover, int where)
-{    if (!tree_) {
+int LayersPanelTestAccess::dropIndicatorForTest(const QString& source, const QString& hover, int where)
+{    if (!panel_.tree_) {
         return -1;
     }
-    const QModelIndex index = proxyIndexForPath(hover);
+    const QModelIndex index = panel_.proxyIndexForPath(hover);
     if (!index.isValid()) {
         return -1;
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     int y = vr.center().y();
     if (where == 0) {
         y = vr.top() + 1;
@@ -1339,29 +1339,29 @@ int LayersPanel::dropIndicatorForTest(const QString& source, const QString& hove
     const QPoint pos(vr.left() + 4, y);
     QMimeData mime;
     mime.setData(kLayerMimeType, source.toUtf8());
-    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(view_)));
+    mime.setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(panel_.view_)));
     QDragEnterEvent enter(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &enter);
     QDragMoveEvent move(pos, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &move);
-    return tree_->dropIndicatorKindForTest();
+    QCoreApplication::sendEvent(panel_.tree_->viewport(), &move);
+    return panel_.tree_->dropIndicatorKindForTest();
 }
 
-void LayersPanel::expandForTest(const QString& path)
+void LayersPanelTestAccess::expandForTest(const QString& path)
 {
-    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex index = panel_.proxyIndexForPath(path);
     if (index.isValid()) {
-        tree_->expand(index);
+        panel_.tree_->expand(index);
     }
 }
 
-QImage LayersPanel::rowImageForTest(const QString& path, qreal dpr, bool livePalette) const
+QImage LayersPanelTestAccess::rowImageForTest(const QString& path, qreal dpr, bool livePalette) const
 {
-    const QModelIndex index = proxyIndexForPath(path);
-    if (!index.isValid() || !delegate_ || !tree_) {
+    const QModelIndex index = panel_.proxyIndexForPath(path);
+    if (!index.isValid() || !panel_.delegate_ || !panel_.tree_) {
         return {};
     }
-    const QRect vr = tree_->visualRect(index);
+    const QRect vr = panel_.tree_->visualRect(index);
     if (vr.width() <= 0 || vr.height() <= 0) {
         return {};
     }
@@ -1372,7 +1372,7 @@ QImage LayersPanel::rowImageForTest(const QString& path, qreal dpr, bool livePal
     QPainter painter(&image);
     QStyleOptionViewItem option;
     option.rect = QRect(0, 0, vr.width(), vr.height());
-    QPalette palette = tree_->palette();
+    QPalette palette = panel_.tree_->palette();
     if (!livePalette) {
         palette.setColor(QPalette::Window, base);
         palette.setColor(QPalette::Base, base);
@@ -1380,13 +1380,13 @@ QImage LayersPanel::rowImageForTest(const QString& path, qreal dpr, bool livePal
         palette.setColor(QPalette::HighlightedText, QColor(255, 255, 255));
     }
     option.palette = palette;
-    option.widget = tree_;
-    option.font = tree_->font();
+    option.widget = panel_.tree_;
+    option.font = panel_.tree_->font();
     option.state = QStyle::State_Enabled;
-    if (tree_->selectionModel() && tree_->selectionModel()->isSelected(index)) {
+    if (panel_.tree_->selectionModel() && panel_.tree_->selectionModel()->isSelected(index)) {
         option.state |= QStyle::State_Selected;
     }
-    delegate_->paint(&painter, option, index);
+    panel_.delegate_->paint(&painter, option, index);
     painter.end();
     return image;
 }

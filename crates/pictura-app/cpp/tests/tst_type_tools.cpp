@@ -6,7 +6,7 @@
 #include "api/transform_api.h"
 #include "cursor_rendering.h"
 #include "icons.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "type_fonts.h"
 #include "type_text_edit.h"
 #include "panels/numeric_field.h"
@@ -255,7 +255,7 @@ void TypeToolsTest::horizontalTypeTool()
     // its pixels.
     auto* panel = frame.findChild<pictura::LayersPanel*>();
     QVERIFY(panel);
-    const QImage thumb = panel->rowThumbnailForTest(path);
+    const QImage thumb = layersTest(*panel).rowThumbnailForTest(path);
     QVERIFY2(!thumb.isNull(), "type row thumbnail");
     int white = 0;
     int dark = 0;
@@ -1253,11 +1253,11 @@ void TypeToolsTest::typeLayerRowHasNoLockBadge()
     auto* panel = frame.findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(panel);
     panel->refresh();
-    QVERIFY2(panel->lockBadgeLeftForTest(path) < 0, "forced locks show no badge");
+    QVERIFY2(layersTest(*panel).lockBadgeLeftForTest(path) < 0, "forced locks show no badge");
 
     f.view->set_layers_lock(QStringList{path}, QStringLiteral("position"), true);
     panel->refresh();
-    QVERIFY2(panel->lockBadgeLeftForTest(path) >= 0, "a user lock shows the badge");
+    QVERIFY2(layersTest(*panel).lockBadgeLeftForTest(path) >= 0, "a user lock shows the badge");
 }
 
 void TypeToolsTest::dragOutsideMovesTheText()

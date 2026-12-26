@@ -9,7 +9,7 @@
 #include "levels_dialog.h"
 #include "selftest_paint_fixture.h"
 #include "panels/histogram_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/properties_panel.h"
 #include "panels/properties_pixel_layer.h"
@@ -290,7 +290,7 @@ void PropertiesPanelTest::plainDocumentShowsNoProperties()
     QVERIFY2(created && view_ && layers, "properties fixture");
     panel_->setView(view_);
     layers->setView(view_);
-    QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
+    QVERIFY(layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
     panel_->refresh();
     // A new document's single layer is "Layer 0", a pixel layer, so it gets the
     // pixel-layer page rather than No Properties.
@@ -321,7 +321,7 @@ bool PropertiesPanelTest::setupAdjustment(const QString& kind)
     }
     panel_->setView(view_);
     layers_->setView(view_);
-    if (path_.isEmpty() || !layers_->selectRowForTest(path_)) {
+    if (path_.isEmpty() || !layersTest(*layers_).selectRowForTest(path_)) {
         return false;
     }
     view_->set_presented_view(0, 0, 0, 16, 16);
@@ -470,7 +470,7 @@ void PropertiesPanelTest::adjustmentLayerShowsItsName()
 
     panel_->setView(view_);
     layers->setView(view_);
-    QVERIFY2(layers->selectRowForTest(path), "adjustment row selected");
+    QVERIFY2(layersTest(*layers).selectRowForTest(path), "adjustment row selected");
     QVERIFY2(panel_->messageForTest().contains(QStringLiteral("Brightness/Contrast")),
              "adjustment kind named");
 }
@@ -615,7 +615,7 @@ void PropertiesPanelTest::maskSectionAppearsForAMaskedLayer()
     auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY2(view_ && panel_ && layers, "mask fixture");
     layers->setView(view_);
-    QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
+    QVERIFY(layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
     panel_->setView(view_);
     panel_->refresh();
     QVERIFY2(!panel_->maskSectionVisibleForTest(), "no mask section without a mask");
@@ -647,7 +647,7 @@ void PropertiesPanelTest::vectorMaskSectionAppears()
     auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY2(view_ && panel_ && layers, "vector mask fixture");
     layers->setView(view_);
-    QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
+    QVERIFY(layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
     panel_->setView(view_);
     panel_->refresh();
     QVERIFY2(!panel_->vectorMaskSectionVisibleForTest(), "no vector mask section without a mask");
@@ -690,7 +690,7 @@ bool PropertiesPanelTest::setupLayer(const QString& name)
         return false;
     }
     layers->setView(view_);
-    if (!layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path)) {
+    if (!layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path)) {
         return false;
     }
     panel_->setView(view_);
@@ -710,7 +710,7 @@ bool PropertiesPanelTest::setupSizedLayer(const QString& name, int width, int he
         return false;
     }
     layers->setView(view_);
-    if (!layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path)) {
+    if (!layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path)) {
         return false;
     }
     panel_->setView(view_);
@@ -800,7 +800,7 @@ void PropertiesPanelTest::channelMixerCmykGroups()
     QVERIFY(!path.isEmpty());
     panel_->setView(view_);
     layers_->setView(view_);
-    QVERIFY(layers_->selectRowForTest(path));
+    QVERIFY(layersTest(*layers_).selectRowForTest(path));
     view_->set_presented_view(0, 0, 0, 16, 16);
     panel_->refresh();
     auto* group = panel_->findChild<QComboBox*>(QStringLiteral("adjustmentGroup"));
@@ -929,7 +929,7 @@ void PropertiesPanelTest::clipIsEnabledAboveABackground()
     QVERIFY(!path_.isEmpty());
     panel_->setView(view_);
     layers_->setView(view_);
-    QVERIFY(layers_->selectRowForTest(path_));
+    QVERIFY(layersTest(*layers_).selectRowForTest(path_));
     panel_->refresh();
     auto* clip = panel_->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
     QVERIFY(clip != nullptr);
@@ -992,7 +992,7 @@ void PropertiesPanelTest::nonPixelLayerKeepsSummary()
     const QString group = view_->add_group_in(QString());
     QVERIFY(!group.isEmpty());
     layers_->refresh();
-    QVERIFY(layers_->selectRowForTest(group));
+    QVERIFY(layersTest(*layers_).selectRowForTest(group));
     panel_->refresh();
     QCOMPARE(panel_->messageForTest(), QStringLiteral("Group"));
     QVERIFY(!panel_->pixelLayerForTest()->isVisibleTo(panel_));

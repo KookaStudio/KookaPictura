@@ -17,7 +17,7 @@
 #include "layer_new_dialog.h"
 #include "panels/adjustments_panel.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_label_color.h"
 #include "panels/layers_panel_model.h"
 #include "panels/swatches_panel.h"
@@ -576,7 +576,7 @@ void FillLayerEditorTest::thumbDoubleClickOpensEditor()
     panel_->refresh();
     bool seen = false;
     rejectNextModal(&seen);
-    QVERIFY(panel_->doubleClickThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).doubleClickThumbnailForTest(path));
     QVERIFY2(seen, "the Solid Color editor opens from the content thumbnail");
 }
 
@@ -589,7 +589,7 @@ void FillLayerEditorTest::thumbDoubleClickUsesClickedPath()
     panel_->refresh();
     bool seen = false;
     rejectNextModal(&seen);
-    QVERIFY(panel_->doubleClickThumbnailForTest(fill));
+    QVERIFY(layersTest(*panel_).doubleClickThumbnailForTest(fill));
     QVERIFY2(seen, "the clicked fill, not the current layer, opens its editor");
 }
 
@@ -600,7 +600,7 @@ void FillLayerEditorTest::adjustmentThumbOpensProperties()
     const QString path = pictura::selected_layer_paths(*view_).last();
     panel_->refresh();
     QSignalSpy requested(panel_, &pictura::LayersPanel::editContentRequested);
-    QVERIFY(panel_->doubleClickThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).doubleClickThumbnailForTest(path));
     QCOMPARE(requested.count(), 1);
     QVERIFY2(window_->registry()->dispatch(QStringLiteral("layer.contentOptions")),
              "Layer Content Options runs for the adjustment");
@@ -614,9 +614,9 @@ void FillLayerEditorTest::maskThumbKeepsTarget()
     QVERIFY(!path.isEmpty());
     QVERIFY(pictura::layers_api::rowForPath(*view_, path).hasMask);
     panel_->refresh();
-    QVERIFY(panel_->clickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*panel_).clickMaskThumbnailForTest(path));
     QCOMPARE(snapshot().maskTargetPath, path);
-    QVERIFY(panel_->doubleClickMaskForTest(path));
+    QVERIFY(layersTest(*panel_).doubleClickMaskForTest(path));
     QCOMPARE(snapshot().maskTargetPath, path);
 }
 
@@ -624,7 +624,7 @@ void FillLayerEditorTest::backgroundDoubleClickConverts()
 {
     QVERIFY(newDoc(QStringLiteral("BackgroundDouble")));
     rejectNextModal();
-    panel_->doubleClickAtForTest(QStringLiteral("0"), false);
+    layersTest(*panel_).doubleClickAtForTest(QStringLiteral("0"), false);
     QVERIFY(true);
 }
 

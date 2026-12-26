@@ -3,7 +3,7 @@
 #include "api/layers_api.h"
 
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/view_bridge.h"
 
@@ -60,11 +60,11 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->set_layer_name_path(sky, QStringLiteral("sky"));
         view->set_layer_name_path(ground, QStringLiteral("ground"));
         panel->refresh();
-        const int full = panel->visiblePathsForTest().size();
-        panel->setFilterNameForTest(QStringLiteral("sky"), true);
-        const bool named = pathSet(panel->visiblePathsForTest()) == QSet<QString>{sky};
-        panel->setFilterNameForTest(QStringLiteral("SKY"), true);
-        const bool cased = pathSet(panel->visiblePathsForTest()) == QSet<QString>{sky};
+        const int full = layersTest(*panel).visiblePathsForTest().size();
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("sky"), true);
+        const bool named = pathSet(layersTest(*panel).visiblePathsForTest()) == QSet<QString>{sky};
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("SKY"), true);
+        const bool cased = pathSet(layersTest(*panel).visiblePathsForTest()) == QSet<QString>{sky};
         ST_PASS("lfs_name full=%d named=%d cased=%d", full, named ? 1 : 0, cased ? 1 : 0);
         if (full < 3 || !named || !cased) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode201, "name filter");
@@ -93,8 +93,8 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->background_from_layer(QStringLiteral("0"));
         panel->refresh();
         const QString adjustment = pathForKind(view, QStringLiteral("adjustment"));
-        panel->setFilterKindForTest({QStringLiteral("pixel"), QStringLiteral("adjustment")}, true);
-        const QSet<QString> visible = pathSet(panel->visiblePathsForTest());
+        layersTest(*panel).setFilterKindForTest({QStringLiteral("pixel"), QStringLiteral("adjustment")}, true);
+        const QSet<QString> visible = pathSet(layersTest(*panel).visiblePathsForTest());
         const bool kindOk =
             visible == QSet<QString>{pixel, adjustment} && !adjustment.isEmpty();
         ST_PASS("lfs_kind visible=%d", visible.size());
@@ -127,10 +127,10 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->set_layers_blend({shadowMul}, QStringLiteral("mul "));
         view->set_layers_blend({otherMul}, QStringLiteral("mul "));
         panel->refresh();
-        panel->setFilterModeForTest(QStringLiteral("mul "), true);
-        const QSet<QString> modeOnly = pathSet(panel->visiblePathsForTest());
-        panel->setFilterNameForTest(QStringLiteral("shadow"), true);
-        const QSet<QString> modeAndName = pathSet(panel->visiblePathsForTest());
+        layersTest(*panel).setFilterModeForTest(QStringLiteral("mul "), true);
+        const QSet<QString> modeOnly = pathSet(layersTest(*panel).visiblePathsForTest());
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("shadow"), true);
+        const QSet<QString> modeAndName = pathSet(layersTest(*panel).visiblePathsForTest());
         const bool modeOk = modeOnly == QSet<QString>{shadowMul, otherMul};
         const bool andOk = modeAndName == QSet<QString>{shadowMul};
         ST_PASS("lfs_mode mode=%d and=%d", modeOk ? 1 : 0, andOk ? 1 : 0);
@@ -159,8 +159,8 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->set_layer_name_path(plain, QStringLiteral("plain-one"));
         view->set_layers_color({red}, 1);
         panel->refresh();
-        panel->setFilterColorForTest(1, true);
-        const bool colorOk = pathSet(panel->visiblePathsForTest()) == QSet<QString>{red};
+        layersTest(*panel).setFilterColorForTest(1, true);
+        const bool colorOk = pathSet(layersTest(*panel).visiblePathsForTest()) == QSet<QString>{red};
         ST_PASS("lfs_color ok=%d", colorOk ? 1 : 0);
         if (!colorOk) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode204, "color filter");
@@ -186,11 +186,11 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->add_layer_in(QString());
         panel->refresh();
         const int rows = pictura::layers_api::rowCount(*view);
-        panel->setFilterNameForTest(QStringLiteral("no-such-layer-xyz"), true);
-        const bool empty = panel->visiblePathsForTest().isEmpty();
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("no-such-layer-xyz"), true);
+        const bool empty = layersTest(*panel).visiblePathsForTest().isEmpty();
         const bool unchanged = pictura::layers_api::rowCount(*view) == rows;
-        panel->setFilterNameForTest(QString(), false);
-        const bool restored = panel->visiblePathsForTest().size() == rows;
+        layersTest(*panel).setFilterNameForTest(QString(), false);
+        const bool restored = layersTest(*panel).visiblePathsForTest().size() == rows;
         ST_PASS("lfs_none empty=%d unchanged=%d restored=%d", empty ? 1 : 0,
                 unchanged ? 1 : 0, restored ? 1 : 0);
         if (!empty || !unchanged || !restored) {
@@ -219,8 +219,8 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         view->set_layer_name_path(match, QStringLiteral("match"));
         view->set_layer_name_path(sibling, QStringLiteral("sibling"));
         panel->refresh();
-        panel->setFilterNameForTest(QStringLiteral("match"), true);
-        const QSet<QString> visible = pathSet(panel->visiblePathsForTest());
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("match"), true);
+        const QSet<QString> visible = pathSet(layersTest(*panel).visiblePathsForTest());
         const bool ancestorOk = visible == QSet<QString>{group, match};
         ST_PASS("lfs_ancestor visible=%d ok=%d", visible.size(), ancestorOk ? 1 : 0);
         if (!ancestorOk) {
@@ -247,10 +247,10 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         panel->refresh();
         const int history = view->history_count();
         const bool dirty = view->is_dirty();
-        panel->setFilterNameForTest(QStringLiteral("layer"), true);
-        panel->setFilterKindForTest({QStringLiteral("pixel")}, true);
-        panel->setFilterAttributeForTest(QStringLiteral("visible"), true);
-        panel->setFilterNameForTest(QString(), false);
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("layer"), true);
+        layersTest(*panel).setFilterKindForTest({QStringLiteral("pixel")}, true);
+        layersTest(*panel).setFilterAttributeForTest(QStringLiteral("visible"), true);
+        layersTest(*panel).setFilterNameForTest(QString(), false);
         const bool historyOk = view->history_count() == history;
         const bool dirtyOk = view->is_dirty() == dirty;
         ST_PASS("lfs_toggle history=%d dirty=%d", historyOk ? 1 : 0, dirtyOk ? 1 : 0);
@@ -277,11 +277,11 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         const QString layer = view->add_layer_in(QString());
         view->set_layer_name_path(layer, QStringLiteral("ground"));
         panel->refresh();
-        panel->setFilterNameForTest(QStringLiteral("sky"), true);
-        const bool hidden = panel->visiblePathsForTest().isEmpty();
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("sky"), true);
+        const bool hidden = layersTest(*panel).visiblePathsForTest().isEmpty();
         view->set_layer_name_path(layer, QStringLiteral("sky"));
         panel->refresh();
-        const bool shown = pathSet(panel->visiblePathsForTest()) == QSet<QString>{layer};
+        const bool shown = pathSet(layersTest(*panel).visiblePathsForTest()) == QSet<QString>{layer};
         ST_PASS("lfs_live hidden=%d shown=%d", hidden ? 1 : 0, shown ? 1 : 0);
         if (!hidden || !shown) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode208, "live filter");
@@ -306,8 +306,8 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         const QString target = viewA->add_layer_in(QString());
         viewA->set_layer_name_path(target, QStringLiteral("target"));
         panel->refresh();
-        panel->setFilterNameForTest(QStringLiteral("target"), true);
-        const bool filtered = pathSet(panel->visiblePathsForTest()) == QSet<QString>{target};
+        layersTest(*panel).setFilterNameForTest(QStringLiteral("target"), true);
+        const bool filtered = pathSet(layersTest(*panel).visiblePathsForTest()) == QSet<QString>{target};
 
         const bool createdB = frame.newDocument(QStringLiteral("FilterResetB"), 16, 16,
                                                 QStringLiteral("rgb"), 8,
@@ -319,8 +319,8 @@ int pictura::runLayersFilterChecks(pictura::PicturaMainWindow& frame)
         const int docB = frame.activeDocumentIndex();
         panel->setView(viewB);
         panel->refresh();
-        const bool minimal = pathSet(panel->visiblePathsForTest()) == pathSet(allPaths(viewB));
-        const bool dimensionOk = panel->filterDimensionForTest() == 1;
+        const bool minimal = pathSet(layersTest(*panel).visiblePathsForTest()) == pathSet(allPaths(viewB));
+        const bool dimensionOk = layersTest(*panel).filterDimensionForTest() == 1;
         ST_PASS("lfs_reset filtered=%d dimension=%d minimal=%d", filtered ? 1 : 0,
                 dimensionOk ? 1 : 0, minimal ? 1 : 0);
         if (!filtered || !dimensionOk || !minimal) {

@@ -50,7 +50,7 @@
 #include "gpu_probe.h"
 #include "icons.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "preferences_dialog.h"
@@ -2612,7 +2612,7 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             }
         }
         const QString soloPath = QStringLiteral("1/0");
-        anatomyPanel->toggleSoloForTest(soloPath);
+        layersTest(*anatomyPanel).toggleSoloForTest(soloPath);
         anatomyPanel->refresh();
         bool soloOk = true;
         for (int i = 0; i < pictura::layers_api::rowCount(*anatomyView); ++i) {
@@ -2629,7 +2629,7 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         }
         const bool soloRedo = anatomyView->redo();
         anatomyPanel->refresh();
-        anatomyPanel->toggleSoloForTest(anatomyGroup);
+        layersTest(*anatomyPanel).toggleSoloForTest(anatomyGroup);
         anatomyPanel->refresh();
         bool soloRestoreOk = soloRedo;
         for (int i = 0; soloRestoreOk && i < pictura::layers_api::rowCount(*anatomyView); ++i) {
@@ -2651,8 +2651,8 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         anatomyPanel->refresh();
         QCoreApplication::processEvents();
         auto anatomyEdit = [anatomyPanel](const QString& path, const QString& text, int key) {
-            QLineEdit* editor = anatomyPanel->openRenameEditorForTest(path);
-            QObject* delegate = anatomyPanel->itemDelegateForTest();
+            QLineEdit* editor = layersTest(*anatomyPanel).openRenameEditorForTest(path);
+            QObject* delegate = layersTest(*anatomyPanel).itemDelegateForTest();
             if (!editor || !delegate) {
                 return false;
             }
@@ -2705,18 +2705,18 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         const bool defaultsOk =
             anatomyFresh.layersThumbSize == 2 && anatomyFresh.layersThumbContents == 0
             && anatomyFresh.layersExpandNewEffects
-            && anatomyPanel->thumbSizeIndexForTest() == 2
-            && anatomyPanel->thumbContentsForTest() == 0
-            && anatomyPanel->expandNewEffectsForTest();
-        anatomyPanel->setOptionsForTest(3, 1, false);
+            && layersTest(*anatomyPanel).thumbSizeIndexForTest() == 2
+            && layersTest(*anatomyPanel).thumbContentsForTest() == 0
+            && layersTest(*anatomyPanel).expandNewEffectsForTest();
+        layersTest(*anatomyPanel).setOptionsForTest(3, 1, false);
         const pictura::SessionState anatomySaved = pictura::loadSession();
         auto* anatomyReloaded = new pictura::LayersPanel();
         const bool roundtripOk =
             anatomySaved.layersThumbSize == 3 && anatomySaved.layersThumbContents == 1
             && !anatomySaved.layersExpandNewEffects
-            && anatomyReloaded->thumbSizeIndexForTest() == 3
-            && anatomyReloaded->thumbContentsForTest() == 1
-            && !anatomyReloaded->expandNewEffectsForTest();
+            && layersTest(*anatomyReloaded).thumbSizeIndexForTest() == 3
+            && layersTest(*anatomyReloaded).thumbContentsForTest() == 1
+            && !layersTest(*anatomyReloaded).expandNewEffectsForTest();
         delete anatomyReloaded;
         ST_BEGIN("options_defaults");
         ST_PASS("options defaults=%d roundtrip=%d", defaultsOk ? 1 : 0, roundtripOk ? 1 : 0);
@@ -2729,18 +2729,18 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         // clip role is plumbed consistently (and the group expand indicator).
         const bool badgeMask =
             pictura::layers_api::rowAt(*anatomyView, rowOf(QStringLiteral("2"))).hasMask
-            && anatomyPanel->rowHasMaskForTest(QStringLiteral("2"));
+            && layersTest(*anatomyPanel).rowHasMaskForTest(QStringLiteral("2"));
         const bool badgeFx =
             pictura::layers_api::rowAt(*anatomyView, rowOf(QStringLiteral("2"))).hasAdjustment
-            && anatomyPanel->rowHasAdjustmentForTest(QStringLiteral("2"));
-        bool badgeClip = anatomyPanel->rowExpandableForTest(QStringLiteral("1"))
-                            && anatomyPanel->rowExpandableForTest(QStringLiteral("1/2"));
+            && layersTest(*anatomyPanel).rowHasAdjustmentForTest(QStringLiteral("2"));
+        bool badgeClip = layersTest(*anatomyPanel).rowExpandableForTest(QStringLiteral("1"))
+                            && layersTest(*anatomyPanel).rowExpandableForTest(QStringLiteral("1/2"));
         for (int i = 0; i < pictura::layers_api::rowCount(*anatomyView); ++i) {
             const QString path = pictura::layers_api::rowAt(*anatomyView, i).path;
             badgeClip = badgeClip
-                           && anatomyPanel->rowClippingForTest(path)
+                           && layersTest(*anatomyPanel).rowClippingForTest(path)
                                   == pictura::layers_api::rowAt(*anatomyView, i).clipping
-                           && !anatomyPanel->rowClipBaseForTest(path);
+                           && !layersTest(*anatomyPanel).rowClipBaseForTest(path);
         }
         ST_BEGIN("badges_mask");
         ST_PASS("badges mask=%d fx=%d clip=%d", badgeMask ? 1 : 0, badgeFx ? 1 : 0, badgeClip ? 1 : 0);
@@ -2749,9 +2749,9 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
         }
 
         // m39_tooltip (111): every row's tooltip is "<name> (<kind>)".
-        const QString groupTip = anatomyPanel->rowToolTipForTest(QStringLiteral("1"));
-        const QString pixelTip = anatomyPanel->rowToolTipForTest(QStringLiteral("1/1"));
-        const QString adjTip = anatomyPanel->rowToolTipForTest(QStringLiteral("2"));
+        const QString groupTip = layersTest(*anatomyPanel).rowToolTipForTest(QStringLiteral("1"));
+        const QString pixelTip = layersTest(*anatomyPanel).rowToolTipForTest(QStringLiteral("1/1"));
+        const QString adjTip = layersTest(*anatomyPanel).rowToolTipForTest(QStringLiteral("2"));
         const bool tipOk =
             groupTip
                 == QStringLiteral("%1 (group)")

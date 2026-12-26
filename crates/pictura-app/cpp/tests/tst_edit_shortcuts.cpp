@@ -9,7 +9,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "panels/history_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "api/paint_bridge.h"
 
@@ -475,9 +475,9 @@ void EditShortcutsTest::backgroundCopyIsUnlockedAndTheLockBadgeUnlocks()
     QVERIFY(panel);
     panel->setView(view);
     panel->refresh();
-    QVERIFY(panel->lockBadgeLeftForTest(QStringLiteral("1")) < 0);
+    QVERIFY(layersTest(*panel).lockBadgeLeftForTest(QStringLiteral("1")) < 0);
     const int history = view->history_count();
-    QVERIFY(panel->clickLockBadgeForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*panel).clickLockBadgeForTest(QStringLiteral("0")));
     QCOMPARE(view->layer_kind(0), QStringLiteral("pixel"));
     QCOMPARE(view->layer_lock(0), 0);
     QCOMPARE(view->history_count(), history + 1);

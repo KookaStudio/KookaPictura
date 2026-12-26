@@ -14,7 +14,7 @@
 #include "layer_new_dialog.h"
 #include "panels/adjustments_panel.h"
 #include "panels/channels_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/numeric_field.h"
 #include "panels/panel_group.h"
 #include "panels/properties_panel.h"
@@ -484,13 +484,13 @@ void AdjustmentsPanelTest::selectiveColorFollowsExternalMaskSolo()
     window_->show();
     auto* tile = panel()->buttonByIdForTest(QStringLiteral("selective-color"));
     QTRY_VERIFY(tile->isEnabled());
-    QTRY_VERIFY(layers()->rowHasMaskForTest(path));
+    QTRY_VERIFY(layersTest(*layers()).rowHasMaskForTest(path));
     QCOMPARE(channels()->currentChannelForTest(), 0);
 
-    QVERIFY(layers()->altClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*layers()).altClickMaskThumbnailForTest(path));
     QTRY_VERIFY(!tile->isEnabled());
     compareSelectiveColorAvailability(false);
-    QVERIFY(layers()->altClickMaskThumbnailForTest(path));
+    QVERIFY(layersTest(*layers()).altClickMaskThumbnailForTest(path));
     QTRY_VERIFY(tile->isEnabled());
     compareSelectiveColorAvailability(true);
 
@@ -657,7 +657,7 @@ void AdjustmentsPanelTest::adjustmentClipsToRasterBase()
     QVERIFY(layers && properties);
     layers->setView(view);
     properties->setView(view);
-    QVERIFY(layers->selectRowForTest(adjustment));
+    QVERIFY(layersTest(*layers).selectRowForTest(adjustment));
     properties->refresh();
     QCoreApplication::processEvents();
 
@@ -671,7 +671,7 @@ void AdjustmentsPanelTest::adjustmentClipsToRasterBase()
     registry->refresh();
     QVERIFY(create->isEnabled());
     QVERIFY(!release->isEnabled());
-    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+    QVERIFY(layersTest(*layers).rowMenuEnabledForPathForTest(adjustment,
                                                 QStringLiteral("Create Clipping Mask")));
     auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
     QVERIFY(clip);
@@ -689,7 +689,7 @@ void AdjustmentsPanelTest::adjustmentClipsToRasterBase()
     QCoreApplication::processEvents();
     registry->refresh();
     QVERIFY(release->isEnabled());
-    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+    QVERIFY(layersTest(*layers).rowMenuEnabledForPathForTest(adjustment,
                                                 QStringLiteral("Release Clipping Mask")));
     properties->refresh();
     QVERIFY(clip->isChecked() && clip->isEnabled());
@@ -722,7 +722,7 @@ void AdjustmentsPanelTest::adjustmentClipsToBackground()
     QVERIFY(layers && properties);
     layers->setView(view);
     properties->setView(view);
-    QVERIFY(layers->selectRowForTest(adjustment));
+    QVERIFY(layersTest(*layers).selectRowForTest(adjustment));
     properties->refresh();
     QCoreApplication::processEvents();
 
@@ -735,7 +735,7 @@ void AdjustmentsPanelTest::adjustmentClipsToBackground()
     QVERIFY(create && release);
     registry->refresh();
     QVERIFY(create->isEnabled());
-    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+    QVERIFY(layersTest(*layers).rowMenuEnabledForPathForTest(adjustment,
                                                 QStringLiteral("Create Clipping Mask")));
     auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
     QVERIFY(clip && clip->isEnabled());
@@ -767,7 +767,7 @@ void AdjustmentsPanelTest::adjustmentClipNeedsABase()
     QVERIFY(layers && properties);
     layers->setView(view);
     properties->setView(view);
-    QVERIFY(layers->selectRowForTest(adjustment));
+    QVERIFY(layersTest(*layers).selectRowForTest(adjustment));
     properties->refresh();
     QCoreApplication::processEvents();
 
@@ -778,7 +778,7 @@ void AdjustmentsPanelTest::adjustmentClipNeedsABase()
     QVERIFY(create);
     registry->refresh();
     QVERIFY(!create->isEnabled());
-    QVERIFY(!layers->rowMenuEnabledForPathForTest(adjustment,
+    QVERIFY(!layersTest(*layers).rowMenuEnabledForPathForTest(adjustment,
                                                  QStringLiteral("Create Clipping Mask")));
     auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
     QVERIFY(clip && !clip->isEnabled());

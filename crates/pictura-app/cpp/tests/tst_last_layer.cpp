@@ -9,7 +9,7 @@
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/view_bridge.h"
 
@@ -79,14 +79,14 @@ void LastLayerTest::theLastLayerCannotBeDeleted()
     panel->refresh();
     registry->refresh();
     QCOMPARE(view->layer_count(), 2);
-    QVERIFY(panel->deleteButtonEnabledForTest());
-    QVERIFY(panel->rowMenuEnabledForPathForTest(extra, QStringLiteral("Delete Layer")));
+    QVERIFY(layersTest(*panel).deleteButtonEnabledForTest());
+    QVERIFY(layersTest(*panel).rowMenuEnabledForPathForTest(extra, QStringLiteral("Delete Layer")));
     QVERIFY(deleteCommand->isEnabled());
     QAction* flyoutWithExtra = flyoutDelete();
     QVERIFY(flyoutWithExtra != nullptr);
     QVERIFY2(flyoutWithExtra->isEnabled(), "the flyout Delete is enabled with two layers");
 
-    panel->clickDeleteButtonForTest();
+    layersTest(*panel).clickDeleteButtonForTest();
     QCoreApplication::processEvents();
     panel->refresh();
     registry->refresh();
@@ -95,8 +95,8 @@ void LastLayerTest::theLastLayerCannotBeDeleted()
     // The last layer: every delete entry point is greyed out.
     const QString last = panel->currentPath();
     QVERIFY(!last.isEmpty());
-    QVERIFY2(!panel->deleteButtonEnabledForTest(), "trash greyed out");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(last, QStringLiteral("Delete Layer")),
+    QVERIFY2(!layersTest(*panel).deleteButtonEnabledForTest(), "trash greyed out");
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(last, QStringLiteral("Delete Layer")),
              "row menu greyed out");
     QVERIFY2(!deleteCommand->isEnabled(), "Layer > Delete > Layer greyed out");
     QAction* flyoutLast = flyoutDelete();

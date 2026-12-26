@@ -9,7 +9,7 @@
 #include "image_view.h"
 #include "levels_dialog.h"
 #include "panels/curve_widget.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/properties_panel.h"
 #include "qt_test_support.h"
@@ -108,7 +108,7 @@ pictura::PropertiesPanel* CurvesControlsTest::addCurves()
     panel->setView(view_);
     for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
         const auto row = pictura::layers_api::rowAt(*view_, i);
-        if (row.hasAdjustment && layers->selectRowForTest(row.path)) {
+        if (row.hasAdjustment && layersTest(*layers).selectRowForTest(row.path)) {
             panel->refresh();
             return panel;
         }
@@ -437,7 +437,7 @@ void CurvesControlsTest::curvesPropertiesLayout()
         }
     }
     QVERIFY(!levelsPath.isEmpty());
-    QVERIFY(layers->selectRowForTest(levelsPath));
+    QVERIFY(layersTest(*layers).selectRowForTest(levelsPath));
     panel->refresh();
     QCOMPARE(panel->currentPath(), levelsPath);
     QVERIFY(!canvas->filterPreviewShownForTest());

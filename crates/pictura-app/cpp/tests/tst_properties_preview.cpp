@@ -7,7 +7,7 @@
 #include "api/layers_api.h"
 
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 
 #include "api/view_bridge.h"
@@ -81,7 +81,7 @@ bool PropertiesPreviewTest::setupAdjustment(const QString& kind)
     }
     panel_->setView(view_);
     layers_->setView(view_);
-    if (path_.isEmpty() || !layers_->selectRowForTest(path_)) {
+    if (path_.isEmpty() || !layersTest(*layers_).selectRowForTest(path_)) {
         return false;
     }
     // The canvas would report this on its next paint; the test reports it

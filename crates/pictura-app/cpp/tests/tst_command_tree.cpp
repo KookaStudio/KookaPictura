@@ -22,7 +22,7 @@
 #include "layer_new_dialog.h"
 #include "icons.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/panel_column_internal.h"
 #include "panels/panel_group.h"
@@ -147,23 +147,23 @@ void CommandTreeTest::menusPanel()
         QStringLiteral("None"),  QStringLiteral("Red"),  QStringLiteral("Orange"),
         QStringLiteral("Yellow"), QStringLiteral("Green"), QStringLiteral("Blue"),
         QStringLiteral("Violet"), QStringLiteral("Gray")};
-    QVERIFY2(panel->colorLabelTextsForTest() == expectedColor, "color label menu");
+    QVERIFY2(layersTest(*panel).colorLabelTextsForTest() == expectedColor, "color label menu");
 
-    QVERIFY2(panel->rowMenuEnabledForTest(QStringLiteral("pixel"),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForTest(QStringLiteral("pixel"),
                                           QStringLiteral("Add Layer Mask")),
              "wired mask row is enabled");
-    QVERIFY2(panel->rowMenuEnabledForTest(QStringLiteral("pixel"),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForTest(QStringLiteral("pixel"),
                                           QStringLiteral("Blending Options…")),
              "Blending Options follows the active layer");
-    QVERIFY2(!panel->rowMenuToolTipForTest(QStringLiteral("pixel"),
+    QVERIFY2(!layersTest(*panel).rowMenuToolTipForTest(QStringLiteral("pixel"),
                                            QStringLiteral("Blending Options…"))
                   .contains(QStringLiteral("not implemented yet")),
              "Blending Options is implemented (no not-implemented tooltip)");
-    QVERIFY2(panel->rowMenuEnabledForTest(QStringLiteral("pixel"),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForTest(QStringLiteral("pixel"),
                                           QStringLiteral("New Layer")),
              "wired pixel row is enabled");
 
-    const QStringList background = panel->rowMenuTextsForTest(QStringLiteral("background"));
+    const QStringList background = layersTest(*panel).rowMenuTextsForTest(QStringLiteral("background"));
     QVERIFY2(background.contains(QStringLiteral("Layer from Background…")),
              "the Background has the brief menu");
     QVERIFY2(!background.contains(QStringLiteral("Rename")),
@@ -761,7 +761,7 @@ void CommandTreeTest::layerMenuGroupsAndDelete()
     QCOMPARE(del->text(), QStringLiteral("Delete Layer"));
     const QString doomed = view->add_layer_in(QString());
     panel->refresh();
-    QVERIFY(panel->selectRowForTest(doomed));
+    QVERIFY(layersTest(*panel).selectRowForTest(doomed));
     registry->refresh();
     QVERIFY(del->isEnabled());
     const int before = pictura::layers_api::rowCount(*view);
@@ -786,7 +786,7 @@ void CommandTreeTest::layerContentOptions()
         window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
     pictura::PanelColumn* column = window_->panelColumn();
     QVERIFY(layers && props && column);
-    QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view, 0).path));
+    QVERIFY(layersTest(*layers).selectRowForTest(pictura::layers_api::rowAt(*view, 0).path));
 
     pictura::CommandRegistry* registry = window_->registry();
     QVERIFY(registry != nullptr);
@@ -812,7 +812,7 @@ void CommandTreeTest::layerContentOptions()
     }
     QVERIFY2(!path.isEmpty(), "adjustment row");
     layers->refresh();
-    QVERIFY(layers->selectRowForTest(path));
+    QVERIFY(layersTest(*layers).selectRowForTest(path));
     registry->refresh();
     QVERIFY2(action->isEnabled(), "enabled for an adjustment layer");
     QVERIFY2(registry->dispatch(id), "dispatch Layer Content Options");

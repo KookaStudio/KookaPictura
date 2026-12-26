@@ -23,6 +23,15 @@ fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
 }
 
+#[test]
+fn layers_panel_keeps_test_hooks_out_of_production_header() {
+    let header = include_str!("../cpp/panels/layers_panel.h");
+    assert!(
+        !header.contains("ForTest"),
+        "declare Layers panel hooks in layers_panel_test_access.h"
+    );
+}
+
 fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();

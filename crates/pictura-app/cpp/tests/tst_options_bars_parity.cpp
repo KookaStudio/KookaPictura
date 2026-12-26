@@ -11,7 +11,7 @@
 #include "image_view.h"
 #include "options_bar.h"
 #include "panels/brush_preset_picker.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/numeric_field.h"
 #include "selftest_paint_fixture.h"
 #include "tools.h"
@@ -161,7 +161,7 @@ void OptionsBarsParityTest::moveControlsAndAlignToCanvas()
     QCoreApplication::processEvents();
     // The Layers model refreshes on a 120 ms debounce; wait for the copy's row
     // before selecting it.
-    QTRY_VERIFY(panel->selectRowForTest(layer));
+    QTRY_VERIFY(layersTest(*panel).selectRowForTest(layer));
     window_->setActiveTool(pictura::ToolId::Move);
 
     auto* autoSelect = window_->findChild<QComboBox*>(QStringLiteral("optionsMoveAutoSelect"));
@@ -219,7 +219,7 @@ void OptionsBarsParityTest::moveAutoSelectPicksTheTopmostLayer()
     const QString copy = view->layer_via_copy(QStringLiteral("0"));
     QVERIFY(!copy.isEmpty());
     view->deselect();
-    QTRY_VERIFY(panel->selectRowForTest(copy));
+    QTRY_VERIFY(layersTest(*panel).selectRowForTest(copy));
     view->set_active_layer(QStringLiteral("0"));
 
     window_->setActiveTool(pictura::ToolId::Move);

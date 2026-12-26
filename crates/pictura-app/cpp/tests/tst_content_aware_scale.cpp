@@ -9,7 +9,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "panels/numeric_field.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/channels_panel.h"
 #include "qt_test_support.h"
 #include "tools.h"
@@ -299,7 +299,7 @@ void ContentAwareScaleTest::exclusiveSession()
     auto* panel = window_->findChild<pictura::LayersPanel*>();
     QVERIFY(panel);
     const auto clickOther = [&]() {
-        QVERIFY(panel->clickRowForTest(QStringLiteral("0")));
+        QVERIFY(layersTest(*panel).clickRowForTest(QStringLiteral("0")));
         QCoreApplication::processEvents();
     };
     QVERIFY(beginScale());

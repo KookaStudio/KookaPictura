@@ -6,7 +6,7 @@
 
 #include "frame.h"
 #include "layer_style_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "api/layers_bridge.h"
@@ -141,15 +141,15 @@ void LayersEffectsTest::nestedEffectRows()
     setupSquare();
     addDropShadow();
 
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx")));
-    QCOMPARE(panel_->rowKindForTest(QStringLiteral("1/@fx")), QStringLiteral("layer-effects"));
-    QCOMPARE(panel_->rowNameForTest(QStringLiteral("1/@fx")), QStringLiteral("Effects"));
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
-    QCOMPARE(panel_->rowKindForTest(QStringLiteral("1/@fx/dropShadow")),
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
+    QCOMPARE(layersTest(*panel_).rowKindForTest(QStringLiteral("1/@fx")), QStringLiteral("layer-effects"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(QStringLiteral("1/@fx")), QStringLiteral("Effects"));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
+    QCOMPARE(layersTest(*panel_).rowKindForTest(QStringLiteral("1/@fx/dropShadow")),
              QStringLiteral("layer-effect"));
-    QCOMPARE(panel_->rowNameForTest(QStringLiteral("1/@fx/dropShadow")),
+    QCOMPARE(layersTest(*panel_).rowNameForTest(QStringLiteral("1/@fx/dropShadow")),
              QStringLiteral("Drop Shadow"));
-    QVERIFY(panel_->rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")));
 }
 
 void LayersEffectsTest::effectsEyeTogglesMaster()
@@ -159,13 +159,13 @@ void LayersEffectsTest::effectsEyeTogglesMaster()
     QCOMPARE(styleValue("fx.visible"), 1.0);
     const int states = view_->history_count();
 
-    QVERIFY(panel_->clickRowEyeForTest(QStringLiteral("1/@fx")));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(QStringLiteral("1/@fx")));
     QCoreApplication::processEvents();
     QCOMPARE(styleValue("fx.visible"), 0.0);
     QCOMPARE(view_->history_count(), states + 1);
-    QVERIFY(!panel_->rowVisibleForTest(QStringLiteral("1/@fx")));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(QStringLiteral("1/@fx")));
 
-    QVERIFY(panel_->clickRowEyeForTest(QStringLiteral("1/@fx")));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(QStringLiteral("1/@fx")));
     QCoreApplication::processEvents();
     QCOMPARE(styleValue("fx.visible"), 1.0);
 }
@@ -177,13 +177,13 @@ void LayersEffectsTest::effectEyeTogglesOne()
     QCOMPARE(styleValue("dropShadow.on"), 1.0);
     const int states = view_->history_count();
 
-    QVERIFY(panel_->clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
     QCoreApplication::processEvents();
     QCOMPARE(styleValue("dropShadow.on"), 0.0);
     QCOMPARE(view_->history_count(), states + 1);
     // The effect stays listed so it can be switched back on.
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
-    QVERIFY(!panel_->rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")));
 }
 
 void LayersEffectsTest::repeatedRowsAddressTheirInstances()
@@ -203,7 +203,7 @@ void LayersEffectsTest::repeatedRowsAddressTheirInstances()
         opacity->setValue(63);
         dialog.accept();
     }
-    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
+    QTRY_VERIFY(layersTest(*panel_).rowExistsForTest(repeat));
 
     auto* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree);
@@ -215,21 +215,21 @@ void LayersEffectsTest::repeatedRowsAddressTheirInstances()
     QCOMPARE(model->index(1, 0, group).data(pictura::PathRole).toString(), repeat);
     QCOMPARE(model->index(2, 0, group).data(pictura::PathRole).toString(),
              QStringLiteral("1/@fx/dropShadow"));
-    QCOMPARE(panel_->rowNameForTest(primary), QStringLiteral("Color Overlay 1"));
-    QCOMPARE(panel_->rowNameForTest(repeat), QStringLiteral("Color Overlay 2"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(primary), QStringLiteral("Color Overlay 1"));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(repeat), QStringLiteral("Color Overlay 2"));
 
     const int states = view_->history_count();
-    QVERIFY(panel_->clickRowEyeForTest(repeat));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(repeat));
     QCOMPARE(styleValue("colorOverlay.on"), 1.0);
     QCOMPARE(styleValue("colorOverlay#1.on"), 0.0);
     QCOMPARE(styleValue("dropShadow.on"), 1.0);
     QCOMPARE(view_->history_count(), states + 1);
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Hide Color Overlay 2"));
-    QVERIFY(!panel_->rowVisibleForTest(repeat));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(repeat));
 
     QString opened;
     int openedOpacity = -1;
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         if (auto* style = qobject_cast<pictura::LayerStyleDialog*>(&dialog)) {
             opened = style->rowKeys().value(style->currentPage());
             if (auto* spin = style->findChild<QSpinBox*>(opened + QStringLiteral(".opacity"))) {
@@ -238,21 +238,21 @@ void LayersEffectsTest::repeatedRowsAddressTheirInstances()
         }
         return false;
     });
-    const bool openedRepeat = panel_->doubleClickRowCenterForTest(repeat);
-    panel_->setDialogDriverForTest(nullptr);
+    const bool openedRepeat = layersTest(*panel_).doubleClickRowCenterForTest(repeat);
+    layersTest(*panel_).setDialogDriverForTest(nullptr);
     QVERIFY(openedRepeat);
     QCOMPARE(opened, QStringLiteral("colorOverlay#1"));
     QCOMPARE(openedOpacity, 63);
     QCOMPARE(styleValue("colorOverlay#1.on"), 0.0);
 
-    QVERIFY(panel_->clickRowEyeForTest(repeat));
-    QVERIFY(panel_->clickRowEyeForTest(primary));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(repeat));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(primary));
     QCOMPARE(styleValue("colorOverlay.on"), 0.0);
     QCOMPARE(styleValue("colorOverlay#1.on"), 1.0);
-    panel_->setFilterEffectForTest(QStringLiteral("colorOverlay"), true);
+    layersTest(*panel_).setFilterEffectForTest(QStringLiteral("colorOverlay"), true);
     const bool admitted = indexForPath(model, path).isValid();
     const bool excluded = !indexForPath(model, QStringLiteral("0")).isValid();
-    panel_->setFilterEffectForTest(QString(), false);
+    layersTest(*panel_).setFilterEffectForTest(QString(), false);
     QVERIFY(admitted && excluded);
 }
 
@@ -272,8 +272,8 @@ void LayersEffectsTest::repeatedRowsFollowAppliedChanges()
         opacity->setValue(63);
         dialog.accept();
     }
-    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
-    QVERIFY(panel_->clickRowEyeForTest(repeat));
+    QTRY_VERIFY(layersTest(*panel_).rowExistsForTest(repeat));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(repeat));
     {
         pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
         dialog.effectList()->setCurrentRow(dialog.rowKeys().indexOf(QStringLiteral("colorOverlay#1")));
@@ -282,8 +282,8 @@ void LayersEffectsTest::repeatedRowsFollowAppliedChanges()
         up->click();
         dialog.accept();
     }
-    QTRY_VERIFY(panel_->rowVisibleForTest(repeat));
-    QVERIFY(!panel_->rowVisibleForTest(primary));
+    QTRY_VERIFY(layersTest(*panel_).rowVisibleForTest(repeat));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(primary));
     QCOMPARE(styleValue("colorOverlay.opacity"), 63.0);
 
     QTemporaryDir dir;
@@ -294,12 +294,12 @@ void LayersEffectsTest::repeatedRowsFollowAppliedChanges()
     QVERIFY(window_->openDocumentAtPath(file));
     view_ = window_->activeView();
     QVERIFY(view_);
-    if (!panel_->rowExistsForTest(repeat)) {
-        QVERIFY(panel_->clickListToggleForTest(path));
+    if (!layersTest(*panel_).rowExistsForTest(repeat)) {
+        QVERIFY(layersTest(*panel_).clickListToggleForTest(path));
     }
-    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
-    QVERIFY(!panel_->rowVisibleForTest(primary));
-    QVERIFY(panel_->rowVisibleForTest(repeat));
+    QTRY_VERIFY(layersTest(*panel_).rowExistsForTest(repeat));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(primary));
+    QVERIFY(layersTest(*panel_).rowVisibleForTest(repeat));
     QCOMPARE(styleValue("colorOverlay.opacity"), 63.0);
 
     {
@@ -309,25 +309,25 @@ void LayersEffectsTest::repeatedRowsFollowAppliedChanges()
         remove->click();
         dialog.accept();
     }
-    QTRY_VERIFY(!panel_->rowExistsForTest(repeat));
-    QCOMPARE(panel_->rowNameForTest(primary), QStringLiteral("Color Overlay"));
-    QVERIFY(!panel_->rowVisibleForTest(primary));
+    QTRY_VERIFY(!layersTest(*panel_).rowExistsForTest(repeat));
+    QCOMPARE(layersTest(*panel_).rowNameForTest(primary), QStringLiteral("Color Overlay"));
+    QVERIFY(!layersTest(*panel_).rowVisibleForTest(primary));
 }
 
 void LayersEffectsTest::newStyleStartsExpanded()
 {
     setupSquare();
-    QVERIFY(!panel_->rowExistsForTest(QStringLiteral("1/@fx")));
+    QVERIFY(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
     addDropShadow();
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx")));
-    QVERIFY(panel_->rowExpandedForTest(QStringLiteral("1")));
-    QVERIFY(panel_->rowExpandedForTest(QStringLiteral("1/@fx")));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
+    QVERIFY(layersTest(*panel_).rowExpandedForTest(QStringLiteral("1")));
+    QVERIFY(layersTest(*panel_).rowExpandedForTest(QStringLiteral("1/@fx")));
 }
 
 void LayersEffectsTest::unstyledLayerHasNoGroup()
 {
     setupSquare();
-    QVERIFY(!panel_->rowExistsForTest(QStringLiteral("1/@fx")));
+    QVERIFY(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
 }
 
 void LayersEffectsTest::doubleClickEffectOpensItsPage()
@@ -335,14 +335,14 @@ void LayersEffectsTest::doubleClickEffectOpensItsPage()
     setupSquare();
     addDropShadow();
     QString opened = QStringLiteral("unset");
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         if (auto* style = qobject_cast<pictura::LayerStyleDialog*>(&dialog)) {
             opened = style->rowKeys().value(style->currentPage());
         }
         return false;
     });
-    QVERIFY(panel_->doubleClickRowCenterForTest(QStringLiteral("1/@fx/dropShadow")));
-    panel_->setDialogDriverForTest(nullptr);
+    QVERIFY(layersTest(*panel_).doubleClickRowCenterForTest(QStringLiteral("1/@fx/dropShadow")));
+    layersTest(*panel_).setDialogDriverForTest(nullptr);
     QCOMPARE(opened, QStringLiteral("dropShadow"));
 }
 
@@ -352,15 +352,15 @@ void LayersEffectsTest::doubleClickBadgeOpensBlendingOptions()
     addDropShadow();
     int page = -1;
     QString key = QStringLiteral("unset");
-    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([&](QDialog& dialog) {
         if (auto* style = qobject_cast<pictura::LayerStyleDialog*>(&dialog)) {
             page = style->currentPage();
             key = style->rowKeys().value(page);
         }
         return false;
     });
-    QVERIFY(panel_->doubleClickFxBadgeForTest(QStringLiteral("1")));
-    panel_->setDialogDriverForTest(nullptr);
+    QVERIFY(layersTest(*panel_).doubleClickFxBadgeForTest(QStringLiteral("1")));
+    layersTest(*panel_).setDialogDriverForTest(nullptr);
     QCOMPARE(page, 0);
     QCOMPARE(key, QString());
 }
@@ -369,7 +369,7 @@ void LayersEffectsTest::rowMenuListsLayerStyleCommands()
 {
     setupSquare();
     addDropShadow();
-    const QStringList texts = panel_->layerStyleMenuTextsForTest(QStringLiteral("1"));
+    const QStringList texts = layersTest(*panel_).layerStyleMenuTextsForTest(QStringLiteral("1"));
     QVERIFY(texts.contains(QStringLiteral("Disable Layer Effects")));
     QVERIFY(texts.contains(QStringLiteral("Blending Options…")));
     for (const QString& title :
@@ -388,15 +388,15 @@ void LayersEffectsTest::rowMenuListsLayerStyleCommands()
     QVERIFY(texts.contains(QStringLiteral("Create Layers")));
     QVERIFY(texts.contains(QStringLiteral("Hide All Effects")));
     QVERIFY(texts.contains(QStringLiteral("Scale Effects…")));
-    QVERIFY(panel_->layerStyleMenuEnabledForTest(QStringLiteral("1"),
+    QVERIFY(layersTest(*panel_).layerStyleMenuEnabledForTest(QStringLiteral("1"),
                                                  QStringLiteral("Global Light…")));
-    QVERIFY(panel_->layerStyleMenuEnabledForTest(QStringLiteral("1"),
+    QVERIFY(layersTest(*panel_).layerStyleMenuEnabledForTest(QStringLiteral("1"),
                                                  QStringLiteral("Create Layers")));
-    QVERIFY(panel_->layerStyleMenuEnabledForTest(QStringLiteral("1"),
+    QVERIFY(layersTest(*panel_).layerStyleMenuEnabledForTest(QStringLiteral("1"),
                                                  QStringLiteral("Copy Layer Style")));
 
     // The panel entry dispatches the registry command, not just lists it.
-    QVERIFY(panel_->triggerLayerStyleMenuActionForTest(QStringLiteral("1"),
+    QVERIFY(layersTest(*panel_).triggerLayerStyleMenuActionForTest(QStringLiteral("1"),
                                                        QStringLiteral("Create Layers")));
     QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Create Layers"));
 }
@@ -406,7 +406,7 @@ void LayersEffectsTest::disableLayerEffectsIsOneState()
     setupSquare();
     addDropShadow();
     const int states = view_->history_count();
-    QVERIFY(panel_->triggerLayerStyleMenuActionForTest(QStringLiteral("1"),
+    QVERIFY(layersTest(*panel_).triggerLayerStyleMenuActionForTest(QStringLiteral("1"),
                                                        QStringLiteral("Disable Layer Effects")));
     QCoreApplication::processEvents();
     QCOMPARE(styleValue("fx.visible"), 0.0);
@@ -432,30 +432,30 @@ void LayersEffectsTest::adjustmentRowsShowNoFxBadge()
     panel_->refresh();
     const QString adjustment = panel_->currentPath();
     QVERIFY2(!adjustment.isEmpty(), "adjustment row present");
-    QVERIFY2(panel_->rowHasAdjustmentForTest(adjustment), "row is an adjustment");
-    QVERIFY2(!panel_->rowHasStyleForTest(adjustment), "adjustment carries no style");
-    QVERIFY2(panel_->rowFxRectForTest(adjustment).isEmpty(),
+    QVERIFY2(layersTest(*panel_).rowHasAdjustmentForTest(adjustment), "row is an adjustment");
+    QVERIFY2(!layersTest(*panel_).rowHasStyleForTest(adjustment), "adjustment carries no style");
+    QVERIFY2(layersTest(*panel_).rowFxRectForTest(adjustment).isEmpty(),
              "an adjustment row paints no fx badge");
 
     // The Alt-click-all-effects gesture needs an fx region; with none it is inert.
     const int before = view_->history_count();
-    panel_->altClickRowFxForTest(adjustment);
+    layersTest(*panel_).altClickRowFxForTest(adjustment);
     QCOMPARE(view_->history_count(), before);
 
     // A fill row is content too, so it also paints no fx badge.
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY2(!fill.isEmpty(), "fill row present");
     panel_->refresh();
-    QVERIFY2(panel_->rowHasAdjustmentForTest(fill), "fill row reports adjustment content");
-    QVERIFY2(panel_->rowFxRectForTest(fill).isEmpty(), "a fill row paints no fx badge");
+    QVERIFY2(layersTest(*panel_).rowHasAdjustmentForTest(fill), "fill row reports adjustment content");
+    QVERIFY2(layersTest(*panel_).rowFxRectForTest(fill).isEmpty(), "a fill row paints no fx badge");
 
     // A real layer style on the adjustment brings the badge back.
     QVERIFY(pictura::layer_style_set(*view_, adjustment, QStringLiteral("colorOverlay.on"), 1.0));
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(panel_->rowHasStyleForTest(adjustment), "styled adjustment reports a style");
-    QVERIFY2(!panel_->rowFxRectForTest(adjustment).isEmpty(),
+    QVERIFY2(layersTest(*panel_).rowHasStyleForTest(adjustment), "styled adjustment reports a style");
+    QVERIFY2(!layersTest(*panel_).rowFxRectForTest(adjustment).isEmpty(),
              "a styled adjustment paints the fx badge");
 
     // Switching the effect off leaves its object in the style block, so it is
@@ -464,7 +464,7 @@ void LayersEffectsTest::adjustmentRowsShowNoFxBadge()
     pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
     QCoreApplication::processEvents();
     panel_->refresh();
-    QVERIFY2(!panel_->rowFxRectForTest(adjustment).isEmpty(),
+    QVERIFY2(!layersTest(*panel_).rowFxRectForTest(adjustment).isEmpty(),
              "an off effect is still present, so the badge stays");
 }
 
@@ -475,7 +475,7 @@ void LayersEffectsTest::effectsListToggleSitsOnTheLayerRow()
     setupSquare();
     addDropShadow();
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex layer = indexForPath(tree->model(), QStringLiteral("1"));
     const QModelIndex group = indexForPath(tree->model(), QStringLiteral("1/@fx"));
@@ -486,10 +486,10 @@ void LayersEffectsTest::effectsListToggleSitsOnTheLayerRow()
     QVERIFY2(!toggle.isEmpty(), "the layer row draws the list toggle");
     QVERIFY2(toggle.left() > tree->visualRect(layer).center().x(), "the toggle is right-aligned");
 
-    const QImage open = panel_->rowImageForTest(QStringLiteral("1"));
-    QVERIFY(panel_->clickListToggleForTest(QStringLiteral("1")));
+    const QImage open = layersTest(*panel_).rowImageForTest(QStringLiteral("1"));
+    QVERIFY(layersTest(*panel_).clickListToggleForTest(QStringLiteral("1")));
     QCoreApplication::processEvents();
-    const QImage closed = panel_->rowImageForTest(QStringLiteral("1"));
+    const QImage closed = layersTest(*panel_).rowImageForTest(QStringLiteral("1"));
     QVERIFY(!open.isNull() && !closed.isNull());
     bool flipped = false;
     for (int y = toggle.top(); y <= toggle.bottom() && !flipped; ++y) {
@@ -507,19 +507,19 @@ void LayersEffectsTest::closingTheListHidesTheGroup()
 {
     setupSquare();
     addDropShadow();
-    QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx")));
-    QVERIFY(panel_->clickListToggleForTest(QStringLiteral("1")));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")));
+    QVERIFY(layersTest(*panel_).clickListToggleForTest(QStringLiteral("1")));
     QCoreApplication::processEvents();
-    QVERIFY2(!panel_->rowExistsForTest(QStringLiteral("1/@fx")), "closing hides the header");
-    QVERIFY2(!panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")), "closing hides the rows");
+    QVERIFY2(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx")), "closing hides the header");
+    QVERIFY2(!layersTest(*panel_).rowExistsForTest(QStringLiteral("1/@fx/dropShadow")), "closing hides the rows");
 }
 
 void LayersEffectsTest::nestedRowsFormOneCell()
 {
     setupSquare();
     addDropShadow();
-    const QImage group = panel_->rowImageForTest(QStringLiteral("1/@fx"));
-    const QImage last = panel_->rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
+    const QImage group = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx"));
+    const QImage last = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
     QVERIFY(!group.isNull() && !last.isNull());
     QVERIFY2(group.height() >= 24, "a synthetic row keeps its minimum vertical padding");
     const QColor groupBottom =
@@ -539,12 +539,12 @@ void LayersEffectsTest::syntheticRowsHaveNoThumbnail()
 {
     setupSquare();
     addDropShadow();
-    QVERIFY2(panel_->rowThumbRectForTest(QStringLiteral("1/@fx")).isEmpty(),
+    QVERIFY2(layersTest(*panel_).rowThumbRectForTest(QStringLiteral("1/@fx")).isEmpty(),
              "the Effects header draws no thumbnail");
-    QVERIFY2(panel_->rowThumbRectForTest(QStringLiteral("1/@fx/dropShadow")).isEmpty(),
+    QVERIFY2(layersTest(*panel_).rowThumbRectForTest(QStringLiteral("1/@fx/dropShadow")).isEmpty(),
              "an effect row draws no thumbnail");
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex layer = indexForPath(tree->model(), QStringLiteral("1"));
     const QModelIndex group = indexForPath(tree->model(), QStringLiteral("1/@fx"));
@@ -553,8 +553,8 @@ void LayersEffectsTest::syntheticRowsHaveNoThumbnail()
     const QRect slot =
         delegate->imageThumbBox(QRect(0, 0, gr.width(), gr.height()), layer);
     QVERIFY(!slot.isEmpty());
-    const QImage groupImage = panel_->rowImageForTest(QStringLiteral("1/@fx"));
-    const QImage childImage = panel_->rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
+    const QImage groupImage = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx"));
+    const QImage childImage = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
     QVERIFY(!groupImage.isNull() && !childImage.isNull());
     const QColor surface = groupImage.pixelColor(groupImage.width() - 4, 1);
     QCOMPARE(groupImage.pixelColor(slot.center()), surface);
@@ -568,7 +568,7 @@ void LayersEffectsTest::nestedEyeAlignsWithImageThumb()
     QVERIFY2(pictura::layer_mask_add(*view_, QStringLiteral("reveal-all")), "add mask");
     panel_->refresh();
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex layer = indexForPath(tree->model(), QStringLiteral("1"));
     const QModelIndex group = indexForPath(tree->model(), QStringLiteral("1/@fx"));
@@ -597,7 +597,7 @@ void LayersEffectsTest::clickingEffectRowSelectsLayer()
     for (const QString& path :
          {QStringLiteral("1/@fx"), QStringLiteral("1/@fx/dropShadow")}) {
         panel_->selectPaths({QStringLiteral("0")}, QStringLiteral("0"));
-        QVERIFY2(panel_->clickRowForTest(path), "click the synthetic row");
+        QVERIFY2(layersTest(*panel_).clickRowForTest(path), "click the synthetic row");
         QCoreApplication::processEvents();
         QCOMPARE(panel_->currentPath(), QStringLiteral("1"));
         const QStringList selected = panel_->selectedPaths();
@@ -611,17 +611,17 @@ void LayersEffectsTest::hiddenEffectShowsFadedEye()
     setupSquare();
     addDropShadow();
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex child = indexForPath(tree->model(), QStringLiteral("1/@fx/dropShadow"));
     QVERIFY(child.isValid());
     const QRect vr = tree->visualRect(child);
     const QRect eye = delegate->eyeRect(QRect(0, 0, vr.width(), vr.height()), child);
-    const QImage visible = panel_->rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
+    const QImage visible = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
     QVERIFY(!visible.isNull());
-    QVERIFY(panel_->clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
     QCoreApplication::processEvents();
-    const QImage hidden = panel_->rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
+    const QImage hidden = layersTest(*panel_).rowImageForTest(QStringLiteral("1/@fx/dropShadow"));
     QVERIFY(!hidden.isNull());
     const QColor visibleEye = visible.pixelColor(eye.center());
     const QColor hiddenEye = hidden.pixelColor(eye.center());
@@ -632,9 +632,9 @@ void LayersEffectsTest::hiddenEffectShowsFadedEye()
              "the 50% glyph blends toward the row surface");
 
     // The eye slot stays the toggle target: a second click re-enables the row.
-    QVERIFY(panel_->clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
+    QVERIFY(layersTest(*panel_).clickRowEyeForTest(QStringLiteral("1/@fx/dropShadow")));
     QCoreApplication::processEvents();
-    QVERIFY2(panel_->rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")),
+    QVERIFY2(layersTest(*panel_).rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")),
              "the second click switches the effect back on");
 }
 
@@ -654,9 +654,9 @@ void LayersEffectsTest::groupKeepsNestedLayersChevron()
     panel_->setView(view_);
     panel_->refresh();
     QCoreApplication::processEvents();
-    QVERIFY(panel_->rowExpandableForTest(group));
+    QVERIFY(layersTest(*panel_).rowExpandableForTest(group));
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex groupIndex = indexForPath(tree->model(), group);
     const QModelIndex childIndex = indexForPath(tree->model(), child);
@@ -693,7 +693,7 @@ void LayersEffectsTest::shapeLayerWithEffectsShowsTheListToggle()
     QCoreApplication::processEvents();
 
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex layer = indexForPath(tree->model(), path);
     QVERIFY(layer.isValid());
@@ -702,14 +702,14 @@ void LayersEffectsTest::shapeLayerWithEffectsShowsTheListToggle()
     QVERIFY2(delegate->fxRect(vr, layer).isEmpty(), "a shape row keeps the fx badge hidden");
     QVERIFY2(!delegate->listToggleRect(vr, layer).isEmpty(),
              "a shape layer with effects still exposes the list toggle");
-    QVERIFY(panel_->rowExistsForTest(path + QStringLiteral("/@fx")));
-    QVERIFY(panel_->clickListToggleForTest(path));
+    QVERIFY(layersTest(*panel_).rowExistsForTest(path + QStringLiteral("/@fx")));
+    QVERIFY(layersTest(*panel_).clickListToggleForTest(path));
     QCoreApplication::processEvents();
-    QVERIFY2(!panel_->rowExistsForTest(path + QStringLiteral("/@fx")),
+    QVERIFY2(!layersTest(*panel_).rowExistsForTest(path + QStringLiteral("/@fx")),
              "the toggle closes the shape layer's Effects list");
-    QVERIFY(panel_->clickListToggleForTest(path));
+    QVERIFY(layersTest(*panel_).clickListToggleForTest(path));
     QCoreApplication::processEvents();
-    QVERIFY2(panel_->rowExistsForTest(path + QStringLiteral("/@fx")),
+    QVERIFY2(layersTest(*panel_).rowExistsForTest(path + QStringLiteral("/@fx")),
              "the toggle reopens the shape layer's Effects list");
 }
 
@@ -732,11 +732,11 @@ void LayersEffectsTest::effectRowsDragThemselves()
 {
     setupSquare();
     addDropShadow();
-    QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx")),
+    QCOMPARE(layersTest(*panel_).dragPathsForSyntheticForTest(QStringLiteral("1/@fx")),
              QStringList{QStringLiteral("1/@fx")});
-    QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx/dropShadow")),
+    QCOMPARE(layersTest(*panel_).dragPathsForSyntheticForTest(QStringLiteral("1/@fx/dropShadow")),
              QStringList{QStringLiteral("1/@fx/dropShadow")});
-    QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1")),
+    QCOMPARE(layersTest(*panel_).dragPathsForSyntheticForTest(QStringLiteral("1")),
              QStringList{QStringLiteral("1")});
 }
 

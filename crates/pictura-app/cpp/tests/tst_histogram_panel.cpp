@@ -14,7 +14,7 @@
 #include "frame.h"
 #include "localization.h"
 #include "panels/histogram_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
@@ -230,7 +230,7 @@ bool HistogramPanelTest::setupPropertiesAdjustment(pictura::PropertiesPanel*& pr
     }
     properties->setView(view_);
     layers->setView(view_);
-    if (!layers->selectRowForTest(path)) {
+    if (!layersTest(*layers).selectRowForTest(path)) {
         return false;
     }
     view_->set_presented_view(0, 0, 0, 16, 16);
@@ -611,19 +611,19 @@ void HistogramPanelTest::sourceFollowsLayerSelection()
     QVERIFY(layers);
     // settle: the Layers panel rebuilds its rows on the host's 120 ms timer
     QTest::qWait(250);
-    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*layers).selectRowForTest(QStringLiteral("0")));
     QCOMPARE(view_->active_layer_path(), QStringLiteral("0"));
     QVERIFY(panel_->waitForTest());
     QCOMPARE(panel_->sourceIndexForTest(), 1);
     QCOMPARE(panel_->binForTest(0, 255), quint64(256));
 
-    QVERIFY(layers->selectRowForTest(QStringLiteral("1")));
+    QVERIFY(layersTest(*layers).selectRowForTest(QStringLiteral("1")));
     QVERIFY(panel_->sourceEnabledForTest(2));
     panel_->setSourceIndexForTest(2);
     QVERIFY(panel_->waitForTest());
     QCOMPARE(panel_->binForTest(0, 0), quint64(256));
 
-    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QVERIFY(layersTest(*layers).selectRowForTest(QStringLiteral("0")));
     QVERIFY(!panel_->sourceEnabledForTest(2));
     QCOMPARE(panel_->sourceIndexForTest(), 0);
     QVERIFY(panel_->waitForTest());

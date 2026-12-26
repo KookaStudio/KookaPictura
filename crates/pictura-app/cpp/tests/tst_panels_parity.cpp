@@ -26,7 +26,7 @@
 #include "image_view.h"
 #include "panels/channels_panel.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "panels/panel_column.h"
@@ -206,7 +206,7 @@ void PanelsParityTest::layerHoverCursor()
     QWidget* viewport = tree->viewport();
 
     const QString path = pictura::layers_api::rowAt(*view_, 0).path;
-    const QRect row = panel_->rowViewportRectForTest(path);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(path);
     QVERIFY(row.isValid());
     moveMouse(viewport, row.center(), Qt::NoModifier);
     QVERIFY(viewport->cursor() == pictura::cursor(Qt::PointingHandCursor));
@@ -239,7 +239,7 @@ void PanelsParityTest::lockBadgeClickUnlocks()
     window_->show();
     QTest::qWait(0);
 
-    QVERIFY2(panel_->clickLockBadgeForTest(path), "lock badge click");
+    QVERIFY2(layersTest(*panel_).clickLockBadgeForTest(path), "lock badge click");
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowAt(*view_, rowOf(path)).lockBits, 0);
     window_->closeDocument(doc, false);
@@ -253,7 +253,7 @@ void PanelsParityTest::lockBadgeShrunk()
     view_->set_active_layer(path);
     view_->set_layers_lock(QStringList{path}, QStringLiteral("position"), true);
     panel_->refresh();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(delegate != nullptr);
     QTreeView* tree = panel_->findChild<QTreeView*>();
     const QModelIndex index = indexForPath(tree->model(), path);
@@ -269,7 +269,7 @@ void PanelsParityTest::badgeSizesShrunk()
 {
     QVERIFY2(setupLayers(), "badge size fixture");
     const int doc = window_->activeDocumentIndex();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(delegate != nullptr);
     const int thumb = delegate->thumbnailSize();
     QVERIFY(thumb > 0);
@@ -332,7 +332,7 @@ void PanelsParityTest::shapeKindFilter()
     const QString shape = pictura::shape_add_layer(*view_, square, 0xffff0000u);
     QVERIFY(!shape.isEmpty());
     panel_->refresh();
-    panel_->setFilterKindForTest({}, true);
+    layersTest(*panel_).setFilterKindForTest({}, true);
 
     QToolButton* shapeButton = nullptr;
     for (auto* button : panel_->findChildren<QToolButton*>()) {
@@ -344,13 +344,13 @@ void PanelsParityTest::shapeKindFilter()
     }
     QVERIFY(shapeButton != nullptr);
     shapeButton->click();
-    QCOMPARE(panel_->visiblePathsForTest(), QStringList{shape});
+    QCOMPARE(layersTest(*panel_).visiblePathsForTest(), QStringList{shape});
 }
 
 void PanelsParityTest::checkKindBadge(const QString& path, const QString& assetId)
 {
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree != nullptr);
     QVERIFY(delegate != nullptr);
     const QModelIndex index = indexForPath(tree->model(), path);
@@ -361,7 +361,7 @@ void PanelsParityTest::checkKindBadge(const QString& path, const QString& assetI
     QVERIFY2(!corner.isEmpty(), qPrintable(assetId));
 
     const qreal dpr = 2.0;
-    const QImage row = panel_->rowImageForTest(path, dpr);
+    const QImage row = layersTest(*panel_).rowImageForTest(path, dpr);
     QVERIFY(!row.isNull());
     QImage flat = row;
     flat.setDevicePixelRatio(1.0);
@@ -441,7 +441,7 @@ void PanelsParityTest::thumbnailAdjacencyAndActiveThumb()
     QTest::qWait(0);
 
     QTreeView* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex index = indexForPath(tree->model(), path);
     QVERIFY(index.isValid());
@@ -539,7 +539,7 @@ void PanelsParityTest::visibilityToggleIsResponsive()
     QWidget* viewport = tree->viewport();
     const int r = rowOf(path);
     const bool before = pictura::layers_api::rowAt(*view_, r).visible;
-    const QRect row = panel_->rowViewportRectForTest(path);
+    const QRect row = layersTest(*panel_).rowViewportRectForTest(path);
     QVERIFY(row.isValid());
 
     // Two quick toggles without pumping the event loop: the in-place model
@@ -962,7 +962,7 @@ void PanelsParityTest::selectedRowUsesFlatHighlight()
     QTest::qWait(0);
     auto* tree = panel_->findChild<QTreeView*>();
     QVERIFY(tree != nullptr);
-    QVERIFY(panel_->clickRowForTest(path));
+    QVERIFY(layersTest(*panel_).clickRowForTest(path));
     QCoreApplication::processEvents();
     const QModelIndex index = indexForPath(tree->model(), path);
     QVERIFY(index.isValid());
@@ -1007,7 +1007,7 @@ void PanelsParityTest::layerRowTextStaysLegibleInLightFamily()
     QTest::qWait(0);
 
     panel_->selectPaths({path}, path);
-    const QImage selected = panel_->rowImageForTest(path, 1.0, true);
+    const QImage selected = layersTest(*panel_).rowImageForTest(path, 1.0, true);
     QVERIFY2(!selected.isNull(), "the selected row paints");
 
     // The selection steps away from the light window instead of clamping to
@@ -1016,7 +1016,7 @@ void PanelsParityTest::layerRowTextStaysLegibleInLightFamily()
     QVERIFY2(surface.lightness() > 80 && surface.lightness() < 210,
              "the selected surface is a mid grey, not white or the dark family's");
 
-    const QRect name = panel_->rowNameRectForTest(path);
+    const QRect name = layersTest(*panel_).rowNameRectForTest(path);
     int ink = 0;
     for (int y = name.top(); y <= name.bottom(); ++y) {
         for (int x = name.left(); x <= name.right(); ++x) {
@@ -1042,7 +1042,7 @@ void PanelsParityTest::eyeGutterIsFlatAndLighter()
     QVERIFY(tree != nullptr);
     tree->selectionModel()->clearSelection();
     tree->setCurrentIndex(QModelIndex());
-    const QImage image = panel_->rowImageForTest(path);
+    const QImage image = layersTest(*panel_).rowImageForTest(path);
     QVERIFY(!image.isNull());
     const int y = 1;
     const QColor left = image.pixelColor(2, y);
@@ -1066,16 +1066,16 @@ void PanelsParityTest::hiddenLayerShowsFadedEye()
     window_->show();
     QTest::qWait(0);
     auto* tree = panel_->findChild<QTreeView*>();
-    auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel_->itemDelegateForTest());
+    auto* delegate = static_cast<pictura::LayerRowDelegate*>(layersTest(*panel_).itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex index = indexForPath(tree->model(), path);
     QVERIFY(index.isValid());
     const QRect vr = tree->visualRect(index);
     const QRect eye = delegate->eyeRect(QRect(0, 0, vr.width(), vr.height()), index);
-    const QImage visible = panel_->rowImageForTest(path);
+    const QImage visible = layersTest(*panel_).rowImageForTest(path);
     view_->set_layers_visible(QStringList{path}, false);
     panel_->refresh();
-    const QImage hidden = panel_->rowImageForTest(path);
+    const QImage hidden = layersTest(*panel_).rowImageForTest(path);
     QVERIFY(!visible.isNull() && !hidden.isNull());
     const QColor shown = visible.pixelColor(eye.center());
     const QColor faded = hidden.pixelColor(eye.center());

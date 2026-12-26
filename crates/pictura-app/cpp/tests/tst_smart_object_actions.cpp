@@ -18,7 +18,7 @@
 #include "dialogs.h"
 #include "frame.h"
 #include "import_save_coordinator.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "api/layers_bridge.h"
@@ -112,7 +112,7 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(panel != nullptr);
     // Presence is kind-based: a `pixel` row carrying the smart flag offers them.
-    const QStringList smart = panel->smartRowMenuTextsForTest();
+    const QStringList smart = layersTest(*panel).smartRowMenuTextsForTest();
     QVERIFY2(smart.contains(QStringLiteral("Reset Transform")), "Reset Transform row");
     QVERIFY2(smart.contains(QStringLiteral("Convert to Layers")), "Convert to Layers row");
     QVERIFY2(smart.contains(QStringLiteral("New Smart Object via Copy")),
@@ -124,11 +124,11 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
     QVERIFY2(smart.contains(QStringLiteral("Relink to Library Graphic…")),
              "Relink to Library Graphic row");
     QVERIFY2(smart.contains(QStringLiteral("Convert to Linked…")), "Convert to Linked row");
-    QVERIFY2(!panel->rowMenuEnabledForTest(QStringLiteral("pixel"),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForTest(QStringLiteral("pixel"),
                                            QStringLiteral("Relink to Library Graphic…")),
              "Relink to Library Graphic is a disabled placeholder");
 
-    const QStringList pixel = panel->rowMenuTextsForTest(QStringLiteral("pixel"));
+    const QStringList pixel = layersTest(*panel).rowMenuTextsForTest(QStringLiteral("pixel"));
     QVERIFY2(!pixel.contains(QStringLiteral("Reset Transform")), "plain pixel omits Reset");
     QVERIFY2(!pixel.contains(QStringLiteral("Convert to Layers")), "plain pixel omits Convert");
     QVERIFY2(!pixel.contains(QStringLiteral("New Smart Object via Copy")),
@@ -155,24 +155,24 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
     view->add_layer(-1);
     panel->refresh();
     const QString path = pictura::layers_api::rowAt(*view, 0).path;
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Reset Transform")),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Reset Transform")),
              "a plain layer disables Reset Transform");
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "a plain layer enables Convert to Smart Object");
     QVERIFY2(view->convert_to_smart_object(path), "convert to smart object");
     panel->refresh();
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Reset Transform")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Reset Transform")),
              "a smart layer enables Reset Transform");
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Layers")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Layers")),
              "a smart layer enables Convert to Layers");
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("New Smart Object via Copy")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("New Smart Object via Copy")),
              "a smart layer enables New Smart Object via Copy");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "an existing smart object disables Convert to Smart Object");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path,
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path,
                                                   QStringLiteral("Relink to Library Graphic…")),
              "Relink to Library Graphic is a disabled placeholder");
-    QVERIFY(panel->rowMenuToolTipForPathForTest(path,
+    QVERIFY(layersTest(*panel).rowMenuToolTipForPathForTest(path,
                                                  QStringLiteral("Relink to Library Graphic…"))
                 .contains(QStringLiteral("not implemented yet")));
 }
@@ -194,34 +194,34 @@ void SmartObjectActionsTest::rowMenuOffersSmartObjectContents()
     panel->refresh();
     const QString path = pictura::layers_api::rowAt(*view, 0).path;
     const int before = view->history_count();
-    QVERIFY2(panel->performRowActionForTest(QStringLiteral("convertToSmartObject"), path),
+    QVERIFY2(layersTest(*panel).performRowActionForTest(QStringLiteral("convertToSmartObject"), path),
              "the row menu converts the layer");
     QCOMPARE(view->history_count(), before + 1);
     QVERIFY2(!view->layer_smart_object_state(path).isEmpty(), "the row became a smart object");
 
-    const QStringList rows = panel->rowMenuTextsForPathForTest(path);
+    const QStringList rows = layersTest(*panel).rowMenuTextsForPathForTest(path);
     QVERIFY2(rows.contains(QStringLiteral("Edit Contents")), "edit contents row present");
     QVERIFY2(rows.contains(QStringLiteral("Replace Contents…")), "replace contents row present");
     QVERIFY2(rows.contains(QStringLiteral("Export Contents…")), "export contents row present");
     QVERIFY2(rows.contains(QStringLiteral("Relink to File…")), "relink row present");
     QVERIFY2(rows.contains(QStringLiteral("Convert to Linked…")), "convert to linked row present");
 
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Edit Contents")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Edit Contents")),
              "an editable source enables Edit Contents");
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Replace Contents…")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Replace Contents…")),
              "a replaceable object enables Replace Contents");
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Export Contents…")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Export Contents…")),
              "a payload enables Export Contents");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Relink to File…")),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Relink to File…")),
              "Relink to File requires an eligible external source");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Linked…")),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Linked…")),
              "this object does not yet have a preserved source record");
 
     // The contents rows carry the row's path to the frame through the signal,
     // and the frame acts on it: Edit Contents opens a new untitled editor tab
     // (no file dialog), which proves the signal is connected end to end.
     const int tabsBefore = window_->documentCount();
-    QVERIFY(panel->performRowActionForTest(QStringLiteral("editContents"), path));
+    QVERIFY(layersTest(*panel).performRowActionForTest(QStringLiteral("editContents"), path));
     QCOMPARE(window_->documentCount(), tabsBefore + 1);
 }
 
@@ -247,7 +247,7 @@ void SmartObjectActionsTest::editContentsDispatchesBySourceKind()
     const QString psd = makeSmartLayer(&view, panel);
     QVERIFY(!psd.isEmpty());
     const int internalHistory = view.history_count();
-    QVERIFY(panel->performRowActionForTest(QStringLiteral("editContents"), psd));
+    QVERIFY(layersTest(*panel).performRowActionForTest(QStringLiteral("editContents"), psd));
     QCOMPARE(window_->documentCount(), initialTabs + 1);
     QVERIFY(window_->activeFilePath().isEmpty());
     QCOMPARE(window_->activeView()->layer_count(), 1);
@@ -324,14 +324,14 @@ void SmartObjectActionsTest::embeddedThumbnailContents()
     const int tabs = window_->documentCount();
 
     bool styleOpened = false;
-    panel->setDialogDriverForTest([&styleOpened](QDialog&) {
+    layersTest(*panel).setDialogDriverForTest([&styleOpened](QDialog&) {
         styleOpened = true;
         return false;
     });
-    const bool maskClicked = panel->doubleClickMaskForTest(path);
+    const bool maskClicked = layersTest(*panel).doubleClickMaskForTest(path);
     const int tabsAfterMask = window_->documentCount();
-    const bool thumbnailClicked = panel->doubleClickThumbnailForTest(path);
-    panel->setDialogDriverForTest(nullptr);
+    const bool thumbnailClicked = layersTest(*panel).doubleClickThumbnailForTest(path);
+    layersTest(*panel).setDialogDriverForTest(nullptr);
     QVERIFY(maskClicked);
     QCOMPARE(tabsAfterMask, tabs);
     QVERIFY(thumbnailClicked);
@@ -604,7 +604,7 @@ void SmartObjectActionsTest::backgroundRowConvertsToSmartObject()
     panel->refresh();
     QCOMPARE(view->layer_kind(path.toInt()), QStringLiteral("background"));
 
-    QVERIFY2(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
+    QVERIFY2(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "a Background row enables Convert to Smart Object");
     panel->selectPaths({path}, path);
     registry->refresh();
@@ -614,17 +614,17 @@ void SmartObjectActionsTest::backgroundRowConvertsToSmartObject()
     // group conversion.
     const QString group = view->add_group_in(QString());
     panel->refresh();
-    QVERIFY2(panel->rowMenuTextsForPathForTest(group)
+    QVERIFY2(layersTest(*panel).rowMenuTextsForPathForTest(group)
                   .contains(QStringLiteral("Convert to Smart Object")),
              "a group row shows Convert to Smart Object");
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(group,
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(group,
                                                   QStringLiteral("Convert to Smart Object")),
              "a group row disables Convert to Smart Object");
 
     panel->selectPaths({path}, path);
     registry->refresh();
     const int before = view->history_count();
-    QVERIFY2(panel->performRowActionForTest(QStringLiteral("convertToSmartObject"), path),
+    QVERIFY2(layersTest(*panel).performRowActionForTest(QStringLiteral("convertToSmartObject"), path),
              "the Background row converts");
     QCOMPARE(view->history_count(), before + 1);
     QCOMPARE(view->history_label(before), QStringLiteral("Convert to Smart Object"));
@@ -632,7 +632,7 @@ void SmartObjectActionsTest::backgroundRowConvertsToSmartObject()
              "the row is no longer a Background");
     QVERIFY2(!view->layer_smart_object_state(path).isEmpty(), "the Background became a smart object");
     panel->refresh();
-    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
+    QVERIFY2(!layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "an existing smart object disables Convert to Smart Object");
 }
 
@@ -730,7 +730,7 @@ void SmartObjectActionsTest::rowMenuSmartObjectOrder()
 {
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(panel != nullptr);
-    const QStringList rows = panel->smartRowMenuTextsForTest();
+    const QStringList rows = layersTest(*panel).smartRowMenuTextsForTest();
     const QStringList expectedOrder = {
         QStringLiteral("Convert to Smart Object"),
         QStringLiteral("New Smart Object via Copy"),

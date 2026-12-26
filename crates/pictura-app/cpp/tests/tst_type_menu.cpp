@@ -13,7 +13,7 @@
 #include "import_save_coordinator.h"
 #include "path_overlay.h"
 #include "panels/character_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "preferences_dialog.h"
 #include "selftest_paint_fixture.h"
@@ -386,12 +386,12 @@ void TypeMenuTest::layersRowParity()
     auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(panel);
     panel->refresh();
-    QVERIFY(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Create Work Path")));
-    QVERIFY(panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Shape")));
+    QVERIFY(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Create Work Path")));
+    QVERIFY(layersTest(*panel).rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Shape")));
     const QString pixel = pixelLayer(f);
     panel->refresh();
-    QVERIFY(!panel->rowMenuEnabledForPathForTest(pixel, QStringLiteral("Create Work Path")));
-    QVERIFY(!panel->rowMenuEnabledForPathForTest(pixel, QStringLiteral("Convert to Shape")));
+    QVERIFY(!layersTest(*panel).rowMenuEnabledForPathForTest(pixel, QStringLiteral("Create Work Path")));
+    QVERIFY(!layersTest(*panel).rowMenuEnabledForPathForTest(pixel, QStringLiteral("Convert to Shape")));
 }
 
 void TypeMenuTest::sessionGate()

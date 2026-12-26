@@ -3,7 +3,7 @@
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel_model.h"
 #include "qt_test_support.h"
@@ -84,8 +84,8 @@ bool MaskLinkStateTest::setLinked(bool vector, bool linked)
 
 bool MaskLinkStateTest::rowLinked(const QString& path, bool vector) const
 {
-    return vector ? panel_->rowVectorMaskLinkedForTest(path)
-                  : panel_->rowMaskLinkedForTest(path);
+    return vector ? layersTest(*panel_).rowVectorMaskLinkedForTest(path)
+                  : layersTest(*panel_).rowMaskLinkedForTest(path);
 }
 
 void MaskLinkStateTest::refresh()
@@ -118,7 +118,7 @@ QRect MaskLinkStateTest::glyphRect(const QString& path, bool vector) const
 QRect MaskLinkStateTest::drawnRect(const QString& path, bool vector) const
 {
     const QRect glyph = glyphRect(path, vector);
-    const int side = panel_->linkIconSideForTest();
+    const int side = layersTest(*panel_).linkIconSideForTest();
     return QRect(glyph.center().x() - side / 2, glyph.center().y() - side / 2,
                  side, side);
 }
@@ -126,8 +126,8 @@ QRect MaskLinkStateTest::drawnRect(const QString& path, bool vector) const
 QImage MaskLinkStateTest::referenceGlyph(const QString& path, bool vector, bool linked,
                                         qreal dpr) const
 {
-    const QImage actual = panel_->rowImageForTest(path, dpr);
-    const int side = panel_->linkIconSideForTest();
+    const QImage actual = layersTest(*panel_).rowImageForTest(path, dpr);
+    const int side = layersTest(*panel_).linkIconSideForTest();
     const QPixmap asset = pictura::icon(linked ? QStringLiteral("layers.link2")
                                               : QStringLiteral("layers.unlink2"))
                               .pixmap(side, side)
@@ -148,7 +148,7 @@ QImage MaskLinkStateTest::referenceGlyph(const QString& path, bool vector, bool 
 void MaskLinkStateTest::verifyGlyph(const QString& path, bool vector, bool linked, qreal dpr)
 {
     QCOMPARE(rowLinked(path, vector), linked);
-    const QImage actual = panel_->rowImageForTest(path, dpr);
+    const QImage actual = layersTest(*panel_).rowImageForTest(path, dpr);
     QVERIFY(!actual.isNull());
     QCOMPARE(actual.devicePixelRatio(), dpr);
     QVERIFY(!glyphRect(path, vector).isEmpty());
@@ -201,12 +201,12 @@ void MaskLinkStateTest::verifyOpacity(bool vector)
             refresh();
         }
         const QRect geometry = glyphRect(path, vector);
-        const QImage linked = panel_->rowImageForTest(path, dpr);
+        const QImage linked = layersTest(*panel_).rowImageForTest(path, dpr);
         const QImage linkedInk = referenceGlyph(path, vector, true, dpr);
         verifyGlyph(path, vector, true, dpr);
         QVERIFY(setLinked(vector, false));
         refresh();
-        const QImage unlinked = panel_->rowImageForTest(path, dpr);
+        const QImage unlinked = layersTest(*panel_).rowImageForTest(path, dpr);
         const QImage unlinkedInk = referenceGlyph(path, vector, false, dpr);
         verifyGlyph(path, vector, false, dpr);
         QCOMPARE(glyphRect(path, vector), geometry);
@@ -279,27 +279,27 @@ void MaskLinkStateTest::togglesAndHistory()
     panel_->setView(view_);
     panel_->selectPaths({active}, active);
     refresh();
-    const QImage dimmed = panel_->rowImageForTest(clicked);
+    const QImage dimmed = layersTest(*panel_).rowImageForTest(clicked);
     verifyGlyph(clicked, vector, false, 1.0);
     const int history = view_->history_count();
-    QVERIFY(vector ? panel_->clickVectorLinkGlyphForTest(clicked)
-                   : panel_->clickLinkGlyphForTest(clicked));
+    QVERIFY(vector ? layersTest(*panel_).clickVectorLinkGlyphForTest(clicked)
+                   : layersTest(*panel_).clickLinkGlyphForTest(clicked));
     refresh();
     QCOMPARE(view_->active_layer_path(), active);
     QVERIFY(rowLinked(active, vector));
     QCOMPARE(view_->history_count(), history + 1);
     verifyGlyph(clicked, vector, true, 1.0);
-    const QImage full = panel_->rowImageForTest(clicked);
+    const QImage full = layersTest(*panel_).rowImageForTest(clicked);
     QVERIFY(view_->undo());
     refresh();
     QVERIFY(rowLinked(active, vector));
     verifyGlyph(clicked, vector, false, 1.0);
-    QCOMPARE(panel_->rowImageForTest(clicked), dimmed);
+    QCOMPARE(layersTest(*panel_).rowImageForTest(clicked), dimmed);
     QVERIFY(view_->redo());
     refresh();
     QVERIFY(rowLinked(active, vector));
     verifyGlyph(clicked, vector, true, 1.0);
-    QCOMPARE(panel_->rowImageForTest(clicked), full);
+    QCOMPARE(layersTest(*panel_).rowImageForTest(clicked), full);
 }
 
 PICTURA_QT_TEST_MAIN(MaskLinkStateTest)

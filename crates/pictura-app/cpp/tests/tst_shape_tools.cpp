@@ -4,7 +4,7 @@
 
 #include <QtTest/QtTest>
 
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "commands.h"
 #include "path_overlay.h"
 #include "panels/numeric_field.h"
@@ -305,8 +305,8 @@ void ShapeToolsTest::shapeTools()
     pictura::path_set_layer_target(*f.view, true);
     auto* panel = frame.findChild<pictura::LayersPanel*>();
     QVERIFY(panel != nullptr);
-    QVERIFY(panel->rowShapeForTest(f.view->active_layer_path()));
-    QVERIFY(!panel->rowThumbnailForTest(f.view->active_layer_path()).isNull());
+    QVERIFY(layersTest(*panel).rowShapeForTest(f.view->active_layer_path()));
+    QVERIFY(!layersTest(*panel).rowThumbnailForTest(f.view->active_layer_path()).isNull());
 
     // A click opens the Create dialog; cancelling it draws nothing. Undo
     // removes the shape layer.

@@ -3,7 +3,7 @@
 #include "api/layers_api.h"
 
 #include "frame.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 
 #include "api/view_bridge.h"
 
@@ -48,11 +48,11 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         view->set_layer_name_path(a, QStringLiteral("A"));
         view->set_layer_name_path(b, QStringLiteral("B"));
         panel->refresh();
-        const bool supported = panel->layerRowDragSupportedForTest();
-        const int mode = panel->dragMoveModeAtForTest(a, b, true);
-        const bool indicator = panel->dropIndicatorShownForTest();
+        const bool supported = layersTest(*panel).layerRowDragSupportedForTest();
+        const int mode = layersTest(*panel).dragMoveModeAtForTest(a, b, true);
+        const bool indicator = layersTest(*panel).dropIndicatorShownForTest();
         const int base = view->history_count();
-        const bool dropped = panel->dropAtForTest(a, b, true);
+        const bool dropped = layersTest(*panel).dropAtForTest(a, b, true);
         const int rowA = rowForPath(view, a);
         const int rowB = rowForPath(view, b);
         const bool reordered = rowA >= 0 && rowB >= 0
@@ -88,9 +88,9 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         const QString target = view->add_layer_in(QString());
         panel->refresh();
         const int base = view->history_count();
-        const int mode = panel->dragMoveModeAtForTest(QStringLiteral("0"), target, true);
-        const bool indicator = panel->dropIndicatorShownForTest();
-        const bool dropped = panel->dropAtForTest(QStringLiteral("0"), target, true);
+        const int mode = layersTest(*panel).dragMoveModeAtForTest(QStringLiteral("0"), target, true);
+        const bool indicator = layersTest(*panel).dropIndicatorShownForTest();
+        const bool dropped = layersTest(*panel).dropAtForTest(QStringLiteral("0"), target, true);
         const bool unchanged = view->history_count() == base;
         const bool stillBackground = pictura::layers_api::rowAt(*view, rowForPath(view, QStringLiteral("0"))).kind
             == QStringLiteral("background");
@@ -126,8 +126,8 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         const bool wasBackground =
             pictura::layers_api::rowAt(*view, rowForPath(view, path)).kind == QStringLiteral("background");
         const int base = view->history_count();
-        panel->setBackgroundConvertForTest(true, QString(), 0);
-        panel->doubleClickAtForTest(path, true);
+        layersTest(*panel).setBackgroundConvertForTest(true, QString(), 0);
+        layersTest(*panel).doubleClickAtForTest(path, true);
         const int row = rowForPath(view, path);
         const bool converted = row >= 0 && pictura::layers_api::rowAt(*view, row).kind == QStringLiteral("pixel");
         const bool unlocked = row >= 0 && pictura::layers_api::rowAt(*view, row).lockBits == 0;
@@ -158,9 +158,9 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         panel->setView(view);
         view->background_from_layer(QStringLiteral("0"));
         panel->refresh();
-        panel->setBackgroundConvertForTest(true, QString(), 0);
+        layersTest(*panel).setBackgroundConvertForTest(true, QString(), 0);
         const int base = view->history_count();
-        const bool dropped = panel->dropOnStripButtonForTest(
+        const bool dropped = layersTest(*panel).dropOnStripButtonForTest(
             QStringLiteral("layersStripNewLayer"), QStringList{QStringLiteral("0")});
         bool copyExists = false;
         for (int i = 0; i < pictura::layers_api::rowCount(*view); ++i) {
@@ -197,15 +197,15 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         const int doc = frame.activeDocumentIndex();
         panel->setView(view);
         // A previous check may have persisted thumbnails off; force them on.
-        panel->setOptionsForTest(2, 1, false);
+        layersTest(*panel).setOptionsForTest(2, 1, false);
         panel->refresh();
         const QString path = QStringLiteral("0");
         panel->selectPaths(QStringList{path}, path);
         const bool selectedBefore = panel->currentPath() == path;
         const int base = view->history_count();
-        const bool consumed = panel->ctrlClickThumbnailForTest(path);
+        const bool consumed = layersTest(*panel).ctrlClickThumbnailForTest(path);
         const int pixels = view->selection_count();
-        const bool noEditor = !panel->inlineEditorOpenForTest();
+        const bool noEditor = !layersTest(*panel).inlineEditorOpenForTest();
         const bool keptRow = panel->currentPath() == path;
         const bool oneStep = view->history_count() == base + 1;
         ST_PASS("lpr_thumbnail_select consumed=%d pixels=%d editor=%d row=%d history=%d",
@@ -238,9 +238,9 @@ int runLayersInteractionsChecks(PicturaMainWindow& frame)
         view->set_layers_lock(QStringList{group}, QStringLiteral("nesting"), true);
         panel->refresh();
         const int base = view->history_count();
-        const int mode = panel->dragMoveModeAtForTest(child, sibling, true);
-        const bool indicator = panel->dropIndicatorShownForTest();
-        const bool dropped = panel->dropAtForTest(child, sibling, true);
+        const int mode = layersTest(*panel).dragMoveModeAtForTest(child, sibling, true);
+        const bool indicator = layersTest(*panel).dropIndicatorShownForTest();
+        const bool dropped = layersTest(*panel).dropAtForTest(child, sibling, true);
         const bool unchanged = view->history_count() == base
             && rowForPath(view, child) >= 0
             && pictura::layers_api::rowAt(*view, rowForPath(view, child)).path == child;

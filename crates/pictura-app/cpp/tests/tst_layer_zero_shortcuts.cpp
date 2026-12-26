@@ -7,7 +7,7 @@
 #include "api/view_bridge.h"
 #include "frame.h"
 #include "image_view.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 
 #include <QtCore/QThread>
@@ -136,7 +136,7 @@ void LayerZeroShortcutsTest::canvasOpacity()
     QCOMPARE(row(layer_).fill, 180);
     QCOMPARE(row(other).fill, 255);
     QCOMPARE(view_->history_count(), history + 1);
-    QTRY_COMPARE(panel_->opacityPercentForTest(), 0);
+    QTRY_COMPARE(layersTest(*panel_).opacityPercentForTest(), 0);
     QVERIFY(view_->undo());
     QCOMPARE(row(layer_).opacity, 100);
     QCOMPARE(row(other).opacity, 150);
@@ -154,7 +154,7 @@ void LayerZeroShortcutsTest::treeFill()
     QCOMPARE(row(layer_).fill, 0);
     QCOMPARE(row(layer_).opacity, 180);
     QCOMPARE(view_->history_count(), history + 1);
-    QTRY_COMPARE(panel_->fillPercentForTest(), 0);
+    QTRY_COMPARE(layersTest(*panel_).fillPercentForTest(), 0);
     QVERIFY(view_->undo());
     QCOMPARE(row(layer_).fill, 255);
 }

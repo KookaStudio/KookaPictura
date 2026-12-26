@@ -24,7 +24,7 @@
 #include "frame.h"
 #include "dialogs.h"
 #include "multi_file_test_support.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 #include "transform_commit.h"
 #include "vector_pdf_fixture.h"
@@ -88,7 +88,7 @@ struct RelinkDriver {
             }
         });
         timer.start(10);
-        return panel(window)->performRowActionForTest(QStringLiteral("relinkToFile"), path);
+        return layersTest(*panel(window)).performRowActionForTest(QStringLiteral("relinkToFile"), path);
     }
 };
 
@@ -159,7 +159,7 @@ void SmartObjectRelinkTest::opensWithStoredPreview()
     PictureView& view = *window->activeView();
     QCOMPARE(QColor::fromRgba(view.sample_argb(1, 1)), QColor(Qt::red));
     QCOMPARE(pathFor(view, sharedPath), QStringLiteral("file:///missing/missing.png"));
-    QVERIFY(panel(*window)->rowMenuEnabledForPathForTest(sharedPath,
+    QVERIFY(layersTest(*panel(*window)).rowMenuEnabledForPathForTest(sharedPath,
                                                         QStringLiteral("Relink to File…")));
 }
 
@@ -287,7 +287,7 @@ void SmartObjectRelinkTest::repairedLinkSurvivesReopen()
         QCOMPARE(QColor::fromRgba(view.sample_argb(1, 1)), QColor(Qt::blue));
         QVERIFY(pathFor(view, sharedPath).endsWith(replacement));
         QCOMPARE(pathFor(view, secondPath), pathFor(view, sharedPath));
-        QVERIFY(panel(*window)->rowMenuEnabledForPathForTest(sharedPath,
+        QVERIFY(layersTest(*panel(*window)).rowMenuEnabledForPathForTest(sharedPath,
                                                             QStringLiteral("Relink to File…")));
     }
 }
@@ -423,7 +423,7 @@ struct Inspection {
         if (all) {
             return window.registry()->dispatch(command_ids::LayerSmartObjectUpdateAllModified);
         }
-        return panel(window)->performRowActionForTest(QStringLiteral("inspectLinkedSource"), sharedPath);
+        return layersTest(*panel(window)).performRowActionForTest(QStringLiteral("inspectLinkedSource"), sharedPath);
     }
 };
 
@@ -480,8 +480,8 @@ void SmartObjectRelinkTest::inspectRequiresSupportedLocalPath()
     const auto reads = linked_source_access_count_for_test();
     QVERIFY(window->openPath(host));
     QVERIFY(!can_inspect_linked_source(*window->activeView(), sharedPath));
-    QVERIFY(!panel(*window)->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Inspect Linked Source…")));
-    QVERIFY(panel(*window)->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Relink to File…")));
+    QVERIFY(!layersTest(*panel(*window)).rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Inspect Linked Source…")));
+    QVERIFY(layersTest(*panel(*window)).rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Relink to File…")));
     QCOMPARE(linked_source_access_count_for_test(), reads);
 
     const QString replacement = dir.filePath(QStringLiteral("café #?%20.png"));
@@ -759,7 +759,7 @@ void SmartObjectRelinkTest::refusesFailedConversion()
     const auto history = view.history_count();
     setSaveFileNameProviderForTest([](QWidget*, const QString&, const QString&,
                                     const QStringList&, QString*) { return QString(); });
-    const auto presented = panel(*window)->performRowActionForTest(QStringLiteral("convertToLinked"),
+    const auto presented = layersTest(*panel(*window)).performRowActionForTest(QStringLiteral("convertToLinked"),
                                                                   sharedPath);
     setSaveFileNameProviderForTest({});
     QVERIFY(presented);
@@ -775,13 +775,13 @@ void SmartObjectRelinkTest::conversionTargetsClickedRow()
     QVERIFY(openFixture(*window, dir.filePath(QStringLiteral("host.psd")), QString(), true, 2));
     auto* layers = panel(*window);
     auto& view = *window->activeView();
-    QVERIFY(layers->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Convert to Linked…")));
-    QVERIFY(!layers->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Relink to File…")));
-    QVERIFY(!layers->rowMenuEnabledForPathForTest(independentPath, QStringLiteral("Convert to Linked…")));
+    QVERIFY(layersTest(*layers).rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Convert to Linked…")));
+    QVERIFY(!layersTest(*layers).rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Relink to File…")));
+    QVERIFY(!layersTest(*layers).rowMenuEnabledForPathForTest(independentPath, QStringLiteral("Convert to Linked…")));
     const QString dest = dir.filePath(QStringLiteral("clicked.psd"));
     setSaveFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
                                      const QStringList&, QString*) { return dest; });
-    const auto dispatched = layers->performRowActionForTest(QStringLiteral("convertToLinked"), secondPath);
+    const auto dispatched = layersTest(*layers).performRowActionForTest(QStringLiteral("convertToLinked"), secondPath);
     setSaveFileNameProviderForTest({});
     QVERIFY(dispatched);
     QCOMPARE(pathFor(view, sharedPath), fileUrl(dest));
@@ -810,7 +810,7 @@ void SmartObjectRelinkTest::conversionUsesEmbeddedSourceSuffix()
         }
     });
     closeWarning.start(10);
-    const bool dispatched = panel(*window)->performRowActionForTest(QStringLiteral("convertToLinked"),
+    const bool dispatched = layersTest(*panel(*window)).performRowActionForTest(QStringLiteral("convertToLinked"),
                                                                     sharedPath);
     closeWarning.stop();
     setSaveFileNameProviderForTest({});
@@ -884,7 +884,7 @@ void SmartObjectRelinkTest::editLinkedSourceTab()
     window->selectLayerPath(sharedPath);
     const int history = origin->history_count();
     const auto reads = linked_source_access_count_for_test();
-    QVERIFY(layers->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Edit Contents")));
+    QVERIFY(layersTest(*layers).rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Edit Contents")));
     QCOMPARE(linked_source_access_count_for_test(), reads);
 
     QString displayedPath;
@@ -906,7 +906,7 @@ void SmartObjectRelinkTest::editLinkedSourceTab()
             }
             dialog->reject();
         });
-        return layers->doubleClickThumbnailForTest(sharedPath);
+        return layersTest(*layers).doubleClickThumbnailForTest(sharedPath);
     };
 
     QVERIFY(openThumbnail(false));
@@ -925,7 +925,7 @@ void SmartObjectRelinkTest::editLinkedSourceTab()
     QCOMPARE(origin->history_count(), history);
 
     window->setActiveDocumentIndex(0);
-    QVERIFY(layers->doubleClickThumbnailForTest(sharedPath));
+    QVERIFY(layersTest(*layers).doubleClickThumbnailForTest(sharedPath));
     QCOMPARE(window->documentCount(), 2);
     QCOMPARE(window->activeView(), editor);
 

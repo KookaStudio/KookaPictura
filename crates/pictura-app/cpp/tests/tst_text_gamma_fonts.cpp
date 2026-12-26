@@ -10,7 +10,7 @@
 
 #include "color_settings_dialog.h"
 #include "commands.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "selftest_paint_fixture.h"
 #include "session.h"
 #include "preferences.h"
@@ -299,8 +299,8 @@ void TextGammaFontsTest::layersRowMarksMissingFont()
     const QString present = addType(f, QStringLiteral("Here"), kBundled, 180.0);
     pictura::LayersPanel* panel = window_->layersPanelForTest();
     QVERIFY(panel);
-    QTRY_VERIFY(panel->rowMissingFontForTest(missing));
-    QVERIFY(!panel->rowMissingFontForTest(present));
+    QTRY_VERIFY(layersTest(*panel).rowMissingFontForTest(missing));
+    QVERIFY(!layersTest(*panel).rowMissingFontForTest(present));
 }
 
 void TextGammaFontsTest::replaceAllMissingFonts()
@@ -318,8 +318,8 @@ void TextGammaFontsTest::replaceAllMissingFonts()
     QCOMPARE(pictura::type_api::readLayer(*f.view, second).spec.font, kBundled);
     QCOMPARE(pictura::type_api::readLayer(*f.view, first).spec.text, QStringLiteral("One"));
     QCOMPARE(pictura::type_api::readLayer(*f.view, second).spec.text, QStringLiteral("Two"));
-    QTRY_VERIFY(!window_->layersPanelForTest()->rowMissingFontForTest(first));
-    QVERIFY(!window_->layersPanelForTest()->rowMissingFontForTest(second));
+    QTRY_VERIFY(!layersTest(*window_->layersPanelForTest()).rowMissingFontForTest(first));
+    QVERIFY(!layersTest(*window_->layersPanelForTest()).rowMissingFontForTest(second));
     QVERIFY(f.view->undo());
     QCOMPARE(pictura::type_api::readLayer(*f.view, first).spec.font, kMissing);
     QCOMPARE(pictura::type_api::readLayer(*f.view, second).spec.font, kMissing);

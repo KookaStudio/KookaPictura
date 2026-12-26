@@ -12,7 +12,7 @@
 
 #include "frame.h"
 #include "layer_style_dialog.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "qt_test_support.h"
 
 namespace {
@@ -69,7 +69,7 @@ void LayersBlendingRowsTest::initTestCase()
 void LayersBlendingRowsTest::cleanup()
 {
     if (panel_) {
-        panel_->setDialogDriverForTest(nullptr);
+        layersTest(*panel_).setDialogDriverForTest(nullptr);
     }
     if (window_) {
         while (window_->activeDocumentIndex() >= 0) {
@@ -138,7 +138,7 @@ bool LayersBlendingRowsTest::isBackground(const QString& path)
 
 void LayersBlendingRowsTest::recordStylePage(QString* page)
 {
-    panel_->setDialogDriverForTest([page](QDialog& dialog) {
+    layersTest(*panel_).setDialogDriverForTest([page](QDialog& dialog) {
         if (auto* style = qobject_cast<pictura::LayerStyleDialog*>(&dialog)) {
             *page = pageTitle(*style);
         }
@@ -152,9 +152,9 @@ void LayersBlendingRowsTest::everyKindOffersBlendingOptions()
     // Each row is checked right after it is made: later layers may renumber it.
     const auto check = [this](const QString& path, const char* kind) {
         QVERIFY2(!path.isEmpty(), kind);
-        const QStringList texts = panel_->rowMenuTextsForPathForTest(path);
+        const QStringList texts = layersTest(*panel_).rowMenuTextsForPathForTest(path);
         QVERIFY2(texts.contains(kBlending), kind);
-        QVERIFY2(panel_->rowMenuEnabledForPathForTest(path, kBlending), kind);
+        QVERIFY2(layersTest(*panel_).rowMenuEnabledForPathForTest(path, kBlending), kind);
         for (const char* row : {"Copy Layer Style", "Paste Layer Style", "Clear Layer Style"}) {
             QVERIFY2(texts.contains(QString::fromLatin1(row)), kind);
         }
@@ -193,9 +193,9 @@ void LayersBlendingRowsTest::adjustmentMenuOpensBlendingOptions()
     QVERIFY(newDoc(QStringLiteral("AdjustmentMenu"), QStringLiteral("white")));
     const QString adjustment = addAdjustment(QStringLiteral("levels"));
     QVERIFY(!adjustment.isEmpty());
-    QVERIFY(panel_->rowHasAdjustmentForTest(adjustment));
+    QVERIFY(layersTest(*panel_).rowHasAdjustmentForTest(adjustment));
     // Opening the menu anchors the clicked row, as a right-click does.
-    QVERIFY(panel_->rowMenuEnabledForPathForTest(adjustment, kBlending));
+    QVERIFY(layersTest(*panel_).rowMenuEnabledForPathForTest(adjustment, kBlending));
 
     // The menu entry dispatches the registry command, which runs the dialog
     // through the app's dialog runner: find it while it is shown.
@@ -218,7 +218,7 @@ void LayersBlendingRowsTest::adjustmentMenuOpensBlendingOptions()
         }
     });
     poll.start();
-    QVERIFY(panel_->triggerRowMenuActionForPathForTest(adjustment, kBlending));
+    QVERIFY(layersTest(*panel_).triggerRowMenuActionForPathForTest(adjustment, kBlending));
     poll.stop();
 
     QVERIFY2(seen, "Blending Options… on an adjustment row opens Layer Style");
@@ -234,17 +234,17 @@ void LayersBlendingRowsTest::adjustmentPaddingOpensBlendingOptions()
 
     QString page;
     recordStylePage(&page);
-    QVERIFY(panel_->doubleClickRightOfNameForTest(adjustment));
+    QVERIFY(layersTest(*panel_).doubleClickRightOfNameForTest(adjustment));
     QCOMPARE(page, QStringLiteral("Blending Options"));
-    QVERIFY2(!panel_->inlineEditorOpenForTest(), "padding opens no inline editor");
+    QVERIFY2(!layersTest(*panel_).inlineEditorOpenForTest(), "padding opens no inline editor");
 
     const QString fill = view_->add_solid_fill(0xff00ff00u);
     QVERIFY(!fill.isEmpty());
     refreshPanel();
     page.clear();
-    QVERIFY(panel_->doubleClickRightOfNameForTest(fill));
+    QVERIFY(layersTest(*panel_).doubleClickRightOfNameForTest(fill));
     QCOMPARE(page, QStringLiteral("Blending Options"));
-    QVERIFY2(!panel_->inlineEditorOpenForTest(), "padding opens no inline editor");
+    QVERIFY2(!layersTest(*panel_).inlineEditorOpenForTest(), "padding opens no inline editor");
 }
 
 void LayersBlendingRowsTest::adjustmentThumbnailKeepsProperties()
@@ -256,7 +256,7 @@ void LayersBlendingRowsTest::adjustmentThumbnailKeepsProperties()
     QString page;
     recordStylePage(&page);
     QSignalSpy edit(panel_, &pictura::LayersPanel::editContentRequested);
-    QVERIFY(panel_->doubleClickThumbnailForTest(adjustment));
+    QVERIFY(layersTest(*panel_).doubleClickThumbnailForTest(adjustment));
     QCOMPARE(edit.count(), 1);
     QCOMPARE(edit.at(0).at(0).toString(), adjustment);
     QVERIFY2(page.isEmpty(), "the adjustment thumbnail opens no Layer Style dialog");
@@ -270,18 +270,18 @@ void LayersBlendingRowsTest::backgroundEntryDisabled()
     refreshPanel();
     QVERIFY(isBackground(background));
 
-    QVERIFY(panel_->rowMenuTextsForPathForTest(background).contains(kBlending));
-    QVERIFY2(!panel_->rowMenuEnabledForPathForTest(background, kBlending),
+    QVERIFY(layersTest(*panel_).rowMenuTextsForPathForTest(background).contains(kBlending));
+    QVERIFY2(!layersTest(*panel_).rowMenuEnabledForPathForTest(background, kBlending),
              "the locked Background's Blending Options is disabled");
-    QVERIFY2(panel_->rowMenuToolTipForPathForTest(background, kBlending)
+    QVERIFY2(layersTest(*panel_).rowMenuToolTipForPathForTest(background, kBlending)
                  .contains(QStringLiteral("locked")),
              "the tooltip says the Background is locked");
-    QVERIFY2(panel_->rowMenuShowsToolTipsForPathForTest(background),
+    QVERIFY2(layersTest(*panel_).rowMenuShowsToolTipsForPathForTest(background),
              "the Background menu shows its tooltips on hover");
 
     QString page;
     recordStylePage(&page);
-    QVERIFY(panel_->triggerRowMenuActionForPathForTest(background, kBlending));
+    QVERIFY(layersTest(*panel_).triggerRowMenuActionForPathForTest(background, kBlending));
     QCoreApplication::processEvents();
     QVERIFY2(page.isEmpty(), "no Layer Style dialog opens on the Background");
     QVERIFY2(isBackground(background), "the Background is not converted");
@@ -299,8 +299,8 @@ void LayersBlendingRowsTest::backgroundPaddingDoesNotConvert()
     QString page;
     recordStylePage(&page);
     // Cancel the Layer from Background dialog the double-click asks for.
-    panel_->setBackgroundConvertForTest(false, QString(), 0);
-    QVERIFY(panel_->doubleClickRightOfNameForTest(background));
+    layersTest(*panel_).setBackgroundConvertForTest(false, QString(), 0);
+    QVERIFY(layersTest(*panel_).doubleClickRightOfNameForTest(background));
     QVERIFY2(page.isEmpty(), "no Layer Style dialog opens on the Background");
     QVERIFY2(isBackground(background), "a cancelled conversion leaves the Background");
     QCOMPARE(view_->history_count(), states);

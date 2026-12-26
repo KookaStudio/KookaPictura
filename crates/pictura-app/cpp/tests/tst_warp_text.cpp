@@ -9,7 +9,7 @@
 #include "commands.h"
 #include "icons.h"
 #include "options_bar.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "selftest_paint_fixture.h"
 #include "warp_text_dialog.h"
 
@@ -467,14 +467,14 @@ void WarpTextTest::layersRowMarksWarp()
     const QString path = addType(f, QStringLiteral("Warp me"));
     pictura::LayersPanel* panel = window_->layersPanelForTest();
     QVERIFY(panel);
-    QVERIFY(!panel->rowWarpedForTest(path));
+    QVERIFY(!layersTest(*panel).rowWarpedForTest(path));
     QVERIFY(commitArc(f));
-    QTRY_VERIFY(panel->rowWarpedForTest(path));
+    QTRY_VERIFY(layersTest(*panel).rowWarpedForTest(path));
     pictura::WarpTextDialog* dialog = openDialog(f);
     QVERIFY(dialog);
     chooseStyle(dialog, QStringLiteral("none"));
     finish(dialog, true);
-    QTRY_VERIFY(!panel->rowWarpedForTest(path));
+    QTRY_VERIFY(!layersTest(*panel).rowWarpedForTest(path));
 }
 
 // The adapter's warp session (#403): previews record nothing, a dropped session

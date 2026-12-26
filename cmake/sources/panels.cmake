@@ -93,6 +93,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/layer_row_delegate_paint.cpp
     crates/pictura-app/cpp/panels/layers_panel_preview.cpp
     crates/pictura-app/cpp/panels/layers_panel_target.cpp
+    crates/pictura-app/cpp/panels/layers_panel_test_access.h
     crates/pictura-app/cpp/panels/layers_panel_test.cpp
     crates/pictura-app/cpp/panels/layers_panel_test_extra.cpp
     crates/pictura-app/cpp/panels/layers_panel_test_solo.cpp

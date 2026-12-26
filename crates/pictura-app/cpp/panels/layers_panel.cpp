@@ -541,11 +541,6 @@ void LayersPanel::refreshPatternAction()
     patternFill_->setToolTip(hasPatterns ? tr("Pattern") : tr("No patterns are loaded"));
 }
 
-bool LayersPanel::patternActionEnabledForTest() const
-{
-    return patternFill_ && patternFill_->isEnabled();
-}
-
 void LayersPanel::refresh()
 {
     refreshQueued_ = false;

@@ -3,7 +3,7 @@
 #include "api/layers_bridge.h"
 #include "commands.h"
 #include "api/transform_bridge.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/numeric_field.h"
 #include "panels/paths_panel.h"
 #include "path_overlay.h"
@@ -86,8 +86,8 @@ void selectLayerRows(Fixture& f, const QStringList& paths)
     QVERIFY(tree);
     panel->refresh();
     for (int i = 0; i < paths.size(); ++i) {
-        const QRect row = panel->rowViewportRectForTest(paths.at(i));
-        const QRect name = panel->rowNameRectForTest(paths.at(i));
+        const QRect row = layersTest(*panel).rowViewportRectForTest(paths.at(i));
+        const QRect name = layersTest(*panel).rowNameRectForTest(paths.at(i));
         QVERIFY(!row.isEmpty() && !name.isEmpty());
         QTest::mouseClick(tree->viewport(), Qt::LeftButton,
                           i == 0 ? Qt::NoModifier : Qt::ControlModifier,
