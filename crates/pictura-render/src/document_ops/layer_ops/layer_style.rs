@@ -942,7 +942,7 @@ mod bar;
 
 pub use bar::{edit_layer_style_list, layer_style_field_default, layer_style_field_names};
 
-/// Scale every pixel-sized effect parameter (and the overlay scales) on the
+/// Scale pixel-sized effect parameters and overlay and texture scales on the
 /// layers at `paths` by `percent`, each clamped to its range. Returns how
 /// many layers changed.
 pub fn scale_layer_effects(doc: &mut Document, paths: &[&str], percent: f64) -> usize {
@@ -974,11 +974,24 @@ pub(crate) fn scale_layer_style(layer: &mut Layer, factor: f64, include_disabled
             if layer_style_value(layer, &format!("{group}.{flag}")) != Some(1.0) {
                 continue;
             }
+            let texture = effect.name == "bevel"
+                && (include_disabled || layer_style_value(layer, "bevel.textureOn") == Some(1.0));
+            // Phase is a nested point outside the scalar field table.
+            if effect.name == "patternOverlay" || texture {
+                for axis in ["phaseX", "phaseY"] {
+                    let key = format!("{group}.{axis}");
+                    if let Some(px) = layer_style_value(layer, &key) {
+                        changed |= set_layer_style_value(layer, &key, (px * factor).round());
+                    }
+                }
+            }
             for f in effect.fields {
                 // Spread and Choke are percentages stored in pixel units.
                 let scaled = match f.kind {
                     Kind::Unit(b"#Pxl", ..) => !matches!(f.name, "spread" | "choke"),
-                    Kind::Unit(b"#Prc", ..) => f.name == "scale",
+                    Kind::Unit(b"#Prc", ..) => {
+                        f.name == "scale" || (texture && f.name == "textureScale")
+                    }
                     _ => false,
                 };
                 let key = format!("{group}.{}", f.name);

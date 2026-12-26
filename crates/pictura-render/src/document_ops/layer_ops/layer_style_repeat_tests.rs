@@ -151,6 +151,59 @@ fn bevel_texture_round_trips_and_renders() {
 }
 
 #[test]
+fn scaling_positioned_patterns_respects_disabled_effects() {
+    let mut doc = document();
+    assert!(set_document_layer_style_value(
+        &mut doc,
+        "0",
+        "patternOverlay.on",
+        1.0
+    ));
+    let layer = &mut doc.layers[0];
+    for (field, value) in [
+        ("patternOverlay.on", 0.0),
+        ("patternOverlay.phaseX", 40.0),
+        ("bevel.on", 1.0),
+        ("bevel.textureOn", 1.0),
+        ("bevel.textureLink", 0.0),
+        ("bevel.textureDepth", 60.0),
+        ("bevel.phaseX", -16.0),
+        ("bevel.phaseY", 24.0),
+    ] {
+        assert!(set_layer_style_value(layer, field, value));
+    }
+    assert_eq!(scale_layer_effects(&mut doc, &["0"], 50.0), 1);
+    let layer = &mut doc.layers[0];
+    assert_eq!(layer_style_value(layer, "bevel.textureScale"), Some(50.0));
+    assert_eq!(layer_style_value(layer, "bevel.phaseX"), Some(-8.0));
+    assert_eq!(layer_style_value(layer, "bevel.phaseY"), Some(12.0));
+    assert!(set_layer_style_value(layer, "bevel.textureOn", 0.0));
+    scale_layer_effects(&mut doc, &["0"], 50.0);
+    let layer = &doc.layers[0];
+    assert_eq!(
+        layer_style_value(layer, "patternOverlay.phaseX"),
+        Some(40.0)
+    );
+    assert_eq!(layer_style_value(layer, "bevel.phaseX"), Some(-8.0));
+
+    crate::resize_document_with_styles(&mut doc, 20, 20, pictura_ops::Resample::Nearest, true)
+        .unwrap();
+    let layer = &doc.layers[0];
+    assert_eq!(layer_style_value(layer, "patternOverlay.on"), Some(0.0));
+    assert_eq!(layer_style_value(layer, "patternOverlay.scale"), Some(50.0));
+    assert_eq!(
+        layer_style_value(layer, "patternOverlay.phaseX"),
+        Some(20.0)
+    );
+    assert_eq!(layer_style_value(layer, "bevel.textureOn"), Some(0.0));
+    assert_eq!(layer_style_value(layer, "bevel.textureScale"), Some(25.0));
+    assert_eq!(layer_style_value(layer, "bevel.phaseX"), Some(-4.0));
+    assert_eq!(layer_style_value(layer, "bevel.phaseY"), Some(6.0));
+    assert_eq!(layer_style_value(layer, "bevel.textureDepth"), Some(60.0));
+    assert_eq!(layer_style_value(layer, "bevel.textureLink"), Some(0.0));
+}
+
+#[test]
 fn style_pattern_phase_round_trips_and_resets() {
     for effect in ["patternOverlay", "bevel"] {
         let mut doc = document();
