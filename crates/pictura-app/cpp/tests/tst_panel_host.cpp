@@ -77,6 +77,9 @@ private slots:
     void buildColumnsToggleAndWorkspace();
     void menuPlacement_data();
     void menuPlacement();
+    void restorePlacement_data();
+    void restorePlacement();
+    void workspacePlacement();
     void railFlyoutTracksColumn_data();
     void railFlyoutTracksColumn();
 
@@ -231,36 +234,47 @@ void PanelHostTest::menuPlacement()
         }
     }
 
+    const int slot = source->indexOfPanel(channels);
     if (mode != "visible") {
         host.setPanelVisible(channels, false);
         QVERIFY(!host.isPanelVisible(channels));
     }
     host.setPanelVisible(channels, true);
     QVERIFY(host.isPanelVisible(channels));
-    if (mode == "fallback" || mode == "visible" || mode == "railFallback") {
-        QCOMPARE(source->currentPanelName(), channels);
-        QVERIFY(!target->containsPanel(channels));
+    QCOMPARE(source->currentPanelName(), channels);
+    QCOMPARE(source->indexOfPanel(channels), slot);
+    QVERIFY(!target->containsPanel(channels));
+
+    // Notes was omitted from the layout. Only unassigned pages follow input.
+    const QString notes = QStringLiteral("notesPanel");
+    QVERIFY(host.columnForPanel(notes));
+    auto* overflow = host.columnForPanel(notes)->groupForPanel(notes);
+    QVERIFY(overflow && !host.isPanelVisible(notes));
+    host.setPanelVisible(notes, true);
+    QVERIFY(host.isPanelVisible(notes));
+    if (mode == "fallback" || mode == "railFallback") {
+        QCOMPARE(overflow->currentPanelName(), notes);
         return;
     }
-    QVERIFY(!source->containsPanel(channels));
-    QCOMPARE(target->currentPanelName(), channels);
+    QVERIFY(!overflow->containsPanel(notes));
+    QCOMPARE(target->currentPanelName(), notes);
     if (mode == "drop") {
-        QCOMPARE(target->indexOfPanel(channels), 3);
+        QCOMPARE(target->indexOfPanel(notes), 3);
         return;
     }
     QCOMPARE(target->indexOfPanel(color), 0);
     QCOMPARE(target->indexOfPanel(swatches), 1);
-    QCOMPARE(target->indexOfPanel(channels), 2);
+    QCOMPARE(target->indexOfPanel(notes), 2);
     if (mode == "rail") {
         QCOMPARE(destination->iconFlyoutGroupForTest(), target);
-        QCOMPARE(destination->activeIconNameForTest(), channels);
-        QVERIFY(destination->stripOrderForTest().contains(channels));
+        QCOMPARE(destination->activeIconNameForTest(), notes);
+        QVERIFY(destination->stripOrderForTest().contains(notes));
         host.togglePanelPresentation(color);
         QCOMPARE(target->currentPanelName(), color);
         QCOMPARE(destination->activeIconNameForTest(), color);
     } else if (mode == "floating") {
-        QCOMPARE(destination->floatForPanel(channels), destination->floatForPanel(color));
-        QVERIFY(destination->floatForPanel(channels));
+        QCOMPARE(destination->floatForPanel(notes), destination->floatForPanel(color));
+        QVERIFY(destination->floatForPanel(notes));
         destination->setRailMode(true);
         host.togglePanelPresentation(color);
         QCOMPARE(target->currentPanelName(), color);
@@ -268,11 +282,233 @@ void PanelHostTest::menuPlacement()
     } else if (mode == "workspace") {
         QVERIFY(destination != origin);
         host.applyWorkspaceLayout(host.workspaceLayout());
-        auto* restored = host.columnForPanel(channels);
+        auto* restored = host.columnForPanel(notes);
         QVERIFY(restored && restored != host.columnForPanel(layers));
-        QCOMPARE(restored->groupForPanel(channels), restored->groupForPanel(color));
-        QVERIFY(restored->isPanelVisible(channels));
+        QCOMPARE(restored->groupForPanel(notes), restored->groupForPanel(color));
+        QVERIFY(restored->isPanelVisible(notes));
     }
+}
+
+void PanelHostTest::restorePlacement_data()
+{
+    QTest::addColumn<QString>("mode");
+    for (const char* mode : {"docked", "rail", "left", "floating", "individualFloat",
+                             "legacyHidden", "adjacent", "reverse"}) {
+        QTest::newRow(mode) << QString::fromLatin1(mode);
+    }
+}
+
+void PanelHostTest::restorePlacement()
+{
+    QFETCH(QString, mode);
+    QMainWindow shell;
+    auto documents = std::make_unique<pictura::DocumentRegistry>(stubDocumentHooks(&shell),
+                                                                &shell);
+    pictura::CommandRegistry commands(&shell);
+    pictura::ColorState colors;
+    pictura::PanelHost::Hooks hooks;
+    hooks.saveSession = []() {};
+    hooks.activeView = []() -> pictura::PictureView* { return nullptr; };
+    hooks.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+    pictura::PanelHost host(&shell, documents.get(), &commands, &colors, nullptr, hooks);
+
+    pictura::SessionState state;
+    host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+    const QString layers = QStringLiteral("layersPanel");
+    const QString color = QStringLiteral("colorPanel");
+    const QString swatches = QStringLiteral("swatchesPanel");
+    const QString styles = QStringLiteral("stylesPanel");
+    const bool left = mode == "left";
+    const bool floating = mode == "floating" || mode == "individualFloat";
+    const bool legacy = mode == "legacyHidden";
+    const bool adjacent = mode == "adjacent" || mode == "reverse";
+    const bool rail = mode == "rail" || left || legacy;
+    const QString brush = QStringLiteral("brushPanel");
+    auto hiddenGroup = panelGroup({color, styles, swatches});
+    if (legacy) {
+        hiddenGroup.insert(QStringLiteral("visible"), QJsonArray{});
+    }
+    const QJsonObject primary{{"side", "right"}, {"order", 0},
+                              {"groups", QJsonArray{panelGroup({layers})}}};
+    const QJsonObject other{{"side", left ? "left" : "right"}, {"order", 1},
+                            {"railMode", rail ? "iconic" : "normal"},
+                            {"groups", QJsonArray{hiddenGroup}}};
+    QJsonArray layout{primary, other};
+    if (adjacent) {
+        layout.append(QJsonObject{{"side", "right"}, {"order", 2},
+                                  {"groups", QJsonArray{panelGroup({brush})}}});
+    }
+    host.applyWorkspaceLayout(layout);
+    shell.resize(1100, 700);
+    shell.show();
+    QApplication::processEvents();
+    auto* owner = host.columnForPanel(color);
+    QVERIFY(owner && (legacy || owner != host.panelColumn()));
+    auto* group = owner->groupForPanel(color);
+    QVERIFY(group);
+    host.setPanelVisible(styles, false);
+    QRect original;
+    if (floating) {
+        QVERIFY(owner->tearOffForTest(color));
+        owner = host.columnForPanel(color);
+        auto* overlay = owner->floatForPanel(color);
+        QVERIFY(overlay);
+        original = QRect(overlay->mapToGlobal(QPoint()), overlay->size());
+    }
+    if (mode == "individualFloat") {
+        host.setPanelVisible(color, false);
+        host.setPanelVisible(swatches, false);
+    } else if (!legacy) {
+        owner->closeGroup(group);
+    }
+    if (adjacent) {
+        host.setPanelVisible(brush, false);
+        QCOMPARE(host.columnForPanel(brush), host.panelColumn());
+    }
+    QVERIFY(!host.isPanelVisible(color));
+    QVERIFY(!host.isPanelVisible(swatches));
+    QCOMPARE(host.columnForPanel(color), host.panelColumn());
+    pictura::SessionState saved;
+    host.saveState(saved);
+    host.applyPanelSession(saved);
+    QVERIFY(!host.isPanelVisible(swatches));
+    QVERIFY(host.columnForPanel(color));
+    QVERIFY(!host.columnForPanel(color)->floatForPanel(color));
+    host.activatePanelGroup(host.panelColumn()->groupForPanel(layers));
+    if (mode == "reverse") {
+        host.setPanelVisible(brush, true);
+    }
+    host.setPanelVisible(swatches, true);
+    if (mode == "adjacent") {
+        host.setPanelVisible(brush, true);
+    }
+    owner = host.columnForPanel(swatches);
+    QVERIFY(owner);
+    group = owner->resolveFlyoutGroup(swatches);
+    QVERIFY(group);
+    QCOMPARE(group->currentPanelName(), swatches);
+    QCOMPARE(group->indexOfPanel(color), 0);
+    QCOMPARE(group->indexOfPanel(styles), 1);
+    QCOMPARE(group->indexOfPanel(swatches), 2);
+    QVERIFY(!host.isPanelVisible(styles));
+    QCOMPARE(host.isPanelVisible(color), !legacy && mode != "individualFloat");
+    QVERIFY(host.isPanelVisible(swatches));
+    if (floating) {
+        auto* overlay = owner->floatForPanel(swatches);
+        QVERIFY(overlay);
+        QCOMPARE(QRect(overlay->mapToGlobal(QPoint()), overlay->size()), original);
+    } else {
+        QVERIFY(owner != host.panelColumn());
+        QCOMPARE(owner->side(), left ? pictura::PanelSide::Left : pictura::PanelSide::Right);
+        QCOMPARE(owner->railMode(), rail);
+        QCOMPARE(host.panelColumns().indexOf(owner) < host.panelColumns().indexOf(host.panelColumn()),
+                 left);
+        if (adjacent) {
+            const auto columns = host.panelColumns();
+            QCOMPARE(columns.indexOf(host.columnForPanel(brush)), columns.indexOf(owner) + 1);
+        }
+        if (rail) {
+            QCOMPARE(owner->iconFlyoutGroupForTest(), group);
+            QCOMPARE(owner->activeIconNameForTest(), swatches);
+        }
+    }
+}
+
+void PanelHostTest::workspacePlacement()
+{
+    QMainWindow shell;
+    auto documents = std::make_unique<pictura::DocumentRegistry>(stubDocumentHooks(&shell),
+                                                                &shell);
+    pictura::CommandRegistry commands(&shell);
+    pictura::ColorState colors;
+    pictura::PanelHost::Hooks hooks;
+    hooks.saveSession = []() {};
+    hooks.activeView = []() -> pictura::PictureView* { return nullptr; };
+    hooks.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+    pictura::PanelHost host(&shell, documents.get(), &commands, &colors, nullptr, hooks);
+
+    pictura::SessionState state;
+    host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+    shell.resize(1100, 700);
+    shell.show();
+    host.initWorkspaces(false);
+    host.switchWorkspace(QStringLiteral("Essentials"));
+    host.resetWorkspace();
+    const QString history = QStringLiteral("historyPanel");
+    const QString navigator = QStringLiteral("navigatorPanel");
+    const QString layers = QStringLiteral("layersPanel");
+    auto* rail = host.columnForPanel(history);
+    QVERIFY(rail && rail == host.panelColumn());
+    host.setPanelVisible(history, false);
+    QVERIFY(rail->isHidden());
+    host.applyWorkspaceLayout(host.workspaceLayout());
+    host.setPanelsHidden(true);
+    host.setPanelsHidden(false);
+    QVERIFY(rail->isHidden());
+    host.activatePanelGroup(host.columnForPanel(layers)->groupForPanel(layers));
+    host.setPanelVisible(navigator, true);
+    QCOMPARE(host.columnForPanel(navigator), rail);
+    QVERIFY(rail->isVisible());
+    QCOMPARE(rail->iconFlyoutGroupForTest(), rail->groupForPanel(navigator));
+    rail->closeFlyout();
+    const QString actions = QStringLiteral("actionsPanel");
+    host.setPanelVisible(history, true);
+    host.setPanelVisible(actions, true);
+    rail->setAutoShowHidden(true);
+    rail->closeGroup(rail->groupForPanel(history));
+    QVERIFY(!host.isPanelVisible(history));
+    QVERIFY(!host.isPanelVisible(actions));
+    QVERIFY(rail->openIconFlyoutForTest(actions));
+    QVERIFY(host.isPanelVisible(history));
+    QVERIFY(host.isPanelVisible(actions));
+    QVERIFY(rail->iconFlyoutGroupForTest());
+    QCOMPARE(rail->iconFlyoutGroupForTest()->currentPanelName(), actions);
+    rail->closeFlyout();
+    rail->setAutoShowHidden(false);
+
+    // An older layout omitted Navigator and Actions, but did place History.
+    const QJsonObject oldRail{{"side", "right"}, {"order", 0}, {"railMode", "iconic"},
+                              {"groups", QJsonArray{panelGroup({history})}}};
+    const QJsonObject main{{"side", "right"}, {"order", 1},
+                           {"groups", QJsonArray{panelGroup({layers})}}};
+    // With no rail at all, request the second rail group before the first.
+    host.applyWorkspaceLayout(QJsonArray{main});
+    auto* originalMain = host.columnForPanel(layers);
+    QVERIFY(originalMain);
+    host.setPanelVisible(navigator, true);
+    auto* createdRail = host.columnForPanel(navigator);
+    QVERIFY(createdRail && createdRail->railMode());
+    QCOMPARE(host.columnForPanel(layers), originalMain);
+    QCOMPARE(host.panelColumns().indexOf(createdRail) + 1, host.panelColumns().indexOf(originalMain));
+    host.setPanelVisible(history, true);
+    QCOMPARE(host.columnForPanel(history), createdRail);
+    QCOMPARE(createdRail->groups().indexOf(createdRail->groupForPanel(history)), 0);
+    QCOMPARE(createdRail->groups().indexOf(createdRail->groupForPanel(navigator)), 1);
+
+    host.applyWorkspaceLayout(QJsonArray{oldRail, main});
+    host.activatePanelGroup(host.columnForPanel(layers)->groupForPanel(layers));
+    host.setPanelVisible(navigator, true);
+    QCOMPARE(host.columnForPanel(navigator), rail);
+    QVERIFY(rail->groupForPanel(navigator));
+    QVERIFY(rail->groupForPanel(navigator) != rail->groupForPanel(history));
+    host.setPanelVisible(actions, true);
+    QCOMPARE(rail->groupForPanel(actions), rail->groupForPanel(history));
+    host.setPanelVisible(actions, false);
+    host.setPanelVisible(history, false);
+    rail->closeFlyout();
+    rail->setRailMode(false);
+    host.switchWorkspace(QStringLiteral("Painting"));
+    auto* painting = host.columnForPanel(navigator);
+    QVERIFY(painting && !painting->railMode());
+    QVERIFY(painting->groupForPanel(navigator)->containsPanel(QStringLiteral("swatchesPanel")));
+    host.switchWorkspace(QStringLiteral("Essentials"));
+    QVERIFY(!host.columnForPanel(navigator)->railMode());
+    QVERIFY(host.isPanelVisible(navigator));
+    QVERIFY(!host.isPanelVisible(history));
+    host.resetWorkspace();
+    QVERIFY(host.columnForPanel(navigator)->railMode());
+    QVERIFY(!host.isPanelVisible(navigator));
+    QVERIFY(host.isPanelVisible(history));
 }
 
 void PanelHostTest::railFlyoutTracksColumn_data()

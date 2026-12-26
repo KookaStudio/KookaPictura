@@ -286,6 +286,11 @@ private:
     QPointer<PanelGroup> activeGroup_;
 
     void requestSessionSave();
+    PanelColumn* createDefaultColumn(const QJsonArray& factory, const QJsonObject& column,
+                                     PanelSide side);
+    bool placeAtWorkspaceDefault(const QString& name);
+    void rememberRemovedColumn(PanelColumn* column);
+    void restoreRemovedColumn(PanelColumn* owner, PanelGroup* group);
     void buildFrameLines();
     QWidget* documentPane() const;
     void buildMeasurementLogFooter();

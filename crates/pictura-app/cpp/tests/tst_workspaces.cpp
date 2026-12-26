@@ -297,9 +297,22 @@ void WorkspacesTest::freshSessionUsesEssentialsDefault()
     QVERIFY(secondary != nullptr);
     QVERIFY(secondary != main);
     QVERIFY(secondary->railModeForTest());
-    QCOMPARE(window->columnForPanel(QStringLiteral("propertiesPanel")), secondary);
-    QVERIFY(secondary->groupForPanel(QStringLiteral("historyPanel"))
-            != secondary->groupForPanel(QStringLiteral("propertiesPanel")));
+    QCOMPARE(window->columnForPanel(QStringLiteral("propertiesPanel")), main);
+    QCOMPARE(groupOf(QStringLiteral("propertiesPanel")), groupOf(QStringLiteral("adjustmentsPanel")));
+    QCOMPARE(groupOf(QStringLiteral("gradientsPanel")), groupOf(QStringLiteral("colorPanel")));
+    QCOMPARE(groupOf(QStringLiteral("patternsPanel")), groupOf(QStringLiteral("colorPanel")));
+    QVERIFY(!main->isPanelVisible(QStringLiteral("gradientsPanel")));
+    QVERIFY(!main->isPanelVisible(QStringLiteral("patternsPanel")));
+    QCOMPARE(groupOf(QStringLiteral("actionsPanel")), groupOf(QStringLiteral("historyPanel")));
+    QCOMPARE(groupOf(QStringLiteral("navigatorPanel")), groupOf(QStringLiteral("histogramPanel")));
+    QCOMPARE(groupOf(QStringLiteral("navigatorPanel")), groupOf(QStringLiteral("infoPanel")));
+    QCOMPARE(groupOf(QStringLiteral("characterPanel")), groupOf(QStringLiteral("paragraphPanel")));
+    for (const char* name : {"actionsPanel", "navigatorPanel", "histogramPanel", "infoPanel",
+                             "brushPanel", "characterPanel", "paragraphPanel", "cloneSourcePanel"}) {
+        const QString panel = QString::fromLatin1(name);
+        QCOMPARE(window->columnForPanel(panel), secondary);
+        QVERIFY(!secondary->isPanelVisible(panel));
+    }
 
     const QList<pictura::PanelColumn*> columns = window->panelColumns();
     QVERIFY(columns.indexOf(secondary) < columns.indexOf(main));

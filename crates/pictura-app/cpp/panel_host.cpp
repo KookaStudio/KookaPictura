@@ -609,10 +609,8 @@ void PanelHost::removeColumnIfEmpty(PanelColumn* column)
     if (column->isColumnFloating()) {
         return;
     }
-    for (PanelGroup* group : column->groups()) {
-        if (group && !group->visibleTitles().isEmpty()) {
-            return;
-        }
+    if (column->hasVisiblePanels()) {
+        return;
     }
     // The primary column keeps its identity but hides when empty; a hidden
     // splitter child takes no space and `PanelColumn::showPanel` re-shows it.
@@ -630,6 +628,7 @@ void PanelHost::removeColumnIfEmpty(PanelColumn* column)
     }
     // A host-parented flyout must not survive its owning column.
     column->closeFlyout();
+    rememberRemovedColumn(column);
     column->rehomeFloatsTo(panelColumn_);
     const QList<PanelGroup*> remaining = column->groups();
     for (PanelGroup* group : remaining) {
@@ -874,7 +873,7 @@ void PanelHost::setPanelColumnsVisible(bool visible)
 {
     panelChromeVisible_ = visible;
     for (PanelColumn* column : panelColumns()) {
-        column->setVisible(visible);
+        column->setVisible(visible && (column->isToolsColumn() || column->hasVisiblePanels()));
     }
     updateFooterVisibility();
 }
@@ -893,38 +892,14 @@ bool PanelHost::isPanelVisible(const QString& objectName) const
     return owner && owner->isPanelVisible(objectName);
 }
 
-void PanelHost::setPanelVisible(const QString& objectName, bool visible)
-{
-    PanelColumn* owner = columnForPanel(objectName);
-    if (!owner) {
-        owner = panelColumn_;
-    }
-    if (owner) {
-        const bool openingFooter = visible && owner == footerColumn_ && owner->isHidden();
-        if (visible && !owner->isFooter() && !owner->isPanelVisible(objectName)) {
-            if (PanelColumn* target = workspaceColumnForGroup(activeGroup_)) {
-                owner->moveHiddenPanel(objectName, target, activeGroup_);
-                // Empty-column cleanup may have rehomed a floating destination.
-                owner = columnForPanel(objectName);
-                if (!owner) {
-                    return;
-                }
-            }
-        }
-        owner->showPanel(objectName, visible);
-        if (openingFooter && !owner->isHidden()) {
-            resizeMeasurementLogFooter();
-        }
-        if (visible && panelChromeVisible_) {
-            owner->revealPanelContent(objectName);
-        }
-    }
-}
-
 void PanelHost::togglePanelPresentation(const QString& objectName)
 {
     if (PanelColumn* owner = columnForPanel(objectName)) {
-        owner->togglePanelPresentation(objectName, objectName == QLatin1String("cloneSourcePanel"));
+        if (owner->isPanelVisible(objectName)) {
+            owner->togglePanelPresentation(objectName, objectName == QLatin1String("cloneSourcePanel"));
+        } else {
+            setPanelVisible(objectName, true);
+        }
     }
 }
 

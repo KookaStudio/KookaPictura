@@ -784,7 +784,7 @@ void CommandTreeTest::layerContentOptions()
     auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     auto* props =
         window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
-    pictura::PanelColumn* column = window_->panelColumn();
+    pictura::PanelColumn* column = window_->columnForPanel(QStringLiteral("propertiesPanel"));
     QVERIFY(layers && props && column);
     QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view, 0).path));
 

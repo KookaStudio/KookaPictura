@@ -101,14 +101,21 @@ QJsonArray workspacePresets(const QString& name)
     if (name == QLatin1String("Essentials")) {
         columns.append(presetColumn(
             iconic, 0, kIconicWidth,
-            QJsonArray{presetGroup({QStringLiteral("historyPanel")}),
-                       presetGroup({QStringLiteral("propertiesPanel")}),
-                       presetGroup({QStringLiteral("actionsPanel")}, {})}));
+            QJsonArray{
+                presetGroup({QStringLiteral("historyPanel"), QStringLiteral("actionsPanel")},
+                            {QStringLiteral("historyPanel")}),
+                presetGroup({QStringLiteral("navigatorPanel"), QStringLiteral("histogramPanel"),
+                             QStringLiteral("infoPanel")}, {}),
+                presetGroup({QStringLiteral("brushPanel")}, {}),
+                presetGroup({QStringLiteral("characterPanel"), QStringLiteral("paragraphPanel")}, {}),
+                presetGroup({QStringLiteral("cloneSourcePanel")}, {})}));
         columns.append(presetColumn(
             normal, 1, PanelColumn::defaultNormalWidth(),
             QJsonArray{
-                presetGroup({QStringLiteral("colorPanel"), QStringLiteral("swatchesPanel")}),
-                presetGroup({QStringLiteral("adjustmentsPanel"),
+                presetGroup({QStringLiteral("colorPanel"), QStringLiteral("swatchesPanel"),
+                             QStringLiteral("gradientsPanel"), QStringLiteral("patternsPanel")},
+                            {QStringLiteral("colorPanel"), QStringLiteral("swatchesPanel")}),
+                presetGroup({QStringLiteral("propertiesPanel"), QStringLiteral("adjustmentsPanel"),
                              QStringLiteral("stylesPanel")}),
                 presetGroup({QStringLiteral("layersPanel"), QStringLiteral("channelsPanel"),
                              QStringLiteral("pathsPanel")})}));
@@ -514,6 +521,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
             footerColumn_->showPanel(name, false);
         } else {
             overflow->addPanel(pooledPanel.panel, pooledPanel.title, pooledPanel.icon);
+            overflow->placement.unassigned.append(name);
         }
         used.insert(name);
     }
@@ -529,6 +537,9 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
     }
 
     for (const BuiltGroup& item : built) {
+        // Hiding the last tab can remove this column and record a new slot,
+        // even for an older layout that has no reopening metadata.
+        item.group->placement.restore(item.spec.value(QStringLiteral("reopen")).toObject());
         QSet<QString> visible;
         for (const QJsonValue& value :
              item.spec.value(QStringLiteral("visible")).toArray()) {
@@ -575,7 +586,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
     // `removeColumnIfEmpty` may have hidden the primary while its groups emptied;
     // an empty primary stays hidden rather than forcing a blank column visible.
-    panelColumn_->setVisible(!panelColumn_->groups().isEmpty() && !panelsHidden_);
+    panelColumn_->setVisible(panelColumn_->hasVisiblePanels() && panelChromeVisible_);
 
     refreshSharedFloor();
     reapplyColumnStretch();

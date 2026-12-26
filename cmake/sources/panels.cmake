@@ -7,6 +7,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panel_host_session.cpp
     crates/pictura-app/cpp/panel_host_workspace_commands.cpp
     crates/pictura-app/cpp/panel_host_workspaces.cpp
+    crates/pictura-app/cpp/panel_host_placement.cpp
     crates/pictura-app/cpp/panels/actions_button_view.cpp
     crates/pictura-app/cpp/panels/actions_button_view.h
     crates/pictura-app/cpp/panels/actions_dialogs.cpp

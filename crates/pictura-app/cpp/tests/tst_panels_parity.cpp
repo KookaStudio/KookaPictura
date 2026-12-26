@@ -922,20 +922,21 @@ void PanelsParityTest::compactFlyoutClosesWhenTabEmptiesIt()
     window_->resize(1100, 700);
     window_->show();
     QTest::qWait(0);
-    pictura::PanelColumn* column = window_->columnForPanel(QStringLiteral("propertiesPanel"));
+    pictura::PanelColumn* column = window_->columnForPanel(QStringLiteral("historyPanel"));
     QVERIFY(column != nullptr);
     column->setRailMode(true);
+    QVERIFY(column->showPanel(QStringLiteral("historyPanel"), true));
     QTest::qWait(0);
 
-    QVERIFY(column->openIconFlyoutForTest(QStringLiteral("propertiesPanel")));
+    QVERIFY(column->openIconFlyoutForTest(QStringLiteral("historyPanel")));
     QVERIFY(column->iconFlyoutVisibleForTest());
-    pictura::PanelGroup* group = column->groupForPanel(QStringLiteral("propertiesPanel"));
+    pictura::PanelGroup* group = column->groupForPanel(QStringLiteral("historyPanel"));
     QVERIFY(group != nullptr);
     QCOMPARE(static_cast<int>(group->visibleTitles().size()), 1);
 
     const int before = column->floatCountForTest();
     const QPoint outside = outsideColumnPoint(window_.get());
-    QVERIFY(column->beginTabDragForTest(QStringLiteral("propertiesPanel")));
+    QVERIFY(column->beginTabDragForTest(QStringLiteral("historyPanel")));
     column->dragToForTest(outside);
     QVERIFY(column->dropForTest(outside));
     QCoreApplication::processEvents();
@@ -943,7 +944,7 @@ void PanelsParityTest::compactFlyoutClosesWhenTabEmptiesIt()
     QVERIFY2(!column->iconFlyoutVisibleForTest(), "the emptied flyout is closed");
     QCOMPARE(column->floatCountForTest(), before + 1);
     QCOMPARE(column->floatPanelNamesForTest(column->floatCountForTest() - 1),
-             QStringList{QStringLiteral("propertiesPanel")});
+             QStringList{QStringLiteral("historyPanel")});
 
     redockAllFloats(column);
     column->setRailMode(false);

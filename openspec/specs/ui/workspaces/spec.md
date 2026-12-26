@@ -30,25 +30,15 @@ show disabled placeholder workspaces.
 
 ### Requirement: Essentials factory layout
 
-The Essentials built-in workspace SHALL have the factory arrangement of the CS6
-default: a wider main right-hand column holding the groups `Color | Swatches`,
-`Adjustments | Styles`, and `Layers | Channels | Paths`, and a narrower
-secondary right-hand column collapsed to icons holding `History` and
-`Properties`. The arrangement is a best-effort reconstruction of the CS6
-default (there is no oracle for panel arrangements); its structure is normative,
-not its pixel geometry.
+Essentials SHALL place its main column on the right and a secondary icon rail immediately to its left. Hidden tabs SHALL have factory homes without changing visibility. Measurement Log SHALL keep its existing footer where supported. This layout is an approximation.
 
 #### Scenario: The Essentials main column holds three groups
-
-- **WHEN** the Essentials workspace is applied
-- **THEN** the main right-hand column contains the groups `Color | Swatches`,
-  `Adjustments | Styles`, and `Layers | Channels | Paths`, in that order
+- **WHEN** the Essentials factory layout is applied
+- **THEN** the main column contains Color and Swatches with hidden Gradients and Patterns, Properties with Adjustments and Styles, and Layers with Channels and Paths
 
 #### Scenario: The Essentials secondary column is iconic
-
-- **WHEN** the Essentials workspace is applied
-- **THEN** a second right-hand column to the left of the main column is in
-  iconic mode and holds `History` and `Properties`
+- **WHEN** the Essentials factory layout is applied
+- **THEN** the rail contains History with hidden Actions, hidden Navigator with Histogram and Info, hidden Brush, hidden Character with Paragraph and hidden Clone Source
 
 ### Requirement: Active workspace indicator
 

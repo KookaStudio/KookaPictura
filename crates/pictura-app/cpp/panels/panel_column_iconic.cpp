@@ -172,6 +172,10 @@ void PanelColumn::buildIconStrip()
     clearIconStrip();
     bool first = true;
     for (PanelGroup* group : groups_) {
+        // Dormant groups are parked here only to keep their widgets alive.
+        if (!group->placement.removedColumn.isEmpty() || group->placement.closedFloat.isValid()) {
+            continue;
+        }
         // `Auto-Show Hidden Panels` includes the hidden panels' icons in the
         // strip; otherwise only the visible panels of visible groups appear.
         const QList<QWidget*> panels =
@@ -578,8 +582,11 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
     }
     // `Auto-Show Hidden Panels`: opening a hidden panel's icon reveals it.
     if (autoShowHidden_ && !group->isPanelVisible(objectName)) {
+        // The pressed strip button must survive its own click handler.
+        restoreClosedTabs(group);
         panelVisible_[objectName] = true;
         group->setPanelVisible(objectName, true);
+        emit stateChanged();
     }
     if (activateGroup && host_) {
         host_->activatePanelGroup(group);

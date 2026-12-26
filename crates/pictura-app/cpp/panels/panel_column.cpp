@@ -290,7 +290,7 @@ PanelSide PanelColumn::side() const
     return lastSide_;
 }
 
-void PanelColumn::addGroup(PanelGroup* group)
+void PanelColumn::addGroup(PanelGroup* group, int index)
 {
     if (!group) {
         return;
@@ -300,7 +300,7 @@ void PanelColumn::addGroup(PanelGroup* group)
     // stale wiring to this column so `insertGroupAt` re-wires it cleanly.
     QObject::disconnect(group, nullptr, this, nullptr);
     wired_.remove(group);
-    insertGroupAt(group, groups_.size());
+    insertGroupAt(group, index < 0 ? groups_.size() : index);
     for (QWidget* panel : group->panels()) {
         if (panel) {
             panelVisible_[panel->objectName()] = true;
@@ -541,6 +541,13 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
         panelVisible_[objectName] = visible;
         return true;
     }
+    if (visible) {
+        restoreClosedTabs(group);
+    }
+    if (!visible && hostFloat && group == flyoutGroup_ && group->isPanelVisible(objectName)
+        && group->visibleTitles().size() == 1) {
+        closeIconFlyout();
+    }
     if (!group->setPanelVisible(objectName, visible)) {
         return false;
     }
@@ -553,6 +560,17 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
             closeFloat(hostFloat);
         } else {
             hostFloat->syncToContent();
+        }
+        refreshFloorAfterContentChange();
+        emit stateChanged();
+        return true;
+    }
+    if (visible && group->placement.closedFloat.isValid()) {
+        const QRect geometry = group->placement.closedFloat;
+        group->placement.closedFloat = {};
+        restoreGroupFloat(group, geometry);
+        if (railMode_) {
+            buildIconStrip();
         }
         refreshFloorAfterContentChange();
         emit stateChanged();
@@ -597,6 +615,9 @@ void PanelColumn::closeGroup(PanelGroup* group)
         closeFloat(hostFloat);
         return;
     }
+    for (QWidget* panel : group->visiblePanels()) {
+        group->placement.closedTogether.append(panel->objectName());
+    }
     for (QWidget* panel : group->panels()) {
         if (panel) {
             const QString name = panel->objectName();
@@ -607,6 +628,9 @@ void PanelColumn::closeGroup(PanelGroup* group)
         }
     }
     group->setVisible(false);
+    if (railMode_) {
+        buildIconStrip();
+    }
     refreshFloorAfterContentChange();
     emit stateChanged();
     if (group == flyoutGroup_) {
@@ -955,6 +979,10 @@ QJsonArray PanelColumn::savePanelState() const
             if (group->isPanelVisible(panel->objectName())) {
                 visible.append(panel->objectName());
             }
+        }
+        const QJsonObject placement = group->placement.save();
+        if (!placement.isEmpty()) {
+            entry.insert(QStringLiteral("reopen"), placement);
         }
         entry.insert(QStringLiteral("order"), order);
         entry.insert(QStringLiteral("visible"), visible);

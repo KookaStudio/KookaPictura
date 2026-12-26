@@ -159,7 +159,7 @@ public:
     void setHost(PanelHost* host) { host_ = host; }
     PanelHost* owningHost() const { return host_; }
 
-    void addGroup(PanelGroup* group);
+    void addGroup(PanelGroup* group, int index = -1);
     // M45 W4: adopt a group from another column without clobbering its panel
     // visibility (used to rehome a hidden group before its empty dynamic column
     // is removed, so the panel widget survives for a later show).
@@ -173,13 +173,15 @@ public:
     // live float, so the flyout resolves both before it opens.
     PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
     QList<PanelGroup*> groups() const { return groups_; }
+    bool hasVisiblePanels() const;
 
     // M43 multi-column host. `side` is derived from the splitter order relative
     // to the document tabs.
     PanelSide side() const;
 
     bool showPanel(const QString& objectName, bool visible);
-    void moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination);
+    void moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination,
+                         int index = -1);
     void togglePanelPresentation(const QString& objectName, bool keepDocked = false);
     bool isPanelVisible(const QString& objectName) const;
     void closeGroup(PanelGroup* group);
@@ -508,6 +510,7 @@ private:
     void ensureFlyout();
     void openIconFlyout(const QString& objectName, const QPoint& globalPos,
                         bool activateGroup = true);
+    void restoreClosedTabs(PanelGroup* group);
     void closeIconFlyout();
     // Remove a group from the flyout without restoring it (it is being dragged
     // out into its own overlay).

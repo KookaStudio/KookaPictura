@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QList>
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
@@ -41,6 +42,18 @@ class PanelGroup : public QWidget {
 
 public:
     explicit PanelGroup(QWidget* parent = nullptr);
+
+    // Per-workspace state that cannot be inferred from the current hidden tabs.
+    struct Placement {
+        QStringList unassigned;
+        QStringList closedTogether;
+        QRect closedFloat;
+        QJsonObject removedColumn;
+
+        QJsonObject save() const;
+        void restore(const QJsonObject& state);
+    };
+    Placement placement;
 
     void setHost(PanelHost* host) { host_ = host; }
     PanelHost* owningHost() const { return host_; }

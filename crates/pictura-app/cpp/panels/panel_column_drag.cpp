@@ -886,7 +886,8 @@ void PanelColumn::cancelDrag()
     maybeRemoveSelf();
 }
 
-void PanelColumn::moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination)
+void PanelColumn::moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination,
+                                  int index)
 {
     PanelGroup* source = resolveFlyoutGroup(name);
     if (!source || source == destination || source->isPanelVisible(name)) {
@@ -896,7 +897,7 @@ void PanelColumn::moveHiddenPanel(const QString& name, PanelColumn* owner, Panel
     target.owner = owner;
     target.group = destination;
     target.onTabBar = true;
-    target.tabIndex = destination->panels().size();
+    target.tabIndex = index < 0 ? destination->panels().size() : index;
     if (applyPanelDrop(source, name, target)) {
         if (owner != this) {
             panelVisible_.remove(name);
