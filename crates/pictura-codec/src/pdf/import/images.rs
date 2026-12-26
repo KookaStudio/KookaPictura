@@ -35,6 +35,7 @@ pub(crate) struct Listed {
 pub(crate) struct PageEntry {
     pub(crate) resources: Option<Object>,
     pub(crate) contents: Option<Object>,
+    pub(crate) annots: Option<Object>,
 }
 
 /// The distinct images of every page, in page order: XObjects (including those
@@ -135,6 +136,7 @@ pub(crate) fn collect_pages(
         _ => pages.push(PageEntry {
             resources: resources.cloned(),
             contents: dict.get("Contents").cloned(),
+            annots: dict.get("Annots").cloned(),
         }),
     }
 }

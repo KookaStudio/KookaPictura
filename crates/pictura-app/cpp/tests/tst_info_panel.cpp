@@ -11,6 +11,7 @@
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QLayout>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSpinBox>
@@ -77,6 +78,7 @@ class InfoPanelTest : public QObject {
 private slots:
     void initTestCase();
     void cleanup();
+    void noteOptions();
     void samplerCellsLayout();
     void samplerCellsStable();
     void samplerCellsUpdate();
@@ -170,6 +172,35 @@ void InfoPanelTest::openDocument(const QString& name)
     panel_->setBitDepthForTest(0, 8);
     panel_->setBitDepthForTest(1, 8);
     panel_->setZoom(1.0);
+}
+
+void InfoPanelTest::noteOptions()
+{
+    openDocument(QStringLiteral("notes"));
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    tools->setActiveTool(pictura::ToolId::Note);
+    auto* author = window_->findChild<QLineEdit*>(QStringLiteral("optionsNoteAuthor"));
+    auto* color = window_->findChild<QToolButton*>(QStringLiteral("optionsNoteColor"));
+    QVERIFY(author && color && !color->icon().isNull());
+    author->setText(QStringLiteral("Ada"));
+    emit author->editingFinished();
+    QCOMPARE(pictura::add_marker(*view_, 1, 1, 2), 0);
+    tools->setCurrentNote(0);
+    QCOMPARE(pictura::note_author(*view_, 0), QStringLiteral("Ada"));
+    QVERIFY(pictura::set_note_options(*view_, 0, QStringLiteral("Bo"), 0x123456));
+    QCOMPARE(pictura::note_color(*view_, 0), 0xff123456u);
+    QCOMPARE(pictura::add_marker(*view_, 1, 9, 8), 1);
+    tools->setCurrentNote(1);
+    QCOMPARE(author->text(), QStringLiteral("Bo"));
+    const auto swatch = color->icon().pixmap(color->iconSize()).toImage();
+    QCOMPARE(swatch.pixelColor(1, 1), QColor(0x12, 0x34, 0x56));
+    author->setText(QStringLiteral("Cy"));
+    emit author->editingFinished();
+    QCOMPARE(pictura::note_author(*view_, 1), QStringLiteral("Cy"));
+    QCOMPARE(pictura::note_author(*view_, 0), QStringLiteral("Bo"));
+    QVERIFY(view_->undo());
+    QCOMPARE(pictura::note_author(*view_, 1), QStringLiteral("Bo"));
 }
 
 void InfoPanelTest::defaultColorModeIsActualColor()

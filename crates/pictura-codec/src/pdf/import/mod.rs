@@ -6,6 +6,8 @@ mod artwork_paths;
 #[cfg(test)]
 mod hostile_tests;
 mod images;
+mod notes;
+pub use notes::page_notes;
 pub mod native;
 pub(crate) mod objects;
 #[cfg(test)]

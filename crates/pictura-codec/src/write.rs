@@ -484,6 +484,7 @@ fn layer_section_extra(doc: &Document, psb: bool, merged_alpha: Option<u16>) -> 
     let extra =
         crate::type_path::encode_text_paths(&doc.layers, &doc.layer_section_extra, doc.is_psb);
     let mut extra = reframe_document_extra(&extra, doc.is_psb, psb);
+    crate::notes::update(&mut extra, doc, psb);
     let authoring = crate::smart_writer::collect_authoring(&doc.layers);
     if !authoring.is_empty() {
         extra.extend_from_slice(&crate::smart_writer::author_lnk2_bytes(&authoring, psb));

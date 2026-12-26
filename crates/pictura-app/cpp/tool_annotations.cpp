@@ -141,12 +141,14 @@ void ToolController::refreshAnnotations()
     }
     PictureView* v = view();
     QList<QPointF> lists[2];
+    QList<QColor> colors;
     for (int kind = 0; kind < 2; ++kind) {
         const int count = v && v->has_document() ? marker_count(*v, kind) : 0;
         for (int i = 0; i < count; ++i) {
             const ::rust::Vec<std::int32_t> p = marker_at(*v, kind, i);
             if (p.size() == 2) {
                 lists[kind].append(QPointF(p[0], p[1]));
+                if (kind == kNote) colors.append(QColor::fromRgb(note_color(*v, i)));
             }
         }
     }
@@ -154,7 +156,7 @@ void ToolController::refreshAnnotations()
     if (currentNote_ >= lists[1].size()) {
         setCurrentNote(-1);
     }
-    canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_);
+    canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_, colors);
     emit annotationsChanged();
 
     // Count marks, flattened from the visible groups.

@@ -66,7 +66,18 @@ pub(super) fn add_marker(mut view: Pin<&mut PictureView>, kind: i32, x: i32, y: 
     let Some(kind) = MarkerKind::from_i32(kind) else {
         return -1;
     };
-    let Some(index) = edit(view.as_mut(), |a| a.add(kind, x, y)).flatten() else {
+    let defaults = (kind == MarkerKind::Note).then(|| {
+        let (author, color) = view.rust().tools.note_options();
+        (author.to_owned(), color)
+    });
+    let Some(index) = edit(view.as_mut(), |a| {
+        let index = a.add(kind, x, y)?;
+        if let Some((author, color)) = defaults {
+            a.set_note_options(index, author, color);
+        }
+        Some(index)
+    })
+    .flatten() else {
         return -1;
     };
     commit(view, label(kind, "Color Sampler", "New Note"));
@@ -141,6 +152,55 @@ pub(super) fn set_sampler_readout(
     edit(view, |a| {
         a.set_sampler_readout(index, SamplerReadout { space, depth })
     }) == Some(true)
+}
+
+fn note_options(view: &PictureView, index: i32) -> (&str, [u8; 3]) {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| annotations(view)?.marker(MarkerKind::Note, i))
+        .map_or_else(
+            || view.rust().tools.note_options(),
+            |m| (m.author.as_str(), m.color),
+        )
+}
+
+pub(super) fn note_author(view: &PictureView, index: i32) -> QString {
+    QString::from(note_options(view, index).0)
+}
+
+pub(super) fn note_color(view: &PictureView, index: i32) -> u32 {
+    let [r, g, b] = note_options(view, index).1;
+    u32::from_be_bytes([255, r, g, b])
+}
+
+pub(super) fn set_note_options(
+    mut view: Pin<&mut PictureView>,
+    index: i32,
+    author: &QString,
+    rgb: u32,
+) -> bool {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    let color = [r, g, b];
+    let author = author.to_string();
+    if index == -1 {
+        view.rust_mut().tools.set_note_options(author, color);
+        return true;
+    }
+    let Ok(i) = usize::try_from(index) else {
+        return false;
+    };
+    if edit(view.as_mut(), |a| {
+        a.set_note_options(i, author.clone(), color)
+    }) != Some(true)
+    {
+        return false;
+    }
+    view.as_mut()
+        .rust_mut()
+        .tools
+        .set_note_options(author, color);
+    commit(view, "Edit Note");
+    true
 }
 
 pub(super) fn note_text(view: &PictureView, index: i32) -> QString {

@@ -52,6 +52,7 @@ pub mod illustrator;
 mod image_resources;
 mod indexed_metadata;
 mod iptc;
+mod notes;
 pub use avif::{
     decode as decode_avif, decode_document as decode_avif_document, is_avif, AvifOptions,
 };
@@ -244,7 +245,7 @@ pub use profile_probe::{
 };
 pub use raster_metadata::{
     embed_raster_metadata, imported_jpeg_exif, raster_ev100, raster_image_resources,
-    raster_metadata, raster_orientation, RasterMetadata, JPEG_XMP_MAX_BYTES,
+    raster_metadata, raster_orientation, tiff_notes, RasterMetadata, JPEG_XMP_MAX_BYTES,
 };
 pub use read::{
     read_psd, read_psd_with, read_psd_with_options, read_psd_within, read_psd_within_options,

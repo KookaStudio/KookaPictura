@@ -2,6 +2,7 @@
 // Sampling Ring. Part of OptionsBar.
 
 #include "options_bar.h"
+#include "color_picker_dialog.h"
 #include <QtCore/QCoreApplication>
 
 #include "api/engine_bridge.h"
@@ -11,10 +12,13 @@
 #include "tools.h"
 
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QIcon>
+#include <QtGui/QPixmap>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
 
@@ -123,13 +127,61 @@ void OptionsBar::refreshRulerReadout()
     if (rulerStraighten_) rulerStraighten_->setEnabled(values.size() >= 6 && values[5] > 0.0);
 }
 
-// ponytail: no Sample Size for samplers or Author and Color for notes yet.
+// ponytail: no Sample Size for samplers yet.
 QWidget* OptionsBar::buildAnnotationPage(ToolId id)
 {
     auto* page = new QWidget(stack_);
     auto* layout = new QHBoxLayout(page);
     layout->setContentsMargins(4, 2, 4, 2);
     layout->addWidget(toolButton(id, page));
+
+    if (id == ToolId::Note && controller_) {
+        auto* author = new QLineEdit(page);
+        author->setObjectName(QStringLiteral("optionsNoteAuthor"));
+        auto* color = new QToolButton(page);
+        color->setObjectName(QStringLiteral("optionsNoteColor"));
+        color->setToolTip(tr("Note Color"));
+        layout->addWidget(new QLabel(tr("Author:"), page));
+        layout->addWidget(author);
+        layout->addWidget(new QLabel(tr("Color:"), page));
+        layout->addWidget(color);
+
+        const auto refresh = [this, author, color]() {
+            PictureView* view = controller_->view();
+            const int index = controller_->currentNote();
+            if (!author->hasFocus() || !author->isModified()) {
+                author->setText(view ? note_author(*view, index) : QString());
+            }
+            QPixmap swatch(26, 16);
+            swatch.fill(QColor::fromRgb(view ? note_color(*view, index) : 0xe8c03a));
+            color->setIcon(QIcon(swatch));
+            color->setIconSize(swatch.size());
+            author->setEnabled(view != nullptr);
+            color->setEnabled(view != nullptr);
+        };
+        connect(controller_, &ToolController::annotationsChanged, page, refresh);
+        connect(controller_, &ToolController::noteActivated, page, refresh);
+        connect(author, &QLineEdit::editingFinished, page, [this, author, refresh]() {
+            if (PictureView* view = controller_->view()) {
+                const int index = controller_->currentNote();
+                set_note_options(*view, index, author->text(), note_color(*view, index));
+            }
+            author->setModified(false);
+            refresh();
+        });
+        connect(color, &QToolButton::clicked, page, [this, refresh]() {
+            PictureView* view = controller_->view();
+            if (!view) return;
+            const int index = controller_->currentNote();
+            const QColor picked = ColorPickerDialog::getColor(
+                QColor::fromRgb(note_color(*view, index)), this, tr("Note Color"));
+            if (picked.isValid() && view == controller_->view() && index == controller_->currentNote()) {
+                set_note_options(*view, index, note_author(*view, index), picked.rgb());
+            }
+            refresh();
+        });
+        refresh();
+    }
 
     if (id == ToolId::Ruler) {
         rulerStraighten_ = new QToolButton(page);

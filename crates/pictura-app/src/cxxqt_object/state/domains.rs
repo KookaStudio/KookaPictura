@@ -51,6 +51,7 @@ impl FilterSession {
 pub(in crate::cxxqt_object) struct ToolState {
     /// The Ruler tool's measuring line: view state, never saved or undone.
     ruler: Option<pictura_core::Ruler>,
+    note_options: Option<(String, [u8; 3])>,
     /// The Color Range dialog's display-only image-window preview, if any.
     color_range: Option<crate::cxxqt_object::color_range::ColorRangePreviewState>,
     /// The Warp Text dialog's layer path and that layer as it was before the
@@ -61,6 +62,18 @@ impl ToolState {
     pub(in crate::cxxqt_object) fn reset_for_document(&mut self) {
         *self = Self::default();
     }
+    pub(in crate::cxxqt_object) fn note_options(&self) -> (&str, [u8; 3]) {
+        self.note_options
+            .as_ref()
+            .map_or(("", [0xe8, 0xc0, 0x3a]), |(author, color)| {
+                (author.as_str(), *color)
+            })
+    }
+
+    pub(in crate::cxxqt_object) fn set_note_options(&mut self, author: String, color: [u8; 3]) {
+        self.note_options = Some((author, color));
+    }
+
     pub(in crate::cxxqt_object) fn ruler(&self) -> Option<pictura_core::Ruler> {
         self.ruler
     }

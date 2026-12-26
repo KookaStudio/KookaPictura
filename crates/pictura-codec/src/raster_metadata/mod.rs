@@ -9,7 +9,7 @@ mod jpeg;
 mod subifds;
 mod tiff;
 
-pub use tiff::imported_jpeg_exif;
+pub use tiff::{imported_jpeg_exif, tiff_notes};
 
 pub const JPEG_XMP_MAX_BYTES: usize = jpeg::XMP_MAX_BYTES;
 

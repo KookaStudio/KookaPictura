@@ -513,7 +513,9 @@ fn build(
                     .with("Rect", Obj::reals(&[x, y - 20.0, x + 20.0, y]))
                     .with("Contents", Obj::text(&note.text))
                     .with("Name", Obj::name("Note"))
-                    .with("F", Obj::Int(28))
+                    .with("T", Obj::text(&note.author))
+                    .with("C", Obj::reals(&note.color.map(|c| f64::from(c) / 255.0)))
+                    .with("F", Obj::Int(24))
                     .with("Open", Obj::Bool(false))
                     .into(),
             ));

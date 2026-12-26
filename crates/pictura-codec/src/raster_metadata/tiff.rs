@@ -596,6 +596,22 @@ fn tail(
     Ok((out, ifd0_offset))
 }
 
+/// Read text notes from the Photoshop ImageSourceData tag independently of
+/// whether the pixel decoder supports TIFF layers.
+pub fn tiff_notes(bytes: &[u8]) -> Vec<pictura_core::Marker> {
+    let source = || {
+        let (order, offset) = parse_header(bytes).ok()?;
+        let entry = read_ifd(bytes, order, offset)
+            .ok()?
+            .into_iter()
+            .find(|entry| entry.tag == 37724 && matches!(entry.typ, 1 | 7))?;
+        let data = entry_data(bytes, order, &entry).ok()?;
+        let extra = data.strip_prefix(b"Adobe Photoshop Document Data Block\0")?;
+        Some(crate::notes::read(extra, false))
+    };
+    source().unwrap_or_default()
+}
+
 /// IFD0's Photoshop resource block; `None` for a file that is not a TIFF or
 /// has none.
 pub(super) fn photoshop_block(bytes: &[u8]) -> Option<Vec<u8>> {

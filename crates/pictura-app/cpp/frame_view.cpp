@@ -209,17 +209,19 @@ void PicturaMainWindow::refreshViewOverlays()
 
         QList<QPointF> samplers;
         QList<QPointF> notes;
+        QList<QColor> colors;
         for (int kind = 0; kind < 2; ++kind) {
             const int count = marker_count(*view, kind);
             for (int i = 0; i < count; ++i) {
                 const ::rust::Vec<std::int32_t> point = marker_at(*view, kind, i);
                 if (point.size() == 2) {
                     (kind == 0 ? samplers : notes).append(QPointF(point[0], point[1]));
+                    if (kind == 1) colors.append(QColor::fromRgb(note_color(*view, i)));
                 }
             }
         }
         const bool currentDocument = tools_ && tools_->view() == view;
-        canvas->setAnnotationOverlay(samplers, notes, currentDocument ? tools_->currentNote() : -1);
+        canvas->setAnnotationOverlay(samplers, notes, currentDocument ? tools_->currentNote() : -1, colors);
 
         QList<ImageView::CountOverlayMark> counts;
         const int groups = count_group_count(*view);

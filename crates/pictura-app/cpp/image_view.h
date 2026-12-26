@@ -485,7 +485,7 @@ public:
     // shown with any tool, plus the Ruler's measuring line while that tool is
     // active.
     void setAnnotationOverlay(const QList<QPointF>& samplers, const QList<QPointF>& notes,
-                              int currentNote);
+                              int currentNote, const QList<QColor>& colors = {});
     // One Count group's visible mark: its position, 1-based number, and the
     // group's colour/marker/label sizes.
     struct CountOverlayMark {
@@ -921,6 +921,7 @@ private:
     bool typeCaretShown_ = true;
     QList<QPointF> samplerOverlay_;
     QList<QPointF> noteOverlay_;
+    QList<QColor> noteColors_;
     QList<CountOverlayMark> countOverlay_;
     int currentNote_ = -1;
     QLineF rulerLine_;
