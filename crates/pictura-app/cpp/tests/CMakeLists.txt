@@ -93,6 +93,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_quick_fill
     tst_workspaces
     tst_floating_workspaces
+    tst_flyout_resize
     tst_floating_workspaces_restart
     tst_dock_panel_heights_restart
     tst_panel_drag_release

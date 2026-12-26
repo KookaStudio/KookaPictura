@@ -124,7 +124,8 @@ public:
     explicit PanelFlyout(QWidget* parent = nullptr);
     std::function<void()> onHidden;
     void watchRailButton(PanelColumn* column, QWidget* button);
-    // Which canvas-facing edge carries the width grip: true for the left edge.
+    static constexpr int kBottomGripHeight = 6;
+    // The width and corner grips face the canvas.
     void setResizeEdge(bool left);
     QWidget* resizeGripForTest() const { return resizeGrip_; }
 
@@ -141,6 +142,8 @@ private:
     QPointer<PanelColumn> rail_;
     bool placementPending_ = false;
     QWidget* resizeGrip_ = nullptr;
+    QWidget* bottomGrip_ = nullptr;
+    QWidget* cornerGrip_ = nullptr;
     bool resizeLeft_ = true;
 };
 

@@ -103,12 +103,21 @@ private:
     QSize startSize_;
 };
 
-// A width-only edge grip for the persistent flyout. It resizes the flyout from
-// its canvas-facing edge and keeps the opposite edge anchored.
 class PanelEdgeGrip : public QWidget {
 public:
-    PanelEdgeGrip(PanelFlyout* flyout, bool leftEdge, QWidget* parent);
-    void setLeftEdge(bool left) { leftEdge_ = left; }
+    explicit PanelEdgeGrip(PanelFlyout* flyout)
+        : QWidget(flyout), flyout_(flyout)
+    {
+        setAttribute(Qt::WA_NoSystemBackground, true);
+    }
+    void setEdges(Qt::Edges edges)
+    {
+        edges_ = edges;
+        const auto shape = !edges.testFlag(Qt::BottomEdge) ? Qt::SizeHorCursor
+            : edges.testFlag(Qt::LeftEdge) ? Qt::SizeBDiagCursor
+            : edges.testFlag(Qt::RightEdge) ? Qt::SizeFDiagCursor : Qt::SizeVerCursor;
+        setCursor(pictura::cursor(shape));
+    }
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -117,7 +126,8 @@ protected:
 
 private:
     PanelFlyout* flyout_;
-    bool leftEdge_;
+    Qt::Edges edges_;
+    bool dragging_ = false;
     QPoint pressGlobal_;
     QRect startGeom_;
 };
@@ -158,17 +168,20 @@ PanelFlyout::PanelFlyout(QWidget* parent)
     // A panel flyout is a widget-column presentation; use the same width floor
     // as a docked column.
     setMinimumWidth(PanelFloat::kFloatMinWidth);
-    resizeGrip_ = new PanelEdgeGrip(this, true, this);
+    resizeGrip_ = new PanelEdgeGrip(this);
     resizeGrip_->setObjectName(QStringLiteral("panelIconFlyoutResizeGrip"));
-    resizeGrip_->hide();
+    bottomGrip_ = new PanelEdgeGrip(this);
+    cornerGrip_ = new PanelEdgeGrip(this);
+    setResizeEdge(true);
 }
 
 void PanelFlyout::setResizeEdge(bool left)
 {
     resizeLeft_ = left;
-    if (auto* grip = static_cast<PanelEdgeGrip*>(resizeGrip_)) {
-        grip->setLeftEdge(left);
-    }
+    const auto side = left ? Qt::LeftEdge : Qt::RightEdge;
+    static_cast<PanelEdgeGrip*>(resizeGrip_)->setEdges(side);
+    static_cast<PanelEdgeGrip*>(bottomGrip_)->setEdges(Qt::BottomEdge);
+    static_cast<PanelEdgeGrip*>(cornerGrip_)->setEdges(side | Qt::BottomEdge);
     updateResizeGrip();
 }
 
@@ -177,11 +190,16 @@ void PanelFlyout::updateResizeGrip()
     if (!resizeGrip_) {
         return;
     }
-    const int gripWidth = 4;
-    resizeGrip_->setGeometry(resizeLeft_ ? QRect(0, 0, gripWidth, height())
-                                         : QRect(width() - gripWidth, 0, gripWidth, height()));
-    resizeGrip_->show();
-    resizeGrip_->raise();
+    constexpr int side = 4;
+    constexpr int corner = 12;
+    const int bottom = height() - kBottomGripHeight;
+    resizeGrip_->setGeometry(resizeLeft_ ? 0 : width() - side, 0, side, bottom);
+    bottomGrip_->setGeometry(0, bottom, width(), kBottomGripHeight);
+    cornerGrip_->setGeometry(resizeLeft_ ? 0 : width() - corner, bottom, corner, kBottomGripHeight);
+    for (auto* grip : {resizeGrip_, bottomGrip_, cornerGrip_}) {
+        grip->show();
+        grip->raise();
+    }
 }
 
 void PanelFlyout::watchRailButton(PanelColumn* column, QWidget* button)
@@ -460,21 +478,12 @@ void PanelFloat::resizeEvent(QResizeEvent* event)
     sizeGrip_->raise();
 }
 
-PanelEdgeGrip::PanelEdgeGrip(PanelFlyout* flyout, bool leftEdge, QWidget* parent)
-    : QWidget(parent)
-    , flyout_(flyout)
-    , leftEdge_(leftEdge)
-{
-    setCursor(pictura::cursor(Qt::SizeHorCursor));
-    setAttribute(Qt::WA_NoSystemBackground, true);
-    setFixedWidth(4);
-}
-
 void PanelEdgeGrip::mousePressEvent(QMouseEvent* event)
 {
-    if (event->button() != Qt::LeftButton || !flyout_) {
+    if (event->button() != Qt::LeftButton) {
         return;
     }
+    dragging_ = true;
     pressGlobal_ = event->globalPosition().toPoint();
     startGeom_ = flyout_->geometry();
     event->accept();
@@ -482,39 +491,39 @@ void PanelEdgeGrip::mousePressEvent(QMouseEvent* event)
 
 void PanelEdgeGrip::mouseMoveEvent(QMouseEvent* event)
 {
-    if (!flyout_ || !(event->buttons() & Qt::LeftButton)) {
+    if (!dragging_ || !(event->buttons() & Qt::LeftButton)) {
         return;
     }
-    const int delta = event->globalPosition().toPoint().x() - pressGlobal_.x();
-    int maxWidth = 0;
-    if (PanelFloat::overlayUsesTopLevel()) {
-        QScreen* screen = flyout_->screen();
-        if (!screen) {
-            screen = QGuiApplication::primaryScreen();
-        }
-        const QRect bounds = screen ? screen->availableGeometry() : QRect();
-        maxWidth = leftEdge_ ? startGeom_.right() - bounds.left() + 1
-                             : bounds.right() - startGeom_.left() + 1;
-    } else {
-        QWidget* host = flyout_->parentWidget();
-        const QRect bounds = host ? host->rect() : QRect();
-        maxWidth = leftEdge_ ? startGeom_.right() - bounds.left() + 1
-                             : bounds.right() - startGeom_.left() + 1;
+    // Geometry is screen-relative for tool windows and parent-relative for
+    // child overlays. Global deltas stay stable as the grip itself moves.
+    const QRect bounds = flyout_->isWindow() ? flyout_->screen()->availableGeometry()
+                                              : flyout_->parentWidget()->rect();
+    const QPoint delta = event->globalPosition().toPoint() - pressGlobal_;
+    const QSize minimum = flyout_->minimumSize().expandedTo(QSize(1, 1));
+    QRect next = startGeom_;
+    if (edges_.testFlag(Qt::LeftEdge)) {
+        const int limit = startGeom_.right() - minimum.width() + 1;
+        next.setLeft(qBound(qMin(bounds.left(), limit), startGeom_.left() + delta.x(), limit));
+    } else if (edges_.testFlag(Qt::RightEdge)) {
+        const int limit = startGeom_.left() + minimum.width() - 1;
+        next.setRight(qBound(limit, startGeom_.right() + delta.x(), qMax(limit, bounds.right())));
     }
-    const int minimum = qMax(1, flyout_->minimumWidth());
-    const int width = qBound(minimum,
-                             startGeom_.width() + (leftEdge_ ? -delta : delta),
-                             qMax(minimum, maxWidth));
-    flyout_->resize(width, startGeom_.height());
-    if (leftEdge_) {
-        flyout_->move(startGeom_.right() - width + 1, startGeom_.top());
+    if (edges_.testFlag(Qt::BottomEdge)) {
+        // A child layout can report its content floor only through the hint.
+        const int heightFloor = qMax(minimum.height(), flyout_->minimumSizeHint().height());
+        const int limit = startGeom_.top() + heightFloor - 1;
+        next.setBottom(qBound(limit, startGeom_.bottom() + delta.y(), qMax(limit, bounds.bottom())));
     }
+    flyout_->setGeometry(next);
     event->accept();
 }
 
 void PanelEdgeGrip::mouseReleaseEvent(QMouseEvent* event)
 {
-    event->accept();
+    if (event->button() == Qt::LeftButton) {
+        dragging_ = false;
+        event->accept();
+    }
 }
 
 } // namespace pictura

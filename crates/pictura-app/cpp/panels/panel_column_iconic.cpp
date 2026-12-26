@@ -364,7 +364,7 @@ void PanelColumn::ensureFlyout()
     // the per-widget `▾` menu) is the flyout chrome — no bespoke one-tab header,
     // no parity difference from docked.
     flyoutLayout_ = new QVBoxLayout(flyout_);
-    flyoutLayout_->setContentsMargins(1, 1, 1, 1);
+    flyoutLayout_->setContentsMargins(1, 1, 1, PanelFlyout::kBottomGripHeight);
     flyoutLayout_->setSpacing(0);
     flyout_->onHidden = [this]() { restoreFlyoutGroup(); };
 }
