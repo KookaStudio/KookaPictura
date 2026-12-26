@@ -96,16 +96,12 @@ be dropped for the budget.
 
 ### Requirement: Purge releases history tiles
 
-Purge SHALL release the tiles of the states and snapshots it drops, and a purge
-SHALL NOT be undoable. Purge Undo SHALL keep the named snapshots. Purge All
-SHALL leave history holding no tile beyond the live document.
+Edit > Purge > Undo, Histories and All SHALL release tiles held only by discarded states and SHALL retain named snapshots. The memory census SHALL continue to count tiles held exclusively by those snapshots. A purge SHALL NOT be undoable.
 
 #### Scenario: Purge frees what it drops [hts_purge]
 
-- **WHEN** states and a snapshot hold tiles, and then Purge Undo, Purge
-  Histories and Purge All run
-- **THEN** Purge Undo leaves only the snapshot's tiles, Purge Histories and
-  Purge All leave none, and no undo is available after a purge
+- **WHEN** a history with a tile unique to a state and a tile shared with a snapshot has its states purged
+- **THEN** only the snapshot tile remains in the history census, the census agrees with a full recount and no undo or redo is available
 
 ### Requirement: Tiling a large flat plane is memory-gated
 

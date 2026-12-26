@@ -1,5 +1,6 @@
-//! Edit > Purge ▸ Undo / Histories / All: drop the undo history and the named
-//! restore points. Free functions over a [`PictureView`] (their own bridge, so
+//! Edit > Purge ▸ Undo / Histories / All: drop undo states and keep snapshots.
+//! Histories and All apply the same operation across open documents.
+//! Free functions over a [`PictureView`] (their own bridge, so
 //! the `PictureView` declaration list does not grow). `Purge ▸ Clipboard` lives
 //! in the clipboard bridge (`clipboard_purge`). Ported from photorust's
 //! `Edit > Purge` handlers.
@@ -29,7 +30,7 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
-        /// `Purge ▸ All`: drop every undo state but the current one and every
+        /// History panel Alt-clear: drop every undo state but the current one and every
         /// named restore point; emit `changed` so the History panel refreshes.
         /// Returns false without a document.
         fn purge_all(view: Pin<&mut PictureView>) -> bool;
@@ -38,8 +39,7 @@ pub mod ffi {
         /// points. Returns false without a document.
         fn purge_history(view: Pin<&mut PictureView>) -> bool;
 
-        /// `Purge ▸ Histories`: drop the named restore points only, keeping the
-        /// undo history. Returns false without a document.
+        /// Drop named restore points only, keeping the undo history.
         fn purge_named_history(view: Pin<&mut PictureView>) -> bool;
 
         /// Trim the history to History States now (#636); emit `changed`

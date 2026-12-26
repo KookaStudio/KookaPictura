@@ -644,6 +644,9 @@ fn purge_releases_history_tiles() {
         TILE_BYTES,
         "only the snapshot's tile is left"
     );
+    assert!(!history.can_redo());
+    assert_eq!(history.snapshot_count(), 1);
+    assert_eq!(history.held_bytes(), history.recount_held_bytes());
     history.purge_snapshots();
     assert_eq!(history.held_bytes(), 0);
 
@@ -657,7 +660,7 @@ fn purge_releases_history_tiles() {
     assert_eq!(
         history.held_bytes(),
         0,
-        "Purge All releases every history tile"
+        "Alt-clear releases every history tile"
     );
     assert_eq!(history.held_bytes(), history.recount_held_bytes());
     assert!(!history.can_undo());
