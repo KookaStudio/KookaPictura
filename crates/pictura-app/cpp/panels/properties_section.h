@@ -19,7 +19,7 @@ inline QToolButton* sectionHeader(QWidget* parent, const QString& title, const Q
     header->setIcon(icon(QStringLiteral("layers.disclosureDown")));
     header->setIconSize(QSize(12, 12));
     header->setAutoRaise(true);
-    header->setFocusPolicy(Qt::StrongFocus);
+    header->setFocusPolicy(Qt::TabFocus);
     QFont bold = header->font();
     bold.setBold(true);
     header->setFont(bold);

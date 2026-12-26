@@ -54,6 +54,23 @@ private slots:
         QVERIFY(!panel_->maskTabForTest()->isVisibleTo(panel_));
     }
 
+    void sectionFocus()
+    {
+        view_->set_active_layer(QString());
+        panel_->setView(view_);
+        for (auto* name : {"propertiesCanvasHeader", "propertiesTransformHeader",
+                           "propertiesAlignHeader", "propertiesGuidesHeader"}) {
+            auto* header = panel_->findChild<QToolButton*>(QString::fromLatin1(name));
+            QVERIFY2(header, name);
+            QCOMPARE(header->focusPolicy(), Qt::TabFocus);
+        }
+        auto* canvas = panel_->findChild<QToolButton*>(QStringLiteral("propertiesCanvasHeader"));
+        QTest::keyClick(canvas, Qt::Key_Space);
+        QVERIFY(!panel_->canvasWidthForTest()->isVisibleTo(panel_));
+        canvas->click();
+        QVERIFY(panel_->canvasWidthForTest()->isVisibleTo(panel_));
+    }
+
     void documentIcons()
     {
         view_->set_active_layer(QString());

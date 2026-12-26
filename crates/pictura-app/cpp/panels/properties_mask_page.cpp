@@ -367,7 +367,7 @@ void PropertiesMaskPage::setTarget(PictureView* view, const QString& path,
     maskUnlink_->setVisible(layer && row.maskLinked);
     maskDelete_->setVisible(!vector);
     vectorMaskRasterize_->setVisible(vector);
-    vectorMaskRasterize_->setEnabled(!shape && !hasMask_);
+    vectorMaskRasterize_->setEnabled(!shape && hasVector_);
     vectorMaskEnable_->setVisible(vector && row.vectorMaskDisabled);
     vectorMaskDisable_->setVisible(vector && !row.vectorMaskDisabled);
     vectorMaskLink_->setVisible(vector && !shape && !row.vectorMaskLinked);

@@ -174,7 +174,7 @@ private:
     QToolButton* pictureTab_ = nullptr;
     QToolButton* maskTab_ = nullptr;
     QWidget* presetRow_ = nullptr;
-    quint64 adjustmentContent_ = 0;
+    quint64 layerIdentity_ = 0;
     AdjustmentTarget adjustmentTarget_ = AdjustmentTarget::Content;
     QButtonGroup* layerTabs_ = nullptr;
     QStackedWidget* stack_ = nullptr;

@@ -510,10 +510,7 @@ void PropertiesPanel::refresh()
 {
     const QString path = activePath();
     const bool pageChanged = path != path_;
-    if (pageChanged) {
-        adjustmentTarget_ = AdjustmentTarget::Content;
-        finishAdjustment();
-    }
+    if (pageChanged) finishAdjustment();
     path_ = path;
     if (remove_) {
         remove_->setEnabled(view_ && !path_.isEmpty()
@@ -532,11 +529,9 @@ void PropertiesPanel::refresh()
         showNothing();
         return;
     }
-    // A reorder can select different content at the same positional path.
-    if (stack_->currentIndex() == LayerPage && row.hasAdjustment && !row.shape
-        && adjustmentContent_ != row.contentIdentity)
-        adjustmentTarget_ = AdjustmentTarget::Content;
-    adjustmentContent_ = row.contentIdentity;
+    const bool moved = pageChanged && layerIdentity_ == row.layerIdentity;
+    if (layerIdentity_ != row.layerIdentity) adjustmentTarget_ = AdjustmentTarget::Content;
+    layerIdentity_ = row.layerIdentity;
     const QStringList page = row.shape ? QStringList() : adjustment_page(*view_, path_);
     const bool adjustment = !page.isEmpty();
     const bool pixel = row.kind == QLatin1String("pixel") || row.kind == QLatin1String("background");
@@ -569,9 +564,20 @@ void PropertiesPanel::refresh()
     if (masks || adjustment) dynamicText_->showFor(nullptr, QString());
     maskPage_->footer()->setVisible(masks);
     if (masks) {
-        if (adjustmentTarget_ != AdjustmentTarget::VectorMask || !row.hasVectorMask)
+        const auto previous = adjustmentTarget_;
+        if (previous != AdjustmentTarget::VectorMask || !row.hasVectorMask)
             adjustmentTarget_ = row.hasMask ? AdjustmentTarget::LayerMask
                 : row.hasVectorMask ? AdjustmentTarget::VectorMask : AdjustmentTarget::EmptyMasks;
+        // A move clears the old edit path. Conversion can also leave the
+        // editor on a surviving mask whose thumbnail was never selected.
+        if ((moved || previous != adjustmentTarget_) && previous != AdjustmentTarget::EmptyMasks
+            && adjustmentTarget_ != AdjustmentTarget::EmptyMasks && selected_layer_paths(*view_).size() == 1) {
+            const auto target = adjustmentTarget_;
+            adjustmentTarget_ = AdjustmentTarget::Content;
+            requestTarget(target);
+            if (adjustmentTarget_ == AdjustmentTarget::Content) refresh();
+            return;
+        }
         kind_.clear();
         presetRow_->hide();
         footer_->hide();

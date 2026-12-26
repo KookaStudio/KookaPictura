@@ -81,6 +81,7 @@ pub struct Layer {
     preservation: Preservation,
     edited_fill: bool,
     content_stamp: u64,
+    instance_stamp: u64,
 }
 impl Default for Layer {
     fn default() -> Self {
@@ -94,6 +95,7 @@ impl Layer {
     /// Install a resolved value and its source data together. The codec resolves
     /// competing imported definitions before calling this constructor.
     pub fn from_parts(parts: LayerParts, content: LayerContent) -> Self {
+        let stamp = crate::fresh_stamp();
         Self {
             name: parts.name,
             rect: parts.rect,
@@ -131,12 +133,29 @@ impl Layer {
                 fallback_text: parts.type_tool.map(Arc::new),
             },
             edited_fill: false,
-            content_stamp: crate::fresh_stamp(),
+            content_stamp: stamp,
+            instance_stamp: stamp,
         }
     }
     pub fn kind(&self) -> LayerKind {
         self.content.kind()
     }
+    /// Runtime identity shared by snapshots. Independent of optional PSD layer IDs.
+    pub fn layer_identity(&self) -> u64 {
+        self.instance_stamp
+    }
+
+    /// Keep the logical layer when the codec rebuilds its installed content.
+    pub fn install_edit(&mut self, mut edited: Self) {
+        edited.instance_stamp = self.instance_stamp;
+        *self = edited;
+    }
+
+    /// A duplicate starts a new layer even though its content may still be shared.
+    pub fn renew_layer_identity(&mut self) {
+        self.instance_stamp = crate::fresh_stamp();
+    }
+
     /// Cache identity for an installed content value; snapshots retain it.
     pub fn content_identity(&self) -> u64 {
         self.content_stamp

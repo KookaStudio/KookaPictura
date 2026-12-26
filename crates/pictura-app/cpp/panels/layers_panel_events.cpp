@@ -258,8 +258,8 @@ void LayersPanel::selectAdjustmentTarget(QString path, AdjustmentTarget target)
         if (!vector_mask_add(*view_, sourceKind)) return;
         target = AdjustmentTarget::VectorMask;
     }
-    const bool shape = target == AdjustmentTarget::VectorMask
-        && layers_api::rowForPath(*view_, path).shape;
+    const auto row = layers_api::rowForPath(*view_, path);
+    const bool shape = target == AdjustmentTarget::VectorMask && row.shape;
     if (shape) path_set_layer_target(*view_, true);
     const bool vector = target == AdjustmentTarget::VectorMask && !shape;
     const bool mask = target == AdjustmentTarget::LayerMask
@@ -267,8 +267,8 @@ void LayersPanel::selectAdjustmentTarget(QString path, AdjustmentTarget target)
     if (vector && paths_active(*view_) != -4 && !paths_set_active(*view_, -4)) return;
     if (!mask_edit_target_set(*view_, mask ? path : QString())) return;
     mask_solo_set(*view_, QString());
-    const int vectorBit = vector ? ActiveThumbVector
-                                 : (activeThumbByPath_.value(path, 0) & ActiveThumbVector);
+    const int vectorBit = row.hasVectorMask && (vector || (activeThumbByPath_.value(path, 0) & ActiveThumbVector))
+        ? ActiveThumbVector : 0;
     setActiveThumb(path, vectorBit | (mask ? ActiveThumbMask : ActiveThumbContent));
     emit thumbnailActivated(path, target);
     refresh();

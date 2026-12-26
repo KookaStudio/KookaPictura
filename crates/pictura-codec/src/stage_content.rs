@@ -144,6 +144,6 @@ pub(crate) fn try_edit_layer<T>(
 ) -> Result<T, PsdError> {
     let mut parts = parts_for_edit(layer);
     let result = edit(&mut parts)?;
-    *layer = finish_parts(layer, parts);
+    layer.install_edit(finish_parts(layer, parts));
     Ok(result)
 }

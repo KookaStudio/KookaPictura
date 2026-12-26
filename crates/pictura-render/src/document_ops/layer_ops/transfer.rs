@@ -29,12 +29,10 @@ pub fn copy_path_to_document(
         return None;
     }
     let mut copy = resolve_path(src, path)?.clone();
-    if !src.variables.definitions().is_empty()
+    let clear_psd_ids = !src.variables.definitions().is_empty()
         || !dst.variables.definitions().is_empty()
-        || !dst.variables.protected_ids().is_empty()
-    {
-        super::create::clear_copied_layer_identity(&mut copy);
-    }
+        || !dst.variables.protected_ids().is_empty();
+    super::create::reset_copy_identity(&mut copy, clear_psd_ids);
     if copy.background {
         release_background(&mut copy);
     }

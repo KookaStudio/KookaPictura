@@ -472,6 +472,93 @@ private slots:
         QVERIFY(mask_->isChecked() && properties_->maskSectionVisibleForTest());
     }
 
+    void maskEditsKeepEditor()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));
+        mask_->click();
+        const int before = view_->history_index();
+        auto* invert = properties_->findChild<QToolButton*>(QStringLiteral("propertiesMaskInvert"));
+        QVERIFY(invert && invert->isEnabled());
+        invert->click();
+        QCOMPARE(view_->history_index(), before + 1);
+        QVERIFY(properties_->maskSectionVisibleForTest());
+        QCOMPARE(mask_edit_target_get(*view_), path_);
+        vector_->click();
+        QVERIFY(properties_->vectorMaskSectionVisibleForTest());
+        auto* disable = properties_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskDisable"));
+        QVERIFY(disable && disable->isVisibleTo(properties_) && disable->isEnabled());
+        disable->click();
+        QVERIFY(pictura::layers_api::rowForPath(*view_, path_).vectorMaskDisabled);
+        QVERIFY(properties_->vectorMaskSectionVisibleForTest());
+        QVERIFY(view_->undo());
+        properties_->refresh();
+        QVERIFY(!pictura::layers_api::rowForPath(*view_, path_).vectorMaskDisabled);
+        QVERIFY(properties_->vectorMaskSectionVisibleForTest());
+    }
+
+    void movedLayerKeepsMask()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));
+        const auto id = pictura::layers_api::rowForPath(*view_, path_).layerIdentity;
+        const int copy = view_->duplicate_layer(path_.toInt());
+        QVERIFY(copy > path_.toInt());
+        const auto moved = QString::number(copy);
+        QVERIFY(pictura::layers_api::rowForPath(*view_, moved).layerIdentity != id);
+        layers_->refresh();
+        QVERIFY(layersTest(*layers_).selectRowForTest(path_));
+        properties_->refresh();
+        mask_->click();
+        QVERIFY(view_->move_layer(path_.toInt(), 1));
+        properties_->refresh();
+        QCOMPARE(properties_->currentPath(), moved);
+        QCOMPARE(pictura::layers_api::rowForPath(*view_, moved).layerIdentity, id);
+        QVERIFY(properties_->maskSectionVisibleForTest());
+        QCOMPARE(mask_edit_target_get(*view_), moved);
+    }
+
+    void rasterizeSelectsLayerMask_data()
+    {
+        QTest::addColumn<bool>("existing");
+        QTest::newRow("vector only") << false;
+        QTest::newRow("combined") << true;
+    }
+
+    void rasterizeSelectsLayerMask()
+    {
+        QFETCH(bool, existing);
+        const auto path = QStringLiteral("0");
+        layers_->setView(view_);
+        QVERIFY(layersTest(*layers_).selectRowForTest(path));
+        properties_->setView(view_);
+        if (existing) {
+            QVERIFY(layer_mask_add(*view_, QStringLiteral("hide-all")));
+            QVERIFY(mask_edit_target_set(*view_, QString()));
+        }
+        QVERIFY(vector_mask_add(*view_, QStringLiteral("reveal-all")));
+        properties_->refresh();
+        mask_->click();
+        if (existing) vector_->click();
+        QVERIFY(properties_->vectorMaskSectionVisibleForTest());
+        auto* rasterize = properties_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskRasterize"));
+        QVERIFY(rasterize && rasterize->isEnabled());
+        const int before = view_->history_index();
+        rasterize->click();
+        QCOMPARE(view_->history_index(), before + 1);
+        QVERIFY(!vector_mask_present(*view_));
+        QVERIFY(properties_->maskSectionVisibleForTest());
+        QCOMPARE(mask_edit_target_get(*view_), path);
+        QCOMPARE(layersTest(*layers_).rowActiveThumbForTest(path), int(pictura::ActiveThumbMask));
+        const auto image = properties_mask_thumbnail(*view_, false, 16);
+        QVERIFY(!image.isNull());
+        QCOMPARE(image.pixelColor(5, 5).red(), existing ? 0 : 255);
+        auto* range = properties_->findChild<QToolButton*>(QStringLiteral("propertiesMaskColorRange"));
+        QVERIFY(range && range->isEnabled());
+        range->click();
+        auto* dialog = window_->findChild<pictura::ColorRangeDialog*>();
+        QVERIFY(dialog);
+        dialog->reject();
+    }
+
     void replacementAtSamePathOpensAdjustment()
     {
         QVERIFY(addMaskedAdjustment(QStringLiteral("levels")));

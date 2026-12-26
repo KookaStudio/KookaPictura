@@ -287,7 +287,7 @@ fn match_key(layer: &Layer) -> (u8, [u8; 4], BlendMode) {
 fn copy_of(layer: &Layer) -> Layer {
     let mut copy = layer.clone();
     copy.name = format!("{} copy", copy.name);
-    super::create::clear_copied_layer_identity(&mut copy);
+    super::create::reset_copy_identity(&mut copy, true);
     if copy.background {
         release_background(&mut copy);
     }
