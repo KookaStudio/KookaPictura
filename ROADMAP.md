@@ -1134,11 +1134,14 @@ gaps are the CS6 Extended 3D object and camera tools.
 
 ## Specification corpus
 
-- [ ] The missing `01-architecture/build-and-packaging.md` spec, and the
-      dangling references to it (#494)
+- [x] [Build and Packaging](docs/01-architecture/build-and-packaging.md)
+      and its [architecture references](docs/TRACEABILITY.md#01-architecture)
+      (#494).
 - [ ] The architecture specs' crate map, which still names crates that were
       never created (#495)
-- [ ] `docs/TRACEABILITY.md`, whose every row is still `draft` (#494)
+
+The [traceability matrix](docs/TRACEABILITY.md) records draft specifications.
+Each area still needs cross-review before its status changes.
 
 ## Not planned
 
