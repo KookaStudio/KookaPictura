@@ -433,7 +433,7 @@ Screen**, **100%**, **200%**, **Print Size**, a separator, **Zoom In**, and
 disabled when no document is open. Fit on Screen, 100%, Zoom In, and Zoom Out
 SHALL match the View menu commands; 200% SHALL set the zoom to 200%; Print Size
 SHALL set the zoom so the document displays at its print size, one image inch per
-logical screen inch, from the document's resolution (CS6's 72 ppi default). The
+physical screen inch, using the same density and fallback as View > Print Size. The
 Zoom slot SHALL show no member flyout triangle.
 
 #### Scenario: The Zoom slot opens the preset menu [ztm_menu]
@@ -446,7 +446,7 @@ Zoom slot SHALL show no member flyout triangle.
 
 - **WHEN** 200%, 100%, Print Size, or Fit on Screen is chosen with a document open
 - **THEN** the active canvas zooms to 200%, 100%, the print-size zoom
-  (`96 / ppi`), or the fit zoom respectively
+  (current screen physical DPI in widget units divided by document PPI), or the fit zoom respectively
 
 ### Requirement: Workspace snap clamp policy
 

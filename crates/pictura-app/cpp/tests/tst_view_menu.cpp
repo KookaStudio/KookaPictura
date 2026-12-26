@@ -4,6 +4,7 @@
 
 #include <QtTest/QtTest>
 
+#include "canvas_range.h"
 #include "canvas_scrollbars.h"
 #include "commands.h"
 #include "image_view.h"
@@ -25,6 +26,7 @@
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QAction>
+#include <QtGui/QScreen>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QComboBox>
@@ -36,6 +38,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 
 #include "frame.h"
@@ -157,6 +160,7 @@ private slots:
     void smartGuidesExtras();
     void guidesExtras();
     void zoomPresets();
+    void printSizeMeasurements();
 
 private:
     std::unique_ptr<pictura::test::ScopedStateHome> stateHome_;
@@ -1196,6 +1200,28 @@ void ViewMenuTest::guidesExtras()
     QVERIFY(pictura::guide_count(*view) > before);
 }
 
+void ViewMenuTest::printSizeMeasurements()
+{
+    using pictura::printSizeZoom;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    QCOMPARE(printSizeZoom(300.0, 120.0, 96.0).value_or(0.0), 0.4);
+    for (double invalid : {0.0, -1.0, nan, inf}) {
+        QCOMPARE(printSizeZoom(300.0, invalid, 150.0).value_or(0.0), 0.5);
+        QVERIFY(!printSizeZoom(300.0, invalid, invalid));
+    }
+
+    ImageView* canvas = window_->imageView();
+    QVERIFY(canvas);
+    const double zoom = canvas->zoom();
+    QSignalSpy changed(canvas, &ImageView::zoomChanged);
+    for (double invalid : {0.0, -1.0, nan, inf}) {
+        canvas->printSize(invalid);
+        QCOMPARE(canvas->zoom(), zoom);
+    }
+    QVERIFY(changed.isEmpty());
+}
+
 void ViewMenuTest::zoomPresets()
 {
     PictureView* view = window_->activeView();
@@ -1205,11 +1231,22 @@ void ViewMenuTest::zoomPresets()
     QVERIFY(dispatch(*window_, pictura::command_ids::View200));
     QVERIFY(std::abs(canvas->zoom() - 2.0) < 1e-6);
 
+    QVERIFY(canvas->screen());
+    double dpi = canvas->screen()->physicalDotsPerInch();
+    if (!std::isfinite(dpi) || dpi <= 0.0) {
+        dpi = canvas->screen()->logicalDotsPerInch();
+    }
+    const auto expectedZoom = [&](double ppi) {
+        return std::isfinite(dpi) && dpi > 0.0 ? std::clamp(dpi / ppi, 0.01, 32.0) : canvas->zoom();
+    };
+    QCOMPARE(pictura::document_ppi(*view), 72.0);
+    const double at72 = expectedZoom(72.0);
     QVERIFY(dispatch(*window_, pictura::command_ids::ViewPrintSize));
-    QVERIFY(std::abs(canvas->zoom() - 96.0 / pictura::document_ppi(*view)) < 1e-6);
+    QCOMPARE(canvas->zoom(), at72);
     QVERIFY(pictura::image_size_apply(*view, QString(), 100, 100, 300.0, false));
+    const double at300 = expectedZoom(300.0);
     QVERIFY(dispatch(*window_, pictura::command_ids::ViewPrintSize));
-    QVERIFY(std::abs(canvas->zoom() - 96.0 / 300.0) < 1e-6);
+    QCOMPARE(canvas->zoom(), at300);
 
     while (window_->documentCount() > 0) {
         QVERIFY(window_->closeDocument(window_->activeDocumentIndex(), false));

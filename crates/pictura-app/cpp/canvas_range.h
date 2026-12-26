@@ -3,8 +3,22 @@
 #include <QtCore/QSizeF>
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 namespace pictura {
+
+// QScreen reports physical DPI in the same device-independent units as the zoom
+// anchor. Applying the device pixel ratio here would scale the canvas twice.
+inline std::optional<double> printSizeZoom(double ppi, double physicalDpi, double logicalDpi)
+{
+    const auto valid = [](double value) { return std::isfinite(value) && value > 0.0; };
+    const double dpi = valid(physicalDpi) ? physicalDpi : logicalDpi;
+    if (!valid(ppi) || !valid(dpi)) {
+        return std::nullopt;
+    }
+    return dpi / ppi;
+}
 
 // ponytail: one display inch (96 logical pixels) of the canvas must stay
 // reachable, so the clamp slides each axis by the minimum instead of recentring.

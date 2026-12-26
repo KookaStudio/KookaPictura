@@ -994,7 +994,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       alert offers the family. Not a CS6 feature (#1442).
       `crates/pictura-app/cpp/google_fonts_dialog.cpp`.
 - [x] View ▸ Show/Extras, Show Extra Options, Grid, Pixel Grid, Layer Edges,
-      Target Path, Lock/Clear Slices, 200% and Print Size (#503)
+      Target Path, Lock/Clear Slices, 200% and Print Size using the current screen’s physical DPI (#503, #803)
 - [x] View ▸ Gamut Warning, pixel aspect ratio presets and per-view correction (#503)
 - [x] View ▸ Snap and Snap To: guides, grid, layers, slices and document bounds
       for every drag tool, transforms, guides and the ruler origin (#305)

@@ -801,8 +801,6 @@ QMenu* Toolbox::buildZoomMenu()
         if (!view || !canvas) {
             return;
         }
-        // One image inch (ppi pixels) displays as one logical screen inch.
-        // ponytail: a fixed 96 logical DPI, not the monitor's physical DPI.
         canvas->printSize(document_ppi(*view));
     });
     menu->addSeparator();
