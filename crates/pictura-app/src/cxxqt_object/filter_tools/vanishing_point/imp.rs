@@ -16,6 +16,9 @@ use super::super::document_supported;
 use super::super::jobs::{workspace_preview_checkpoint, workspace_preview_hold};
 use super::lifecycle::{self, Finish, Open, Poll, Stamp};
 
+mod float_edit;
+pub(super) use float_edit::{vp_float_edit_poll, vp_float_edit_start};
+
 /// ponytail: the eight most recent edits stay in memory for the process; a
 /// Last Filter that names an older one is refused.
 pub(super) const KEPT: usize = 8;
@@ -205,6 +208,7 @@ fn begin_workspace(view: &PictureView, preset: Option<Arc<VpPlanes>>) -> bool {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .ready_to_start()
+        || !float_edit::idle()
         || SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     {
         return false;
@@ -331,6 +335,7 @@ pub(super) fn vp_finish_poll(mut view: Pin<&mut PictureView>) -> i32 {
 }
 
 pub(super) fn vp_lifecycle_cancel() {
+    float_edit::cancel();
     lifecycle::OPEN
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -420,8 +425,9 @@ pub(super) fn vp_preview_capture_pending_for_test() -> bool {
     with_session(false, |session| session.preview_builder.is_some())
 }
 
-pub(super) fn vp_preview_poll() {
-    with_session((), |session| {
+/// Return whether another capture batch is needed before the worker can start.
+pub(super) fn vp_preview_poll() -> bool {
+    with_session(false, |session| {
         if let Some(frame) = session.preview.poll() {
             if session.editor.snapshot_is_current(frame.stamp) {
                 if let Some(stale) = session.preview_ready.replace(frame) {
@@ -435,7 +441,8 @@ pub(super) fn vp_preview_poll() {
                 }
             }
         }
-        for _ in 0..16 {
+        // Cap each event-loop turn at 512 KiB, retaining per-chunk revision checks.
+        for _ in 0..128 {
             let Some(builder) = session.preview_builder.as_mut() else {
                 break;
             };
@@ -460,7 +467,8 @@ pub(super) fn vp_preview_poll() {
                 }
             }
         }
-    });
+        session.preview_builder.is_some()
+    })
 }
 
 pub(super) fn vp_preview_busy() -> bool {

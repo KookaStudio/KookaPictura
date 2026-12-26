@@ -5,6 +5,8 @@
 #include <QtGui/QAction>
 #include <QtGui/QImage>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 
@@ -18,6 +20,7 @@
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 
+#include "theme.h"
 #include "vp_canvas.h"
 #include "vp_dialog.h"
 
@@ -114,6 +117,7 @@ private slots:
     void initTestCase();
     void menuFollowsDepth();
     void opensWithControls();
+    void zoomControls();
     void fourClicksCreateAPlane();
     void dragReshapesAndMoves();
     void ctrlDragTearsOffAndAngleTurns();
@@ -245,6 +249,20 @@ void VanishingPointTest::opensWithControls()
     for (const QString& tip : tools) {
         QVERIFY(!tip.contains(QStringLiteral("Measure")));
     }
+    auto* measure = dialog->findChild<QToolButton*>(QStringLiteral("vpMeasure"));
+    QVERIFY(measure && !measure->isEnabled() && !measure->icon().isNull());
+    auto* eye = dialog->findChild<QToolButton*>(QStringLiteral("vpTool6"));
+    auto* hand = dialog->findChild<QToolButton*>(QStringLiteral("vpTool7"));
+    QVERIFY(eye->y() < measure->y() && measure->y() < hand->y());
+    const auto rules = dialog->findChildren<QWidget*>(QStringLiteral("vpToolRule"));
+    QCOMPARE(rules.size(), 5);
+    for (auto* rule : rules) {
+        QCOMPARE(rule->height(), 1);
+        QVERIFY(rule->width() < measure->parentWidget()->width());
+    }
+    QCOMPARE(dialog->palette().color(QPalette::Window), pictura::Theme::panelColor());
+    QCOMPARE(dialog->canvas()->grab().toImage().pixelColor(0, 0),
+             pictura::Theme::tokenColor(QStringLiteral("surface-recessed")));
     auto* grid = dialog->findChild<QSpinBox*>(QStringLiteral("vpGridSize"));
     QCOMPARE(grid->value(), 100);
     QCOMPARE(grid->minimum(), 1);
@@ -255,6 +273,52 @@ void VanishingPointTest::opensWithControls()
     QCOMPARE(dialog->renderGridsAction()->text(), QStringLiteral("Render Grids To Photoshop"));
     QCOMPARE(dialog->tool(), int(VanishingPointDialog::CreatePlane));
     QCOMPARE(pictura::vp_plane_count(), 0);
+    dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointTest::zoomControls()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    auto* canvas = dialog->canvas();
+    auto* edit = dialog->findChild<QLineEdit*>(QStringLiteral("vpZoom"));
+    auto* menu = dialog->findChild<QMenu*>(QStringLiteral("vpZoomMenu"));
+    auto* minus = dialog->findChild<QToolButton*>(QStringLiteral("vpZoomOut"));
+    auto* plus = dialog->findChild<QToolButton*>(QStringLiteral("vpZoomIn"));
+    QVERIFY(edit && menu && minus && plus);
+    QVERIFY(minus->x() < plus->x() && plus->x() < edit->x());
+    edit->setFocus();
+    edit->selectAll();
+    QTest::keyClicks(edit, QStringLiteral("137.5%"));
+    QTest::keyClick(edit, Qt::Key_Return);
+    QVERIFY(dialog->isVisible());
+    QCOMPARE(canvas->zoom(), 1.375);
+    QVERIFY(dialog->windowTitle().contains(QStringLiteral("137.5%")));
+    minus->click();
+    QCOMPARE(canvas->zoom(), 0.6875);
+    plus->click();
+    QCOMPARE(canvas->zoom(), 1.375);
+    QStringList entries;
+    const auto actions = menu->actions();
+    for (const auto* action : actions) {
+        entries << (action->isSeparator() ? QStringLiteral("|") : action->text());
+    }
+    QCOMPARE(entries.join(QLatin1Char(' ')),
+             QStringLiteral("6% 12% 25% 33% 50% 66% | 100% | 200% 300% 400% 600% 800% "
+                            "1000% 1200% 1600% | Actual Pixels Fit in View Fit on Screen"));
+    actions.first()->trigger();
+    QCOMPARE(canvas->zoom(), 0.0625);
+    actions.at(16)->trigger();
+    QCOMPARE(canvas->zoom(), 16.0);
+    actions.at(18)->trigger();
+    QCOMPARE(canvas->zoom(), 1.0);
+    QCOMPARE(edit->text(), QStringLiteral("100%"));
+    dialog->resize(1024, 768);
+    actions.at(19)->trigger();
+    QCOMPARE(canvas->zoom(), 1.0);
+    actions.last()->trigger();
+    QVERIFY(canvas->zoom() > 1.0);
     dialog->reject();
     QVERIFY(window_->closeActiveDocument(false));
 }

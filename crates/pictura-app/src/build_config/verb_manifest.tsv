@@ -799,11 +799,12 @@ free	vp_deselect	vp_deselect	api/filters_bridge.h	pictura_app/src/cxxqt_object/f
 free	vp_drag_begin	vp_drag_begin	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_drag_end	vp_drag_end	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_drag_to	vp_drag_to	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
-free	vp_drop_float	vp_drop_float	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
 free	vp_finish	vp_finish	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_finish_poll	vp_finish_poll	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_finish_start	vp_finish_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_float_corners	vp_float_corners	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
+free	vp_float_edit_poll	vp_float_edit_poll	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
+free	vp_float_edit_start	vp_float_edit_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_float_outline	vp_float_outline	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
 free	vp_geometry	vp_geometry	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_gesture_release	vp_gesture_release	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
@@ -815,6 +816,7 @@ free	vp_hit	vp_hit	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tool
 free	vp_lifecycle_cancel	vp_lifecycle_cancel	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_lifecycle_reap	vp_lifecycle_reap	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_load	vp_load	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
+free	vp_marquee_composites_float	vp_marquee_composites_float	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
 free	vp_marquee_drag	vp_marquee_drag	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
 free	vp_marquee_outline	vp_marquee_outline	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h
 free	vp_marquee_press	vp_marquee_press	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point_retouch.cxxqt.h

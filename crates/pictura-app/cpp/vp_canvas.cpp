@@ -1,5 +1,6 @@
 #include "vp_canvas.h"
 #include "icons.h"
+#include "theme.h"
 #include "filter_workspace_profile.h"
 
 #include <QtCore/QTimer>
@@ -49,17 +50,29 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
+    QPalette surround = palette();
+    surround.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-recessed")));
+    setPalette(surround);
     setMinimumSize(320, 240);
     auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, [this] {
-        if (!previewActive_) { return; }
+    timer->setObjectName(QStringLiteral("vpPreviewTimer"));
+    constexpr int frameInterval = 16;
+    connect(timer, &QTimer::timeout, this, [this, timer] {
+        if (!previewActive_ || floatEditPending_) {
+            if (timer->interval() != frameInterval) { timer->setInterval(frameInterval); }
+            return;
+        }
         advancePlanes();
+        bool capturing;
         if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
             const FilterWorkspaceStage profile("vp-preview-capture", 1);
-            vp_preview_poll();
+            capturing = vp_preview_poll();
         } else {
-            vp_preview_poll();
+            capturing = vp_preview_poll();
         }
+        // Yield to input between copy batches without waiting a whole display frame.
+        const int interval = capturing ? 1 : frameInterval;
+        if (timer->interval() != interval) { timer->setInterval(interval); }
         const auto publishFrame = [this](QImage frame) {
             if (!vp_preview_present()) {
                 VpPreviewMerge::retireImage(std::move(frame));
@@ -107,7 +120,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
             if (notice) { notice(tr("Preview unavailable")); }
         }
     });
-    timer->start(16);
+    timer->start(frameInterval);
     updateCursor();
 }
 
@@ -146,6 +159,18 @@ void VpCanvas::syncView()
 void VpCanvas::cancelPreview()
 {
     previewActive_ = false;
+    floatEditPending_ = false;
+    floatMarqueePending_ = false;
+    replayingFloatInput_ = false;
+    deferredZoomRelease_ = false;
+    floatPress_.reset();
+    floatInput_.clear();
+    drag_ = Drag::None;
+    spaceHeld_ = false;
+    if (heldZoom_ != 0.0) {
+        zoom_ = std::exchange(heldZoom_, 0.0);
+        clampOffset();
+    }
     planesPending_ = false;
     pendingDelete_ = -1;
     retirePlanes(std::move(pendingPlanes_));
@@ -238,6 +263,7 @@ void VpCanvas::advancePlanes()
         floatCorners_ = std::move(pendingFloatCorners_);
         planesPending_ = false;
         planeInputBlocked_ = false;
+        floatMarqueePending_ = false;
         flushPendingDelete();
         update();
     }
@@ -245,6 +271,7 @@ void VpCanvas::advancePlanes()
 
 void VpCanvas::setMode(Mode mode)
 {
+    if (mode != mode_) { floatMarqueePending_ = false; }
     mode_ = mode;
     if (mode != Mode::CreatePlane) {
         cancelPending();
@@ -268,13 +295,14 @@ void VpCanvas::zoomBy(double factor)
     setZoom(zoom_ * factor);
 }
 
-void VpCanvas::fitInView()
+void VpCanvas::fitInView(bool capAtActualPixels)
 {
     if (docWidth_ <= 0 || docHeight_ <= 0) {
         return;
     }
-    const double fit = std::min({(width() - 2 * kMargin) / docWidth_,
-                                 (height() - 2 * kMargin) / docHeight_, 1.0});
+    double fit = std::min((width() - 2 * kMargin) / docWidth_,
+                          (height() - 2 * kMargin) / docHeight_);
+    if (capAtActualPixels) { fit = std::min(fit, 1.0); }
     zoom_ = std::clamp(fit, kMinZoom, kMaxZoom);
     offset_ = QPointF((width() - docWidth_ * zoom_) / 2.0, (height() - docHeight_ * zoom_) / 2.0);
     viewChanged();
@@ -311,7 +339,7 @@ QColor VpCanvas::validityColor(int validity)
 void VpCanvas::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(0xa8, 0xa8, 0xa8));
+    painter.fillRect(rect(), palette().color(QPalette::Window));
     if (docWidth_ <= 0) {
         return;
     }
@@ -517,6 +545,10 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 
 void VpCanvas::mousePressEvent(QMouseEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, false);
+        return;
+    }
     setFocus(Qt::MouseFocusReason);
     const QPointF pos = event->position();
     const Mode mode = event->button() == Qt::MiddleButton ? Mode::Hand : effectiveMode();
@@ -530,7 +562,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
-    if (planesPending_ && mode != Mode::Zoom &&
+    if (planesPending_ && mode != Mode::Zoom && !(floatMarqueePending_ && mode == Mode::Marquee) &&
         (planeInputBlocked_ || (mode != Mode::Brush && mode != Mode::Stamp))) { return; }
     const QPointF doc = toDocument(pos);
     switch (mode) {
@@ -571,6 +603,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::Transform:
     case Mode::Stamp:
     case Mode::Brush:
+        if (deferFloatGesture(mode, doc, event->modifiers())) {
+            return;
+        }
         if (beginToolGesture(mode, doc, event->modifiers())) {
             drag_ = Drag::Tool;
             dragMode_ = mode;
@@ -584,7 +619,14 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
 
 void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (planesPending_) { return; }
+    if (floatEditPending_ || replayingFloatInput_) {
+        queueFloatPress(event, true);
+        return;
+    }
+    if (planesPending_ && !(floatMarqueePending_ && effectiveMode() == Mode::Marquee)) {
+        if (effectiveMode() == Mode::Brush || effectiveMode() == Mode::Stamp) { mousePressEvent(event); }
+        return;
+    }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
         FilterWorkspaceStage profile("vp-select-plane");
@@ -603,6 +645,12 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     hovering_ = true;
     const QPointF doc = toDocument(pos);
     const bool shift = event->modifiers() & Qt::ShiftModifier;
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->buttons().testFlag(Qt::LeftButton) && acceptsFloatInput()) {
+            floatInput_.append(FloatInput{FloatInput::Move, doc, event->modifiers()});
+        }
+        return;
+    }
     switch (drag_) {
     case Drag::Pan:
         offset_ = panOffset_ + (pos - pressWidget_);
@@ -615,23 +663,9 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
         changed();
         return;
     }
-    case Drag::Tool: {
-        FilterWorkspaceStage profile("vp-tool-drag", static_cast<int>(dragMode_), "tool");
-        switch (dragMode_) {
-        case Mode::Marquee:
-            vp_marquee_drag(doc.x(), doc.y(), shift);
-            break;
-        case Mode::Transform:
-            vp_transform_drag(doc.x(), doc.y(), shift);
-            break;
-        default:
-            vp_stroke_drag(doc.x(), doc.y());
-            break;
-        }
-        profile.finish();
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+    case Drag::Tool:
+        moveToolGesture(doc, shift);
         return;
-    }
     case Drag::None:
         if (!pending_.isEmpty()) {
             update();
@@ -640,16 +674,24 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     }
 }
 
-void VpCanvas::mouseReleaseEvent(QMouseEvent*)
+void VpCanvas::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->button() == Qt::LeftButton && acceptsFloatInput()) {
+            floatInput_.append(FloatInput{FloatInput::Release, {}, {}});
+        }
+        return;
+    }
+    finishDrag();
+}
+
+void VpCanvas::finishDrag()
 {
     if (drag_ == Drag::Plane) {
         vp_drag_end();
         changed();
     } else if (drag_ == Drag::Tool) {
-        FilterWorkspaceStage profile("vp-tool-release", static_cast<int>(dragMode_), "tool");
-        vp_gesture_release();
-        profile.finish();
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+        releaseToolGesture();
     }
     drag_ = Drag::None;
     updateCursor();
@@ -657,6 +699,7 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent*)
 
 void VpCanvas::wheelEvent(QWheelEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) { return; }
     const QPoint delta = event->angleDelta();
     if (event->modifiers() & Qt::ControlModifier) {
         zoomAbout(zoom_ * (delta.y() > 0 ? 1.25 : 0.8), event->position());
@@ -670,6 +713,10 @@ void VpCanvas::wheelEvent(QWheelEvent* event)
 
 void VpCanvas::keyPressEvent(QKeyEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Space:
         if (!event->isAutoRepeat()) {
@@ -716,19 +763,33 @@ void VpCanvas::keyReleaseEvent(QKeyEvent* event)
         QWidget::keyReleaseEvent(event);
         return;
     }
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
+            deferredZoomRelease_ = true;
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Space) { spaceHeld_ = false; }
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
     if (event->key() == Qt::Key_Space) {
         spaceHeld_ = false;
         updateCursor();
         return;
     }
     if (event->key() == Qt::Key_X && heldZoom_ != 0.0) {
-        const double back = heldZoom_;
-        heldZoom_ = 0.0;
-        const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
-        zoomAbout(back, at);
+        restoreTemporaryZoom();
         return;
     }
     QWidget::keyReleaseEvent(event);
+}
+
+void VpCanvas::restoreTemporaryZoom()
+{
+    const double back = std::exchange(heldZoom_, 0.0);
+    const QPointF at = hovering_ ? hover_ : QPointF(width() / 2.0, height() / 2.0);
+    zoomAbout(back, at);
 }
 
 VpCanvas::Mode VpCanvas::effectiveMode() const

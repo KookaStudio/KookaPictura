@@ -127,6 +127,7 @@ private slots:
     void okAppliesAStrokeAsOneState();
     void stampAndEyedropperWork();
     void bracketsChangeDiameter();
+    void largePreviewProgressesInBatches();
     void previewWorkerKeepsEditsAndCoalesces();
     void previewCloseCancelsAndReaps();
     void previewRejectsStaleSnapshot();
@@ -138,6 +139,14 @@ private slots:
     void planePresentationBatchesAndCoalesces();
     void profileWorkspaceStages();
     void profileStageCancellation();
+    void stagedFloatToolSwitchKeepsUndo();
+    void stagedFloatImplicitEdits_data();
+    void stagedFloatImplicitEdits();
+    void stagedFloatInputResetsAtRelease();
+    void stagedFloatShortcutEndsDrag();
+    void stagedFloatFollowUp();
+    void stagedFloatNoOpKeepsPreview();
+    void stagedFloatCancelAndStaleResults();
 
 private:
     pictura::PictureView* fresh(const QString& name);
@@ -396,6 +405,33 @@ void VanishingPointRetouchTest::planePresentationBatchesAndCoalesces()
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest(), 10000);
     QCOMPARE(canvas->displayedPlaneCountForTest(), 18);
     dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointRetouchTest::largePreviewProgressesInBatches()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("vp-large"), 1024, 1024, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    int captureTurns = 0;
+    bool shortIntervals = true;
+    VanishingPointDialog dialog(window_->activeView(), QStringLiteral("vp-large"));
+    auto* canvas = dialog.canvas();
+    auto* timer = canvas->findChild<QTimer*>(QStringLiteral("vpPreviewTimer"));
+    QVERIFY(timer);
+    connect(timer, &QTimer::timeout, &dialog, [&] {
+        if (pictura::vp_preview_capture_pending_for_test()) {
+            ++captureTurns;
+            shortIntervals &= timer->interval() > 0 && timer->interval() < 16;
+        }
+    });
+    dialog.show();
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->previewPending() && !canvas->previewImage().isNull(), 10000);
+    QVERIFY(captureTurns > 0 && captureTurns <= 8);
+    QVERIFY(shortIntervals);
+    QCOMPARE(timer->interval(), 16);
+    QCOMPARE(canvas->previewImage().size(), QSize(1024, 1024));
+    QCOMPARE(at(canvas->previewImage(), 1023, 1023), QColor(Qt::white));
+    dialog.reject();
     QVERIFY(window_->closeActiveDocument(false));
 }
 
@@ -707,16 +743,6 @@ constexpr double kProfileRoot[] = {1200, 700, 4200, 700, 4200, 3300, 1200, 3300}
 
 bool waitForProfileSetupFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
 {
-    // At native cadence, copying 96 MB in 64 KiB steps every 16 ms takes about 23 s.
-    // Advance capture only while setting up a fixture. Timed stages use the native event cadence.
-    QTimer captureTimer;
-    captureTimer.setTimerType(Qt::PreciseTimer);
-    QObject::connect(&captureTimer, &QTimer::timeout, &captureTimer, [&dialog] {
-        if (dialog.sessionReady() && pictura::vp_preview_capture_pending_for_test()) {
-            pictura::vp_preview_poll();
-        }
-    });
-    captureTimer.start(2);
     return QTest::qWaitFor([&] {
         return dialog.sessionReady() && !canvas.previewPending() && !canvas.planesPendingForTest()
                && !canvas.previewImage().isNull() && !pictura::vp_preview_busy();
@@ -801,9 +827,9 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
     QVERIFY(moved[0] > corners[0] && moved[1] > corners[1]);
 
     dialog.selectTool(VanishingPointDialog::Brush);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady() && !canvas->planesPendingForTest()
+                                 && !canvas->previewPending(), kProfileFullFrameSetupMs);
     QVERIFY(!pictura::vp_has_float());
-    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(),
-                             kProfileFullFrameSetupMs);
     dialog.options()->setColour(Qt::blue);
     auto* brush = dialog.findChild<QSpinBox*>(QStringLiteral("vpBrushDiameter"));
     QVERIFY(brush);
@@ -844,6 +870,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
     const bool worker = parts.size() == 2;
     const bool opening = scope == "vp-open";
     const bool finishing = scope == "vp-finish";
+    const bool dropping = scope == "vp-float-edit";
     const bool toolStage = stage.startsWith("vp-tool-");
     bool validTool = false;
     const int tool = qEnvironmentVariableIntValue("PICTURA_FILTER_CANCEL_TOOL", &validTool);
@@ -882,7 +909,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
         canvas->refreshAll();
         QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(), 20000);
 
-        if (stage == "vp-drop-float" || (toolStage && tool == VanishingPointDialog::Transform)) {
+        if (dropping || (toolStage && tool == VanishingPointDialog::Transform)) {
             clipColour(120, 120, Qt::red);
             QVERIFY(dialog.paste());
             auto* heal = dialog.findChild<QComboBox*>(QStringLiteral("vpMarqueeHeal"));
@@ -901,7 +928,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
             QVERIFY(rustProbe.arm(scope, stage));
         } else {
             qint64 minimumCount = 0;
-            if (stage == "vp-grid-prepare" || stage == "vp-drop-float" || stage == "vp-preview-capture") {
+            if (stage == "vp-grid-prepare" || stage == "vp-preview-capture") {
                 minimumCount = 1;
             } else if (stage == "vp-grid-draw") {
                 minimumCount = kProfileDepth + 1;
@@ -932,7 +959,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
         } else if (stage == "vp-eyedropper") {
             dialog.selectTool(VanishingPointDialog::Eyedropper);
             click(canvas, centre);
-        } else if (stage == "vp-drop-float") {
+        } else if (dropping) {
             dialog.selectTool(VanishingPointDialog::Brush);
         } else if (toolStage && tool != VanishingPointDialog::Brush) {
             dialog.selectTool(tool);
@@ -963,6 +990,8 @@ void VanishingPointRetouchTest::profileStageCancellation()
     QCOMPARE(pictura::test::profileSelectionBytes(*view), selection);
     QVERIFY(window_->closeActiveDocument(false));
 }
+
+#include "tst_vanishing_point_float_edit_cases.inc"
 
 PICTURA_QT_TEST_MAIN(VanishingPointRetouchTest)
 #include "tst_vanishing_point_retouch.moc"

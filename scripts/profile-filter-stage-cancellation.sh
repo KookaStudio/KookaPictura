@@ -29,7 +29,7 @@ run_case() {
             "$driver" --suite "$suite" "$case_name" -maxwarnings 0 >"$log" 2>&1
         status=$?
         printf '%s\n' "$status" >"$log.exit"
-        if ((status != 0)) || ! rg -q "filter cancellation $stage completed_work" "$log"; then
+        if ((status != 0)) || ! grep -qF "filter cancellation $stage completed_work" "$log"; then
             printf 'Unverified stage %s sample %s. See %s\n' "$name" "$sample" "$log" >&2
             failed=1
         fi
@@ -45,9 +45,9 @@ for stage in \
 done
 for stage in \
     vp-grid-prepare vp-grid-draw vp-plane-hit vp-plane-cycle vp-plane-press vp-plane-drag \
-    vp-select-plane vp-eyedropper vp-drop-float vp-preview-capture vp-preview-publish vp-preview-merge \
+    vp-select-plane vp-eyedropper vp-preview-capture vp-preview-publish vp-preview-merge \
     vp-open/vp-layer-source vp-open/vp-backdrop-band vp-preview/vp-snapshot-copy \
-    vp-preview/vp-view vp-finish/vp-grid-lines vp-finish/vp-map-root; do
+    vp-preview/vp-view vp-finish/vp-grid-lines vp-finish/vp-map-root vp-float-edit/vp-heal-sweep; do
     run_case tst_vanishing_point_retouch profileStageCancellation "$stage"
 done
 for stage in vp-tool-press vp-tool-drag vp-tool-release; do

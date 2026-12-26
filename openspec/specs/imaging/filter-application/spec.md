@@ -270,6 +270,22 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** a scoped measurement reaches a checkpoint after actual work in a named Adaptive Wide Angle or Vanishing Point worker stage
 - **THEN** it SHALL record the cancellation request, worker termination observation and restored presentation, and verify that the cancelled operation did not commit document state
 
+#### Scenario: A Vanishing Point float drop preserves the exact edit and Undo [filter_vp_float_drop_exact]
+- **WHEN** a tool switch puts down a floating selection with Heal enabled
+- **THEN** the worker SHALL keep the existing Heal footprint, border samples and ordered solve, and the workspace SHALL publish pixels and exactly one drop undo step together before enabling the new tool
+
+#### Scenario: Vanishing Point implicit float compositing uses the same worker [filter_vp_float_drop_implicit]
+- **WHEN** Deselect, replacement Paste, an off-float Marquee press, Alt-cloning a float or a Brush or Stamp press composites an existing float
+- **THEN** the workspace SHALL use the same staged operation, retain accepted pointer moves and release until a pending gesture can continue, and preserve each action's existing float, pixel and undo semantics
+
+#### Scenario: Vanishing Point replays only the accepted float gesture [filter_vp_float_input_lifecycle]
+- **WHEN** a pending float gesture receives an X release, a pointer release, or subsequent hover movement
+- **THEN** the workspace SHALL replay only the accepted gesture with its original zoom, restore temporary zoom after replay, and discard deferred input and temporary zoom on workspace cancellation
+
+#### Scenario: Cancelling or superseding a Vanishing Point float edit discards its staged state [filter_vp_float_drop_cancel]
+- **WHEN** Escape, Cancel, close or a changed document identity invalidates a pending float operation
+- **THEN** the operation SHALL stop at a work boundary, and its pixels, planes, float, or undo step SHALL NOT be published into the document or any replacement workspace
+
 #### Scenario: Cancellation interrupts staged masked output [filter_masked_output_cancel]
 - **WHEN** a scoped filter commit measurement has written part of the output under selection coverage or has begun transferring a retained layer mask
 - **THEN** it SHALL cancel at that work boundary, record cancellation-to-termination and cancellation-to-recovery durations, and leave the document, mask, selection, history and dirty state unchanged
@@ -293,3 +309,23 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 #### Scenario: Stale handoff is discarded [filter_cancel_stale_handoff]
 - **WHEN** the document changes while a matching preview is transferred to a commit
 - **THEN** the old result is not installed into the new document state
+
+### Requirement: Vanishing Point preserves input across staged float edits
+
+The workspace SHALL finish existing gestures before transferring editor ownership and process subsequent gestures separately in order.
+
+#### Scenario: Shortcut during a drag [vp_float_shortcut]
+- **WHEN** a float edit shortcut interrupts a drag or pan
+- **THEN** the prior gesture ends before the worker starts and later hover cannot resume it
+
+#### Scenario: Consecutive strokes [vp_float_strokes]
+- **WHEN** a Brush or Stamp stroke drops a float and its preview is pending
+- **THEN** subsequent strokes remain available while only pixels are changing
+
+#### Scenario: Follow-up press [vp_float_follow_up]
+- **WHEN** another left press or Marquee double-click follows a released gesture during float processing
+- **THEN** the workspace handles the new gesture separately in order, including whole-plane selection on double-click
+
+#### Scenario: Unchanged float preview [vp_float_noop]
+- **WHEN** an Alt press on a float outside the layer changes no pixels while a preview is running
+- **THEN** the current preview can still publish and unblock plane input

@@ -9,16 +9,19 @@
 // planes and the edited layer live in a Rust session; OK keeps the planes on
 // the document and, when the session changed pixels or Render Grids is on,
 // fills the `vanishing-point` slot with the kept edit's id.
-// ponytail: the Extended-only Measure tool, Render Measurements and DXF/3DS
-// export are not offered.
+// ponytail: the Extended-only Measure slot is disabled. Render Measurements
+// and DXF/3DS export are not offered.
 
 #include <QtCore/QList>
+#include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtWidgets/QDialog>
 
 class QAction;
 class QButtonGroup;
+class QHBoxLayout;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 
 namespace pictura {
@@ -42,7 +45,7 @@ public:
 
     // Whether the session opened over the active layer.
     bool ready() const { return ready_ || opening_; }
-    bool sessionReady() const { return ready_; }
+    bool sessionReady() const { return ready_ && floatEdit_ == FloatEdit::None; }
     // Restore a committed slot (Last Filter Settings): the planes the edit
     // was made from, with Render Grids on. False when it is no longer kept.
     bool load(const QList<double>& values);
@@ -71,9 +74,16 @@ public:
 private:
     // Re-read Grid Size and Angle for the active plane.
     void syncOptions();
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    QHBoxLayout* makeZoomRow();
     void updateZoomLabel();
     void finish(bool keep);
     void toolChanged(int tool);
+    void applyTool(int tool);
+    bool applyPasteResult(int result, bool refresh = true);
+    enum class FloatEdit { None, ToolChange, Deselect, Paste, Marquee, Stroke };
+    bool beginFloatEdit(FloatEdit edit, const QPointF& point = {}, Qt::KeyboardModifiers mods = {});
+    void completeFloatEdit(int result);
     void setWorking(bool working);
     void pollLifecycle();
 
@@ -81,6 +91,7 @@ private:
     bool ownsLifecycle_ = false;
     bool opening_ = false;
     bool finishing_ = false;
+    FloatEdit floatEdit_ = FloatEdit::None;
     bool openingSettings_ = false;
     bool ready_ = false;
     bool finished_ = false;
@@ -91,7 +102,7 @@ private:
     VpOptionsBar* options_ = nullptr;
     QButtonGroup* tools_ = nullptr;
     QLabel* help_ = nullptr;
-    QLabel* zoomLabel_ = nullptr;
+    QLineEdit* zoomLabel_ = nullptr;
     QAction* showEdges_ = nullptr;
     QAction* renderGrids_ = nullptr;
     QString documentName_;
