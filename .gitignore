@@ -10,11 +10,13 @@
 # Root symlink to build/compile_commands.json, recreated by cmake configure
 /compile_commands.json
 
-# Node (openspec tooling)
+# Node (OpenSpec tooling and commitlint)
 node_modules/
 .opencode/node_modules/
 package.json
 package-lock.json
+!/package.json
+!/package-lock.json
 
 # Rust tooling caches
 .sccache
