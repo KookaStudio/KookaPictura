@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::super::helpers_composite::rgba_image;
+use super::super::super::image_view::rgba_image;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};

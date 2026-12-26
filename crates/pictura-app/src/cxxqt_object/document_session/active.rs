@@ -8,7 +8,7 @@ use super::previews::FilterPreviewSession;
 use super::selection::{SelectionGesture, SelectionMoveState};
 use super::stroke::StrokeSession;
 use super::transform::TransformSession;
-use crate::cxxqt_object::helpers::TileSet;
+use crate::cxxqt_object::geometry::TileSet;
 use pictura_core::path::VectorPath;
 use pictura_core::{Document, PsdRect};
 use pictura_paint::{HealStroke, Stroke};

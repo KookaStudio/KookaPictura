@@ -1,5 +1,5 @@
 use super::*;
-use crate::cxxqt_object::helpers_composite::current_buffer;
+use crate::cxxqt_object::image_view::current_buffer;
 use crate::cxxqt_object::impl_filters::{apply_filter_active, apply_op_active_region};
 use crate::cxxqt_object::presentation::Presentation;
 use crate::cxxqt_object::tests::pixel_layer;

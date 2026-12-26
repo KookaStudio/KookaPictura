@@ -16,10 +16,11 @@ pub(super) fn last_refusal() -> ffi::Refusal {
     }
 }
 
-use super::super::super::helpers::{
-    active_layer_visible, active_mask_target, active_pixel_layer, paint_mode_from, rgba_from_argb,
+use super::super::super::hit_testing::active_mask_target;
+use super::super::super::image_view::crop_selection;
+use super::super::super::layer_codec::{
+    active_layer_visible, active_pixel_layer, paint_mode_from, rgba_from_argb,
 };
-use super::super::super::helpers_composite::crop_selection;
 use super::super::super::PictureViewRust;
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::helpers::memory_gate as budget;

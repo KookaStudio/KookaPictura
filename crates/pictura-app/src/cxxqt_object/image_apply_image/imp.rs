@@ -67,7 +67,7 @@ pub(super) fn apply_image_target_label(view: &PictureView) -> QString {
         pictura_render::resolve_path(doc, path).map(|layer| layer.name.clone())
     });
     let name = name.unwrap_or_default();
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         QString::from(format!("{name} (Layer Mask)").as_str())
     } else {
         QString::from(name.as_str())

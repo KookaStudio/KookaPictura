@@ -11,7 +11,7 @@ use pictura_filters::{
     awa_two_to_one, AwaConstraint, AwaCorrection, AwaOrientation, AwaParams, AwaSource, AwaWarp,
 };
 
-use super::super::super::helpers::active_pixel_layer;
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::document_supported;
 use super::super::lens_correction::matched_profile;
 
@@ -542,7 +542,7 @@ pub(super) fn orientation_of(code: i32) -> AwaOrientation {
 
 pub(super) fn awa_begin(view: &PictureView) -> bool {
     let rust = view.rust();
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return false;
     }
     let Some(doc) = rust.session.doc.as_ref().filter(|d| document_supported(d)) else {

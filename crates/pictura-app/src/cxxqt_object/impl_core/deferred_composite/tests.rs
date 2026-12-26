@@ -1,6 +1,6 @@
 use super::*;
 use crate::cxxqt_object::document_session::DocumentSession;
-use crate::cxxqt_object::helpers_composite::{composite_regions, RegionComposite};
+use crate::cxxqt_object::image_view::{composite_regions, RegionComposite};
 use crate::cxxqt_object::impl_transform::translate_move_group;
 use crate::cxxqt_object::picture::picture;
 use crate::cxxqt_object::tests::{assert_display_current, pixel_layer, present_all};
@@ -296,7 +296,7 @@ fn a_busy_display_does_not_defer() {
 
 #[test]
 fn a_deferred_whole_landing_skips_the_display_conversion() {
-    use crate::cxxqt_object::helpers_composite::DISPLAY_COPIES;
+    use crate::cxxqt_object::image_view::DISPLAY_COPIES;
     // Over the synchronous tile limit (16 MP), with a profile whose display
     // conversion is not the identity. Its tiles are not presented at once:
     // the test helpers only do that for small documents.

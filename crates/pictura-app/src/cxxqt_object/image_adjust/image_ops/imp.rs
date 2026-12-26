@@ -176,8 +176,8 @@ pub(super) fn duplicate_name(view: &PictureView) -> QString {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes;
     use crate::cxxqt_object::picture::readers_fixture::{full_picture, layered, view_of};
+    use pictura_render::planar::buffer_to_rgba_bytes;
 
     /// Trim's coverage bounds and Duplicate (merged)'s pixels, read band by
     /// band, equal the whole composite's (#1274).

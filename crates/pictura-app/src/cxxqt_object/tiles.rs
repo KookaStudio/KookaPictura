@@ -30,9 +30,7 @@ mod rebuild;
 pub(in crate::cxxqt_object) use level_snapshot::LevelSnapshotJob;
 
 use super::helpers::paint_timing;
-use super::helpers_composite::{
-    crop_planar, current_buffer_with_blend_time, into_rgba_frame, level_display_image,
-};
+use super::image_view::{current_buffer_with_blend_time, level_display_image};
 use super::impl_core::mask_region_plane;
 use super::qobject;
 use super::state::PictureViewRust;
@@ -41,6 +39,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QImage;
 use pictura_core::memory::eviction::{self, HotHold};
 use pictura_core::{Document, LayerMask, PixelBuffer, PsdRect};
+use pictura_render::planar::{crop_planar, into_rgba_frame};
 use pictura_render::{
     patch_buffer_region, CompositeScope, DocumentComposite, FilterProxy, FrameTileSample,
     FrameTileSamples, PyramidLevel, Ticket, TileKey, TilePyramid, TileSource, TILE_SIDE,

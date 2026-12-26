@@ -8,7 +8,7 @@ use pictura_core::{Document, Layer, LayerStack};
 ///
 /// Rejects the empty string, empty segments (leading/trailing/double `/`),
 /// signs, non-digits, leading zeros, and overflow.
-pub(super) fn parse_path(path: &str) -> Option<Vec<usize>> {
+pub fn parse_path(path: &str) -> Option<Vec<usize>> {
     if path.is_empty() {
         return None;
     }

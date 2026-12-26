@@ -117,8 +117,8 @@ pub(super) fn write_output_in_directory(
                 .map_err(|error| error.to_string())?;
         }
         OutputFormat::Jpeg => {
-            let buffer = super::super::helpers_composite::current_buffer(doc, false);
-            let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(&buffer);
+            let buffer = super::super::image_view::current_buffer(doc, false);
+            let rgba = pictura_render::planar::buffer_to_rgba_bytes(&buffer);
             let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
             for pixel in rgba.as_chunks::<4>().0 {
                 let alpha = u16::from(pixel[3]);

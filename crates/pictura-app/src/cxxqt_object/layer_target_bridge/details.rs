@@ -2,7 +2,7 @@
 //! own pixel sample at document coordinates.
 
 use super::PictureView;
-use crate::cxxqt_object::helpers_composite::layer_pixel;
+use crate::cxxqt_object::hit_testing::layer_pixel;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
 use pictura_core::{ColorMode, Document};

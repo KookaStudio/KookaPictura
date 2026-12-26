@@ -9,10 +9,11 @@ tests) and linked into the C++ executable `pictura` by CMake via `cxx_qt_import_
 ## cxx-qt bridge
 
 - Codegen is driven by `crates/pictura-app/build.rs` + `src/cxxqt_object.rs`.
-- `cxxqt_object.rs` is a **Rust-2018 root** that keeps the `#[cxx_qt::bridge]` and shared helpers,
+- `cxxqt_object.rs` is a **Rust-2018 root** that keeps the `#[cxx_qt::bridge]`,
   with concern submodules under `src/cxxqt_object/`:
   `impl_{core,layers,selection,transform,paint,history,filters}.rs`, `helpers.rs`,
-  `helpers_composite.rs`, `tests.rs`, `tests_impl.rs`.
+  `layer_codec.rs`, `geometry.rs`, `image_view.rs`, `hit_testing.rs`, `tests.rs`, `tests_impl.rs`.
+  Qt-free planar sampling and conversion live in `crates/pictura-render/src/planar.rs`.
 - Keep the root + directory layout: the generated-header path and the 14 C++ includes depend on it.
 - **Bridge files hold declarations only.** Every file build.rs hands to cxx-qt (`cxxqt_object.rs`,
   `decode_bridge.rs`, `cxxqt_object/**/<name>.rs` with a `#[cxx_qt::bridge]`) keeps only the bridge

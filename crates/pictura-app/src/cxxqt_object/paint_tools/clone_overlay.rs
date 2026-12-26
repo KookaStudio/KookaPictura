@@ -1,5 +1,5 @@
-use super::super::helpers::active_pixel_layer;
-use super::super::helpers_composite::{layer_buffer_within, level_display_image_data};
+use super::super::image_view::level_display_image_data;
+use super::super::layer_codec::active_pixel_layer;
 use super::super::qobject::PictureView;
 use crate::history::BrushSource;
 use core::pin::Pin;
@@ -8,6 +8,7 @@ use cxx_qt_lib::QImage;
 use pictura_core::{Document, PixelBuffer, PsdRect};
 use pictura_paint::healing::RgbaImage;
 use pictura_paint::stamp::{sample_scope, CloneSampling};
+use pictura_render::planar::layer_buffer_within;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;

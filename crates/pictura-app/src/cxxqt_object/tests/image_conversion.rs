@@ -1,4 +1,5 @@
 use super::*;
+use pictura_render::planar::{buffer_to_rgba_bytes, sample_planar_argb};
 
 #[test]
 fn converts_planar_rgb_to_rgba() {
@@ -54,4 +55,34 @@ fn buffer_to_rgba_bytes_matches_image_pixels() {
     assert_eq!(image.pixel_color(0, 0).green(), 5);
     assert_eq!(image.pixel_color(0, 0).blue(), 6);
     assert_eq!(image.pixel_color(0, 0).alpha(), 7);
+}
+
+#[test]
+fn sample_planar_argb_matches_buffer_to_image_for_every_plane_count() {
+    for channels in 1..=4u8 {
+        let mut buffer = PixelBuffer::new(3, 2, channels);
+        let plane = 3 * 2;
+        for c in 0..channels as usize {
+            for i in 0..plane {
+                buffer.data[c * plane + i] = ((c * 37 + i * 11 + 5) % 256) as u8;
+            }
+        }
+        let image = buffer_to_image(&buffer);
+        for y in 0..2 {
+            for x in 0..3 {
+                let color = image.pixel_color(x, y);
+                let expect = ((color.alpha() as u32) << 24)
+                    | ((color.red() as u32) << 16)
+                    | ((color.green() as u32) << 8)
+                    | (color.blue() as u32);
+                assert_eq!(
+                    sample_planar_argb(&buffer, x, y),
+                    expect,
+                    "channels={channels} pixel ({x},{y})"
+                );
+            }
+        }
+        assert_eq!(sample_planar_argb(&buffer, -1, 0), 0);
+        assert_eq!(sample_planar_argb(&buffer, 0, 2), 0);
+    }
 }

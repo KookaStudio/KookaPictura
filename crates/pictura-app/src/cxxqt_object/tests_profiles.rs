@@ -1,5 +1,5 @@
-use super::helpers::rgba_from_argb;
-use super::helpers_composite::buffer_to_image;
+use super::image_view::buffer_to_image;
+use super::layer_codec::rgba_from_argb;
 use super::tests::pixel_layer;
 use super::PictureViewRust;
 use crate::layer_target::LayerTarget;
@@ -101,7 +101,7 @@ fn quick_selection_profile_4000() {
     doc.layers = pictura_core::LayerStack::from_layers(vec![checker_layer("checker", n, n)]);
 
     let t = std::time::Instant::now();
-    let buffer = super::helpers_composite::current_buffer(&doc, false);
+    let buffer = super::image_view::current_buffer(&doc, false);
     let composite = t.elapsed().as_secs_f64() * 1000.0;
 
     let t = std::time::Instant::now();
@@ -592,7 +592,7 @@ fn large_document_stroke_profile() {
         .expect("document")
         .layers
         .iter()
-        .filter_map(|layer| super::helpers_composite::layer_thumbnail_image(layer, 24))
+        .filter_map(|layer| super::image_view::layer_thumbnail_image(layer, 24))
         .count();
     let thumbnail_ms = t.elapsed().as_secs_f64() * 1000.0;
     println!(
@@ -686,7 +686,7 @@ fn large_document_structural_edit_profile() {
 #[ignore = "16507x16196 filter-dialog profile; run explicitly with --ignored --nocapture"]
 fn large_document_filter_profile() {
     use super::filter_map::filter_from_kind_params;
-    use super::helpers_composite::premultiplied_display_image;
+    use super::image_view::premultiplied_display_image;
     use super::impl_filters::{apply_filter_active_region, cancel_filter_preview};
     use super::PictureViewRust;
     use std::time::Instant;
@@ -975,7 +975,7 @@ fn radial_blur_commit_profile() {
 #[test]
 #[ignore = "8000x6000 feather profile; run explicitly with --ignored --nocapture"]
 fn feather_selection_profile() {
-    use super::helpers::feathered;
+    use super::geometry::feathered;
     use pictura_select::Selection;
     use std::time::Instant;
 

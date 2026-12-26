@@ -1,6 +1,6 @@
 use super::{gpu_paint_mode, preview_blend, preview_level, rasterize_preview};
 use crate::cxxqt_object::edit::{presentation_of, Edit};
-use crate::cxxqt_object::helpers::TileSet;
+use crate::cxxqt_object::geometry::TileSet;
 use pictura_core::PsdRect;
 use pictura_paint::{tip_coverage, PaintMode, Rgba, StrokeConfig, StrokeSample};
 use pictura_render::gpu::GpuPaintMode;

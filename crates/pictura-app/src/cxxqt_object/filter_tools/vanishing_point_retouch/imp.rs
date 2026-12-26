@@ -2,7 +2,7 @@ use cxx_qt_lib::QImage;
 use pictura_filters::{VpHeal, VpPasteError, VpRect, VpTexture};
 
 use super::super::super::clipboard::clipboard_pixels;
-use super::super::super::helpers_composite::rgba_image;
+use super::super::super::image_view::rgba_image;
 use super::super::vanishing_point::{flat, with_session};
 
 pub(super) fn vp_view(x: i32, y: i32, w: i32, h: i32) -> QImage {

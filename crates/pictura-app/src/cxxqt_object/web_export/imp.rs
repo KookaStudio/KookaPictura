@@ -1,12 +1,12 @@
 use super::*;
 
-use super::super::helpers_composite::buffer_to_rgba_bytes;
 use super::super::picture::picture_rgba;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use ffi::{WebMetadata, WebPalette, WebSliceCell, WebSliceHtmlSettings, WebSliceMarkup};
 use pictura_codec::{ColorReduction, Dither, Indexed, PaletteOptions};
 use pictura_core::{Layer, PsdRect};
+use pictura_render::planar::buffer_to_rgba_bytes;
 
 pub(super) fn dither_of(code: i32) -> Dither {
     match code {

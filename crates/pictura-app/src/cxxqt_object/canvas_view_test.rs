@@ -1,7 +1,8 @@
-use super::helpers_composite::*;
+use super::image_view::{current_buffer, planes_of, premultiplied_display_image};
 use super::tiles::display_region;
 use super::PictureViewRust;
 use pictura_core::{BitDepth, ColorMode, Document, PixelBuffer, PsdRect};
+use pictura_render::planar::{buffer_to_rgba_bytes, display_rgba_bytes, sample_planar_argb};
 use pictura_render::{patch_buffer_region, CanvasDamage, TileKey, TileSource, ViewPyramid};
 
 /// A 4-plane RGBA buffer with variation in every channel, so a level mismatch
@@ -552,7 +553,7 @@ fn a_picture_region_after_a_refresh_reads_the_current_composite() {
 
 #[test]
 fn a_multi_rect_stroke_commit_equals_a_full_recomposite() {
-    use super::helpers::TileSet;
+    use super::geometry::TileSet;
     use pictura_paint::{Stroke, StrokeConfig, StrokeSample};
 
     let rgba = vec![30u8; 512 * 512 * 4];

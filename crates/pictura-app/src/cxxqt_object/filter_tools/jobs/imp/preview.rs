@@ -50,7 +50,7 @@ fn exact(
     if check_job("preview-filtered").is_err() {
         return None;
     }
-    let owner = crate::cxxqt_object::helpers::mask_target_base(&request.path);
+    let owner = crate::cxxqt_object::hit_testing::mask_target_base(&request.path);
     *pictura_render::resolve_path_mut(&mut doc, owner)? = layer.clone();
     let scale = f64::from_bits(request.scale);
     let picture = if smart || owner != request.path {
@@ -225,7 +225,7 @@ pub(super) fn exact_preview_start_target(
         return false;
     }
     let mask_path = (!quick_target)
-        .then(|| crate::cxxqt_object::helpers::active_mask_target(rust))
+        .then(|| crate::cxxqt_object::hit_testing::active_mask_target(rust))
         .flatten();
     let mask_target = mask_path.is_some();
     let path = if quick_target {
@@ -295,7 +295,7 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
     advance(rust);
     let current_state = commit_source_state(rust);
     let current_target = rust.layer_target.clone();
-    let current_mask = crate::cxxqt_object::helpers::active_mask_target(rust);
+    let current_mask = crate::cxxqt_object::hit_testing::active_mask_target(rust);
     let current_quick = rust.session.quick_mask.active;
     let (request, layer, picture, quick) = {
         let preview = rust.filter_jobs.preview.as_mut()?;
@@ -336,7 +336,7 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
         return None;
     }
     if request.mask_target {
-        let owner = crate::cxxqt_object::helpers::mask_target_base(&request.path);
+        let owner = crate::cxxqt_object::hit_testing::mask_target_base(&request.path);
         if rust.session.live.mask_filter_preview().is_none() {
             let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, owner)?.clone();
             rust.session
@@ -451,7 +451,7 @@ pub(in crate::cxxqt_object) fn filter_exact_preview_stale(view: &PictureView) ->
     if let Some(expected) = &request.quick_source {
         return quick_mask::preview_source_state(rust).as_ref() != Some(expected);
     }
-    let active_mask = crate::cxxqt_object::helpers::active_mask_target(rust);
+    let active_mask = crate::cxxqt_object::hit_testing::active_mask_target(rust);
     request.mask_target != active_mask.is_some()
         || (request.mask_target && Some(request.path.as_str()) != active_mask.as_deref())
 }

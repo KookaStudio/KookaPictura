@@ -1,5 +1,5 @@
 use super::super::document_session::{TransformMode, TransformSession};
-use super::super::helpers::*;
+use super::super::layer_codec::{parse_anchor, parse_resample};
 use super::super::qobject;
 use super::distort::{gesture_distort, gesture_free_distort};
 use super::geometry::{

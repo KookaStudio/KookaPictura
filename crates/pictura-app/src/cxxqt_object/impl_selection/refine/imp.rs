@@ -1,7 +1,7 @@
 use super::*;
 
-use super::super::super::helpers::active_pixel_layer;
 use super::super::super::impl_layers::coverage_at;
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::super::picture::{picture, preview_picture, sample_tiles, tile_source};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;

@@ -1,6 +1,4 @@
 use super::super::document_session::{TransformMode, TransformSession, TransformTarget};
-use super::super::helpers::*;
-use super::super::helpers_composite::*;
 use super::super::qobject;
 use super::super::state::PictureViewRust;
 use super::geometry::{

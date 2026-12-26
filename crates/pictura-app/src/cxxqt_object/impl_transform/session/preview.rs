@@ -3,7 +3,12 @@
 use super::super::move_content_rect;
 use super::view_preview::{self, align, inner_aligned, MAX_LEVEL};
 use super::*;
+use crate::cxxqt_object::geometry::{clamp_region, layer_has_effects};
+use crate::cxxqt_object::image_view::{
+    buffer_to_image, current_buffer, layer_image, layer_image_within,
+};
 use pictura_core::PixelBuffer;
+use pictura_render::planar::{layer_buffer, layer_buffer_within};
 use pictura_render::FilterProxy;
 use std::cell::Cell;
 

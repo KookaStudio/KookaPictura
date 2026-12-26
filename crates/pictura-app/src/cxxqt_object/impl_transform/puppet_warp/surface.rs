@@ -244,7 +244,7 @@ pub(super) fn native_source(
 
 /// An 8-bit color layer as gray-alpha or RGBA, padded into `rect`.
 pub(super) fn eight_source(layer: &Layer, rect: PsdRect) -> Option<Pixels> {
-    let buffer = super::super::super::helpers_composite::layer_buffer(layer)?;
+    let buffer = pictura_render::planar::layer_buffer(layer)?;
     let ids = color_ids(buffer.channels as usize - 1);
     let buffer = pad_buffer(&buffer, layer.rect, rect, 0)?;
     Some(Pixels::Eight { buffer, ids })

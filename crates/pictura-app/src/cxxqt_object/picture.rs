@@ -28,9 +28,9 @@
 //! The picture here is the composited layer stack. A soloed mask and the Layers
 //! panel's isolation are display overlays and do not change it.
 
-use super::helpers_composite::crop_planar;
 use super::state::PictureViewRust;
 use pictura_core::{Document, PixelBuffer, PsdRect};
+use pictura_render::planar::crop_planar;
 use pictura_render::{patch_buffer_region, TileSource};
 use std::borrow::Cow;
 
@@ -271,7 +271,7 @@ pub(super) fn picture_rgba(doc: &Document, view: &PictureViewRust, srgb: bool) -
         } else {
             Cow::Borrowed(&band)
         };
-        let bytes = super::helpers_composite::buffer_to_rgba_bytes(&band);
+        let bytes = pictura_render::planar::buffer_to_rgba_bytes(&band);
         let at = offset as usize * w * 4;
         rgba[at..at + bytes.len()].copy_from_slice(&bytes);
     });
@@ -503,7 +503,7 @@ mod tests {
         DocumentSession, MaskStroke, StrokeSession, TransformMode,
     };
     use crate::cxxqt_object::edit::Edit;
-    use crate::cxxqt_object::helpers_composite::current_buffer;
+    use crate::cxxqt_object::image_view::current_buffer;
     use crate::cxxqt_object::tests::pixel_layer;
     use crate::history::History;
     use pictura_core::{BitDepth, ColorMode, PsdRect};

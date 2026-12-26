@@ -1,7 +1,7 @@
 use super::*;
 
-use super::super::helpers::active_pixel_layer;
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
+use super::super::layer_codec::active_pixel_layer;
 use super::super::picture::{preview_level, preview_picture};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;

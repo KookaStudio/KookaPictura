@@ -14,7 +14,8 @@ use pictura_filters::{LensCorrectionParams, LensModel};
 use pictura_render::document_ops::photomerge::{self, Layout};
 
 use super::super::filter_tools::lens_correction::auto_params_from_exif;
-use super::super::helpers::{automate_raster, list_of_strings};
+use super::super::helpers::automate_raster;
+use super::super::layer_codec::list_of_strings;
 use super::PictureView;
 
 #[cfg(test)]

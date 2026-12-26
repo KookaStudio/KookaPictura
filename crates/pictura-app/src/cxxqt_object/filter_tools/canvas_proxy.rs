@@ -76,7 +76,8 @@ pub(in crate::cxxqt_object) fn canvas_proxy_buffer(
 ) -> Option<PixelBuffer> {
     // A Smart Object's preview is its chain on the canvas, so the dialog falls
     // back to the section preview.
-    if crate::cxxqt_object::helpers::mask_editing(rust) || super::smart_apply::on_smart_object(rust)
+    if crate::cxxqt_object::hit_testing::mask_editing(rust)
+        || super::smart_apply::on_smart_object(rust)
     {
         return None;
     }
@@ -170,7 +171,7 @@ pub(in crate::cxxqt_object) fn pre_preview_sources(
         }
     }
     if let Some((path, original)) = rust.session.live.mask_filter_preview() {
-        let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+        let owner = crate::cxxqt_object::hit_testing::mask_target_base(path);
         if let Some(layer) = pictura_render::resolve_path_mut(&mut doc, owner) {
             *layer = original.clone();
         }
@@ -188,7 +189,7 @@ pub(in crate::cxxqt_object) fn section_buffer(
     filter: &pictura_filters::Filter,
     section: PsdRect,
 ) -> Option<PixelBuffer> {
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return None;
     }
     let path = rust.layer_target.single().map(str::to_string)?;

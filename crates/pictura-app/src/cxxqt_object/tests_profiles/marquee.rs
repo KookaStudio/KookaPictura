@@ -3,7 +3,7 @@
 //! the outline over the whole mask and within the bounds (#1150).
 
 use super::super::document_session::DocumentSession;
-use super::super::helpers::feathered;
+use super::super::geometry::feathered;
 use super::PictureViewRust;
 use pictura_core::{BitDepth, ColorMode, Document};
 use pictura_select::Selection;

@@ -74,6 +74,7 @@ pub use region_level::{
 mod tile_build;
 pub use tile_build::{build_keys, build_keys_solid};
 mod frame_samples;
+pub mod planar;
 pub use frame_samples::{FrameTileSample, FrameTileSamples};
 mod tile_pyramid;
 pub use tile_pyramid::{
@@ -282,9 +283,9 @@ pub use document_ops::{
     move_is_content_neutral, move_layer_effects, move_mask_selection_content, move_path,
     move_path_to, move_path_to_result, move_selection_content, neutral_color,
     new_smart_object_via_copy, next_layer_name, open_as_smart_object, oriented_plane_bytes,
-    parent_path, paste_clip, paste_layer_style, paste_shape_attributes, perspective_crop,
-    perspective_crop_refusal, perspective_crop_size, perspective_crop_sized, place_copies,
-    place_embedded_raster, place_smart_object, plan_auto_align, plan_auto_blend,
+    parent_path, parse_path, paste_clip, paste_layer_style, paste_shape_attributes,
+    perspective_crop, perspective_crop_refusal, perspective_crop_size, perspective_crop_sized,
+    place_copies, place_embedded_raster, place_smart_object, plan_auto_align, plan_auto_blend,
     plane_has_coverage, preview_pictura_raw, prune_layer_comp_warnings,
     raster_smart_object_payload, rasterize_all_layers, rasterize_fill_content,
     rasterize_layer_style, rasterize_shape, rasterize_smart_object, rasterize_vector_mask,

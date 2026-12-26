@@ -1,7 +1,15 @@
-use super::helpers::*;
-use super::helpers_composite::*;
+use super::geometry::{clamp_region, move_preview_region, set_visible_paths_union};
+use super::helpers::brush_shortcut_delta;
+use super::image_view::{
+    buffer_to_image, current_buffer, document_to_image, layer_thumbnail_image,
+    layer_thumbnail_positioned, planes_of, test_image,
+};
 use super::impl_core::format_for_path;
 use super::impl_transform::{build_move_preview_base, duplicate_move_target, translate_move_group};
+use super::layer_codec::{
+    active_layer_visible, active_pixel_layer, active_pixel_layer_mut, adjustment_layer,
+    is_placed_smart_object, layer_kind_str, topmost_pixel_layer_index,
+};
 use super::open_jobs::finalize_import;
 use crate::history::{History, Snapshot};
 use crate::layer_target::LayerTarget;
@@ -282,8 +290,8 @@ fn row_thumbnails_respect_contents_and_masks() {
         data: Some(vec![0, 128, 255, 64].into()),
         ..Default::default()
     };
-    let mask_image =
-        super::helpers_masks::mask_thumbnail_positioned(&mask, 2, 2, 4).expect("mask thumbnail");
+    let mask_image = super::image_view::masks::mask_thumbnail_positioned(&mask, 2, 2, 4)
+        .expect("mask thumbnail");
     assert_eq!((mask_image.width(), mask_image.height()), (4, 4));
     assert_eq!(mask_image.pixel_color(0, 0).red(), 0);
     assert_eq!(mask_image.pixel_color(3, 3).red(), 64);
@@ -868,36 +876,6 @@ fn region_refresh_keeps_the_picture_and_rebuilt_image_equal_to_full() {
             image, full,
             "region-refreshed image differs after move ({dx},{dy})"
         );
-    }
-}
-
-#[test]
-fn sample_planar_argb_matches_buffer_to_image_for_every_plane_count() {
-    for channels in 1..=4u8 {
-        let mut buffer = PixelBuffer::new(3, 2, channels);
-        let plane = 3 * 2;
-        for c in 0..channels as usize {
-            for i in 0..plane {
-                buffer.data[c * plane + i] = ((c * 37 + i * 11 + 5) % 256) as u8;
-            }
-        }
-        let image = buffer_to_image(&buffer);
-        for y in 0..2 {
-            for x in 0..3 {
-                let color = image.pixel_color(x, y);
-                let expect = ((color.alpha() as u32) << 24)
-                    | ((color.red() as u32) << 16)
-                    | ((color.green() as u32) << 8)
-                    | (color.blue() as u32);
-                assert_eq!(
-                    sample_planar_argb(&buffer, x, y),
-                    expect,
-                    "channels={channels} pixel ({x},{y})"
-                );
-            }
-        }
-        assert_eq!(sample_planar_argb(&buffer, -1, 0), 0);
-        assert_eq!(sample_planar_argb(&buffer, 0, 2), 0);
     }
 }
 

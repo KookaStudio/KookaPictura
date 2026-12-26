@@ -71,8 +71,8 @@ pub(super) fn pdf_presentation_start(
             });
         }
     };
-    let sources = super::helpers::list_of_strings(paths);
-    let protected = super::helpers::list_of_strings(protected_paths);
+    let sources = super::layer_codec::list_of_strings(paths);
+    let protected = super::layer_codec::list_of_strings(protected_paths);
     let worker = PdfPresentationWorker::start_sources(
         path.to_string(),
         sources,

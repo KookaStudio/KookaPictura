@@ -3,7 +3,7 @@
 //! and every refusal records nothing. Merge commands return the merged path
 //! (empty on refusal); flatten returns the replaced count.
 
-use super::helpers::*;
+use super::layer_codec::{join_path, leaf_index, list_of_strings};
 use super::qobject;
 use crate::cxxqt_object::edit::{structural_before, Edit};
 use crate::cxxqt_object::impl_core::{JobBar, Outcome};
@@ -40,7 +40,7 @@ fn merge_scope_paths(
     match scope {
         pictura_render::MergeScope::Down(path) => {
             let parent = pictura_render::parent_path(path).unwrap_or("").to_string();
-            let index: usize = path.rsplit('/').next()?.parse().ok()?;
+            let index: usize = leaf_index(path)?;
             if index == 0 {
                 return None;
             }
@@ -49,7 +49,7 @@ fn merge_scope_paths(
         pictura_render::MergeScope::Selected(paths) => Some(paths.to_vec()),
         pictura_render::MergeScope::ClippingMask(path) => {
             let parent = pictura_render::parent_path(path).unwrap_or("").to_string();
-            let index: usize = path.rsplit('/').next()?.parse().ok()?;
+            let index: usize = leaf_index(path)?;
             let siblings: &[pictura_core::Layer] = if parent.is_empty() {
                 &doc.layers
             } else {

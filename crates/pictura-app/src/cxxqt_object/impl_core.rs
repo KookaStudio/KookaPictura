@@ -1,6 +1,7 @@
 use super::filter_tools::store_planes;
-use super::helpers::*;
-use super::helpers_composite::*;
+use super::helpers::{brush_shortcut_delta, memory_gate, paint_timing};
+use super::image_view::{premultiplied_display_image, test_image};
+use super::layer_codec::active_layer_visible;
 use super::qobject;
 use crate::cxxqt_object::edit::Edit;
 use crate::history::History;
@@ -10,6 +11,7 @@ use cxx_qt_lib::{QImage, QString, QStringList};
 use pictura_core::{
     BitDepth, BlendMode, Channel, ColorLabel, ColorMode, Document, LockFlags, PsdRect,
 };
+use pictura_render::planar::sample_planar_argb;
 use pictura_render::{CompositeScope, DocumentComposite};
 use std::time::Instant;
 
@@ -759,7 +761,7 @@ impl qobject::PictureView {
             .layers
             .edit_target()
             .as_deref()
-            .map(super::helpers::mask_target_base);
+            .map(super::hit_testing::mask_target_base);
         if target_base != anchor.as_deref() {
             rust.layers.set_edit_target(None);
         }

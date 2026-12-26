@@ -539,7 +539,7 @@ pub(super) fn scan_photos_prepare(
     selected_only: bool,
     fail_after: i32,
 ) -> Box<ScanPhotos> {
-    use crate::cxxqt_object::helpers_composite::current_buffer;
+    use crate::cxxqt_object::image_view::current_buffer;
     use pictura_core::{BitDepth, ColorMode};
     let rust = view.rust();
     let Some(source) = rust.session.doc.as_ref() else {

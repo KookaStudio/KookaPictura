@@ -3,7 +3,7 @@
 
 use super::super::document_session::DocumentSession;
 use super::super::edit::Edit;
-use super::super::helpers_composite::planes_of;
+use super::super::image_view::planes_of;
 use super::{ms, pixel_layer, LayerTarget, PictureViewRust};
 use crate::history::Restored;
 use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerMask, LayerStack, PsdRect};

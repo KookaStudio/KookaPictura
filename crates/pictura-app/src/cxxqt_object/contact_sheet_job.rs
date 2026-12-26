@@ -5,7 +5,7 @@ use pictura_core::{BitDepth, ColorMode, Document, TypeSpec};
 use pictura_render::SheetGrid;
 
 #[cfg(test)]
-use crate::cxxqt_object::helpers_composite;
+use crate::cxxqt_object::image_view;
 
 pub(super) struct ContactSheetPage {
     document: Document,
@@ -266,7 +266,7 @@ fn decode_psd_fixture(
             .ok_or("could not read PSD fixture")?;
     let document =
         pictura_codec::read_psd_with(&bytes, policy).map_err(|_| "could not decode PSD fixture")?;
-    let composite = helpers_composite::current_buffer(&document, false);
+    let composite = image_view::current_buffer(&document, false);
     let srgb = if policy == pictura_codec::Policy::Off {
         std::borrow::Cow::Borrowed(&composite)
     } else {
@@ -276,7 +276,7 @@ fn decode_psd_fixture(
         path.to_owned(),
         document.width,
         document.height,
-        helpers_composite::buffer_to_rgba_bytes(&srgb),
+        pictura_render::planar::buffer_to_rgba_bytes(&srgb),
     ))
 }
 
@@ -535,11 +535,11 @@ mod tests {
             if !profiled {
                 assert!(reopened.layers.is_empty());
             }
-            let source = helpers_composite::current_buffer(&reopened, false);
-            let raw = helpers_composite::buffer_to_rgba_bytes(&source);
-            let expected = helpers_composite::buffer_to_rgba_bytes(&pictura_codec::buffer_to_srgb(
-                &reopened, &source,
-            ));
+            let source = image_view::current_buffer(&reopened, false);
+            let raw = pictura_render::planar::buffer_to_rgba_bytes(&source);
+            let expected = pictura_render::planar::buffer_to_rgba_bytes(
+                &pictura_codec::buffer_to_srgb(&reopened, &source),
+            );
             if profiled {
                 assert_ne!(expected, raw, "fixture must exercise conversion");
             }
@@ -605,7 +605,7 @@ mod tests {
         assert_eq!((red.left, red.right), (0, 2));
         assert_eq!((blue.left, blue.right), (2, 3));
         let image = pictura_render::composite_rgba(&doc);
-        let rgba = helpers_composite::buffer_to_rgba_bytes(&image);
+        let rgba = pictura_render::planar::buffer_to_rgba_bytes(&image);
         assert_eq!(&rgba[0..4], &[255, 0, 0, 255]);
         assert_eq!(&rgba[8..12], &[0, 0, 255, 255]);
     }

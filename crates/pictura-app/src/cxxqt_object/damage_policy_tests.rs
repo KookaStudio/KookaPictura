@@ -847,7 +847,7 @@ fn dab_near_the_canvas_edge_clips_the_grown_rect() {
     }
     .grow(20);
     assert!(grown.top < 0 && grown.left < 0);
-    let (x0, y0, w, h) = crate::cxxqt_object::helpers::clamp_region(grown, 8, 8).expect("clamped");
+    let (x0, y0, w, h) = crate::cxxqt_object::geometry::clamp_region(grown, 8, 8).expect("clamped");
     assert_eq!((x0, y0, w, h), (0, 0, 8, 8));
 }
 

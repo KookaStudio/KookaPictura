@@ -568,7 +568,7 @@ fn layers_untouched(view: &PictureViewRust) -> bool {
 fn assert_tiles_are_the_layers(view: &PictureViewRust, level: i32) {
     let doc = view.session.doc.as_ref().expect("document");
     let source = super::super::super::tiles::display_region(doc, whole_rect(LW, LH), false);
-    let planes = super::super::super::helpers_composite::planes_of(&source).expect("RGBA");
+    let planes = super::super::super::image_view::planes_of(&source).expect("RGBA");
     let pyramid = pictura_render::ViewPyramid::rebuild(planes);
     let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
     let (crop, missing) = view.tile_crop(

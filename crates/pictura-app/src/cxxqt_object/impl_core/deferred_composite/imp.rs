@@ -3,8 +3,8 @@
 
 use super::super::super::document_session::RepeatTransform;
 use super::super::super::edit::Edit;
-use super::super::super::helpers::layer_has_effects;
-use super::super::super::helpers_composite::{composite_regions, RegionComposite};
+use super::super::super::geometry::layer_has_effects;
+use super::super::super::image_view::{composite_regions, RegionComposite};
 use super::super::super::qobject::PictureView;
 use super::super::super::{metrics, qobject, PictureViewRust};
 use crate::cxxqt_object::pdf_export::import::ffi::VectorPlaceResult;

@@ -205,7 +205,7 @@ pub(super) fn composite_after_admission(mut document: Document) -> io::Result<Do
 }
 
 fn composite_buffer(document: &Document) -> io::Result<PixelBuffer> {
-    let mut buffer = super::super::helpers_composite::current_buffer(document, false);
+    let mut buffer = super::super::image_view::current_buffer(document, false);
     if document.mode == ColorMode::Grayscale && buffer.channels >= 3 {
         if buffer.channels > 4 {
             return Err(io::Error::other("unsupported grayscale composite channels"));

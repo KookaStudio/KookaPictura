@@ -1,6 +1,6 @@
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::helpers::layer_has_effects;
-use crate::cxxqt_object::helpers_composite::{buffer_to_image, level_display_image, rgba_image};
+use crate::cxxqt_object::geometry::layer_has_effects;
+use crate::cxxqt_object::image_view::{buffer_to_image, level_display_image, rgba_image};
 use crate::cxxqt_object::impl_core::mask_region_plane;
 use crate::cxxqt_object::impl_layers::overlay_rgba;
 use crate::cxxqt_object::qobject::PictureView;

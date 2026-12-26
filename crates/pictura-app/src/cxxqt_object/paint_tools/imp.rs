@@ -2,11 +2,11 @@ use super::*;
 
 use super::brush_tip::media_config;
 
-use super::super::helpers::{
-    active_layer_visible, active_mask_target, active_pixel_layer, mask_stroke_config,
-    paint_mode_from, rgba_from_argb, stroke_selection_clip,
-};
+use super::super::hit_testing::{active_mask_target, mask_stroke_config, stroke_selection_clip};
 use super::super::impl_paint::tool_recording;
+use super::super::layer_codec::{
+    active_layer_visible, active_pixel_layer, paint_mode_from, rgba_from_argb,
+};
 use super::super::PictureViewRust;
 use crate::cxxqt_object::impl_core::{JobBar, Outcome};
 use core::pin::Pin;
@@ -834,7 +834,7 @@ pub(super) fn magic_erase_at(
             return false;
         };
         if rust.session.live.stroke().is_some()
-            || crate::cxxqt_object::helpers::mask_editing(rust)
+            || crate::cxxqt_object::hit_testing::mask_editing(rust)
             || x < 0
             || y < 0
             || active_pixel_layer(doc, Some(path)).is_none()
@@ -1047,7 +1047,7 @@ pub(super) fn begin_kind(
             let path = rust.layer_target.single()?;
             // ponytail: only the Brush, Pencil, and Eraser paint a mask; the
             // other painting tools refuse rather than write the layer's pixels.
-            if crate::cxxqt_object::helpers::mask_editing(rust)
+            if crate::cxxqt_object::hit_testing::mask_editing(rust)
                 || active_pixel_layer(doc, Some(path)).is_none()
                 || !active_layer_visible(doc, Some(path))
             {

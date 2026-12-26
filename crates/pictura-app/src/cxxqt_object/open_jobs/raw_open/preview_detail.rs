@@ -8,7 +8,7 @@ use pictura_core::{PicturaRawSettings, PsdRect};
 use pictura_render::{PyramidLevel, TilePyramid, TileSource};
 
 use super::{imp, PictureView};
-use crate::cxxqt_object::helpers_composite::level_display_image;
+use crate::cxxqt_object::image_view::level_display_image;
 
 const CROP_EDGE: i32 = 2048;
 const TILE_BUDGET: u64 = 32 * 1024 * 1024;

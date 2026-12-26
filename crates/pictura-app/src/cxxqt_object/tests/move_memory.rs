@@ -2,10 +2,10 @@
 //! size (#1207): the moving image, the planes it reads, and the commit's
 //! damage, and a layer with effects damages its painted bounds (#1778).
 
-use super::super::helpers_composite::{layer_buffer, layer_buffer_within};
 use super::super::impl_transform::translate_move_group;
 use super::pixel_layer;
 use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
+use pictura_render::planar::{layer_buffer, layer_buffer_within};
 
 /// A `w × h` document whose one layer covers the canvas, transparent except
 /// for an opaque `mark` with a pattern in its colour planes.

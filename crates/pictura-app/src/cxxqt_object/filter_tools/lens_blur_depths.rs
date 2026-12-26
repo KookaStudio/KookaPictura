@@ -11,7 +11,7 @@ use pictura_core::{Layer, LayerMask, PsdRect};
 use pictura_filters::DepthMap;
 use pictura_select::Selection;
 
-use super::super::helpers::active_pixel_layer;
+use super::super::layer_codec::active_pixel_layer;
 use super::super::state::PictureViewRust;
 #[cfg(test)]
 use crate::layer_target::LayerTarget;

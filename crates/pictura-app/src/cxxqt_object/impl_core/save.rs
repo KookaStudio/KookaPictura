@@ -4,9 +4,11 @@
 //! modified.
 
 use super::*;
+use crate::cxxqt_object::image_view::current_buffer;
 use crate::cxxqt_object::PictureViewRust;
 use pictura_codec::{SaveFormat, SaveRoute};
 use pictura_core::{ColorMode, Samples};
+use pictura_render::planar::buffer_to_rgba_bytes;
 use std::path::Path;
 
 pub(in crate::cxxqt_object) fn pcx_has_transparency(doc: &pictura_core::Document) -> bool {

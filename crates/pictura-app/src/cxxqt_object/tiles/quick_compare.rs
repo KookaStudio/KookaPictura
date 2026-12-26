@@ -6,7 +6,7 @@
 //! Free functions over a [`PictureView`], declared in the `color_management`
 //! bridge beside the canvas's own display crop.
 
-use super::super::helpers_composite::level_display_image;
+use super::super::image_view::level_display_image;
 use super::super::qobject::PictureView;
 use super::super::state::PictureViewRust;
 use super::rebuild::build_keys;

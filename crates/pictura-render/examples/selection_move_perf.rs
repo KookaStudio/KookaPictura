@@ -127,7 +127,7 @@ fn selection_bounds_extents(sel: &Selection) -> Vec<i32> {
     ]
 }
 
-/// `helpers_composite.rs::crop_selection`, verbatim.
+/// Mirrors the bridge crop in `image_view.rs` (`crop_selection` and `crop_rows`).
 fn crop_selection(data: &[u8], doc_w: u32, doc_h: u32, rect: PsdRect) -> Vec<u8> {
     let (w, h) = (rect.width().max(0) as usize, rect.height().max(0) as usize);
     let mut out = vec![0u8; w * h];

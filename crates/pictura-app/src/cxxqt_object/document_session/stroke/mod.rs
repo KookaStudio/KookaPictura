@@ -9,7 +9,7 @@ pub(in crate::cxxqt_object) use preview::{MaskPreview, PreviewSample, PreviewStr
 
 use super::SessionKind;
 use crate::cxxqt_object::fade::FadeCapture;
-use crate::cxxqt_object::helpers::{mask_paint_pad_for, paint_pad_for, TileSet};
+use crate::cxxqt_object::geometry::{mask_paint_pad_for, paint_pad_for, TileSet};
 use crate::cxxqt_object::impl_paint::tool_recording::{self, ToolStrokeKind};
 use crate::cxxqt_object::state::PictureViewRust;
 use pictura_core::{Document, PsdRect};

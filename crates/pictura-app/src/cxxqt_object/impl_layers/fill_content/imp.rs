@@ -1,7 +1,7 @@
 use super::*;
 
 use super::super::super::edit::Edit;
-use super::super::super::helpers_composite::{default_layer_mask, rgba_image};
+use super::super::super::image_view::{default_layer_mask, rgba_image};
 use super::super::super::impl_layers_create::{decode_blend_key, decode_color};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;

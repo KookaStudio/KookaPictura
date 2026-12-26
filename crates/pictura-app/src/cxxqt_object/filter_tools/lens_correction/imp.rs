@@ -11,7 +11,7 @@ use pictura_filters::{
     LensMap, LensModel, LensSource,
 };
 
-use super::super::super::helpers::active_pixel_layer;
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::adaptive_wide_angle::exif_text;
 use super::super::lens_profiles::{by_id, installed};
 use super::super::lens_supported;
@@ -199,7 +199,7 @@ pub(super) fn lc_begin(view: &PictureView) -> bool {
     if super::super::native_target_refusal(rust).is_some() {
         return false;
     }
-    if crate::cxxqt_object::helpers::mask_editing(rust) {
+    if crate::cxxqt_object::hit_testing::mask_editing(rust) {
         return false;
     }
     let Some(doc) = rust.session.doc.as_ref().filter(|d| lens_supported(d)) else {

@@ -2,7 +2,7 @@
 
 use super::super::*;
 use crate::cxxqt_object::document_session::{DocumentSession, StrokeSession};
-use crate::cxxqt_object::helpers_composite::planes_of;
+use crate::cxxqt_object::image_view::planes_of;
 use pictura_core::{BitDepth, BlendMode, Channel, ColorMode, Layer, LayerStack};
 use pictura_render::ViewPyramid;
 

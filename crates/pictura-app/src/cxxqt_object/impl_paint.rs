@@ -2,7 +2,11 @@ use super::document_session::{
     LayerStrokeFinish, PreviewSample, PreviewStroke, SessionKind, StrokeFinish, StrokePlan,
     StrokeSession,
 };
-use super::helpers::*;
+use super::helpers::{memory_gate, paint_timing};
+use super::hit_testing::{active_mask_target, mask_stroke_config, stroke_selection_clip};
+use super::layer_codec::{
+    active_layer_visible, active_pixel_layer, paint_mode_from, rgba_from_argb,
+};
 use super::qobject;
 use super::state::PictureViewRust;
 use crate::cxxqt_object::edit::Edit;
@@ -88,7 +92,7 @@ impl PictureViewRust {
             ctx.stroke.cancel(&mut ctx.document);
             if let Some(doc) = self.session.doc.as_mut() {
                 if let Some(baseline) = ctx.baseline {
-                    let base = crate::cxxqt_object::helpers::mask_target_base(&ctx.path);
+                    let base = crate::cxxqt_object::hit_testing::mask_target_base(&ctx.path);
                     if let Some(layer) = pictura_render::resolve_path_mut(doc, base) {
                         *layer = baseline;
                     }

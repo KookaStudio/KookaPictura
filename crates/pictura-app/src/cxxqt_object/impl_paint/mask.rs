@@ -6,9 +6,8 @@ use super::super::document_session::SessionKind;
 use super::super::document_session::{
     MaskPreview, MaskStroke, MaskStrokeFinish, PreviewSample, PreviewStroke, StrokePlan,
 };
-use super::super::helpers::memory_gate;
-use super::super::helpers::*;
-use super::super::helpers_composite::display_rgba_bytes;
+use super::super::helpers::{memory_gate, paint_timing};
+use super::super::hit_testing::stroke_selection_clip;
 use super::super::qobject;
 use super::super::state::PictureViewRust;
 use super::{gpu_paint_mode, mask_gpu, preview_clip, preview_level};
@@ -19,6 +18,7 @@ use pictura_core::PsdRect;
 use pictura_paint::spacing::DabPlacer;
 use pictura_paint::{PaintMode, Stroke, StrokeConfig, StrokeSample};
 use pictura_render::gpu::{GpuStroke, GpuStrokeParams};
+use pictura_render::planar::display_rgba_bytes;
 use std::time::Instant;
 
 /// `rect` in mask-local coordinates moved to the document space of a mask at
@@ -212,7 +212,7 @@ fn mask_plan_with_tip(
     if let Some(tip) = tip {
         stroke.set_sampled_tip(tip);
     }
-    let base = crate::cxxqt_object::helpers::mask_target_base(path);
+    let base = crate::cxxqt_object::hit_testing::mask_target_base(path);
     let mask_stroke = MaskStroke {
         path: path.to_string(),
         baseline: pictura_render::resolve_path(doc, base).cloned(),
@@ -672,11 +672,11 @@ mod tests {
 
     #[test]
     fn a_dab_past_the_stored_mask_edge_is_editable_and_preview_restores() {
-        use super::super::super::helpers_composite::display_rgba_bytes;
         use super::super::super::tests::pixel_layer;
         use super::super::rasterize_preview;
         use pictura_core::{BitDepth, ColorMode, Document, LayerMask};
         use pictura_paint::StrokeSample;
+        use pictura_render::planar::display_rgba_bytes;
 
         // A 64² layer whose mask covers only its top 32 rows; below, the
         // mask's default colour reveals the layer.

@@ -9,7 +9,7 @@ use pictura_core::job::{self, JobProgress};
 use pictura_core::PsdRect;
 use pictura_filters::{VpEdit, VpEditor, VpPlanes};
 
-use super::super::super::helpers::mask_editing;
+use super::super::super::hit_testing::mask_editing;
 use super::super::jobs::{commit_source_state, SourceState};
 use super::PictureView;
 

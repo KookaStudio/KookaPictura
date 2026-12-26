@@ -6,11 +6,11 @@ use pictura_core::job::{self, JobProgress};
 use pictura_core::{ColorMode, Document, PsdRect};
 use pictura_filters::{VpCanvas, VpEdit, VpEditor, VpPatch, VpPlanes, VpValidity};
 
-use super::super::super::helpers::active_pixel_layer;
-use super::super::super::helpers_composite::{layer_buffer, write_job_rgba_bytes};
+use super::super::super::layer_codec::active_pixel_layer;
 use super::super::hidden_layer_rgba;
 use super::super::jobs::check_job;
 use super::super::workspace_render::Frame;
+use pictura_render::planar::{layer_buffer, write_job_rgba_bytes};
 
 pub(super) fn prepare(
     mut doc: Document,

@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::super::helpers::{
+use super::super::super::layer_codec::{
     active_layer_visible, active_pixel_layer, active_pixel_layer_mut,
 };
 use super::super::super::state::PictureViewRust;

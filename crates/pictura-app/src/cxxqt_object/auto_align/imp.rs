@@ -1,7 +1,7 @@
 use super::*;
 
 use super::super::edit::Edit;
-use super::super::helpers::{as_str_slice, list_of_strings};
+use super::super::layer_codec::{as_str_slice, list_of_strings};
 use super::super::prepared_job::{Landed, PreparedJob};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;

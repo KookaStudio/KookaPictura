@@ -11,7 +11,7 @@ use super::imp::{cached_level, compute, HistogramJob, Request};
 use super::plates;
 use super::source::Source;
 use super::stats::{stats, Pointer};
-use crate::cxxqt_object::helpers::adjustment_layer;
+use crate::cxxqt_object::layer_codec::adjustment_layer;
 use crate::cxxqt_object::tests::pixel_layer;
 
 const RED: usize = 0;

@@ -5,7 +5,7 @@
 
 use super::super::display_preview::{commit_display_preview_core, DisplayPreview, PreviewKind};
 use super::super::edit::Edit;
-use super::super::helpers::list_of_strings;
+use super::super::layer_codec::list_of_strings;
 use super::super::presentation::{Dirty, Presentation, Rebuild};
 use super::super::qobject;
 use super::super::state::PictureViewRust;

@@ -2,11 +2,16 @@ use super::edit::{
     duplicate_edit, insertion_edit, regions_influence, structural, structural_before,
     structural_paths, Edit,
 };
-use super::helpers::*;
-use super::helpers_composite::*;
-use super::helpers_masks::*;
-use super::qobject;
-use super::state::PictureViewRust;
+use super::geometry::set_visible_paths_union;
+use super::helpers::{memory_gate, paint_timing};
+use super::image_view::masks::{mask_thumbnail_positioned, vector_mask_thumbnail_image};
+use super::image_view::{fill_thumbnail_image, layer_thumbnail_image, layer_thumbnail_positioned};
+use super::layer_codec::{
+    adjustment_kind, as_str_slice, blend_key, container_slice, is_background_layer,
+    is_placed_smart_object, join_path, layer_kind_str, leaf_index, list_of_strings, lock_bit,
+    topmost_pixel_layer_index,
+};
+use super::{qobject, state::PictureViewRust};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString, QStringList};
@@ -701,7 +706,7 @@ impl qobject::PictureView {
             }
             let parent = pictura_render::parent_path(&path).unwrap_or("").to_string();
             let landed = rust.session.doc.as_ref().and_then(|doc| {
-                let index = path.rsplit('/').next()?.parse::<usize>().ok()?;
+                let index = leaf_index(&path)?;
                 let container = container_slice(doc, &parent)?;
                 let len = container.len();
                 if len == 0 {

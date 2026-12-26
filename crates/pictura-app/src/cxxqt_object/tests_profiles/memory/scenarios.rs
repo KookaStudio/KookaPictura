@@ -5,7 +5,7 @@
 
 use crate::cxxqt_object::document_session::{DocumentSession, TransformMode};
 use crate::cxxqt_object::edit::{insertion_edit, Edit};
-use crate::cxxqt_object::helpers_composite::composite_regions;
+use crate::cxxqt_object::image_view::composite_regions;
 use crate::cxxqt_object::impl_core::save_jobs::{save_finish_rust, save_start_rust};
 use crate::cxxqt_object::impl_transform::translate_move_group;
 use crate::cxxqt_object::open_jobs::{apply_opened, decode_psd, make_background};

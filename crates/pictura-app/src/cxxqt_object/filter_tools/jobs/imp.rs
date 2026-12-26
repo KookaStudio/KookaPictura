@@ -2,8 +2,8 @@ use super::*;
 
 use super::super::super::fade::FadeSnapshot;
 use super::super::super::filter_map::filter_from_kind_params;
-use super::super::super::helpers::{clamp_region, layer_has_effects};
-use super::super::super::helpers_composite::premultiplied_display_image;
+use super::super::super::geometry::{clamp_region, layer_has_effects};
+use super::super::super::image_view::premultiplied_display_image;
 use super::super::super::impl_filters::{cancel_filter_preview, pixel_filter_target, ActiveOp};
 use super::super::super::presentation::{Dirty, Presentation, Rebuild};
 use super::super::super::state::PictureViewRust;
@@ -261,7 +261,7 @@ fn filter_mask_layer(
         ));
     }
     check_job("mask-written")?;
-    let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+    let owner = crate::cxxqt_object::hit_testing::mask_target_base(path);
     pictura_render::resolve_path(&candidate, owner)
         .cloned()
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))
@@ -301,7 +301,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let Some(closed) = start_filter_retirement(rust) else {
         return false;
     };
-    let mask_path = crate::cxxqt_object::helpers::active_mask_target(rust);
+    let mask_path = crate::cxxqt_object::hit_testing::active_mask_target(rust);
     let mask_target = mask_path.is_some();
     let path = match mask_path {
         Some(path) => path,
@@ -489,7 +489,7 @@ fn commit(
     gpu: bool,
     panic_in_engine_for_test: bool,
 ) -> Result<Committed, Error> {
-    let owner = crate::cxxqt_object::helpers::mask_target_base(path);
+    let owner = crate::cxxqt_object::hit_testing::mask_target_base(path);
     let original = pictura_render::resolve_path(&doc, owner).cloned();
     let layer = match source {
         Source::Filtered(layer) => {

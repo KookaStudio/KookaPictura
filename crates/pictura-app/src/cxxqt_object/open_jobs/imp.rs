@@ -237,7 +237,7 @@ pub(in crate::cxxqt_object) fn convert_placed_rgba(
     ) {
         return rgba;
     }
-    super::super::helpers_composite::buffer_to_rgba_bytes(doc.composite.buffer())
+    pictura_render::planar::buffer_to_rgba_bytes(doc.composite.buffer())
 }
 
 /// Read and decode a raster through the shared import path.

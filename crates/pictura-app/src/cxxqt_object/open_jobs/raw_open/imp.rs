@@ -3,7 +3,7 @@ use super::super::imp::{delay, history_for, open_budget, start, OpenedDocument, 
 use super::store::{self, RawStores, Saved, StoreKind};
 use super::PictureView;
 use crate::cxxqt_object::helpers::safe_io;
-use crate::cxxqt_object::helpers_composite::rgba_image;
+use crate::cxxqt_object::image_view::rgba_image;
 use crate::layer_target::LayerTarget;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};

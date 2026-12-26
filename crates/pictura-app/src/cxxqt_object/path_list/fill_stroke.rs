@@ -5,7 +5,8 @@
 use super::imp::STROKE_TOLERANCE;
 use super::*;
 
-use super::super::helpers::{feathered, paint_mode_from, rgba_from_argb};
+use super::super::geometry::feathered;
+use super::super::layer_codec::{paint_mode_from, rgba_from_argb};
 use super::super::paint_tools::fills::{apply, history_source, preset_tile};
 use super::super::paths::path;
 use core::pin::Pin;

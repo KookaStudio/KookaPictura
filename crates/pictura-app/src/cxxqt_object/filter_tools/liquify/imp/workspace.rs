@@ -7,7 +7,8 @@ use pictura_core::{layer_pixel_locked, GuideOrientation};
 use pictura_filters::{FreezeCombine, LiquifyMeshFileError};
 
 use crate::cxxqt_object::filter_tools::{depth_gate, lens_blur_depths};
-use crate::cxxqt_object::helpers::{active_mask_target, safe_io};
+use crate::cxxqt_object::helpers::safe_io;
+use crate::cxxqt_object::hit_testing::active_mask_target;
 use crate::cxxqt_object::state::PictureViewRust;
 
 /// Whether Liquify edits the active layer although Quick Mask mode is on.

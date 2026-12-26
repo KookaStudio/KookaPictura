@@ -1,13 +1,12 @@
 //! Compatibility state attached to a native document open.
 
-use crate::cxxqt_object::helpers_composite::{
-    buffer_to_rgba_bytes, crop_planar, premultiplied_display_image,
-};
+use crate::cxxqt_object::image_view::premultiplied_display_image;
 use crate::cxxqt_object::qobject;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::{buffer_to_srgb, DocumentVersion, SourcePin, VersionAccess};
 use pictura_core::{Document, LayerStack, PixelBuffer, PsdRect};
+use pictura_render::planar::{buffer_to_rgba_bytes, crop_planar};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};

@@ -22,8 +22,9 @@ pub(in crate::cxxqt_object) use geometry::{rect_center, source_corners};
 pub(in crate::cxxqt_object) use path::mapped as mapped_path;
 pub(in crate::cxxqt_object) use session::{BlendPreview, MoveView, MoveViewPixels};
 
-use super::helpers::*;
-use super::helpers_composite::*;
+use super::geometry::{layer_has_effects, move_preview_region};
+use super::image_view::{buffer_to_image, document_to_image};
+use super::layer_codec::active_pixel_layer;
 use super::state::PictureViewRust;
 use crate::layer_target::LayerTarget;
 use cxx_qt_lib::QImage;

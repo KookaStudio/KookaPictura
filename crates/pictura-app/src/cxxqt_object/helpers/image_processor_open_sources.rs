@@ -130,7 +130,8 @@ mod tests {
         assert_eq!(result.outputs, [dir.join("PSD/edited.psd")]);
         let written = std::fs::read(&result.outputs[0]).unwrap();
         let reopened = pictura_codec::read_psd(&written).unwrap();
-        use crate::cxxqt_object::helpers_composite::{buffer_to_rgba_bytes, current_buffer};
+        use crate::cxxqt_object::image_view::current_buffer;
+        use pictura_render::planar::buffer_to_rgba_bytes;
         assert_eq!(
             buffer_to_rgba_bytes(&current_buffer(&reopened, false)),
             pixels

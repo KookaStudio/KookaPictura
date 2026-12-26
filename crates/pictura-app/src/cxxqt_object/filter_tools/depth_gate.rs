@@ -43,7 +43,8 @@ fn native_filter_refusal(doc: &Document, path: &str) -> Option<String> {
 pub(in crate::cxxqt_object) fn native_target_refusal(
     rust: &crate::cxxqt_object::state::PictureViewRust,
 ) -> Option<String> {
-    if crate::cxxqt_object::helpers::mask_editing(rust) || super::smart_apply::on_smart_object(rust)
+    if crate::cxxqt_object::hit_testing::mask_editing(rust)
+        || super::smart_apply::on_smart_object(rust)
     {
         return None;
     }

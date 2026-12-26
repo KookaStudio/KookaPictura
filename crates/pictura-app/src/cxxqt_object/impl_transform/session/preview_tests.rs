@@ -1,9 +1,11 @@
 use super::preview::{build_transform_preview, rendered_layer_image};
 use super::*;
+use crate::cxxqt_object::image_view::{buffer_to_image, current_buffer};
 use crate::cxxqt_object::tests::pixel_layer;
 use pictura_core::{
     BitDepth, ColorMode, Document, Layer, LayerBlock, LayerMask, PixelBuffer, PsdRect,
 };
+use pictura_render::planar::sample_planar_argb;
 
 const RECT: PsdRect = PsdRect {
     top: 8,

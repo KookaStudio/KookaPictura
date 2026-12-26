@@ -1,7 +1,7 @@
 //! Mixer Brush stroke setup and sampled loads.
 
-use super::super::helpers::{paint_mode_from, rgba_from_argb};
-use super::super::helpers_composite::rgba_image;
+use super::super::image_view::rgba_image;
+use super::super::layer_codec::{paint_mode_from, rgba_from_argb};
 use super::super::picture::picture_region;
 use super::super::qobject::PictureView;
 use super::ffi::PaintTip;

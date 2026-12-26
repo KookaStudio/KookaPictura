@@ -1,7 +1,7 @@
 //! Fill creation and supported content rasterization bridge commands.
 //! Each successful command records one undo state; refusal records nothing.
 
-use super::helpers_composite::default_layer_mask;
+use super::image_view::default_layer_mask;
 use super::qobject;
 use crate::cxxqt_object::document_session::DocumentSession;
 use crate::cxxqt_object::edit::{structural, structural_paths, Edit};

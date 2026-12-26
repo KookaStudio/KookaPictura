@@ -55,9 +55,8 @@ fn jpeg_source_applies_orientation_and_preserves_exif() {
     let original = jpeg_fixture();
     let normal_path = temp_jpeg(&original, "normal");
     let normal = decode_jpeg_source(&normal_path).unwrap();
-    let original_rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(
-        normal.document.composite.buffer(),
-    );
+    let original_rgba =
+        pictura_render::planar::buffer_to_rgba_bytes(normal.document.composite.buffer());
     let (w, h) = (
         normal.document.width as usize,
         normal.document.height as usize,
@@ -70,9 +69,8 @@ fn jpeg_source_applies_orientation_and_preserves_exif() {
         let encoded = pictura_codec::embed_raster_metadata(&original, "jpeg", &metadata).unwrap();
         let path = temp_jpeg(&encoded, tag);
         let decoded = decode_jpeg_source(&path).unwrap();
-        let rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(
-            decoded.document.composite.buffer(),
-        );
+        let rgba =
+            pictura_render::planar::buffer_to_rgba_bytes(decoded.document.composite.buffer());
         let (out_w, out_h) = if orientation == 6 { (h, w) } else { (w, h) };
         assert_eq!(
             (

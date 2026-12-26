@@ -1,6 +1,7 @@
 use super::*;
 
-use super::super::helpers::{combine_mode_from, feathered, rgba_from_argb};
+use super::super::geometry::feathered;
+use super::super::layer_codec::{combine_mode_from, rgba_from_argb};
 use super::super::paint_tools::fills::apply;
 use super::super::paths::{active_in, path, vector_mask_layer, ActivePath};
 use crate::cxxqt_object::edit::Edit;

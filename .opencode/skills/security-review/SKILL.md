@@ -75,7 +75,7 @@ List the boundaries explicitly:
 | Boundary | Where | Input |
 | --- | --- | --- |
 | Open document | `crates/pictura-app/src/cxxqt_object/open_jobs.rs` | path + bytes |
-| Import dialog | `.../pdf_export/import.rs`, `helpers.rs` | path + geometry |
+| Import dialog | `.../pdf_export/import/imp.rs`, `helpers/safe_io.rs`, `pdf_export/vector_geometry.rs`, `layer_codec.rs`, `geometry.rs` | path + geometry |
 | Embedded PSD in PDF | `crates/pictura-codec/src/pdf/read.rs` | PDF streams |
 | Smart object | `crates/pictura-codec/src/smart_object.rs` | PSD tagged blocks |
 | Control socket | `crates/pictura-app/cpp/control_server*.cpp` | JSON + paths |
@@ -251,7 +251,7 @@ Only after static review, and only in a sandbox:
 | PDF objects/crypt | `crates/pictura-codec/src/pdf/import/objects.rs`, `pdf/crypt.rs`, `pdf/read.rs` |
 | PDF render/import | `crates/pictura-codec/src/pdf/import/{mod.rs,images.rs}`, `ghostscript.rs`, `png.rs`, `eps.rs` |
 | Raster import | `crates/pictura-codec/src/probe.rs`, `webp.rs`, `crates/pictura-app/src/cxxqt_object/helpers.rs`, `cpp/decode_image.cpp` |
-| App/Open | `.../cxxqt_object/open_jobs.rs`, `pdf_export/import.rs`, `helpers_composite.rs` |
+| App/Open | `.../cxxqt_object/open_jobs.rs`, `pdf_export/import.rs`, `image_view.rs`, `crates/pictura-render/src/planar.rs` |
 | IPC/FS | `.../cpp/control_server*.cpp`, `pdf_export.rs`, `export.rs`, `impl_core/recovery.rs` |
 | Native/unsafe | `crates/pictura-app/src/gpu.rs`, `build.rs`, `crates/pictura-core/src/plane.rs` |
 | Supply chain | `.github/workflows/*.yml`, `deny.toml`, `flatpak/*.yml` |

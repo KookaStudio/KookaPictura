@@ -238,7 +238,7 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
             .into_iter()
             .flat_map(|alpha| [0, 0, 0, alpha])
             .collect();
-        return super::super::helpers_composite::rgba_image(rgba, EDGE as i32, EDGE as i32);
+        return super::super::image_view::rgba_image(rgba, EDGE as i32, EDGE as i32);
     }
     let (width, height) = match &row.payload {
         Payload::Brush(brush) => (brush.width, brush.height),
@@ -265,7 +265,7 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
             }
         }
     }
-    super::super::helpers_composite::rgba_image(rgba, w as i32, h as i32)
+    super::super::image_view::rgba_image(rgba, w as i32, h as i32)
 }
 
 pub(super) fn preset_row_bytes(set: &ReadPresetSet, index: i32) -> Vec<u8> {
