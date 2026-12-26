@@ -363,6 +363,7 @@ bool PanelGroup::setPanelVisible(const QString& objectName, bool visible)
         if (panel && panel->objectName() == objectName) {
             tabs_->setTabVisible(i, visible);
             if (visible) {
+                placement.unassigned.removeAll(objectName);
                 tabs_->setCurrentIndex(i);
             }
             setVisible(!visibleTitles().isEmpty());
@@ -448,6 +449,8 @@ QWidget* PanelGroup::takePanel(const QString& objectName, QString* title, QIcon*
             if (index) {
                 *index = i;
             }
+            placement.unassigned.removeAll(objectName);
+            placement.closedTogether.removeAll(objectName);
             tabs_->removeTab(i);
             if (collapsedToIcons_) {
                 rebuildIconRow();

@@ -794,9 +794,7 @@ void MenuRegistrar::wireLayerContentOptions()
             openFillLayerEditor(*view, path, dialogParent());
             return;
         }
-        if (panels_->panelColumn()) {
-            panels_->panelColumn()->showPanel(QStringLiteral("propertiesPanel"), true);
-        }
+        panels_->setPanelVisible(QStringLiteral("propertiesPanel"), true);
         if (panels_->propertiesPanel()) {
             panels_->propertiesPanel()->refresh();
         }

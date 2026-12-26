@@ -179,6 +179,7 @@ void PanelColumn::closeFloat(PanelFloat* floatWindow)
     }
     PanelGroup* group = floatWindow->group();
     if (group && group->parentWidget() == floatWindow) {
+        group->placement.closedFloat = QRect(floatWindow->mapToGlobal(QPoint()), floatWindow->size());
         group->setParent(nullptr);
         insertGroupAt(group, groups_.size());
         // Destroy the shell before `closeGroup` can trigger `maybeRemoveSelf`,

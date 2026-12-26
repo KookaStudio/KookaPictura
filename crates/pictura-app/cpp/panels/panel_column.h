@@ -123,6 +123,7 @@ class PanelFlyout : public QWidget {
 public:
     explicit PanelFlyout(QWidget* parent = nullptr);
     std::function<void()> onHidden;
+    void watchRailButton(PanelColumn* column, QWidget* button);
     // Which canvas-facing edge carries the width grip: true for the left edge.
     void setResizeEdge(bool left);
     QWidget* resizeGripForTest() const { return resizeGrip_; }
@@ -130,10 +131,15 @@ public:
 protected:
     void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void updateResizeGrip();
+    void schedulePlacement();
 
+    QList<QPointer<QWidget>> anchorWidgets_;
+    QPointer<PanelColumn> rail_;
+    bool placementPending_ = false;
     QWidget* resizeGrip_ = nullptr;
     bool resizeLeft_ = true;
 };
@@ -153,7 +159,7 @@ public:
     void setHost(PanelHost* host) { host_ = host; }
     PanelHost* owningHost() const { return host_; }
 
-    void addGroup(PanelGroup* group);
+    void addGroup(PanelGroup* group, int index = -1);
     // M45 W4: adopt a group from another column without clobbering its panel
     // visibility (used to rehome a hidden group before its empty dynamic column
     // is removed, so the panel widget survives for a later show).
@@ -163,13 +169,19 @@ public:
     // floated panel has left `groups_`, so close/show/Window-menu lookups must
     // consult this before concluding the panel is unknown.
     PanelFloat* floatForPanel(const QString& objectName) const;
+    // Phase 7: a compact icon lives either in a docked group (`groups_`) or in a
+    // live float, so the flyout resolves both before it opens.
+    PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
     QList<PanelGroup*> groups() const { return groups_; }
+    bool hasVisiblePanels() const;
 
     // M43 multi-column host. `side` is derived from the splitter order relative
     // to the document tabs.
     PanelSide side() const;
 
     bool showPanel(const QString& objectName, bool visible);
+    void moveHiddenPanel(const QString& name, PanelColumn* owner, PanelGroup* destination,
+                         int index = -1);
     void togglePanelPresentation(const QString& objectName, bool keepDocked = false);
     bool isPanelVisible(const QString& objectName) const;
     void closeGroup(PanelGroup* group);
@@ -197,7 +209,7 @@ public:
     // Hide the flyout from the frame's hide-all / rebuild paths.
     void closeFlyout() { closeIconFlyout(); }
     void revealPanelContent(const QString& objectName);
-    // Re-place a live child-mode flyout after the frame geometry changes.
+    // Re-place a visible flyout after the frame or rail geometry changes.
     void reclampFlyout();
 
     // M43 session v6: detach a group so it can be adopted by another column
@@ -496,10 +508,9 @@ private:
     void clearIconStrip();
     void updateIconStripLabels();
     void ensureFlyout();
-    void openIconFlyout(const QString& objectName, const QPoint& globalPos);
-    // Phase 7: a compact icon lives either in a docked group (`groups_`) or in a
-    // live float, so the flyout resolves both before it opens.
-    PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
+    void openIconFlyout(const QString& objectName, const QPoint& globalPos,
+                        bool activateGroup = true);
+    void restoreClosedTabs(PanelGroup* group);
     void closeIconFlyout();
     // Remove a group from the flyout without restoring it (it is being dragged
     // out into its own overlay).

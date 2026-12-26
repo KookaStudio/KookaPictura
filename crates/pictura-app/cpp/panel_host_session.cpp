@@ -88,6 +88,7 @@ void PanelHost::applyPanelSession(const SessionState& state)
     pendingFloatRestores_.clear();
 
     if (!sessionHasColumnLayout(state)) {
+        activeGroup_.clear();
         // No per-column layout: keep the legacy flat-state behaviour and reset
         // the tools column to its default left slot.
         const QList<PanelColumn*> live = allPanelColumns();

@@ -172,6 +172,10 @@ void PanelColumn::buildIconStrip()
     clearIconStrip();
     bool first = true;
     for (PanelGroup* group : groups_) {
+        // Dormant groups are parked here only to keep their widgets alive.
+        if (!group->placement.removedColumn.isEmpty() || group->placement.closedFloat.isValid()) {
+            continue;
+        }
         // `Auto-Show Hidden Panels` includes the hidden panels' icons in the
         // strip; otherwise only the visible panels of visible groups appear.
         const QList<QWidget*> panels =
@@ -231,6 +235,14 @@ void PanelColumn::buildIconStrip()
     }
     iconStripLayout_->addStretch(1);
     updateIconStripLabels();
+    if (flyout_ && flyoutGroup_ && !flyoutFloat_) {
+        // Rebuilding the strip replaces the original button. The active tab
+        // may also have changed if the panel under that button was hidden.
+        if (!flyoutGroup_->isPanelVisible(flyoutName_)) {
+            flyoutName_ = flyoutGroup_->currentPanelName();
+        }
+        setActiveIcon(flyoutName_);
+    }
 }
 
 QWidget* PanelColumn::makeGroupGrip(PanelGroup* group)
@@ -519,16 +531,15 @@ void PanelColumn::togglePanelPresentation(const QString& objectName, bool keepDo
         if (activeTab) {
             closeIconFlyout();
         } else if (showPanel(objectName, true)) {
-            group->setMinimized(false);
+            revealPanelContent(objectName);
         }
         return;
     }
-    if (railMode_ || group->isCollapsedToIcons()) {
+    if ((railMode_ && !floatForGroup(group)) || group->isCollapsedToIcons()) {
         if (!group->isPanelVisible(objectName) && !showPanel(objectName, true)) {
             return;
         }
         revealPanelContent(objectName);
-        group->setMinimized(false);
     } else if ((!keepDocked || !activeTab) && showPanel(objectName, !activeTab) && !activeTab) {
         group->setMinimized(false);
     }
@@ -536,20 +547,27 @@ void PanelColumn::togglePanelPresentation(const QString& objectName, bool keepDo
 
 void PanelColumn::revealPanelContent(const QString& objectName)
 {
-    if (flyout_ && flyout_->isVisible() && flyoutName_ == objectName) {
+    PanelGroup* group = resolveFlyoutGroup(objectName);
+    if (!group) {
         return;
     }
-    const PanelGroup* group = resolveFlyoutGroup(objectName);
-    if (!group || (!railMode_ && !group->isCollapsedToIcons())) {
+    group->setMinimized(false);
+    if (group == flyoutGroup_ && flyout_ && flyout_->isVisible()) {
+        flyoutName_ = objectName;
+        setActiveIcon(objectName);
+        return;
+    }
+    if (!group->isCollapsedToIcons() && (!railMode_ || floatForGroup(group))) {
         return;
     }
     const QToolButton* button = flyoutButtonFor(objectName);
     const QPoint anchor = button ? button->mapToGlobal(QPoint(button->width(), 0))
                                  : mapToGlobal(QPoint(width(), 0));
-    openIconFlyout(objectName, anchor);
+    openIconFlyout(objectName, anchor, false);
 }
 
-void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos)
+void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos,
+                                 bool activateGroup)
 {
     // The same icon toggles its flyout closed; another icon in the same column
     // replaces it. A column owns at most one flyout.
@@ -564,8 +582,14 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
     }
     // `Auto-Show Hidden Panels`: opening a hidden panel's icon reveals it.
     if (autoShowHidden_ && !group->isPanelVisible(objectName)) {
+        // The pressed strip button must survive its own click handler.
+        restoreClosedTabs(group);
         panelVisible_[objectName] = true;
         group->setPanelVisible(objectName, true);
+        emit stateChanged();
+    }
+    if (activateGroup && host_) {
+        host_->activatePanelGroup(group);
     }
     // The clicked panel is the group's active tab.
     group->setCurrentPanel(objectName);
@@ -700,6 +724,11 @@ void PanelColumn::reclampFlyout()
             flyout_->resize(size);
         }
     }
+    if (railMode_ && !flyoutFloat_) {
+        if (const auto* button = stripButtonFor(flyoutName_)) {
+            flyoutAnchorRect_ = QRect(button->mapToGlobal(QPoint()), button->size());
+        }
+    }
     placeFlyout(flyoutAnchorRect_, flyout_->size());
 }
 
@@ -735,6 +764,9 @@ QToolButton* PanelColumn::flyoutButtonFor(const QString& objectName) const
 void PanelColumn::setActiveIcon(const QString& objectName)
 {
     activeIconName_ = objectName;
+    if (railMode_ && flyout_ && flyoutGroup_ && !flyoutFloat_) {
+        flyout_->watchRailButton(this, stripButtonFor(objectName));
+    }
     if (!iconStrip_) {
         return;
     }

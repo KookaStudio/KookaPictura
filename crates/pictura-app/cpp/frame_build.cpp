@@ -551,8 +551,8 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             return;
         }
         panels_->notesPanel()->showNote(index);
-        if (index >= 0 && panels_->panelColumn()) {
-            panels_->panelColumn()->showPanel(QStringLiteral("notesPanel"), true);
+        if (index >= 0) {
+            panels_->setPanelVisible(QStringLiteral("notesPanel"), true);
         }
     });
     if (panels_->notesPanel()) {

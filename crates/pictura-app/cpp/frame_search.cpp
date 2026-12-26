@@ -102,13 +102,7 @@ void PicturaMainWindow::openSearch()
 
 QWidget* PicturaMainWindow::showPanelForSearch(const QString& objectName)
 {
-    PanelColumn* owner = columnForPanel(objectName);
-    if (!owner) {
-        owner = panels_->panelColumn();
-    }
-    if (owner) {
-        owner->showPanel(objectName, true);
-    }
+    panels_->setPanelVisible(objectName, true);
     commandRegistry()->refresh();
     return findChild<QWidget*>(objectName);
 }
