@@ -1,6 +1,8 @@
 #include "loading_card.h"
 
 #include <QtCore/QtMath>
+#include <QtGui/QPainter>
+#include <QtGui/QTextLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QProgressBar>
@@ -8,6 +10,61 @@
 #include <QtWidgets/QVBoxLayout>
 
 namespace pictura {
+
+namespace {
+
+// QLabel's word wrap leaves a single long token wider than the card.
+class FilenameLabel final : public QLabel {
+public:
+    using QLabel::QLabel;
+
+    QSize minimumSizeHint() const override
+    {
+        return QSize(0, QLabel::minimumSizeHint().height());
+    }
+
+    int heightForWidth(int width) const override
+    {
+        return layoutName(width, nullptr);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setPen(palette().color(foregroundRole()));
+        layoutName(width(), &painter);
+    }
+
+private:
+    int layoutName(int width, QPainter* painter) const
+    {
+        QString name = text();
+        name.replace(QChar::LineFeed, QChar::LineSeparator);
+        QTextLayout layout(name, font(), this);
+        QTextOption options;
+        options.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(options);
+        layout.beginLayout();
+        qreal height = 0;
+        while (true) {
+            QTextLine line = layout.createLine();
+            if (!line.isValid()) {
+                break;
+            }
+            line.setLineWidth(qMax(1, width));
+            line.setPosition(QPointF(0, height));
+            height += line.height();
+        }
+        layout.endLayout();
+        if (painter) {
+            layout.draw(painter, QPointF());
+        }
+        return qCeil(height);
+    }
+};
+
+} // namespace
 
 LoadingCard::LoadingCard(const QString& fileName, QWidget* parent)
     : QFrame(parent)
@@ -17,13 +74,14 @@ LoadingCard::LoadingCard(const QString& fileName, QWidget* parent)
     setAttribute(Qt::WA_StyledBackground, true);
     setMaximumWidth(380);
     setMinimumWidth(280);
-    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 14, 16, 14);
     layout->setSpacing(8);
 
-    auto* name = new QLabel(fileName, this);
+    auto* name = new FilenameLabel(this);
+    name->setTextFormat(Qt::PlainText);
+    name->setText(fileName);
     name->setObjectName(QStringLiteral("loadingCardName"));
     name->setWordWrap(true);
     QFont nameFont = name->font();
