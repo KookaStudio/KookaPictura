@@ -198,5 +198,5 @@ Not used in this pass:
 - **Exact PSD serialization of 3D layers.** The published format spec's 3D keys are not asserted here. *Resolves with:* the Adobe PSD/PSB format spec and `01-architecture/file-formats.md`; capture the keys used by CS6 Extended.
 - **Is 3D worth an optional glTF/PBR module**, and at what scope (import/preview only vs authoring)? *Resolves with:* an ADR after the Core tier stabilizes (`OVR-003`).
 - **Which legacy 3D formats must open at all** (DAE/OBJ/3DS/U3D/KMZ)? *Resolves with:* a format decision in `01-architecture/file-formats.md`.
-- **Qt Quick 3D licensing** (GPLv3-or-commercial) versus a wgpu-only viewport. *Resolves with:* a licensing decision in `01-architecture/build-and-packaging.md`.
+- **Qt Quick 3D licensing** (GPLv3-or-commercial) versus a wgpu-only viewport. *Resolves with:* a licensing decision in [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md).
 - **Ray-tracer feasibility.** Reproducing CS6 ray-traced output would require an unspecified renderer; only behavioral, not pixel, parity is plausible. *Resolves with:* an explicit parity-tolerance decision if the module is ever built.

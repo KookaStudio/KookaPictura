@@ -48,10 +48,9 @@ and it answers "does a spec exist?", not "is it implemented?".
    `openspec/changes/`, 116 had all tasks `[x]` (complete but unarchived) and 3
    were in progress; ~53 of the complete changes modify a capability that already
    exists in `openspec/specs/`, so those specs are stale. Tracked in `#487`.
-2. **Specs that are not an implementation matrix.** `docs/TRACEABILITY.md`
-   (`draft` everywhere), the phantom `01-architecture/build-and-packaging.md`
-   (`ARCH-014`, referenced by TRACEABILITY and 8 other docs, never written),
-   and the skipped `ARCH-012` id. Tracked in `#494`.
+2. **Architecture references.** `#494` restored the build and packaging
+   contract (`ARCH-014`) and its dependencies. `docs/INDEX.md` records
+   `ARCH-012` as unassigned. The traceability matrix tracks draft status.
 3. **Architecture drift.** The docs propose `pictura-qt`, `pictura-script`,
    `pictura-plugin`, `pictura-history`, `pictura-io`, `pictura-ui`, `pictura-ffi`
    (never created), omit the real `pictura-adjust`/`ops`/`paint`/`select`/`testkit`
@@ -79,7 +78,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 
 | ID | Spec | Gap | Status | Evidence | Issue |
 |---|---|---|---|---|---|
-| ARCH-1 | `01-architecture/build-and-packaging.md` | Spec file never authored (`ARCH-014`); dangling refs | MISSING | `TRACEABILITY.md:37` + 8 refs | #494 |
+| ARCH-1 | `01-architecture/build-and-packaging.md` | Build and packaging contract and references (`ARCH-014`) | SHIPPED | [Spec](../01-architecture/build-and-packaging.md), [matrix](../TRACEABILITY.md#01-architecture) | #494 |
 | ARCH-2 | `01-architecture/*` | Proposed crate map diverges from the real workspace | DIVERGENT | `Cargo.toml`, `crates/` | #495 |
 | OVR-2 | `11-cross-cutting/cs6-editions-and-constraints.md` | `Edition` (Standard/Extended) gating | SHIPPED | `pictura_core::Edition`, `PICTURA_EDITION`; Count/3D tool and command gate | #650 |
 

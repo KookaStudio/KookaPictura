@@ -392,5 +392,5 @@ counters published by the Rust core; scratch I/O never runs on the GUI thread.
   LZ4-packed in RAM before they spill. zram stays an OS-level choice.
 - **cgroup/container behavior.** How to present scratch configuration under
   Flatpak portals (no arbitrary volume access without permission) is open.
-  *Resolves with:* `01-architecture/build-and-packaging.md` and
+  *Resolves with:* [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) and
   `11-cross-cutting/security-and-sandboxing.md`.

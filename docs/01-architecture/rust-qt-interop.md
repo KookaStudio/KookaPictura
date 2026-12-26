@@ -233,8 +233,8 @@ Persistence and PSD/XMP are unaffected.
   by never letting Qt own Rust memory without an explicit contract.
 - **Queued-connection backlog.** A fast producer can flood the GUI thread with
   progress events. Coalesce progress to at most one update per N milliseconds.
-- **Linker requirements.** CXX-Qt on Linux requires mold, lld, or ld.gold; the
-  build spec must state this (`ARCH-013` build-and-packaging).
+- **Linker requirements.** See [`ARCH-014` build-and-packaging](build-and-packaging.md)
+  for the CMake linker probe and Cargo’s x86_64 Linux lld setting.
 - **API churn.** CXX-Qt states early development and frequent API changes. Pin a
   version and isolate the bridge.
 - **WASM/other targets.** CXX-Qt tests WASM; the project targets Linux desktop,
@@ -289,7 +289,7 @@ Not fetched in this pass:
 - **Vulkan device sharing with Qt.** How a Rust (wgpu) device and Qt's QRhi share
   textures and queues. Resolve in `ARCH-006`.
 - **Pin policy.** Which CXX-Qt version to pin and the upgrade cadence given the
-  early-development warning. Resolve in `ARCH-013` build-and-packaging.
+  early-development warning. See [`ARCH-014` build-and-packaging](build-and-packaging.md) for the current pin.
 - **Panic strategy.** Abort versus converting to a recoverable error at the
   bridge is unspecified. Resolve with a design note in this spec once chosen.
 - **Model role registration to QML.** If QML is later used, role-name exposure

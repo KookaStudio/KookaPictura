@@ -206,6 +206,6 @@ Not used in this pass:
 - **Frame-mode loop default** (Once vs Forever) is not stated in the fetched text. *Resolves with:* a CS6 capture or archived Help page.
 - **PSD/XMP serialization of timeline data** (keyframes, frame delays, disposal, comments, work areas) is not asserted here. *Resolves with:* the Adobe PSD/PSB format spec and `01-architecture/file-formats.md`.
 - **Do video layers embed or reference media on save?** CS6 references the original file. *Resolves with:* a document-model decision in `ARCH-002` and `10-workflow-io/`.
-- **Which codecs/presets the FFmpeg path must support** for import and export, and how patent/licensing is handled. *Resolves with:* `10-workflow-io/export-formats.md` and `01-architecture/build-and-packaging.md`.
+- **Which codecs/presets the FFmpeg path must support** for import and export, and how patent/licensing is handled. *Resolves with:* `10-workflow-io/export-formats.md` and [Build and Packaging (`ARCH-014`)](../../01-architecture/build-and-packaging.md).
 - **Does the project implement any timeline at all**, or only a decoder plus an opaque video-layer representation? *Resolves with:* an ADR following `OVR-003`.
 - **Rust media backend choice** (`ffmpeg-next` vs `gstreamer-rs` vs both) and its relationship to Qt Multimedia's backend. *Resolves with:* a media-architecture spike in `01-architecture/`.

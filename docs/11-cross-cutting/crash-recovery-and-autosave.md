@@ -10,7 +10,7 @@
   File Path and Auto Save Format image resources to PSD/PSB. CS5 and earlier
   blocked the UI while saving and had no automatic recovery.
 - **Depends on:** `ARCH-009` undo-history, `ARCH-008` document-model,
-  `ARCH-006` gpu-rendering-pipeline, `ARCH-012` file-formats,
+  `ARCH-006` gpu-rendering-pipeline, `ARCH-010` file-formats,
   `ARCH-002` preference-storage, `11-cross-cutting/update-and-versioning.md`,
   `10-workflow-io/save-and-save-as.md`, `10-workflow-io/scratch-disks-and-memory.md`.
 
@@ -84,7 +84,7 @@ and format travel with the saved document.
 | Max recovery age | duration | 7 days | 0…30 days | Cleanup of stale recovery files. |
 | Autosave dirty threshold | int commands | 0 | 0 = time only | Optional "snapshot after N edits". |
 | Crash-dump capture | bool | On | on / off | Backtrace/minidump on fatal signal. |
-| Recovery directory | path | `$XDG_STATE_HOME/kooka-pictura/recovery` | — | Per `ARCH-004` sandbox rules. |
+| Recovery directory | path | `$XDG_STATE_HOME/kooka-pictura/recovery` | — | Per `ARCH-014` sandbox rules. |
 
 ## Algorithms & pipeline
 
@@ -93,7 +93,7 @@ and format travel with the saved document.
 - **Target:** every open document that is **modified since its last checkpoint**
   (a dirty bit driven by the document revision counter from `ARCH-009`).
 - **Content:** a PSD/PSB snapshot written with the normal serializer
-  (`ARCH-012`), plus the Auto Save resources (`Auto Save File Path`,
+  (`ARCH-010`), plus the Auto Save resources (`Auto Save File Path`,
   `Auto Save Format`) so the snapshot names its own origin and format, as CS6
   does. Document pixels and structure are complete; History is not.
 - **When:** at the Auto Save interval (a timer per document, staggered so all
@@ -146,7 +146,7 @@ no new mutation path. It is what makes sub-interval recovery possible; it does
 ### Temp-document snapshots and the manifest
 
 Recovery lives in `$XDG_STATE_HOME/kooka-pictura/recovery/` (Flatpak/Snap-safe;
-`ARCH-004`):
+`ARCH-014`):
 
 ```text
 recovery/
@@ -303,7 +303,7 @@ that must match the CS6 shell and be screen-reader accessible.
 - **Power loss** — fsync policy decides the durability window; the journal
   records are fsynced per policy, the checkpoint on commit.
 - **Flatpak/Snap sandbox** — recovery path must be inside the granted XDG state
-  directory (`ARCH-004`); portal-based fallback otherwise.
+  directory (`ARCH-014`); portal-based fallback otherwise.
 - **Signal handler re-entrancy** — crash marker writes are fixed-size and
   allocation-free; a second fatal signal is not handled recursively.
 - **Crash while a modal dialog is open** — recovery restores the document, not
@@ -385,7 +385,7 @@ that must match the CS6 shell and be screen-reader accessible.
   serialized; tile-diffusion model; crash recovery must use autosave),
   `docs/01-architecture/file-formats.md` (PSD serializer, 8/16/32-bit, PSB),
   `docs/02-ui-ux/preferences.md` (File Handling defaults, `Save in Background`,
-  Auto Save), `docs/01-architecture/build-and-packaging.md` (XDG/Flatpak state
+  Auto Save), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) (XDG/Flatpak state
   paths).
 
 Whether CS6 shows a recovery chooser or silently opens the latest backup, and
@@ -418,7 +418,7 @@ Open questions.
   `11-cross-cutting/security-and-sandboxing.md`.
 - **Interaction with auto-save resources on foreign files.** Whether to write
   1086/1087 into kooka-pictura-saved files for parity, or only into recovery
-  snapshots. *Resolves with:* the PSD compatibility policy in `ARCH-007`.
+  snapshots. *Resolves with:* the PSD compatibility policy in `ARCH-010`.
 - **Multi-instance same-file policy.** Detect-and-warn vs lock. *Resolves with:*
   a cross-instance test.
 - **Recovery of plugin/script-created documents.** Whether non-UI sessions

@@ -259,7 +259,7 @@ Kooka Pictura does **not** bundle Adobe's automation binaries; each built-in is 
 ## Open questions
 
 - **Automation plug-in PiPL specifics.** Whether automation plug-ins use `SPEA`/`8LIZ` and which PiPL properties register the Automate menu entry needs the CS6 SDK headers; resolve with the SDK or API guide.
-- **Droplet representation on Linux.** `.desktop` + CLI handler vs a portable wrapper vs an internal preset list. Resolve with the build/packaging spec (`01-architecture/build-and-packaging`).
+- **Droplet representation on Linux.** `.desktop` + CLI handler vs a portable wrapper vs an internal preset list. Resolve with the build/packaging spec ([`ARCH-014`](../01-architecture/build-and-packaging.md)).
 - **Which built-ins are core vs plug-in.** Whether Batch/PDF Presentation/Contact Sheet are core features or shipped as optional automation plug-ins is a packaging decision.
 - **Bridge-sourced Batch replacement.** What (if anything) replaces "Source: Bridge" once a file browser exists (`AUTO-014`); likely the file browser's selection.
 - **`app.batch` DOM surface.** Exact parameter/option names to expose for script parity with CS6 (`BatchOptions` in the scripting reference).

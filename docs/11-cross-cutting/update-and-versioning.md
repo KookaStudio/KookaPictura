@@ -10,7 +10,7 @@
   resource are unchanged from earlier releases; CS6 adds the Auto Save image
   resources (see `XC-012`). Update delivery on Windows/macOS moved to Adobe
   Application Manager / Creative Cloud, outside the application binary.
-- **Depends on:** `ARCH-004` build-and-packaging, `ARCH-007` file-formats,
+- **Depends on:** [`ARCH-014` build-and-packaging](../01-architecture/build-and-packaging.md), `ARCH-010` file-formats,
   `ARCH-011` plugin-and-scripting-abi, `ARCH-002` preference-storage,
   `11-cross-cutting/crash-recovery-and-autosave.md`,
   `00-overview/cs6-editions-and-constraints.md`.
@@ -108,7 +108,7 @@
 - **Extension.** Kooka Pictura writes `opDocumentVersion` and `minReaderVersion`
   into a private image-resource block (in a reserved plug-in resource range) and
   mirrors them into XMP. Unknown to CS6 and other readers, which preserve the
-  block opaquely (`ARCH-007`).
+  block opaquely (`ARCH-010`).
 - **Read policy:**
 
   | Condition | Behavior |
@@ -121,7 +121,7 @@
 - **Write policy.** A document is written at the lowest version that can
   represent its current features; features introduced later raise
   `opDocumentVersion` and set `minReaderVersion` accordingly. Unknown blocks are
-  carried forward verbatim (`ARCH-007`).
+  carried forward verbatim (`ARCH-010`).
 - **Migration.** A chain of pure functions `migrate_vN_to_vN+1(model)`; the
   chain is total (never panics) and idempotent. Downgrade is *not* attempted;
   a "save a copy compatible with an older version" path flattens/omits features
@@ -352,7 +352,7 @@ that must match the CS6 docked-dialog feel; the update checker is a headless
 - Internal: `docs/01-architecture/plugin-and-scripting-abi.md` (ABI
   `abi_major`/`abi_minor`/`struct_size`, `_v1` symbol), `docs/01-architecture/file-formats.md`
   (PSD/PSB, Version Info), `docs/02-ui-ux/preferences.md` (`prefs_version`,
-  corrupt-store-to-defaults), `docs/01-architecture/build-and-packaging.md`
+  corrupt-store-to-defaults), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md)
   (Flatpak/AppImage/distro targets).
 
 CS6 application version 13.0 and the Adobe updater product name are
@@ -382,8 +382,6 @@ CS6 application version 13.0 and the Adobe updater product name are
 - **Update-check privacy design.** Exact opt-in flow and any telemetry
   questions. *Resolves with:* `11-cross-cutting/logging-and-telemetry.md` and
   `11-cross-cutting/security-and-sandboxing.md`.
-- **Flatpak vs AppImage as primary.** Which channel ships first. *Resolves
-  with:* the packaging decision in `ARCH-004`.
 - **libappimageupdate on Qt6 builds.** Integration cost and whether to bundle
   it. *Resolves with:* an update spike.
 - **Migration test corpus.** Whether version-migration tests live with the
