@@ -84,7 +84,7 @@ and format travel with the saved document.
 | Max recovery age | duration | 7 days | 0…30 days | Cleanup of stale recovery files. |
 | Autosave dirty threshold | int commands | 0 | 0 = time only | Optional "snapshot after N edits". |
 | Crash-dump capture | bool | On | on / off | Backtrace/minidump on fatal signal. |
-| Recovery directory | path | `$XDG_STATE_HOME/kooka-pictura/recovery` | — | Per `ARCH-004` sandbox rules. |
+| Recovery directory | path | `$XDG_STATE_HOME/kooka-pictura/recovery` | — | Per `ARCH-014` sandbox rules. |
 
 ## Algorithms & pipeline
 
@@ -146,7 +146,7 @@ no new mutation path. It is what makes sub-interval recovery possible; it does
 ### Temp-document snapshots and the manifest
 
 Recovery lives in `$XDG_STATE_HOME/kooka-pictura/recovery/` (Flatpak/Snap-safe;
-`ARCH-004`):
+`ARCH-014`):
 
 ```text
 recovery/
@@ -303,7 +303,7 @@ that must match the CS6 shell and be screen-reader accessible.
 - **Power loss** — fsync policy decides the durability window; the journal
   records are fsynced per policy, the checkpoint on commit.
 - **Flatpak/Snap sandbox** — recovery path must be inside the granted XDG state
-  directory (`ARCH-004`); portal-based fallback otherwise.
+  directory (`ARCH-014`); portal-based fallback otherwise.
 - **Signal handler re-entrancy** — crash marker writes are fixed-size and
   allocation-free; a second fatal signal is not handled recursively.
 - **Crash while a modal dialog is open** — recovery restores the document, not
@@ -418,7 +418,7 @@ Open questions.
   `11-cross-cutting/security-and-sandboxing.md`.
 - **Interaction with auto-save resources on foreign files.** Whether to write
   1086/1087 into kooka-pictura-saved files for parity, or only into recovery
-  snapshots. *Resolves with:* the PSD compatibility policy in `ARCH-007`.
+  snapshots. *Resolves with:* the PSD compatibility policy in `ARCH-010`.
 - **Multi-instance same-file policy.** Detect-and-warn vs lock. *Resolves with:*
   a cross-instance test.
 - **Recovery of plugin/script-created documents.** Whether non-UI sessions

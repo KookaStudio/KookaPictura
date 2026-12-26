@@ -8,8 +8,8 @@
   out of band) and **Auto-Recovery** (`Automatically Save Recovery Information`),
   both of which must be exercised by this strategy. See
   `11-cross-cutting/crash-recovery-and-autosave.md`.
-- **Depends on:** `ARCH-003` performance-targets, `ARCH-008` document-model,
-  `ARCH-011` file-formats, `ARCH-009` undo-history,
+- **Depends on:** `ARCH-013` performance-targets, `ARCH-008` document-model,
+  `ARCH-010` file-formats, `ARCH-009` undo-history,
   [`ARCH-014` build-and-packaging](../01-architecture/build-and-packaging.md), `11-cross-cutting/crash-recovery-and-autosave.md`,
   `00-overview/licensing-and-provenance.md`.
 
@@ -32,7 +32,7 @@ CS6 contracts** the harness must lock down rather than a UI surface:
 - **Native round-trips are lossless in structure.** A PSD saved by CS6 and
   reopened preserves layers, masks, styles, paths, ICC/EXIF/IPTC/XMP, and the
   bytes of unknown blocks. This is documented behavior of *Maximize
-  Compatibility* and the PSD format (`ARCH-011`), and is the strongest available
+  Compatibility* and the PSD format (`ARCH-010`), and is the strongest available
   oracle: pixels and structure can be compared exactly, without CS6 in the loop.
 - **The visual result is the contract.** For operations whose algorithm Adobe
   never published (filters, interpolation, color conversion), no source of truth
@@ -192,7 +192,7 @@ lossless. A regression corpus of every historical crash is run on every PR.
 
 ### Performance regression tests
 
-Budgets live in `ARCH-003`. Enforcement:
+Budgets live in `ARCH-013`. Enforcement:
 
 - Criterion microbenchmarks for core kernels (blur, resample, composite, ICC).
 - Qt `QBENCHMARK` for UI-path latency (menu open, panel refresh).
@@ -200,7 +200,7 @@ Budgets live in `ARCH-003`. Enforcement:
   p50 regression beyond the threshold that is statistically significant across
   runs, to avoid flaky perf gates.
 - Report `p50`/`p95`/`p99` and throughput; the frame-budget criteria in
-  `ARCH-003` are checked by a scripted gesture harness, not microbenchmarks.
+  `ARCH-013` are checked by a scripted gesture harness, not microbenchmarks.
 
 ### PSD round-trip harness
 

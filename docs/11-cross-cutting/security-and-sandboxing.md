@@ -4,7 +4,7 @@
 - **Status:** `Draft`
 - **Parity tier:** `Core` (memory safety, untrusted-input hardening, path handling); **`Non-goal (CS6)`** for in-process parity with Adobe plug-in trust — Kooka Pictura proposes an out-of-process sandbox for untrusted plug-ins and a script permission model that CS6 does not have.
 - **New in CS6:** `No` — CS6 has no application sandbox, no plug-in signing/verification, and no script permission model. Native 8BF plug-ins and ExtendScript run in-process with full user privileges (`ARCH-011`). Kooka Pictura's sandboxing is a Linux-native addition, not CS6 parity.
-- **Depends on:** `01-architecture/system-architecture.md` (`ARCH-001`), `01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`), `01-architecture/file-formats.md` (`ARCH-011` provisional), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md), `11-cross-cutting/error-handling.md` (`XC-004`), `11-cross-cutting/localization.md` (`XC-001`), `11-cross-cutting/logging-and-telemetry.md` (`XC-003`), `00-overview/licensing-and-provenance.md`.
+- **Depends on:** `01-architecture/system-architecture.md` (`ARCH-001`), `01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`), `01-architecture/file-formats.md` (`ARCH-010` provisional), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md), `11-cross-cutting/error-handling.md` (`XC-004`), `11-cross-cutting/localization.md` (`XC-001`), `11-cross-cutting/logging-and-telemetry.md` (`XC-003`), `00-overview/licensing-and-provenance.md`.
 
 > Sandbox design below is a **design proposal**. Rust crate names are provisional. Rust codec safety posture reflects the published crates at the versions cited; it is not a guarantee and must be re-verified per release via `cargo-audit`.
 
@@ -89,7 +89,7 @@ Assets: the user's document contents and pixel data; other files on the machine;
 - **Treat every decoder as untrusted.** Preferred hardening order: (1) safe Rust decoder with limits; (2) fuzz the decoder (`cargo-fuzz`) with a seeded corpus; (3) for high-risk or native-backed formats, decode in an **out-of-process helper** with a memory cap and no filesystem access (`ARCH-001` core-subprocess proposal).
 - **Decompression bombs.** PSD ZIP / ZIP-with-prediction, PNG/EXR compression, and TIFF LZW/ZIP can expand enormously. Enforce a max decoded byte budget and a max expansion ratio; abort with a clean error, not an allocation failure.
 - **XML metadata is untrusted.** XMP/RDF and XML sidecars must be parsed with entity expansion disabled (XXE/billion-laughs). Prefer a parser that does not resolve external entities.
-- **Integer arithmetic.** Size/offset math on attacker-controlled lengths must use checked arithmetic; PSB uses 8-byte length fields near the 300,000 px limit (`ARCH-011` file-formats), a classic overflow site.
+- **Integer arithmetic.** Size/offset math on attacker-controlled lengths must use checked arithmetic; PSB uses 8-byte length fields near the 300,000 px limit (`ARCH-010` file-formats), a classic overflow site.
 
 ### Plug-in sandboxing
 

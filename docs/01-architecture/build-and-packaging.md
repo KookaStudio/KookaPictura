@@ -27,9 +27,10 @@ Flatpak exports desktop metadata and an icon under the application ID
 
 ## Parameters & ranges
 
-Use CMake 3.24 or newer, Ninja, C++17 and the Rust toolchain selected in
-[rust-toolchain.toml](../../rust-toolchain.toml) (1.98). See
-[DEVELOPING.md](../../DEVELOPING.md) for host packages and build commands.
+Use CMake 3.24 or newer, Ninja and C++17. For rustup builds,
+[rust-toolchain.toml](../../rust-toolchain.toml) selects Rust 1.98.
+Flatpak gets Rust from the `org.freedesktop.Sdk.Extension.rust-stable` SDK
+extension. See [DEVELOPING.md](../../DEVELOPING.md) for build instructions.
 For Linux single-configuration Ninja builds the key switch is `BUILD_TESTING`.
 
 | Use | CMake settings | Result |
