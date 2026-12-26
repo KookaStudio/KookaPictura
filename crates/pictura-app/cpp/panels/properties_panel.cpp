@@ -566,6 +566,7 @@ void PropertiesPanel::refresh()
     if (row.shape && adjustmentTarget_ == AdjustmentTarget::Content)
         adjustmentTarget_ = AdjustmentTarget::VectorMask;
     const bool masks = adjustmentTarget_ != AdjustmentTarget::Content && !maskTab_->isHidden();
+    if (masks || adjustment) dynamicText_->showFor(nullptr, QString());
     maskPage_->footer()->setVisible(masks);
     if (masks) {
         if (adjustmentTarget_ != AdjustmentTarget::VectorMask || !row.hasVectorMask)
@@ -612,6 +613,7 @@ void PropertiesPanel::refresh()
 
 void PropertiesPanel::showNothing()
 {
+    dynamicText_->showFor(nullptr, QString());
     adjustmentTarget_ = AdjustmentTarget::Content;
     maskPage_->footer()->hide();
     kind_.clear();

@@ -532,81 +532,95 @@ void UiScaleTest::propertiesFieldsHugTheirLabels()
     }
 }
 
-// The Properties page packs its groups side by side: X/Y and the angle beside
-// W/H, Distribute beside Align, and Mode/depth beside the canvas size (#1945).
 void UiScaleTest::propertiesGroupsShareRows()
 {
-    const auto top = [](QWidget* widget, QWidget* root) {
-        return widget->mapTo(root, QPoint(0, 0)).y();
-    };
-    const auto left = [](QWidget* widget, QWidget* root) {
-        return widget->mapTo(root, QPoint(0, 0)).x();
-    };
-    const auto midY = [](QWidget* widget, QWidget* root) {
-        return widget->mapTo(root, QPoint(0, widget->height() / 2)).y();
+    const auto bounds = [](QWidget* widget, QWidget* root) {
+        return QRect(widget->mapTo(root, QPoint()), widget->size());
     };
 
     pictura::PropertiesPixelLayer page;
-    page.resize(420, 400);
+    page.resize(280, 540);
     page.show();
     QCoreApplication::processEvents();
-    QWidget* width = page.widthFieldForTest();
-    QCOMPARE(top(page.xFieldForTest(), &page), top(width, &page));
-    // The angle box sits centred under the dial, with no label of its own.
-    QWidget* angleField = page.angleFieldForTest();
-    QVERIFY(angleField->findChild<QLabel*>(QStringLiteral("propertiesTransformAngleLabel"))
-            == nullptr);
-    QVERIFY(top(angleField, &page) >= top(page.angleDialForTest(), &page)
-                                          + page.angleDialForTest()->height());
-    const auto midX = [](QWidget* widget, QWidget* root) {
-        return widget->mapTo(root, QPoint(widget->width() / 2, 0)).x();
-    };
-    QVERIFY(qAbs(midX(angleField, &page) - midX(page.angleDialForTest(), &page)) <= 2);
-    // H, Y, and the angle box share one bottom edge (#1945).
-    const auto bottom = [](QWidget* widget, QWidget* root) {
-        return widget->mapTo(root, QPoint(0, widget->height())).y();
-    };
-    QCOMPARE(bottom(page.heightFieldForTest(), &page), bottom(angleField, &page));
-    QCOMPARE(bottom(page.yFieldForTest(), &page), bottom(angleField, &page));
-    QCOMPARE(top(page.yFieldForTest(), &page), top(page.heightFieldForTest(), &page));
-    QVERIFY(left(page.xFieldForTest(), &page) > left(width, &page));
-    QVERIFY(left(page.angleFieldForTest(), &page) > left(page.xFieldForTest(), &page));
-    // Gap between W and X stays tight: the two columns hug each other.
-    QVERIFY(left(page.xFieldForTest(), &page) - (left(width, &page) + width->width()) <= 16);
-    QWidget* dial = page.angleDialForTest();
-    QVERIFY(dial && dial->isVisible());
-    QVERIFY(left(dial, &page) > left(page.xFieldForTest(), &page));
+    const auto width = bounds(page.widthFieldForTest(), &page);
+    const auto height = bounds(page.heightFieldForTest(), &page);
+    const auto x = bounds(page.xFieldForTest(), &page);
+    const auto y = bounds(page.yFieldForTest(), &page);
+    QCOMPARE(x.top(), width.top());
+    QCOMPARE(y.top(), height.top());
+    QCOMPARE(y.bottom(), height.bottom());
+    QVERIFY(height.top() > width.bottom());
+    const int gap = x.left() - width.right() - 1;
+    QVERIFY(gap >= 0 && gap <= 16);
     const auto edit = [&page](const char* name) {
         return page.findChild<QWidget*>(QString::fromLatin1(name));
     };
-    QCOMPARE(left(edit("propertiesTransformWidthEdit"), &page),
-             left(edit("propertiesTransformHeightEdit"), &page));
-    QCOMPARE(left(edit("propertiesTransformXEdit"), &page),
-             left(edit("propertiesTransformYEdit"), &page));
-    QWidget* flip = page.mirrorHForTest();
-    QVERIFY(top(flip, &page) >= top(page.heightFieldForTest(), &page)
-                                   + page.heightFieldForTest()->height());
-    QVERIFY(left(flip, &page) < left(page.xFieldForTest(), &page));
-    QCOMPARE(top(page.distributeButtonForTest(0), &page), top(page.alignButtonForTest(0), &page));
-    QVERIFY(left(page.distributeButtonForTest(0), &page)
-            > left(page.alignButtonForTest(5), &page));
+    auto* wEdit = edit("propertiesTransformWidthEdit");
+    auto* hEdit = edit("propertiesTransformHeightEdit");
+    auto* xEdit = edit("propertiesTransformXEdit");
+    auto* yEdit = edit("propertiesTransformYEdit");
+    QVERIFY(wEdit && hEdit && xEdit && yEdit);
+    QCOMPARE(bounds(wEdit, &page).left(), bounds(hEdit, &page).left());
+    QCOMPARE(bounds(xEdit, &page).left(), bounds(yEdit, &page).left());
+
+    QVERIFY(!edit("propertiesTransformAngleLabel"));
+    const auto dial = bounds(page.angleDialForTest(), &page);
+    int right = -1;
+    for (QWidget* control : QList<QWidget*>{page.angleDialForTest(), page.angleFieldForTest(),
+                                            page.mirrorHForTest(), page.mirrorVForTest()}) {
+        const auto box = bounds(control, &page);
+        QVERIFY(control->isVisible() && page.rect().contains(box));
+        QVERIFY(box.top() > height.bottom() && box.left() > right);
+        QVERIFY(qAbs(box.center().y() - dial.center().y()) <= 2);
+        right = box.right();
+    }
+
+    auto* more = page.findChild<QToolButton*>(QStringLiteral("propertiesMoreAlignment"));
+    QVERIFY(more && !page.distributeButtonForTest(0)->isVisible());
+    more->click();
+    QCoreApplication::processEvents();
+    const auto align = bounds(page.alignButtonForTest(0), &page);
+    const auto distribute = bounds(page.distributeButtonForTest(0), &page);
+    QVERIFY(distribute.top() > align.bottom());
+    QVERIFY(page.alignToForTest()->isVisible());
+    QVERIFY(bounds(page.alignToForTest(), &page).top() > distribute.bottom());
+    for (int edge = 0; edge < 6; ++edge) {
+        auto* a = page.alignButtonForTest(edge);
+        auto* d = page.distributeButtonForTest(edge);
+        QVERIFY(a->isVisible() && d->isVisible());
+        QCOMPARE(bounds(a, &page).top(), align.top());
+        QCOMPARE(bounds(d, &page).top(), distribute.top());
+        QCOMPARE(bounds(a, &page).left(), bounds(d, &page).left());
+    }
 
     pictura::PropertiesPanel panel;
-    panel.resize(420, 600);
+    panel.resize(280, 600);
     panel.show();
     auto* canvas = panel.findChild<QWidget*>(QStringLiteral("propertiesCanvas"));
     QVERIFY(canvas);
     canvas->show();
     QCoreApplication::processEvents();
-    auto* canvasWidth = panel.findChild<QWidget*>(QStringLiteral("propertiesCanvasWidth"));
-    auto* canvasHeight = panel.findChild<QWidget*>(QStringLiteral("propertiesCanvasHeight"));
-    auto* mode = panel.findChild<QWidget*>(QStringLiteral("propertiesCanvasMode"));
-    auto* depth = panel.findChild<QWidget*>(QStringLiteral("propertiesCanvasDepth"));
-    QVERIFY(canvasWidth && canvasHeight && mode && depth);
-    QVERIFY(qAbs(midY(mode, canvas) - midY(canvasWidth, canvas)) <= 2);
-    QVERIFY(qAbs(midY(depth, canvas) - midY(canvasHeight, canvas)) <= 2);
-    QVERIFY(left(mode, canvas) > left(canvasWidth, canvas) + canvasWidth->width());
-    QVERIFY(canvasWidth->width() < canvas->width() / 2);
+    const auto field = [canvas](const char* name) {
+        return canvas->findChild<QWidget*>(QString::fromLatin1(name));
+    };
+    auto* canvasWidth = field("propertiesCanvasWidth");
+    auto* canvasHeight = field("propertiesCanvasHeight");
+    auto* originX = field("propertiesCanvasX");
+    auto* originY = field("propertiesCanvasY");
+    auto* mode = field("propertiesCanvasMode");
+    auto* depth = field("propertiesCanvasDepth");
+    QVERIFY(canvasWidth && canvasHeight && originX && originY && mode && depth);
+    const auto w = bounds(canvasWidth, canvas);
+    const auto h = bounds(canvasHeight, canvas);
+    QCOMPARE(w.top(), bounds(originX, canvas).top());
+    QCOMPARE(h.top(), bounds(originY, canvas).top());
+    QVERIFY(bounds(originX, canvas).left() > w.right());
+    QCOMPARE(bounds(originX, canvas).left(), bounds(originY, canvas).left());
+    QVERIFY(w.width() < canvas->width() / 2);
+    QVERIFY(bounds(mode, canvas).top() > h.bottom());
+    QVERIFY(bounds(depth, canvas).top() > bounds(mode, canvas).bottom());
+    QCOMPARE(bounds(mode, canvas).left(), w.left());
+    QCOMPARE(bounds(depth, canvas).left(), w.left());
 }
 
 // A group outside the column's scale pass (an icon flyout, a float) still

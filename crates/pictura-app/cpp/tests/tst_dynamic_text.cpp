@@ -283,6 +283,10 @@ void DynamicTextTest::propertiesSectionEdits()
     window_->selectLayerPath(QStringLiteral("0"));
     panel->refresh();
     QVERIFY2(section->isHidden(), "hidden for a pixel layer");
+    base = f.view->history_index();
+    section->reverseForTest()->click();
+    QCOMPARE(f.view->history_index(), base);
+    QVERIFY(pictura::type_api::layerDynamic(*f.view, path).reverse);
 }
 
 void DynamicTextTest::transformRefits()

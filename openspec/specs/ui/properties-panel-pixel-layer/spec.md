@@ -161,21 +161,17 @@ sections and SHALL start expanded.
 
 ### Requirement: Compact section layout
 
-The Transform section SHALL place W over H, X over Y beside them, and the
-angle picker over an unlabelled angle box beside those, with the W/H and X/Y
-value boxes left-aligned within their column, H, Y, and the angle box on one
-bottom edge, and the flips below H. The Align and distribute section SHALL put
-the Align and Distribute buttons on one row under muted captions, with Align To
-below them. The Canvas section beneath the page SHALL put Mode and depth beside
-its W and H at their natural width. Each section SHALL open with a full-width
-header band.
+The Transform section SHALL place W over H and X over Y beside them, with value
+boxes aligned within each column. A third row SHALL place the angle picker beside
+its unlabelled field with horizontal and vertical flips to their right. Align and
+Distribute SHALL show Align first and expose Distribute and Align To below it on
+expansion. Document Canvas SHALL place X and Y beside W and H with Mode and depth
+stacked below. Each section SHALL open with a full-width header band.
 
 #### Scenario: Groups share rows [ppl_layout_rows]
 
-- **WHEN** the pixel-layer page and the Canvas section are shown
-- **THEN** X/Y sit beside W/H with aligned value boxes, the angle box sits
-  centred under the picker on H and Y's bottom edge, the flips sit below H,
-  Distribute sits beside Align, and Mode and depth sit beside the canvas W and H
+- **WHEN** the pixel-layer and document pages are shown in turn
+- **THEN** size and position share two rows, rotation and flips share a third row on Pixel Layer, distribution expands below alignment and Document stacks Mode above depth
 
 #### Scenario: Value boxes hug their labels [ppl_layout_hug]
 
