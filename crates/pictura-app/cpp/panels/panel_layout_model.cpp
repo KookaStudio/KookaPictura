@@ -406,6 +406,17 @@ PanelLayoutModel::DropTarget PanelLayoutModel::hitStrip(
     return target;
 }
 
+QList<int> PanelLayoutModel::resizeDock(QList<int> sizes, int document, int owner, int growth,
+                                        int minimum, int maximum, int documentMinimum)
+{
+    const int slack = qMax(0, sizes[document] - documentMinimum);
+    const int limit = qMin(maximum, sizes[owner] + slack);
+    const int target = qBound(minimum, sizes[owner] + growth, qMax(minimum, limit));
+    sizes[document] -= target - sizes[owner];
+    sizes[owner] = target;
+    return sizes;
+}
+
 int PanelLayoutModel::edgeIndex(PanelSide side, bool rtl, int anchor, int count)
 {
     const bool before = (side == PanelSide::Left) != rtl;
@@ -452,6 +463,9 @@ QJsonArray PanelLayoutModel::save(const QList<Snapshot>& layout)
         } else {
             entry.insert("side", column.logicalSide == PanelSide::Left ? "left" : "right");
             entry.insert("width", column.normalWidth);
+            if (column.iconic && column.stripWidth > 0) {
+                entry.insert("stripWidth", column.stripWidth);
+            }
             entry.insert("railMode", column.iconic ? "iconic" : "normal");
             if (column.detached) {
                 writeFloat(entry, column.floatGeometry);
@@ -486,6 +500,7 @@ QList<PanelLayoutModel::Snapshot> PanelLayoutModel::restore(
         column.logicalSide = entry.value("side").toString() == "left"
             ? PanelSide::Left : PanelSide::Right;
         column.normalWidth = entry.value("width").toInt();
+        column.stripWidth = entry.value("stripWidth").toInt();
         column.iconic = entry.value("railMode").toString() == "iconic";
         if (!column.tools && !column.footer) {
             // Before per-column widths, only the first logical right column

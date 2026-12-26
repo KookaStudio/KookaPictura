@@ -64,9 +64,8 @@ void PanelColumn::setRailMode(bool iconic)
         updateColumnToggle();
         return;
     }
-    toggleRail(iconic, width());
+    toggleRail(iconic, persistedWidth());
     if (iconic) {
-        widthFlipPending_ = false;
         // The normal splitter is about to be hidden; remember its group heights
         // so a save from the strip keeps the divider positions.
         captureGroupHeights();
@@ -74,8 +73,6 @@ void PanelColumn::setRailMode(bool iconic)
         iconStrip_->setVisible(true);
         scroll_->setVisible(false);
         updateMinimumWidth();
-        // M49: the compact column stays a freely resizable splitter pane (the
-        // neighbour drag can widen it), not a fixed-width strip.
         setMaximumWidth(QWIDGETSIZE_MAX);
         setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
         setPreferredWidth(Theme::scaled(kIconStripMinWidth));
@@ -86,10 +83,7 @@ void PanelColumn::setRailMode(bool iconic)
         setMaximumWidth(QWIDGETSIZE_MAX);
         setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         updateMinimumWidth();
-        // The widening below can stay pending until layout; remember that so a
-        // save in the meantime writes the normal width, not the strip width.
-        widthFlipPending_ = true;
-        setPreferredWidth(normalWidth > 0 ? normalWidth : minimumWidth());
+        setRestoredWidth(persistedWidth());
     }
     updateColumnToggle();
     // Re-place the workspace-edge width grip for the new mode/width (a rail

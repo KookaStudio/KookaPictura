@@ -192,12 +192,8 @@ PanelColumn::PanelColumn(QWidget* parent)
     iconStrip_->setVisible(false);
     layout->addWidget(iconStrip_, 1);
 
-    // A widget column keeps a width drag even though the splitter handles are
-    // 0-width: an invisible 4 px grip on its workspace-facing edge drives the
-    // adjacent handle (see PanelHost::beginWidgetColumnResize).
     resizeGrip_ = new QWidget(this);
     resizeGrip_->setObjectName(QStringLiteral("panelResizeGrip"));
-    resizeGrip_->setFixedWidth(Theme::scaled(kResizeGripWidth));
     resizeGrip_->setCursor(pictura::cursor(Qt::SizeHorCursor));
     resizeGrip_->setAttribute(Qt::WA_NoSystemBackground, true);
     resizeGrip_->installEventFilter(this);
@@ -706,17 +702,8 @@ void PanelColumn::refreshToolsWidth()
         QTimer::singleShot(0, floatWindow, [floatWindow]() { floatWindow->syncToContent(); });
         return;
     }
-    // A splitter pane keeps its explicit size until told otherwise; resize this
-    // pane to its content width when a 1<->2 column flip changed that width.
-    if (auto* splitter = qobject_cast<QSplitter*>(parentWidget())) {
-        const int index = splitter->indexOf(this);
-        if (index >= 0 && splitter->width() > 0) {
-            QList<int> sizes = splitter->sizes();
-            if (index < sizes.size()) {
-                sizes[index] = minimumWidth();
-                splitter->setSizes(sizes);
-            }
-        }
+    if (host_ && parentWidget() == host_->centerSplitter()) {
+        host_->applyPreferredWidths();
     }
 }
 
@@ -868,56 +855,50 @@ void PanelColumn::applyUiScale()
     refreshToolsWidth();
 }
 
+int PanelColumn::preferredDockWidth() const
+{
+    if (toolsContent_) {
+        return minimumWidth();
+    }
+    return Column::iconic ? qMax(Theme::scaled(kIconStripMinWidth), stripWidth)
+                          : persistedWidth();
+}
+
+void PanelColumn::rememberDockWidth(int width)
+{
+    if (Column::iconic) {
+        stripWidth = qBound(Theme::scaled(kIconStripMinWidth), width, maxNormalWidth());
+    } else {
+        normalWidth = qBound(minNormalWidth(), width, maxNormalWidth());
+    }
+}
+
 void PanelColumn::setPreferredWidth(int width)
 {
-    if (width <= 0) {
+    if (width <= 0 || toolsContent_ || Column::footer) {
         return;
     }
-    // A normal column is never wider than `kMaxNormalWidth`; an iconic strip
-    // keeps its own narrow floor. This is both the layout bound and the guard
-    // against a stale oversized store expanding the column across the workspace.
-    const int floor = Column::iconic ? Theme::scaled(kIconStripMinWidth) : minNormalWidth();
-    const int target = qBound(floor, width, maxNormalWidth());
-    auto* splitter = qobject_cast<QSplitter*>(parentWidget());
-    const int index = splitter ? splitter->indexOf(this) : -1;
-    if (!splitter || index < 0 || splitter->width() <= 0) {
-        // Before the first layout the splitter has no width; remember the value
-        // and apply it on show.
-        pendingWidth_ = target;
-        return;
+    rememberDockWidth(qMax(minimumWidth(), width));
+    if (host_ && parentWidget() == host_->centerSplitter()) {
+        host_->applyPreferredWidths();
     }
-    QList<int> sizes = splitter->sizes();
-    if (index >= sizes.size()) {
-        pendingWidth_ = target;
-        return;
-    }
-    // Keep every other pane's size (other columns, the document tabs) and set
-    // only this column. The M41 two-pane case is the same operation.
-    sizes[index] = target;
-    splitter->setSizes(sizes);
-    pendingWidth_ = 0;
 }
 
 void PanelColumn::setRestoredWidth(int width)
 {
-    if (width <= 0) {
+    if (width <= 0 || toolsContent_ || Column::footer) {
         return;
     }
-    if (Column::iconic) {
-        normalWidth = qBound(minNormalWidth(), width, maxNormalWidth());
-        return;
+    // The content floor can still change while the workspace is rebuilt.
+    normalWidth = qBound(minNormalWidth(), width, maxNormalWidth());
+    if (!Column::iconic && host_ && parentWidget() == host_->centerSplitter()) {
+        host_->applyPreferredWidths();
     }
-    setPreferredWidth(width);
 }
 
 void PanelColumn::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    if (pendingWidth_ > 0 && !Column::iconic) {
-        const int width = pendingWidth_;
-        pendingWidth_ = 0;
-        setPreferredWidth(width);
-    }
     applyPendingGroupHeights();
     updateResizeGrip();
 }
@@ -933,8 +914,8 @@ void PanelColumn::updateResizeGrip()
         return;
     }
     const bool left = side() == PanelSide::Left;
-    resizeGrip_->setGeometry(left ? width() - kResizeGripWidth : 0, 0, kResizeGripWidth,
-                             height());
+    const int grip = Theme::scaled(kResizeGripWidth);
+    resizeGrip_->setGeometry(left ? width() - grip : 0, 0, grip, height());
     resizeGrip_->show();
     resizeGrip_->raise();
 }
@@ -942,11 +923,6 @@ void PanelColumn::updateResizeGrip()
 void PanelColumn::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    // Raising the minimum during expansion can synchronously resize to the
-    // floor before setPreferredWidth applies the remembered normal width.
-    if (!Column::iconic && width() > 0) {
-        widthFlipPending_ = false;
-    }
     applyPendingGroupHeights();
     updateResizeGrip();
 }

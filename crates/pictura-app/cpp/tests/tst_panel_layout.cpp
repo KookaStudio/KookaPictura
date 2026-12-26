@@ -13,6 +13,7 @@ private slots:
     void stripTargets();
     void floatingGroups();
     void adoptColumn();
+    void dividerWidths();
     void iconicWidth();
     void roundTrip();
     void legacyColumns();
@@ -136,6 +137,18 @@ void PanelLayoutTest::adoptColumn()
     model.remove(&first);
     QCOMPARE(model.columns().size(), 1);
     QCOMPARE(model.snapshot().first().groups.size(), 1);
+}
+
+void PanelLayoutTest::dividerWidths()
+{
+    const QList<int> start{600, 280, 42, 320};
+    QCOMPARE(Model::resizeDock(start, 0, 3, 80, 280, 400, 160), QList<int>({520, 280, 42, 400}));
+    QCOMPARE(Model::resizeDock(start, 0, 2, 48, 40, 400, 160), QList<int>({552, 280, 90, 320}));
+    QCOMPARE(Model::resizeDock(start, 0, 1, 100, 280, 400, 160), QList<int>({500, 380, 42, 320}));
+    QCOMPARE(Model::resizeDock(start, 0, 2, -90, 40, 400, 160), QList<int>({602, 280, 40, 320}));
+    QCOMPARE(Model::resizeDock(start, 0, 3, 200, 280, 400, 160), QList<int>({520, 280, 42, 400}));
+    QCOMPARE(Model::resizeDock({320, 42, 280, 180}, 3, 0, 80, 280, 400, 160),
+             QList<int>({340, 42, 280, 160}));
 }
 
 void PanelLayoutTest::iconicWidth()

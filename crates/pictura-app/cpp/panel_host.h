@@ -196,7 +196,6 @@ public:
     void clearDynamicColumns();
     void wirePanelColumn(PanelColumn* column);
     void reapplyColumnStretch();
-    void onCenterSplitterMoved(int pos, int index);
     void beginWidgetColumnResize(PanelColumn* column, int globalX);
     void updateWidgetColumnResize(int globalX);
     void endWidgetColumnResize();
@@ -293,6 +292,7 @@ private:
     void restoreRemovedColumn(PanelColumn* owner, PanelGroup* group);
     void buildFrameLines();
     QWidget* documentPane() const;
+    void applyPreferredWidths();
     void buildMeasurementLogFooter();
     void updateFooterVisibility();
     void resizeMeasurementLogFooter();
@@ -341,10 +341,7 @@ private:
     bool refreshingDock_ = false;
     bool registryRefreshPending_ = false;
 
-    PanelColumn* resizeAnchorColumn_ = nullptr;
-    int resizeAnchorWidth_ = -1;
-    bool adjustingColumns_ = false;
-    int resizeHandleIndex_ = -1;
+    QPointer<PanelColumn> resizeOwner_;
     int resizeStartGlobalX_ = 0;
     QList<int> resizeStartSizes_;
 

@@ -115,9 +115,6 @@ public:
                                          int* side) const;
     bool movePanelColumn(PanelColumn* column, int side, PanelColumn* anchor);
 
-    // A widget column's invisible resize grip drives the adjacent splitter
-    // handle so the existing anchor logic (`onCenterSplitterMoved`) still keeps
-    // the workspace-side column fixed. The tools column has no grip.
     void beginWidgetColumnResize(PanelColumn* column, int globalX);
     void updateWidgetColumnResize(int globalX);
     void endWidgetColumnResize();
