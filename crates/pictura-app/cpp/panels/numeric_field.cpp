@@ -314,6 +314,12 @@ void NumericField::commitEdit()
         edit_->setText(formatValue(value_));
         return;
     }
+    // The box shows a rounded value; parsing untouched text back would commit
+    // the rounding as an edit.
+    if (!blank_ && edit_->text() == formatValue(value_)) {
+        commitPending();
+        return;
+    }
     blank_ = false;
     bool ok = false;
     const double entered = numberLocale_.toDouble(edit_->text(), &ok);

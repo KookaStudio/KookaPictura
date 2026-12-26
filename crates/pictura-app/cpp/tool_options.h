@@ -298,6 +298,10 @@ struct ShapeOptions {
 // orientation): the font family, its size in pixels, Anti-alias (None / Sharp /
 // Crisp / Strong / Smooth, as the combo index), and the alignment 0 left / top,
 // 1 right / bottom, 2 centre. The text colour is the foreground colour.
+// The type sizes that can be entered, in pixels.
+inline constexpr double kMinTypeSize = 1.0;
+inline constexpr double kMaxTypeSize = 1296.0;
+
 struct TypeOptions {
     QString family = QStringLiteral("Liberation Sans");
     double size = 24.0;
@@ -435,7 +439,10 @@ inline PenOptions clampOptions(PenOptions options)
 
 inline TypeOptions clampOptions(TypeOptions options)
 {
-    options.size = std::clamp(options.size, 1.0, 1296.0);
+    // The size may be a transformed layer's, measured on the canvas, so this
+    // only refuses nonsense; the size fields and new type hold what is entered
+    // to `kMinTypeSize`..`kMaxTypeSize`.
+    options.size = std::clamp(options.size, 0.01, 1e6);
     options.justification = std::clamp(options.justification, 0, 2);
     return options;
 }

@@ -376,9 +376,9 @@ fn layer_name(text: &str) -> String {
 
 /// `spec` as a type layer's content: its rect, rendered `0/1/2/-1` channels,
 /// and the authored `TySh` view. `existing` is the layer's current text
-/// descriptor bytes, whose EngineData the author merges over. Text that does
-/// not fit its box or path at all is still a layer, with no ink; `None` when
-/// nothing else renders.
+/// descriptor bytes, whose EngineData the author merges over. Text whose ink
+/// all falls past its box or path is still a layer, with no ink; `None` when
+/// anything else renders nothing.
 fn type_content(
     spec: &TypeSpec,
     existing: Option<&[u8]>,
@@ -388,12 +388,11 @@ fn type_content(
     let placement = type_placement(spec)?;
     let (rect, buffer) = render_type(spec).or_else(|| {
         let rect = placement.rect;
-        (rect.width() > 0 && rect.height() > 0 && crate::type_paragraph::nothing_fits(spec)).then(
-            || {
-                let (width, height) = (rect.width() as u32, rect.height() as u32);
-                (rect, PixelBuffer::new(width, height, 4))
-            },
-        )
+        let hidden = !spec.text.trim().is_empty() && crate::type_overflows(spec);
+        (rect.width() > 0 && rect.height() > 0 && hidden).then(|| {
+            let (width, height) = (rect.width() as u32, rect.height() as u32);
+            (rect, PixelBuffer::new(width, height, 4))
+        })
     })?;
     let tool = pictura_codec::author_type_tool(spec, placement.bounds, existing, font_name);
     Some((rect, crate::type_channels::type_channels(&buffer), tool))

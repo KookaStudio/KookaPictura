@@ -94,3 +94,36 @@ fn text_too_tall_for_its_box_still_commits_and_comes_back() {
         assert!(!add_type_layer(&mut doc, "", &edited).is_empty());
     }
 }
+
+#[test]
+fn boxed_text_with_no_visible_ink_still_commits() {
+    let warp = pictura_core::warp::TextWarp {
+        style: pictura_core::warp::WarpStyle::Arc,
+        bend: 50.0,
+        ..Default::default()
+    };
+    // Too tall for the box, and a blank first line above a line too tall.
+    for (text, height) in [("aaaa", 60.0), ("\raaaa", 220.0)] {
+        for warp in [pictura_core::warp::TextWarp::default(), warp] {
+            let mut doc = Document::new(400, 400, ColorMode::Rgb, BitDepth::Eight);
+            let mut spec = TypeSpec::new(text, "Liberation Sans", 144.0);
+            spec.origin = (60.0, 60.0);
+            spec.box_bounds = Some([0.0, 0.0, 300.0, height]);
+            spec.warp = warp;
+            let path = add_type_layer(&mut doc, "", &spec);
+            assert!(!path.is_empty(), "{text:?} commits, warp {:?}", warp.style);
+            let layer = resolve_path(&doc, &path).unwrap();
+            let alpha = crate::channel(layer, -1).expect("alpha");
+            assert!(alpha.iter().all(|&a| a == 0), "{text:?} has no ink");
+            let mut back = type_layer_spec(layer).unwrap();
+            assert_eq!(back.text, text);
+            assert_eq!(back.warp, spec.warp);
+            assert!((back.origin.0 - 60.0).abs() < 1e-6 && (back.origin.1 - 60.0).abs() < 1e-6);
+            back.character.size = 24.0;
+            assert!(replace_type_layer(&mut doc, &path, &back));
+            let layer = resolve_path(&doc, &path).unwrap();
+            let alpha = crate::channel(layer, -1).expect("alpha");
+            assert!(alpha.iter().any(|&a| a > 0), "a smaller size shows it");
+        }
+    }
+}

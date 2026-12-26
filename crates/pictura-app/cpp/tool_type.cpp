@@ -25,7 +25,6 @@
 
 #include "tool_handler.h"
 #include "tool_sessions.h"
-
 #include "icons.h"
 #include "image_view.h"
 #include "paragraph_text_size_dialog.h"
@@ -40,7 +39,6 @@
 #include "type_text_edit.h"
 
 #include "api/layers_bridge.h"
-
 #include "api/type_api.h"
 
 #include <QtCore/QElapsedTimer>
@@ -53,6 +51,7 @@
 #include <QtGui/QPolygonF>
 #include <QtWidgets/QApplication>
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <memory>
@@ -630,7 +629,7 @@ private:
         frame_.origin = pos;
         character_.reset();
         paragraph_.reset();
-        rawSize_ = barSize_ = type_->get().size;
+        rawSize_ = std::clamp(type_->get().size, kMinTypeSize, kMaxTypeSize);
         // New type starts with its placeholder selected, so typing replaces
         // it (Photoshop CC, not CS6); the mask tools make selections, not
         // layers, and start empty.
@@ -655,6 +654,8 @@ private:
             TypeOptions o = layerOptions(layer);
             setSessionSize(o, layer.character.size);
             type_->set(o);
+        } else {
+            showSessionSize();
         }
         if (frame_.pathKind == 0 && !path.isEmpty()) {
             applyPathHit(path);
@@ -691,7 +692,7 @@ private:
     }
 
     // Make `raw` the session's stored size and show it in `o` as it measures
-    // on the canvas. The raw size is kept apart because the bar clamps.
+    // on the canvas. The raw size is kept apart so nothing is lost to scaling.
     void setSessionSize(TypeOptions& o, double raw)
     {
         rawSize_ = raw;

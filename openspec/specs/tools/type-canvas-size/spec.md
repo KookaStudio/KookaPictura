@@ -14,7 +14,8 @@ height the type transform gives a glyph across its baseline, so rotation,
 slant, and stretching along the baseline leave it at 1, and SHALL be 1 for type
 on a path. The bar SHALL follow the selected layer when Free Transform or undo
 changes it, and an open session when a box gesture scales its text. Leaving a
-field without changing it SHALL NOT change the layer.
+field without changing it SHALL NOT change the layer. A size SHALL show in full
+even when it is past the largest size that can be entered.
 
 #### Scenario: The scale is the glyph height [tcs_scale]
 
@@ -28,13 +29,18 @@ field without changing it SHALL NOT change the layer.
 
 #### Scenario: Untouched fields change nothing [tcs_untouched]
 
-- **WHEN** the size fields of scaled type are left untouched, its tracking is edited, and its text is retyped
+- **WHEN** the size and baseline shift fields of scaled type are left untouched, its tracking is edited, and its text is retyped
 - **THEN** leaving the fields records no state and the stored size stays exactly 36
 
 #### Scenario: The Character panel reads and sets scaled values [tcs_panel]
 
 - **WHEN** size 90, leading 120, and baseline shift 12 are committed in the Character panel for scaled type
 - **THEN** each is stored divided by the scale and reads back as entered
+
+#### Scenario: Sizes past the entry limit [tcs_past_limit]
+
+- **WHEN** a layer measuring 1500 px is selected, 2000 is entered in the bar, and new type is started
+- **THEN** the bar shows 1500, the entry is refused, and the new type is 1296 px
 
 #### Scenario: Scaling inside a session [tcs_session]
 
@@ -43,7 +49,7 @@ field without changing it SHALL NOT change the layer.
 
 ### Requirement: Type too large for its box still commits
 
-Committing text of which nothing fits its paragraph box or path SHALL keep the
+Committing text of which no ink fits its paragraph box or path, warped or not, SHALL keep the
 text, attributes, and box in a type layer with no ink, recording the usual one
 state. A click in the box SHALL reopen it, and a larger box or smaller size
 SHALL show the text. Blank text SHALL still be refused.
@@ -52,6 +58,11 @@ SHALL show the text. Blank text SHALL still be refused.
 
 - **WHEN** upright and rotated paragraph type is re-set at a size taller than its box, then given a taller box, then blanked
 - **THEN** the layer keeps its text, size, and box with no ink, the taller box shows the text at the new size, and blanking is refused
+
+#### Scenario: Warped text and blank first lines [tcs_tall_no_ink]
+
+- **WHEN** warped text too tall for its box, or a blank line above a line too tall, is committed and then made smaller
+- **THEN** the layer keeps its text and warp with no ink, and the smaller size shows it
 
 #### Scenario: Committing the edit in the app [tcs_tall_edit]
 

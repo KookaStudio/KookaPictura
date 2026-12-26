@@ -437,23 +437,6 @@ pub fn type_overflows(spec: &TypeSpec) -> bool {
     box_lines(spec).is_some_and(|lines| lines.visible < lines.lines.len())
 }
 
-/// Whether `spec` has text and none of it fits its box or path, so the layer is
-/// valid type with nothing to paint. False for point type, which always fits.
-pub(crate) fn nothing_fits(spec: &TypeSpec) -> bool {
-    if spec.text.trim().is_empty() {
-        return false;
-    }
-    if spec
-        .path
-        .as_ref()
-        .is_some_and(|path| path.kind == pictura_core::TextPathKind::OnPath)
-    {
-        return crate::type_path::layout_path(spec)
-            .is_some_and(|layout| layout.overflow && layout.glyphs.is_empty());
-    }
-    box_lines(spec).is_some_and(|lines| lines.visible == 0)
-}
-
 /// Box type's lines; `None` for point type, Block (which always fits), a
 /// missing face, or a non-positive size.
 fn box_lines(spec: &TypeSpec) -> Option<Lines> {

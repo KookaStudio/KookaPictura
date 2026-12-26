@@ -97,6 +97,7 @@ private slots:
     void barFollowsFreeTransform();
     void untouchedFieldsKeepTheSize();
     void panelShowsScaledValues();
+    void barShowsSizesPastTheInputLimit();
     void sessionScaleUpdatesTheBar();
     void tallTextCommitsIntoItsBox();
     void tallNewTextCommits();
@@ -205,6 +206,22 @@ void TypeSizeScaleTest::untouchedFieldsKeepTheSize()
     }
     QCOMPARE(f.view->history_index(), base);
 
+    // Baseline shift shows one decimal of a longer value.
+    auto* shift = panel->findChild<pictura::NumericField*>(QStringLiteral("characterBaselineShift"));
+    QVERIFY(shift);
+    emit shift->valueCommitted(33.324);
+    QVERIFY2(f.committedOnce(base, "Edit Type Layer"), "the baseline shift");
+    panel->refresh();
+    const double stored = layerType(f).character.baseline_shift;
+    auto* shiftEdit = shift->findChild<QLineEdit*>();
+    QVERIFY(shiftEdit);
+    QCOMPARE(shiftEdit->text(), QStringLiteral("33.3"));
+    emit shiftEdit->editingFinished();
+    shift->commitPendingEdit();
+    QCOMPARE(f.view->history_index(), base + 1);
+    QCOMPARE(layerType(f).character.baseline_shift, stored);
+    QVERIFY(f.view->undo());
+
     // Another attribute, and a reopened edit, leave the stored size exact.
     typeInto(panel->trackingFieldForTest(), QStringLiteral("50"));
     QVERIFY2(f.committedOnce(base, "Edit Type Layer"), "the tracking");
@@ -244,6 +261,32 @@ void TypeSizeScaleTest::panelShowsScaledValues()
     QCOMPARE(panel->sizeFieldForTest()->currentText(), QStringLiteral("90 px"));
     QCOMPARE(panel->leadingFieldForTest()->currentText(), QStringLiteral("120 px"));
     QVERIFY(near(shift->value(), 12.0, 0.05));
+}
+
+void TypeSizeScaleTest::barShowsSizesPastTheInputLimit()
+{
+    const Fixture& f = *f_;
+    makeStretched(3.0);
+    const QString path = typeLayer(f);
+    window_->setActiveTool(pictura::ToolId::Move);
+    pictura::type_api::TypeSpec spec = layerType(f);
+    spec.character.size = 1500.0 / spec.setting.yy;
+    QVERIFY(pictura::type_api::updateLayer(*f.view, path, spec));
+    window_->setActiveTool(pictura::ToolId::HorizontalType);
+    QVERIFY(near(bar(f)->get().size, 1500.0, 0.01));
+
+    // Entry keeps its limit, and new type starts within it.
+    const int base = f.view->history_index();
+    for (QComboBox* size : window_->findChildren<QComboBox*>(QStringLiteral("optionsTypeSize"))) {
+        QCOMPARE(size->currentText(), QStringLiteral("1500"));
+        typeInto(size, QStringLiteral("2000"));
+        QCOMPARE(size->currentText(), QStringLiteral("1500"));
+    }
+    QCOMPARE(f.view->history_index(), base);
+    window_->setActiveTool(pictura::ToolId::HorizontalTypeMask);
+    f.drag({QPointF(5, 5)});
+    QVERIFY(typing(f));
+    QCOMPARE(bar(f)->get().size, pictura::kMaxTypeSize);
 }
 
 void TypeSizeScaleTest::sessionScaleUpdatesTheBar()

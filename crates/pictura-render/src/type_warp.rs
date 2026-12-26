@@ -260,10 +260,14 @@ fn flatten(
 }
 
 /// Warped type's placement: the rect bounds the warped ink, and `bounds` stays
-/// the unwarped box (the frame the caret and the transform box use).
+/// the unwarped box (the frame the caret and the transform box use). Text whose
+/// ink all falls past its box takes the unwarped rect.
 pub(crate) fn placement(spec: &TypeSpec) -> Option<TypePlacement> {
     let flat = type_placement(&unwarped(spec))?;
-    let geometry = geometry(spec, false)?;
+    let geometry = geometry(spec, false).filter(|g| g.points().next().is_some());
+    let Some(geometry) = geometry else {
+        return crate::type_overflows(spec).then_some(flat);
+    };
     let mut lo = (f64::MAX, f64::MAX);
     let mut hi = (f64::MIN, f64::MIN);
     for &(x, y) in geometry.points() {
