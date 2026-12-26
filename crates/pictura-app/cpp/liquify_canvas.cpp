@@ -397,9 +397,9 @@ void LiquifyCanvas::paintEvent(QPaintEvent*)
     if (backdrop && backdropMode_ == BackdropMode::InFront) {
         drawBackdrop(QPainter::CompositionMode_SourceOver);
     } else if (backdrop && backdropMode_ == BackdropMode::Blend) {
-        // ponytail: CS6's Blend formula is unpublished; Difference shows
-        // where the two pictures disagree, which is what aligning needs.
-        drawBackdrop(QPainter::CompositionMode_Difference);
+        // ponytail: CS6's Blend formula is unpublished; Multiply approximates
+        // it and keeps both pictures visible at full opacity.
+        drawBackdrop(QPainter::CompositionMode_Multiply);
     }
     if (showMesh_) {
         painter.save();
