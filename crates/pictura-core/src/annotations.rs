@@ -79,7 +79,7 @@ impl Default for SamplerReadout {
 }
 
 /// A point marker in document pixels.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Eq)]
 pub struct Marker {
     pub x: i32,
     pub y: i32,
@@ -89,6 +89,20 @@ pub struct Marker {
     pub color: [u8; 3],
     /// The Info readout of a color sampler; unused by notes and Count marks.
     pub readout: SamplerReadout,
+    /// Opaque source record follows the note through deletion of peers and undo.
+    pub source_note: Option<std::sync::Arc<[u8]>>,
+}
+
+// Source bytes are provenance, independent of the editable marker state.
+impl PartialEq for Marker {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x
+            && self.y == other.y
+            && self.text == other.text
+            && self.author == other.author
+            && self.color == other.color
+            && self.readout == other.readout
+    }
 }
 
 /// CS6's default Count mark colour (a light blue).

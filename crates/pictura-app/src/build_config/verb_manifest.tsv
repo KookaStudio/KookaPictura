@@ -1280,6 +1280,7 @@ free	vector_mask_set_feather	vector_mask_set_feather	api/layers_bridge.h	pictura
 free	vector_mask_set_linked	vector_mask_set_linked	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_set_linked_path	vector_mask_set_linked_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	add_marker	add_marker	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	add_note	add_note	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	apply_measurement_scale	apply_measurement_scale	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	art_history_style_count	art_history_style_count	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	art_history_style_name	art_history_style_name	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h

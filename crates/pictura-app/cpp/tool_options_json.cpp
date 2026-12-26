@@ -97,6 +97,12 @@ template <typename F> void fields(MixerOptions& o, F&& f)
     f("cleanAfterStroke", o.cleanAfterStroke);
 }
 
+template <typename F> void fields(NoteOptions& o, F&& f)
+{
+    f("author", o.author);
+    f("color", o.color);
+}
+
 template <typename F> void fields(EyedropperOptions& o, F&& f)
 {
     f("sampleSize", o.sampleSize);
@@ -567,6 +573,7 @@ template <typename F> void eachGroup(F&& f)
     f("type", ToolId::HorizontalType, static_cast<TypeGroup*>(nullptr));
     f("mixer", ToolId::MixerBrush, static_cast<MixerGroup*>(nullptr));
     f("slice", ToolId::Slice, static_cast<SliceGroup*>(nullptr));
+    f("note", ToolId::Note, static_cast<NoteGroup*>(nullptr));
     f("eyedropper", ToolId::Eyedropper, static_cast<EyedropperGroup*>(nullptr));
     f("pen", ToolId::Pen, static_cast<PenGroup*>(nullptr));
     f("shape", ToolId::Rectangle, static_cast<ShapeGroup*>(nullptr));

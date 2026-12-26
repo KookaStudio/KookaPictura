@@ -41,7 +41,7 @@ pub fn artwork_paths(pdf: &[u8]) -> Option<Vec<Subpath>> {
     collect_pages(
         &file,
         catalog.get("Pages")?,
-        None,
+        Default::default(),
         &mut pages,
         &mut HashSet::new(),
         0,

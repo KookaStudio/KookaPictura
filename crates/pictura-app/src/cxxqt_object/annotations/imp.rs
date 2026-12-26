@@ -62,14 +62,37 @@ pub(super) fn marker_near(view: &PictureView, kind: i32, x: f64, y: f64, radius:
         .map_or(-1, |i| i as i32)
 }
 
-pub(super) fn add_marker(mut view: Pin<&mut PictureView>, kind: i32, x: i32, y: i32) -> i32 {
+pub(super) fn add_marker(view: Pin<&mut PictureView>, kind: i32, x: i32, y: i32) -> i32 {
     let Some(kind) = MarkerKind::from_i32(kind) else {
         return -1;
     };
-    let defaults = (kind == MarkerKind::Note).then(|| {
-        let (author, color) = view.rust().tools.note_options();
-        (author.to_owned(), color)
-    });
+    place_marker(view, kind, x, y, None)
+}
+
+pub(super) fn add_note(
+    view: Pin<&mut PictureView>,
+    x: i32,
+    y: i32,
+    author: &QString,
+    rgb: u32,
+) -> i32 {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    place_marker(
+        view,
+        MarkerKind::Note,
+        x,
+        y,
+        Some((author.to_string(), [r, g, b])),
+    )
+}
+
+fn place_marker(
+    mut view: Pin<&mut PictureView>,
+    kind: MarkerKind,
+    x: i32,
+    y: i32,
+    defaults: Option<(String, [u8; 3])>,
+) -> i32 {
     let Some(index) = edit(view.as_mut(), |a| {
         let index = a.add(kind, x, y)?;
         if let Some((author, color)) = defaults {
@@ -158,10 +181,7 @@ fn note_options(view: &PictureView, index: i32) -> (&str, [u8; 3]) {
     usize::try_from(index)
         .ok()
         .and_then(|i| annotations(view)?.marker(MarkerKind::Note, i))
-        .map_or_else(
-            || view.rust().tools.note_options(),
-            |m| (m.author.as_str(), m.color),
-        )
+        .map_or(("", [0xe8, 0xc0, 0x3a]), |m| (m.author.as_str(), m.color))
 }
 
 pub(super) fn note_author(view: &PictureView, index: i32) -> QString {
@@ -182,23 +202,12 @@ pub(super) fn set_note_options(
     let [_, r, g, b] = rgb.to_be_bytes();
     let color = [r, g, b];
     let author = author.to_string();
-    if index == -1 {
-        view.rust_mut().tools.set_note_options(author, color);
-        return true;
-    }
     let Ok(i) = usize::try_from(index) else {
         return false;
     };
-    if edit(view.as_mut(), |a| {
-        a.set_note_options(i, author.clone(), color)
-    }) != Some(true)
-    {
+    if edit(view.as_mut(), |a| a.set_note_options(i, author, color)) != Some(true) {
         return false;
     }
-    view.as_mut()
-        .rust_mut()
-        .tools
-        .set_note_options(author, color);
     commit(view, "Edit Note");
     true
 }

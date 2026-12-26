@@ -24,6 +24,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "tools.h"
+#include "tool_options_json.h"
 #include "api/layers_bridge.h"
 #include "api/engine_bridge.h"
 #include "panels/info_panel.h"
@@ -183,24 +184,50 @@ void InfoPanelTest::noteOptions()
     auto* author = window_->findChild<QLineEdit*>(QStringLiteral("optionsNoteAuthor"));
     auto* color = window_->findChild<QToolButton*>(QStringLiteral("optionsNoteColor"));
     QVERIFY(author && color && !color->icon().isNull());
-    author->setText(QStringLiteral("Ada"));
-    emit author->editingFinished();
-    QCOMPARE(pictura::add_marker(*view_, 1, 1, 2), 0);
-    tools->setCurrentNote(0);
+    auto* defaults = tools->optionsFor<pictura::NoteGroup>(pictura::ToolId::Note);
+    QVERIFY(defaults);
+    const auto saved = defaults->get();
+    const auto restore = qScopeGuard([&] { defaults->set(saved); });
+    author->selectAll();
+    QTest::keyClicks(author, QStringLiteral("Ada"));
+    QTest::keyClick(author, Qt::Key_Return);
+    const auto place = [tools](QPointF p) {
+        tools->canvas()->mousePressed(p, Qt::LeftButton, 0);
+        tools->canvas()->mouseReleased(p);
+    };
+    QVERIFY(tools->canvas());
+    place(QPointF(1, 2));
+    QCOMPARE(tools->currentNote(), 0);
     QCOMPARE(pictura::note_author(*view_, 0), QStringLiteral("Ada"));
-    QVERIFY(pictura::set_note_options(*view_, 0, QStringLiteral("Bo"), 0x123456));
+    QVERIFY(pictura::set_note_options(*view_, 0, QStringLiteral("Ada"), 0x123456));
     QCOMPARE(pictura::note_color(*view_, 0), 0xff123456u);
-    QCOMPARE(pictura::add_marker(*view_, 1, 9, 8), 1);
-    tools->setCurrentNote(1);
+    author->selectAll();
+    QTest::keyClicks(author, QStringLiteral("Bo"));
+    QTest::keyClick(author, Qt::Key_Return);
+    place(QPointF(14, 14));
+    QCOMPARE(tools->currentNote(), 1);
     QCOMPARE(author->text(), QStringLiteral("Bo"));
     const auto swatch = color->icon().pixmap(color->iconSize()).toImage();
     QCOMPARE(swatch.pixelColor(1, 1), QColor(0x12, 0x34, 0x56));
-    author->setText(QStringLiteral("Cy"));
-    emit author->editingFinished();
+    author->selectAll();
+    QTest::keyClicks(author, QStringLiteral("Cy"));
+    QVERIFY(author->isModified());
+    tools->setCurrentNote(0);
+    QCOMPARE(author->text(), QStringLiteral("Bo"));
     QCOMPARE(pictura::note_author(*view_, 1), QStringLiteral("Cy"));
     QCOMPARE(pictura::note_author(*view_, 0), QStringLiteral("Bo"));
     QVERIFY(view_->undo());
     QCOMPARE(pictura::note_author(*view_, 1), QStringLiteral("Bo"));
+
+    const auto session = pictura::toolOptionsToJson(*tools);
+    defaults->reset();
+    pictura::applyToolOptionsJson(*tools, session);
+    openDocument(QStringLiteral("more notes"));
+    tools->setActiveTool(pictura::ToolId::Note);
+    QVERIFY(tools->canvas());
+    place(QPointF(2, 2));
+    QCOMPARE(pictura::note_author(*view_, 0), QStringLiteral("Cy"));
+    QCOMPARE(pictura::note_color(*view_, 0), 0xff123456u);
 }
 
 void InfoPanelTest::defaultColorModeIsActualColor()

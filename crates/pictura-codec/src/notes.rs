@@ -2,6 +2,7 @@
 //! Additional Layer Information). Keep foreign records and unedited data.
 
 use crate::common::Reader;
+use crate::engine_data::{decode_macroman, encode_macroman};
 use crate::filter_effects::next_block;
 use crate::write::write_tag_document;
 use pictura_core::{Document, Marker, MarkerKind};
@@ -46,7 +47,10 @@ fn text_note(record: &[u8]) -> Option<Marker> {
         *component = (r.u16().ok()? >> 8) as u8;
     }
     r.skip(2).ok()?;
-    let author = String::from_utf8_lossy(pascal(&mut r)?).into_owned();
+    let bytes = pascal(&mut r)?;
+    let author = std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .unwrap_or_else(|_| decode_macroman(bytes));
     pascal(&mut r)?;
     pascal(&mut r)?;
     let size = r.u32().ok()?.checked_sub(4)?;
@@ -90,7 +94,8 @@ fn records(data: &[u8]) -> Option<Records<'_>> {
             return None;
         }
         let body = r.take(size).ok()?;
-        if let Some(note) = text_note(body) {
+        if let Some(mut note) = text_note(body) {
+            note.source_note = Some(body.into());
             result.notes.push(note);
         } else {
             result.other.push(&data[start..r.pos]);
@@ -117,10 +122,91 @@ pub(crate) fn resolve(doc: &mut Document) {
         .set_notes(read(&doc.layer_section_extra, doc.is_psb));
 }
 
+fn write_author(out: &mut Vec<u8>, author: &str) {
+    // Ambiguous byte sequences must still decode to the entered name.
+    let bytes = encode_macroman(author)
+        .filter(|b| std::str::from_utf8(&b[..b.len().min(255)]).is_err() || author.is_ascii());
+    let bytes = bytes.as_deref().map_or_else(
+        || &author.as_bytes()[..author.floor_char_boundary(255)],
+        |b| &b[..b.len().min(255)],
+    );
+    out.push(bytes.len() as u8);
+    out.extend_from_slice(bytes);
+    if bytes.len().is_multiple_of(2) {
+        out.push(0);
+    }
+}
+
+fn write_text(out: &mut Vec<u8>, note: &Marker) {
+    let length = 2 + 2 * note.text.encode_utf16().count() as u32;
+    out.extend_from_slice(&(length + 12).to_be_bytes());
+    out.extend_from_slice(b"txtC");
+    out.extend_from_slice(&length.to_be_bytes());
+    out.extend_from_slice(&[0xfe, 0xff]);
+    // Photoshop stores paragraph breaks as carriage returns.
+    out.extend(
+        note.text
+            .encode_utf16()
+            .map(|unit| if unit == 10 { 13 } else { unit })
+            .flat_map(u16::to_be_bytes),
+    );
+}
+
+fn edit_record(note: &Marker, body: &[u8]) -> Option<Vec<u8>> {
+    let old = text_note(body)?;
+    let mut out = body.to_vec();
+    if old == *note {
+        return Some(out);
+    }
+
+    // Only the icon moves. Preserve its dimensions and the independent popup.
+    for (offset, before, after) in [(8, old.y, note.y), (12, old.x, note.x)] {
+        let end = i32::from_be_bytes(body[offset + 8..offset + 12].try_into().ok()?);
+        let moved = i64::from(end) + i64::from(after) - i64::from(before);
+        let moved = moved.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+        out[offset..offset + 4].copy_from_slice(&after.to_be_bytes());
+        out[offset + 8..offset + 12].copy_from_slice(&moved.to_be_bytes());
+    }
+    for (i, component) in note.color.iter().enumerate() {
+        if old.color[i] != *component {
+            out[42 + i * 2..44 + i * 2].fill(*component);
+        }
+    }
+
+    let mut r = Reader::new(body);
+    r.skip(50).ok()?;
+    pascal(&mut r)?;
+    let author_end = r.pos;
+    pascal(&mut r)?;
+    pascal(&mut r)?;
+    if old.text != note.text {
+        let start = r.pos;
+        let size = r.u32().ok()? as usize;
+        let mut content = Vec::new();
+        write_text(&mut content, note);
+        out.splice(start..start + size, content);
+    }
+    if old.author != note.author {
+        let mut author = Vec::new();
+        write_author(&mut author, &note.author);
+        out.splice(50..author_end, author);
+    }
+    Some(out)
+}
+
 fn encode(notes: &[Marker], other: &[&[u8]]) -> Vec<u8> {
     let mut out = vec![0, 2, 0, 1];
     out.extend_from_slice(&((notes.len() + other.len()) as u32).to_be_bytes());
     for note in notes {
+        if let Some(record) = note
+            .source_note
+            .as_deref()
+            .and_then(|b| edit_record(note, b))
+        {
+            out.extend_from_slice(&((record.len() + 4) as u32).to_be_bytes());
+            out.extend_from_slice(&record);
+            continue;
+        }
         let start = out.len();
         out.extend_from_slice(b"\0\0\0\0txtA\0\x1c\0\x01");
         for side in [20, 200] {
@@ -138,25 +224,9 @@ fn encode(notes: &[Marker], other: &[&[u8]]) -> Vec<u8> {
             out.extend_from_slice(&[component; 2]);
         }
         out.extend_from_slice(&[0, 0]);
-        let len = note.author.floor_char_boundary(255);
-        out.push(len as u8);
-        out.extend_from_slice(&note.author.as_bytes()[..len]);
-        if !out.len().is_multiple_of(2) {
-            out.push(0);
-        }
+        write_author(&mut out, &note.author);
         out.extend_from_slice(&[0; 4]);
-        let length = 2 + 2 * note.text.encode_utf16().count() as u32;
-        out.extend_from_slice(&(length + 12).to_be_bytes());
-        out.extend_from_slice(b"txtC");
-        out.extend_from_slice(&length.to_be_bytes());
-        out.extend_from_slice(&[0xfe, 0xff]);
-        // Photoshop stores paragraph breaks as carriage returns.
-        out.extend(
-            note.text
-                .encode_utf16()
-                .map(|unit| if unit == 10 { 13 } else { unit })
-                .flat_map(u16::to_be_bytes),
-        );
+        write_text(&mut out, note);
         let size = (out.len() - start) as u32;
         out[start..start + 4].copy_from_slice(&size.to_be_bytes());
     }
@@ -222,6 +292,41 @@ mod tests {
         back.annotations.clear(MarkerKind::Note);
         let cleared = read_psd(&write_psd(&back).unwrap()).unwrap();
         assert!(cleared.annotations.markers(MarkerKind::Note).is_empty());
+    }
+
+    #[test]
+    fn preserve_note_records() {
+        let note = Marker {
+            author: "Zoë".into(),
+            ..Marker::default()
+        };
+        let mut data = encode(&[note.clone(), note], &[]);
+        let start = 8;
+        let len = u32::from_be_bytes(data[8..12].try_into().unwrap()) as usize;
+        for offset in [start, start + len] {
+            let record = &mut data[offset..offset + len];
+            record[8] = 1;
+            record[28..32].copy_from_slice(&1234_i32.to_be_bytes());
+            assert_eq!(&record[54..58], b"\x03Zo\x91");
+            record[58..62].copy_from_slice(b"\x01N\x01D");
+        }
+        let mut notes = records(&data).unwrap().notes;
+        assert_eq!(notes[0].author, "Zoë");
+        notes[0].x = 25;
+        notes[0].text = "changed".into();
+        notes[0].color = [10, 20, 30];
+        let saved = encode(&notes, &[]);
+        let decoded = records(&saved).unwrap().notes;
+        assert_eq!(decoded, notes);
+        assert_eq!(&saved[start + 28..start + 32], &1234_i32.to_be_bytes());
+        assert_eq!(&saved[start + 54..start + 62], b"\x03Zo\x91\x01N\x01D");
+        assert!(saved.ends_with(&data[start + len..]));
+        notes.remove(0);
+        notes[0].author = "書".into();
+        let changed = encode(&notes, &[]);
+        assert_eq!(records(&changed).unwrap().notes, notes);
+        assert_eq!(changed[start + 8], 1);
+        assert!(changed.windows(4).any(|s| s == b"\x01N\x01D"));
     }
 
     #[test]

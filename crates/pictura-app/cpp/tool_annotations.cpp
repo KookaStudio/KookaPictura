@@ -25,6 +25,7 @@ public:
     explicit MarkerToolHandler(int kind)
         : kind_(kind)
     {
+        if (kind == kNote) addOptions(&notes_);
     }
 
     void onActivate(ToolServices& ctx) override { ctx_ = &ctx; }
@@ -54,7 +55,11 @@ public:
         if (hit >= 0) {
             dragged_ = hit;
         } else if (!alt) {
-            dragged_ = add_marker(*v, kind_, qRound(imagePos.x()), qRound(imagePos.y()));
+            const auto& defaults = notes_.get();
+            dragged_ = kind_ == kNote
+                ? add_note(*v, qRound(imagePos.x()), qRound(imagePos.y()),
+                           defaults.author, defaults.color.rgb())
+                : add_marker(*v, kind_, qRound(imagePos.x()), qRound(imagePos.y()));
             if (dragged_ < 0) {
                 ctx.refused(QObject::tr("Color Sampler: all four samplers are placed."));
                 return true;
@@ -115,6 +120,7 @@ public:
 
 private:
     const int kind_;
+    NoteGroup notes_;
     int dragged_ = -1;
     QPoint start_;
     ToolServices* ctx_ = nullptr;

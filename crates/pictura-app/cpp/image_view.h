@@ -479,7 +479,6 @@ public:
         return std::any_of(sliceOverlay_.cbegin(), sliceOverlay_.cend(),
                            [](const SliceOverlay& s) { return s.selected; });
     }
-
     // Annotation overlay (image space): numbered color-sampler crosshairs,
     // note glyphs (the `currentNote` index outlined), and numbered Count marks,
     // shown with any tool, plus the Ruler's measuring line while that tool is
