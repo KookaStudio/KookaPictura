@@ -178,7 +178,7 @@ public:
 
     // Set an absolute zoom about a widget-space anchor (clamped to 0.01x..32x).
     void setZoom(double zoom, const QPointF& anchor);
-    // View > Print Size: one image inch at one logical screen inch (96 / ppi).
+    // View > Print Size: one image inch per physical inch of the current screen.
     void printSize(double ppi);
 
     // Set the widget-space offset directly, clamped by the reveal margin. The

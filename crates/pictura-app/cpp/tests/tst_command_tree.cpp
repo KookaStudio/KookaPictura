@@ -9,6 +9,7 @@
 #include <QtGui/QImage>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPalette>
+#include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QMenu>
@@ -16,6 +17,7 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 
+#include "canvas_range.h"
 #include "commands.h"
 #include "defringe_dialog.h"
 #include "frame.h"
@@ -536,8 +538,13 @@ void CommandTreeTest::toolboxZoomMenu()
     QVERIFY2(qAbs(canvas->zoom() - 2.0) < 1e-6, "200% sets the zoom");
     menu->actions().at(1)->trigger(); // 100%
     QVERIFY2(qAbs(canvas->zoom() - 1.0) < 1e-6, "100% sets the zoom");
-    menu->actions().at(3)->trigger(); // Print Size (72 ppi default -> 96/72)
-    QVERIFY2(qAbs(canvas->zoom() - 96.0 / 72.0) < 1e-6, "Print Size follows the resolution");
+    const QScreen* display = canvas->screen();
+    QVERIFY(display);
+    const auto target = pictura::printSizeZoom(72.0, display->physicalDotsPerInch(),
+                                               display->logicalDotsPerInch());
+    const double expected = qBound(0.01, target.value_or(canvas->zoom()), 32.0);
+    menu->actions().at(3)->trigger(); // Print Size
+    QCOMPARE(canvas->zoom(), expected);
     canvas->setZoom(8.0, centre);
     menu->actions().at(0)->trigger(); // Fit on Screen
     QVERIFY2(canvas->zoom() < 8.0, "Fit on Screen fits the document");
