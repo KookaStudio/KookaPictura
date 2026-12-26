@@ -61,6 +61,7 @@ pub fn outline_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
         Some(_) => flat_paths(spec),
         None if crate::type_block::is_block(spec) => block_paths(spec),
         None if crate::type_warp::is_warped(spec) => warped_paths(spec),
+        None if crate::type_runs::is_mixed(spec) => mixed_paths(spec),
         None => flat_paths(spec),
     }
 }
@@ -112,6 +113,47 @@ fn flat_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
         let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
         let mut decoration = Subpath {
             points: corners.into_iter().map(|p| corner(to_doc(p))).collect(),
+            closed: true,
+        };
+        normalize_winding(std::slice::from_mut(&mut decoration));
+        out.push(decoration);
+    }
+    Some(out)
+}
+
+/// Type with several styles: each glyph in its run's face, size and position.
+fn mixed_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
+    let layout = crate::type_runs::layout(spec)?;
+    let mut context = ScaleContext::new();
+    let mut out = Vec::new();
+    for glyph in layout.glyphs() {
+        let style = &layout.styles[glyph.style];
+        let m = glyph.matrix.map(f64::from);
+        let (pen_x, pen_y) = (f64::from(glyph.x), f64::from(glyph.y));
+        let place = |p: Point| {
+            let (x, y) = (f64::from(p.x), -f64::from(p.y));
+            map(
+                spec,
+                pen_x + m[0] * x + m[2] * y,
+                pen_y + m[1] * x + m[3] * y,
+            )
+        };
+        let mut scaler = style.face(glyph).scaler(&mut context, style.paint.size);
+        let Some(mut outline) = scaler.scale_outline(glyph.id) else {
+            continue;
+        };
+        if style.paint.embolden > 0.0 {
+            outline.embolden(style.paint.embolden, style.paint.embolden);
+        }
+        let mut contours = contour_subpaths(outline.points(), outline.verbs(), place);
+        normalize_winding(&mut contours);
+        out.extend(contours);
+    }
+    for (rect, _) in layout.decorations() {
+        let [x0, y0, x1, y1] = rect.map(f64::from);
+        let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+        let mut decoration = Subpath {
+            points: corners.map(|(x, y)| corner(map(spec, x, y))).to_vec(),
             closed: true,
         };
         normalize_winding(std::slice::from_mut(&mut decoration));

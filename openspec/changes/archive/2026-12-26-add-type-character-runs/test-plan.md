@@ -1,0 +1,29 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `tcr_size` | Double-click the middle word, set 96, commit | Only it is 96; one state | `tst_type_character_runs::resizesOnlyTheSelectedWord` |
+| `tcr_attributes` | Set font, color, tracking, underline on a word | Only it changes; size kept | `tst_type_character_runs::attributesApplyToTheSelection` |
+| `tcr_caret` | Set a size at a caret, type | New text has the size | `tst_type_character_runs::caretStylesTypedText` |
+| `tcr_layer` | Set a color on a mixed layer with no session | All take it; sizes kept | `tst_type_character_runs::layerChangeKeepsOtherDifferences` |
+| `tcr_mixed_field` | Select across two sizes, focus and leave the field | Blank size, shown color, no change | `tst_type_character_runs::mixedFieldsAreBlank` |
+| `tcr_edit` | Splice text around and inside a styled word | Styles follow; lengths match | `tst_type_character_runs::runsFollowEdits` |
+| `tcr_metrics` | Lay out 24 px text with a 96 px word and a second line | Largest metrics; one baseline; each line its own leading below | `pictura-render::mixed_line_uses_its_largest_run` |
+| `tcr_wrap` | Enlarge a word in a box | Breaks by run widths; ink inside | `pictura-render::mixed_text_wraps_by_run_widths` |
+| `tcr_caret_stops` | Read stops for mixed text with an emoji | One per UTF-16 boundary, at the pens | `pictura-render::mixed_caret_stops_match_the_pens` |
+| `tcr_uniform` | Split text into equal runs | Same pixels and bytes | `pictura-render::equal_runs_are_one_style` |
+| `tcr_psd` | Save and reopen three runs | Same runs, text, pixels | `pictura-render::mixed_runs_survive_a_psd_round_trip` |
+| `tcr_import` | Edit one run of an imported layer | Other run and unknown keys kept | `pictura-codec::editing_one_run_keeps_the_others` |
+| `tcr_history` | Resize a word, undo, redo, replay | Runs match at each step | `tst_type_character_runs::undoAndActionsKeepRuns` |
+| `tcr_single_style` | Resize a selected character of vertical type | All text resizes | `tst_type_character_runs::verticalTypeKeepsOneStyle` |
+| An unmodeled key survives a re-set | Re-set a one-run layer that carries an unknown key | Key and value kept | `pictura-codec::re_author_preserves_unmodeled_keys_and_merges_the_model` |
+| A layer without EngineData is authored complete | Author type from scratch | Full skeleton | `pictura-codec::no_existing_engine_data_authors_a_complete_skeleton` |
+| A multi-run block keeps its runs | Re-set a two-run layer with one run edited | Two runs; the other unchanged | `pictura-codec::editing_one_run_keeps_the_others` |
+| A multi-run block is re-authored to the model's single run | Re-set a two-run layer in one style | One run | `pictura-codec::one_style_replaces_several_runs` |
+| `tout_path_bounds` | Trace a one-run layer | Within one pixel of the ink | `tst_type_menu::createWorkPath` |
+| `tout_path_replaces` | Create two work paths, then undo | Undo restores the first | `tst_type_menu::createWorkPathReplaces` |
+| `tout_path_no_outlines` | Try an outline-less face | Disabled; no state | `tst_type_menu::outlineRefusals` |
+| `tout_warped` | Trace warped type | Follows the warp | `tst_type_menu::warpedOutlines` |
+| `tout_onpath` | Trace type on a path | Follows the path | `tst_type_menu::onPathOutlines` |
+| `tout_area` | Trace area type | Covers the laid-out glyphs | `tst_type_menu::areaOutlines` |
+| CS6 comparison | Open a saved mixed layer in Photoshop CS6; compare runs and line spacing | Runs editable; spacing alike | manual: needs a Photoshop CS6 installation |

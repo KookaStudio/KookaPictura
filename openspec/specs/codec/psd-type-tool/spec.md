@@ -113,12 +113,12 @@ language, or direction and reading the block back SHALL report the same value.
 
 When the author rewrites a type block that already exists on a layer, it SHALL
 parse the existing EngineData and overwrite only the modelled keys of the text's
-single style run and single paragraph sheet, so every other key of that block
-survives with its value. When the layer carries no existing EngineData, the
-author SHALL emit a complete skeleton with the documented defaults. Text whose
-EngineData holds more than one style run is outside the model: its re-author
-collapses to the single modelled run, and per-paragraph properties beyond the
-first paragraph are likewise collapsed, both as documented ceilings.
+style runs and single paragraph sheet, so every other key of that block
+survives with its value. Each written style run SHALL start from the existing
+run at its position when the count is unchanged, else from the run that covered
+its first character. When the layer carries no existing EngineData, the
+author SHALL emit a complete skeleton with the documented defaults. Per-paragraph properties beyond the first
+paragraph are collapsed, a documented ceiling.
 
 #### Scenario: An unmodeled key survives a re-set
 
@@ -130,10 +130,15 @@ first paragraph are likewise collapsed, both as documented ceilings.
 - **WHEN** a new type layer is authored with no existing EngineData
 - **THEN** the emitted block contains the full style and paragraph skeleton with documented defaults
 
+#### Scenario: A multi-run block keeps its runs
+
+- **WHEN** a type layer whose EngineData holds two style runs is re-set with one run edited
+- **THEN** the result holds two style runs and the other run keeps its attributes and unmodeled keys
+
 #### Scenario: A multi-run block is re-authored to the model's single run
 
-- **WHEN** a type layer whose EngineData holds two style runs is re-set
-- **THEN** the result holds one style run (the collapse is a documented ceiling, not a recorded event)
+- **WHEN** a type layer whose EngineData holds two style runs is re-set in one style
+- **THEN** the result holds one style run
 
 ### Requirement: Authored type blocks follow Photoshop's layout
 

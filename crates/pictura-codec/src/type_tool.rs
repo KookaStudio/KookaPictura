@@ -212,24 +212,31 @@ fn engine_data_view(text: &DescValue) -> (Vec<String>, Option<TextStyle>, Option
     if let Some(anti_alias) = descriptor_ant_alias(items) {
         style.character.anti_alias = anti_alias;
     }
-    apply_type_style(items, style.font.as_deref(), &mut style.character);
+    if let Some(object) = get_object_item(items, crate::type_write::TYPE_STYLE_KEY.as_bytes()) {
+        apply_type_style(object, style.font.as_deref(), &mut style.character);
+    }
+    if let Some(DescValue::List(objects)) =
+        get_object_item(items, crate::type_write::TYPE_RUNS_KEY.as_bytes())
+    {
+        if objects.len() == style.runs.len() {
+            for (object, run) in objects.iter().zip(&mut style.runs) {
+                apply_type_style(object, run.font.as_deref(), &mut run.character);
+            }
+        }
+    }
+    for run in &mut style.runs {
+        run.character.anti_alias = style.character.anti_alias;
+    }
     (fonts, Some(style), crate::type_shape::extract_box(&root))
 }
 
-/// Overlay the private `picturaTypeStyle` object, when the descriptor carries
-/// one, on the style EngineData gave: it holds what Photoshop's layout has no
+/// Overlay a private `picturaTypeStyle` object on the style EngineData gave: it holds what Photoshop's layout has no
 /// key for. Without it (Photoshop files, earlier Pictura files) the EngineData
 /// values stand. The object is stale, and ignored, when its `fontName` no
-/// longer names `face`, the font EngineData's first run uses: another tool
+/// longer names `face`, the font EngineData's run uses: another tool
 /// rewrote the font and kept the unknown key.
-fn apply_type_style(
-    items: &[(Vec<u8>, DescValue)],
-    face: Option<&str>,
-    c: &mut pictura_core::CharacterAttrs,
-) {
-    let Some(DescValue::Object { items, .. }) =
-        get_object_item(items, crate::type_write::TYPE_STYLE_KEY.as_bytes())
-    else {
+fn apply_type_style(object: &DescValue, face: Option<&str>, c: &mut pictura_core::CharacterAttrs) {
+    let DescValue::Object { items, .. } = object else {
         return;
     };
     let text = |name: &[u8]| match get_object_item(items, name) {

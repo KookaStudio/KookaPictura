@@ -14,6 +14,8 @@
 //! ponytail: vertical type sets every character upright on a fixed
 //! `ascent + descent` cell — no `vert` alternates, rotated Latin, or tate-chu-yoko.
 
+use std::borrow::Cow;
+
 use pictura_core::{
     AntiAlias, BitDepth, Channel, CharacterAttrs, ColorMode, Document, Layer, LayerBlock,
     LayoutLine, LockFlags, PixelBuffer, PlacedGlyph, PsdRect, RasterRequest, TextAlign, TextLayout,
@@ -185,6 +187,7 @@ pub(crate) fn render_view(spec: &TypeSpec) -> TypeTool {
             paragraph: spec.paragraph.clone(),
             applied_character_style: None,
             applied_paragraph_style: None,
+            runs: spec.runs.clone(),
         }),
         vertical: spec.vertical,
         box_bounds: spec.box_bounds,
@@ -206,6 +209,8 @@ pub fn render_type(spec: &TypeSpec) -> Option<(PsdRect, PixelBuffer)> {
         crate::type_block::render(spec, rect)?
     } else if crate::type_warp::is_warped(spec) {
         crate::type_warp::render(spec, rect)?
+    } else if crate::type_runs::is_mixed(spec) {
+        crate::type_runs::render(spec, rect)?
     } else if spec.matrix == TypeSpec::IDENTITY {
         render_text_buffer(&render_view(spec), rect.width(), rect.height())?
     } else {
@@ -275,7 +280,7 @@ fn render_mapped(spec: &TypeSpec, rect: PsdRect) -> Option<PixelBuffer> {
 }
 
 /// `a · b` for linear parts in the `TySh` order (`xx, xy, yx, yy`).
-fn compose(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
+pub(crate) fn compose(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
     [
         a[0] * b[0] + a[2] * b[1],
         a[1] * b[0] + a[3] * b[1],
@@ -533,12 +538,24 @@ pub fn type_layer_at(doc: &Document, x: f64, y: f64) -> Option<String> {
     walk(&doc.layers, "", x, y)
 }
 
+/// `run` with its family named as [`type_layer_spec`] names the first run's.
+pub(crate) fn named_run(run: &pictura_core::CharacterRun) -> pictura_core::CharacterRun {
+    let mut run = run.clone();
+    let family = &run.character.font_family;
+    if family.is_empty() || Some(family) == run.font.as_ref() {
+        let name = run.font.clone().unwrap_or_default();
+        run.character.font_family = crate::fonts::font_family(&name).unwrap_or(name);
+    }
+    run
+}
+
 /// The spec a type layer reopens with: its text, the full character and
 /// paragraph attributes, and its orientation, the origin following the layer if
 /// it moved since its `TySh` transform was written, and the transform's linear
 /// part as `matrix`.
 ///
-/// ponytail: one style for the whole text (the first run's).
+/// ponytail: vertical, warped, on-path and Dynamic Text type takes its first
+/// run's style throughout.
 pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
     let tool = layer.type_tool()?;
     let style = tool.style.as_ref()?;
@@ -566,6 +583,7 @@ pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
         box_bounds: tool.box_bounds,
         path: crate::type_dynamic::tool_path(tool),
         character,
+        runs: style.runs.iter().map(named_run).collect(),
         paragraph: style.paragraph.clone(),
         applied_character_style: layer.applied_character_style.clone(),
         applied_paragraph_style: layer.applied_paragraph_style.clone(),
@@ -573,6 +591,7 @@ pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
         warp: pictura_codec::decode_type_warp(&tool.warp_desc),
         block: crate::type_block::tool_block(tool),
     };
+    spec = crate::type_runs::fit_type_runs(spec);
     if let Some(placed) = type_placement(&spec) {
         let dx = f64::from(layer.rect.left - placed.rect.left);
         let dy = f64::from(layer.rect.top - placed.rect.top);
@@ -591,8 +610,6 @@ pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
 /// a missing or non-type layer, blanking a nonempty layer, or a document that
 /// is not 8-bit RGB. An existing blank layer can still be restyled.
 ///
-/// ponytail: an opened layer's own `TySh` (several runs, paragraph type) is
-/// replaced by the single-run authored one; its warp is carried by `spec`.
 pub fn replace_type_layer(doc: &mut Document, path: &str, spec: &TypeSpec) -> bool {
     replace_type_content(doc, path, spec, false)
 }
@@ -602,6 +619,7 @@ pub fn replace_variable_text(doc: &mut Document, path: &str, text: &str) -> bool
         return false;
     };
     spec.text = text.into();
+    let spec = crate::type_runs::fit_type_runs(spec);
     replace_type_content(doc, path, &spec, true)
 }
 
@@ -614,6 +632,14 @@ fn replace_type_content(
     if !rgb8(doc) {
         return false;
     }
+    let mut spec = Cow::Borrowed(spec);
+    if let Some(style) = crate::resolve_path(doc, path)
+        .and_then(|layer| layer.type_tool()?.style.as_ref())
+        .filter(|_| !spec.runs.is_empty())
+    {
+        crate::type_runs::keep_face_names(&mut spec.to_mut().runs, style);
+    }
+    let spec = spec.as_ref();
     let Some((existing, font_name, rect, bounds, was_blank)) = crate::resolve_path(doc, path)
         .and_then(|layer| Some((layer.rect, layer.type_tool()?)))
         .map(|(rect, tool)| {
@@ -719,6 +745,7 @@ pub fn apply_type_style(doc: &mut Document, path: &str, name: &str, paragraph: b
     );
     spec.character = resolved.character;
     spec.paragraph = resolved.paragraph;
+    crate::type_runs::restyle_runs(&mut spec, &styles, name, paragraph);
     if !replace_type_layer(doc, path, &spec) {
         return false;
     }

@@ -209,6 +209,7 @@ void TypeSessionPanelsTest::reopenedCharacterEditsSession()
     const int base = f.view->history_index();
     reopen(f);
     QVERIFY(character_->editingEnabledForTest());
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
 
     const QImage plain = f.canvas->typeOverlayImageForTest();
     QVERIFY2(!plain.isNull(), "the text previews");
@@ -339,9 +340,11 @@ void TypeSessionPanelsTest::panelsEditMaskSession()
     character_->refresh();
     paragraph_->refresh();
     QTest::keyClicks(f.canvas, QStringLiteral("MASK"));
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
     const QImage shown = f.canvas->typeOverlayImageForTest();
     typeSize(character_, QStringLiteral("48"));
     QVERIFY2(f.canvas->typeOverlayImageForTest() != shown, "the size previews at once");
+    QTest::keyClick(f.canvas, Qt::Key_End);
     const QLineF caret = f.canvas->typeOverlayCaretForTest();
     paragraph_->justifyFieldForTest()->setCurrentIndex(1);
     QVERIFY2(f.canvas->typeOverlayCaretForTest() != caret, "the justification previews at once");
@@ -475,6 +478,7 @@ void TypeSessionPanelsTest::optionsBarEditSurvivesPanelEdit()
     const QString path = makeTypeLayer(f);
     QVERIFY2(!path.isEmpty(), "a type layer");
     reopen(f);
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
 
     auto group = f.tools->optionsFor<pictura::TypeGroup>(pictura::ToolId::HorizontalType);
     pictura::TypeOptions o = group->get();

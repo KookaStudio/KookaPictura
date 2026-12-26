@@ -20,7 +20,7 @@ use crate::type_layer::{align_factor, leading_px, map, type_lines};
 use crate::type_style::shape_styled;
 
 /// Float slack: a line measured at exactly the box width still fits it.
-const FIT: f32 = 0.01;
+pub(crate) const FIT: f32 = 0.01;
 
 /// One laid-out line. `soft` is a wrap inside a hard line, whose end boundary
 /// is the next line's start (no character is consumed there).
@@ -134,12 +134,58 @@ pub(crate) fn vertical_cell(bundled: &BundledText, c: &CharacterAttrs) -> f32 {
     (bundled.ascent(size) + bundled.descent(size)) * (c.vertical_scale / 100.0) as f32
 }
 
-/// Break `line` to the first piece's width and then the remaining width, and
-/// append its pieces to `out`.
+/// Break a line of characters, `whitespace` or not, to the first piece's width
+/// and then the remaining width: each piece's range. `measure` gives the
+/// advance of a range.
 ///
 /// ponytail: each candidate break re-shapes its prefix, so a line costs
 /// O(n²) shaping in its length (a single long unbroken word most of all).
 /// Fine for interactive type; cache per-glyph advances if long paragraphs lag.
+pub(crate) fn wrap_ranges(
+    whitespace: &[bool],
+    first_width: f32,
+    rest_width: f32,
+    measure: &dyn Fn(usize, usize) -> f32,
+) -> Vec<(usize, usize)> {
+    let n = whitespace.len();
+    if n == 0 {
+        return vec![(0, 0)];
+    }
+    let mut out = Vec::new();
+    let mut start = 0;
+    while start < n {
+        let width = if start == 0 { first_width } else { rest_width };
+        // The furthest break (after a run of spaces, or the line's end) whose
+        // ink fits the width.
+        let mut best = None;
+        let mut i = start;
+        while i < n {
+            while i < n && !whitespace[i] {
+                i += 1;
+            }
+            let ink_end = i;
+            while i < n && whitespace[i] {
+                i += 1;
+            }
+            if measure(start, ink_end) > width + FIT {
+                break;
+            }
+            best = Some(i);
+        }
+        let end = best.unwrap_or_else(|| {
+            let mut end = start + 1;
+            while end < n && measure(start, end + 1) <= width + FIT {
+                end += 1;
+            }
+            end
+        });
+        out.push((start, end));
+        start = end;
+    }
+    out
+}
+
+/// [`wrap_ranges`] for a line of text, its pieces appended to `out`.
 fn wrap_line(
     line: &str,
     first_width: f32,
@@ -148,51 +194,17 @@ fn wrap_line(
     out: &mut Vec<VisualLine>,
 ) {
     let chars: Vec<char> = line.chars().collect();
-    let n = chars.len();
+    let whitespace: Vec<bool> = chars.iter().map(|ch| ch.is_whitespace()).collect();
     let text = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
-    if n == 0 {
-        out.push(VisualLine {
-            text: String::new(),
-            soft: false,
-            first: true,
-        });
-        return;
-    }
-    let mut start = 0;
-    let mut first = true;
-    while start < n {
-        let width = if first { first_width } else { rest_width };
-        // The furthest break (after a run of spaces, or the line's end) whose
-        // ink fits the width.
-        let mut best = None;
-        let mut i = start;
-        while i < n {
-            while i < n && !chars[i].is_whitespace() {
-                i += 1;
-            }
-            let ink_end = i;
-            while i < n && chars[i].is_whitespace() {
-                i += 1;
-            }
-            if measure(&text(start, ink_end)) > width + FIT {
-                break;
-            }
-            best = Some(i);
-        }
-        let end = best.unwrap_or_else(|| {
-            let mut end = start + 1;
-            while end < n && measure(&text(start, end + 1)) <= width + FIT {
-                end += 1;
-            }
-            end
-        });
+    let ranges = wrap_ranges(&whitespace, first_width, rest_width, &|a, b| {
+        measure(&text(a, b))
+    });
+    for (start, end) in ranges {
         out.push(VisualLine {
             text: text(start, end),
-            soft: end < n,
-            first,
+            soft: end < chars.len(),
+            first: start == 0,
         });
-        start = end;
-        first = false;
     }
 }
 
@@ -434,6 +446,9 @@ pub fn type_overflows(spec: &TypeSpec) -> bool {
     {
         return crate::type_path::layout_path(spec).is_some_and(|layout| layout.overflow);
     }
+    if let Some(mixed) = crate::type_runs::layout(spec) {
+        return spec.box_bounds.is_some() && mixed.overflows();
+    }
     box_lines(spec).is_some_and(|lines| lines.visible < lines.lines.len())
 }
 
@@ -477,6 +492,9 @@ pub fn type_to_paragraph(spec: &TypeSpec) -> Option<TypeSpec> {
 pub fn type_to_point(spec: &TypeSpec) -> Option<TypeSpec> {
     if spec.path.is_some() {
         return None;
+    }
+    if crate::type_runs::is_mixed(spec) {
+        return crate::type_runs::to_point(spec);
     }
     let b = spec.box_bounds?;
     let bundled = face_for(&spec.character.font_family, &spec.character.font_style)?;

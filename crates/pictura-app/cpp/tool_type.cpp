@@ -19,9 +19,9 @@
 // re-sets it in place (`type_api::EditSession::commit`); the mask tools start new type.
 // Ported from photorust's CanvasView type entry (typeKeyPress / commit).
 //
-// ponytail: no input-method composition, a reopened layer is retyped in one
-// style (its first run's), and the box handles only resize (rotate and skew
-// come from Free Transform on the committed layer).
+// ponytail: no input-method composition, copied text carries no style, and the
+// box handles only resize (rotate and skew come from Free Transform on the
+// committed layer).
 
 #include "tool_handler.h"
 #include "tool_sessions.h"
@@ -36,6 +36,7 @@
 #include "type_frame.h"
 #include "type_ink.h"
 #include "type_key_filter.h"
+#include "type_style_runs.h"
 #include "type_text_edit.h"
 
 #include "api/layers_bridge.h"
@@ -70,14 +71,6 @@ constexpr int kCursorHandle = 2;
 constexpr int kCursorRotate = 3;
 constexpr int kCursorPivot = 4;
 constexpr int kCursorTypeOnPath = 5;
-
-// The three settings a Type session edits: where the text sits, its character
-// attributes, and its paragraph attributes.
-struct TypeEdit {
-    TypeSetting placement{};
-    CharacterSetting character;
-    ParagraphSetting paragraph;
-};
 
 class TypeToolHandler : public ToolHandler, public TextSession {
 public:
@@ -137,56 +130,57 @@ public:
     {
         ctx_ = &ctx;
         if (!active_ && !syncing_) {
-            syncLayerSize();
+            syncLayer();
         }
     }
 
-    // While typing, the bar restyles the text being typed. Otherwise a change
-    // re-sets the selected type layer, as CS6's bar does with a type layer
-    // selected: only the field that changed, as one state.
+    // While typing, the bar restyles the selected text or what is typed next.
+    // Otherwise a change re-sets the selected type layer, as CS6's bar does with
+    // a type layer selected: only the field that changed, as one state.
     void onOptionsChanged(ToolServices& ctx) override
     {
         ctx_ = &ctx;
         const TypeOptions now = type_->get();
-        const TypeOptions was = known_;
-        known_ = now;
+        const TypeOptions was = std::exchange(known_, now);
+        if (syncing_) {
+            return;
+        }
+        const bool justified = now.justification != was.justification;
         if (active_) {
-            if (now.size != barSize_) {
-                rawSize_ = now.size / textScale();
-                barSize_ = now.size;
+            if (const TypeStyleEdit edit = typeOptionsEdit(was, now, textScale())) {
+                edit_.editStyle(edit, oneStyle());
+            }
+            if (justified) {
+                paragraph_.justify = now.justification;
             }
             refreshOverlay();
             return;
         }
         PictureView* v = ctx.view();
-        if (syncing_ || !v || layerPath_.isEmpty()) {
+        if (!v || layerPath_.isEmpty()) {
             return;
         }
-        const pictura::type_api::LayerType layer = pictura::type_api::readLayer(*v, layerPath_);
+        pictura::type_api::LayerType layer = pictura::type_api::readLayer(*v, layerPath_);
         if (!layer.isType) {
             return;
         }
-        TypeSetting s = layer.spec.setting;
-        CharacterSetting c = layer.spec.character;
-        ParagraphSetting p = layer.spec.paragraph;
-        QString family = familyForFontName(layer.spec.font);
-        if (now.family != was.family) {
-            family = now.family;
+        const double scale = pictura::type_api::glyphScale(layer.spec.setting);
+        const TypeStyleEdit edit = typeOptionsEdit(was, now, scale);
+        editTypeStyle(layer.spec, [&edit](TypeStyle& style) {
+            if (edit) {
+                edit(style);
+            }
+        });
+        if (justified) {
+            layer.spec.paragraph.justify = now.justification;
         }
-        if (now.size != was.size) {
-            c.size = now.size / pictura::type_api::glyphScale(s);
+        registerTypeFont(layer.spec.font, layer.spec.character.font_style);
+        if (type_action::updateLayer(ctx, *v, layerPath_, layer.spec)
+            && !layer.spec.setting.runs.empty()) {
+            loadLayerOptions(true);
+        } else {
+            clearMixed();
         }
-        if (now.antialias != was.antialias) {
-            c.anti_alias = now.antialias;
-        }
-        if (now.color != was.color) {
-            c.color = now.color.rgba();
-        }
-        if (now.justification != was.justification) {
-            p.justify = now.justification;
-        }
-        registerTypeFont(family, c.font_style);
-        type_action::updateLayer(ctx, *v, layerPath_, {layer.spec.text, family, s, c, p});
     }
 
     bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
@@ -262,12 +256,10 @@ public:
             }
             if (!movingText_) {
                 movingText_ = true;
-                const TypeEdit edit = currentSetting();
-                const QRect rect = previewRect(edit_.text(), edit);
+                const pictura::type_api::TypeSpec spec = currentSpec();
+                const QRect rect = previewRect(spec);
                 const QByteArray rgba =
-                    rect.isEmpty()
-                        ? QByteArray()
-                        : pictura::type_api::previewRgba({edit_.text(), type_->get().family, edit.placement, edit.character, edit.paragraph});
+                    rect.isEmpty() ? QByteArray() : pictura::type_api::previewRgba(spec);
                 movingInk_ = typeInkBox(rect, rgba);
                 movingBox_ = (frame_.pathKind == 2 ? frame_.pathPolygon : frame_.polygon()).boundingRect();
                 movingInkOrigin_ = frame_.origin;
@@ -339,7 +331,6 @@ public:
             if (ImageView* canvas = ctx.canvas()) {
                 canvas->clearDragSizeHint();
             }
-            showSessionSize();
             refreshOverlay();
             return;
         }
@@ -372,38 +363,36 @@ public:
         const QPointer<PictureView> v = view_;
         std::optional<pictura::type_api::EditSession> session = std::exchange(editSession_, std::nullopt);
         const bool current = v == ctx->view();
-        const QString text = edit_.text();
         const SelectionMode mode = mode_;
-        const TypeEdit edit = currentSetting();
-        const QString family = type_->get().family;
-        registerTypeFont(family, edit.character.font_style);
+        const pictura::type_api::TypeSpec spec = currentSpec();
+        registerTypeFont(spec.font, spec.character.font_style);
         endSession();
         if (!v) {
             return true;
         }
         if (session) {
             const QString editPath = session->path();
-            if (session->commit({text, family, edit.placement, edit.character, edit.paragraph})) {
-                type_action::recordSpec(*ctx, "type.edit.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+            if (session->commit(spec)) {
+                type_action::recordSpec(*ctx, "type.edit.layer", spec);
                 if (current) ctx->notifyLayerCreated(editPath);
             }
             return true;
         }
-        if (text.trimmed().isEmpty()) {
+        if (spec.text.trimmed().isEmpty()) {
             return true;
         }
         if (mask_) {
-            if (pictura::type_api::commitMask(*v, {text, family, edit.placement, edit.character, edit.paragraph}, selectionModeString(mode))) {
-                type_action::recordSpec(*ctx, "type.new.mask", {text, family, edit.placement, edit.character, edit.paragraph}, QJsonObject{{QStringLiteral("mode"), selectionModeString(mode)}});
+            if (pictura::type_api::commitMask(*v, spec, selectionModeString(mode))) {
+                type_action::recordSpec(*ctx, "type.new.mask", spec, QJsonObject{{QStringLiteral("mode"), selectionModeString(mode)}});
                 ctx->emitSelectionCommitted();
             }
             return true;
         }
-        const QString created = pictura::type_api::commitLayer(*v, {text, family, edit.placement, edit.character, edit.paragraph});
+        const QString created = pictura::type_api::commitLayer(*v, spec);
         if (created.isEmpty()) {
             ctx->refused(QStringLiteral("Type layers can only be added to an 8-bit RGB document"));
         } else {
-            type_action::recordSpec(*ctx, "type.new.layer", {text, family, edit.placement, edit.character, edit.paragraph});
+            type_action::recordSpec(*ctx, "type.new.layer", spec);
             if (current) ctx->notifyLayerCreated(created);
         }
         return true;
@@ -526,32 +515,18 @@ public:
         }
     }
 
-    bool textCharacter(CharacterSetting& character, QString& family) const override
+    QList<TypeStyle> textStyles() const override
     {
-        if (!active_) {
-            return false;
-        }
-        character = currentSetting().character;
-        family = type_->get().family;
-        return true;
+        return active_ ? shownStyles() : QList<TypeStyle>();
     }
 
-    // The options bar's fields (family, size, colour, anti-aliasing) stay in
-    // the shared TypeOptions; the rest rides on the session.
-    bool setTextCharacter(const CharacterSetting& character, const QString& family) override
+    bool editTextStyle(const TypeStyleEdit& edit) override
     {
-        if (!active_) {
-            return false;
+        if (active_) {
+            edit_.editStyle(edit, oneStyle());
+            refreshOverlay();
         }
-        character_ = character;
-        TypeOptions o = type_->get();
-        o.family = family.isEmpty() ? o.family : family;
-        setSessionSize(o, character.size);
-        o.color = QColor::fromRgba(character.color);
-        o.antialias = character.anti_alias;
-        type_->set(o);
-        refreshOverlay();
-        return true;
+        return active_;
     }
 
     double textScale() const override
@@ -566,7 +541,7 @@ public:
         if (!active_) {
             return false;
         }
-        paragraph = currentSetting().paragraph;
+        paragraph = paragraph_;
         return true;
     }
 
@@ -578,13 +553,16 @@ public:
         paragraph_ = paragraph;
         TypeOptions o = type_->get();
         o.justification = paragraph.justify;
-        type_->set(o);
+        syncOptions(o);
         refreshOverlay();
         return true;
     }
 
     bool previewTextColor(const QColor& color) override
     {
+        if (type_->get().colorMixed) {
+            return false;
+        }
         if (active_) {
             TypeOptions o = type_->get();
             o.color = color;
@@ -595,15 +573,12 @@ public:
         if (!v || layerPath_.isEmpty()) {
             return false;
         }
-        const pictura::type_api::LayerType layer = pictura::type_api::readLayer(*v, layerPath_);
+        pictura::type_api::LayerType layer = pictura::type_api::readLayer(*v, layerPath_);
         if (!layer.isType) {
             return false;
         }
-        CharacterSetting c = layer.spec.character;
-        c.color = color.rgba();
-        return pictura::type_api::previewLayer(
-            *v, layerPath_, {layer.spec.text, familyForFontName(layer.spec.font), layer.spec.setting,
-                             c, layer.spec.paragraph});
+        editTypeStyle(layer.spec, [&color](TypeStyle& s) { s.character.color = color.rgba(); });
+        return pictura::type_api::previewLayer(*v, layerPath_, layer.spec);
     }
 
     bool insertText(const QString& text) override
@@ -627,17 +602,20 @@ private:
         view_ = &v;
         frame_ = TypeFrame();
         frame_.origin = pos;
-        character_.reset();
-        paragraph_.reset();
-        rawSize_ = std::clamp(type_->get().size, kMinTypeSize, kMaxTypeSize);
+        paragraph_ = pictura::type_api::defaultParagraphSetting();
+        paragraph_.justify = type_->get().justification;
+        TypeStyle style{type_->get().family, pictura::type_api::defaultCharacterSetting()};
+        style.character.size = std::clamp(type_->get().size, kMinTypeSize, kMaxTypeSize);
+        style.character.color = type_->get().color.rgba();
+        style.character.anti_alias = type_->get().antialias;
         // New type starts with its placeholder selected, so typing replaces
         // it (Photoshop CC, not CS6); the mask tools make selections, not
         // layers, and start empty.
         if (!mask_ && placeholder_ && *placeholder_) {
-            edit_.reset(kPlaceholderText, 0);
+            edit_.reset(kPlaceholderText, 0, TypeStyleRuns(style, int(kPlaceholderText.size())));
             edit_.selectAll();
         } else {
-            edit_.reset(QString(), 0);
+            edit_.reset(QString(), 0, TypeStyleRuns(style, 0));
         }
         vertical_ = toolVertical_;
         mode_ = ctx.resolveSelectionMode(mods, v.has_selection());
@@ -647,18 +625,28 @@ private:
         if (editSession_) {
             editPath_ = hit;
             const pictura::type_api::TypeSpec layer = pictura::type_api::readLayer(v, hit).spec;
-            edit_.reset(layer.text, 0);
-            const TypeSetting s = layer.setting;
-            vertical_ = s.vertical;
-            frame_.load(s);
-            TypeOptions o = layerOptions(layer);
-            setSessionSize(o, layer.character.size);
-            type_->set(o);
-        } else {
-            showSessionSize();
+            edit_.reset(layer.text, 0, TypeStyleRuns(layer));
+            paragraph_ = layer.paragraph;
+            vertical_ = layer.setting.vertical;
+            frame_.load(layer.setting);
+            TypeOptions o = type_->get();
+            o.justification = layer.paragraph.justify;
+            syncOptions(o);
         }
         if (frame_.pathKind == 0 && !path.isEmpty()) {
             applyPathHit(path);
+        }
+        const TypeOptions bar = type_->get();
+        const TypeOptions fresh = typeOptionsFor(bar, shownStyles(), textScale());
+        if (editSession_ || typeOptionsEdit(bar, fresh, 1.0)) {
+            syncedStyles_.clear();
+            syncStyles();
+        } else {
+            // Nothing to show, and telling the panels would load the font
+            // before a new box is dragged out.
+            known_ = bar;
+            syncedStyles_ = shownStyles();
+            syncedScale_ = textScale();
         }
         filter_ = std::make_unique<TypeKeyFilter>(
             [this]() { return ctx_ && ctx_->canvas() ? ctx_->canvas()->window() : nullptr; },
@@ -676,42 +664,30 @@ private:
         }
     }
 
-    // The bar's options for a layer's type, its size as stored.
-    TypeOptions layerOptions(const pictura::type_api::TypeSpec& layer) const
+    // Vertical, warped, path and Dynamic Text type holds one style.
+    bool oneStyle() const
     {
-        TypeOptions o = type_->get();
-        const QString family = familyForFontName(layer.font);
-        if (!family.isEmpty()) {
-            o.family = family;
-        }
-        o.size = layer.character.size;
-        o.justification = layer.paragraph.justify;
-        o.color = QColor::fromRgba(layer.character.color);
-        o.antialias = layer.character.anti_alias;
-        return o;
+        return vertical_ || frame_.pathKind != 0 || !frame_.warpStyle.isEmpty()
+            || frame_.dynamicShape != 0;
     }
 
-    // Make `raw` the session's stored size and show it in `o` as it measures
-    // on the canvas. The raw size is kept apart so nothing is lost to scaling.
-    void setSessionSize(TypeOptions& o, double raw)
+    QList<TypeStyle> shownStyles() const
     {
-        rawSize_ = raw;
-        o.size = raw * textScale();
-        o = clampOptions(o);
-        barSize_ = o.size;
+        return oneStyle() ? QList<TypeStyle>{edit_.styles().at(0)} : edit_.selectedStyles();
     }
 
-    // A box gesture may have scaled the text: show its new size.
-    void showSessionSize()
+    // Show the selection's or the caret's styles in the bar and the panels, at
+    // the size they measure on the canvas.
+    void syncStyles()
     {
-        TypeOptions o = type_->get();
-        const double was = o.size;
-        setSessionSize(o, rawSize_);
-        if (qAbs(o.size - was) > 1e-6) {
-            type_->set(o);
-        } else {
-            barSize_ = was;
+        const QList<TypeStyle> styles = shownStyles();
+        const double scale = textScale();
+        if (styles == syncedStyles_ && scale == syncedScale_) {
+            return;
         }
+        syncedStyles_ = styles;
+        syncedScale_ = scale;
+        syncOptions(typeOptionsFor(type_->get(), styles, scale));
     }
 
     void applyPathHit(const QVector<double>& hit)
@@ -918,27 +894,40 @@ private:
         return box.adjusted(-slack, -slack, slack, slack).contains(pos);
     }
 
-    // Show the selected type layer's family, size, and alignment in the bar
-    // (once per selection), without re-setting it.
-    void loadLayerOptions()
+    // Show the selected type layer's styles and alignment in the bar (once per
+    // selection, or when `reload`), without re-setting it.
+    void loadLayerOptions(bool reload = false)
     {
         PictureView* v = ctx_ ? ctx_->view() : nullptr;
         const QString path = v ? layer_selection_anchor(*v) : QString();
-        if (path == layerPath_) {
-            syncLayerSize();
+        if (path == layerPath_ && !reload) {
+            syncLayer();
             return;
         }
         layerPath_ = path;
         const pictura::type_api::LayerType layer =
             path.isEmpty() ? pictura::type_api::LayerType{} : pictura::type_api::readLayer(*v, path);
         if (!layer.isType) {
+            clearMixed();
             known_ = ctx_ ? type_->get() : TypeOptions{};
             return;
         }
-        TypeOptions o = layerOptions(layer.spec);
-        o.size *= pictura::type_api::glyphScale(layer.spec.setting);
+        TypeOptions o = typeOptionsFor(type_->get(), typeStyles(layer.spec),
+                                       pictura::type_api::glyphScale(layer.spec.setting));
+        o.justification = layer.spec.paragraph.justify;
         layerSize_ = o.size;
+        layerMixed_ = !layer.spec.setting.runs.empty();
+        layerHistory_ = v->history_index();
         syncOptions(o);
+    }
+
+    void clearMixed()
+    {
+        TypeOptions o = type_->get();
+        if (o.familyMixed || o.sizeMixed || o.colorMixed) {
+            o.familyMixed = o.sizeMixed = o.colorMixed = false;
+            syncOptions(o);
+        }
     }
 
     void syncOptions(const TypeOptions& o)
@@ -949,12 +938,21 @@ private:
         known_ = type_->get();
     }
 
-    // The selected layer's size changed under the bar (Free Transform, undo).
-    void syncLayerSize()
+    // The selected layer's size or runs changed under the bar (Free Transform,
+    // undo).
+    void syncLayer()
     {
         PictureView* v = ctx_ ? ctx_->view() : nullptr;
         if (!v || layerPath_.isEmpty() || !v->layer_is_type(layerPath_)) {
             return;
+        }
+        // Undo can bring runs back or take them away.
+        if (v->history_index() != layerHistory_) {
+            layerHistory_ = v->history_index();
+            if (layerMixed_ || !pictura::type_api::readLayer(*v, layerPath_).spec.setting.runs.empty()) {
+                loadLayerOptions(true);
+                return;
+            }
         }
         const double shown = pictura::type_api::layerCharacterSetting(*v, layerPath_).size
             * pictura::type_api::layerGlyphScale(*v, layerPath_);
@@ -999,8 +997,8 @@ private:
         view_ = nullptr;
         editPath_.clear();
         editSession_.reset();
-        character_.reset();
-        paragraph_.reset();
+        syncedStyles_.clear();
+        layerHistory_ = -1;
         edit_.reset(QString(), 0);
         stops_.clear();
         selecting_ = false;
@@ -1018,45 +1016,29 @@ private:
             ctx_->canvas()->clearSmartGuides();
             ctx_->canvas()->clearTypeOverlay();
         }
+        if (was) {
+            clearMixed();
+        }
         if (was && notified_ && ctx_) {
             ctx_->notifyTextEditing(false);
         }
         notified_ = false;
     }
 
-    TypeEdit currentSetting() const
+    pictura::type_api::TypeSpec currentSpec() const
     {
-        const TypeOptions o = type_->get();
-        TypeEdit edit;
-        edit.character = pictura::type_api::defaultCharacterSetting();
-        edit.paragraph = pictura::type_api::defaultParagraphSetting();
-        // A reopened layer keeps its full attribute set; the panels' edits sit
-        // over it, and the bar overrides only the fields it exposes.
-        if (!editPath_.isEmpty() && view_) {
-            const pictura::type_api::LayerType layer = pictura::type_api::readLayer(*view_, editPath_);
-            if (layer.isType) {
-                edit.character = layer.spec.character;
-                edit.paragraph = layer.spec.paragraph;
-            }
-        }
-        if (character_) {
-            edit.character = *character_;
-        }
-        if (paragraph_) {
-            edit.paragraph = *paragraph_;
-        }
-        edit.character.size = rawSize_;
-        edit.character.color = o.color.rgba();
-        edit.character.anti_alias = o.antialias;
-        edit.paragraph.justify = o.justification;
-        edit.placement.vertical = vertical_;
-        frame_.store(edit.placement);
-        return edit;
+        pictura::type_api::TypeSpec spec{};
+        spec.text = edit_.text();
+        spec.paragraph = paragraph_;
+        spec.setting.vertical = vertical_;
+        frame_.store(spec.setting);
+        edit_.styles().store(spec);
+        return spec;
     }
 
-    QRect previewRect(const QString& text, const TypeEdit& edit) const
+    QRect previewRect(const pictura::type_api::TypeSpec& spec) const
     {
-        const QVector<int> r = pictura::type_api::previewRect({text, type_->get().family, edit.placement, edit.character, edit.paragraph});
+        const QVector<int> r = pictura::type_api::previewRect(spec);
         return r.size() == 4 ? QRect(r[0], r[1], r[2], r[3]) : QRect();
     }
 
@@ -1069,7 +1051,10 @@ private:
         }
         // Keep a new box off the font load until its drag ends.
         textPreview = textPreview && notified_;
-        const TypeEdit edit = currentSetting();
+        if (textPreview && frame_.gesture() == TypeFrame::Gesture::None) {
+            syncStyles();
+        }
+        const pictura::type_api::TypeSpec spec = currentSpec();
         ImageView::TypeOverlay overlay;
         overlay.active = true;
         overlay.mask = mask_;
@@ -1078,17 +1063,15 @@ private:
         stops_.clear();
         frame_.pointBox.reset();
         if (textPreview) {
-            const QString& text = edit_.text();
-            const QString family = type_->get().family;
-            registerTypeFont(family, edit.character.font_style);
-            const QVector<double> stops = pictura::type_api::caretStops({text, family, edit.placement, edit.character, edit.paragraph});
+            registerTypeFont(spec.font, spec.character.font_style);
+            const QVector<double> stops = pictura::type_api::caretStops(spec);
             for (int i = 0; i + 3 < stops.size(); i += 4) {
                 stops_.append(QLineF(stops[i], stops[i + 1], stops[i + 2], stops[i + 3]));
             }
-            const QRect rect = previewRect(text, edit);
+            const QRect rect = previewRect(spec);
             const QByteArray rgba = rect.isEmpty()
                 ? QByteArray()
-                : pictura::type_api::previewRgba({text, family, edit.placement, edit.character, edit.paragraph});
+                : pictura::type_api::previewRgba(spec);
             overlay.image = typePreviewImage(rect, rgba, mask_);
             overlay.topLeft = overlay.image.isNull() ? QPoint() : rect.topLeft();
             if (edit_.caret() < stops_.size()) {
@@ -1096,21 +1079,21 @@ private:
             }
             overlay.selection = typeSelectionShapes(edit_, stops_);
             overlay.lightInk = typeDarkUnder(*view_, overlay.caret);
-            const QVector<double> lines = pictura::type_api::baselines({text, family, edit.placement, edit.character, edit.paragraph});
+            const QVector<double> lines = pictura::type_api::baselines(spec);
             for (int i = 0; i + 3 < lines.size(); i += 4) {
                 overlay.baselines.append(QLineF(lines[i], lines[i + 1], lines[i + 2], lines[i + 3]));
             }
             if (!frame_.paragraph && ctrlHeld_) {
-                const QVector<double> b = pictura::type_api::localBounds({text, family, edit.placement, edit.character, edit.paragraph});
+                const QVector<double> b = pictura::type_api::localBounds(spec);
                 if (b.size() == 4) {
                     frame_.pointBox = std::array<double, 4>{b[0], b[1], b[2], b[3]};
                 }
             }
             if (frame_.paragraph || frame_.pathKind == 1) {
-                overlay.overflow = pictura::type_api::overflows({text, family, edit.placement, edit.character, edit.paragraph});
+                overlay.overflow = pictura::type_api::overflows(spec);
             }
             if (frame_.pathKind == 1) {
-                const QVector<double> point = pictura::type_api::pathOverflowPoint({text, family, edit.placement, edit.character, edit.paragraph});
+                const QVector<double> point = pictura::type_api::pathOverflowPoint(spec);
                 if (point.size() == 2) {
                     overlay.hasOverflowPoint = true;
                     overlay.overflowPoint = QPointF(point[0], point[1]);
@@ -1177,12 +1160,13 @@ private:
     TypeOptions known_;
     // That layer's size on the canvas when the bar last followed it.
     double layerSize_ = 0.0;
-    // The session's stored type size, and the bar value that shows it.
-    double rawSize_ = 0.0;
-    double barSize_ = 0.0;
-    // The panels' attributes for this session; unset until they edit them.
-    std::optional<CharacterSetting> character_;
-    std::optional<ParagraphSetting> paragraph_;
+    // Whether that layer holds several styles, and the state it was read at.
+    bool layerMixed_ = false;
+    int layerHistory_ = -1;
+    // The session's styles as the bar and the panels last showed them.
+    QList<TypeStyle> syncedStyles_;
+    double syncedScale_ = 0.0;
+    ParagraphSetting paragraph_{};
     bool syncing_ = false;
     std::unique_ptr<TypeKeyFilter> filter_;
     std::shared_ptr<TypeGroup> type_;

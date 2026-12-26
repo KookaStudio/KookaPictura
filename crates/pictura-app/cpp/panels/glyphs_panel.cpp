@@ -176,12 +176,13 @@ void GlyphsPanel::chooseGlyph(QListWidgetItem* item)
     hint_->hide();
     const QString text = item->text();
     const char32_t code = text.toUcs4().value(0);
-    // The type has one font per layer: switch it to the glyph's family only
+    // Switch the selection or the caret to the glyph's family only
     // when the current one has nothing at this code point, rather than put an
     // empty box in the document.
     TypeOptions o = type_->get();
     if (!QFontMetrics(QFont(o.family)).inFontUcs4(code)) {
         o.family = family_->currentFont().family();
+        o.familyMixed = false;
         type_->set(o);
     }
     session->insertText(text);

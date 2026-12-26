@@ -5,12 +5,12 @@
 //! `tests/fixtures/photoshop_type_layout.txt` pins it. Data Pictura models
 //! beyond it lives in the text descriptor's private `picturaTypeStyle`.
 
-use pictura_core::{Composer, KerningMode, Leading, TypeSpec};
+use pictura_core::{CharacterAttrs, Composer, KerningMode, Leading, TypeSpec};
 
-use super::{engine_body, font_baseline, font_caps, postscript_name, LANGUAGE_INDEX_DEFAULT};
+use super::{engine_body, font_baseline, font_caps, written_runs, LANGUAGE_INDEX_DEFAULT};
 use crate::encode_engine_data;
 
-/// The face's index in the written `/FontSet`: `AdobeInvisFont` comes first.
+/// The first face's index in the written `/FontSet`, after `AdobeInvisFont`.
 const FACE_INDEX: usize = 1;
 
 /// Photoshop's two kinsoku (East Asian line-breaking) sets: name, NoStart,
@@ -72,9 +72,13 @@ impl Dump {
 
 pub(super) fn skeleton_engine_data(spec: &TypeSpec, font_name: Option<&str>) -> Vec<u8> {
     let body = engine_body(&spec.text);
-    let font = font_name
-        .map(str::to_owned)
-        .unwrap_or_else(|| postscript_name(&spec.character.font_family));
+    let runs = written_runs(spec, font_name, &body);
+    let mut fonts: Vec<&str> = Vec::new();
+    for (_, font, _) in &runs {
+        if !fonts.contains(&font.as_str()) {
+            fonts.push(font);
+        }
+    }
     let mut d = Dump {
         out: b"\n\n".to_vec(),
     };
@@ -84,7 +88,7 @@ pub(super) fn skeleton_engine_data(spec: &TypeSpec, font_name: Option<&str>) -> 
     d.string(3, "/Text", &body);
     d.close(2);
     paragraph_run(&mut d, spec, &body);
-    style_run(&mut d, spec, &body);
+    style_run(&mut d, &runs, &fonts);
     grid_info(&mut d);
     d.line(
         2,
@@ -108,7 +112,7 @@ pub(super) fn skeleton_engine_data(spec: &TypeSpec, font_name: Option<&str>) -> 
     // document offers; identical is right for a lone text layer.
     for name in ["/ResourceDict", "/DocumentResources"] {
         d.open(1, name);
-        resources(&mut d, spec, &font);
+        resources(&mut d, spec, &fonts);
         d.close(1);
     }
     d.close(0);
@@ -186,7 +190,7 @@ fn paragraph_properties(d: &mut Dump, depth: usize, spec: &TypeSpec) {
     d.close(depth);
 }
 
-fn style_run(d: &mut Dump, spec: &TypeSpec, body: &str) {
+fn style_run(d: &mut Dump, runs: &[(usize, String, &CharacterAttrs)], fonts: &[&str]) {
     d.open(2, "/StyleRun");
     d.open(3, "/DefaultRunData");
     d.open(4, "/StyleSheet");
@@ -195,23 +199,23 @@ fn style_run(d: &mut Dump, spec: &TypeSpec, body: &str) {
     d.close(4);
     d.close(3);
     d.line(3, "/RunArray [");
-    d.line(4, "<<");
-    d.open(5, "/StyleSheet");
-    style_sheet_data(d, 6, spec);
-    d.close(5);
-    d.line(4, ">>");
+    for (_, font, c) in runs {
+        let face = fonts.iter().position(|name| name == font).unwrap_or(0);
+        d.line(4, "<<");
+        d.open(5, "/StyleSheet");
+        style_sheet_data(d, 6, c, FACE_INDEX + face);
+        d.close(5);
+        d.line(4, ">>");
+    }
     d.line(3, "]");
-    d.line(
-        3,
-        &format!("/RunLengthArray [ {} ]", body.encode_utf16().count()),
-    );
+    let lengths: Vec<usize> = runs.iter().map(|(len, ..)| *len).collect();
+    d.line(3, &format!("/RunLengthArray [ {} ]", join(&lengths)));
     d.line(3, "/IsJoinable 2");
     d.close(2);
 }
 
 /// One `/StyleSheetData`, with Photoshop's keys in its order.
-fn style_sheet_data(d: &mut Dump, depth: usize, spec: &TypeSpec) {
-    let c = &spec.character;
+fn style_sheet_data(d: &mut Dump, depth: usize, c: &CharacterAttrs, face: usize) {
     let (auto_kerning, kerning) = match c.kerning {
         KerningMode::Manual(value) => (false, value),
         // ponytail: EngineData has no groundable Optical key; it reopens as Metrics.
@@ -223,7 +227,7 @@ fn style_sheet_data(d: &mut Dump, depth: usize, spec: &TypeSpec) {
     };
     d.open(depth, "/StyleSheetData");
     for line in [
-        format!("/Font {FACE_INDEX}"),
+        format!("/Font {face}"),
         format!("/FontSize {}", number(c.size)),
         format!("/FauxBold {}", c.faux_bold),
         format!("/FauxItalic {}", c.faux_italic),
@@ -291,7 +295,7 @@ fn grid_info(d: &mut Dump) {
     d.close(2);
 }
 
-fn resources(d: &mut Dump, spec: &TypeSpec, font: &str) {
+fn resources(d: &mut Dump, spec: &TypeSpec, fonts: &[&str]) {
     d.line(2, "/KinsokuSet [");
     for [name, no_start, no_end, keep, hanging] in KINSOKU_SETS {
         d.line(3, "<<");
@@ -322,13 +326,13 @@ fn resources(d: &mut Dump, spec: &TypeSpec, font: &str) {
     d.line(2, "/StyleSheetSet [");
     d.line(3, "<<");
     d.string(4, "/Name", "Normal RGB");
-    style_sheet_data(d, 4, spec);
+    style_sheet_data(d, 4, &spec.character, FACE_INDEX);
     d.line(3, ">>");
     d.line(2, "]");
     d.line(2, "/FontSet [");
     // ponytail: `/FontType 0` follows the reference for every face; whether it
     // distinguishes OpenType from TrueType is unconfirmed.
-    for name in ["AdobeInvisFont", font] {
+    for name in std::iter::once("AdobeInvisFont").chain(fonts.iter().copied()) {
         d.line(3, "<<");
         d.string(4, "/Name", name);
         d.line(4, "/Script 0");

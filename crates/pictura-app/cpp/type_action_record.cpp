@@ -5,6 +5,7 @@
 
 #include <QtCore/QDataStream>
 #include <QtCore/QIODevice>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonValue>
 
@@ -252,6 +253,15 @@ QJsonObject specToJson(const type_api::TypeSpec& spec)
     o.insert(QStringLiteral("setting"), settingToJson(spec.setting));
     o.insert(QStringLiteral("character"), characterToJson(spec.character));
     o.insert(QStringLiteral("paragraph"), paragraphToJson(spec.paragraph));
+    if (!spec.setting.runs.empty()) {
+        QJsonArray runs;
+        for (const TypeRun& run : spec.setting.runs) {
+            runs.append(QJsonObject{{QStringLiteral("length"), run.length},
+                                    {QStringLiteral("font"), run.font},
+                                    {QStringLiteral("character"), characterToJson(run.character)}});
+        }
+        o.insert(QStringLiteral("runs"), runs);
+    }
     return o;
 }
 
@@ -285,6 +295,13 @@ bool specFromParams(const QJsonObject& params, type_api::TypeSpec& spec)
     spec.setting = settingFromJson(o.value(QStringLiteral("setting")).toObject());
     spec.character = characterFromJson(o.value(QStringLiteral("character")).toObject());
     spec.paragraph = paragraphFromJson(o.value(QStringLiteral("paragraph")).toObject());
+    for (const QJsonValue& value : o.value(QStringLiteral("runs")).toArray()) {
+        const QJsonObject run = value.toObject();
+        spec.setting.runs.push_back(
+            TypeRun{run.value(QStringLiteral("length")).toInt(),
+                    run.value(QStringLiteral("font")).toString(),
+                    characterFromJson(run.value(QStringLiteral("character")).toObject())});
+    }
     return true;
 }
 

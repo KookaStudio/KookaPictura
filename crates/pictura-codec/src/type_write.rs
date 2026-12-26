@@ -15,24 +15,23 @@
 //! photorust's `core/src/psd/text_write.rs`.
 //!
 //! When the layer already has a text descriptor, its EngineData is parsed and
-//! the modelled keys of the single style run, paragraph sheet, and text are
-//! overwritten in place; every other key survives. A block with more than one
-//! style run collapses to the single modelled run (`ponytail:` ceiling named
-//! below). With no parseable block, or one an earlier Pictura wrote in its own
+//! the modelled keys of the style runs, paragraph sheet, and text are
+//! overwritten in place; every other key survives, each written run starting
+//! from the original run it matches. With no parseable block, or one an earlier Pictura wrote in its own
 //! layout, the from-scratch skeleton is emitted.
 
 mod photoshop_layout;
 
 use pictura_core::warp::{TextWarp, WarpStyle};
 use pictura_core::{
-    CharacterAttrs, Composer, DynamicBlock, DynamicText, KerningMode, Leading, TypeSpec, TypeTool,
-    DEFAULT_LANGUAGE,
+    CharacterAttrs, CharacterRun, Composer, DynamicBlock, DynamicText, KerningMode, Leading,
+    TypeSpec, TypeTool, DEFAULT_LANGUAGE,
 };
 
 use crate::descriptor::{get_object_item, write_descriptor, DescValue};
 use crate::encode_engine_data;
 use crate::engine_data::{
-    as_str, extract_fonts, extract_style, get, parse_engine_data, EngineValue,
+    as_list, as_str, extract_fonts, extract_style, get, parse_engine_data, EngineValue,
 };
 use crate::type_tool::{ant_alias_spelling, decode_type_tool, engine_data_payload};
 use photoshop_layout::skeleton_engine_data;
@@ -89,6 +88,13 @@ pub fn author_type_tool(
     if let Some(style) = tool.style.as_mut() {
         if spec.character.kerning == KerningMode::Optical {
             style.character.kerning = KerningMode::Optical;
+        }
+        if style.runs.len() == spec.runs.len() {
+            for (run, authored) in style.runs.iter_mut().zip(&spec.runs) {
+                if authored.character.kerning == KerningMode::Optical {
+                    run.character.kerning = KerningMode::Optical;
+                }
+            }
         }
     }
     tool
@@ -164,11 +170,21 @@ fn text_descriptor(
         (key("TextIndex"), DescValue::Long(0)),
         (key("EngineData"), DescValue::Raw(raw)),
     ];
-    let face = written_face(&engine);
+    let (face, faces) = written_faces(&engine);
     items.push((
         key(TYPE_STYLE_KEY),
         type_style_object(&spec.character, &face),
     ));
+    if !spec.runs.is_empty() {
+        let runs = spec.runs.iter().zip(&faces);
+        items.push((
+            key(TYPE_RUNS_KEY),
+            DescValue::List(
+                runs.map(|(run, face)| type_style_object(&run.character, face))
+                    .collect(),
+            ),
+        ));
+    }
     if let Some(dynamic) = spec.path.as_ref().and_then(|path| path.dynamic) {
         items.push((key(DYNAMIC_TEXT_KEY), dynamic_object(dynamic)));
     } else if let Some(block) = spec
@@ -191,13 +207,56 @@ pub(crate) const DYNAMIC_TEXT_KEY: &str = "picturaDynamicText";
 /// still names the face EngineData's first run uses.
 pub(crate) const TYPE_STYLE_KEY: &str = "picturaTypeStyle";
 
-/// The face EngineData's first style run names, as the reader decodes it, so
-/// the private object can tell when another tool has changed the font.
-fn written_face(engine: &[u8]) -> String {
-    parse_engine_data(engine)
-        .ok()
-        .and_then(|root| extract_style(&root, &extract_fonts(&root)).font)
-        .unwrap_or_default()
+/// As [`TYPE_STYLE_KEY`], one object per run of text with several styles.
+pub(crate) const TYPE_RUNS_KEY: &str = "picturaTypeRuns";
+
+/// The faces EngineData's first style run and each of its runs name, as the
+/// reader decodes them, so the private objects can tell when another tool has
+/// changed the font.
+fn written_faces(engine: &[u8]) -> (String, Vec<String>) {
+    let Ok(root) = parse_engine_data(engine) else {
+        return Default::default();
+    };
+    let style = extract_style(&root, &extract_fonts(&root));
+    let runs = style.runs.into_iter();
+    (
+        style.font.unwrap_or_default(),
+        runs.map(|run| run.font.unwrap_or_default()).collect(),
+    )
+}
+
+/// The style runs to write over `body`: `spec`'s runs, or its one style, each
+/// with its face's PostScript name. The last run counts the closing return.
+fn written_runs<'a>(
+    spec: &'a TypeSpec,
+    font_name: Option<&str>,
+    body: &str,
+) -> Vec<(usize, String, &'a CharacterAttrs)> {
+    let total = body.encode_utf16().count();
+    let name = |known: Option<&str>, c: &CharacterAttrs| {
+        known
+            .map(str::to_owned)
+            .unwrap_or_else(|| postscript_name(&c.font_family))
+    };
+    if spec.runs.is_empty() {
+        let c = &spec.character;
+        return vec![(total, name(font_name, c), c)];
+    }
+    let before: usize = spec.runs[..spec.runs.len() - 1].iter().map(|r| r.len).sum();
+    let last = spec.runs.len() - 1;
+    let written = |(i, run): (usize, &'a CharacterRun)| {
+        let len = if i == last {
+            total.saturating_sub(before)
+        } else {
+            run.len
+        };
+        (
+            len,
+            name(run.font.as_deref(), &run.character),
+            &run.character,
+        )
+    };
+    spec.runs.iter().enumerate().map(written).collect()
 }
 
 fn type_style_object(c: &CharacterAttrs, face: &str) -> DescValue {
@@ -359,15 +418,14 @@ pub fn type_tool_has_uniform_runs(tool: &TypeTool) -> bool {
 }
 
 /// Overwrite the modelled keys of the parsed tree, preserving every unmodeled
-/// one; collapse style runs to one and rebuild the paragraph runs to match the
-/// text.
+/// one; rebuild the style and paragraph runs to match the text.
 fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<&str>) {
-    let font = font_name
-        .map(str::to_owned)
-        .unwrap_or_else(|| postscript_name(&spec.character.font_family));
-    let font_index = ensure_font(root, &font);
     let body = engine_body(&spec.text);
-    let style_total = body.encode_utf16().count() as i64;
+    let runs: Vec<(usize, i64, &CharacterAttrs)> = written_runs(spec, font_name, &body)
+        .into_iter()
+        .map(|(len, font, c)| (len, ensure_font(root, &font), c))
+        .collect();
+    let font_index = runs[0].1;
     let para_lengths: Vec<i64> = paragraph_lengths(&body)
         .into_iter()
         .map(|n| n as i64)
@@ -396,20 +454,24 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
     );
 
     let style_run = child(engine, "StyleRun");
-    let style_template = {
-        let entry = first_entry(style_run);
-        merge_character(style_data_of(entry), spec, font_index);
-        entry.clone()
-    };
-    set_child(
-        style_run,
-        "RunArray",
-        EngineValue::List(vec![style_template]),
-    );
+    let templates = run_templates(style_run, &runs);
+    let entries = templates
+        .into_iter()
+        .zip(&runs)
+        .map(|(mut entry, (_, font, c))| {
+            merge_character(style_data_of(&mut entry), c, *font);
+            entry
+        })
+        .collect();
+    set_child(style_run, "RunArray", EngineValue::List(entries));
     set_child(
         style_run,
         "RunLengthArray",
-        EngineValue::List(vec![EngineValue::Int(style_total)]),
+        EngineValue::List(
+            runs.iter()
+                .map(|(len, ..)| EngineValue::Int(*len as i64))
+                .collect(),
+        ),
     );
 
     let para_run = child(engine, "ParagraphRun");
@@ -435,7 +497,7 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
             continue;
         };
         if let Some(data) = set_style_data(res, "StyleSheetSet") {
-            merge_character(data, spec, font_index);
+            merge_character(data, &spec.character, font_index);
         }
         if let Some(props) = set_paragraph_props(res, "ParagraphSheetSet") {
             merge_paragraph(props, spec);
@@ -443,10 +505,40 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
     }
 }
 
+/// The original run each of `runs` starts from: its namesake when no run was
+/// added or removed, else the one that covered its first character.
+fn run_templates(
+    style_run: &mut EngineValue,
+    runs: &[(usize, i64, &CharacterAttrs)],
+) -> Vec<EngineValue> {
+    first_entry(style_run);
+    let original = get(style_run, "RunArray").map_or(&[][..], as_list);
+    let lengths = get(style_run, "RunLengthArray").map_or(&[][..], as_list);
+    if runs.len() == original.len() || original.len() == 1 {
+        let entry = |i: usize| original[i.min(original.len() - 1)].clone();
+        return (0..runs.len()).map(entry).collect();
+    }
+    let mut ends = Vec::new();
+    for len in lengths {
+        let len = match len {
+            EngineValue::Int(n) => usize::try_from(*n).unwrap_or(0),
+            _ => 0,
+        };
+        ends.push(ends.last().copied().unwrap_or(0) + len);
+    }
+    let mut start = 0;
+    runs.iter()
+        .map(|(len, ..)| {
+            let covering = ends.iter().position(|end| start < *end);
+            start += len;
+            original[covering.unwrap_or(original.len()).min(original.len() - 1)].clone()
+        })
+        .collect()
+}
+
 /// Overwrite the modelled character keys of one `StyleSheetData`, preserving
 /// the rest.
-fn merge_character(data: &mut EngineValue, spec: &TypeSpec, font_index: i64) {
-    let c = &spec.character;
+fn merge_character(data: &mut EngineValue, c: &CharacterAttrs, font_index: i64) {
     set_child(data, "Font", EngineValue::Int(font_index));
     set_child(data, "FontSize", EngineValue::Double(c.size));
     match c.leading {

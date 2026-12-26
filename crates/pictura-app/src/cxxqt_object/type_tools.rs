@@ -69,6 +69,17 @@ pub mod ffi {
         dynamic_reverse: bool,
         block_word_gap: f64,
         block_line_gap: f64,
+        /// The text's styles in order when it holds several; empty when the
+        /// character set that rides beside covers all of it.
+        runs: Vec<TypeRun>,
+    }
+
+    /// `length` UTF-16 units of text in the family `font` and `character`.
+    #[namespace = "pictura"]
+    struct TypeRun {
+        length: i32,
+        font: QString,
+        character: CharacterSetting,
     }
 
     /// The character attribute set as the bridge carries it: enums as `i32`
@@ -78,6 +89,7 @@ pub mod ffi {
     /// family and PostScript style ride separately: `font_style` here, the
     /// family on the bridge functions' dedicated `font` argument.
     #[namespace = "pictura"]
+    #[derive(PartialEq)]
     struct CharacterSetting {
         font_style: QString,
         size: f64,

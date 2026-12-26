@@ -24,6 +24,7 @@ namespace pictura::type_api {
 
 using pictura::CharacterSetting;
 using pictura::ParagraphSetting;
+using pictura::TypeRun;
 using pictura::TypeSetting;
 
 /// Everything that sets a run of type: its text, font, placement setting and

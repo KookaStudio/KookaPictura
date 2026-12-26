@@ -309,6 +309,12 @@ struct TypeOptions {
     int justification = 0;
     // The text colour: the foreground colour, or a reopened layer's colour.
     QColor color = Qt::black;
+    // The selected text holds several values of a field, which then shows
+    // blank; the value above is the first one's. Setting a field clears its
+    // mark. Never saved.
+    bool familyMixed = false;
+    bool sizeMixed = false;
+    bool colorMixed = false;
 };
 
 // One Clone Source panel slot: the Alt-clicked source point; the offset the

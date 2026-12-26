@@ -7,7 +7,7 @@ Turn a live type layer's glyph outlines into a document work path or a shape lay
 
 ### Requirement: Create Work Path traces a type layer
 
-`Type > Create Work Path` SHALL trace the current type layer's glyph outlines in document pixels into the document's single work path, leave the type layer unchanged, make the work path the active Paths-panel row, and record exactly one `Create Work Path` state. A new work path SHALL replace the previous work path. The command SHALL be disabled for a non-type layer, a face without outline data, a document whose type layers cannot be re-set, or an open Type tool session, and SHALL record no state when it does not apply. The outline follows the engine's single-run type model (the first style run), which is a documented ceiling for an imported layer with multiple style runs.
+`Type > Create Work Path` SHALL trace the current type layer's glyph outlines in document pixels into the document's single work path, leave the type layer unchanged, make the work path the active Paths-panel row, and record exactly one `Create Work Path` state. A new work path SHALL replace the previous work path. The command SHALL be disabled for a non-type layer, a face without outline data, a document whose type layers cannot be re-set, or an open Type tool session, and SHALL record no state when it does not apply. The outline of a layer with several character styles SHALL follow every run.
 
 #### Scenario: The path follows the rendered type [tout_path_bounds]
 
@@ -55,7 +55,7 @@ Turn a live type layer's glyph outlines into a document work path or a shape lay
 
 ### Requirement: Outline commands cover the type placements
 
-Create Work Path and Convert to Shape SHALL use the visible outlines of warped type, the rotated glyphs of type on a path, and the laid-out glyphs of area type. Area type SHALL trace its laid-out glyphs without the render-time clip to the area path, which is the documented approximation. For point and paragraph type the outline follows the engine's single-run type model (the first style run); a multi-run imported layer may not match its stored pixels.
+Create Work Path and Convert to Shape SHALL use the visible outlines of warped type, the rotated glyphs of type on a path, and the laid-out glyphs of area type. Area type SHALL trace its laid-out glyphs without the render-time clip to the area path, which is the documented approximation. Horizontal point and paragraph type SHALL trace each character run in its own style. Convert to Shape SHALL fill a layer of several colours with its first run's colour, since a shape layer holds one fill.
 
 #### Scenario: Warped type traces its warped outline [tout_warped]
 

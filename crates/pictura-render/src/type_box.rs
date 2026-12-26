@@ -51,6 +51,9 @@ pub(crate) type TextBox = (f32, f32, f32, f32);
 /// `spec`'s text box as `(layout, expanded)`: the layout box the glyphs are set
 /// in, and the layer rect that also covers a hanging first line.
 fn text_box_parts(spec: &TypeSpec) -> Option<(TextBox, TextBox)> {
+    if crate::type_runs::is_mixed(spec) {
+        return crate::type_runs::layout(spec).map(|layout| layout.boxes);
+    }
     let bundled = crate::fonts::face_for(&spec.character.font_family, &spec.character.font_style)?;
     let size = spec.character.size as f32;
     if size.is_nan() || size <= 0.0 {

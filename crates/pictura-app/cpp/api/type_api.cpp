@@ -25,6 +25,15 @@ QVector<double> doubles(const ::rust::Vec<double>& values)
     return out;
 }
 
+// Lay `spec` out in its own faces: each run's, and the fallbacks.
+void registerFaces(const TypeSpec& spec)
+{
+    registerTypeFallbacks();
+    for (const TypeRun& run : spec.setting.runs) {
+        registerTypeFont(run.font, run.character.font_style);
+    }
+}
+
 } // namespace
 
 QString layerAt(const PictureView& view, double x, double y)
@@ -97,7 +106,7 @@ std::uint32_t openTypeFeatures(const QString& family, const QString& style)
 
 QVector<int> previewRect(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     const ::rust::Vec<std::int32_t> rect = ::pictura::type_preview_rect(
         spec.text, spec.font, spec.setting, spec.character, spec.paragraph);
     QVector<int> out;
@@ -110,35 +119,35 @@ QVector<int> previewRect(const TypeSpec& spec)
 
 QVector<double> caretStops(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return doubles(::pictura::type_caret_stops(spec.text, spec.font, spec.setting, spec.character,
                                                spec.paragraph));
 }
 
 QVector<double> baselines(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return doubles(::pictura::type_baselines(spec.text, spec.font, spec.setting, spec.character,
                                              spec.paragraph));
 }
 
 bool overflows(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return ::pictura::type_overflows(spec.text, spec.font, spec.setting, spec.character,
                                      spec.paragraph);
 }
 
 QVector<double> pathOverflowPoint(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return doubles(::pictura::type_path_overflow_point(spec.text, spec.font, spec.setting,
                                                        spec.character, spec.paragraph));
 }
 
 QVector<double> localBounds(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return doubles(::pictura::type_local_bounds(spec.text, spec.font, spec.setting,
                                                 spec.character, spec.paragraph));
 }
@@ -156,7 +165,7 @@ bool convert(PictureView& view, const QString& path, bool paragraph)
 
 QByteArray previewRgba(const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     const ::rust::Vec<std::uint8_t> rgba = ::pictura::type_preview_rgba(
         spec.text, spec.font, spec.setting, spec.character, spec.paragraph);
     return QByteArray(reinterpret_cast<const char*>(rgba.data()), int(rgba.size()));
@@ -164,28 +173,28 @@ QByteArray previewRgba(const TypeSpec& spec)
 
 QString commitLayer(PictureView& view, const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return ::pictura::type_commit_layer(view, spec.text, spec.font, spec.setting, spec.character,
                                         spec.paragraph);
 }
 
 bool commitMask(PictureView& view, const TypeSpec& spec, const QString& mode)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return ::pictura::type_commit_mask(view, spec.text, spec.font, spec.setting, spec.character,
                                        spec.paragraph, mode);
 }
 
 bool updateLayer(PictureView& view, const QString& path, const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return ::pictura::type_update_layer(view, path, spec.text, spec.font, spec.setting,
                                         spec.character, spec.paragraph);
 }
 
 bool previewLayer(PictureView& view, const QString& path, const TypeSpec& spec)
 {
-    registerTypeFallbacks();
+    registerFaces(spec);
     return ::pictura::type_preview_layer(view, path, spec.text, spec.font, spec.setting,
                                          spec.character, spec.paragraph);
 }

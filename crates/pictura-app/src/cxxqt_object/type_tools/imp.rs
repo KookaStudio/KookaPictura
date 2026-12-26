@@ -333,6 +333,7 @@ pub(super) fn type_layer_setting(view: &PictureView, path: &QString) -> TypeSett
             dynamic_reverse: false,
             block_word_gap: 0.0,
             block_line_gap: 0.0,
+            runs: Vec::new(),
         },
         |spec| placement_setting(&spec),
     )
@@ -988,6 +989,7 @@ pub(super) fn type_load_defaults(
     let mut built = previous.clone();
     built.character = character_attrs(character);
     built.character.font_family = font.to_string();
+    built.runs.clear();
     built.paragraph = paragraph_attrs(paragraph);
     built.overrides = edited_overrides(&previous, &built);
     let replaced = view

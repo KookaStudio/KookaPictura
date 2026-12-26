@@ -168,6 +168,9 @@ pub fn type_caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
     {
         return crate::type_path::caret_stops(spec);
     }
+    if let Some(mixed) = crate::type_runs::layout(spec) {
+        return mixed.caret_stops(spec);
+    }
     let block = crate::type_block::caret_stops(spec);
     if !block.is_empty() {
         return block;
@@ -205,6 +208,9 @@ pub fn type_baselines(spec: &TypeSpec) -> Vec<[f64; 4]> {
     }
     if crate::type_block::is_block(spec) {
         return crate::type_block::baselines(spec);
+    }
+    if let Some(mixed) = crate::type_runs::layout(spec) {
+        return mixed.baselines(spec);
     }
     let Some((lines, t)) = caret_lines(spec) else {
         return Vec::new();

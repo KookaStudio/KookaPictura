@@ -25,8 +25,8 @@ pub fn replace_type_fonts(doc: &mut Document, missing: &[&str]) -> usize {
                 format!("{prefix}/{i}")
             };
             walk(layer.children(), &path, missing, out);
-            let font = crate::type_layer_spec(layer).map(|s| s.character.font_family);
-            if font.is_some_and(|f| missing.contains(&f.as_str())) {
+            let fonts = crate::type_layer_spec(layer).map(type_families);
+            if fonts.is_some_and(|f| f.iter().any(|f| missing.contains(&f.as_str()))) {
                 out.push(path);
             }
         }
@@ -40,21 +40,41 @@ pub fn replace_type_fonts(doc: &mut Document, missing: &[&str]) -> usize {
             else {
                 return false;
             };
-            spec.character.font_family = REPLACEMENT_FONT.to_string();
-            spec.character.font_style = REPLACEMENT_STYLE.to_string();
+            let first = missing.contains(&spec.character.font_family.as_str());
+            let runs = spec.runs.iter_mut().map(|run| {
+                run.font = None;
+                &mut run.character
+            });
+            for character in std::iter::once(&mut spec.character).chain(runs) {
+                if missing.contains(&character.font_family.as_str()) {
+                    character.font_family = REPLACEMENT_FONT.to_string();
+                    character.font_style = REPLACEMENT_STYLE.to_string();
+                }
+            }
+            let spec_runs = std::mem::take(&mut spec.runs);
+            spec.runs = pictura_core::normalize_runs(spec_runs, &spec.text);
             // A manual family or style override would win over the character
             // set when a style re-resolves the run, so each follows the
             // replacement.
             let overrides = &mut spec.overrides.character;
-            if overrides.font_family.is_some() {
+            if first && overrides.font_family.is_some() {
                 overrides.font_family = Some(REPLACEMENT_FONT.to_string());
             }
-            if overrides.font_style.is_some() {
+            if first && overrides.font_style.is_some() {
                 overrides.font_style = Some(REPLACEMENT_STYLE.to_string());
             }
             crate::replace_type_layer(doc, path, &spec)
         })
         .count()
+}
+
+/// The families `spec` is set in, one per run.
+pub fn type_families(spec: pictura_core::TypeSpec) -> Vec<String> {
+    if spec.runs.is_empty() {
+        return vec![spec.character.font_family];
+    }
+    let families = spec.runs.into_iter().map(|run| run.character.font_family);
+    families.collect()
 }
 
 #[cfg(test)]

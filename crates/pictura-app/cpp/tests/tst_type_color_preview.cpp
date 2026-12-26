@@ -331,6 +331,7 @@ void TypeColorPreviewTest::characterPanelColorEditsReopenedSession()
     const int base = f.view->history_index();
     f.drag({QPointF(30, 45)});
     QVERIFY(f.tools->textSession() && f.tools->textSession()->textActive());
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
     panel->refresh();
     auto* swatch = panel->findChild<QToolButton*>(QStringLiteral("characterColor"));
     QVERIFY2(swatch && swatch->isEnabled(), "panel colour swatch");

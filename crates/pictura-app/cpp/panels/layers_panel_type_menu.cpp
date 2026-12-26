@@ -3,6 +3,7 @@
 
 #include "layers_panel.h"
 
+#include "type_style_runs.h"
 #include "api/type_api.h"
 #include "command_ids.h"
 #include "commands.h"
@@ -117,7 +118,9 @@ void LayersPanel::addTypeRows(QMenu& menu, const QString& path, bool& emitted)
         action->setChecked(antiAlias == i);
         antiAliasGroup->addAction(action);
         connect(action, &QAction::triggered, this, [update, i] {
-            update([i](type_api::TypeSpec& spec) { spec.character.anti_alias = i; });
+            update([i](type_api::TypeSpec& spec) {
+                editTypeStyle(spec, [i](TypeStyle& style) { style.character.anti_alias = i; });
+            });
         });
     }
     addUnimplemented(menu, tr("Windows LCD"));

@@ -21,6 +21,7 @@
 #include "google_fonts_store.h"
 #include "type_action_record.h"
 #include "type_fonts.h"
+#include "type_style_runs.h"
 #include "warp_text_dialog.h"
 
 #include <QtWidgets/QMessageBox>
@@ -188,7 +189,7 @@ void MenuRegistrar::wireTypeOptions()
                 return;
             }
             type_api::TypeSpec spec = type_api::readLayer(*view, path).spec;
-            spec.character.anti_alias = i;
+            editTypeStyle(spec, [i](TypeStyle& style) { style.character.anti_alias = i; });
             if (type_api::updateLayer(*view, path, spec)) {
                 refresh();
             }
@@ -260,7 +261,8 @@ void MenuRegistrar::wireTypeOptions()
                 return;
             }
             type_api::TypeSpec spec = type_api::readLayer(*view, path).spec;
-            spec.character.*(row.field) = !(spec.character.*(row.field));
+            const bool on = !(spec.character.*(row.field));
+            editTypeStyle(spec, [&](TypeStyle& style) { style.character.*(row.field) = on; });
             if (type_api::updateLayer(*view, path, spec)) {
                 refresh();
             }
