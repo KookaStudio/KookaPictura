@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include "api/history_api.h"
 #include "api/layers_api.h"
 
 #include <QtGui/QClipboard>
@@ -150,35 +151,71 @@ void EditClipboardTest::purgeCommands()
         QVERIFY(registry->dispatch(QString::fromLatin1(id)));
     };
 
-    // A copy and two pastes give a multi-step undo stack.
-    pictura::clipboard_copy(*view, view->active_layer_path(), false);
-    dispatch(pictura::command_ids::EditPaste);
-    dispatch(pictura::command_ids::EditPaste);
-    view->history_add_snapshot(QStringLiteral("Snap 1"));
-    QVERIFY(view->history_count() > 1);
+    QVERIFY(view->history_add_snapshot(QStringLiteral("First")));
+    QVERIFY(!view->add_solid_fill(0xff2244aau).isEmpty());
     QVERIFY(view->can_undo());
-    QCOMPARE(pictura::history_snapshot_count(*view), 1);
-
-    // Purge Histories drops the restore point but keeps the undo stack.
-    dispatch(pictura::command_ids::EditPurgeHistories);
-    QCOMPARE(pictura::history_snapshot_count(*view), 0);
-    QVERIFY(view->history_count() > 1);
-    QVERIFY(view->can_undo());
-
-    // Purge Undo collapses the stack to the current state, keeping one row.
     dispatch(pictura::command_ids::EditPurgeUndo);
     QCOMPARE(view->history_count(), 1);
     QVERIFY(!view->can_undo());
+    QCOMPARE(pictura::history_snapshot_count(*view), 1);
 
-    // Purge All also empties the clipboard.
-    view->history_add_snapshot(QStringLiteral("Snap 2"));
-    pictura::clipboard_copy(*view, view->active_layer_path(), false);
+    QVERIFY(frame.newDocument(QStringLiteral("Other"), 8, 8, QStringLiteral("rgb"), 8,
+                              QStringLiteral("white")));
+    auto* other = frame.activeView();
+    QVERIFY(other && other != view);
+    const int otherDoc = frame.activeDocumentIndex();
+    QVERIFY(other->history_add_snapshot(QStringLiteral("Second")));
+    QClipboard* system = QGuiApplication::clipboard();
+
+    for (const char* command : {pictura::command_ids::EditPurgeHistories,
+                                pictura::command_ids::EditPurgeAll}) {
+        for (auto* target : {view, other}) {
+            QVERIFY(!target->add_solid_fill(0xff336699u).isEmpty());
+            QVERIFY(!target->add_solid_fill(0xffaa4422u).isEmpty());
+            QVERIFY(pictura::history_api::undo(*target));
+            QVERIFY(target->can_undo());
+            QVERIFY(target->can_redo());
+        }
+        const auto firstPixel = view->sample_argb(0, 0);
+        const auto secondPixel = other->sample_argb(0, 0);
+        dispatch(pictura::command_ids::EditCopyMerged);
+        QVERIFY(pictura::clipboard_has_contents());
+        const QImage exported = system->image();
+        QVERIFY(!exported.isNull());
+
+        dispatch(command);
+        QCOMPARE(frame.activeView(), other);
+        for (auto* target : {view, other}) {
+            QCOMPARE(target->history_count(), 1);
+            QVERIFY(!target->can_undo());
+            QVERIFY(!target->can_redo());
+            QCOMPARE(pictura::history_snapshot_count(*target), 1);
+        }
+        QCOMPARE(pictura::history_snapshot_label(*view, 0), QStringLiteral("First"));
+        QCOMPARE(pictura::history_snapshot_label(*other, 0), QStringLiteral("Second"));
+        QCOMPARE(view->sample_argb(0, 0), firstPixel);
+        QCOMPARE(other->sample_argb(0, 0), secondPixel);
+        if (command == pictura::command_ids::EditPurgeHistories) {
+            QVERIFY(pictura::clipboard_has_contents());
+            QCOMPARE(system->image(), exported);
+        } else {
+            QVERIFY(!pictura::clipboard_has_contents());
+            QVERIFY(system->image().isNull());
+        }
+    }
+    for (auto* target : {view, other}) {
+        QVERIFY(pictura::history_api::restoreSnapshot(*target, 0));
+        QCOMPARE(target->sample_argb(0, 0), 0xffffffffu);
+    }
+    dispatch(pictura::command_ids::EditCopyMerged);
     QVERIFY(pictura::clipboard_has_contents());
+    QImage foreign(2, 2, QImage::Format_ARGB32);
+    foreign.fill(0xff00ff00u);
+    system->setImage(foreign);
     dispatch(pictura::command_ids::EditPurgeAll);
-    QCOMPARE(pictura::history_snapshot_count(*view), 0);
-    QCOMPARE(view->history_count(), 1);
     QVERIFY(!pictura::clipboard_has_contents());
-
+    QCOMPARE(system->image(), foreign);
+    frame.closeDocument(otherDoc, false);
     frame.closeDocument(doc, false);
 }
 

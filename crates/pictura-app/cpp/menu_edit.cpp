@@ -612,7 +612,7 @@ void MenuRegistrar::registerEditHandlers()
 
     // Purge drops our copy and, if the system clipboard still holds our export,
     // that too; another application's clipboard is left alone.
-    commands_->setHandler(command_ids::EditPurgeClipboard, [this]() {
+    const auto purgeClipboard = [this]() {
         clipboard_purge();
         if (clipboardExported_) {
             clipboardSetting_ = true;
@@ -622,7 +622,8 @@ void MenuRegistrar::registerEditHandlers()
         clipboardMirrored_ = false;
         clipboardExported_ = false;
         refresh();
-    });
+    };
+    commands_->setHandler(command_ids::EditPurgeClipboard, purgeClipboard);
 
     const auto hasDocument = [this]() { return activeView() && activeView()->has_document(); };
     const auto hasContents = []() { return clipboard_has_contents() || systemClipboardHasImage(); };
@@ -645,30 +646,26 @@ void MenuRegistrar::registerEditHandlers()
     commands_->setEnabledProvider(command_ids::EditPurgeClipboard,
                                   []() { return clipboard_has_contents(); });
 
-    // Purge Undo drops the undo stack; Purge Histories drops the named restore
-    // points; Purge All does both (and the clipboard, as CS6's All does).
-    const auto purgeView = [this](auto run) {
-        PictureView* view = activeView();
-        if (view && view->has_document() && run(*view)) {
+    commands_->setHandler(command_ids::EditPurgeUndo, [this]() {
+        if (PictureView* view = activeView(); view && history_api::purgeUndo(*view)) {
             refresh();
         }
-    };
-    commands_->setHandler(command_ids::EditPurgeUndo,
-                          [purgeView]() { purgeView([](PictureView& v) { return history_api::purgeUndo(v); }); });
-    commands_->setHandler(command_ids::EditPurgeHistories, [purgeView]() {
-        purgeView([](PictureView& v) { return history_api::purgeHistories(v); });
     });
-    commands_->setHandler(command_ids::EditPurgeAll, [this, purgeView]() {
-        purgeView([](PictureView& v) { return history_api::purgeAll(v); });
-        clipboard_purge();
-        if (clipboardExported_) {
-            clipboardSetting_ = true;
-            QGuiApplication::clipboard()->clear();
-            clipboardSetting_ = false;
+    // Edit > Purge preserves snapshots, unlike Alt-clear in the History panel.
+    const auto purgeHistories = [this]() {
+        for (int i = 0; i < documentCount(); ++i) {
+            if (PictureView* view = viewAt(i)) {
+                history_api::purgeUndo(*view);
+            }
         }
-        clipboardMirrored_ = false;
-        clipboardExported_ = false;
+    };
+    commands_->setHandler(command_ids::EditPurgeHistories, [this, purgeHistories]() {
+        purgeHistories();
         refresh();
+    });
+    commands_->setHandler(command_ids::EditPurgeAll, [purgeHistories, purgeClipboard]() {
+        purgeHistories();
+        purgeClipboard();
     });
     const auto purgeEnabled = [this]() {
         return activeView() && activeView()->has_document();

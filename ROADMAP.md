@@ -822,7 +822,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Blending Options in layer style presets (#1911) — `.asl` and native presets carry `blendOptions`, the shared New Style dialog offers Include Layer Effects and Include Layer Blending Options, applying a preset replaces or keeps Blending Options by replace/append, and Clear Style resets them. `crates/pictura-codec/src/preset_library/style.rs`; `crates/pictura-app/cpp/new_style_dialog.cpp`.
 - [ ] Channel panel spot channels, Split and Merge, and Panel Options (#513)
 - [x] History Options, Clear History and purge, and New Document from state
-      (#514)
+      (#514). Edit > Purge > Histories and All clear states across open documents
+      and keep snapshots (#1269).
 - [x] Histogram view modes, statistics, the source menu, cache and refresh, and
       the 16/32-bit bins (#515)
 - [x] The Histogram original and adjusted preview while an adjustment previews

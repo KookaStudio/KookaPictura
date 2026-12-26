@@ -73,6 +73,7 @@ private slots:
     void aLargeShapeMoveCommitLandsOffThread();
     void aSmallMoveCommitIsSynchronous();
     void aReadSettlesThePendingMove();
+    void purgeSettlesPendingMove();
     void aSecondPressReusesTheFullPreview();
     void aSecondPressKeepsTheViewPreview();
     void aHoverReadoutDoesNotSettleTheMove();
@@ -459,6 +460,28 @@ void LargeDocumentTest::aReadSettlesThePendingMove()
     // white there, so the sample must settle the worker's composite first.
     QCOMPARE(f.view->sample_argb(40, 104), kRed);
     QVERIFY(!pictura::move_composite_pending(*f.view));
+}
+
+// [purge_pending_move]
+void LargeDocumentTest::purgeSettlesPendingMove()
+{
+    QImage seed(4200, 4200, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("pictura_purge_pending_move"));
+    QVERIFY(f.ok());
+    QVERIFY(pictura::convert_image_mode(*f.view, QStringLiteral("grayscale")));
+    QCOMPARE(f.view->duplicate_layer(0), 1);
+    f.view->set_active_layer(QStringLiteral("1"));
+    pictura::move_composite_set_delay(*f.view, 500);
+    QVERIFY(f.view->commit_move(4, 4));
+    QVERIFY(pictura::move_composite_pending(*f.view));
+
+    QVERIFY(window_->registry()->dispatch(QStringLiteral("edit.purge.histories")));
+    QVERIFY(!pictura::move_composite_pending(*f.view));
+    QCOMPARE(f.view->history_count(), 1);
+    QCOMPARE(f.view->history_label(0), QStringLiteral("Move Layer"));
+    QVERIFY(!f.view->can_undo());
+    QVERIFY(!f.view->can_redo());
 }
 
 // [mcr_second_press]
