@@ -1,5 +1,6 @@
 #include "accessibility.h"
 #include "preferences_dialog.h"
+#include "panels/jump_slider.h"
 #include "guide_colors.h"
 #include "localization.h"
 
@@ -30,7 +31,6 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSizePolicy>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QVBoxLayout>
@@ -442,7 +442,7 @@ QWidget* PreferencesDialog::buildGamutWarningPage()
     auto* opacityLayout = new QHBoxLayout(opacityRow);
     opacityLayout->setContentsMargins(0, 0, 0, 0);
     opacityLayout->addWidget(gamutOpacity_);
-    gamutOpacitySlider_ = new QSlider(Qt::Horizontal, opacityRow);
+    gamutOpacitySlider_ = new JumpSlider(Qt::Horizontal, opacityRow);
     gamutOpacitySlider_->setObjectName(QStringLiteral("preferencesGamutWarningOpacitySlider"));
     gamutOpacitySlider_->setRange(0, 100);
     gamutOpacitySlider_->setValue(savedGamutOpacity_);

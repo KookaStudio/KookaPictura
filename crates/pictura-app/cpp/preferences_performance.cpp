@@ -3,6 +3,7 @@
 // Cache, Scratch Disks and the graphics processor.
 
 #include "preferences_dialog.h"
+#include "panels/jump_slider.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QLocale>
@@ -18,7 +19,6 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -77,7 +77,7 @@ QWidget* PreferencesDialog::buildPerformancePage()
     memoryUsage_->setSuffix(QStringLiteral(" %"));
     memoryUsage_->setValue(60);
     memoryRow->addWidget(memoryUsage_);
-    memorySlider_ = new QSlider(Qt::Horizontal, memory);
+    memorySlider_ = new JumpSlider(Qt::Horizontal, memory);
     memorySlider_->setObjectName(QStringLiteral("preferencesMemorySlider"));
     memorySlider_->setRange(5, 100);
     memorySlider_->setValue(60);

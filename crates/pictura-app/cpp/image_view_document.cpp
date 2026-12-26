@@ -68,6 +68,7 @@ void ImageView::setFilterPreview(const QImage& picture, const QRect& area, bool 
     filterPreview_ = picture;
     filterPreviewArea_ = area;
     filterPreviewReplacesComposite_ = replaceComposite;
+    emit filterPreviewChanged();
     update();
 }
 
@@ -79,6 +80,7 @@ void ImageView::clearFilterPreview()
     filterPreview_ = QImage();
     filterPreviewArea_ = QRect();
     filterPreviewReplacesComposite_ = false;
+    emit filterPreviewChanged();
     update();
 }
 

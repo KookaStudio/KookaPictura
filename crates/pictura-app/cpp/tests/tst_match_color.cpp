@@ -15,6 +15,14 @@
 #include "panels/info_panel.h"
 #include "replace_color_dialog.h"
 #include "tools.h"
+#include "theme.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QToolButton>
+#include <QtGui/QWheelEvent>
 
 #include "api/view_bridge.h"
 
@@ -44,6 +52,11 @@ private slots:
     void rowIsEnabledWithEllipsis();
     void canvasFeedback();
     void tiledSourceClickKeepsTarget();
+    void modelessInfo();
+    void infoSurface();
+    void currentDocumentSource();
+    void targetLifetime();
+    void otherToolTakesOver();
     void preservesOpenColorDialogs();
     void cancelRestoresExactly();
     void neutralizeCommitsOneStateAndUndoRestores();
@@ -57,6 +70,7 @@ private slots:
 private:
     bool openImage(const QColor& color, const QString& name);
     QAction* leaf() const;
+    pictura::MatchColorDialog* openMatchColor();
     QList<pictura::MatchColorDialog::Source> sources() const;
 
     pictura::test::ScopedStateHome stateHome_;
@@ -103,11 +117,23 @@ QList<pictura::MatchColorDialog::Source> MatchColorTest::sources() const
 {
     QList<pictura::MatchColorDialog::Source> out;
     for (int i = 0; i < window_->documentCount(); ++i) {
-        if (window_->viewAt(i) && window_->viewAt(i) != view_) {
+        if (window_->viewAt(i)) {
             out.append({window_->documentName(i), window_->viewAt(i)});
         }
     }
     return out;
+}
+
+pictura::MatchColorDialog* MatchColorTest::openMatchColor()
+{
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    window_->registry()->refresh();
+    if (!leaf() || !leaf()->isEnabled()) return nullptr;
+    leaf()->trigger();
+    for (auto* dialog : window_->findChildren<pictura::MatchColorDialog*>()) {
+        if (dialog->isVisible()) return dialog;
+    }
+    return nullptr;
 }
 
 void MatchColorTest::rowIsEnabledWithEllipsis()
@@ -144,59 +170,44 @@ void MatchColorTest::canvasFeedback()
 
     for (bool commit : {false, true}) {
         info->setCursorPosition({-1, -1});
-        bool sampled = false;
-        QTimer driver;
-        connect(&driver, &QTimer::timeout, this, [&] {
-            pictura::MatchColorDialog* dialog = nullptr;
-            for (auto* widget : QApplication::topLevelWidgets()) {
-                if (!widget->isVisible()) continue;
-                dialog = qobject_cast<pictura::MatchColorDialog*>(widget);
-                if (dialog) break;
-            }
-            if (!dialog) return;
-            driver.stop();
-            // Always finish the nested dialog loop, even if an assertion fails.
-            const auto inspect = [&] {
-                QVERIFY(tools->canvasSamplerActive());
-                QCOMPARE(tools->activeTool(), pictura::ToolId::Hand);
-                QVERIFY(!canvas->panEnabled());
-                QVERIFY(canvas->cursor() == pictura::cursor(QStringLiteral("tool.eyedropper"),
-                                                            eyedropper.hotspotX, eyedropper.hotspotY));
-                const QPointF point = canvas->imageToWidget({5.5, 5.5});
-                QMouseEvent move(QEvent::MouseMove, point, canvas->mapToGlobal(point),
-                                 Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(canvas, &move);
-                QCOMPARE(info->positionTextForTest(), QStringLiteral("5, 5"));
-                QVERIFY(showsRed(original));
-                const QPointF sample = canvas->imageToWidget({8.5, 8.5});
-                for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
-                    const auto held = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
-                    QMouseEvent click(type, sample, canvas->mapToGlobal(sample), Qt::LeftButton,
-                                      held, Qt::NoModifier);
-                    QCoreApplication::sendEvent(canvas, &click);
-                }
-                QCOMPARE(info->positionTextForTest(), QStringLiteral("8, 8"));
-                QCOMPARE(view_->history_count(), history);
-                auto* neutral = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
-                auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorPreview"));
-                QVERIFY(neutral && preview);
-                neutral->setChecked(true);
-                const QRgb adjusted = view_->composite_argb(5, 5);
-                QVERIFY(qRed(adjusted) != qRed(original));
-                QVERIFY(showsRed(adjusted));
-                preview->setChecked(false);
-                QVERIFY(showsRed(original));
-                preview->setChecked(true);
-                QVERIFY(showsRed(adjusted));
-                sampled = true;
-            };
-            inspect();
-            if (commit && sampled) dialog->accept();
-            else dialog->reject();
-        });
-        driver.start(10);
-        leaf()->trigger();
-        QVERIFY(sampled);
+        auto* dialog = openMatchColor();
+        QVERIFY(dialog);
+        QVERIFY(tools->canvasSamplerActive());
+        QCOMPARE(tools->activeTool(), pictura::ToolId::Hand);
+        QVERIFY(!canvas->panEnabled());
+        QVERIFY(canvas->cursor() == pictura::cursor(QStringLiteral("tool.eyedropper"),
+                                                    eyedropper.hotspotX, eyedropper.hotspotY));
+        const QPointF point = canvas->imageToWidget({5.5, 5.5});
+        QMouseEvent move(QEvent::MouseMove, point, canvas->mapToGlobal(point),
+                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &move);
+        QCOMPARE(info->positionTextForTest(), QStringLiteral("5, 5"));
+        QVERIFY(showsRed(original));
+        const QPointF sample = canvas->imageToWidget({8.5, 8.5});
+        for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            const auto held = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
+            QMouseEvent click(type, sample, canvas->mapToGlobal(sample), Qt::LeftButton,
+                              held, Qt::NoModifier);
+            QCoreApplication::sendEvent(canvas, &click);
+        }
+        QCOMPARE(info->positionTextForTest(), QStringLiteral("8, 8"));
+        QCOMPARE(view_->history_count(), history);
+        auto* neutral = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
+        auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorPreview"));
+        QVERIFY(neutral && preview);
+        neutral->setChecked(true);
+        const QImage rendered = canvas->filterPreviewImageForTest();
+        QVERIFY(!rendered.isNull());
+        const QRgb adjusted = rendered.pixelColor(rendered.rect().center()).rgba();
+        QCOMPARE(view_->composite_argb(5, 5), original);
+        QVERIFY(qRed(adjusted) != qRed(original));
+        QVERIFY(showsRed(adjusted));
+        preview->setChecked(false);
+        QVERIFY(showsRed(original));
+        preview->setChecked(true);
+        QVERIFY(showsRed(adjusted));
+        if (commit) dialog->accept();
+        else dialog->reject();
         QVERIFY(!tools->canvasSamplerActive());
         QCOMPARE(tools->activeTool(), pictura::ToolId::Hand);
         QVERIFY(canvas->panEnabled());
@@ -233,32 +244,217 @@ void MatchColorTest::tiledSourceClickKeepsTarget()
     const QRgb targetPixel = target->composite_argb(5, 5);
     const QRgb sourcePixel = source->composite_argb(5, 5);
 
-    bool clicked = false;
-    QTimer driver;
-    connect(&driver, &QTimer::timeout, this, [&] {
-        auto* dialog = window_->findChild<pictura::MatchColorDialog*>();
-        if (!dialog || !dialog->isVisible()) return;
-        driver.stop();
-        auto* combo = dialog->findChild<QComboBox*>(QStringLiteral("matchColorSource"));
-        if (combo && combo->count() == 3) {
-            combo->setCurrentIndex(2);
-            QTest::mouseClick(otherCanvas, Qt::LeftButton, Qt::NoModifier,
-                              otherCanvas->imageToWidget({5.5, 5.5}).toPoint());
-            clicked = true;
-        }
-        dialog->accept();
-    });
-    registry->refresh();
-    QVERIFY(leaf() && leaf()->isEnabled());
-    driver.start(10);
-    leaf()->trigger();
-    QVERIFY(clicked);
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog);
+    auto* combo = dialog->findChild<QComboBox*>(QStringLiteral("matchColorSource"));
+    QVERIFY(combo);
+    QCOMPARE(combo->count(), 4);
+    combo->setCurrentText(QStringLiteral("source.png"));
+    QCOMPARE(combo->currentText(), QStringLiteral("source.png"));
+    QTest::mouseClick(otherCanvas, Qt::LeftButton, Qt::NoModifier,
+                      otherCanvas->imageToWidget({5.5, 5.5}).toPoint());
+    QVERIFY(dialog->isVisible());
+    dialog->accept();
     QCOMPARE(window_->activeView(), target);
     QCOMPARE(target->history_count(), targetHistory + 1);
     QVERIFY(qRed(target->composite_argb(5, 5)) > qRed(targetPixel));
     QCOMPARE(source->history_count(), sourceHistory);
     QCOMPARE(source->composite_argb(5, 5), sourcePixel);
     window_->hide();
+}
+
+void MatchColorTest::modelessInfo()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("readout.png")));
+    auto* info = window_->findChild<pictura::InfoPanel*>();
+    auto* column = window_->columnForPanel(QStringLiteral("infoPanel"));
+    QVERIFY(info && column);
+    auto* group = column->groupForPanel(QStringLiteral("infoPanel"));
+    QVERIFY(group && group->setCurrentPanel(QStringLiteral("infoPanel")));
+    auto* scroll = info->findChild<QScrollArea*>(QStringLiteral("infoScroll"));
+    QVERIFY(scroll);
+    scroll->setMaximumHeight(110);
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog && !dialog->isModal());
+    QCOMPARE(openMatchColor(), dialog);
+    auto* bar = scroll->verticalScrollBar();
+    QTRY_VERIFY(bar->maximum() > 0);
+    bar->setValue(0);
+    auto* viewport = scroll->viewport();
+    const QPoint pos = viewport->rect().center();
+    QWheelEvent wheel(pos, viewport->mapToGlobal(pos), {}, QPoint(0, -120),
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(viewport, &wheel);
+    const int scrolled = bar->value();
+    bar->setValue(0);
+    scroll->setMaximumHeight(QWIDGETSIZE_MAX);
+    QVERIFY(scrolled > 0);
+
+    auto* button = info->findChild<QToolButton*>();
+    QVERIFY(button && button->menu());
+    auto* menu = button->menu();
+    bool opened = false;
+    QTimer::singleShot(0, menu, [&] {
+        opened = menu->isVisible();
+        for (auto* action : menu->actions()) {
+            if (action->text() == QStringLiteral("Lab")) {
+                action->trigger();
+                break;
+            }
+        }
+        menu->close();
+    });
+    QTest::mouseClick(button, Qt::LeftButton);
+    QCoreApplication::processEvents();
+    QVERIFY(opened);
+    QCOMPARE(info->colorModeForTest(), QStringLiteral("Lab"));
+    info->setCursorPosition({5, 5});
+    QVERIFY(info->colorBlockTextForTest().contains(QStringLiteral("L :")));
+    info->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    QVERIFY(dialog->isVisible());
+    dialog->reject();
+    window_->hide();
+}
+
+void MatchColorTest::infoSurface()
+{
+    pictura::InfoPanel info;
+    info.resize(380, 420);
+    info.show();
+    QCoreApplication::processEvents();
+    auto* scroll = info.findChild<QScrollArea*>(QStringLiteral("infoScroll"));
+    QVERIFY(scroll);
+    const auto expected = pictura::Theme::tokenColor(QStringLiteral("surface-panel"));
+    for (auto* widget : {scroll->viewport(), scroll->widget()}) {
+        QVERIFY(widget);
+        QImage image(widget->size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        widget->render(&image, {}, {}, QWidget::DrawWindowBackground);
+        QCOMPARE(image.pixelColor(image.rect().center()), expected);
+    }
+}
+
+void MatchColorTest::currentDocumentSource()
+{
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("layers.png")));
+    QVERIFY(view_->set_layer_name(0, QStringLiteral("Reference")));
+    const int copy = view_->duplicate_layer(0);
+    QVERIFY(copy > 0);
+    QVERIFY(view_->set_layer_name(copy, QStringLiteral("Destination")));
+    view_->set_active_layer(QString::number(copy));
+    QVERIFY(window_->registry()->dispatch(QStringLiteral("image.adjustments.invert")));
+    QTRY_VERIFY(qRed(view_->composite_argb(5, 5)) < 100);
+    const QRgb original = view_->composite_argb(5, 5);
+    const int history = view_->history_count();
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog);
+    auto* source = dialog->findChild<QComboBox*>(QStringLiteral("matchColorSource"));
+    auto* layer = dialog->findChild<QComboBox*>(QStringLiteral("matchColorLayer"));
+    QVERIFY(source && layer);
+    QCOMPARE(source->currentText(), QStringLiteral("None"));
+    source->setCurrentText(window_->documentName(0));
+    QVERIFY(layer->isEnabled());
+    QCOMPARE(layer->currentText(), QStringLiteral("Merged"));
+    auto* canvas = window_->imageView();
+    const auto red = [canvas] {
+        const auto image = canvas->filterPreviewImageForTest();
+        return image.isNull() ? -1 : image.pixelColor(image.rect().center()).red();
+    };
+    layer->setCurrentText(QStringLiteral("Reference"));
+    QVERIFY(red() > 150);
+    layer->setCurrentIndex(0);
+    QCOMPARE(red(), qRed(original));
+    layer->setCurrentText(QStringLiteral("Reference"));
+    QVERIFY(red() > 150);
+    dialog->accept();
+    QCOMPARE(view_->history_count(), history + 1);
+    QVERIFY(qRed(view_->composite_argb(5, 5)) > 150);
+    QVERIFY(view_->undo());
+    QCOMPARE(view_->composite_argb(5, 5), original);
+}
+
+void MatchColorTest::otherToolTakesOver()
+{
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("tools.png")));
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    auto* canvas = window_->imageView();
+    QVERIFY(tools && canvas);
+    const auto previous = tools->activeTool();
+    QVERIFY(openMatchColor());
+    tools->setActiveTool(previous == pictura::ToolId::Hand
+                             ? pictura::ToolId::Eyedropper : pictura::ToolId::Hand);
+    QVERIFY(!tools->canvasSamplerActive());
+    QVERIFY(!canvas->hasFilterPreview());
+    tools->setActiveTool(previous);
+
+    QVERIFY(openMatchColor());
+    tools->setCanvasSampler([](const QPointF&, Qt::KeyboardModifiers) {});
+    QVERIFY(!canvas->hasFilterPreview());
+    QVERIFY(!openMatchColor());
+    QVERIFY(tools->canvasSamplerActive());
+    tools->setCanvasSampler({});
+
+    for (bool enabled : {true, false}) {
+        auto* dialog = openMatchColor();
+        QVERIFY(dialog);
+        auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorPreview"));
+        QVERIFY(preview);
+        preview->setChecked(enabled);
+        QImage replacement(4, 4, QImage::Format_RGB32);
+        replacement.fill(Qt::green);
+        canvas->setFilterPreview(replacement, replacement.rect());
+        QVERIFY(!tools->canvasSamplerActive());
+        QVERIFY(!openMatchColor());
+        QCOMPARE(canvas->filterPreviewImageForTest(), replacement);
+        canvas->clearFilterPreview();
+    }
+}
+
+void MatchColorTest::targetLifetime()
+{
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("edit.png")));
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    auto* canvas = window_->imageView();
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog);
+    auto* neutral = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
+    QVERIFY(neutral);
+    neutral->setChecked(true);
+    QVERIFY(canvas->filterPreviewShownForTest());
+    const auto before = view_->composite_argb(5, 5);
+    QVERIFY(window_->registry()->dispatch(QStringLiteral("image.adjustments.invert")));
+    QTRY_VERIFY(!tools->canvasSamplerActive());
+    QVERIFY(!canvas->filterPreviewShownForTest());
+    QCOMPARE(qRed(view_->composite_argb(5, 5)), 255 - qRed(before));
+    QVERIFY(openMatchColor());
+    QVERIFY(view_->undo());
+    QVERIFY(!tools->canvasSamplerActive());
+    QVERIFY(!canvas->hasFilterPreview());
+    QCOMPARE(view_->composite_argb(5, 5), before);
+
+    QVERIFY(openMatchColor());
+    QVERIFY(view_->select_rect(2, 2, 6, 6, QStringLiteral("new"), 0.0));
+    QVERIFY(!tools->canvasSamplerActive());
+    QVERIFY(!canvas->hasFilterPreview());
+    QVERIFY(view_->has_selection());
+    QCOMPARE(view_->composite_argb(5, 5), before);
+
+    QVERIFY(openMatchColor());
+    QVERIFY(view_->new_document(40, 40, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    QVERIFY(!tools->canvasSamplerActive());
+    QCOMPARE(view_->document_width(), 40);
+    QVERIFY(openImage(Qt::blue, QStringLiteral("other.png")));
+    QVERIFY(openMatchColor());
+    window_->setActiveDocumentIndex(0);
+    QVERIFY(!tools->canvasSamplerActive());
+    QVERIFY(openMatchColor());
+    window_->closeDocument(0, false);
+    QVERIFY(!tools->canvasSamplerActive());
+    QCOMPARE(window_->activeView(), view_);
+    QCOMPARE(view_->composite_argb(5, 5), qRgb(0, 0, 255));
 }
 
 void MatchColorTest::preservesOpenColorDialogs()
@@ -292,19 +488,11 @@ void MatchColorTest::preservesOpenColorDialogs()
         registry->refresh();
         QVERIFY(!leaf()->isEnabled());
 
-        // Dispatch bypasses action enablement. Close an unexpected nested dialog on failure.
-        bool opened = false;
-        QTimer driver;
-        connect(&driver, &QTimer::timeout, this, [&] {
-            if (auto* unexpected = window_->findChild<pictura::MatchColorDialog*>()) {
-                opened = true;
-                unexpected->reject();
-            }
-        });
-        driver.start(10);
+        // Dispatch bypasses action enablement.
         QVERIFY(registry->dispatch(match));
-        driver.stop();
-        QVERIFY(!opened);
+        for (auto* unexpected : window_->findChildren<pictura::MatchColorDialog*>()) {
+            QVERIFY(!unexpected->isVisible());
+        }
         QVERIFY(dialog && dialog->isVisible());
         QCOMPARE(fuzziness->value(), 73);
         if (range) {
@@ -334,7 +522,10 @@ void MatchColorTest::cancelRestoresExactly()
         pictura::MatchColorDialog dialog(view_, window_->imageView(), sources());
         dialog.findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"))
             ->setChecked(true);
-        QVERIFY(view_->composite_argb(5, 5) != before);
+        const QImage rendered = window_->imageView()->filterPreviewImageForTest();
+        QVERIFY(!rendered.isNull());
+        QVERIFY(rendered.pixelColor(rendered.rect().center()).rgba() != before);
+        QCOMPARE(view_->composite_argb(5, 5), before);
         dialog.reject();
     }
     QCOMPARE(view_->composite_argb(5, 5), before);
@@ -372,8 +563,8 @@ void MatchColorTest::secondDocumentFeedsTheSource()
     auto* source = dialog.findChild<QComboBox*>(QStringLiteral("matchColorSource"));
     auto* layer = dialog.findChild<QComboBox*>(QStringLiteral("matchColorLayer"));
     QVERIFY(source && layer);
-    // "None", "Loaded Statistics", then one entry per other open document.
-    QCOMPARE(source->count(), 3);
+    // "None", "Loaded Statistics", then one entry per open document.
+    QCOMPARE(source->count(), 4);
     QCOMPARE(source->itemText(2), QStringLiteral("red.png"));
     source->setCurrentIndex(2);
     // A real source lists its layers, "Merged" first.
@@ -490,6 +681,20 @@ void MatchColorTest::slidersAreLaidOutWithTheirFields()
         QCOMPARE(slider->value(), spin->value());
         slider->setValue(spin->value() + 1);
         QCOMPARE(spin->value(), slider->value());
+
+        const QPoint right(slider->width() - 2, slider->height() / 2);
+        const QPoint left(1, right.y());
+        QTest::mousePress(slider, Qt::LeftButton, Qt::NoModifier, right);
+        QVERIFY(slider->isSliderDown());
+        QCOMPARE(slider->value(), slider->maximum());
+        QCOMPARE(spin->value(), slider->value());
+        QTest::mouseMove(slider, left);
+        QCOMPARE(slider->value(), slider->minimum());
+        QCOMPARE(spin->value(), slider->value());
+        QTest::mouseRelease(slider, Qt::LeftButton, Qt::NoModifier, left);
+        QVERIFY(!slider->isSliderDown());
+        QTest::mouseMove(slider, right);
+        QCOMPARE(slider->value(), slider->minimum());
     }
 }
 

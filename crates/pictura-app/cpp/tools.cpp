@@ -767,6 +767,7 @@ void ToolController::setCanvasSampler(
     std::function<void(const QPointF&, Qt::KeyboardModifiers)> sampler,
     bool continuous, bool showEyedropper)
 {
+    emit canvasSamplerChanging();
     const bool presentEyedropper = sampler && showEyedropper;
     const bool presentationChanged = presentEyedropper != showSamplerTool_;
     showSamplerTool_ = presentEyedropper;

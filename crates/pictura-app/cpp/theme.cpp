@@ -215,6 +215,8 @@ QWidget#panelWidgetCorner QToolButton:pressed { background: ${surface-pressed}; 
    surface so the panel matches the other tabs (Styles is the reference). */
 QScrollArea#adjustmentsScroll { background: ${surface-panel}; border: 0; }
 QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface-panel}; }
+QScrollArea#infoScroll { background: ${surface-panel}; border: 0; }
+QWidget#infoViewport, QWidget#infoContent { background: ${surface-panel}; }
 QScrollArea#cloneSourceScroll { background: ${surface}; border: 0; }
 QWidget#cloneSourceViewport, QWidget#cloneSourceContent { background: ${surface}; }
 QListWidget#stylesList { background: ${surface-panel}; border: 0; }

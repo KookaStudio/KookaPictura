@@ -27,6 +27,7 @@
 #include "fill_layer_editor.h"
 #include "hdr_toning_dialog.h"
 #include "match_color_dialog.h"
+#include "image_view.h"
 #include "replace_color_dialog.h"
 #include "variations_dialog.h"
 
@@ -569,6 +570,7 @@ void MenuRegistrar::wireImageAdjustments()
         commands_->setImplemented(id, true);
         commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
         commands_->setHandler(id, [this]() {
+            if (matchColorDialog_) return;
             PictureView* view = activeView();
             if (!view || !filter_target_ready(*view)) {
                 if (view) {
@@ -592,14 +594,14 @@ void MenuRegistrar::wireImageAdjustments()
             dialog->show();
         });
         commands_->setEnabledProvider(id, [this, ready]() {
-            return ready() && adjustment_document_takes(*activeView(), QStringLiteral("replace-color"), false);
+            return !matchColorDialog_ && ready()
+                && adjustment_document_takes(*activeView(), QStringLiteral("replace-color"), false);
         });
     }
 
-    // Match Color matches the active layer's statistics to another open
+    // Match Color matches the active layer's statistics to an open
     // document, one of its layers, or the loaded statistics; it is RGB-only
-    // (CS6), so Grayscale documents disable the row. Modal, like the other
-    // adjustment dialogs.
+    // (CS6), so Grayscale documents disable the row.
     {
         const QString leaf = QStringLiteral("Match Color");
         const QString id =
@@ -608,10 +610,17 @@ void MenuRegistrar::wireImageAdjustments()
         commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
         // Color Range can rearm its sampler even when its current mode has none.
         const auto colorDialogOpen = [this] {
-            return !replaceColorDialog_.isNull() || !colorRangeDialog_.isNull();
+            return !replaceColorDialog_.isNull() || !colorRangeDialog_.isNull()
+                || (!matchColorDialog_ && ((tools_ && tools_->canvasSamplerActive())
+                    || (imageView() && imageView()->hasFilterPreview())));
         };
         commands_->setHandler(id, [this, colorDialogOpen]() {
             if (colorDialogOpen()) return;
+            if (matchColorDialog_) {
+                matchColorDialog_->raise();
+                matchColorDialog_->activateWindow();
+                return;
+            }
             PictureView* view = activeView();
             if (!view || !filter_target_ready(*view)) {
                 if (view) {
@@ -621,28 +630,43 @@ void MenuRegistrar::wireImageAdjustments()
             }
             QList<MatchColorDialog::Source> sources;
             for (int i = 0; i < documentCount(); ++i) {
-                if (viewAt(i) && viewAt(i) != view) {
+                if (viewAt(i)) {
                     sources.append({documentName(i), viewAt(i)});
                 }
             }
-            MatchColorDialog dialog(view, imageView(), sources, dialogParent());
+            auto* dialog = new MatchColorDialog(view, imageView(), sources, dialogParent());
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            matchColorDialog_ = dialog;
             QPointer<InfoPanel> info = panels_ ? panels_->infoPanel() : nullptr;
             if (info) {
-                connect(&dialog, &MatchColorDialog::previewChanged, info.data(),
-                        [info] { info->refresh(); });
+                connect(dialog, &MatchColorDialog::previewChanged, info.data(), &InfoPanel::setColorPreview);
                 info->refresh();
             }
-            // The armed sampler also lets hover reach the canvas through runDialog.
             if (tools_) {
                 tools_->setCanvasSampler([info](const QPointF& point, Qt::KeyboardModifiers) {
                     if (info) info->setCursorPosition(point);
                 });
+                connect(tools_, &ToolController::canvasSamplerChanging, dialog, &QDialog::reject);
+                connect(tools_, &ToolController::activeToolChanged, dialog, &QDialog::reject);
             }
-            const int result = runDialog(dialog, dialogParent());
-            if (tools_) tools_->setCanvasSampler({});
-            if (result == QDialog::Accepted) {
+            connect(documents_, &DocumentRegistry::activeDocumentChanged, dialog,
+                    [this, dialog, view, canvas = imageView()] {
+                if (activeView() != view || imageView() != canvas) dialog->reject();
+            });
+            connect(documents_, &DocumentRegistry::aboutToRemoveDocument, dialog,
+                    [this, dialog](int index) { dialog->documentClosing(viewAt(index)); });
+            connect(dialog, &QDialog::finished, this, [this, dialog, info] {
+                matchColorDialog_.clear();
+                disconnect(documents_, nullptr, dialog, nullptr);
+                if (tools_) {
+                    disconnect(tools_, nullptr, dialog, nullptr);
+                    tools_->setCanvasSampler({});
+                }
+                if (info) info->setColorPreview({}, {});
                 refresh();
-            }
+            });
+            dialog->show();
+            refresh();
         });
         commands_->setEnabledProvider(id, [this, compositeRgb, colorDialogOpen]() {
             if (colorDialogOpen()) return false;

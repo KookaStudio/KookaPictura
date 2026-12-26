@@ -4,6 +4,7 @@
 // "Match Color" state while Cancel restores the layer exactly.
 
 #include "match_color_dialog.h"
+#include "panels/jump_slider.h"
 #include "frame.h"
 #include "dialogs.h"
 #include "api/document_api.h"
@@ -23,12 +24,12 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QStyleOptionSlider>
 #include <QtGui/QPainter>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QStandardItemModel>
 #include <QtCore/QFileInfo>
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -37,6 +38,7 @@
 #include <QtCore/QFile>
 #include "protected_output.h"
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QScopedValueRollback>
 
 namespace pictura {
 
@@ -52,10 +54,10 @@ constexpr int kFadeMax = 100;
 
 constexpr int kThumbSize = 96;
 
-// Keep QSlider's input handling and align the painted pointer to its hit area.
-class MatchSlider final : public QSlider {
+// Keep JumpSlider's input handling and align the painted pointer to its hit area.
+class MatchSlider final : public JumpSlider {
 public:
-    MatchSlider() : QSlider(Qt::Horizontal) { setFixedHeight(21); }
+    MatchSlider() : JumpSlider(Qt::Horizontal) { setFixedHeight(21); }
 
 protected:
     void paintEvent(QPaintEvent*) override
@@ -103,11 +105,11 @@ bool MatchColorDialog::hasOriginalDocument() const
 
 bool MatchColorDialog::hasActiveOrigin() const
 {
-    if (!hasOriginalDocument()) {
+    if (finished_ || !hasOriginalDocument() || view_->active_layer_path() != targetPath_) {
         return false;
     }
     auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
-    return !frame || frame->activeView() == view_;
+    return !frame || (frame->activeView() == view_ && frame->imageView() == canvas_);
 }
 
 MatchColorDialog::MatchColorDialog(PictureView* view, ImageView* canvas,
@@ -119,10 +121,71 @@ MatchColorDialog::MatchColorDialog(PictureView* view, ImageView* canvas,
     }
     setObjectName(QStringLiteral("matchColorDialog"));
     setWindowTitle(tr("Match Color"));
+    targetPath_ = view ? view->active_layer_path() : QString();
+    previewTimer_.setSingleShot(true);
+    previewTimer_.setInterval(32);
+    connect(&previewTimer_, &QTimer::timeout, this, &MatchColorDialog::applyPreview);
     buildUi();
     recomputeStats();
-    if (preview_->isChecked()) {
-        applyPreview();
+    if (canvas) {
+        connect(canvas, &ImageView::viewChanged, this, [this] {
+            if (!finished_ && preview_->isChecked()) previewTimer_.start();
+        });
+        connect(canvas, &QObject::destroyed, this, &MatchColorDialog::reject);
+        connect(canvas, &ImageView::filterPreviewChanged, this, [this] {
+            if (!finished_ && !updatingPreview_) {
+                previewing_ = false;
+                reject();
+            }
+        });
+    }
+    if (view) {
+        connect(view, &QObject::destroyed, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::changed, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::layerVisibilityChanged, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::regionDamaged, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::regionBlitted, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::historyRestored, this, &MatchColorDialog::reject);
+        connect(view, &PictureView::sessionCancelled, this, &MatchColorDialog::reject);
+    }
+    if (auto* frame = qobject_cast<PicturaMainWindow*>(parent)) {
+        for (auto* other : frame->findChildren<ImageView*>()) {
+            if (other != canvas && frame->viewForCanvas(other)) other->installEventFilter(this);
+        }
+    }
+    applyPreview();
+}
+
+MatchColorDialog::~MatchColorDialog()
+{
+    cancelPreview();
+}
+
+bool MatchColorDialog::eventFilter(QObject* watched, QEvent* event)
+{
+    // Reject only sampling clicks on another tile before they activate its document.
+    if (!finished_ && qobject_cast<ImageView*>(watched)
+        && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease
+            || event->type() == QEvent::MouseButtonDblClick)
+        && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+        return true;
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
+void MatchColorDialog::documentClosing(PictureView* view)
+{
+    if (view == view_) {
+        reject();
+        return;
+    }
+    for (int i = 0; i < sources_.size(); ++i) {
+        if (sources_[i].view != view) continue;
+        const int row = i + kLoadedSource + 1;
+        if (sourceCombo_->currentIndex() == row) sourceCombo_->setCurrentIndex(kNoneSource);
+        sources_.removeAt(i);
+        sourceCombo_->removeItem(row);
+        return;
     }
 }
 
@@ -359,7 +422,19 @@ void MatchColorDialog::buildUi()
         connect(box, &QCheckBox::toggled, this, rePreview);
     }
     for (QSpinBox* spin : {luminanceSpin_, intensitySpin_, fadeSpin_}) {
-        connect(spin, &QSpinBox::valueChanged, this, rePreview);
+        connect(spin, &QSpinBox::valueChanged, this, [this, rePreview] {
+            if (luminanceSlider_->isSliderDown() || intensitySlider_->isSliderDown()
+                || fadeSlider_->isSliderDown()) {
+                if (!previewTimer_.isActive()) previewTimer_.start();
+            } else {
+                rePreview();
+            }
+        });
+    }
+    for (auto* slider : {luminanceSlider_, intensitySlider_, fadeSlider_}) {
+        connect(slider, &QSlider::sliderReleased, this, [this] {
+            if (previewTimer_.isActive()) applyPreview();
+        });
     }
     connect(save, &QPushButton::clicked, this, [this]() { saveStatistics(); });
     connect(load, &QPushButton::clicked, this, [this]() { loadStatistics(); });
@@ -463,32 +538,42 @@ void MatchColorDialog::recomputeStats()
 
 void MatchColorDialog::applyPreview()
 {
-    if (!hasActiveOrigin() || !hasValidSource() || targetStats_.isEmpty() || sourceStats_.isEmpty()) {
+    previewTimer_.stop();
+    if (!hasActiveOrigin() || !hasValidSource() || !canvas_ || !preview_->isChecked()
+        || targetStats_.isEmpty() || sourceStats_.isEmpty()) {
         cancelPreview();
         return;
     }
-    // The visible section moves as the user pans or zooms, so read it live.
-    const QRect visible =
-        canvas_ ? canvas_->visibleDocumentRect().toAlignedRect() : QRect();
-    if (image_match_color_preview(*view_, targetStats_, sourceStats_,
-                                  ignoreSelection_->isChecked(), neutralize_->isChecked(),
-                                  luminanceSpin_->value(), intensitySpin_->value(),
-                                  fadeSpin_->value(), visible.x(), visible.y(),
-                                  visible.width(), visible.height())) {
-        previewing_ = true;
-        emit previewChanged();
-    } else {
+    const QRect document(0, 0, view_->document_width(), view_->document_height());
+    const QRect visible = canvas_->visibleDocumentRect().toAlignedRect();
+    const QRect area = visible.isEmpty() ? document : visible.intersected(document);
+    if (area.isEmpty()) {
         cancelPreview();
+        return;
     }
+    const auto image = image_match_color_preview(*view_, targetStats_, sourceStats_,
+        ignoreSelection_->isChecked(), neutralize_->isChecked(), luminanceSpin_->value(),
+        intensitySpin_->value(), fadeSpin_->value(), area.x(), area.y(), area.width(), area.height());
+    if (image.isNull()) {
+        cancelPreview();
+        return;
+    }
+    const QScopedValueRollback guard(updatingPreview_, true);
+    canvas_->setFilterPreview(image, area, true);
+    previewing_ = true;
+    emit previewChanged(image, area);
 }
 
 void MatchColorDialog::cancelPreview()
 {
-    if (hasOriginalDocument() && previewing_) {
-        filter_preview_cancel(*view_);
-        emit previewChanged();
-    }
+    previewTimer_.stop();
+    if (!previewing_) return;
     previewing_ = false;
+    if (canvas_) {
+        const QScopedValueRollback guard(updatingPreview_, true);
+        canvas_->clearFilterPreview();
+    }
+    emit previewChanged({}, {});
 }
 
 void MatchColorDialog::saveStatistics()
@@ -536,26 +621,26 @@ void MatchColorDialog::loadStatistics()
 
 void MatchColorDialog::accept()
 {
-    // The commit re-applies to the whole layer from the pre-preview pixels.
-    if (!hasActiveOrigin() || !hasValidSource()) {
-        cancelPreview();
-        QDialog::reject();
+    if (!hasActiveOrigin() || !hasValidSource() || targetStats_.isEmpty() || sourceStats_.isEmpty()) {
+        reject();
         return;
     }
-    if (!targetStats_.isEmpty() && !sourceStats_.isEmpty()
-        && image_match_color_apply(*view_, targetStats_, sourceStats_,
-                                   ignoreSelection_->isChecked(), neutralize_->isChecked(),
-                                   luminanceSpin_->value(), intensitySpin_->value(),
-                                   fadeSpin_->value())) {
-        previewing_ = false;
+    finished_ = true;
+    cancelPreview();
+    if (image_match_color_apply(*view_, targetStats_, sourceStats_,
+                                ignoreSelection_->isChecked(), neutralize_->isChecked(),
+                                luminanceSpin_->value(), intensitySpin_->value(),
+                                fadeSpin_->value())) {
+        QDialog::accept();
     } else {
-        cancelPreview();
+        QDialog::reject();
     }
-    QDialog::accept();
 }
 
 void MatchColorDialog::reject()
 {
+    if (finished_) return;
+    finished_ = true;
     cancelPreview();
     QDialog::reject();
 }

@@ -1,4 +1,5 @@
 #include "panels/color_panel.h"
+#include "panels/jump_slider.h"
 
 #include "api/engine_bridge.h"
 #include "color_picker_dialog.h"
@@ -15,7 +16,6 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -109,7 +109,7 @@ public:
                 refreshSwatches();
             });
         }
-        intensity_ = new QSlider(Qt::Horizontal, this);
+        intensity_ = new JumpSlider(Qt::Horizontal, this);
         intensity_->setObjectName(QStringLiteral("hdrPickerIntensity"));
         intensity_->setRange(-320, 320);
         fields->addRow(tr("Intensity"), intensity_);

@@ -643,6 +643,7 @@ public:
 signals:
     void activeToolChanged(ToolId id);
     void samplerToolPresentationChanged();
+    void canvasSamplerChanging();
     void brushSizeChanged(int size);
     void magneticWidthChanged(int width);
     void foregroundSampled(const QColor& color);
