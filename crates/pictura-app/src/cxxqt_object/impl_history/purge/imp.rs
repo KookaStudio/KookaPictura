@@ -18,8 +18,11 @@ pub(super) fn purge_history(mut view: Pin<&mut PictureView>) -> bool {
     if view.rust().session.doc.is_none() {
         return false;
     }
-    // Drop the undo history but keep the named restore points: purge() clears
-    // both, so re-add them is wasteful — instead clear states only.
+    view.as_mut().settle_pending_composite();
+    // Finishing a transform can queue the composite that captures its history entry.
+    if view.rust().move_composite_pending() {
+        view.as_mut().settle_pending_composite();
+    }
     view.as_mut().rust_mut().session.history.purge_states();
     view.as_mut().changed();
     true
