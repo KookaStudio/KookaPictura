@@ -121,10 +121,12 @@ void SmartBlurTest::edgeOnlyPreviewsAndCommits()
 {
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
+    const QSize beforeSize = view->image().size();
     const QPoint flat(6, 20);
     const QPoint edge(24, 20);
     auto* canvas = window_->imageView();
     QVERIFY(canvas);
+    canvas->actualPixels();
     bool previewed = false;
     QTimer::singleShot(0, [&] {
         auto* dialog = activeFilterDialog();
@@ -139,7 +141,9 @@ void SmartBlurTest::edgeOnlyPreviewsAndCommits()
         combos.at(1)->setCurrentIndex(1);
         previewed = QTest::qWaitFor([&] {
             const auto& picture = canvas->filterPreviewImageForTest();
-            return picture.rect().contains(flat) && picture.pixelColor(flat) == QColor(0, 0, 0);
+            return picture.size() == beforeSize && picture.rect().contains(edge)
+                   && picture.pixelColor(flat) == QColor(0, 0, 0)
+                   && picture.pixelColor(edge) == QColor(255, 255, 255);
         }, 5000);
         if (previewed) {
             dialog->accept();

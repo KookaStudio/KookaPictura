@@ -1,4 +1,5 @@
 #include "awa_dialog.h"
+#include "filter_workspace_profile.h"
 #include <QtCore/QCoreApplication>
 #include "awa_canvas.h"
 #include "dialogs.h"
@@ -439,6 +440,8 @@ bool AdaptiveWideAngleDialog::saveConstraintsTo(const QString& path) const
     if (!ready_) {
         return false;
     }
+    const FilterWorkspaceStage profile("awa-constraint-save",
+                                       FilterWorkspaceStage::enabled() ? awa_constraint_count() : 0);
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         return false;
@@ -449,6 +452,7 @@ bool AdaptiveWideAngleDialog::saveConstraintsTo(const QString& path) const
 
 bool AdaptiveWideAngleDialog::loadConstraintsFrom(const QString& path)
 {
+    FilterWorkspaceStage profile("awa-constraint-load");
     QFile file(path);
     if (!ready_ || !file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return false;
@@ -458,6 +462,7 @@ bool AdaptiveWideAngleDialog::loadConstraintsFrom(const QString& path)
     if (!awa_load_constraints_text(text)) {
         return false;
     }
+    profile.finish();
     canvas_->select(-1);
     canvas_->refreshAll();
     return true;

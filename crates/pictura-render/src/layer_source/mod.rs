@@ -45,7 +45,16 @@ mod preview_tests;
 #[cfg(test)]
 mod stack_tests;
 #[cfg(test)]
+mod test_support;
+#[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+use test_support::{
+    cache_has_key, cache_kind_count, cache_len, restore_budget_for_test, set_budget_for_test,
+};
+#[cfg(test)]
+pub(crate) use test_support::{note_pass_build, pass_build_count, pass_cache_len, TestBudget};
 
 /// The default resident-byte budget.
 const DEFAULT_BUDGET: usize = 256 * 1024 * 1024;
@@ -615,21 +624,9 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     let buffer = cached_buffer(Kind::Filtered, hash, || {
         let job = pictura_core::job::current();
         let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
-        let (offset, base) = if source_rect != rect {
-            if cancelled() {
-                return None;
-            }
-            (
-                0,
-                Arc::new(crate::smart_source::render_smart_source(
-                    so,
-                    doc,
-                    layer.rect,
-                    source_rect,
-                )?),
-            )
-        } else {
-            let mut prefix = None;
+        let mut prefix = None;
+        // Cached prefixes are cropped to the canvas before publication.
+        if source_rect == rect {
             for count in (1..so.smart_filters.len()).rev() {
                 if cancelled() {
                     return None;
@@ -642,15 +639,19 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
                     break;
                 }
             }
-            match prefix {
-                Some((count, buffer)) => (count, buffer),
-                None => (
-                    0,
-                    Arc::new(crate::smart_source::render_smart_source(
-                        so, doc, layer.rect, rect,
-                    )?),
-                ),
-            }
+        }
+        let (offset, base) = match prefix {
+            Some((count, buffer)) => (count, buffer),
+            None if cancelled() => return None,
+            None => (
+                0,
+                Arc::new(crate::smart_source::render_smart_source(
+                    so,
+                    doc,
+                    layer.rect,
+                    source_rect,
+                )?),
+            ),
         };
         #[cfg(test)]
         FILTER_BUILDS.with(|count| count.set(count.get() + 1));
@@ -666,7 +667,7 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         if source_rect == rect {
             Some(filtered)
         } else {
-            crop_buffer(&filtered, source_rect, rect)
+            crop_buffer(&filtered, source_rect, rect, cancelled)
         }
     })?;
     Some(CachedBuffer {
@@ -693,7 +694,12 @@ fn filtered_hash(
     hasher.finish()
 }
 
-fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Option<PixelBuffer> {
+fn crop_buffer(
+    source: &PixelBuffer,
+    source_rect: PsdRect,
+    rect: PsdRect,
+    mut cancelled: impl FnMut() -> bool,
+) -> Option<PixelBuffer> {
     let x = usize::try_from(rect.left.checked_sub(source_rect.left)?).ok()?;
     let y = usize::try_from(rect.top.checked_sub(source_rect.top)?).ok()?;
     let width = usize::try_from(rect.width()).ok()?;
@@ -703,17 +709,29 @@ fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Opt
     {
         return None;
     }
-    let mut out = PixelBuffer::new(width as u32, height as u32, source.channels);
     let source_plane = source.pixel_count();
-    let dest_plane = width * height;
-    for channel in 0..source.channels as usize {
+    let mut data = Vec::with_capacity(width * height * usize::from(source.channels));
+    const COPY_CHUNK: usize = 4096;
+    for channel in 0..usize::from(source.channels) {
         for row in 0..height {
             let from = channel * source_plane + (y + row) * source.width as usize + x;
-            let to = channel * dest_plane + row * width;
-            source.data.read_into(from, &mut out.data[to..to + width]);
+            for offset in (0..width).step_by(COPY_CHUNK) {
+                if cancelled() {
+                    return None;
+                }
+                let len = (width - offset).min(COPY_CHUNK);
+                let at = data.len();
+                data.resize(at + len, 0);
+                source.data.read_into(from + offset, &mut data[at..]);
+            }
         }
     }
-    Some(out)
+    Some(PixelBuffer {
+        width: width as u32,
+        height: height as u32,
+        channels: source.channels,
+        data: data.into(),
+    })
 }
 
 fn filtered_source_key(layer: &Layer, doc: &Document) -> Option<(PsdRect, PsdRect, u64)> {
@@ -857,7 +875,10 @@ pub(crate) fn composited_source(
                     });
                 };
                 if rect != filtered.rect {
-                    let mut pixels = crop_buffer(&filtered.buffer, filtered.rect, rect)?;
+                    let job = pictura_core::job::current();
+                    let mut pixels = crop_buffer(&filtered.buffer, filtered.rect, rect, || {
+                        job.as_ref().is_some_and(|job| job.cancelled())
+                    })?;
                     if masked {
                         let base =
                             crate::smart_source::render_smart_source(so, doc, layer.rect, rect)?;
@@ -1102,96 +1123,6 @@ pub(crate) fn effect_passes_with(
     passes
 }
 
-#[cfg(test)]
-pub(crate) struct TestBudget(usize);
-
-#[cfg(test)]
-impl TestBudget {
-    pub(crate) fn new(bytes: usize) -> Self {
-        Self(BUDGET.swap(bytes, Ordering::Relaxed))
-    }
-}
-
-#[cfg(test)]
-impl Drop for TestBudget {
-    fn drop(&mut self) {
-        BUDGET.store(self.0, Ordering::Relaxed);
-        purge_source_cache();
-    }
-}
-
 fn rect_key(rect: PsdRect) -> [i32; 4] {
     [rect.left, rect.top, rect.right, rect.bottom]
-}
-
-#[cfg(test)]
-fn cache_len() -> usize {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .len()
-}
-
-#[cfg(test)]
-fn cache_has_key(key: Key) -> bool {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .iter()
-        .any(|entry| entry.key == key)
-}
-
-/// Pass-cache entries for one layer's content key, so a test that asserts a
-/// single pass is not racing every other test that builds a styled layer.
-#[cfg(test)]
-fn pass_builds() -> &'static Mutex<std::collections::HashMap<u64, usize>> {
-    static BUILDS: OnceLock<Mutex<std::collections::HashMap<u64, usize>>> = OnceLock::new();
-    BUILDS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
-}
-
-/// Test-only: count one built pass group, cached or transient, by content key.
-#[cfg(test)]
-pub(crate) fn note_pass_build(layer: &Layer, doc: &Document) {
-    let mut builds = pass_builds().lock().unwrap_or_else(|e| e.into_inner());
-    *builds.entry(pass_key_hash(layer, doc)).or_insert(0) += 1;
-}
-
-/// How many times `layer`'s whole-layer pass was actually built, so a test
-/// that asserts one build is not racing every other cache test's purge.
-#[cfg(test)]
-pub(crate) fn pass_build_count(layer: &Layer, doc: &Document) -> usize {
-    pass_builds()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&pass_key_hash(layer, doc))
-        .copied()
-        .unwrap_or(0)
-}
-
-#[cfg(test)]
-pub(crate) fn pass_cache_len() -> usize {
-    cache_kind_count(Kind::Passes)
-}
-
-#[cfg(test)]
-fn cache_kind_count(kind: Kind) -> usize {
-    cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .entries
-        .iter()
-        .filter(|entry| entry.key.kind == kind)
-        .count()
-}
-
-#[cfg(test)]
-fn set_budget_for_test(bytes: usize) {
-    BUDGET.store(bytes, Ordering::Relaxed);
-}
-
-#[cfg(test)]
-fn restore_budget_for_test() {
-    BUDGET.store(DEFAULT_BUDGET, Ordering::Relaxed);
 }

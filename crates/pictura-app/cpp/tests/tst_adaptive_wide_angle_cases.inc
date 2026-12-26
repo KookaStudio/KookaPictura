@@ -265,6 +265,175 @@ void AdaptiveWideAngleTest::detailDrawsConstraints()
     dialog->reject();
 }
 
+namespace {
+
+constexpr int kDenseAwaLines = 128;
+
+bool writeDenseAwaFixture(const QString& path, bool sloped = false)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) { return false; }
+    QByteArray text("# Pictura Adaptive Wide Angle constraints 1\n");
+    for (int line = 0; line < kDenseAwaLines; ++line) {
+        const QByteArray y = QByteArray::number((line + 64) / 256.0, 'f', 8);
+        if (sloped) {
+            const QByteArray endY = QByteArray::number((line + 80) / 256.0, 'f', 8);
+            text += "line horizontal 0.125 " + y + " 0.875 " + endY + '\n';
+        } else {
+            text += "line unfixed 0.125 " + y + " 0.875 " + y + '\n';
+        }
+    }
+    return file.write(text) == text.size();
+}
+
+} // namespace
+
+void AdaptiveWideAngleTest::profileDenseConstraintStages()
+{
+    if (!pictura::FilterWorkspaceStage::enabled()) {
+        QSKIP("Set PICTURA_PROFILE_FILTER_WORKSPACES to trace workspace stages");
+    }
+    QVERIFY(window_->newDocument(QStringLiteral("AWA profile"), 1600, 1200,
+                                QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window_->activeView();
+    QVERIFY(view);
+    const QImage original = view->image();
+    const int history = view->history_count();
+    const bool dirty = view->is_dirty();
+    auto dialog = showDialog(QStringLiteral("AWA profile"));
+    QVERIFY(dialog);
+    AwaCanvas* canvas = dialog->canvas();
+    auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("awaPreview"));
+    QVERIFY(preview);
+    preview->setChecked(false);
+
+    const int lineCount = kDenseAwaLines;
+    const QString fixture = dir_.filePath(QStringLiteral("dense.pwac"));
+    QVERIFY(writeDenseAwaFixture(fixture));
+    qInfo().noquote() << "AWA workspace fixture" << QSysInfo::currentCpuArchitecture()
+                      << QSysInfo::prettyProductName() << QApplication::platformName()
+                      << "1600x1200 RGB8 preview=off lines=" << lineCount;
+    QVERIFY(dialog->loadConstraintsFrom(fixture));
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
+    QCOMPARE(pictura::awa_constraint_count(), lineCount);
+    const QString records = pictura::awa_constraints_text();
+    QVERIFY(!records.isEmpty());
+
+    const QImage viewport = canvas->grab().toImage();
+    QVERIFY(!viewport.isNull());
+    const QList<QPointF> handles = canvas->rotationHandles(lineCount / 2);
+    QCOMPARE(handles.size(), 2);
+    const QPointF middle = (handles.front() + handles.back()) / 2.0;
+    sendMouse(canvas, QEvent::MouseMove, canvas->toWidget(middle), Qt::NoButton, Qt::NoButton);
+    QTRY_VERIFY_WITH_TIMEOUT(countColor(dialog->detail()->image(), QColor(0, 255, 255)) > 0, 10000);
+
+    const QString saved = dir_.filePath(QStringLiteral("dense-roundtrip.pwac"));
+    QVERIFY(dialog->saveConstraintsTo(saved));
+    QVERIFY(pictura::awa_remove(0));
+    canvas->refreshAll();
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::awa_constraint_count(), lineCount - 1, 10000);
+    QVERIFY(dialog->loadConstraintsFrom(saved));
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
+    QCOMPARE(pictura::awa_constraint_count(), lineCount);
+    QCOMPARE(QString(pictura::awa_constraints_text()), records);
+    dialog->reject();
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_count(), history);
+    QCOMPARE(view->is_dirty(), dirty);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void AdaptiveWideAngleTest::profileStageCancellation()
+{
+    const QByteArray name = qgetenv("PICTURA_FILTER_CANCEL_STAGE");
+    if (name.isEmpty()) { QSKIP("Set PICTURA_FILTER_CANCEL_STAGE to an AWA stage"); }
+    const QList<QByteArray> parts = name.split('/');
+    QVERIFY(parts.size() == 1 || parts.size() == 2);
+    const QByteArray scope = parts.front();
+    const QByteArray stage = parts.back();
+    const bool worker = parts.size() == 2;
+    const bool source = stage == "awa-source";
+    const bool solve = scope == "awa-solve";
+    const bool load = stage == "awa-constraint-load";
+    const bool geometry = stage == "awa-geometry";
+    window_->resize(1100, 800);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    if (source) {
+        QVERIFY(!smartObject(QStringLiteral("AWA cancel source")).isEmpty());
+    } else {
+        QVERIFY(window_->newDocument(QStringLiteral("AWA cancellation"), 1600, 1200,
+                                    QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    }
+    auto* view = window_->activeView();
+    QVERIFY(view);
+    QVERIFY(window_->imageView());
+    const QImage original = view->image();
+    const int history = view->history_count();
+    const bool dirty = view->is_dirty();
+    const QByteArray selection = pictura::test::profileSelectionBytes(*view);
+    pictura::test::reportFilterStagePlatform(name, *window_->imageView());
+
+    pictura::test::FilterStageWorkerProbe rustProbe;
+    if (source) { QVERIFY(rustProbe.arm(scope, stage)); }
+    AdaptiveWideAngleDialog dialog(view, QStringLiteral("AWA cancellation"));
+    AwaCanvas* canvas = dialog.canvas();
+    dialog.show();
+    if (!source) {
+        QTRY_VERIFY_WITH_TIMEOUT(pictura::awa_workspace_ready() && !canvas->viewPending(), 20000);
+    }
+
+    std::unique_ptr<pictura::FilterWorkspaceCancellation> uiProbe;
+    const QString fixture = dir_.filePath(QStringLiteral("dense-cancel.pwac"));
+    if (!source) {
+        QVERIFY(writeDenseAwaFixture(fixture, stage == "awa-solve"));
+        if (!solve && !load && !geometry) {
+            QVERIFY(dialog.loadConstraintsFrom(fixture));
+            QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending() && !pictura::awa_workspace_busy(), 20000);
+        }
+        if (worker) {
+            QVERIFY(rustProbe.arm(scope, stage));
+        } else {
+            const int count = stage == "awa-viewport-constraints" || stage == "awa-detail-overlay"
+                    || stage == "awa-detail-draw" ? kDenseAwaLines : 0;
+            uiProbe = std::make_unique<pictura::FilterWorkspaceCancellation>(stage, dialog, -1, count);
+        }
+
+        if (solve || load || geometry) {
+            QVERIFY(dialog.loadConstraintsFrom(fixture));
+        } else if (stage == "awa-constraint-save") {
+            QVERIFY(dialog.saveConstraintsTo(dir_.filePath(QStringLiteral("cancel-save.pwac"))));
+        } else if (stage == "awa-viewport-constraints") {
+            QVERIFY(!canvas->grab().isNull());
+        } else if (scope == "awa-viewport") {
+            canvas->zoomBy(1.15);
+        } else if (scope == "awa-hit" || scope == "awa-selection") {
+            const QList<QPointF> handles = canvas->rotationHandles(kDenseAwaLines / 2);
+            QCOMPARE(handles.size(), 2);
+            const QPointF middle = (handles.front() + handles.back()) / 2.0;
+            if (scope == "awa-hit") {
+                QVERIFY(pictura::awa_hit_start(middle.x(), middle.y(), true) != 0);
+            } else {
+                QVERIFY(pictura::awa_selection_start(middle.x(), middle.y(), true, -1, true, 12, 12) != 0);
+            }
+        } else {
+            const QList<QPointF> handles = canvas->rotationHandles(kDenseAwaLines / 2);
+            QCOMPARE(handles.size(), 2);
+            const QPointF middle = (handles.front() + handles.back()) / 2.0;
+            sendMouse(canvas, QEvent::MouseMove, canvas->toWidget(middle), Qt::NoButton, Qt::NoButton);
+        }
+    }
+
+    pictura::test::measureWorkspaceRecovery(name, dialog, *window_->imageView(), uiProbe.get(),
+                                            [] { return pictura::awa_workspace_reap(); });
+    QVERIFY(dialog.committed().isEmpty());
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_count(), history);
+    QCOMPARE(view->is_dirty(), dirty);
+    QCOMPARE(pictura::test::profileSelectionBytes(*view), selection);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
 QString AdaptiveWideAngleTest::smartObject(const QString& name)
 {
     // A transparent corner opens the PNG as a plain layer, not a Background.

@@ -1,4 +1,5 @@
 #include "awa_detail.h"
+#include "filter_workspace_profile.h"
 
 #include <QtCore/QTimer>
 #include <QtGui/QPainter>
@@ -36,6 +37,7 @@ AwaDetail::AwaDetail(QWidget* parent) : QWidget(parent)
         if (next.isNull()) { return; }
         next.setDevicePixelRatio(requestedDpr_);
         if (!requestedOverlay_.isEmpty()) {
+            const FilterWorkspaceStage profile("awa-detail-draw", requestedOverlay_.size());
             QPainter painter(&next);
             painter.translate(-requestedOrigin_);
             painter.setBrush(Qt::NoBrush);

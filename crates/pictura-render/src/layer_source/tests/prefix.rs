@@ -93,3 +93,17 @@ fn middle_smart_filter_reedit_consumes_cached_preview_prefix() {
     );
     assert_eq!(*actual, expected);
 }
+
+#[test]
+fn smart_filter_crop_stops_after_a_chunk() {
+    let source = PixelBuffer::new(8193, 1, 4);
+    let source_rect = rect(0, 0, 1, 8193);
+    let visible = rect(0, 1, 1, 8193);
+    let mut checks = 0;
+    let cropped = crop_buffer(&source, source_rect, visible, || {
+        checks += 1;
+        checks == 2
+    });
+    assert!(cropped.is_none());
+    assert_eq!(checks, 2, "cancellation is checked within a wide row");
+}

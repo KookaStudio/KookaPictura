@@ -36,8 +36,9 @@ pub(crate) fn checkpoint(
 ) -> bool {
     #[cfg(test)]
     let paused = job.and_then(|job| test_support::hit(job, stage, completed));
-    #[cfg(not(test))]
-    let _ = (stage, completed);
+    if let Some(job) = job {
+        pictura_core::job::profile::checkpoint(job, stage, completed);
+    }
     let stopped = cancelled(job);
     #[cfg(test)]
     if let Some(paused) = paused {

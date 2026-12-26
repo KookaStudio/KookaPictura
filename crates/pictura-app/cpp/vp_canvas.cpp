@@ -1,5 +1,6 @@
 #include "vp_canvas.h"
 #include "icons.h"
+#include "filter_workspace_profile.h"
 
 #include <QtCore/QTimer>
 #include <QtCore/QCoreApplication>
@@ -53,7 +54,26 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     connect(timer, &QTimer::timeout, this, [this] {
         if (!previewActive_) { return; }
         advancePlanes();
-        vp_preview_poll();
+        if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
+            const FilterWorkspaceStage profile("vp-preview-capture", 1);
+            vp_preview_poll();
+        } else {
+            vp_preview_poll();
+        }
+        const auto publishFrame = [this](QImage frame) {
+            if (!vp_preview_present()) {
+                VpPreviewMerge::retireImage(std::move(frame));
+                return;
+            }
+            FilterWorkspaceStage profile("vp-preview-publish", 1);
+            VpPreviewMerge::retireImage(std::move(view_));
+            view_ = std::move(frame);
+            previewPending_ = false;
+            previewFailed_ = false;
+            profile.finish();
+            advancePlanes();
+            update();
+        };
         if ((!planesPending_ || nextPlane_ == planeCount_) && previewMerge_.finished()) {
             bool failed = false;
             QImage merged = previewMerge_.take(&failed);
@@ -61,16 +81,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 previewFailed_ = true;
                 if (notice) { notice(tr("Preview unavailable")); }
             } else if (!merged.isNull()) {
-                if (vp_preview_present()) {
-                    VpPreviewMerge::retireImage(std::move(view_));
-                    view_ = std::move(merged);
-                    previewPending_ = false;
-                    previewFailed_ = false;
-                    advancePlanes();
-                    update();
-                } else {
-                    VpPreviewMerge::retireImage(std::move(merged));
-                }
+                publishFrame(std::move(merged));
             }
             mergingRect_ = QRect();
         }
@@ -81,16 +92,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
                 const QRect area(rect[0], rect[1], rect[2], rect[3]);
                 const QRect full(0, 0, docWidth_, docHeight_);
                 if (area == full) {
-                    if (vp_preview_present()) {
-                        VpPreviewMerge::retireImage(std::move(view_));
-                        view_ = std::move(patch);
-                        previewPending_ = false;
-                        previewFailed_ = false;
-                        advancePlanes();
-                        update();
-                    } else {
-                        VpPreviewMerge::retireImage(std::move(patch));
-                    }
+                    publishFrame(std::move(patch));
                 } else if (!view_.isNull() && previewMerge_.start(view_, patch, area)) {
                     mergingRect_ = area;
                 } else {
@@ -213,6 +215,7 @@ void VpCanvas::advancePlanes()
 {
     if (!planesPending_) { return; }
     const int end = std::min(nextPlane_ + 4, planeCount_);
+    FilterWorkspaceStage profile("vp-grid-prepare", end - nextPlane_);
     while (nextPlane_ < end) {
         const int i = nextPlane_++;
         Plane plane;
@@ -225,6 +228,7 @@ void VpCanvas::advancePlanes()
         }
         pendingPlanes_.append(std::move(plane));
     }
+    profile.finish();
     if (nextPlane_ == planeCount_ && !previewPending_ && !previewFailed_) {
         retirePlanes(std::move(planes_));
         planes_ = std::move(pendingPlanes_);
@@ -347,6 +351,7 @@ void VpCanvas::paintEvent(QPaintEvent*)
         painter.setPen(dash);
         painter.drawPolyline(line);
     };
+    FilterWorkspaceStage profile("vp-grid-draw", planes_.size());
     for (int i = 0; i < planes_.size(); ++i) {
         const Plane& plane = planes_.at(i);
         const QColor color = validityColor(plane.validity);
@@ -360,6 +365,8 @@ void VpCanvas::paintEvent(QPaintEvent*)
         painter.setBrush(Qt::NoBrush);
         painter.drawPolygon(widgetPolygon(plane.corners));
     }
+
+    profile.finish();
 
     // Create Plane: the corners so far, and the next edge to the pointer.
     if (!pending_.isEmpty()) {
@@ -426,7 +433,9 @@ void VpCanvas::resizeEvent(QResizeEvent* event)
 bool VpCanvas::beginPlaneGesture(const QPointF& pos, Qt::KeyboardModifiers modifiers)
 {
     const QPointF doc = toDocument(pos);
+    FilterWorkspaceStage profile("vp-plane-hit");
     const ::rust::Vec<int32_t> hit = vp_hit(doc.x(), doc.y(), kHit / zoom_);
+    profile.finish();
     const bool ctrl = modifiers & Qt::ControlModifier;
     const bool alt = modifiers & Qt::AltModifier;
     if (hit.size() != 3) {
@@ -442,12 +451,16 @@ bool VpCanvas::beginPlaneGesture(const QPointF& pos, Qt::KeyboardModifiers modif
     const int nodeIndex = hit[2];
     // Ctrl on an edge node tears off; Ctrl elsewhere walks overlapping planes.
     if (ctrl && part != 1) {
+        FilterWorkspaceStage cycle("vp-plane-cycle");
         vp_cycle(doc.x(), doc.y());
+        cycle.finish();
         changed();
         return false;
     }
     const int mode = ctrl ? 1 : (alt && part == 1 ? 2 : 0);
+    FilterWorkspaceStage begin("vp-plane-press");
     const bool started = vp_drag_begin(plane, part, nodeIndex, mode, doc.x(), doc.y());
+    begin.finish();
     changed();
     return started;
 }
@@ -475,6 +488,7 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 {
     const bool alt = modifiers & Qt::AltModifier;
     const bool ctrl = modifiers & Qt::ControlModifier;
+    const FilterWorkspaceStage profile("vp-tool-press", static_cast<int>(mode), "tool");
     switch (mode) {
     case Mode::Marquee:
         return vp_marquee_press(doc.x(), doc.y(), alt, ctrl);
@@ -531,7 +545,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::CreatePlane: {
         // Existing nodes still drag while no corner is pending.
         if (pending_.isEmpty()) {
+            FilterWorkspaceStage profile("vp-plane-hit");
             const ::rust::Vec<int32_t> hit = vp_hit(doc.x(), doc.y(), kHit / zoom_);
+            profile.finish();
             if (hit.size() == 3 && hit[1] != 2) {
                 if (beginPlaneGesture(pos, event->modifiers())) {
                     drag_ = Drag::Plane;
@@ -543,7 +559,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
         return;
     }
     case Mode::Eyedropper: {
+        FilterWorkspaceStage profile("vp-eyedropper");
         const ::rust::Vec<int32_t> rgb = vp_sample(doc.x(), doc.y());
+        profile.finish();
         if (rgb.size() == 3 && colourPicked) {
             colourPicked(QColor(rgb[0], rgb[1], rgb[2]));
         }
@@ -569,7 +587,9 @@ void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
     if (planesPending_) { return; }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
+        FilterWorkspaceStage profile("vp-select-plane");
         vp_select_plane(doc.x(), doc.y());
+        profile.finish();
         changed();
         return;
     }
@@ -588,11 +608,15 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
         offset_ = panOffset_ + (pos - pressWidget_);
         viewChanged();
         return;
-    case Drag::Plane:
+    case Drag::Plane: {
+        FilterWorkspaceStage profile("vp-plane-drag");
         vp_drag_to(doc.x(), doc.y());
+        profile.finish();
         changed();
         return;
-    case Drag::Tool:
+    }
+    case Drag::Tool: {
+        FilterWorkspaceStage profile("vp-tool-drag", static_cast<int>(dragMode_), "tool");
         switch (dragMode_) {
         case Mode::Marquee:
             vp_marquee_drag(doc.x(), doc.y(), shift);
@@ -604,8 +628,10 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
             vp_stroke_drag(doc.x(), doc.y());
             break;
         }
+        profile.finish();
         changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
         return;
+    }
     case Drag::None:
         if (!pending_.isEmpty()) {
             update();
@@ -620,7 +646,9 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent*)
         vp_drag_end();
         changed();
     } else if (drag_ == Drag::Tool) {
+        FilterWorkspaceStage profile("vp-tool-release", static_cast<int>(dragMode_), "tool");
         vp_gesture_release();
+        profile.finish();
         changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
     }
     drag_ = Drag::None;

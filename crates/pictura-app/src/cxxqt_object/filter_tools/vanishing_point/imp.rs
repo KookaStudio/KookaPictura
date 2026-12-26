@@ -221,6 +221,7 @@ fn begin_workspace(view: &PictureView, preset: Option<Arc<VpPlanes>>) -> bool {
     let kept = preset.or(kept);
     let hold = workspace_preview_hold(view);
     opening.start(Box::new(move |job| {
+        let _profile = pictura_core::job::profile::worker("vp-open", job);
         let _hold = hold.as_ref().map(|hold| hold.worker(job));
         let (editor, frame) = super::preparation::prepare(doc, &stamp.path, kept, job)?;
         workspace_preview_checkpoint(job, "preview-filtered");
@@ -282,6 +283,7 @@ pub(super) fn vp_finish_start(view: &PictureView, render_grids: bool) -> bool {
     let previous_planes = view.rust().session.vanishing_planes.clone();
     let hold = workspace_preview_hold(view);
     job.start(Box::new(move |job| {
+        let _profile = pictura_core::job::profile::worker("vp-finish", job);
         let _hold = hold.as_ref().map(|hold| hold.worker(job));
         let (edit, planes) = super::preparation::finish(editor, frame, render_grids, job)?;
         let planes_changed = planes_changed(previous_planes.as_deref(), &planes)?;
@@ -412,6 +414,10 @@ pub(super) fn vp_preview_request(x: i32, y: i32, w: i32, h: i32) -> bool {
         session.preview_capture_failed = session.preview_builder.is_none();
         !session.preview_capture_failed
     })
+}
+
+pub(super) fn vp_preview_capture_pending_for_test() -> bool {
+    with_session(false, |session| session.preview_builder.is_some())
 }
 
 pub(super) fn vp_preview_poll() {

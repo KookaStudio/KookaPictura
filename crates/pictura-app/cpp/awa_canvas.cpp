@@ -1,5 +1,6 @@
 #include "awa_canvas.h"
 #include "icons.h"
+#include "filter_workspace_profile.h"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QTimer>
 
@@ -614,6 +615,7 @@ QList<AwaOverlayPath> AwaCanvas::constraintOverlay() const
 {
     QList<AwaOverlayPath> out;
     if (showConstraints_) {
+        const FilterWorkspaceStage profile("awa-detail-overlay", shapes_.size());
         for (const Shape& shape : shapes_) {
             out.append({shape.path, stateColor(shape.state)});
         }
@@ -748,6 +750,7 @@ void AwaCanvas::paintEvent(QPaintEvent*)
         painter.drawPath(mesh_);
     }
     if (showConstraints_) {
+        const FilterWorkspaceStage profile("awa-viewport-constraints", shapes_.size());
         for (int i = 0; i < shapes_.size(); ++i) {
             painter.setPen(pen(stateColor(shapes_.at(i).state), i == selected_ ? 2.0 : 1.0));
             painter.drawPath(shapes_.at(i).path);

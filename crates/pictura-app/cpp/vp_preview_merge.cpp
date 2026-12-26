@@ -1,4 +1,5 @@
 #include "vp_preview_merge.h"
+#include "filter_workspace_profile.h"
 
 #include <algorithm>
 #include <atomic>
@@ -113,17 +114,24 @@ bool VpPreviewMerge::start(const QImage& base, const QImage& patch, const QRect&
             {
                 QImage source = std::move(base);
                 QImage delta = std::move(patch);
+                FilterWorkspaceStage profile("vp-preview-merge", source.sizeInBytes(), delta.sizeInBytes());
+                qint64 outputBytes = 0;
                 try {
                     QImage out(source.size(), QImage::Format_RGBA8888);
                     if (out.isNull()) {
                         state->failed = true;
                     } else {
+                        outputBytes = out.sizeInBytes();
                         const int bytes = source.width() * 4;
                         for (int y = 0; y < source.height() && !state->cancelled.load(); ++y) {
                             const uchar* src = source.constScanLine(y);
                             uchar* dst = out.scanLine(y);
                             for (int x = 0; x < bytes && !state->cancelled.load(); x += 4096) {
-                                std::memcpy(dst + x, src + x, static_cast<size_t>(std::min(4096, bytes - x)));
+                                const int count = std::min(4096, bytes - x);
+                                std::memcpy(dst + x, src + x, static_cast<size_t>(count));
+                                if (y == 0 && x == 0 && FilterWorkspaceCancellation::armed()) {
+                                    FilterWorkspaceCancellation::requestMerge(state->cancelled, count);
+                                }
                                 if (holdWorker.load(std::memory_order_acquire)) {
                                     workerHeld.store(true, std::memory_order_release);
                                     while (holdWorker.load(std::memory_order_acquire)) { std::this_thread::yield(); }
@@ -143,6 +151,13 @@ bool VpPreviewMerge::start(const QImage& base, const QImage& patch, const QRect&
                 } catch (...) {
                     state->failed = true;
                 }
+                const char* status = "cancelled";
+                if (state->failed) {
+                    status = "failed";
+                } else if (!state->result.isNull()) {
+                    status = "completed";
+                }
+                profile.setMergeResult(status, outputBytes);
             }
             state->done.store(true, std::memory_order_release);
         });

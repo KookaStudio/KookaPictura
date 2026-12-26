@@ -145,11 +145,13 @@ impl Scheduler {
             if let Some(snapshot) = self.pending.take() {
                 let token = JobProgress::new();
                 let worker_token = token.clone();
+                let profile = job::profile::worker("vp-preview", &token);
                 let hold = self.hold.clone();
                 let guard = hold.as_ref().map(|hold| hold.worker());
                 match std::thread::Builder::new()
                     .name("vp-preview".into())
                     .spawn(move || {
+                        let _profile = profile;
                         let _guard = guard;
                         let frame = job::scope(&worker_token, || {
                             let stamp = snapshot.stamp();
