@@ -11,6 +11,7 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
@@ -183,8 +184,56 @@ void PanelFlyout::updateResizeGrip()
     resizeGrip_->raise();
 }
 
+void PanelFlyout::watchRailButton(PanelColumn* column, QWidget* button)
+{
+    for (const auto& widget : anchorWidgets_) {
+        if (widget) {
+            widget->removeEventFilter(this);
+        }
+    }
+    anchorWidgets_.clear();
+    rail_ = button ? column : nullptr;
+    // Moving a splitter pane or the shell changes the button's screen
+    // coordinates without delivering a move event to the button itself.
+    for (QWidget* widget = button; widget; widget = widget->parentWidget()) {
+        widget->installEventFilter(this);
+        anchorWidgets_.append(widget);
+        if (widget->isWindow()) {
+            break;
+        }
+    }
+    if (rail_) {
+        schedulePlacement();
+    }
+}
+
+bool PanelFlyout::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::Move || event->type() == QEvent::Resize
+        || event->type() == QEvent::LayoutRequest) {
+        schedulePlacement();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void PanelFlyout::schedulePlacement()
+{
+    if (placementPending_) {
+        return;
+    }
+    // A splitter change can move several ancestors in the same layout pass.
+    placementPending_ = true;
+    QTimer::singleShot(0, this, [this]() {
+        placementPending_ = false;
+        if (rail_ && isVisible()) {
+            rail_->reclampFlyout();
+        }
+    });
+}
+
 void PanelFlyout::hideEvent(QHideEvent* event)
 {
+    watchRailButton(nullptr, nullptr);
     QWidget::hideEvent(event);
     if (onHidden) {
         onHidden();

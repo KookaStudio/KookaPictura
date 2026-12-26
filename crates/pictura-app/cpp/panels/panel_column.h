@@ -123,6 +123,7 @@ class PanelFlyout : public QWidget {
 public:
     explicit PanelFlyout(QWidget* parent = nullptr);
     std::function<void()> onHidden;
+    void watchRailButton(PanelColumn* column, QWidget* button);
     // Which canvas-facing edge carries the width grip: true for the left edge.
     void setResizeEdge(bool left);
     QWidget* resizeGripForTest() const { return resizeGrip_; }
@@ -130,10 +131,15 @@ public:
 protected:
     void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void updateResizeGrip();
+    void schedulePlacement();
 
+    QList<QPointer<QWidget>> anchorWidgets_;
+    QPointer<PanelColumn> rail_;
+    bool placementPending_ = false;
     QWidget* resizeGrip_ = nullptr;
     bool resizeLeft_ = true;
 };
@@ -201,7 +207,7 @@ public:
     // Hide the flyout from the frame's hide-all / rebuild paths.
     void closeFlyout() { closeIconFlyout(); }
     void revealPanelContent(const QString& objectName);
-    // Re-place a live child-mode flyout after the frame geometry changes.
+    // Re-place a visible flyout after the frame or rail geometry changes.
     void reclampFlyout();
 
     // M43 session v6: detach a group so it can be adopted by another column

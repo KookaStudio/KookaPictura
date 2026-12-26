@@ -6,9 +6,12 @@
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QScopeGuard>
+#include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QWidget>
 
 #include <memory>
@@ -74,6 +77,8 @@ private slots:
     void buildColumnsToggleAndWorkspace();
     void menuPlacement_data();
     void menuPlacement();
+    void railFlyoutTracksColumn_data();
+    void railFlyoutTracksColumn();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -268,6 +273,95 @@ void PanelHostTest::menuPlacement()
         QCOMPARE(restored->groupForPanel(channels), restored->groupForPanel(color));
         QVERIFY(restored->isPanelVisible(channels));
     }
+}
+
+void PanelHostTest::railFlyoutTracksColumn_data()
+{
+    QTest::addColumn<bool>("left");
+    QTest::addColumn<bool>("child");
+    QTest::newRow("left") << true << false;
+    QTest::newRow("right") << false << false;
+    QTest::newRow("left-child") << true << true;
+    QTest::newRow("right-child") << false << true;
+}
+
+void PanelHostTest::railFlyoutTracksColumn()
+{
+    QFETCH(bool, left);
+    QFETCH(bool, child);
+    const bool previous = pictura::PanelFloat::childOverlayForcedForTest();
+    const auto restore = qScopeGuard([previous] {
+        pictura::PanelFloat::setForceChildOverlayForTest(previous);
+    });
+    pictura::PanelFloat::setForceChildOverlayForTest(child);
+    QMainWindow shell;
+    auto documents = std::make_unique<pictura::DocumentRegistry>(stubDocumentHooks(&shell),
+                                                                &shell);
+    pictura::CommandRegistry commands(&shell);
+    pictura::ColorState colors;
+    pictura::PanelHost::Hooks hooks;
+    hooks.saveSession = []() {};
+    hooks.activeView = []() -> pictura::PictureView* { return nullptr; };
+    hooks.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+    pictura::PanelHost host(&shell, documents.get(), &commands, &colors, nullptr, hooks);
+    pictura::SessionState state;
+    host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+
+    const QString layers = QStringLiteral("layersPanel");
+    const QString color = QStringLiteral("colorPanel");
+    const QString swatches = QStringLiteral("swatchesPanel");
+    const auto column = [left](int order, const QStringList& panels) {
+        return QJsonObject{{QStringLiteral("side"), left ? QStringLiteral("left")
+                                                         : QStringLiteral("right")},
+                           {QStringLiteral("order"), left ? order : 2 - order},
+                           {QStringLiteral("groups"), QJsonArray{panelGroup(panels)}}};
+    };
+    host.applyWorkspaceLayout(QJsonArray{column(0, {layers}), column(1, {color, swatches}),
+                                         column(2, {QStringLiteral("brushPanel")})});
+    auto* rail = host.columnForPanel(color);
+    auto* outer = host.columnForPanel(layers);
+    QVERIFY(rail && outer && rail != outer);
+    rail->setRailMode(true);
+    shell.resize(1140, 700);
+    // Keep the tested edge on screen even with a small offscreen display.
+    const QRect screen = shell.screen()->availableGeometry();
+    shell.move(left ? screen.left() + 10 : screen.right() - shell.width() - 10, screen.top());
+    shell.show();
+    QApplication::processEvents();
+    QCOMPARE(rail->side(), left ? pictura::PanelSide::Left : pictura::PanelSide::Right);
+    QVERIFY(rail->openIconFlyoutForTest(color));
+    auto* group = rail->iconFlyoutGroupForTest();
+    QVERIFY(group);
+    QApplication::processEvents();
+    const int initialX = rail->mapToGlobal(QPoint()).x();
+    QCOMPARE(group->currentPanelName(), color);
+    host.setPanelVisible(color, false);
+    QApplication::processEvents();
+    QCOMPARE(group->currentPanelName(), swatches);
+    QCOMPARE(rail->activeIconNameForTest(), swatches);
+    const auto gap = [rail, left, swatches] {
+        // Queued layout changes can rebuild the strip between retries.
+        auto* button = rail->findChild<QToolButton*>(QStringLiteral("panelIcon_") + swatches);
+        const QRect flyout = rail->iconFlyoutGeometryForTest();
+        if (!button || !button->isVisible() || !button->isChecked() || !flyout.isValid()) {
+            return -1;
+        }
+        const int x = button->mapToGlobal(QPoint()).x();
+        return left ? flyout.left() - x - button->width() : x - flyout.right() - 1;
+    };
+    auto* closing = outer->groupForPanel(layers);
+    QVERIFY(closing);
+    outer->closeGroup(closing);
+    QTRY_VERIFY(rail->mapToGlobal(QPoint()).x() != initialX);
+    QTRY_COMPARE(gap(), 0);
+    QCOMPARE(rail->iconFlyoutGroupForTest(), group);
+    const QPoint delta(left ? 18 : -18, 0);
+    shell.move(shell.pos() + delta);
+    QTRY_COMPARE(gap(), 0);
+    shell.move(shell.pos() + delta);
+    rail->closeFlyout();
+    QApplication::processEvents();
+    QVERIFY(!rail->iconFlyoutVisibleForTest());
 }
 
 PICTURA_QT_TEST_MAIN(PanelHostTest)

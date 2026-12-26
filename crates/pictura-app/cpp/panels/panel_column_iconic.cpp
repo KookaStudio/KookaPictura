@@ -231,6 +231,14 @@ void PanelColumn::buildIconStrip()
     }
     iconStripLayout_->addStretch(1);
     updateIconStripLabels();
+    if (flyout_ && flyoutGroup_ && !flyoutFloat_) {
+        // Rebuilding the strip replaces the original button. The active tab
+        // may also have changed if the panel under that button was hidden.
+        if (!flyoutGroup_->isPanelVisible(flyoutName_)) {
+            flyoutName_ = flyoutGroup_->currentPanelName();
+        }
+        setActiveIcon(flyoutName_);
+    }
 }
 
 QWidget* PanelColumn::makeGroupGrip(PanelGroup* group)
@@ -709,6 +717,11 @@ void PanelColumn::reclampFlyout()
             flyout_->resize(size);
         }
     }
+    if (railMode_ && !flyoutFloat_) {
+        if (const auto* button = stripButtonFor(flyoutName_)) {
+            flyoutAnchorRect_ = QRect(button->mapToGlobal(QPoint()), button->size());
+        }
+    }
     placeFlyout(flyoutAnchorRect_, flyout_->size());
 }
 
@@ -744,6 +757,9 @@ QToolButton* PanelColumn::flyoutButtonFor(const QString& objectName) const
 void PanelColumn::setActiveIcon(const QString& objectName)
 {
     activeIconName_ = objectName;
+    if (railMode_ && flyout_ && flyoutGroup_ && !flyoutFloat_) {
+        flyout_->watchRailButton(this, stripButtonFor(objectName));
+    }
     if (!iconStrip_) {
         return;
     }
