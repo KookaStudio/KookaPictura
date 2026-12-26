@@ -30,44 +30,9 @@ QList<int> dormantSlots(PanelColumn* primary, int offset)
 
 } // namespace
 
-QJsonObject PanelGroup::Placement::save() const
-{
-    QJsonObject state;
-    if (!unassigned.isEmpty()) {
-        state.insert(QStringLiteral("unassigned"), QJsonArray::fromStringList(unassigned));
-    }
-    if (!closedTogether.isEmpty()) {
-        state.insert(QStringLiteral("together"), QJsonArray::fromStringList(closedTogether));
-    }
-    if (closedFloat.isValid()) {
-        state.insert(QStringLiteral("float"), QJsonArray{closedFloat.x(), closedFloat.y(),
-                                                        closedFloat.width(), closedFloat.height()});
-    }
-    if (!removedColumn.isEmpty()) {
-        state.insert(QStringLiteral("column"), removedColumn);
-    }
-    return state;
-}
-
-void PanelGroup::Placement::restore(const QJsonObject& state)
-{
-    *this = {};
-    for (const auto& name : state.value(QStringLiteral("unassigned")).toArray()) {
-        unassigned.append(name.toString());
-    }
-    for (const auto& name : state.value(QStringLiteral("together")).toArray()) {
-        closedTogether.append(name.toString());
-    }
-    const QJsonArray rect = state.value(QStringLiteral("float")).toArray();
-    if (rect.size() == 4) {
-        closedFloat = QRect(rect[0].toInt(), rect[1].toInt(), rect[2].toInt(), rect[3].toInt());
-    }
-    removedColumn = state.value(QStringLiteral("column")).toObject();
-}
-
 bool PanelColumn::hasVisiblePanels() const
 {
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (group && !group->visibleTitles().isEmpty()) {
             return true;
         }
@@ -126,7 +91,7 @@ void PanelHost::restoreRemovedColumn(PanelColumn* owner, PanelGroup* group)
         }
     }
     const int index = offset < 0 ? document - liveDistance : document + liveDistance;
-    centerSplitter_->insertWidget(qBound(0, index, centerSplitter_->count() - 1), target);
+    insertColumn(qBound(0, index, centerSplitter_->count() - 1), target);
     for (PanelGroup* candidate : owner->groups()) {
         if (candidate->placement.removedColumn == location && owner->takeGroup(candidate)) {
             candidate->placement.removedColumn = {};
@@ -143,9 +108,7 @@ void PanelHost::restoreRemovedColumn(PanelColumn* owner, PanelGroup* group)
 void PanelColumn::restoreClosedTabs(PanelGroup* group)
 {
     for (const QString& name : group->placement.closedTogether) {
-        if (group->setPanelVisible(name, true)) {
-            panelVisible_[name] = true;
-        }
+        group->setPanelVisible(name, true);
     }
     group->placement.closedTogether.clear();
 }

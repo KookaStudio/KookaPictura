@@ -11,6 +11,7 @@
 #include <QtWidgets/QWidget>
 
 #include "panel_menu_hooks.h"
+#include "panel_layout_model.h"
 
 #include <functional>
 
@@ -37,23 +38,14 @@ QList<PanelMenuEntry> panelMenuEntries();
 // There is deliberately no group-title label; the tabs are the group chrome.
 // A group can roll up to its tab bar (`Minimize`) or shrink to a row of panel
 // icons (`Collapse to Icons`); the iconic row reuses the column's flyout.
-class PanelGroup : public QWidget {
+class PanelGroup : public QWidget, private PanelLayoutModel::Group {
+    friend class PanelColumn;
     Q_OBJECT
 
 public:
     explicit PanelGroup(QWidget* parent = nullptr);
 
-    // Per-workspace state that cannot be inferred from the current hidden tabs.
-    struct Placement {
-        QStringList unassigned;
-        QStringList closedTogether;
-        QRect closedFloat;
-        QJsonObject removedColumn;
-
-        QJsonObject save() const;
-        void restore(const QJsonObject& state);
-    };
-    Placement placement;
+    using PanelLayoutModel::Group::placement;
 
     void setHost(PanelHost* host) { host_ = host; }
     PanelHost* owningHost() const { return host_; }
@@ -97,24 +89,24 @@ public:
 
     // Minimize keeps the tab bar and hides the content; collapse-to-icons
     // replaces the tabs with the panel icon row. These are distinct states.
-    bool isMinimized() const { return minimized_; }
+    bool isMinimized() const { return Group::minimized; }
     void setMinimized(bool minimized);
-    bool isCollapsedToIcons() const { return collapsedToIcons_; }
+    bool isCollapsedToIcons() const { return Group::collapsed; }
     void setCollapsedToIcons(bool collapsed);
 
     // The group's splitter height as last persisted or captured. It bridges the
     // pre-layout restore and the iconic strip, where the normal splitter is
     // hidden and its live sizes cannot be read.
-    int persistedHeight() const { return persistedHeight_; }
+    int persistedHeight() const { return savedHeight; }
     void setPersistedHeight(int height, bool pending)
     {
         if (height <= 0) {
             return;
         }
-        persistedHeight_ = height;
-        heightRestorePending_ = pending;
+        savedHeight = height;
+        pendingHeight = pending;
     }
-    bool heightRestorePending() const { return heightRestorePending_; }
+    bool heightRestorePending() const { return pendingHeight; }
 
     // M44: make the first visible panel current (a stored layout used to leave
     // the last visible panel active after `setPanelVisible` walked the tabs).
@@ -143,9 +135,9 @@ public:
     QIcon iconicIconForTest(const QString& objectName) const;
     int headerCornerRightMarginForTest() const;
     bool groupLabelForTest() const;
-    bool isMinimizedForTest() const { return minimized_; }
+    bool isMinimizedForTest() const { return Group::minimized; }
     void setMinimizedForTest(bool minimized) { setMinimized(minimized); }
-    bool isCollapsedToIconsForTest() const { return collapsedToIcons_; }
+    bool isCollapsedToIconsForTest() const { return Group::collapsed; }
     void setCollapsedToIconsForTest(bool collapsed) { setCollapsedToIcons(collapsed); }
     bool contentHiddenForTest() const;
     bool tabBarVisibleForTest() const;
@@ -233,10 +225,6 @@ private:
     // M48: panel icons are kept off the normal tabs but retained here for the
     // iconic/icon strip and the tab-drag payloads, keyed by panel objectName.
     QHash<QString, QIcon> panelIcons_;
-    bool collapsedToIcons_ = false;
-    bool minimized_ = false;
-    int persistedHeight_ = 0;
-    bool heightRestorePending_ = false;
     int savedMaxHeight_ = QWIDGETSIZE_MAX;
     int savedGroupMaxHeight_ = QWIDGETSIZE_MAX;
     int savedMinHeight_ = 0;

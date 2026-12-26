@@ -15,6 +15,7 @@
 #include "theme.h"
 
 #include "panel_menu_hooks.h"
+#include "panel_layout_model.h"
 
 #include <functional>
 
@@ -37,10 +38,6 @@ namespace pictura {
 class PanelColumn;
 class PanelGroup;
 class PanelHost;
-
-// A panel column's side is a property of its order in the central splitter
-// relative to the document tabs, never of its on-screen geometry (M43).
-enum class PanelSide { Left, Right };
 
 // A torn-off group in a frameless floating overlay. It hosts a real
 // `PanelGroup` (same tabs, menu, minimize, iconic row) whose own tab-bar drag
@@ -101,6 +98,9 @@ public:
     static constexpr int kFloatMinHeight = 48;
     std::function<void()> onClose;
 
+signals:
+    void geometryChanged(const QRect& rect);
+
 protected:
     bool event(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -149,7 +149,8 @@ private:
 // scrolls the column instead of forcing the main window to grow. There are no
 // hard minimum widths or heights here. A thin header carries the
 // `panelColumnToggle` that switches the whole column to the iconic icon strip.
-class PanelColumn : public QWidget {
+class PanelColumn : public QWidget, private PanelLayoutModel::Column {
+    friend class PanelHost;
     Q_OBJECT
 
 public:
@@ -166,13 +167,13 @@ public:
     void adoptGroup(PanelGroup* group);
     PanelGroup* groupForPanel(const QString& objectName) const;
     // The live float hosting a group that contains `objectName`, or null. A
-    // floated panel has left `groups_`, so close/show/Window-menu lookups must
+    // floated panel has left `groups()`, so close/show/Window-menu lookups must
     // consult this before concluding the panel is unknown.
     PanelFloat* floatForPanel(const QString& objectName) const;
-    // Phase 7: a compact icon lives either in a docked group (`groups_`) or in a
+    // Phase 7: a compact icon lives either in a docked group (`groups()`) or in a
     // live float, so the flyout resolves both before it opens.
     PanelGroup* resolveFlyoutGroup(const QString& objectName) const;
-    QList<PanelGroup*> groups() const { return groups_; }
+    QList<PanelGroup*> groups() const;
     bool hasVisiblePanels() const;
 
     // M43 multi-column host. `side` is derived from the splitter order relative
@@ -187,13 +188,13 @@ public:
     void closeGroup(PanelGroup* group);
 
     // M47: move this column's live floating overlays to another column (drag
-    // wiring and `floats_` ownership) so an emptied source column can be removed.
+    // wiring and `overlays()` ownership) so an emptied source column can be removed.
     void rehomeFloatsTo(PanelColumn* target);
 
     // True while the whole column is torn off into a frameless `PanelFloat`
     // overlay. A floated column is not a splitter pane, so the empty-column
     // cleanup must never delete it.
-    bool isColumnFloating() const { return columnFloat_ != nullptr; }
+    bool isColumnFloating() const { return detached; }
     PanelFloat* columnFloat() const { return columnFloat_; }
     QRect columnFloatGeometry() const;
     // Drop a live whole-column tear-off overlay without moving the column (used
@@ -226,7 +227,7 @@ public:
     // callbacks rather than switching rail mode.
     void setToolsContent(QWidget* content, std::function<int()> columnsState,
                          std::function<void()> onToggleRequested);
-    bool isToolsColumn() const { return toolsContent_ != nullptr; }
+    bool isToolsColumn() const { return Column::tools; }
     QWidget* toolsContentForTest() const { return toolsContent_; }
     // Re-fit the tools column width to its content (after a 1<->2 column flip).
     void refreshToolsWidth();
@@ -244,7 +245,7 @@ public:
 
     // `normal` (splitter of groups) <-> `iconic` (narrow icon strip).
     void setRailMode(bool iconic);
-    bool railMode() const { return railMode_; }
+    bool railMode() const { return Column::iconic; }
     QToolButton* panelColumnToggle() const { return columnToggle_; }
 
     // v5 persisted state. `setAutoShowHidden(on)` also widens the iconic strip
@@ -257,7 +258,7 @@ public:
     // Re-apply the theme scale to the column chrome and its groups.
     void applyUiScale();
     void configureFooter();
-    bool isFooter() const { return footer_; }
+    bool isFooter() const { return Column::footer; }
     // A migrated v6 per-column entry carries no width; use this until one is set.
     static constexpr int kDefaultNormalWidth = 300;
     // The normal-mode width range. A restored or persisted width is clamped to it
@@ -279,8 +280,8 @@ public:
         if (toolsContent_) {
             return qMax(0, width());
         }
-        const int width = railMode_ || (widthFlipPending_ && normalWidthBeforeIconic_ > 0)
-            ? normalWidthBeforeIconic_
+        const int width = Column::iconic || (widthFlipPending_ && normalWidth > 0)
+            ? normalWidth
             : this->width();
         return width <= 0 ? 0 : qBound(minNormalWidth(), width, maxNormalWidth());
     }
@@ -309,7 +310,7 @@ public:
     QWidget* toolsGripForTest() const { return toolsGrip_; }
     QToolButton* toolsCloseButtonForTest() const { return closeButton_; }
     int toolsScrollBarPolicyForTest() const;
-    bool railModeForTest() const { return railMode_; }
+    bool railModeForTest() const { return Column::iconic; }
     QToolButton* panelColumnToggleForTest() const { return columnToggle_; }
     bool iconStripVisibleForTest() const;
     int dividerCountForTest() const;
@@ -445,46 +446,18 @@ private:
     // `includePending` is set (a user drag supersedes the stored layout).
     void captureGroupHeights(bool includePending = false);
 
-    // The frozen M43 drop-target grammar. `onTabBar`/`onStrip`/`outside` are
-    // kept alongside `kind` so the M41/M42 hooks keep their meaning.
-    enum class DropKind {
-        None,
-        Reorder,
-        IntoGroup,
-        AboveGroup,
-        BelowGroup,
-        OnStrip,
-        NewColumnLeft,
-        NewColumnRight,
-        Outside,
+    using DropKind = PanelLayoutModel::DropKind;
+    struct DropTarget : PanelLayoutModel::DropTarget {
+        PanelGroup* group = nullptr;
+        PanelColumn* anchorColumn = nullptr;
+        PanelColumn* owner = nullptr;
+        PanelFloat* floatTarget = nullptr;
     };
 
-    struct DropTarget {
-        bool valid = false;
-        bool outside = false;
-        bool onTabBar = false;
-        bool onStrip = false;
-        PanelGroup* group = nullptr;
-        int tabIndex = -1;
-        int boundary = -1;
-        int stripIndex = -1;
-        DropKind kind = DropKind::None;
-        // M44 W5: a whole-column drop beside another column creates the new
-        // column adjacent to this anchor instead of at the workspace end.
-        PanelColumn* anchorColumn = nullptr;
-        // M45 W1/W2: the column that owns this target (the target group's
-        // column for a cross-column result). The indicator is rendered through
-        // the owner so the line is drawn where the commit will place it.
-        PanelColumn* owner = nullptr;
-        // Phase 3: the floating overlay hosting `group`, when the point resolved
-        // over an overlay. Null for docked targets; the tabify commit and the
-        // indicator both key off it.
-        PanelFloat* floatTarget = nullptr;
-        // Phase 4: a whole-group drag resolved onto another group's tab bar
-        // tabifies into it; the indicator draws the blue region outline instead
-        // of the thin insertion line.
-        bool groupTabify = false;
-    };
+    PanelLayoutModel::Snapshot layoutSnapshot() const;
+    QList<PanelFloat*> overlays() const;
+    void registerOverlay(PanelFloat* window);
+    void unregisterOverlay(PanelFloat* window);
 
     // One icon in the iconic strip, in strip order. `button` is the drag source
     // and the anchor for the strip insertion maths.
@@ -541,8 +514,6 @@ private:
     DropTarget resolveLocalDrop(const QPoint& globalPos, bool dragIsPanel = false,
                                 PanelGroup* dragGroup = nullptr) const;
     bool resolveIconicDrop(const QPoint& globalPos, bool dragIsPanel, DropTarget& target) const;
-    int boundaryIndexForGlobalY(const QPoint& globalPos) const;
-    int stripInsertionIndexAt(const QPoint& globalPos) const;
     void showIndicatorFor(const DropTarget& target);
     void clearIndicator();
     // The new-column/edge mark, drawn on the frame (above the splitter) so a
@@ -558,7 +529,7 @@ private:
     // Phase 3/4: move every tab of `source` into `dest` at `at`, then tear the
     // emptied source down through the one cleanup path. One merge mechanism for
     // a float target now and group-on-group later.
-    bool mergeGroupInto(PanelGroup* source, PanelGroup* dest, PanelColumn* owner, int at);
+    bool mergeGroupInto(PanelGroup* source, PanelGroup* dest, int at);
     bool applyNewColumnDrop(PanelSide side, PanelColumn* anchor);
     void beginPanelDrag(PanelGroup* group, const QString& objectName, const QPoint& globalPos);
     void beginGroupDrag(PanelGroup* group, const QPoint& globalPos);
@@ -628,18 +599,12 @@ private:
     QHash<PanelGroup*, QWidget*> stripGroupBoxes_;
     QList<StripDivider> stripDividers_;
     QString activeIconName_;
-    QList<PanelGroup*> groups_;
-    QHash<QString, bool> panelVisible_;
-
-    bool railMode_ = false;
-    bool footer_ = false;
     bool iconLabelsShown_ = false;
     // Last side observed while docked in the central splitter. A floating column
     // has no splitter parent, so `side()` falls back to this instead of a
     // hardcoded right, keeping its compact flyout on the correct side.
     mutable PanelSide lastSide_ = PanelSide::Right;
     int pendingWidth_ = 0;
-    int normalWidthBeforeIconic_ = 0;
     // True while applying restored group heights, so the splitter's own
     // move signal does not turn a restore into a user save.
     bool applyingGroupHeights_ = false;
@@ -679,7 +644,7 @@ private:
     // gone when this column's destructor runs.
     QPointer<QWidget> edgeIndicator_;
     QSet<PanelGroup*> wired_;
-    QList<PanelFloat*> floats_;
+    QHash<PanelLayoutModel::Group*, PanelFloat*> overlayWidgets_;
 
     bool dragActive_ = false;
     QObject* releaseWatcher_ = nullptr;

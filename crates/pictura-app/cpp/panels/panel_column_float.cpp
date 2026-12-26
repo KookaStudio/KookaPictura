@@ -39,19 +39,18 @@ PanelFloat* PanelColumn::createFloat(PanelGroup* group, const QPoint& globalPos)
         }
         hosted = new PanelGroup(this);
         hosted->addPanel(panel, title, iconValue);
-        panelVisible_[dragPanel_] = true;
         wireGroup(hosted);
         // M44 W4: keep the (possibly now empty) source group alive so its tab
         // bar keeps the implicit mouse grab until release; commitDrop/cancelDrag
         // clean it up once the drag ends.
     }
-    const int index = groups_.indexOf(hosted);
+    const int index = groups().indexOf(hosted);
     if (!dragIsPanel_) {
         // A whole group dragged out of the flyout takes the flyout with it.
         detachFlyoutForDrag(group);
     }
     if (index >= 0) {
-        groups_.removeAt(index);
+        detach(hosted);
         hosted->setParent(nullptr);
     }
     // The overlay parents to the main window (transient for it) so it stays
@@ -83,7 +82,7 @@ PanelFloat* PanelColumn::createFloat(PanelGroup* group, const QPoint& globalPos)
     }
     floatWindow->syncToContent();
     floatWindow->raise();
-    floats_ << floatWindow;
+    registerOverlay(floatWindow);
     // ponytail: the strip row stays stale during the drag (rebuilt on
     // commit/cancel), because rebuilding it deletes the widget holding the
     // mouse grab.
@@ -147,12 +146,42 @@ void PanelColumn::moveFloat(PanelFloat* floatWindow, const QPoint& globalTopLeft
                       qBound(bounds.top(), globalTopLeft.y(), maxY));
 }
 
+QList<PanelFloat*> PanelColumn::overlays() const
+{
+    QList<PanelFloat*> result;
+    for (auto* group : floated) {
+        result.append(overlayWidgets_.value(group));
+    }
+    return result;
+}
+
+void PanelColumn::registerOverlay(PanelFloat* window)
+{
+    auto* group = window->group();
+    overlayWidgets_.insert(group, window);
+    connect(window, &PanelFloat::geometryChanged, group, [group](const QRect& rect) {
+        group->floatGeometry = rect;
+    });
+    tearOff(group, QRect(window->mapToGlobal(QPoint()), window->size()));
+}
+
+void PanelColumn::unregisterOverlay(PanelFloat* window)
+{
+    auto* group = window->group();
+    disconnect(window, &PanelFloat::geometryChanged, group, nullptr);
+    overlayWidgets_.remove(group);
+    // A redock can have inserted the group before deleting its old shell.
+    if (floated.contains(static_cast<PanelLayoutModel::Group*>(group))) {
+        detach(group);
+    }
+}
+
 void PanelColumn::destroyFloat(PanelFloat* floatWindow)
 {
     if (!floatWindow) {
         return;
     }
-    if (!floats_.contains(floatWindow)) {
+    if (!overlayWidgets_.values().contains(floatWindow)) {
         // Already torn down by a cleanup path in this drop; do not double-free.
         if (dragFloat_ == floatWindow) {
             dragFloat_ = nullptr;
@@ -160,7 +189,7 @@ void PanelColumn::destroyFloat(PanelFloat* floatWindow)
         maybeRemoveSelf();
         return;
     }
-    floats_.removeAll(floatWindow);
+    unregisterOverlay(floatWindow);
     if (dragFloat_ == floatWindow) {
         dragFloat_ = nullptr;
     }
@@ -181,7 +210,7 @@ void PanelColumn::closeFloat(PanelFloat* floatWindow)
     if (group && group->parentWidget() == floatWindow) {
         group->placement.closedFloat = QRect(floatWindow->mapToGlobal(QPoint()), floatWindow->size());
         group->setParent(nullptr);
-        insertGroupAt(group, groups_.size());
+        insertGroupAt(group, groups().size());
         // Destroy the shell before `closeGroup` can trigger `maybeRemoveSelf`,
         // which would re-home this float and leave the empty overlay behind.
         destroyFloat(floatWindow);
@@ -196,7 +225,7 @@ void PanelColumn::rehomeFloatsTo(PanelColumn* target)
     if (!target || target == this) {
         return;
     }
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         if (!floatWindow) {
             continue;
         }
@@ -210,15 +239,9 @@ void PanelColumn::rehomeFloatsTo(PanelColumn* target)
         // The float's close callback captured this (now-removed) column; repoint
         // it at the target so the re-homed overlay's close button stays valid.
         floatWindow->onClose = [target, floatWindow]() { target->closeFloat(floatWindow); };
-        for (QWidget* panel : group->panels()) {
-            if (panel) {
-                target->panelVisible_[panel->objectName()] =
-                    group->isPanelVisible(panel->objectName());
-            }
-        }
+        unregisterOverlay(floatWindow);
+        target->registerOverlay(floatWindow);
     }
-    target->floats_.append(floats_);
-    floats_.clear();
 }
 
 PanelFloat* PanelColumn::restoreGroupFloat(PanelGroup* group, const QRect& geometry)
@@ -226,9 +249,9 @@ PanelFloat* PanelColumn::restoreGroupFloat(PanelGroup* group, const QRect& geome
     if (!group || !geometry.isValid()) {
         return nullptr;
     }
-    const int index = groups_.indexOf(group);
+    const int index = groups().indexOf(group);
     if (index >= 0) {
-        groups_.removeAt(index);
+        detach(group);
     }
     group->setParent(nullptr);
     QWidget* host = owningHost() ? owningHost()->shellWidget() : nullptr;
@@ -257,7 +280,7 @@ PanelFloat* PanelColumn::restoreGroupFloat(PanelGroup* group, const QRect& geome
     moveFloat(floatWindow, geometry.topLeft());
     floatWindow->show();
     floatWindow->raise();
-    floats_ << floatWindow;
+    registerOverlay(floatWindow);
     maybeRemoveSelf();
     return floatWindow;
 }
@@ -309,7 +332,7 @@ void PanelColumn::reclampFloats()
         floatWindow->resize(size);
         moveFloat(floatWindow, floatWindow->mapToGlobal(QPoint(0, 0)));
     };
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         clamp(floatWindow);
     }
     clamp(columnFloat_);
@@ -317,7 +340,7 @@ void PanelColumn::reclampFloats()
 
 void PanelColumn::redockGroupFloats()
 {
-    const QList<PanelFloat*> floats = floats_;
+    const QList<PanelFloat*> floats = overlays();
     for (PanelFloat* floatWindow : floats) {
         if (!floatWindow) {
             continue;
@@ -326,18 +349,18 @@ void PanelColumn::redockGroupFloats()
         if (!group) {
             continue;
         }
-        floats_.removeAll(floatWindow);
+        unregisterOverlay(floatWindow);
         floatWindow->hide();
         group->setParent(nullptr);
         group->setCollapsedToIcons(false);
-        insertGroupAt(group, groups_.size());
+        insertGroupAt(group, groups().size());
         floatWindow->deleteLater();
     }
 }
 
 PanelFloat* PanelColumn::groupFloatAtGlobal(const QPoint& globalPos) const
 {
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         if (!floatWindow || !floatWindow->group()) {
             continue;
         }
@@ -364,6 +387,13 @@ PanelFloat* PanelColumn::floatColumn(const QPoint& globalTopLeft)
     // restored/floating Tools or left column keeps its flyout/redock side.
     lastSide_ = side();
     auto* floatWindow = new PanelFloat(host);
+    detached = true;
+    connect(floatWindow, &PanelFloat::geometryChanged, this, [this](const QRect& rect) {
+        floatGeometry = rect;
+    });
+    if (auto* owner = owningHost()) {
+        owner->panelLayout_.insert(owner->panelLayout_.columns().size(), this, logicalSide);
+    }
     floatWindow->setContent(this);
     if (toolsContent_) {
         // The floating tools column is not resizable and hugs its content. The
@@ -398,7 +428,7 @@ PanelFloat* PanelColumn::floatColumn(const QPoint& globalTopLeft)
     // An already-iconic widget column keeps the two-thirds initial height; the
     // snap happens only when its rail mode is toggled while floating. The tools
     // column still hugs its content.
-    if (toolsContent_ || !railMode_) {
+    if (toolsContent_ || !Column::iconic) {
         floatWindow->syncToContent();
     }
     columnFloat_ = floatWindow;
@@ -427,6 +457,8 @@ void PanelColumn::destroyColumnFloat()
     }
     PanelFloat* floatWindow = columnFloat_;
     columnFloat_ = nullptr;
+    disconnect(floatWindow, &PanelFloat::geometryChanged, this, nullptr);
+    floatGeometry = {};
     floatWindow->hide();
     floatWindow->deleteLater();
 }
@@ -439,6 +471,10 @@ void PanelColumn::cancelColumnFloat()
     // Detach this column from the overlay before the overlay is destroyed. The
     // column is the overlay's child, so deleting the overlay without reparenting
     // would take the column with it; this keeps the call self-contained.
+    if (auto* owner = owningHost()) {
+        owner->panelLayout_.remove(this);
+    }
+    detached = false;
     setParent(nullptr);
     destroyColumnFloat();
 }

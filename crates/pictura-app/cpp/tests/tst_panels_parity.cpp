@@ -129,6 +129,7 @@ private slots:
     void channelHoverAndCtrlOverlay();
     void channelRowsUseLayerSurfaces();
     void channelRowsFollowLightFamily();
+    void compactStripChrome();
     void compactFlyoutClosesWhenGroupTearsOff();
     void compactFlyoutStaysOpenForTabTearOff();
     void compactFlyoutClosesWhenTabEmptiesIt();
@@ -620,6 +621,31 @@ void PanelsParityTest::channelRowsFollowLightFamily()
     QVERIFY2(panel->rowTextColorForTest(0).lightness() < 96
                  && panel->rowTextColorForTest(1).lightness() < 96,
              "the channel names follow the light family's dark text");
+}
+
+void PanelsParityTest::compactStripChrome()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    auto* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column);
+    column->setRailMode(true);
+    QTRY_VERIFY(column->iconStripVisibleForTest());
+    QVERIFY(column->dividerCountForTest() >= 1);
+    column->setMinimumWidth(320);
+    QTRY_VERIFY(column->iconLabelsShownForTest());
+    column->setMinimumWidth(0);
+    QCOMPARE(column->flyoutSideForTest(), QStringLiteral("left"));
+    QVERIFY(column->openIconFlyoutForTest(QStringLiteral("layersPanel")));
+    QTRY_VERIFY(column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->flyoutHeaderTitleForTest(), QStringLiteral("Layers"));
+    QVERIFY(column->flyoutHeaderCloseForTest());
+    QCOMPARE(column->activeIconNameForTest(), QStringLiteral("layersPanel"));
+    QVERIFY(column->triggerFlyoutCloseForTest());
+    QTRY_VERIFY(!column->iconFlyoutVisibleForTest());
+    QVERIFY(column->activeIconNameForTest().isEmpty());
+    QVERIFY(column->groupForPanel(QStringLiteral("layersPanel")));
+    column->setRailMode(false);
 }
 
 void PanelsParityTest::iconGroupDropAppendsBelowNonLastGroup()

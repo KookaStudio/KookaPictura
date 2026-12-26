@@ -445,6 +445,14 @@ if(NOT _pictura_qt_test_count EQUAL _pictura_qt_unique_count)
     message(FATAL_ERROR "Qt Test suite registry contains duplicate suite names")
 endif()
 
+# This model suite deliberately has no application or shared shell driver.
+add_executable(tst_panel_layout tst_panel_layout.cpp ../panels/panel_layout_model.cpp)
+target_link_libraries(tst_panel_layout PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME tst_panel_layout COMMAND tst_panel_layout
+    -o ${CMAKE_BINARY_DIR}/qt-test-results/tst_panel_layout.xml,junitxml)
+set_tests_properties(tst_panel_layout PROPERTIES TIMEOUT 120)
+list(APPEND PICTURA_QT_TEST_SOURCES tst_panel_layout.cpp)
+
 file(GLOB _pictura_qt_suite_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/tst_*.cpp")
 foreach(_source IN LISTS _pictura_qt_suite_sources)
@@ -672,6 +680,7 @@ endif()
 
 # The suites include the generated cxx-qt header, so they follow the bridge
 # stamp like the shell does.
+list(REMOVE_ITEM PICTURA_QT_TEST_SOURCES tst_panel_layout.cpp)
 pictura_depend_on_bridge_stamp(${PICTURA_QT_TEST_SOURCES}
     ${CMAKE_SOURCE_DIR}/crates/pictura-app/cpp/selftest_report.cpp
     ${CMAKE_SOURCE_DIR}/crates/pictura-app/cpp/selftest_run.cpp)

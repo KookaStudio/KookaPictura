@@ -108,6 +108,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/notes_panel.h
     crates/pictura-app/cpp/panels/numeric_field.cpp
     crates/pictura-app/cpp/panels/numeric_field.h
+    crates/pictura-app/cpp/panels/panel_layout_model.cpp
     crates/pictura-app/cpp/panels/panel_column.cpp
     crates/pictura-app/cpp/panels/panel_column.h
     crates/pictura-app/cpp/panels/panel_column_drag.cpp

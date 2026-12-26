@@ -249,116 +249,81 @@ bool PanelColumn::eventFilter(QObject* watched, QEvent* event)
 
 PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
 {
-    // Phase 3: a raised floating overlay sits on top of the splitter panes, so a
-    // pointer over its group resolves a tabify target before any column or edge
-    // grammar claims the point. A whole-column float (no group) is never a
-    // tabify target, so it falls through to the existing behaviour. The float
-    // being dragged can never target itself.
-    if (auto* host = owningHost()) {
-        for (PanelColumn* column : host->allPanelColumns()) {
-            if (!column) {
+    auto* host = owningHost();
+    PanelColumn* over = host ? host->columnAtGlobal(globalPos) : nullptr;
+    PanelColumn* overlayOwner = nullptr;
+    PanelFloat* overlay = nullptr;
+    if (host) {
+        for (auto* column : host->allPanelColumns()) {
+            auto* candidate = column->groupFloatAtGlobal(globalPos);
+            if (candidate && candidate != dragFloat_ && candidate->group() != dragSourceGroup_) {
+                overlayOwner = column;
+                overlay = candidate;
+                break;
+            }
+        }
+    }
+    const auto* rail = over && over->railMode() ? over : (Column::iconic ? this : nullptr);
+    auto* footer = host ? host->emptyFooterAt(globalPos) : nullptr;
+    DropTarget iconic;
+    PanelLayoutModel::Hits hits;
+    hits.overlay = overlay != nullptr;
+    hits.rail = rail && rail->resolveIconicDrop(globalPos, dragIsPanel_, iconic);
+    hits.footer = footer != nullptr;
+    hits.workspaceEdge = host ? host->newColumnSideAt(globalPos) : -1;
+    auto* anchor = host ? host->columnEdgeAnchorAt(globalPos, this, &hits.columnEdge) : nullptr;
+    hits.tools = over && over->isToolsColumn();
+
+    using Surface = PanelLayoutModel::Surface;
+    DropTarget hit;
+    hit.valid = true;
+    switch (hits.preferred()) {
+    case Surface::Float: {
+        auto* group = overlay->group();
+        static_cast<PanelLayoutModel::DropTarget&>(hit) = PanelLayoutModel::hitGroup(
+            -1, group->tabInsertionIndexAt(globalPos), group->order.size(), false, false, true, false);
+        hit.group = group;
+        hit.owner = overlayOwner;
+        hit.floatTarget = overlay;
+        return hit;
+    }
+    case Surface::Rail:
+        iconic.owner = const_cast<PanelColumn*>(rail);
+        return iconic;
+    case Surface::Footer:
+        hit.kind = DropKind::BelowGroup;
+        hit.boundary = footer->groups().size();
+        hit.owner = footer;
+        return hit;
+    case Surface::WorkspaceEdge: {
+        const int side = hits.workspaceEdge;
+        // Draw the line in the physical outermost column on the selected side.
+        for (auto* column : host->panelColumns()) {
+            if (!column->isVisible()
+                || host->sideOf(column) != (side == 0 ? PanelSide::Left : PanelSide::Right)) {
                 continue;
             }
-            PanelFloat* hostFloat = column->groupFloatAtGlobal(globalPos);
-            // Never target the float the drag started from: a group drag names
-            // it in `dragFloat_`, a panel drag lifted out of a float names its
-            // group in `dragSourceGroup_` (and must build a fresh overlay).
-            if (!hostFloat || hostFloat == dragFloat_
-                || hostFloat->group() == dragSourceGroup_) {
-                continue;
+            const int x = column->mapToGlobal(QPoint()).x();
+            if (!hit.owner || (side == 0 ? x < hit.owner->mapToGlobal(QPoint()).x()
+                                         : x > hit.owner->mapToGlobal(QPoint()).x())) {
+                hit.owner = column;
             }
-            PanelGroup* group = hostFloat->group();
-            int index = group->tabInsertionIndexAt(globalPos);
-            if (index < 0) {
-                index = group->titleCountForTest();
-            }
-            DropTarget target;
-            target.valid = true;
-            target.onTabBar = true;
-            target.group = group;
-            target.tabIndex = index;
-            target.kind = DropKind::IntoGroup;
-            target.owner = column;
-            target.floatTarget = hostFloat;
-            return target;
         }
+        if (!hit.owner) {
+            hit.owner = const_cast<PanelColumn*>(this);
+        }
+        hit.kind = PanelLayoutModel::newColumn(side);
+        return hit;
     }
-    // M43: the workspace-edge new-column band is resolved before the local
-    // column grammar, so a drop at an outer edge always means a new column on
-    // that side. The rail under the pointer gets first claim on its icons,
-    // including when the drag started in another dock.
-    const PanelColumn* rail = railMode_ ? this : nullptr;
-    if (auto* host = owningHost()) {
-        const PanelColumn* column = host->columnAtGlobal(globalPos);
-        if (column && column->railMode()) {
-            rail = column;
-        }
-    }
-    if (rail) {
-        DropTarget iconic;
-        if (rail->resolveIconicDrop(globalPos, dragIsPanel_, iconic)) {
-            iconic.owner = const_cast<PanelColumn*>(rail);
-            return iconic;
-        }
-    }
-    if (auto* host = owningHost()) {
-        if (PanelColumn* footer = host->emptyFooterAt(globalPos)) {
-            DropTarget target;
-            target.valid = true;
-            target.kind = DropKind::BelowGroup;
-            target.boundary = footer->groups_.size();
-            target.owner = footer;
-            return target;
-        }
-        const int side = host->newColumnSideAt(globalPos);
-        if (side >= 0) {
-            DropTarget target;
-            target.valid = true;
-            // The new column lands at the workspace end on `side`; the line is
-            // drawn by the column actually on that side, not the drag source.
-            const QList<PanelColumn*> columns = host->panelColumns();
-            PanelColumn* edgeColumn = nullptr;
-            for (PanelColumn* column : columns) {
-                if (!column || !column->isVisible()
-                    || host->sideOf(column) != (side == 0 ? PanelSide::Left : PanelSide::Right)) {
-                    continue;
-                }
-                if (!edgeColumn
-                    || (side == 0
-                            ? column->mapToGlobal(QPoint()).x() < edgeColumn->mapToGlobal(QPoint()).x()
-                            : column->mapToGlobal(QPoint()).x() > edgeColumn->mapToGlobal(QPoint()).x())) {
-                    edgeColumn = column;
-                }
-            }
-            target.owner = edgeColumn ? edgeColumn : const_cast<PanelColumn*>(this);
-            target.kind = side == 0 ? DropKind::NewColumnLeft : DropKind::NewColumnRight;
-            return target;
-        }
-        // M44 W5: a drop beside another column allocates the new column adjacent
-        // to that column, so a widget column can dock on any side of another.
-        // The source column is excluded here; it is offered only after an
-        // in-body local drop declines (below), so a tab insertion near its own
-        // edge still reorders instead of opening a new column.
-        int anchorSide = -1;
-        PanelColumn* anchor = host->columnEdgeAnchorAt(globalPos, this, &anchorSide);
-        if (anchor) {
-            DropTarget target;
-            target.valid = true;
-            target.anchorColumn = anchor;
-            // M45 W1: the new column lands beside the anchor, so the edge line
-            // is drawn in the anchor column, not the drag's source column.
-            target.owner = anchor;
-            target.kind = anchorSide == 0 ? DropKind::NewColumnLeft : DropKind::NewColumnRight;
-            return target;
-        }
-        // D4 atomic target: a widget panel/group may never combine with the tools
-        // column. Resolve nothing (not even an outside float) so no indicator is
-        // drawn and no in-column grouping can commit.
-        if (PanelColumn* over = host->columnAtGlobal(globalPos)) {
-            if (over->isToolsColumn()) {
-                return DropTarget{};
-            }
-        }
+    case Surface::ColumnEdge:
+        hit.anchorColumn = anchor;
+        hit.owner = anchor;
+        hit.kind = PanelLayoutModel::newColumn(hits.columnEdge);
+        return hit;
+    case Surface::Tools:
+        return {};
+    case Surface::Local:
+        break;
     }
     DropTarget target = resolveLocalDrop(globalPos, dragIsPanel_, dragGroup_);
     target.owner = const_cast<PanelColumn*>(this);
@@ -394,7 +359,7 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
                     dock.anchorColumn = const_cast<PanelColumn*>(this);
                     dock.owner = const_cast<PanelColumn*>(this);
                     dock.kind =
-                        selfSide == 0 ? DropKind::NewColumnLeft : DropKind::NewColumnRight;
+                        PanelLayoutModel::newColumn(selfSide);
                     return dock;
                 }
             }
@@ -411,125 +376,33 @@ PanelColumn::DropTarget PanelColumn::resolveLocalDrop(const QPoint& globalPos, b
         // D4 atomic: the tools column has no in-column grouping target.
         return target;
     }
-    if (railMode_) {
-        if (resolveIconicDrop(globalPos, dragIsPanel, target)) {
-            return target;
-        }
-        target.valid = true;
-        target.outside = true;
-        target.kind = DropKind::Outside;
+    if (Column::iconic && resolveIconicDrop(globalPos, dragIsPanel, target)) {
         return target;
     }
-    if (!scroll_ || !scroll_->isVisible()) {
-        target.valid = true;
-        target.outside = true;
-        target.kind = DropKind::Outside;
-        return target;
-    }
-    QWidget* viewport = scroll_->viewport();
-    if (!viewport || !viewport->rect().contains(viewport->mapFromGlobal(globalPos))) {
-        target.valid = true;
-        target.outside = true;
-        target.kind = DropKind::Outside;
-        return target;
-    }
-    // The column's top/bottom ends are their own target: a thin band above the
-    // first group (its tab bar is otherwise the topmost surface) or below the
-    // last (which stretches to the bottom edge) inserts at the column's
-    // first/last boundary, so a widget can be dropped at the top or bottom of a
-    // column and not only into the gaps between groups.
-    const int edgeY = viewport->mapFromGlobal(globalPos).y();
-    if (edgeY <= kColumnEdgeBand) {
-        // A point over the first group's tab bar is a tab insertion, not a
-        // column-top drop, even when the bar is short enough to sit inside the
-        // edge band (normal-mode tabs carry no icon and are shorter).
-        bool overTabBar = false;
-        for (PanelGroup* group : groups_) {
-            if (group && group->isVisible() && group->tabBarGlobalRect().contains(globalPos)) {
-                overTabBar = true;
-                break;
+    auto* viewport = !Column::iconic && scroll_ && scroll_->isVisible() ? scroll_->viewport() : nullptr;
+    const QRect bounds = viewport ? QRect(viewport->mapToGlobal(QPoint()), viewport->size()) : QRect();
+    const auto ordered = groups();
+    QList<PanelLayoutModel::DockRow> rows;
+    if (bounds.contains(globalPos)) {
+        rows.resize(ordered.size());
+        for (int i = 0; i < ordered.size(); ++i) {
+            auto* group = ordered.at(i);
+            if (!group->isVisible()) {
+                continue;
+            }
+            auto& row = rows[i];
+            row.rect = QRect(group->mapToGlobal(QPoint()), group->size());
+            row.bar = group->tabBarGlobalRect();
+            row.tabCount = group->order.size();
+            if (row.bar.contains(globalPos)) {
+                row.insertion = group->tabInsertionIndexAt(globalPos);
             }
         }
-        if (!overTabBar) {
-            target.valid = true;
-            target.kind = DropKind::AboveGroup;
-            target.boundary = 0;
-            return target;
-        }
     }
-    if (edgeY >= viewport->height() - 1 - kColumnEdgeBand) {
-        target.valid = true;
-        target.kind = DropKind::BelowGroup;
-        target.boundary = groups_.size();
-        return target;
-    }
-    for (PanelGroup* group : groups_) {
-        if (!group || !group->isVisible()) {
-            continue;
-        }
-        const QRect bar = group->tabBarGlobalRect();
-        if (bar.contains(globalPos)) {
-            const int index = group->tabInsertionIndexAt(globalPos);
-            if (index >= 0) {
-                target.valid = true;
-                target.onTabBar = true;
-                target.group = group;
-                target.tabIndex = index;
-                target.boundary = boundaryIndexForGlobalY(globalPos);
-                target.kind = group == dragGroup_ ? DropKind::Reorder : DropKind::IntoGroup;
-                return target;
-            }
-        }
-        const QRect groupRect(group->mapToGlobal(QPoint(0, 0)), group->size());
-        if (groupRect.contains(globalPos)) {
-            target.valid = true;
-            target.group = group;
-            // A whole-group drag over a *different* group's body tabifies into it
-            // (the blue region outline, then a merge). The dragged group's own
-            // body stays an above/below reorder boundary, so in-column reordering
-            // is unchanged.
-            const QRect bar = group->tabBarGlobalRect();
-            if (!dragIsPanel && group != dragGroup && globalPos.y() > bar.bottom()) {
-                target.onTabBar = true;
-                target.tabIndex = group->titleCountForTest();
-                target.kind = DropKind::IntoGroup;
-                return target;
-            }
-            const int centerY = groupRect.top() + groupRect.height() / 2;
-            const int base = groups_.indexOf(group);
-            if (globalPos.y() < centerY) {
-                target.kind = DropKind::AboveGroup;
-                target.boundary = base;
-            } else {
-                target.kind = DropKind::BelowGroup;
-                target.boundary = base + 1;
-            }
-            return target;
-        }
-    }
-    // The column background between groups is a boundary insert.
-    target.valid = true;
-    target.kind = DropKind::AboveGroup;
-    target.boundary = boundaryIndexForGlobalY(globalPos);
+    static_cast<PanelLayoutModel::DropTarget&>(target) = PanelLayoutModel::hitColumn(
+        rows, bounds, globalPos, dragIsPanel, ordered.indexOf(dragGroup));
+    target.group = ordered.value(target.row);
     return target;
-}
-
-int PanelColumn::boundaryIndexForGlobalY(const QPoint& globalPos) const
-{
-    int boundary = groups_.size();
-    for (int i = 0; i < groups_.size(); ++i) {
-        PanelGroup* group = groups_.at(i);
-        if (!group || !group->isVisible()) {
-            continue;
-        }
-        const QPoint top = group->mapToGlobal(QPoint(0, 0));
-        const int centerY = top.y() + group->height() / 2;
-        if (globalPos.y() < centerY) {
-            boundary = i;
-            break;
-        }
-    }
-    return boundary;
 }
 
 void PanelColumn::updateDragDim()
@@ -657,7 +530,7 @@ void PanelColumn::beginPanelDrag(PanelGroup* group, const QString& objectName,
     dragGroup_ = group;
     dragSourceGroup_ = group;
     dragPanel_ = objectName;
-    dragOriginalIndex_ = groups_.indexOf(group);
+    dragOriginalIndex_ = groups().indexOf(group);
     dragOriginalPanelIndex_ = group->indexOfPanel(objectName);
     // M43: a panel drag never reuses the source float. Leaving the column
     // builds a fresh one-panel float (createFloat), so clipping one tab out of
@@ -692,7 +565,7 @@ void PanelColumn::beginGroupDrag(PanelGroup* group, const QPoint& globalPos)
     dragGroup_ = group;
     dragSourceGroup_ = group;
     dragPanel_.clear();
-    dragOriginalIndex_ = groups_.indexOf(group);
+    dragOriginalIndex_ = groups().indexOf(group);
     dragOriginalPanelIndex_ = -1;
     dragFloat_ = floatForGroup(group);
     dragGrabOffset_ = grabOffset;
@@ -824,7 +697,7 @@ bool PanelColumn::commitDrop()
     dragFloat_ = nullptr;
     dropTarget_ = {};
     watchDragRelease(false);
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     emit stateChanged();
@@ -858,11 +731,11 @@ void PanelColumn::cancelDrag()
         int from = -1;
         if (QWidget* panel = dragGroup_->takePanel(dragPanel_, &title, &iconValue, &from)) {
             source->insertPanel(panel, title, iconValue,
-                                qBound(0, dragOriginalPanelIndex_, source->titleCountForTest()));
+                                qBound(0, dragOriginalPanelIndex_, int(source->order.size())));
         }
         destroyFloat(dragFloat_);
     } else if (dragFloat_ && dragGroup_ && dragOriginalIndex_ >= 0) {
-        insertGroupAt(dragGroup_, qBound(0, dragOriginalIndex_, groups_.size()));
+        insertGroupAt(dragGroup_, qBound(0, dragOriginalIndex_, groups().size()));
         destroyFloat(dragFloat_);
     }
     // M44 W4: release the source group held for the drag's lifetime.
@@ -879,7 +752,7 @@ void PanelColumn::cancelDrag()
     dragOriginalPanelIndex_ = -1;
     dragFloat_ = nullptr;
     dropTarget_ = {};
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     emit stateChanged();
@@ -899,10 +772,7 @@ void PanelColumn::moveHiddenPanel(const QString& name, PanelColumn* owner, Panel
     target.onTabBar = true;
     target.tabIndex = index < 0 ? destination->panels().size() : index;
     if (applyPanelDrop(source, name, target)) {
-        if (owner != this) {
-            panelVisible_.remove(name);
-        }
-        if (railMode_ && (owner != this || floatForGroup(destination))) {
+        if (Column::iconic && (owner != this || floatForGroup(destination))) {
             buildIconStrip();
         }
     }
@@ -924,21 +794,15 @@ bool PanelColumn::applyPanelDrop(PanelGroup* source, const QString& name,
     if (target.onTabBar && target.group) {
         // Adjust a same-group move before clamping: an append resolves to the
         // pre-removal tab count, and clamping first would subtract twice.
-        int index = target.tabIndex;
-        if (target.group == source && sourceIndex >= 0 && sourceIndex < index) {
-            --index;
-        }
-        index = qBound(0, index, target.group->titleCountForTest());
+        const int index = target.insertionIndex(target.group == source ? sourceIndex : -1);
         target.group->insertPanel(panel, title, iconValue, index);
-        (target.owner ? target.owner : this)->panelVisible_[name] = true;
     } else {
         // A body/boundary drop may resolve into another column; build the new
         // group in the target column so the commit matches the drawn line.
         PanelColumn* owner = target.owner ? target.owner : this;
         auto* group = new PanelGroup(owner);
         group->addPanel(panel, title, iconValue);
-        owner->insertGroupAt(group, qBound(0, target.boundary, owner->groups_.size()));
-        owner->panelVisible_[name] = true;
+        owner->insertGroupAt(group, qBound(0, target.boundary, owner->groups().size()));
     }
     cleanupEmptyGroup(source);
     return true;
@@ -979,12 +843,7 @@ bool PanelColumn::applyStripDrop(PanelGroup* source, const QString& name, int st
         targetGroup = source;
     }
     if (targetGroup == source) {
-        QStringList order;
-        for (QWidget* panel : source->panels()) {
-            if (panel) {
-                order << panel->objectName();
-            }
-        }
+        QStringList order = source->order;
         const int from = order.indexOf(name);
         if (from < 0) {
             return false;
@@ -1005,8 +864,7 @@ bool PanelColumn::applyStripDrop(PanelGroup* source, const QString& name, int st
         return false;
     }
     targetGroup->insertPanel(panel, title, iconValue,
-                             qBound(0, localIndex, targetGroup->titleCountForTest()));
-    destination->panelVisible_[name] = true;
+                             qBound(0, localIndex, int(targetGroup->order.size())));
     cleanupEmptyGroup(source);
     return true;
 }
@@ -1030,7 +888,6 @@ bool PanelColumn::applyNewColumnDrop(PanelSide side, PanelColumn* anchor)
         }
         payload = new PanelGroup(this);
         payload->addPanel(takenPanel, takenTitle, takenIcon);
-        panelVisible_[dragPanel_] = true;
     }
     // A whole group is detached from this column's stack; a floating group is
     // already parented to its overlay and is simply adopted by the new column.
@@ -1042,9 +899,9 @@ bool PanelColumn::applyNewColumnDrop(PanelSide side, PanelColumn* anchor)
         // column would early-return in `wireGroup` and leave it dead.
         QObject::disconnect(source, nullptr, this, nullptr);
         wired_.remove(source);
-        index = groups_.indexOf(source);
+        index = groups().indexOf(source);
         if (index >= 0) {
-            groups_.removeAt(index);
+            detach(source);
             source->setParent(nullptr);
         }
     }
@@ -1058,10 +915,10 @@ bool PanelColumn::applyNewColumnDrop(PanelSide side, PanelColumn* anchor)
             // down after this returns).
             PanelGroup* home = dragSourceGroup_ ? dragSourceGroup_ : source;
             home->insertPanel(takenPanel, takenTitle, takenIcon,
-                              qBound(0, takenIndex, home->titleCountForTest()));
+                              qBound(0, takenIndex, int(home->order.size())));
             payload->deleteLater();
         } else if (index >= 0) {
-            insertGroupAt(source, qBound(0, dragOriginalIndex_, groups_.size()));
+            insertGroupAt(source, qBound(0, dragOriginalIndex_, groups().size()));
         }
         return false;
     }
@@ -1081,30 +938,18 @@ bool PanelColumn::applyGroupDrop(PanelGroup* group, const DropTarget& target)
     // it (docked or float), moving every panel across as a tab through the one
     // merge mechanism. The single-panel float redirect is the same result.
     if (target.onTabBar && target.group && target.group != group) {
-        return mergeGroupInto(group, target.group, target.owner, target.tabIndex);
+        return mergeGroupInto(group, target.group, target.tabIndex);
     }
     // A whole-group drop can resolve into another column; move the group there
     // so the commit matches the drawn line.
     PanelColumn* owner = target.owner ? target.owner : this;
-    int boundary = target.boundary;
-    if (target.onTabBar && target.group) {
-        const int index = owner->groups_.indexOf(target.group);
-        boundary = index >= 0 ? index : owner->groups_.size();
-    }
-    if (boundary < 0) {
-        boundary = owner->groups_.size();
-    }
-    const int current = groups_.indexOf(group);
+    const int current = docked.indexOf(static_cast<PanelLayoutModel::Group*>(group));
+    const int boundary = target.groupIndex(owner == this ? current : -1, owner->docked.size());
     if (current >= 0) {
-        if (owner == this) {
-            if (boundary > current) {
-                --boundary;
-            }
-            if (boundary == current) {
-                return true;
-            }
+        if (owner == this && boundary == current) {
+            return true;
         }
-        groups_.removeAt(current);
+        detach(group);
         group->setParent(nullptr);
     }
     if (owner != this) {
@@ -1113,34 +958,22 @@ bool PanelColumn::applyGroupDrop(PanelGroup* group, const DropTarget& target)
         // early-return would leave a later move back dead.
         QObject::disconnect(group, nullptr, this, nullptr);
         wired_.remove(group);
-        for (QWidget* panel : group->panels()) {
-            if (panel) {
-                owner->panelVisible_[panel->objectName()] =
-                    group->isPanelVisible(panel->objectName());
-            }
-        }
     }
-    owner->insertGroupAt(group, qBound(0, boundary, owner->groups_.size()));
+    owner->insertGroupAt(group, boundary);
     return true;
 }
 
-bool PanelColumn::mergeGroupInto(PanelGroup* source, PanelGroup* dest, PanelColumn* owner,
+bool PanelColumn::mergeGroupInto(PanelGroup* source, PanelGroup* dest,
                                  int at)
 {
     if (!source || !dest || source == dest) {
         return false;
     }
-    QStringList names;
-    for (QWidget* panel : source->panels()) {
-        if (panel) {
-            names << panel->objectName();
-        }
-    }
+    const QStringList names = source->order;
     if (names.isEmpty()) {
         return false;
     }
-    PanelColumn* destOwner = owner ? owner : this;
-    int index = qBound(0, at, dest->titleCountForTest());
+    int index = qBound(0, at, int(dest->order.size()));
     for (const QString& name : names) {
         QString title;
         QIcon iconValue;
@@ -1156,7 +989,6 @@ bool PanelColumn::mergeGroupInto(PanelGroup* source, PanelGroup* dest, PanelColu
         if (!wasVisible) {
             dest->setPanelVisible(name, false);
         }
-        destOwner->panelVisible_[name] = wasVisible;
         ++index;
     }
     // The now-empty source is torn down through the one cleanup path (which also

@@ -127,7 +127,7 @@ PanelColumn::PanelColumn(QWidget* parent)
             }
             updateColumnToggle();
         } else {
-            setRailMode(!railMode_);
+            setRailMode(!Column::iconic);
         }
     });
     headerLayout_->addWidget(columnToggle_);
@@ -243,7 +243,7 @@ void PanelColumn::changeEvent(QEvent* event)
             grip->setToolTip(QObject::tr("Drag to move the Tools panel"));
         }
         updateColumnToggle();
-        if (railMode_ && iconStrip_) {
+        if (Column::iconic && iconStrip_) {
             buildIconStrip();
         }
     }
@@ -290,6 +290,16 @@ PanelSide PanelColumn::side() const
     return lastSide_;
 }
 
+QList<PanelGroup*> PanelColumn::groups() const
+{
+    QList<PanelGroup*> result;
+    result.reserve(docked.size());
+    for (auto* row : docked) {
+        result.append(static_cast<PanelGroup*>(row));
+    }
+    return result;
+}
+
 void PanelColumn::addGroup(PanelGroup* group, int index)
 {
     if (!group) {
@@ -300,13 +310,8 @@ void PanelColumn::addGroup(PanelGroup* group, int index)
     // stale wiring to this column so `insertGroupAt` re-wires it cleanly.
     QObject::disconnect(group, nullptr, this, nullptr);
     wired_.remove(group);
-    insertGroupAt(group, index < 0 ? groups_.size() : index);
-    for (QWidget* panel : group->panels()) {
-        if (panel) {
-            panelVisible_[panel->objectName()] = true;
-        }
-    }
-    if (railMode_) {
+    insertGroupAt(group, index < 0 ? groups().size() : index);
+    if (Column::iconic) {
         buildIconStrip();
     }
     updateMinimumWidth();
@@ -323,13 +328,8 @@ void PanelColumn::adoptGroup(PanelGroup* group)
     // `insertGroupAt` restores exactly the right visibility.
     QObject::disconnect(group, nullptr, this, nullptr);
     wired_.remove(group);
-    insertGroupAt(group, groups_.size());
-    for (QWidget* panel : group->panels()) {
-        if (panel) {
-            panelVisible_[panel->objectName()] = group->isPanelVisible(panel->objectName());
-        }
-    }
-    if (railMode_) {
+    insertGroupAt(group, groups().size());
+    if (Column::iconic) {
         buildIconStrip();
     }
     updateMinimumWidth();
@@ -378,8 +378,7 @@ void PanelColumn::insertGroupAt(PanelGroup* group, int index)
     if (!group) {
         return;
     }
-    index = qBound(0, index, groups_.size());
-    groups_.insert(index, group);
+    index = dock(group, index);
     group->setParent(nullptr);
     splitter_->insertWidget(index, group);
     splitter_->setStretchFactor(index, 1);
@@ -391,11 +390,11 @@ void PanelColumn::insertGroupAt(PanelGroup* group, int index)
 
 bool PanelColumn::removeGroup(PanelGroup* group)
 {
-    const int index = groups_.indexOf(group);
+    const int index = groups().indexOf(group);
     if (index < 0) {
         return false;
     }
-    groups_.removeAt(index);
+    detach(group);
     group->setParent(nullptr);
     return true;
 }
@@ -405,11 +404,11 @@ PanelGroup* PanelColumn::takeGroup(PanelGroup* group)
     if (!group) {
         return nullptr;
     }
-    const int index = groups_.indexOf(group);
+    const int index = groups().indexOf(group);
     if (index < 0) {
         return nullptr;
     }
-    groups_.removeAt(index);
+    detach(group);
     group->setParent(nullptr);
     QObject::disconnect(group, nullptr, this, nullptr);
     wired_.remove(group);
@@ -422,11 +421,11 @@ PanelGroup* PanelColumn::takeGroup(const QString& groupObjectName)
     if (!group) {
         return nullptr;
     }
-    const int index = groups_.indexOf(group);
+    const int index = groups().indexOf(group);
     if (index < 0) {
         return nullptr;
     }
-    groups_.removeAt(index);
+    detach(group);
     group->setParent(nullptr);
     // Leave the group unwired here; the adopting column re-wires it.
     QObject::disconnect(group, nullptr, this, nullptr);
@@ -439,7 +438,7 @@ void PanelColumn::cleanupEmptyGroup(PanelGroup* group)
     if (!group) {
         return;
     }
-    if (group->titleCountForTest() > 0) {
+    if (!group->order.isEmpty()) {
         // M47: a group whose tabs are all hidden is empty on screen; hide it
         // but keep it alive (and float ownership intact) so a later show works.
         if (group->visibleTitles().isEmpty()) {
@@ -472,7 +471,7 @@ void PanelColumn::cleanupEmptyGroup(PanelGroup* group)
 
 PanelFloat* PanelColumn::floatForGroup(PanelGroup* group) const
 {
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         if (floatWindow && floatWindow->group() == group) {
             return floatWindow;
         }
@@ -482,7 +481,7 @@ PanelFloat* PanelColumn::floatForGroup(PanelGroup* group) const
 
 PanelFloat* PanelColumn::floatForPanel(const QString& objectName) const
 {
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
         if (group && group->containsPanel(objectName)) {
             return floatWindow;
@@ -501,7 +500,7 @@ void PanelColumn::refreshFloorAfterContentChange()
 
 PanelGroup* PanelColumn::findGroupByName(const QString& objectName) const
 {
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (group && group->objectName() == objectName) {
             return group;
         }
@@ -512,7 +511,7 @@ PanelGroup* PanelColumn::findGroupByName(const QString& objectName) const
 QList<PanelGroup*> PanelColumn::visibleGroups() const
 {
     QList<PanelGroup*> out;
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (group && group->isVisible()) {
             out << group;
         }
@@ -522,7 +521,7 @@ QList<PanelGroup*> PanelColumn::visibleGroups() const
 
 PanelGroup* PanelColumn::groupForPanel(const QString& objectName) const
 {
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (group && group->containsPanel(objectName)) {
             return group;
         }
@@ -538,8 +537,7 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
         group = hostFloat->group();
     }
     if (!group) {
-        panelVisible_[objectName] = visible;
-        return true;
+        return false;
     }
     if (visible) {
         restoreClosedTabs(group);
@@ -551,7 +549,6 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
     if (!group->setPanelVisible(objectName, visible)) {
         return false;
     }
-    panelVisible_[objectName] = visible;
     if (hostFloat) {
         // A floated panel has no docked group. Hiding the last visible tab closes
         // the overlay (re-docking the group through the one close path); a
@@ -569,7 +566,7 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
         const QRect geometry = group->placement.closedFloat;
         group->placement.closedFloat = {};
         restoreGroupFloat(group, geometry);
-        if (railMode_) {
+        if (Column::iconic) {
             buildIconStrip();
         }
         refreshFloorAfterContentChange();
@@ -580,7 +577,7 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
         show();
         group->setVisible(true);
     }
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     refreshFloorAfterContentChange();
@@ -596,7 +593,8 @@ bool PanelColumn::showPanel(const QString& objectName, bool visible)
 
 bool PanelColumn::isPanelVisible(const QString& objectName) const
 {
-    return panelVisible_.value(objectName, false);
+    const auto* group = resolveFlyoutGroup(objectName);
+    return group && group->isPanelVisible(objectName);
 }
 
 void PanelColumn::closeGroup(PanelGroup* group)
@@ -609,7 +607,7 @@ void PanelColumn::closeGroup(PanelGroup* group)
     if (group == flyoutGroup_) {
         closeIconFlyout();
     }
-    // A floated group has left `groups_`; closing it must tear the overlay down
+    // A floated group has left `groups()`; closing it must tear the overlay down
     // too, or it is left as an empty ghost with no way to restore it.
     if (PanelFloat* hostFloat = floatForGroup(group)) {
         closeFloat(hostFloat);
@@ -624,11 +622,10 @@ void PanelColumn::closeGroup(PanelGroup* group)
             // M45 W4: hide each tab too, so the group stays closed if it is
             // rehomed to another column when this dynamic column is removed.
             group->setPanelVisible(name, false);
-            panelVisible_[name] = false;
         }
     }
     group->setVisible(false);
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     refreshFloorAfterContentChange();
@@ -654,6 +651,7 @@ void PanelColumn::setToolsContent(QWidget* content, std::function<int()> columns
     if (!content || toolsContent_) {
         return;
     }
+    Column::tools = true;
     toolsContent_ = content;
     toolsColumnsState_ = std::move(columnsState);
     toolsToggleAction_ = std::move(onToggleRequested);
@@ -751,7 +749,7 @@ int PanelColumn::toolsRequiredHeight() const
 
 void PanelColumn::configureFooter()
 {
-    footer_ = true;
+    Column::footer = true;
     header_->hide();
     updateMinimumWidth();
     updateResizeGrip();
@@ -759,7 +757,7 @@ void PanelColumn::configureFooter()
 
 void PanelColumn::updateMinimumWidth()
 {
-    if (footer_) {
+    if (Column::footer) {
         setMinimumWidth(0);
         return;
     }
@@ -776,7 +774,7 @@ void PanelColumn::updateMinimumWidth()
         setMaximumWidth(qMax(Theme::scaled(kIconStripMinWidth), want));
         return;
     }
-    if (railMode_) {
+    if (Column::iconic) {
         setMinimumWidth(Theme::scaled(kIconStripMinWidth));
         return;
     }
@@ -822,7 +820,7 @@ void PanelColumn::setAutoShowHidden(bool on)
         return;
     }
     autoShowHidden_ = on;
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     emit stateChanged();
@@ -846,19 +844,19 @@ void PanelColumn::applyUiScale()
     if (toolsGrip_) {
         static_cast<ToolbarDragGrip*>(toolsGrip_)->applyUiScale();
     }
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (group) {
             group->applyUiScale();
         }
     }
-    // Floating groups are not in `groups_`; without this their tab bars keep
+    // Floating groups are not in `groups()`; without this their tab bars keep
     // the old font and elide every label once the UI shrinks (#1784).
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         if (floatWindow && floatWindow->group()) {
             floatWindow->group()->applyUiScale();
         }
     }
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     updateColumnToggle();
@@ -878,7 +876,7 @@ void PanelColumn::setPreferredWidth(int width)
     // A normal column is never wider than `kMaxNormalWidth`; an iconic strip
     // keeps its own narrow floor. This is both the layout bound and the guard
     // against a stale oversized store expanding the column across the workspace.
-    const int floor = railMode_ ? Theme::scaled(kIconStripMinWidth) : minNormalWidth();
+    const int floor = Column::iconic ? Theme::scaled(kIconStripMinWidth) : minNormalWidth();
     const int target = qBound(floor, width, maxNormalWidth());
     auto* splitter = qobject_cast<QSplitter*>(parentWidget());
     const int index = splitter ? splitter->indexOf(this) : -1;
@@ -905,8 +903,8 @@ void PanelColumn::setRestoredWidth(int width)
     if (width <= 0) {
         return;
     }
-    if (railMode_) {
-        normalWidthBeforeIconic_ = qBound(minNormalWidth(), width, maxNormalWidth());
+    if (Column::iconic) {
+        normalWidth = qBound(minNormalWidth(), width, maxNormalWidth());
         return;
     }
     setPreferredWidth(width);
@@ -915,7 +913,7 @@ void PanelColumn::setRestoredWidth(int width)
 void PanelColumn::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    if (pendingWidth_ > 0 && !railMode_) {
+    if (pendingWidth_ > 0 && !Column::iconic) {
         const int width = pendingWidth_;
         pendingWidth_ = 0;
         setPreferredWidth(width);
@@ -930,7 +928,7 @@ void PanelColumn::updateResizeGrip()
         return;
     }
     // Only a docked widget column has a workspace edge to drag against.
-    if (footer_ || toolsContent_ || !isVisible() || !qobject_cast<QSplitter*>(parentWidget())) {
+    if (Column::footer || toolsContent_ || !isVisible() || !qobject_cast<QSplitter*>(parentWidget())) {
         resizeGrip_->hide();
         return;
     }
@@ -946,8 +944,9 @@ void PanelColumn::resizeEvent(QResizeEvent* event)
     QWidget::resizeEvent(event);
     // A normal-mode resize lands the flip's widening; the live width is now the
     // real normal width, so `persistedWidth` may use it again.
-    if (!railMode_ && width() > 0) {
+    if (!Column::iconic && width() > 0) {
         widthFlipPending_ = false;
+        normalWidth = width();
     }
     applyPendingGroupHeights();
     updateResizeGrip();
@@ -963,86 +962,41 @@ void PanelColumn::setBorderEdgeSuppressed(bool left, bool right)
     l->setContentsMargins(left ? 0 : b, 0, right ? 0 : b, b);
 }
 
+PanelLayoutModel::Snapshot PanelColumn::layoutSnapshot() const
+{
+    auto state = Column::snapshot();
+    state.normalWidth = persistedWidth();
+    // A child overlay can change global position when the frame moves
+    // without receiving a local move event.
+    if (state.detached) {
+        state.floatGeometry = columnFloatGeometry();
+    }
+    const QList<int> sizes = splitter_ ? splitter_->sizes() : QList<int>();
+    const auto nodes = docked + floated;
+    for (int i = 0; i < nodes.size(); ++i) {
+        auto* group = static_cast<PanelGroup*>(nodes.at(i));
+        auto& row = state.groups[i];
+        if (group == flyoutGroup_) {
+            row.collapsed = flyoutWasCollapsed_;
+        }
+        if (auto* overlay = overlayWidgets_.value(nodes.at(i))) {
+            row.floatGeometry = QRect(overlay->mapToGlobal(QPoint()), overlay->size());
+        } else if (group->isHidden()) {
+            row.savedHeight = 0;
+        } else if (!row.pendingHeight && !Column::iconic && splitter_ && splitter_->height() > 0) {
+            // A hidden splitter retains stale sizes until the next normal layout.
+            const int index = splitter_->indexOf(group);
+            if (index >= 0 && index < sizes.size()) {
+                row.savedHeight = sizes.at(index);
+            }
+        }
+    }
+    return state;
+}
+
 QJsonArray PanelColumn::savePanelState() const
 {
-    const QList<int> sizes = splitter_ ? splitter_->sizes() : QList<int>();
-    auto serialize = [this, &sizes](PanelGroup* group, bool floating) {
-        QJsonObject entry;
-        entry.insert(QStringLiteral("name"), group->objectName());
-        QJsonArray order;
-        QJsonArray visible;
-        for (QWidget* panel : group->panels()) {
-            if (!panel) {
-                continue;
-            }
-            order.append(panel->objectName());
-            if (group->isPanelVisible(panel->objectName())) {
-                visible.append(panel->objectName());
-            }
-        }
-        const QJsonObject placement = group->placement.save();
-        if (!placement.isEmpty()) {
-            entry.insert(QStringLiteral("reopen"), placement);
-        }
-        entry.insert(QStringLiteral("order"), order);
-        entry.insert(QStringLiteral("visible"), visible);
-        entry.insert(QStringLiteral("minimized"), group->isMinimized());
-        entry.insert(QStringLiteral("collapsed"),
-                     group == flyoutGroup_ ? flyoutWasCollapsed_
-                                           : group->isCollapsedToIcons());
-        if (!floating) {
-            // Prefer the stored height while a restore is pending or the iconic
-            // strip hides the splitter (a hidden splitter keeps a stale height).
-            // Otherwise the live size is the user's latest divider position.
-            int height = 0;
-            const int index = splitter_ ? splitter_->indexOf(group) : -1;
-            if (group->heightRestorePending() || railMode_) {
-                height = group->persistedHeight();
-            } else if (splitter_ && splitter_->height() > 0 && index >= 0
-                       && index < sizes.size()) {
-                height = sizes.at(index);
-            } else {
-                height = group->persistedHeight();
-            }
-            if (height > 0 && !group->isHidden()) {
-                entry.insert(QStringLiteral("height"), height);
-            }
-        }
-        // A floated group has left `groups_`; record it additively so its panels
-        // are kept visible on restore without hiding the group's docked siblings.
-        if (floating) {
-            entry.insert(QStringLiteral("floating"), true);
-        }
-        return entry;
-    };
-
-    QJsonArray groups;
-    for (PanelGroup* group : groups_) {
-        if (!group) {
-            continue;
-        }
-        // A flyout hosted from a floating row is serialized through its origin
-        // float below, not twice as a docked group.
-        if (group == flyoutGroup_ && flyoutFloat_) {
-            continue;
-        }
-        groups.append(serialize(group, false));
-    }
-    for (PanelFloat* floatWindow : floats_) {
-        PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
-        if (group) {
-            QJsonObject entry = serialize(group, true);
-            const QRect rect(floatWindow->mapToGlobal(QPoint(0, 0)), floatWindow->size());
-            QJsonArray geometry;
-            geometry.append(rect.x());
-            geometry.append(rect.y());
-            geometry.append(rect.width());
-            geometry.append(rect.height());
-            entry.insert(QStringLiteral("floatGeometry"), geometry);
-            groups.append(entry);
-        }
-    }
-    return groups;
+    return layoutSnapshot().saveGroups();
 }
 
 void PanelColumn::setRestoredGroupHeight(PanelGroup* group, int height)
@@ -1059,7 +1013,7 @@ void PanelColumn::captureGroupHeights(bool includePending)
         return;
     }
     const QList<int> sizes = splitter_->sizes();
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (!group || group->isHidden()) {
             continue;
         }
@@ -1083,13 +1037,13 @@ void PanelColumn::applyPendingGroupHeights()
     // until then every resize re-applies the stored heights, so a window that
     // maximizes after its first small layout still lands on the intended
     // positions.
-    if (railMode_ || !isVisible() || !splitter_ || splitter_->height() <= 0) {
+    if (Column::iconic || !isVisible() || !splitter_ || splitter_->height() <= 0) {
         return;
     }
     QList<int> sizes = splitter_->sizes();
     bool anyPending = false;
     bool changed = false;
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (!group || !group->heightRestorePending()) {
             continue;
         }
@@ -1118,59 +1072,42 @@ void PanelColumn::restorePanelState(const QJsonArray& state)
 {
     // Flat session restores reuse the live groups. An omitted or empty entry
     // must not reopen an overlay or sibling tabs from the previous session.
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         group->placement = {};
     }
     for (const QJsonValue& value : state) {
-        const QJsonObject entry = value.toObject();
-        const QJsonArray order = entry.value(QStringLiteral("order")).toArray();
-        QStringList visibleList;
-        for (const QJsonValue& name : entry.value(QStringLiteral("visible")).toArray()) {
-            visibleList << name.toString();
-        }
-        // A floated group has no docked identity to find by name (a torn-off
-        // single panel's group is named after its panel). Apply it additively to
-        // whichever group now owns each panel, so the panel does not vanish.
-        if (entry.value(QStringLiteral("floating")).toBool(false)) {
-            for (const QString& name : visibleList) {
+        const auto row = PanelLayoutModel::Group::restore(value.toObject());
+        if (row.detached) {
+            // Legacy floats augment the live groups instead of replacing siblings.
+            // Showing a tab also selects it. Preserve the stored sequence.
+            for (const auto& valueName : value.toObject().value("visible").toArray()) {
+                const QString name = valueName.toString();
                 if (PanelGroup* group = groupForPanel(name)) {
                     group->setPanelVisible(name, true);
-                    panelVisible_[name] = true;
                 }
             }
             continue;
         }
-        PanelGroup* group = findGroupByName(entry.value(QStringLiteral("name")).toString());
-        if (!group && !order.isEmpty()) {
-            group = groupForPanel(order.first().toString());
+        PanelGroup* group = findGroupByName(row.groupName);
+        if (!group && !row.order.isEmpty()) {
+            group = groupForPanel(row.order.first());
         }
         if (!group) {
             continue;
         }
-        QStringList orderList;
-        for (const QJsonValue& name : order) {
-            orderList << name.toString();
+        if (!row.order.isEmpty()) {
+            group->setPanelOrder(row.order);
         }
-        if (!orderList.isEmpty()) {
-            group->setPanelOrder(orderList);
+        for (const auto& name : group->order) {
+            group->setPanelVisible(name, row.visible.contains(name));
         }
-        for (QWidget* panel : group->panels()) {
-            if (!panel) {
-                continue;
-            }
-            const bool visible = visibleList.contains(panel->objectName());
-            group->setPanelVisible(panel->objectName(), visible);
-            panelVisible_[panel->objectName()] = visible;
-        }
-        group->setMinimized(entry.value(QStringLiteral("minimized")).toBool(false));
-        group->setCollapsedToIcons(entry.value(QStringLiteral("collapsed")).toBool(false));
-        // M44: `setPanelVisible` makes each shown panel current, so the last
-        // visible panel would win; restore the first visible as the active tab.
+        group->setMinimized(row.minimized);
+        group->setCollapsedToIcons(row.collapsed);
         group->setCurrentToFirstVisible();
-        group->placement.restore(entry.value(QStringLiteral("reopen")).toObject());
-        setRestoredGroupHeight(group, entry.value(QStringLiteral("height")).toInt(0));
+        group->placement = row.placement;
+        setRestoredGroupHeight(group, row.savedHeight);
     }
-    if (railMode_) {
+    if (Column::iconic) {
         buildIconStrip();
     }
     updateMinimumWidth();

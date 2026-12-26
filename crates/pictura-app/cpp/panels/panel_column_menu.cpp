@@ -83,7 +83,7 @@ QMenu* PanelColumn::buildColumnHeaderMenu()
 
     QAction* collapse = menu->addAction(labels[0]);
     collapse->setCheckable(true);
-    collapse->setChecked(railMode_);
+    collapse->setChecked(Column::iconic);
     connect(collapse, &QAction::triggered, this, [this](bool on) { setRailMode(on); });
 
     QAction* autoCollapse = menu->addAction(labels[1]);

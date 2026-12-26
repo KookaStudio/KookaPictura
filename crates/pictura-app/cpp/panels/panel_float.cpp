@@ -440,6 +440,9 @@ void PanelFloat::hideTabIndicator()
 
 bool PanelFloat::event(QEvent* event)
 {
+    if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+        emit geometryChanged(QRect(mapToGlobal(QPoint()), size()));
+    }
     if (event->type() == QEvent::ZOrderChange) {
         ++raiseCount_;
     }

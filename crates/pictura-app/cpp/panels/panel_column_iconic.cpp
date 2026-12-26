@@ -52,7 +52,7 @@ constexpr int kCompactDividerHeight = 0;
 
 void PanelColumn::setRailMode(bool iconic)
 {
-    if (footer_) {
+    if (Column::footer) {
         return;
     }
     // A tools column has no iconic rail mode; its toggle reflows the content.
@@ -60,16 +60,13 @@ void PanelColumn::setRailMode(bool iconic)
         updateColumnToggle();
         return;
     }
-    if (railMode_ == iconic) {
+    if (Column::iconic == iconic) {
         updateColumnToggle();
         return;
     }
-    railMode_ = iconic;
+    toggleRail(iconic, width());
     if (iconic) {
         widthFlipPending_ = false;
-        if (width() > 0) {
-            normalWidthBeforeIconic_ = width();
-        }
         // The normal splitter is about to be hidden; remember its group heights
         // so a save from the strip keeps the divider positions.
         captureGroupHeights();
@@ -92,14 +89,13 @@ void PanelColumn::setRailMode(bool iconic)
         // The widening below can stay pending until layout; remember that so a
         // save in the meantime writes the normal width, not the strip width.
         widthFlipPending_ = true;
-        setPreferredWidth(normalWidthBeforeIconic_ > 0 ? normalWidthBeforeIconic_
-                                                       : minimumWidth());
+        setPreferredWidth(normalWidth > 0 ? normalWidth : minimumWidth());
     }
     updateColumnToggle();
     // Re-place the workspace-edge width grip for the new mode/width (a rail
     // column is resizable from its workspace-facing edge like a normal one).
     updateResizeGrip();
-    if (!railMode_) {
+    if (!Column::iconic) {
         // The normal splitter has just been re-shown; apply any restored heights
         // once layout has given it a real height again.
         QTimer::singleShot(0, this, [this]() { applyPendingGroupHeights(); });
@@ -134,7 +130,7 @@ void PanelColumn::updateColumnToggle()
     // M44: the toggle shows the icon for the action it performs — collapse to
     // icons in normal mode (`panel.columnsTwo`, the inward double chevron) and
     // expand in iconic mode (`panel.columnsOne`).
-    const QIcon target = icon(railMode_ ? QStringLiteral("panel.columnsOne")
+    const QIcon target = icon(Column::iconic ? QStringLiteral("panel.columnsOne")
                                         : QStringLiteral("panel.columnsTwo"));
     if (!target.isNull()) {
         columnToggle_->setIcon(target);
@@ -142,9 +138,9 @@ void PanelColumn::updateColumnToggle()
         columnToggle_->setText(QString());
     } else {
         columnToggle_->setIcon(QIcon());
-        columnToggle_->setText(railMode_ ? QStringLiteral("\u00ab") : QStringLiteral("\u00bb"));
+        columnToggle_->setText(Column::iconic ? QStringLiteral("\u00ab") : QStringLiteral("\u00bb"));
     }
-    columnToggle_->setToolTip(railMode_ ? tr("Expand panels")
+    columnToggle_->setToolTip(Column::iconic ? tr("Expand panels")
                                         : tr("Collapse panels to icons"));
 }
 
@@ -171,7 +167,7 @@ void PanelColumn::buildIconStrip()
 {
     clearIconStrip();
     bool first = true;
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         // Dormant groups are parked here only to keep their widgets alive.
         if (!group->placement.removedColumn.isEmpty() || group->placement.closedFloat.isValid()) {
             continue;
@@ -273,177 +269,31 @@ bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, bool dragIsPanel, D
     if (!iconStrip_->rect().contains(iconStrip_->mapFromGlobal(globalPos))) {
         return false;
     }
-    // M44 C3 proximity rule, in order:
-    //   1. a direct hit on an icon inserts into that group at that place;
-    //   2. an inter-group divider creates a new group at that boundary;
-    //   3. within (or very close to) a group's container inserts into it;
-    //   4. beyond the top/bottom group creates a new group at that end.
-    // #1732: below a group's last icon (its button's lower half and the
-    // container under it) appends to that group; the gap and the strip ends
-    // keep rules 2 and 4.
-
-    // 1. A hit on a strip button's interior inserts into the group that owns it.
-    for (int i = 0; i < stripEntries_.size(); ++i) {
-        const StripEntry& entry = stripEntries_.at(i);
-        QToolButton* button = entry.button;
-        if (!button || !entry.group) {
-            continue;
-        }
-        const QRect row(button->mapToGlobal(QPoint(0, 0)), button->size());
-        if (row.adjusted(0, 2, 0, -2).contains(globalPos)) {
-            target.valid = true;
-            target.group = entry.group;
-            target.stripIndex = i;
-            if (dragIsPanel) {
-                // The lower half of a group's last icon is the end-of-group
-                // append target, mirroring a drop past the last tab.
-                const bool lastInGroup = i + 1 >= stripEntries_.size()
-                    || stripEntries_.at(i + 1).group != entry.group;
-                target.kind = DropKind::IntoGroup;
-                target.onTabBar = true;
-                if (lastInGroup && globalPos.y() > row.center().y()) {
-                    target.tabIndex = entry.group->titleCountForTest();
-                    target.stripIndex = i + 1;
-                } else {
-                    target.tabIndex = entry.group->indexOfPanel(entry.name);
-                }
-            } else {
-                const int gi = groups_.indexOf(entry.group);
-                const bool below = globalPos.y() > row.center().y();
-                target.kind = below ? DropKind::BelowGroup : DropKind::AboveGroup;
-                target.boundary = below ? gi + 1 : gi;
-            }
-            return true;
-        }
-    }
-
-    // 2. The divider between two groups is a new-group boundary.
-    for (const StripDivider& divider : stripDividers_) {
-        if (!divider.widget || !divider.after) {
-            continue;
-        }
-        const QRect r(divider.widget->mapToGlobal(QPoint(0, 0)), divider.widget->size());
-        if (r.adjusted(0, -kCompactNearBand - 1, 0, kCompactNearBand + 1).contains(globalPos)) {
-            const int after = groups_.indexOf(divider.after);
-            target.valid = true;
-            target.group = divider.after;
-            target.boundary = after >= 0 ? after : groups_.size();
-            target.kind = DropKind::AboveGroup;
-            target.stripIndex = stripInsertionIndexAt(globalPos);
-            return true;
-        }
-    }
-
-    // M47: a hit on a group's grip creates a new group directly above it.
-    for (PanelGroup* group : groups_) {
-        if (!group) {
-            continue;
-        }
+    const auto rect = [](QWidget* widget) {
+        return widget ? QRect(widget->mapToGlobal(QPoint()), widget->size()) : QRect();
+    };
+    const auto ordered = groups();
+    QList<PanelLayoutModel::Icon> icons;
+    QList<PanelLayoutModel::StripRow> rows;
+    for (auto* group : ordered) {
         QWidget* box = stripGroupBoxFor(group);
-        if (!box) {
-            continue;
-        }
-        QWidget* grip = box->findChild<QWidget*>(QStringLiteral("panelIconGroupGrip"));
-        if (!grip) {
-            continue;
-        }
-        const QRect gripRect(grip->mapToGlobal(QPoint(0, 0)), grip->size());
-        if (gripRect.contains(globalPos)) {
-            target.valid = true;
-            target.group = group;
-            target.kind = DropKind::AboveGroup;
-            target.boundary = groups_.indexOf(group);
-            target.stripIndex = stripInsertionIndexAt(globalPos);
-            return true;
+        QWidget* grip = box ? box->findChild<QWidget*>(QStringLiteral("panelIconGroupGrip")) : nullptr;
+        rows.append({rect(box), rect(grip), {}, int(group->order.size())});
+    }
+    for (const auto& divider : stripDividers_) {
+        const int row = ordered.indexOf(divider.after);
+        if (row >= 0) {
+            rows[row].divider = rect(divider.widget);
         }
     }
-
-    // 3. Within (or very close to) a group container.
-    for (int gi = 0; gi < groups_.size(); ++gi) {
-        PanelGroup* group = groups_.at(gi);
-        if (!group) {
-            continue;
-        }
-        QWidget* box = stripGroupBoxFor(group);
-        if (!box) {
-            continue;
-        }
-        const QRect r(box->mapToGlobal(QPoint(0, 0)), box->size());
-        if (r.adjusted(0, -kCompactNearBand, 0, kCompactNearBand).contains(globalPos)) {
-            target.valid = true;
-            target.group = group;
-            target.stripIndex = stripInsertionIndexAt(globalPos);
-            if (dragIsPanel) {
-                // The container under a group's last icon also appends; rule 1
-                // already claimed the button's lower half.
-                int last = -1;
-                for (int i = stripEntries_.size() - 1; i >= 0; --i) {
-                    if (stripEntries_.at(i).group == group) {
-                        last = i;
-                        break;
-                    }
-                }
-                QToolButton* lastButton = last >= 0 ? stripEntries_.at(last).button : nullptr;
-                const int lastCenterY = lastButton
-                    ? lastButton->mapToGlobal(QPoint(0, lastButton->height() / 2)).y()
-                    : 0;
-                if (lastButton && globalPos.y() > lastCenterY) {
-                    target.kind = DropKind::IntoGroup;
-                    target.onTabBar = true;
-                    target.tabIndex = group->titleCountForTest();
-                    target.stripIndex = last + 1;
-                } else {
-                    target.kind = DropKind::OnStrip;
-                    target.onStrip = true;
-                }
-            } else {
-                const bool below = globalPos.y() > r.center().y();
-                target.kind = below ? DropKind::BelowGroup : DropKind::AboveGroup;
-                target.boundary = below ? gi + 1 : gi;
-            }
-            return true;
-        }
+    for (const auto& entry : stripEntries_) {
+        icons.append({rect(entry.button), int(ordered.indexOf(entry.group)),
+                      entry.group ? entry.group->indexOfPanel(entry.name) : -1});
     }
-
-    // 4. Between groups, above the top, or below the bottom: a new group there.
-    int boundary = groups_.size();
-    for (int gi = 0; gi < groups_.size(); ++gi) {
-        QWidget* box = stripGroupBoxFor(groups_.at(gi));
-        if (!box) {
-            continue;
-        }
-        const QRect r(box->mapToGlobal(QPoint(0, 0)), box->size());
-        if (globalPos.y() < r.center().y()) {
-            boundary = gi;
-            break;
-        }
-    }
-    target.valid = true;
-    target.boundary = boundary;
-    target.kind = DropKind::AboveGroup;
-    target.stripIndex = stripInsertionIndexAt(globalPos);
+    static_cast<PanelLayoutModel::DropTarget&>(target) = PanelLayoutModel::hitStrip(
+        icons, rows, globalPos, dragIsPanel);
+    target.group = ordered.value(target.row);
     return true;
-}
-
-int PanelColumn::stripInsertionIndexAt(const QPoint& globalPos) const
-{
-    if (!iconStrip_ || !iconStrip_->isVisible()) {
-        return -1;
-    }
-    if (!iconStrip_->rect().contains(iconStrip_->mapFromGlobal(globalPos))) {
-        return -1;
-    }
-    for (int i = 0; i < stripEntries_.size(); ++i) {
-        QToolButton* button = stripEntries_.at(i).button;
-        if (!button) {
-            continue;
-        }
-        const int centerY = button->mapToGlobal(QPoint(0, button->height() / 2)).y();
-        if (globalPos.y() < centerY) {
-            return i;
-        }
-    }
-    return stripEntries_.size();
 }
 
 void PanelColumn::updateIconStripLabels()
@@ -535,7 +385,7 @@ void PanelColumn::togglePanelPresentation(const QString& objectName, bool keepDo
         }
         return;
     }
-    if ((railMode_ && !floatForGroup(group)) || group->isCollapsedToIcons()) {
+    if ((Column::iconic && !floatForGroup(group)) || group->isCollapsedToIcons()) {
         if (!group->isPanelVisible(objectName) && !showPanel(objectName, true)) {
             return;
         }
@@ -557,7 +407,7 @@ void PanelColumn::revealPanelContent(const QString& objectName)
         setActiveIcon(objectName);
         return;
     }
-    if (!group->isCollapsedToIcons() && (!railMode_ || floatForGroup(group))) {
+    if (!group->isCollapsedToIcons() && (!Column::iconic || floatForGroup(group))) {
         return;
     }
     const QToolButton* button = flyoutButtonFor(objectName);
@@ -584,7 +434,6 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
     if (autoShowHidden_ && !group->isPanelVisible(objectName)) {
         // The pressed strip button must survive its own click handler.
         restoreClosedTabs(group);
-        panelVisible_[objectName] = true;
         group->setPanelVisible(objectName, true);
         emit stateChanged();
     }
@@ -596,7 +445,7 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
     ensureFlyout();
     flyoutGroup_ = group;
     flyoutName_ = objectName;
-    flyoutGroupIndex_ = groups_.indexOf(group);
+    flyoutGroupIndex_ = groups().indexOf(group);
     // Phase 7: a compact icon in a float opens the same flyout; remember the
     // overlay to return the group to on close.
     flyoutFloat_ = floatForGroup(group);
@@ -654,8 +503,8 @@ PanelGroup* PanelColumn::resolveFlyoutGroup(const QString& objectName) const
         return group;
     }
     // Phase 7: a compact icon row belongs to a live float, whose group has left
-    // `groups_`. The flyout hosts that same group; it is not a second flyout.
-    for (PanelFloat* floatWindow : floats_) {
+    // `groups()`. The flyout hosts that same group; it is not a second flyout.
+    for (PanelFloat* floatWindow : overlays()) {
         PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
         if (group && group->containsPanel(objectName)) {
             return group;
@@ -724,7 +573,7 @@ void PanelColumn::reclampFlyout()
             flyout_->resize(size);
         }
     }
-    if (railMode_ && !flyoutFloat_) {
+    if (Column::iconic && !flyoutFloat_) {
         if (const auto* button = stripButtonFor(flyoutName_)) {
             flyoutAnchorRect_ = QRect(button->mapToGlobal(QPoint()), button->size());
         }
@@ -737,7 +586,7 @@ QToolButton* PanelColumn::flyoutButtonFor(const QString& objectName) const
     if (QToolButton* button = stripButtonFor(objectName)) {
         return button;
     }
-    for (PanelGroup* group : groups_) {
+    for (PanelGroup* group : groups()) {
         if (!group) {
             continue;
         }
@@ -748,7 +597,7 @@ QToolButton* PanelColumn::flyoutButtonFor(const QString& objectName) const
     }
     // Phase 7: the compact icon may belong to a live float rather than a docked
     // group; anchor the flyout to that button too.
-    for (PanelFloat* floatWindow : floats_) {
+    for (PanelFloat* floatWindow : overlays()) {
         PanelGroup* group = floatWindow ? floatWindow->group() : nullptr;
         if (!group) {
             continue;
@@ -764,7 +613,7 @@ QToolButton* PanelColumn::flyoutButtonFor(const QString& objectName) const
 void PanelColumn::setActiveIcon(const QString& objectName)
 {
     activeIconName_ = objectName;
-    if (railMode_ && flyout_ && flyoutGroup_ && !flyoutFloat_) {
+    if (Column::iconic && flyout_ && flyoutGroup_ && !flyoutFloat_) {
         flyout_->watchRailButton(this, stripButtonFor(objectName));
     }
     if (!iconStrip_) {
@@ -859,7 +708,7 @@ void PanelColumn::restoreFlyoutGroup()
         }
         return;
     }
-    // The group stayed in `groups_` while popped; only its widget parent
+    // The group stayed in `groups()` while popped; only its widget parent
     // changed. Put it back at its remembered splitter slot exactly once.
     group->setParent(nullptr);
     splitter_->insertWidget(qBound(0, index, splitter_->count()), group);
@@ -876,7 +725,7 @@ void PanelColumn::restoreFlyoutGroup()
     setActiveIcon(QString());
     // `Auto-Collapse Iconic Panels`: once an icon flyout closes, return the
     // column to the iconic strip rather than leaving it expanded.
-    if (autoCollapseIconic_ && !railMode_) {
+    if (autoCollapseIconic_ && !Column::iconic) {
         setRailMode(true);
     }
     if (!suppressColumnCleanup_) {
