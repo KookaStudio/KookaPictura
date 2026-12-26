@@ -311,6 +311,11 @@ fn begin_brush_tip(
     )
 }
 
+pub(super) fn clone_source_is_local(view: &PictureView, generation: u64) -> bool {
+    let session = &view.rust().session;
+    (session.installed_generation..=session.document_generation).contains(&generation)
+}
+
 pub(super) fn begin_clone_stamp(
     view: Pin<&mut PictureView>,
     tip: &PaintTip,
@@ -389,7 +394,8 @@ fn start_clone(
                 if source.document_color_mode() != doc.document_color_mode() {
                     return None;
                 }
-                (source, donor.layer_target.single()?)
+                let path = sampling.source_path(donor.layer_target.single())?;
+                (source, path)
             }
             None => (doc, path),
         };

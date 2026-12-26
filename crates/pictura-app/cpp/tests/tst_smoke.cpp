@@ -368,6 +368,19 @@ void SmokeTest::numericFieldStepsAndSuffix()
     QCOMPARE(edit->width(), withSuffix - edit->fontMetrics().horizontalAdvance(config.suffix));
     field.setSuffixVisible(true);
     QCOMPARE(edit->width(), withSuffix);
+
+    QFont enlarged = field.font();
+    enlarged.setPixelSize(22);
+    field.setFont(enlarged);
+    QApplication::processEvents();
+    const int enlargedWidth = edit->width();
+    QVERIFY(enlargedWidth >= edit->minimumSizeHint().width());
+    QCOMPARE(edit->textMargins().right(), edit->fontMetrics().horizontalAdvance(config.suffix));
+    field.setSuffixVisible(false);
+    QCOMPARE(edit->width(), enlargedWidth - edit->fontMetrics().horizontalAdvance(config.suffix));
+    QVERIFY(edit->width() >= edit->minimumSizeHint().width());
+    field.setSuffixVisible(true);
+    QCOMPARE(edit->width(), enlargedWidth);
 }
 
 void SmokeTest::numericFieldAlignment()

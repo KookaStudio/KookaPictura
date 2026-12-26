@@ -218,6 +218,7 @@ pub mod ffi {
             image_id: &mut u64,
             busy: &mut bool,
         ) -> QImage;
+        fn clone_source_is_local(view: &PictureView, generation: u64) -> bool;
         fn clone_overlay_cancel(view: Pin<&mut PictureView>);
         fn clone_overlay_test_delay(view: Pin<&mut PictureView>, milliseconds: u64);
 

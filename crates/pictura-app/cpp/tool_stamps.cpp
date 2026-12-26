@@ -192,7 +192,7 @@ protected:
     bool begin(ToolServices& ctx, PictureView& v, const QPointF& imagePos) override
     {
         CloneSource slot = clone_->active();
-        PictureView* donor = slot.sampledView();
+        PictureView* donor = slot.sampledView(&v);
         if (!slot.hasSource || !donor || (donor != &v && image_mode(*donor) != image_mode(v))) {
             return false;
         }
@@ -224,11 +224,13 @@ protected:
     void refuseSource(ToolServices& ctx) override
     {
         const auto& slot = clone_->active();
-        PictureView* donor = slot.sampledView();
+        PictureView* donor = slot.sampledView(ctx.view());
         if (!slot.hasSource || !donor) {
             ctx.refused(QObject::tr("Clone Stamp: Alt-click to set a source point first."));
         } else if (image_mode(*donor) != image_mode(*ctx.view())) {
             ctx.refused(QObject::tr("Clone Stamp: source and target must have the same color mode."));
+        } else if (donor != ctx.view()) {
+            ctx.refused(QObject::tr("Clone Stamp: select a single suitable layer in the source document."));
         } else {
             ctx.refused(QObject::tr("Clone Stamp: paint away from the source point."));
         }

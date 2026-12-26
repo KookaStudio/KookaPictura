@@ -101,6 +101,8 @@ pub(in crate::cxxqt_object) struct DocumentSession {
     /// Bumped whenever the view loads or replaces its document, so a panel can
     /// drop a gesture whose target no longer belongs to the current document.
     pub(in crate::cxxqt_object) document_generation: u64,
+    /// Revert and named snapshots advance the generation within one open document.
+    pub(in crate::cxxqt_object) installed_generation: u64,
     /// The document's one live edit session: the slot that owns every
     /// in-progress gesture, so two sessions cannot exist at once.
     pub(in crate::cxxqt_object) live: ActiveSession,
@@ -320,6 +322,7 @@ impl DocumentSession {
         self.saved_print_revision = 0;
         self.encode_cache = std::sync::Arc::new(pictura_codec::EncodeCache::new());
         self.document_generation = self.document_generation.wrapping_add(1);
+        self.installed_generation = self.document_generation;
         self.saved_id = self.history.current_id();
         self.refresh_dirty();
     }

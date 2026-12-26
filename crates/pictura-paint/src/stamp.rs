@@ -262,6 +262,14 @@ pub enum CloneSampling {
 }
 
 impl CloneSampling {
+    /// An empty path denotes a whole-stack sample, independent of selection.
+    pub fn source_path(self, selected: Option<&str>) -> Option<&str> {
+        match self {
+            Self::AllLayers => Some(""),
+            Self::CurrentLayer | Self::CurrentAndBelow => selected,
+        }
+    }
+
     /// 0 Current Layer, 1 Current And Below, 2 All Layers; `None` otherwise.
     pub fn from_i32(v: i32) -> Option<CloneSampling> {
         match v {
@@ -287,8 +295,13 @@ pub fn sample_scope(
     if sampling == CloneSampling::CurrentLayer {
         return None;
     }
-    let indices = parse_layer_path(path)?;
-    layer_at(doc, &indices)?;
+    let indices = if sampling == CloneSampling::AllLayers && path.is_empty() {
+        Vec::new()
+    } else {
+        let indices = parse_layer_path(path)?;
+        layer_at(doc, &indices)?;
+        indices
+    };
     let mut scope = doc.clone();
     if sampling == CloneSampling::CurrentAndBelow {
         truncate_above(&mut scope.layers, &indices);
@@ -639,6 +652,12 @@ mod tests {
         assert_eq!(below.layers.len(), 1);
         let all = sample_scope(&stack, "0", CloneSampling::AllLayers, false).unwrap();
         assert_eq!(all.layers.len(), 3);
+        let composite = CloneSampling::AllLayers;
+        let path = composite.source_path(None).unwrap();
+        let unselected = sample_scope(&stack, path, composite, true).unwrap();
+        assert_eq!(unselected.layers.len(), 2);
+        assert!(CloneSampling::CurrentAndBelow.source_path(None).is_none());
+        assert!(CloneSampling::CurrentLayer.source_path(None).is_none());
         let plain = sample_scope(&stack, "0", CloneSampling::AllLayers, true).unwrap();
         assert_eq!(plain.layers.len(), 2, "the adjustment layer was sampled");
         assert!(sample_scope(&stack, "0", CloneSampling::CurrentLayer, false).is_none());

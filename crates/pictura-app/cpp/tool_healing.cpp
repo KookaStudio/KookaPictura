@@ -22,10 +22,13 @@
 
 namespace pictura {
 
-PictureView* CloneSource::sampledView() const
+PictureView* CloneSource::sampledView(const PictureView* target) const
 {
     PictureView* view = sourceView.data();
-    return view && view->document_generation() == sourceGeneration ? view : nullptr;
+    if (!view) return nullptr;
+    const bool valid = view == target ? clone_source_is_local(*view, sourceGeneration)
+                                      : view->document_generation() == sourceGeneration;
+    return valid ? view : nullptr;
 }
 
 PictureView* CloneSource::healingView() const

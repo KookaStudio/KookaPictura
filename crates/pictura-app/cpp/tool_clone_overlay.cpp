@@ -44,7 +44,7 @@ void ToolController::refreshCloneOverlay()
     const CloneSource& slot = clone_->active();
     const auto* healing = optionsFor<HealingGroup>(ToolId::HealingBrush);
     const bool stampActive = active_ == ToolId::CloneStamp;
-    PictureView* donor = stampActive ? slot.sampledView() : slot.healingView();
+    PictureView* donor = stampActive ? slot.sampledView(v) : slot.healingView();
     if (!slot.hasSource || !slot.overlayShow || slot.overlayOpacity == 0
         || cloneSamplingOwnsPointer(outlineModifiers_)
         || (slot.overlayAutoHide && dragging_)

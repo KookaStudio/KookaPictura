@@ -284,7 +284,8 @@ pub(super) fn clone_overlay_source(
         rust.clone_overlay_jobs.cancel();
         return QImage::default();
     };
-    let Some(path) = rust.layer_target.single() else {
+    let sampling = CloneSampling::from_i32(scope).unwrap_or_default();
+    let Some(path) = sampling.source_path(rust.layer_target.single()) else {
         rust.clone_overlay_jobs.cancel();
         return QImage::default();
     };

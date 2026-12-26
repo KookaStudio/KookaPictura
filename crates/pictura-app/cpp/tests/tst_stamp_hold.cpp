@@ -5,6 +5,7 @@
 #include <QtTest/QtTest>
 
 #include "api/document_bridge.h"
+#include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "options_bar.h"
 #include "selftest_paint_fixture.h"
@@ -114,6 +115,8 @@ class StampHoldTest : public QObject {
 private slots:
     void initTestCase();
     void localClone();
+    void cloneRestoredDocument();
+    void cloneCompositeDonor();
     void cloneDonor();
     void cloneRefusal();
     void patternImpressionist();
@@ -170,6 +173,73 @@ void StampHoldTest::localClone()
     QCOMPARE(f.view->sample_argb(35, 10), qRgb(255, 0, 0));
     f.drag({QPointF(45, 10)});
     QCOMPARE(f.view->sample_argb(45, 10), qRgb(0, 255, 0));
+}
+
+void StampHoldTest::cloneRestoredDocument()
+{
+    Fixture f(*window_, cloneSeed(), QStringLiteral("stamp_restore"));
+    QVERIFY(f.ok());
+    const BrushState brush(f.tools);
+    window_->setActiveTool(pictura::ToolId::CloneStamp);
+    QVERIFY(f.view->history_add_snapshot(QStringLiteral("Before stamp")));
+    f.drag({QPointF(8, 10)}, Qt::AltModifier);
+    f.drag({kAt});
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(220, 30, 30));
+    QVERIFY(f.view->history_restore_snapshot(0));
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(255, 255, 255));
+    f.drag({kAt});
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(220, 30, 30));
+    QVERIFY(pictura::revert(*f.view, f.path));
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(255, 255, 255));
+    f.drag({kAt});
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(220, 30, 30));
+
+    QVERIFY(f.view->open_image(f.path));
+    const int base = f.view->history_index();
+    QSignalSpy refused(f.tools, &pictura::ToolController::pixelEditRefused);
+    f.drag({kAt});
+    QVERIFY(!refused.isEmpty());
+    QCOMPARE(f.view->history_index(), base);
+    QCOMPARE(f.view->sample_argb(38, 10), qRgb(255, 255, 255));
+}
+
+void StampHoldTest::cloneCompositeDonor()
+{
+    for (bool multiple : {false, true}) {
+        Fixture donor(*window_, cloneSeed(), QStringLiteral("stamp_stack"));
+        QVERIFY(donor.ok());
+        const BrushState brush(donor.tools);
+        window_->setActiveTool(pictura::ToolId::CloneStamp);
+        donor.drag({QPointF(8, 10)}, Qt::AltModifier);
+        if (multiple) {
+            const QString upper = donor.view->add_layer_in(QString());
+            QVERIFY(!upper.isEmpty());
+            pictura::set_layer_target(*donor.view, {QStringLiteral("0"), upper}, upper);
+        } else {
+            pictura::set_layer_target(*donor.view, {}, {});
+        }
+        QCOMPARE(pictura::selected_layer_paths(*donor.view).size(), multiple ? 2 : 0);
+        Fixture target(*window_, whiteSeed(), QStringLiteral("stamp_stack_target"));
+        QVERIFY(target.ok());
+        window_->setActiveTool(pictura::ToolId::CloneStamp);
+        auto* group = target.tools->optionsFor<pictura::StampGroup>(pictura::ToolId::CloneStamp);
+        auto options = group->get();
+        const int base = target.view->history_index();
+        QSignalSpy refused(target.tools, &pictura::ToolController::pixelEditRefused);
+        for (int scope : {0, 1}) {
+            options.cloneSample = scope;
+            group->set(options);
+            target.drag({kAt});
+            QVERIFY(!refused.isEmpty());
+            QVERIFY(refused.takeLast().first().toString().contains(QStringLiteral("source document")));
+            QCOMPARE(target.view->history_index(), base);
+        }
+        options.cloneSample = 2;
+        group->set(options);
+        target.drag({kAt});
+        QVERIFY(target.committedOnce(base, "Clone Stamp"));
+        QCOMPARE(target.view->sample_argb(38, 10), qRgb(220, 30, 30));
+    }
 }
 
 void StampHoldTest::cloneDonor()

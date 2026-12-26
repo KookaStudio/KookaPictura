@@ -333,7 +333,7 @@ struct CloneSource {
     int overlayMode = 0;
     bool overlayInvert = false;
 
-    PictureView* sampledView() const;
+    PictureView* sampledView(const PictureView* target = nullptr) const;
     PictureView* healingView() const;
 };
 
