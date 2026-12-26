@@ -9,6 +9,7 @@ pub mod atn;
 pub mod batch;
 pub mod command;
 pub mod command_catalogue;
+pub mod engine;
 pub mod error;
 pub mod image_processor;
 pub mod library;
