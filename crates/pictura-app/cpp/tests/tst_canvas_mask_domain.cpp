@@ -486,7 +486,7 @@ void CanvasMaskDomainTest::maskModifierIndicatorsRemain()
     QVERIFY(layersTest(*panel).rowVectorMaskLinkedForTest(path));
     card=thumbCards(*panel,path)[2];QVERIFY(!card.isEmpty());
     history=v->history_index();QVERIFY(layersTest(*panel).clickVectorLinkGlyphForTest(path));QTRY_VERIFY(!layersTest(*panel).rowVectorMaskLinkedForTest(path));QCOMPARE(v->history_index(),history+1);
-    history=v->history_index();QVERIFY(layersTest(*panel).shiftClickVectorMaskThumbnailForTest(path));QTRY_VERIFY(layersTest(*panel).rowVectorMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
+    history=v->history_index();QVERIFY(layersTest(*panel).clickVectorMaskThumbnailForTest(path, Qt::ShiftModifier));QTRY_VERIFY(layersTest(*panel).rowVectorMaskDisabledForTest(path));QCOMPARE(v->history_index(),history+1);
     QCOMPARE(layersTest(*panel).rowActiveThumbForTest(path),pictura::ActiveThumbMask);
     row=layersTest(*panel).rowImageForTest(path);QVERIFY(row.pixelColor(card.center()).red()>row.pixelColor(card.center()).green()+80);
 }

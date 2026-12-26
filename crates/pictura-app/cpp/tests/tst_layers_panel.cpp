@@ -944,7 +944,7 @@ void LayersPanelTest::vectorMaskRowIndicators()
     QVERIFY2(layersTest(*panel_).rowVectorMaskLinkedForTest(layer), "row reports linked again");
     QVERIFY2(layersTest(*panel_).rowVectorMaskDisabledForTest(layer), "row reports disabled");
 
-    QVERIFY2(layersTest(*panel_).shiftClickVectorMaskThumbnailForTest(layer), "vector thumbnail target exists"); QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
+    QVERIFY2(layersTest(*panel_).clickVectorMaskThumbnailForTest(layer, Qt::ShiftModifier), "vector thumbnail target exists"); QCOMPARE(layersTest(*panel_).rowActiveThumbForTest(layer), pictura::ActiveThumbContent);
     QCoreApplication::processEvents();
     panel_->refresh();
     QVERIFY2(!layersTest(*panel_).rowVectorMaskDisabledForTest(layer), "shift-click re-enabled");
