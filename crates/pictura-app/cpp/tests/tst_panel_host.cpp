@@ -293,7 +293,7 @@ void PanelHostTest::restorePlacement_data()
 {
     QTest::addColumn<QString>("mode");
     for (const char* mode : {"docked", "rail", "left", "floating", "individualFloat",
-                             "legacyHidden", "adjacent", "reverse"}) {
+                             "legacyHidden", "adjacent", "reverse", "legacyReset"}) {
         QTest::newRow(mode) << QString::fromLatin1(mode);
     }
 }
@@ -319,7 +319,7 @@ void PanelHostTest::restorePlacement()
     const QString swatches = QStringLiteral("swatchesPanel");
     const QString styles = QStringLiteral("stylesPanel");
     const bool left = mode == "left";
-    const bool floating = mode == "floating" || mode == "individualFloat";
+    const bool floating = mode == "floating" || mode == "individualFloat" || mode == "legacyReset";
     const bool legacy = mode == "legacyHidden";
     const bool adjacent = mode == "adjacent" || mode == "reverse";
     const bool rail = mode == "rail" || left || legacy;
@@ -368,6 +368,18 @@ void PanelHostTest::restorePlacement()
     QVERIFY(!host.isPanelVisible(color));
     QVERIFY(!host.isPanelVisible(swatches));
     QCOMPARE(host.columnForPanel(color), host.panelColumn());
+    if (mode == "legacyReset") {
+        host.applyPanelSession(pictura::SessionState{});
+        auto* primaryColumn = host.panelColumn();
+        QVERIFY(primaryColumn->showPanel(swatches, true));
+        QCOMPARE(primaryColumn->groupForPanel(swatches), group);
+        QVERIFY(!host.isPanelVisible(color));
+        QCOMPARE(primaryColumn->floatCountForTest(), 0);
+        QVERIFY(primaryColumn->tearOffForTest(swatches));
+        QCOMPARE(primaryColumn->floatCountForTest(), 1);
+        QCOMPARE(primaryColumn->floatForTest(0)->group(), group);
+        return;
+    }
     pictura::SessionState saved;
     host.saveState(saved);
     host.applyPanelSession(saved);

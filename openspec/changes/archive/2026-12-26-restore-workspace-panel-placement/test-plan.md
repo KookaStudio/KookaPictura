@@ -8,7 +8,7 @@
 | Existing placement | Activate another group and show Channels before and after hiding it | Original group and slot preserved | `tst_panel_host::menuPlacement` |
 | Group close | Hide a sibling then close and reopen the group, including an auto-show rail icon | Only the formerly visible members return | `tst_panel_host::restorePlacement` |
 | Removed rail | Close adjacent columns, reload and reopen in either order. Also load a legacy layout with a hidden rail | Column and flyout return in place | `tst_panel_host::restorePlacement` |
-| Floating group | Close a float, reload and reopen | Geometry and tabs restored | `tst_panel_host::restorePlacement` |
+| Floating group | Close a float, reload and reopen. Also apply an empty legacy session, show one tab and tear it off again | Saved sessions restore geometry and tabs. A fresh session starts docked and creates only one float on tear-off | `tst_panel_host::restorePlacement` |
 | Unassigned fallback | Activate dock, rail, float or dropped tab then show Notes | Unassigned panel joins selected group | `tst_panel_host::menuPlacement` |
 | Empty primary | Hide History then reload and toggle chrome | Empty rail stays hidden | `tst_panel_host::workspacePlacement` |
 | Workspace isolation | Customize Essentials, switch to Painting, return and reset | Each placement follows its workspace and reset clears it | `tst_panel_host::workspacePlacement` |

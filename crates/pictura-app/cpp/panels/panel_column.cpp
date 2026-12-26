@@ -1116,6 +1116,11 @@ void PanelColumn::applyPendingGroupHeights()
 
 void PanelColumn::restorePanelState(const QJsonArray& state)
 {
+    // Flat session restores reuse the live groups. An omitted or empty entry
+    // must not reopen an overlay or sibling tabs from the previous session.
+    for (PanelGroup* group : groups_) {
+        group->placement = {};
+    }
     for (const QJsonValue& value : state) {
         const QJsonObject entry = value.toObject();
         const QJsonArray order = entry.value(QStringLiteral("order")).toArray();
@@ -1162,6 +1167,7 @@ void PanelColumn::restorePanelState(const QJsonArray& state)
         // M44: `setPanelVisible` makes each shown panel current, so the last
         // visible panel would win; restore the first visible as the active tab.
         group->setCurrentToFirstVisible();
+        group->placement.restore(entry.value(QStringLiteral("reopen")).toObject());
         setRestoredGroupHeight(group, entry.value(QStringLiteral("height")).toInt(0));
     }
     if (railMode_) {
