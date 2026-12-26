@@ -149,6 +149,18 @@ fn incompatible_content_transitions_leave_the_layer_unchanged() {
 }
 
 #[test]
+fn layer_identity_survives_edits_without_affecting_equality() {
+    let mut layer = Layer::default();
+    let snapshot = layer.clone();
+    layer.install_edit(Layer::default());
+    assert_eq!(layer.layer_identity(), snapshot.layer_identity());
+    assert_ne!(layer.content_identity(), snapshot.content_identity());
+    layer.renew_layer_identity();
+    assert_ne!(layer.layer_identity(), snapshot.layer_identity());
+    assert_eq!(layer, snapshot);
+}
+
+#[test]
 fn proxies_and_masks_preserve_content_identity() {
     let channels = vec![Channel {
         id: 0,

@@ -12,6 +12,8 @@ class ColorSwatchWidget;
 
 namespace pictura {
 
+void populatePhotoFilters(QComboBox* combo);
+
 // Image > Adjustments > Photo Filter in CS6's layout: a Use group choosing a
 // named Filter or a Color swatch, Density as a percent field over a slider,
 // Preserve Luminosity, and OK / Cancel / Preview down the right. A named

@@ -3,7 +3,37 @@ use super::*;
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
+use cxx_qt_lib::QImage;
 use pictura_core::Document;
+
+pub(super) fn properties_mask_thumbnail(view: &PictureView, vector: bool, side: u32) -> QImage {
+    use crate::cxxqt_object::image_view::{layer_thumbnail_positioned, masks};
+    use crate::cxxqt_object::shapes::shape_thumbnail;
+
+    let rust = view.rust();
+    let (Some(doc), Some(path)) = (rust.session.doc.as_ref(), rust.layer_target.anchor()) else {
+        return QImage::default();
+    };
+    let Some(layer) = pictura_render::resolve_path(doc, path) else {
+        return QImage::default();
+    };
+    let side = side.min(256);
+    pictura_core::memory::eviction::transient(|| {
+        if vector && pictura_render::is_shape_layer(layer) {
+            return shape_thumbnail(layer, doc, side as i32);
+        }
+        if vector {
+            layer.vector_mask.as_ref().and_then(|mask| {
+                masks::vector_mask_thumbnail_image(mask, doc.width, doc.height, side)
+            })
+        } else if let Some(mask) = &layer.mask {
+            masks::mask_thumbnail_positioned(mask, doc.width, doc.height, side)
+        } else {
+            layer_thumbnail_positioned(layer, doc.width, doc.height, side)
+        }
+        .unwrap_or_default()
+    })
+}
 
 /// The active layer's `(density, feather)` from `read`.
 pub(super) fn refinement(

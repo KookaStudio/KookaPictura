@@ -101,7 +101,7 @@ pub fn edit_layer<T>(layer: &mut Layer, edit: impl FnOnce(&mut LayerParts) -> T)
     let mut parts = crate::stage_content::parts_for_edit(layer);
     let result = edit(&mut parts);
     let staged = crate::stage_content::finish_parts(layer, parts);
-    *layer = staged;
+    layer.install_edit(staged);
     result
 }
 

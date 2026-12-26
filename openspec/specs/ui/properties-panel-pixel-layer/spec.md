@@ -9,20 +9,19 @@ for pixel and background layers.
 
 ### Requirement: Pixel-layer page and content/mask tabs
 
-The Properties panel SHALL show a pixel or background layer with a header row
-containing a picture tab, a Mask tab when the layer carries a layer mask or a
-vector mask, and the layer title ("Pixel Layer" or "Background"). The picture
+The Properties panel SHALL show a pixel layer with a header row
+containing a picture tab, a Masks tab and the layer title "Pixel Layer". The picture
 tab SHALL show the layer content page and the Mask tab SHALL show the mask
-page; the Mask tab SHALL be absent when the layer has no mask. The content page
+page; the Mask tab SHALL remain available for creation. A background SHALL open Document. The content page
 SHALL show the Transform and Align and distribute sections in place of the
-read-only summary. A non-pixel, non-adjustment layer SHALL keep the read-only
+read-only summary. A group SHALL keep the read-only
 summary and SHALL NOT show the Transform section.
 
 #### Scenario: A pixel layer shows the content tab and title [ppl_header]
 
 - **WHEN** a pixel layer is active in the Properties panel
 - **THEN** the header shows the picture tab and "Pixel Layer", the Mask tab is
-  absent, and the content page shows the Transform section
+  available, and the content page shows the Transform section
 
 #### Scenario: The Mask tab shows the mask page [ppl_mask_tab]
 
@@ -162,21 +161,17 @@ sections and SHALL start expanded.
 
 ### Requirement: Compact section layout
 
-The Transform section SHALL place W over H, X over Y beside them, and the
-angle picker over an unlabelled angle box beside those, with the W/H and X/Y
-value boxes left-aligned within their column, H, Y, and the angle box on one
-bottom edge, and the flips below H. The Align and distribute section SHALL put
-the Align and Distribute buttons on one row under muted captions, with Align To
-below them. The Canvas section beneath the page SHALL put Mode and depth beside
-its W and H at their natural width. Each section SHALL open with a full-width
-header band.
+The Transform section SHALL place W over H and X over Y beside them, with value
+boxes aligned within each column. A third row SHALL place the angle picker beside
+its unlabelled field with horizontal and vertical flips to their right. Align and
+Distribute SHALL show Align first and expose Distribute and Align To below it on
+expansion. Document Canvas SHALL place X and Y beside W and H with Mode and depth
+stacked below. Each section SHALL open with a full-width header band.
 
 #### Scenario: Groups share rows [ppl_layout_rows]
 
-- **WHEN** the pixel-layer page and the Canvas section are shown
-- **THEN** X/Y sit beside W/H with aligned value boxes, the angle box sits
-  centred under the picker on H and Y's bottom edge, the flips sit below H,
-  Distribute sits beside Align, and Mode and depth sit beside the canvas W and H
+- **WHEN** the pixel-layer and document pages are shown in turn
+- **THEN** size and position share two rows, rotation and flips share a third row on Pixel Layer, distribution expands below alignment and Document stacks Mode above depth
 
 #### Scenario: Value boxes hug their labels [ppl_layout_hug]
 

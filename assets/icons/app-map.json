@@ -596,6 +596,78 @@
       "glyph": "workpath",
       "asset": "icons/path.makeWorkPath.svg"
     },
+    "properties.addMask": {
+      "glyph": "p_addbitmapmask_16x16",
+      "asset": "icons/properties.addMask.svg"
+    },
+    "properties.addVectorMask": {
+      "glyph": "p_addvectormask_16x16",
+      "asset": "icons/properties.addVectorMask.svg"
+    },
+    "properties.applyMask": {
+      "glyph": "p_applytolayer_wi",
+      "asset": "icons/properties.applyMask.svg"
+    },
+    "properties.curvePoints": {
+      "glyph": "curve",
+      "asset": "icons/properties.curvePoints.svg"
+    },
+    "properties.document": {
+      "glyph": "app-properties-document",
+      "asset": "icons/properties.document.svg"
+    },
+    "properties.grid": {
+      "glyph": "app-crop-overlay-ruleofthirds",
+      "asset": "icons/crop.overlay.ruleOfThirds.svg"
+    },
+    "properties.guides": {
+      "glyph": "app-properties-guides",
+      "asset": "icons/properties.guides.svg"
+    },
+    "properties.landscape": {
+      "glyph": "p_landscape",
+      "asset": "icons/properties.landscape.svg"
+    },
+    "properties.lockGuides": {
+      "glyph": "app-properties-lockguides",
+      "asset": "icons/properties.lockGuides.svg"
+    },
+    "properties.mirrorH": {
+      "glyph": "p_reflect",
+      "asset": "icons/properties.mirrorH.svg"
+    },
+    "properties.mirrorV": {
+      "glyph": "p_reflect",
+      "asset": "icons/properties.mirrorV.svg"
+    },
+    "properties.pixelGrid": {
+      "glyph": "app-properties-pixelgrid",
+      "asset": "icons/properties.pixelGrid.svg"
+    },
+    "properties.portrait": {
+      "glyph": "p_portrait",
+      "asset": "icons/properties.portrait.svg"
+    },
+    "properties.previous": {
+      "glyph": "app-properties-previous",
+      "asset": "icons/properties.previous.svg"
+    },
+    "properties.rasterizeMask": {
+      "glyph": "app-properties-rasterizemask",
+      "asset": "icons/properties.rasterizeMask.svg"
+    },
+    "properties.rulers": {
+      "glyph": "app-properties-rulers",
+      "asset": "icons/properties.rulers.svg"
+    },
+    "properties.smartGuides": {
+      "glyph": "app-properties-smartguides",
+      "asset": "icons/properties.smartGuides.svg"
+    },
+    "properties.vectorMask": {
+      "glyph": "p_vectormask_16x16",
+      "asset": "icons/properties.vectorMask.svg"
+    },
     "select.all": {
       "glyph": "loadpath",
       "asset": "icons/path.loadSelection.svg"
@@ -1528,6 +1600,62 @@
       "path": "icons/panel.rightOpen.svg",
       "description": "Right open",
       "tags": ["open", "panel", "right"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-document": {
+      "path": "icons/properties.document.svg",
+      "description": "Document",
+      "tags": ["document", "properties"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-guides": {
+      "path": "icons/properties.guides.svg",
+      "description": "Guides",
+      "tags": ["guides", "properties"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-lockguides": {
+      "path": "icons/properties.lockGuides.svg",
+      "description": "Lock guides",
+      "tags": ["guides", "lock", "properties"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-pixelgrid": {
+      "path": "icons/properties.pixelGrid.svg",
+      "description": "Pixel grid",
+      "tags": ["grid", "pixel", "properties"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-previous": {
+      "path": "icons/properties.previous.svg",
+      "description": "Previous",
+      "tags": ["previous", "properties"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-rasterizemask": {
+      "path": "icons/properties.rasterizeMask.svg",
+      "description": "Rasterize mask",
+      "tags": ["mask", "properties", "rasterize"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-rulers": {
+      "path": "icons/properties.rulers.svg",
+      "description": "Rulers",
+      "tags": ["properties", "rulers"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-properties-smartguides": {
+      "path": "icons/properties.smartGuides.svg",
+      "description": "Smart guides",
+      "tags": ["guides", "properties", "smart"],
       "source": "original",
       "license": "MIT"
     },

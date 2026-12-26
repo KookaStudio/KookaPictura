@@ -8,6 +8,7 @@
 #include <vector>
 
 class QComboBox;
+class QPushButton;
 class QToolButton;
 
 namespace pictura {
@@ -103,6 +104,8 @@ private:
     std::vector<QToolButton*> alignButtons_;
     std::vector<QToolButton*> distributeButtons_;
     QComboBox* alignTo_ = nullptr;
+    QPushButton* quickSelection_ = nullptr;
+    QPushButton* backgroundEraser_ = nullptr;
 };
 
 } // namespace pictura

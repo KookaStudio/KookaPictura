@@ -35,6 +35,14 @@ fn copy_without_a_selection_goes_on_top_and_groups_carry_children() {
 
     assert_eq!(created.as_deref(), Some("1"));
     assert!(dst.layers[1].is_group());
+    assert_ne!(
+        dst.layers[1].layer_identity(),
+        src.layers[0].layer_identity()
+    );
+    assert_ne!(
+        dst.layers[1].children()[0].layer_identity(),
+        src.layers[0].children()[0].layer_identity()
+    );
     assert_eq!(dst.layers[1].children()[0].name, "child");
 }
 

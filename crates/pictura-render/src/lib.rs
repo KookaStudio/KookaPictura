@@ -57,7 +57,7 @@ mod layer_source;
 pub use layer_effects::{layer_effects_pad, layer_paint_bounds};
 pub use layer_source::{purge_source_cache, set_source_cache_budget};
 mod mask_refine;
-pub use mask_refine::mask_feather_reach;
+pub use mask_refine::{mask_feather_reach, vector_mask_coverage};
 mod render_session;
 pub use render_session::{RenderSession, DEFAULT_PREVIEW_BUDGET};
 mod stroke_backdrop;

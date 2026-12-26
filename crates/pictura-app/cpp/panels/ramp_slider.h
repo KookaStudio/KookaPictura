@@ -19,6 +19,7 @@ public:
 
     // Colours across the groove, evenly spaced. Fewer than two puts the ordinary
     // groove back.
+    void setCompactTrack(bool compact);
     void setRamp(const QList<QColor>& stops);
 
 protected:
@@ -26,6 +27,7 @@ protected:
 
 private:
     QList<QColor> stops_;
+    bool compact_ = false;
 };
 
 } // namespace pictura

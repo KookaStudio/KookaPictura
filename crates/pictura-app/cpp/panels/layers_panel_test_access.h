@@ -187,10 +187,11 @@ public:
     bool rowHasVectorMaskForTest(const QString& path) const;
     bool rowVectorMaskLinkedForTest(const QString& path) const;
     bool rowVectorMaskDisabledForTest(const QString& path) const;
-    // Click the vector link glyph / Shift-click the vector thumbnail of
+    // Click the vector link glyph or vector thumbnail of
     // `path`'s row as a user would; false when the row shows no vector mask.
     bool clickVectorLinkGlyphForTest(const QString& path);
-    bool shiftClickVectorMaskThumbnailForTest(const QString& path);
+    bool clickVectorMaskThumbnailForTest(const QString& path,
+                                         Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     bool rowPlacedForTest(const QString& path) const;
     bool rowShapeForTest(const QString& path) const;
     bool rowWarpedForTest(const QString& path) const;

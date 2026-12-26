@@ -1174,6 +1174,7 @@ free	preset_set_ase_layout	preset_set_ase_layout	api/layers_bridge.h	pictura_app
 free	preset_set_error	preset_set_error	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_set_size	preset_set_size	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_set_warnings	preset_set_warnings	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
+free	properties_mask_thumbnail	properties_mask_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/mask_refine.cxxqt.h
 free	quick_mask_active	quick_mask_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	quick_mask_color	quick_mask_color	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
 free	quick_mask_coverage	quick_mask_coverage	api/layers_bridge.h	pictura_app/src/cxxqt_object/channels.cxxqt.h
@@ -1259,6 +1260,7 @@ free	vector_mask_disabled	vector_mask_disabled	api/layers_bridge.h	pictura_app/s
 free	vector_mask_disabled_path	vector_mask_disabled_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_feather	vector_mask_feather	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/mask_refine.cxxqt.h
 free	vector_mask_linked	vector_mask_linked	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
+free	vector_mask_load_selection	vector_mask_load_selection	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_present	vector_mask_present	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_present_path	vector_mask_present_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_rasterize	vector_mask_rasterize	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
@@ -1469,6 +1471,7 @@ free	begin_selection_move	begin_selection_move	api/selection_bridge.h	pictura_ap
 free	cancel_selection_move	cancel_selection_move	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	channel_coverage	channel_coverage	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	color_range_apply	color_range_apply	api/selection_bridge.h	pictura_app/src/cxxqt_object/color_range.cxxqt.h
+free	color_range_apply_to_mask	color_range_apply_to_mask	api/selection_bridge.h	pictura_app/src/cxxqt_object/color_range.cxxqt.h
 free	color_range_available	color_range_available	api/selection_bridge.h	pictura_app/src/cxxqt_object/color_range.cxxqt.h
 free	color_range_out_of_gamut_available	color_range_out_of_gamut_available	api/selection_bridge.h	pictura_app/src/cxxqt_object/color_range.cxxqt.h
 free	color_range_preview	color_range_preview	api/selection_bridge.h	pictura_app/src/cxxqt_object/color_range.cxxqt.h

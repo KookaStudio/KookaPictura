@@ -310,7 +310,18 @@ QWidget#infoBlock QToolButton:hover { background: ${surface-hover}; }
 QWidget#infoBlock QToolButton:pressed { background: ${surface-pressed}; }
 /* Properties sections: a full-width header band with a hairline under it, a
    body padded off the pane, and muted captions over the control groups. */
-QWidget#propertiesSectionBand { background: ${surface-header}; border: 0; border-top: 1px solid ${border-subtle}; border-bottom: 1px solid ${border-subtle}; }
+QScrollArea#propertiesScroll, QWidget#propertiesBody, QWidget#propertiesSectionBody,
+QWidget#propertiesCanvas { background: ${surface-panel}; border: 0; }
+QToolButton#propertiesPictureTab, QToolButton#propertiesMaskTab,
+QToolButton#propertiesLayerMaskTab, QToolButton#propertiesVectorMaskTab { padding: 0; }
+QFrame#propertiesDivider { background: ${border-panel}; border: 0; }
+QLabel#propertiesMaskThumbnail { border: 1px solid ${border-panel}; }
+QWidget#propertiesMaskRefine QToolButton { background: ${surface-control}; border-color: ${border-control}; padding: 2px 6px; }
+QWidget#propertiesMaskRefine QToolButton:hover { background: ${surface-control-hover}; }
+QWidget#propertiesMaskRefine QToolButton:pressed { background: ${surface-control-active}; }
+QWidget#propertiesMaskRefine QToolButton:focus { border-color: ${selection}; }
+QWidget#propertiesMaskRefine QToolButton:disabled { background: transparent; }
+QWidget#propertiesSectionBand { background: ${surface-panel}; border: 0; border-top: 1px solid ${border-panel}; border-bottom: 1px solid ${border-panel}; }
 QWidget#propertiesSectionBand QToolButton { background: transparent; border: 0; border-radius: 0; padding: 3px 4px; color: ${content}; }
 QWidget#propertiesSectionBand QToolButton:hover { color: ${content-body}; }
 QWidget#propertiesSectionBand QToolButton:checked { background: transparent; border: 0; }
@@ -683,6 +694,7 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
         color("surface-options-bar", ramp.surfaceOptionsBar),
         color("border-options-bar", ramp.borderOptionsBar),
         color("surface-panel", ramp.surfacePanel),
+        color("border-panel", shade(ramp.surfacePanel, -1)),
         color("surface-color-footer", ramp.surfaceColorFooter),
         color("surface-color-footer-field", ramp.surfaceColorFooterField),
         color("layer-selected",

@@ -36,6 +36,29 @@ pub(super) fn current_path(view: &PictureView) -> Option<Vec<Subpath>> {
     (!path.is_empty()).then(|| path.subpaths.clone())
 }
 
+pub(super) fn vector_mask_load_selection(view: Pin<&mut PictureView>) -> bool {
+    use crate::cxxqt_object::helpers::memory_gate;
+    use pictura_select::{CombineMode, Selection};
+
+    let rust = view.rust();
+    let (Some(doc), Some(path)) = (rust.session.doc.as_ref(), rust.layer_target.single()) else {
+        return false;
+    };
+    let pixels = u64::from(doc.width) * u64::from(doc.height);
+    if !memory_gate::admit_resident(pixels.saturating_mul(2)).admitted() {
+        return false;
+    }
+    let Some(bytes) = pictura_render::vector_mask_coverage(doc, path) else {
+        return false;
+    };
+    let selection = Selection {
+        width: doc.width,
+        height: doc.height,
+        data: bytes.into(),
+    };
+    view.apply_selection_labeled(selection, CombineMode::New, "Mask to Selection")
+}
+
 pub(super) fn vector_mask_current_path_available(view: &PictureView) -> bool {
     current_path(view).is_some()
 }

@@ -561,7 +561,10 @@ fn duplicate_paths_shifts_a_nested_copy_with_its_ancestor() {
         .push(layer("child", false));
     let mut d = doc(vec![layer("bottom", false), group]);
 
+    let original = resolve_path(&d, "1/0").unwrap().layer_identity();
     let created = duplicate_paths(&mut d, &["0", "1/0"]);
+    assert_eq!(resolve_path(&d, "2/0").unwrap().layer_identity(), original);
+    assert_ne!(resolve_path(&d, "2/1").unwrap().layer_identity(), original);
     assert_eq!(created, vec!["2/1".to_string(), "1".to_string()]);
     assert_eq!(resolve_path(&d, "2/1").unwrap().name, "child copy");
     assert_eq!(resolve_path(&d, "1").unwrap().name, "bottom copy");

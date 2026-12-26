@@ -6,6 +6,7 @@
 #include "frame_includes.h"
 
 #include "new_guide_dialog.h"
+#include "panels/properties_panel.h"
 
 #include "api/document_bridge.h"
 
@@ -105,6 +106,9 @@ void PicturaMainWindow::syncSiblingGuides()
 
 void PicturaMainWindow::applyGuideViewState()
 {
+    if (panels_ && panels_->propertiesPanel()) {
+        panels_->propertiesPanel()->setGuideOptions(int(rulerUnit_), guideDashed_);
+    }
     for (const DocWindow* window : documents_->windows()) {
         // A document still loading has no canvas yet; setupCanvas() calls
         // prepareCanvasGuides() with the current state when it completes.

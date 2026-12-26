@@ -140,6 +140,9 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/properties_dynamic_text.h
     crates/pictura-app/cpp/panels/properties_mask_page.cpp
     crates/pictura-app/cpp/panels/properties_mask_page.h
+    crates/pictura-app/cpp/panels/properties_document.cpp
+    crates/pictura-app/cpp/panels/adjustment_gradient.cpp
+    crates/pictura-app/cpp/panels/adjustment_properties.cpp
     crates/pictura-app/cpp/panels/properties_panel.cpp
     crates/pictura-app/cpp/panels/properties_panel.h
     crates/pictura-app/cpp/panels/properties_pixel_layer.cpp

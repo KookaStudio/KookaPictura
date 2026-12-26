@@ -13,6 +13,8 @@ use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
         include!("pictura_app/src/cxxqt_object.cxxqt.h");
         #[namespace = "pictura"]
         type PictureView = super::PictureView;
@@ -20,6 +22,9 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        /// One selected mask preview, or the layer thumbnail before mask creation.
+        fn properties_mask_thumbnail(view: &PictureView, vector: bool, side: u32) -> QImage;
+
         /// The active layer's mask density (0-255); -1 without a mask.
         fn layer_mask_density(view: &PictureView) -> i32;
 

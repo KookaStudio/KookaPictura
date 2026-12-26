@@ -507,8 +507,10 @@ void MenuRegistrar::wireVectorMaskActions()
     };
     const auto addVectorMask = [this](const QString& kind) {
         PictureView* view = activeView();
-        if (view) {
-            vector_mask_add(*view, kind);
+        if (view && vector_mask_add(*view, kind) && kind == QLatin1String("current-path")
+            && panels_->layersPanel()) {
+            panels_->layersPanel()->selectAdjustmentTarget(layer_selection_anchor(*view),
+                                                           AdjustmentTarget::VectorMask);
         }
     };
     commands_->setHandler(command_ids::LayerVectorMaskRevealAll,

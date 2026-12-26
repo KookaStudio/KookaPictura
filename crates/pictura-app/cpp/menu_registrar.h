@@ -82,6 +82,7 @@ public:
     ImportSaveCoordinator* importSave() const { return importSave_; }
     ToolController* tools() const { return tools_; }
 
+    void openColorRange(bool targetMask);
     void registerHandlers();
     void buildMenus(QMenuBar* menuBar);
     void wireDocumentMenus();
@@ -213,6 +214,7 @@ private:
     QPointer<QMenu> measurementDataPointsMenu_;
     QPointer<QDialog> measurementScaleDialog_;
     QPointer<ColorRangeDialog> colorRangeDialog_;
+    QMetaObject::Connection colorRangeCommit_;
     QPointer<ReplaceColorDialog> replaceColorDialog_;
     QList<QAction*> recentActions_;
     QList<QAction*> windowDocumentActions_;

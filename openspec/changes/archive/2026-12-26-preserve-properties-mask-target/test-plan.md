@@ -1,0 +1,5 @@
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| layerContinuity | Invert a raster mask, add and disable a vector mask, reorder and duplicate a layer, and copy a group across documents | Edits and moves preserve the editor. Distinct layers have separate identities. | `pictura-core::layer_identity_survives_edits_without_affecting_equality`, `pictura-render::duplicate_paths_shifts_a_nested_copy_with_its_ancestor`, `pictura-render::copy_without_a_selection_goes_on_top_and_groups_carry_children`, `tst_adjustment_properties::maskEditsKeepEditor`, `tst_adjustment_properties::movedLayerKeepsMask`, `tst_adjustment_properties::replacementAtSamePathOpensAdjustment` |
+| convertMask | Rasterize a vector mask alone and over a raster mask | Resulting coverage loads, brush target agrees and Color Range opens | `tst_adjustment_properties::rasterizeSelectsLayerMask` |
+| sectionFocus | Check focus on Document and Transform headers and use Space | Headers accept Tab and keyboard activation without click focus | `tst_properties_document_pixel::sectionFocus` |

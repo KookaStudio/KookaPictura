@@ -798,6 +798,9 @@ void LayersMaskCommandsTest::currentPathUsesTheSelectedSavedPath()
     const QString id = QString::fromLatin1(pictura::command_ids::LayerVectorMaskCurrentPath);
     QVERIFY2(registry->action(id)->isEnabled(), "a selected saved path enables Current Path");
     QVERIFY(registry->dispatch(id));
+    auto* properties = window_->findChild<pictura::PropertiesPanel*>();
+    QVERIFY(properties && properties->vectorMaskSectionVisibleForTest());
+    QCOMPARE(properties->messageForTest(), QStringLiteral("Masks"));
     QVERIFY(pictura::vector_mask_present_path(*view, path));
     QCOMPARE(view->sample_argb(1, 1), QColor(Qt::white).rgba());
     QVERIFY(view->sample_argb(8, 8) != QColor(Qt::white).rgba());

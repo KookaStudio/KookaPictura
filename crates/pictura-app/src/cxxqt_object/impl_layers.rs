@@ -472,12 +472,10 @@ impl qobject::PictureView {
             .unwrap_or_default()
     }
 
-    /// One crossing for the whole layer tree: every row's typed fields, its
-    /// present effect instance keys and enabled subset (each `\n`-joined) plus the
-    /// master effect switch, and thumbnails at `thumb_size` (0 skips them).
-    /// `entire_document` places
-    /// pixel thumbnails at their document extent; shape rows always use the
-    /// fill-coverage thumbnail.
+    /// Fetch all rows in one call, including the master effect switch and
+    /// newline-separated lists of present and enabled effect keys. A zero
+    /// `thumb_size` skips thumbnails. `entire_document` positions pixels at
+    /// document extent. Shapes always show fill coverage.
     pub fn layers_snapshot(
         &self,
         thumb_size: i32,
@@ -603,6 +601,7 @@ impl qobject::PictureView {
                             has_vector_mask: pictura_render::has_vector_mask(doc, &path),
                             vector_mask_linked: pictura_render::vector_mask_linked(doc, &path),
                             vector_mask_disabled: pictura_render::vector_mask_disabled(doc, &path),
+                            layer_identity: layer.layer_identity(),
                             has_adjustment: layer.has_adjustment_content(),
                             adjustment_kind: QString::from(adjustment_kind(layer).as_str()),
                             expandable: layer.is_group(),
@@ -640,6 +639,7 @@ impl qobject::PictureView {
                         has_vector_mask: false,
                         vector_mask_linked: false,
                         vector_mask_disabled: false,
+                        layer_identity: 0,
                         has_adjustment: false,
                         adjustment_kind: QString::default(),
                         expandable: false,

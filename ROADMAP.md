@@ -804,6 +804,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       Swatches, Info, Histogram, Navigator, Notes, Properties, Adjustments,
       Brush, Clone Source, Character, Paragraph, Glyphs, Paragraph Styles and
       Actions. `crates/pictura-app/cpp/frame_build.cpp`.
+- [x] **Properties** — compact Document, Pixel Layer and adjustment editors,
+      with Sol-style controls for document settings, transforms, layer masks,
+      vector masks and shape paths (#1672).
 - [x] **Dockable panels**, a dark theme, a remembered layout, and the
       Essentials, Painting, Photography and Typography workspaces.
       `crates/pictura-app/cpp/panel_host_workspaces.cpp`.

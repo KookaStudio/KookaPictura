@@ -3,6 +3,7 @@
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
 #include <QtGui/QPalette>
+#include <QtGui/QPolygon>
 
 namespace pictura {
 
@@ -22,9 +23,16 @@ void RampSlider::setRamp(const QList<QColor>& stops)
     update();
 }
 
+void RampSlider::setCompactTrack(bool compact)
+{
+    compact_ = compact;
+    setFixedHeight(compact ? 15 : sizeHint().height());
+    update();
+}
+
 void RampSlider::paintEvent(QPaintEvent* event)
 {
-    if (stops_.size() < 2) {
+    if (!compact_ && stops_.size() < 2) {
         JumpSlider::paintEvent(event);
         return;
     }
@@ -34,6 +42,27 @@ void RampSlider::paintEvent(QPaintEvent* event)
         style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderGroove, this);
     const QRect handle =
         style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, this);
+
+    if (compact_) {
+        const int inset = handle.width() / 2;
+        const QRect band(groove.x() + inset, 0, groove.width() - 2 * inset, 3);
+        QPainter painter(this);
+        painter.setOpacity(isEnabled() ? 1.0 : 0.4);
+        if (stops_.size() < 2) {
+            painter.fillRect(band, palette().mid());
+        } else {
+            QLinearGradient ramp(band.topLeft(), band.topRight());
+            for (int i = 0; i < stops_.size(); ++i)
+                ramp.setColorAt(qreal(i) / (stops_.size() - 1), stops_.at(i));
+            painter.fillRect(band, ramp);
+        }
+        painter.setRenderHint(QPainter::Antialiasing);
+        const int x = handle.center().x();
+        painter.setPen(palette().color(hasFocus() ? QPalette::Highlight : QPalette::Shadow));
+        painter.setBrush(palette().text());
+        painter.drawPolygon(QPolygon{{x, 3}, {x + 5, 10}, {x + 5, 13}, {x - 5, 13}, {x - 5, 10}});
+        return;
+    }
 
     // Taller than the theme's 3px line, which is too thin to read a rainbow off,
     // and with no filled sub-page: on a ramp the colour is the information. The

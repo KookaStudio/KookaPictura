@@ -29,7 +29,6 @@ const FEATHER_MAX: f64 = 250.0;
 const CAPACITY: usize = 4;
 
 /// The document canvas, the `clip` for samples taken over it.
-#[cfg(test)]
 pub(crate) fn canvas(doc: &pictura_core::Document) -> PsdRect {
     PsdRect {
         top: 0,
@@ -37,6 +36,21 @@ pub(crate) fn canvas(doc: &pictura_core::Document) -> PsdRect {
         bottom: doc.height.min(i32::MAX as u32) as i32,
         right: doc.width.min(i32::MAX as u32) as i32,
     }
+}
+
+/// Effective vector coverage for Load Mask as Selection, independent of any
+/// companion raster mask. Resolve feathering and the path row table once.
+pub fn vector_mask_coverage(doc: &pictura_core::Document, path: &str) -> Option<Vec<u8>> {
+    let mask = crate::resolve_path(doc, path)?.vector_mask.as_ref()?;
+    let clip = canvas(doc);
+    let gate = resolve_vector(Some(mask), clip);
+    let mut bytes = Vec::with_capacity(doc.width as usize * doc.height as usize);
+    for y in 0..clip.bottom {
+        for x in 0..clip.right {
+            bytes.push(gate.u8_at(x, y));
+        }
+    }
+    Some(bytes)
 }
 
 /// The refined raster-mask sample at a document pixel inside `clip`: `255`

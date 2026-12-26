@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "panels/layers_panel.h"
+#include "panels/properties_panel.h"
 
 #include "color_range_dialog.h"
 #include "replace_color_dialog.h"
@@ -40,6 +41,50 @@ int alphaIndexByName(PictureView* view, const QString& name)
 }
 
 } // namespace
+
+void MenuRegistrar::openColorRange(bool targetMask)
+{
+    PictureView* view = activeView();
+    if (!view || !color_range_available(*view)) return;
+    const QString path = targetMask ? mask_edit_target_get(*view) : QString();
+    if (targetMask && (path.isEmpty() || selected_layer_paths(*view).size() != 1
+                       || (tools_ && tools_->transformPending()))) return;
+    auto* dialog = colorRangeDialog_.data();
+    if (dialog) {
+        if (!dialog->isVisible() || dialog->view() != view) return;
+        // Keep the samples, but only the latest explicit command owns OK.
+        disconnect(colorRangeCommit_);
+    } else {
+        dialog = new ColorRangeDialog(view, tools_, dialogParent());
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        colorRangeDialog_ = dialog;
+    }
+    dialog->setWindowTitle(targetMask ? tr("Color Range — Layer Mask") : tr("Color Range — Selection"));
+    const QPointer<PictureView> origin(view);
+    const auto generation = view->document_generation();
+    const auto revision = view->canvas_revision();
+    colorRangeCommit_ = connect(dialog, &QDialog::finished, this,
+        [this, dialog, origin, generation, revision, path](int result) {
+        if (result != QDialog::Accepted || !origin || activeView() != origin
+            || origin->document_generation() != generation || !color_range_available(*origin)) return;
+        if (!path.isEmpty()) {
+            // Layers can keep the raster thumbnail selected while Properties edits a vector mask.
+            const auto* properties = panels_ ? panels_->propertiesPanel() : nullptr;
+            if (!properties || !properties->targetsLayerMask(origin.data(), path)
+                || origin->canvas_revision() != revision || (tools_ && tools_->transformPending())) return;
+            color_range_apply_to_mask(*origin, path, dialog->range(), dialog->samplesString(),
+                                      dialog->fuzziness(), dialog->localized(),
+                                      dialog->localizedRange(), dialog->inverted());
+        } else {
+            color_range_apply(*origin, dialog->range(), dialog->samplesString(),
+                              dialog->fuzziness(), dialog->localized(),
+                              dialog->localizedRange(), dialog->inverted());
+        }
+    });
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
 
 // Select menu operations. Parameters come from QInputDialog; a cancelled dialog
 // returns before the bridge, so it records nothing. Each applied command records
@@ -320,31 +365,7 @@ void MenuRegistrar::registerSelectHandlers()
     // OK selects (or narrows a live selection) as one "Color Range" state.
     const QString colorRange = QString::fromLatin1(command_ids::SelectColorRange);
     commands_->setImplemented(colorRange, true);
-    commands_->setHandler(colorRange, [this]() {
-        PictureView* view = activeView();
-        if (!view || !color_range_available(*view)) {
-            return;
-        }
-        if (colorRangeDialog_) {
-            colorRangeDialog_->raise();
-            colorRangeDialog_->activateWindow();
-            return;
-        }
-        auto* dialog = new ColorRangeDialog(view, tools_, dialogParent());
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        colorRangeDialog_ = dialog;
-        const QPointer<PictureView> origin(view);
-        const auto generation = view->document_generation();
-        connect(dialog, &QDialog::finished, this, [this, dialog, origin, generation](int result) {
-            if (result == QDialog::Accepted && origin && activeView() == origin
-                && origin->document_generation() == generation && color_range_available(*origin)) {
-                color_range_apply(*origin, dialog->range(), dialog->samplesString(),
-                                  dialog->fuzziness(), dialog->localized(),
-                                  dialog->localizedRange(), dialog->inverted());
-            }
-        });
-        dialog->show();
-    });
+    commands_->setHandler(colorRange, [this] { openColorRange(false); });
     commands_->setEnabledProvider(colorRange, [this]() {
         PictureView* view = activeView();
         return view && color_range_available(*view);

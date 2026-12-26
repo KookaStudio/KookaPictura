@@ -2,6 +2,7 @@
 
 #include "angle_dial.h"
 #include "icons.h"
+#include "properties_section.h"
 #include "numeric_field.h"
 #include "tool_options.h"
 #include "tools.h"
@@ -17,6 +18,7 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -51,42 +53,6 @@ constexpr const char* kDistributeLabels[] = {
     QT_TRANSLATE_NOOP("PicturaUi", "Distribute horizontal centers"),
     QT_TRANSLATE_NOOP("PicturaUi", "Distribute right edges"),
 };
-
-QToolButton* sectionHeader(QWidget* parent, const QString& title, const QString& name,
-                           QWidget* content)
-{
-    auto* header = new QToolButton(parent);
-    header->setObjectName(name);
-    header->setText(title);
-    header->setCheckable(true);
-    header->setChecked(true);
-    header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    header->setIcon(icon(QStringLiteral("chevron.down")));
-    header->setAutoRaise(true);
-    header->setFocusPolicy(Qt::NoFocus);
-    QFont bold = header->font();
-    bold.setBold(true);
-    header->setFont(bold);
-    QObject::connect(header, &QToolButton::toggled, content, [content, header](bool on) {
-        content->setVisible(on);
-        header->setIcon(icon(on ? QStringLiteral("chevron.down")
-                                : QStringLiteral("chevron.up")));
-    });
-    return header;
-}
-
-// The full-width shaded band a section's toggle sits in.
-QWidget* sectionBand(QWidget* parent, QToolButton* header)
-{
-    auto* band = new QWidget(parent);
-    band->setObjectName(QStringLiteral("propertiesSectionBand"));
-    band->setAttribute(Qt::WA_StyledBackground, true);
-    auto* row = new QHBoxLayout(band);
-    row->setContentsMargins(2, 1, 2, 1);
-    row->addWidget(header);
-    row->addStretch(1);
-    return band;
-}
 
 QLabel* caption(QWidget* parent, const QString& text)
 {
@@ -147,7 +113,7 @@ QToolButton* alignButton(QWidget* parent, const QString& name, const QString& ic
     auto* button = new QToolButton(parent);
     button->setObjectName(name);
     button->setIcon(icon(iconId));
-    button->setIconSize(QSize(16, 16));
+    button->setIconSize(QSize(18, 18));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
     button->setToolTip(tip);
@@ -166,9 +132,9 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
     transformContent_ = new QWidget(this);
     transformContent_->setObjectName(QStringLiteral("propertiesSectionBody"));
     auto* transformLayout = new QGridLayout(transformContent_);
-    transformLayout->setContentsMargins(4, 4, 8, 6);
+    transformLayout->setContentsMargins(9, 6, 8, 10);
     transformLayout->setHorizontalSpacing(8);
-    transformLayout->setVerticalSpacing(3);
+    transformLayout->setVerticalSpacing(6);
 
     lock_ = new QToolButton(transformContent_);
     lock_->setObjectName(QStringLiteral("propertiesTransformLock"));
@@ -198,17 +164,16 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                           pixelConfig(QStringLiteral("propertiesTransformY"), -1000000.0,
                                       1000000.0, 0, QStringLiteral(" px")),
                           transformContent_);
-    // No label: the dial above it names the field.
     angle_ = new NumericField(QString(),
                               pixelConfig(QStringLiteral("propertiesTransformAngle"), -360.0,
                                           360.0, 1, QStringLiteral("\u00B0")),
                               transformContent_);
 
     mirrorH_ = alignButton(transformContent_, QStringLiteral("propertiesTransformMirrorH"),
-                           QStringLiteral("image.flipHorizontal"),
+                           QStringLiteral("properties.mirrorH"),
                            QCoreApplication::translate("PicturaUi", "Flip Horizontal"));
     mirrorV_ = alignButton(transformContent_, QStringLiteral("propertiesTransformMirrorV"),
-                           QStringLiteral("image.flipVertical"),
+                           QStringLiteral("properties.mirrorV"),
                            QCoreApplication::translate("PicturaUi", "Flip Vertical"));
 
     dial_ = new AngleDial(transformContent_);
@@ -216,28 +181,24 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
     dial_->setToolTip(QCoreApplication::translate("PicturaUi", "Angle"));
     angle_->setToolTip(QCoreApplication::translate("PicturaUi", "Angle"));
 
-    // One compact block: W/H, then X/Y, then the angle dial with its field
-    // centred under it; the flips sit under H. Fields keep their natural width
-    // (left-aligned) and the spare width goes to a trailing column, so each
-    // value box hugs its label.
     transformLayout->addWidget(lock_, 0, 0, 2, 1, Qt::AlignVCenter);
-    // The dial shares the W/X row, which grows to its height; W and X sit on
-    // that row's floor so the W-H gap stays even, and the angle box shares the
-    // H/Y row, so H, Y, and the angle box are one baseline.
-    transformLayout->addWidget(width_, 0, 1, Qt::AlignLeft | Qt::AlignBottom);
-    transformLayout->addWidget(height_, 1, 1, Qt::AlignLeft);
-    transformLayout->addWidget(x_, 0, 2, Qt::AlignLeft | Qt::AlignBottom);
+    transformLayout->addWidget(width_, 0, 1, Qt::AlignRight);
+    transformLayout->addWidget(height_, 1, 1, Qt::AlignRight);
+    transformLayout->addWidget(x_, 0, 2, Qt::AlignLeft);
     transformLayout->addWidget(y_, 1, 2, Qt::AlignLeft);
-    transformLayout->addWidget(dial_, 0, 3, Qt::AlignHCenter | Qt::AlignBottom);
-    transformLayout->addWidget(angle_, 1, 3, Qt::AlignHCenter);
+    auto* angleRow = new QHBoxLayout();
+    dial_->setFixedSize(21, 21);
+    angleRow->setSpacing(3);
+    angleRow->addWidget(dial_);
+    angleRow->addWidget(angle_);
+    transformLayout->addLayout(angleRow, 2, 1);
     auto* mirrorRow = new QHBoxLayout();
-    mirrorRow->setContentsMargins(0, 2, 0, 0);
     mirrorRow->setSpacing(2);
+    mirrorRow->addStretch();
     mirrorRow->addWidget(mirrorH_);
     mirrorRow->addWidget(mirrorV_);
-    mirrorRow->addStretch(1);
-    transformLayout->addLayout(mirrorRow, 2, 1, 1, 2);
-    transformLayout->setColumnStretch(4, 1);
+    transformLayout->addLayout(mirrorRow, 2, 2);
+    transformLayout->setColumnStretch(3, 1);
 
     transformHeader_ = sectionHeader(this, QCoreApplication::translate("PicturaUi", "Transform"),
                                      QStringLiteral("propertiesTransformHeader"),
@@ -248,7 +209,7 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
     alignContent_ = new QWidget(this);
     alignContent_->setObjectName(QStringLiteral("propertiesSectionBody"));
     auto* alignLayout = new QGridLayout(alignContent_);
-    alignLayout->setContentsMargins(8, 4, 8, 6);
+    alignLayout->setContentsMargins(10, 5, 8, 6);
     alignLayout->setHorizontalSpacing(14);
     alignLayout->setVerticalSpacing(3);
     const auto buttonRow = [this](const char* const* icons, const char* const* labels,
@@ -257,36 +218,46 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
         auto* row = new QHBoxLayout();
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(1);
-        for (int edge = 0; edge < 6; ++edge) {
+        into.resize(6);
+        for (int edge : {3, 4, 5, 0, 1, 2}) {
             auto* button = alignButton(alignContent_, prefix.arg(edge),
                                        QString::fromLatin1(icons[edge]),
                                        QCoreApplication::translate("PicturaUi", labels[edge]));
             connect(button, &QToolButton::clicked, this,
                     [this, edge, signal]() { emit(this->*signal)(edge); });
-            into.push_back(button);
+            into[edge] = button;
+            button->setFixedSize(27, 24);
             row->addWidget(button);
             // A hairline gap splits the vertical trio from the horizontal one.
-            if (edge == 2) {
+            if (edge == 5) {
                 row->addSpacing(6);
             }
         }
         return row;
     };
-    alignLayout->addWidget(caption(alignContent_,
-                                   QCoreApplication::translate("PicturaUi", "Align")),
-                           0, 0);
+    alignLayout->addWidget(caption(alignContent_, tr("Align:")), 0, 0);
     alignLayout->addLayout(buttonRow(kAlignIcons, kAlignLabels,
                                      QStringLiteral("propertiesAlign%1"), alignButtons_,
                                      &PropertiesPixelLayer::alignRequested),
                            1, 0);
-    alignLayout->addWidget(caption(alignContent_,
-                                   QCoreApplication::translate("PicturaUi", "Distribute")),
-                           0, 1);
-    alignLayout->addLayout(buttonRow(kDistributeIcons, kDistributeLabels,
-                                     QStringLiteral("propertiesDistribute%1"),
-                                     distributeButtons_,
-                                     &PropertiesPixelLayer::distributeRequested),
-                           1, 1);
+    auto* more = new QToolButton(alignContent_);
+    more->setObjectName(QStringLiteral("propertiesMoreAlignment"));
+    more->setIcon(icon(QStringLiteral("ellipsis")));
+    more->setAccessibleName(tr("Distribute and Align To"));
+    more->setToolTip(tr("Distribute and Align To"));
+    more->setAutoRaise(true);
+    more->setCheckable(true);
+    alignLayout->addWidget(more, 2, 0, Qt::AlignRight);
+    auto* extra = new QWidget(alignContent_);
+    auto* details = new QVBoxLayout(extra);
+    details->setContentsMargins(0, 0, 0, 0);
+    details->addWidget(caption(extra, tr("Distribute:")));
+    details->addLayout(buttonRow(kDistributeIcons, kDistributeLabels,
+                                 QStringLiteral("propertiesDistribute%1"), distributeButtons_,
+                                 &PropertiesPixelLayer::distributeRequested));
+    alignLayout->addWidget(extra, 3, 0);
+    extra->hide();
+    connect(more, &QToolButton::toggled, extra, &QWidget::setVisible);
     alignTo_ = new QComboBox(alignContent_);
     alignTo_->setObjectName(QStringLiteral("propertiesAlignTo"));
     alignTo_->addItem(QCoreApplication::translate("PicturaUi", "Selection"), 0);
@@ -298,14 +269,59 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                                   QCoreApplication::translate("PicturaUi", "Align To")));
     alignToRow->addWidget(alignTo_);
     alignToRow->addStretch(1);
-    alignLayout->addLayout(alignToRow, 2, 0, 1, 2);
-    alignLayout->setColumnStretch(2, 1);
+    details->addLayout(alignToRow);
+    alignLayout->setColumnStretch(1, 1);
 
     alignHeader_ = sectionHeader(this,
-                                 QCoreApplication::translate("PicturaUi", "Align and distribute"),
+                                 QCoreApplication::translate("PicturaUi", "Align and Distribute"),
                                  QStringLiteral("propertiesAlignHeader"), alignContent_);
     layout->addWidget(sectionBand(this, alignHeader_));
     layout->addWidget(alignContent_);
+
+    auto* actions = new QWidget(this);
+    auto* actionsLayout = new QVBoxLayout(actions);
+    actionsLayout->setContentsMargins(10, 4, 10, 8);
+    actionsLayout->setSpacing(6);
+    auto* header = sectionHeader(this, tr("Quick Actions"), QStringLiteral("propertiesPixelActionsHeader"), actions);
+    layout->addWidget(sectionBand(this, header));
+    layout->addWidget(actions);
+    for (const QString& name : {tr("Remove Background"), tr("Select Subject")}) {
+        auto* button = new QPushButton(name, actions);
+        button->setEnabled(false);
+        button->setToolTip(tr("Automatic subject detection is unavailable. Use View More for manual tools."));
+        button->setFixedWidth(190);
+        actionsLayout->addWidget(button);
+    }
+    auto* viewMore = new QPushButton(tr("View More"), actions);
+    viewMore->setObjectName(QStringLiteral("propertiesPixelViewMore"));
+    viewMore->setFixedWidth(190);
+    viewMore->setFlat(true);
+    QFont font = viewMore->font();
+    font.setUnderline(true);
+    viewMore->setFont(font);
+    actionsLayout->addWidget(viewMore);
+    auto* alternatives = new QWidget(actions);
+    auto* toolLayout = new QVBoxLayout(alternatives);
+    toolLayout->setContentsMargins(0, 0, 0, 0);
+    const auto toolButton = [this, alternatives, toolLayout](const QString& label, ToolId id) {
+        auto* button = new QPushButton(label, alternatives);
+        button->setFixedWidth(190);
+        toolLayout->addWidget(button);
+        connect(button, &QPushButton::clicked, this, [this, id]() {
+            if (tools_) tools_->setActiveTool(id);
+        });
+        return button;
+    };
+    quickSelection_ = toolButton(tr("Quick Selection"), ToolId::QuickSelection);
+    quickSelection_->setObjectName(QStringLiteral("propertiesQuickSelection"));
+    backgroundEraser_ = toolButton(tr("Background Eraser"), ToolId::BackgroundEraser);
+    actionsLayout->addWidget(alternatives);
+    alternatives->hide();
+    connect(viewMore, &QPushButton::clicked, this, [viewMore, alternatives]() {
+        const bool expand = alternatives->isHidden();
+        alternatives->setVisible(expand);
+        viewMore->setText(expand ? tr("View Less") : tr("View More"));
+    });
     layout->addStretch(1);
 
     connect(alignTo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
@@ -645,6 +661,8 @@ int PropertiesPixelLayer::currentAlignTo() const
 
 void PropertiesPixelLayer::syncAlignEnablement()
 {
+    quickSelection_->setEnabled(tools_ && view_ && toolAllowedForDocument(ToolId::QuickSelection, view_));
+    backgroundEraser_->setEnabled(tools_ && view_ && toolAllowedForDocument(ToolId::BackgroundEraser, view_));
     const int alignTo = currentAlignTo();
     if (alignTo_ && alignTo_->currentData().toInt() != alignTo) {
         const QSignalBlocker block(alignTo_);

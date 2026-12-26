@@ -61,9 +61,10 @@ QSpinBox* levelSpin(QWidget* parent, const QString& name, const AdjustmentDialog
 
 } // namespace
 
-LevelsStrip::LevelsStrip(bool ramp, int height, QWidget* parent)
+LevelsStrip::LevelsStrip(bool ramp, int height, QWidget* parent, bool panel)
     : QWidget(parent)
     , ramp_(ramp)
+    , panel_(panel)
 {
     setMinimumWidth(80);
     setFixedHeight(height);
@@ -85,9 +86,14 @@ void LevelsStrip::paintEvent(QPaintEvent*)
         ramp.setColorAt(1.0, Qt::white);
         p.fillRect(face, ramp);
     } else {
-        p.fillRect(face, Qt::white);
+        p.fillRect(face, panel_ ? palette().base().color() : QColor(Qt::white));
         const int peak = std::max(1, *std::max_element(bins_.begin(), bins_.end()));
-        p.setPen(Qt::black);
+        // A frame painted last hides the entire peak on pure black or white.
+        if (!panel_) {
+            p.setPen(QColor(150, 150, 150));
+            p.drawRect(face.adjusted(0, 0, -1, -1));
+        }
+        p.setPen(panel_ ? palette().text().color() : QColor(Qt::black));
         for (int i = 0; i < 256; ++i) {
             const int bar = int(double(bins_[i]) / peak * (face.height() - 1));
             if (bar > 0) {
@@ -95,6 +101,7 @@ void LevelsStrip::paintEvent(QPaintEvent*)
                 p.drawLine(x, face.bottom(), x, face.bottom() - bar + 1);
             }
         }
+        return;
     }
     p.setPen(QColor(150, 150, 150));
     p.drawRect(face.adjusted(0, 0, -1, -1));

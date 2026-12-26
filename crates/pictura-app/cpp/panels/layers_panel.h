@@ -1,5 +1,7 @@
 #pragma once
 
+#include "adjustment_target.h"
+
 #include <QtGui/QCursor>
 
 #include <QtCore/QElapsedTimer>
@@ -172,9 +174,11 @@ public:
     // Delete the current mask edit target's mask (no confirmation dialog). The
     // Delete key and the mask-thumbnail menu's Delete Layer Mask route here.
     void deleteActiveMask();
+    void selectAdjustmentTarget(QString path, AdjustmentTarget target);
 
 signals:
     void selectionChanged();
+    void thumbnailActivated(const QString& path, AdjustmentTarget target);
     // The edit target moved between the active layer's pixels and its mask.
     void editTargetChanged(bool mask);
     // A smart-object contents command chosen from a row's context menu, to be

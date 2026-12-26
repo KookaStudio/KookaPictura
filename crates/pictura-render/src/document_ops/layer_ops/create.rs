@@ -242,7 +242,7 @@ pub fn duplicate_layer(doc: &mut Document, index: i32) -> i32 {
     let source = index as usize;
     let mut copy = doc.layers[source].clone();
     copy.name = format!("{} copy", copy.name);
-    clear_copied_layer_identity(&mut copy);
+    reset_copy_identity(&mut copy, true);
     if copy.background {
         release_background(&mut copy);
     }
@@ -252,13 +252,16 @@ pub fn duplicate_layer(doc: &mut Document, index: i32) -> i32 {
     }
 }
 
-pub(super) fn clear_copied_layer_identity(layer: &mut Layer) {
-    pictura_core::layer_comp::clear_layer_id(layer);
-    pictura_codec::edit_layer(layer, |parts| {
-        parts.extra_blocks.retain(|block| block.key != *b"shmd")
-    });
+pub(super) fn reset_copy_identity(layer: &mut Layer, clear_psd_ids: bool) {
+    layer.renew_layer_identity();
+    if clear_psd_ids {
+        pictura_core::layer_comp::clear_layer_id(layer);
+        pictura_codec::edit_layer(layer, |parts| {
+            parts.extra_blocks.retain(|block| block.key != *b"shmd")
+        });
+    }
     for child in layer.children_iter_mut() {
-        clear_copied_layer_identity(child);
+        reset_copy_identity(child, clear_psd_ids);
     }
 }
 
