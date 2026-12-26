@@ -258,6 +258,7 @@ non-trivial changes and works from the CLI, with or without an agent** (the
     `crates/pictura-app/cpp/tests/`, never new `runSelfTest()` checks; the
     self-test only shrinks and retired exit codes are never reused (see
     Verification).
+    New checks observe behavior through dispatch, the bridge, signals or public queries. The header `ForTest` budget only shrinks.
 12. **Roadmap and parity.** A pull request that ships or removes a feature
     updates the affected capability rows in `PARITY.md` and `ROADMAP.md` in
     the same change. Tick shipped items and link every remaining `[ ]` item to
