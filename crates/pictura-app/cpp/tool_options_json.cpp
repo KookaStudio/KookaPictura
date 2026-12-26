@@ -549,6 +549,17 @@ template <typename T> T read(const QJsonObject& in, T value)
     return value;
 }
 
+// A size in the JSON is entered, so it keeps the entry limits; one already
+// shown for a transformed layer may be past them and stays.
+TypeOptions read(const QJsonObject& in, TypeOptions value)
+{
+    fields(value, Reader{in});
+    if (in.contains(QLatin1String("size"))) {
+        value.size = std::clamp(value.size, kMinTypeSize, kMaxTypeSize);
+    }
+    return value;
+}
+
 // Each `ToolOption` group, by session key and the tool that owns it.
 template <typename F> void eachGroup(F&& f)
 {

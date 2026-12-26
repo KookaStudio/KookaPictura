@@ -47,6 +47,10 @@ struct LayerType {
 /// crossings the Type tool and the panels ran on every open/refresh).
 LayerType readLayer(const PictureView& view, const QString& path);
 CharacterSetting layerCharacterSetting(const PictureView& view, const QString& path);
+/// The type size as it measures on the canvas over the stored size: the height
+/// the layer's transform gives its glyphs. Size fields show stored × scale.
+double layerGlyphScale(const PictureView& view, const QString& path);
+double glyphScale(const TypeSetting& setting);
 bool layerIsVertical(const PictureView& view, const QString& path);
 /// Whether `path` is type carrying a Warp Text warp (the Layers panel badge).
 bool isWarped(const PictureView& view, const QString& path);

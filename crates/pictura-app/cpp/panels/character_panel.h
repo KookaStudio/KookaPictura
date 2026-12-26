@@ -115,6 +115,9 @@ private:
     // The attributes the controls show; edits land here, then `apply` writes
     // them to the layer.
     CharacterSetting shown_{};
+    // The type's scale on the canvas: the size, leading, and baseline shift
+    // fields show `shown_`'s stored values times it.
+    double scale_ = 1.0;
     QFontComboBox* family_ = nullptr;
     QComboBox* style_ = nullptr;
     QComboBox* language_ = nullptr;

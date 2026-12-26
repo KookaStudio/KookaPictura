@@ -436,6 +436,13 @@ void ToolController::onHistoryRestored()
     resetToolSession(true);
 }
 
+void ToolController::onRegionPresented()
+{
+    if (ToolHandler* h = registry_.forTool(active_)) {
+        h->onRegionPresented(*this);
+    }
+}
+
 void ToolController::resetToolSession(bool historyRestored)
 {
     cancelHudColorPicker();

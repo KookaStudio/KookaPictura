@@ -25,7 +25,6 @@
 
 #include "tool_handler.h"
 #include "tool_sessions.h"
-
 #include "icons.h"
 #include "image_view.h"
 #include "paragraph_text_size_dialog.h"
@@ -40,7 +39,6 @@
 #include "type_text_edit.h"
 
 #include "api/layers_bridge.h"
-
 #include "api/type_api.h"
 
 #include <QtCore/QElapsedTimer>
@@ -49,12 +47,11 @@
 #include <QtCore/QPointer>
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
-#include <QtGui/QClipboard>
-#include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QPolygonF>
 #include <QtWidgets/QApplication>
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <memory>
@@ -135,6 +132,15 @@ public:
         if (ImageView* canvas = ctx.canvas()) { showWorkPathOverlay(*canvas, ctx.view()); }
     }
 
+    // Free Transform and undo can change the layer's size this way.
+    void onRegionPresented(ToolServices& ctx) override
+    {
+        ctx_ = &ctx;
+        if (!active_ && !syncing_) {
+            syncLayerSize();
+        }
+    }
+
     // While typing, the bar restyles the text being typed. Otherwise a change
     // re-sets the selected type layer, as CS6's bar does with a type layer
     // selected: only the field that changed, as one state.
@@ -145,6 +151,10 @@ public:
         const TypeOptions was = known_;
         known_ = now;
         if (active_) {
+            if (now.size != barSize_) {
+                rawSize_ = now.size / textScale();
+                barSize_ = now.size;
+            }
             refreshOverlay();
             return;
         }
@@ -164,7 +174,7 @@ public:
             family = now.family;
         }
         if (now.size != was.size) {
-            c.size = now.size;
+            c.size = now.size / pictura::type_api::glyphScale(s);
         }
         if (now.antialias != was.antialias) {
             c.anti_alias = now.antialias;
@@ -329,6 +339,7 @@ public:
             if (ImageView* canvas = ctx.canvas()) {
                 canvas->clearDragSizeHint();
             }
+            showSessionSize();
             refreshOverlay();
             return;
         }
@@ -535,12 +546,19 @@ public:
         character_ = character;
         TypeOptions o = type_->get();
         o.family = family.isEmpty() ? o.family : family;
-        o.size = character.size;
+        setSessionSize(o, character.size);
         o.color = QColor::fromRgba(character.color);
         o.antialias = character.anti_alias;
         type_->set(o);
         refreshOverlay();
         return true;
+    }
+
+    double textScale() const override
+    {
+        TypeSetting s{};
+        frame_.store(s);
+        return pictura::type_api::glyphScale(s);
     }
 
     bool textParagraph(ParagraphSetting& paragraph) const override
@@ -611,6 +629,7 @@ private:
         frame_.origin = pos;
         character_.reset();
         paragraph_.reset();
+        rawSize_ = std::clamp(type_->get().size, kMinTypeSize, kMaxTypeSize);
         // New type starts with its placeholder selected, so typing replaces
         // it (Photoshop CC, not CS6); the mask tools make selections, not
         // layers, and start empty.
@@ -630,20 +649,13 @@ private:
             const pictura::type_api::TypeSpec layer = pictura::type_api::readLayer(v, hit).spec;
             edit_.reset(layer.text, 0);
             const TypeSetting s = layer.setting;
-            const CharacterSetting c = layer.character;
-            const ParagraphSetting p = layer.paragraph;
             vertical_ = s.vertical;
             frame_.load(s);
-            TypeOptions o = type_->get();
-            const QString family = familyForFontName(layer.font);
-            if (!family.isEmpty()) {
-                o.family = family;
-            }
-            o.size = c.size;
-            o.justification = p.justify;
-            o.color = QColor::fromRgba(c.color);
-            o.antialias = c.anti_alias;
+            TypeOptions o = layerOptions(layer);
+            setSessionSize(o, layer.character.size);
             type_->set(o);
+        } else {
+            showSessionSize();
         }
         if (frame_.pathKind == 0 && !path.isEmpty()) {
             applyPathHit(path);
@@ -661,6 +673,44 @@ private:
             edit_.moveTo(indexAt(pos), false);
             selecting_ = true;
             refreshOverlay();
+        }
+    }
+
+    // The bar's options for a layer's type, its size as stored.
+    TypeOptions layerOptions(const pictura::type_api::TypeSpec& layer) const
+    {
+        TypeOptions o = type_->get();
+        const QString family = familyForFontName(layer.font);
+        if (!family.isEmpty()) {
+            o.family = family;
+        }
+        o.size = layer.character.size;
+        o.justification = layer.paragraph.justify;
+        o.color = QColor::fromRgba(layer.character.color);
+        o.antialias = layer.character.anti_alias;
+        return o;
+    }
+
+    // Make `raw` the session's stored size and show it in `o` as it measures
+    // on the canvas. The raw size is kept apart so nothing is lost to scaling.
+    void setSessionSize(TypeOptions& o, double raw)
+    {
+        rawSize_ = raw;
+        o.size = raw * textScale();
+        o = clampOptions(o);
+        barSize_ = o.size;
+    }
+
+    // A box gesture may have scaled the text: show its new size.
+    void showSessionSize()
+    {
+        TypeOptions o = type_->get();
+        const double was = o.size;
+        setSessionSize(o, rawSize_);
+        if (qAbs(o.size - was) > 1e-6) {
+            type_->set(o);
+        } else {
+            barSize_ = was;
         }
     }
 
@@ -825,7 +875,7 @@ private:
         case Qt::Key_X:
         case Qt::Key_V:
             if (ctrl) {
-                clipboardKey(key.key());
+                typeClipboardKey(edit_, key.key());
                 break;
             }
             [[fallthrough]];
@@ -834,23 +884,6 @@ private:
             break;
         }
         refreshOverlay();
-    }
-
-    void clipboardKey(int key)
-    {
-        QClipboard* clipboard = QGuiApplication::clipboard();
-        if (key == Qt::Key_A) {
-            edit_.selectAll();
-        } else if (key == Qt::Key_V) {
-            insertTypeText(edit_, clipboard->text());
-        } else if (edit_.hasSelection()) {
-            QString copied = edit_.selectedText();
-            copied.replace(QLatin1Char('\r'), QLatin1Char('\n'));
-            clipboard->setText(copied);
-            if (key == Qt::Key_X) {
-                edit_.insert(QString());
-            }
-        }
     }
 
     double zoom() const
@@ -885,43 +918,6 @@ private:
         return box.adjusted(-slack, -slack, slack, slack).contains(pos);
     }
 
-    // Whether the image under the caret is dark (mean luminance below half,
-    // transparency read as the light checkerboard), so the caret draws white.
-    bool darkUnder(const QLineF& caret) const
-    {
-        if (!view_) {
-            return false;
-        }
-        double sum = 0.0;
-        constexpr int kSamples = 5;
-        for (int i = 0; i < kSamples; ++i) {
-            const QPointF p = caret.pointAt((i + 0.5) / kSamples);
-            const QColor c = QColor::fromRgba(view_->sample_argb(qFloor(p.x()), qFloor(p.y())));
-            const double a = c.alphaF();
-            sum += a * (0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()) + (1.0 - a) * 255.0;
-        }
-        return sum / kSamples < 128.0;
-    }
-
-    QList<QPolygonF> selectionShapes() const
-    {
-        QList<QPolygonF> shapes;
-        const QString& text = edit_.text();
-        for (int i = edit_.selectionStart(); i < edit_.selectionEnd(); ++i) {
-            if (text.at(i) == QLatin1Char('\r') || text.at(i).isLowSurrogate()) {
-                continue;
-            }
-            const int next = text.at(i).isHighSurrogate() ? i + 2 : i + 1;
-            if (next >= stops_.size()) {
-                break;
-            }
-            const QLineF a = stops_.at(i);
-            const QLineF b = stops_.at(next);
-            shapes.append(QPolygonF({a.p1(), a.p2(), b.p2(), b.p1()}));
-        }
-        return shapes;
-    }
-
     // Show the selected type layer's family, size, and alignment in the bar
     // (once per selection), without re-setting it.
     void loadLayerOptions()
@@ -929,6 +925,7 @@ private:
         PictureView* v = ctx_ ? ctx_->view() : nullptr;
         const QString path = v ? layer_selection_anchor(*v) : QString();
         if (path == layerPath_) {
+            syncLayerSize();
             return;
         }
         layerPath_ = path;
@@ -938,21 +935,40 @@ private:
             known_ = ctx_ ? type_->get() : TypeOptions{};
             return;
         }
-        const CharacterSetting c = layer.spec.character;
-        const ParagraphSetting p = layer.spec.paragraph;
-        TypeOptions o = type_->get();
-        const QString family = familyForFontName(layer.spec.font);
-        if (!family.isEmpty()) {
-            o.family = family;
-        }
-        o.size = c.size;
-        o.justification = p.justify;
-        o.color = QColor::fromRgba(c.color);
-        o.antialias = c.anti_alias;
+        TypeOptions o = layerOptions(layer.spec);
+        o.size *= pictura::type_api::glyphScale(layer.spec.setting);
+        layerSize_ = o.size;
+        syncOptions(o);
+    }
+
+    void syncOptions(const TypeOptions& o)
+    {
         syncing_ = true;
         type_->set(o);
         syncing_ = false;
         known_ = type_->get();
+    }
+
+    // The selected layer's size changed under the bar (Free Transform, undo).
+    void syncLayerSize()
+    {
+        PictureView* v = ctx_ ? ctx_->view() : nullptr;
+        if (!v || layerPath_.isEmpty() || !v->layer_is_type(layerPath_)) {
+            return;
+        }
+        const double shown = pictura::type_api::layerCharacterSetting(*v, layerPath_).size
+            * pictura::type_api::layerGlyphScale(*v, layerPath_);
+        // The file format keeps about five decimals of a size.
+        constexpr double kSame = 1e-3;
+        if (qAbs(shown - layerSize_) <= kSame) {
+            return;
+        }
+        layerSize_ = shown;
+        TypeOptions o = type_->get();
+        if (qAbs(shown - o.size) > kSame) {
+            o.size = shown;
+            syncOptions(o);
+        }
     }
 
     // Tell the shell the session is editing; a new box waits until its drag ends.
@@ -1029,7 +1045,7 @@ private:
         if (paragraph_) {
             edit.paragraph = *paragraph_;
         }
-        edit.character.size = o.size;
+        edit.character.size = rawSize_;
         edit.character.color = o.color.rgba();
         edit.character.anti_alias = o.antialias;
         edit.paragraph.justify = o.justification;
@@ -1073,34 +1089,13 @@ private:
             const QByteArray rgba = rect.isEmpty()
                 ? QByteArray()
                 : pictura::type_api::previewRgba({text, family, edit.placement, edit.character, edit.paragraph});
-            const uchar* px = reinterpret_cast<const uchar*>(rgba.constData());
-            if (std::size_t(rect.width()) * rect.height() * 4 == std::size_t(rgba.size())
-                && !rect.isEmpty()) {
-                QImage image(rect.size(), QImage::Format_RGBA8888);
-                for (int y = 0; y < rect.height(); ++y) {
-                    uchar* row = image.scanLine(y);
-                    for (int x = 0; x < rect.width(); ++x) {
-                        const std::size_t i = (std::size_t(y) * rect.width() + x) * 4;
-                        if (mask_) {
-                            row[4 * x] = 255;
-                            row[4 * x + 1] = 0;
-                            row[4 * x + 2] = 0;
-                            row[4 * x + 3] = uchar((255 - px[i + 3]) / 2);
-                        } else {
-                            for (int c = 0; c < 4; ++c) {
-                                row[4 * x + c] = px[i + c];
-                            }
-                        }
-                    }
-                }
-                overlay.image = image;
-                overlay.topLeft = rect.topLeft();
-            }
+            overlay.image = typePreviewImage(rect, rgba, mask_);
+            overlay.topLeft = overlay.image.isNull() ? QPoint() : rect.topLeft();
             if (edit_.caret() < stops_.size()) {
                 overlay.caret = stops_.at(edit_.caret());
             }
-            overlay.selection = selectionShapes();
-            overlay.lightInk = darkUnder(overlay.caret);
+            overlay.selection = typeSelectionShapes(edit_, stops_);
+            overlay.lightInk = typeDarkUnder(*view_, overlay.caret);
             const QVector<double> lines = pictura::type_api::baselines({text, family, edit.placement, edit.character, edit.paragraph});
             for (int i = 0; i + 3 < lines.size(); i += 4) {
                 overlay.baselines.append(QLineF(lines[i], lines[i + 1], lines[i + 2], lines[i + 3]));
@@ -1180,6 +1175,11 @@ private:
     // a bar change applies only what changed.
     QString layerPath_;
     TypeOptions known_;
+    // That layer's size on the canvas when the bar last followed it.
+    double layerSize_ = 0.0;
+    // The session's stored type size, and the bar value that shows it.
+    double rawSize_ = 0.0;
+    double barSize_ = 0.0;
     // The panels' attributes for this session; unset until they edit them.
     std::optional<CharacterSetting> character_;
     std::optional<ParagraphSetting> paragraph_;

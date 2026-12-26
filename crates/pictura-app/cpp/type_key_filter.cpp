@@ -5,6 +5,8 @@
 #include "text_input.h"
 #include "type_text_edit.h"
 
+#include <QtGui/QClipboard>
+#include <QtGui/QGuiApplication>
 #include <QtCore/QEvent>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QWidget>
@@ -137,6 +139,23 @@ bool TypeKeyFilter::eventFilter(QObject* watched, QEvent* event)
         key_(*key);
     }
     return true;
+}
+
+void typeClipboardKey(TypeTextEdit& edit, int key)
+{
+    QClipboard* clipboard = QGuiApplication::clipboard();
+    if (key == Qt::Key_A) {
+        edit.selectAll();
+    } else if (key == Qt::Key_V) {
+        insertTypeText(edit, clipboard->text());
+    } else if (edit.hasSelection()) {
+        QString copied = edit.selectedText();
+        copied.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+        clipboard->setText(copied);
+        if (key == Qt::Key_X) {
+            edit.insert(QString());
+        }
+    }
 }
 
 } // namespace pictura

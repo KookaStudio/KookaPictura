@@ -143,7 +143,7 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     size->setInsertPolicy(QComboBox::NoInsert);
     size->setMaxVisibleItems(10);
     size->setMinimumContentsLength(5);
-    auto* sizeValidator = new QDoubleValidator(1.0, 1296.0, 1, size);
+    auto* sizeValidator = new QDoubleValidator(kMinTypeSize, kMaxTypeSize, 1, size);
     sizeValidator->setNotation(QDoubleValidator::StandardNotation);
     size->setValidator(sizeValidator);
     for (const int px : typeSizes()) {
@@ -299,11 +299,16 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     // A size applies on a pick or Enter (and when the field loses focus), not
     // per keystroke: typing "12" must not restyle the text as 1 px first.
     const auto applySize = [this, size, update]() {
+        // The field rounds a scaled size; leaving it untouched must not re-set
+        // the text to the rounded value.
+        if (size->currentText() == sizeText(type_->get().size)) {
+            return;
+        }
         bool ok = false;
         // C locale: sizeText() formats with QString::number, so the field's own
         // output must re-parse under every system locale (comma decimals).
         const double v = QLocale::c().toDouble(size->currentText(), &ok);
-        if (!ok || v < 1.0 || v > 1296.0) {
+        if (!ok || v < kMinTypeSize || v > kMaxTypeSize) {
             size->setEditText(sizeText(type_->get().size));
             return;
         }

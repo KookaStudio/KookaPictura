@@ -73,6 +73,9 @@ public:
     // previews at once, records no state, and lands on commit.
     virtual bool textCharacter(CharacterSetting& character, QString& family) const = 0;
     virtual bool setTextCharacter(const CharacterSetting& character, const QString& family) = 0;
+    // How much the session's transform scales the stored type size on the
+    // canvas; the panel shows sizes multiplied by it. 1 with no session open.
+    virtual double textScale() const = 0;
     virtual bool textParagraph(ParagraphSetting& paragraph) const = 0;
     virtual bool setTextParagraph(const ParagraphSetting& paragraph) = 0;
     // Shows `color` on the text being typed or the selected type layer without

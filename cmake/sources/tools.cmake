@@ -48,6 +48,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/transform_commit.cpp
     crates/pictura-app/cpp/transform_commit.h
     crates/pictura-app/cpp/tool_type.cpp
+    crates/pictura-app/cpp/type_ink.cpp
     crates/pictura-app/cpp/tool_wand.cpp
     crates/pictura-app/cpp/toolbox.cpp
     crates/pictura-app/cpp/toolbox.h

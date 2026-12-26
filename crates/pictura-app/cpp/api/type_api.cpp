@@ -54,6 +54,16 @@ CharacterSetting layerCharacterSetting(const PictureView& view, const QString& p
     return ::pictura::type_layer_character_setting(view, path);
 }
 
+double layerGlyphScale(const PictureView& view, const QString& path)
+{
+    return ::pictura::type_layer_glyph_scale(view, path);
+}
+
+double glyphScale(const TypeSetting& setting)
+{
+    return ::pictura::type_setting_glyph_scale(setting);
+}
+
 bool layerIsVertical(const PictureView& view, const QString& path)
 {
     return ::pictura::type_layer_vertical(view, path);

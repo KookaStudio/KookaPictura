@@ -300,6 +300,7 @@ set(PICTURA_QT_TEST_DRIVER_type
     tst_type_color_preview
     tst_type_edit_damage
     tst_paragraph_type
+    tst_type_size_scale
     tst_type_on_path
     tst_character_paragraph_panels
     tst_type_session_panels

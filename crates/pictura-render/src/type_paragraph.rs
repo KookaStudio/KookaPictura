@@ -434,24 +434,28 @@ pub fn type_overflows(spec: &TypeSpec) -> bool {
     {
         return crate::type_path::layout_path(spec).is_some_and(|layout| layout.overflow);
     }
-    if crate::type_block::is_block(spec) {
-        return false;
+    box_lines(spec).is_some_and(|lines| lines.visible < lines.lines.len())
+}
+
+/// Box type's lines; `None` for point type, Block (which always fits), a
+/// missing face, or a non-positive size.
+fn box_lines(spec: &TypeSpec) -> Option<Lines> {
+    if crate::type_block::is_block(spec)
+        || spec.box_bounds.is_none()
+        || spec.character.size.is_nan()
+        || spec.character.size <= 0.0
+    {
+        return None;
     }
-    let Some(bundled) = face_for(&spec.character.font_family, &spec.character.font_style) else {
-        return false;
-    };
-    if spec.box_bounds.is_none() || spec.character.size.is_nan() || spec.character.size <= 0.0 {
-        return false;
-    }
-    let lines = visual_lines(
+    let bundled = face_for(&spec.character.font_family, &spec.character.font_style)?;
+    Some(visual_lines(
         bundled,
         &spec.text,
         spec.vertical,
         spec.box_bounds,
         &spec.character,
         &spec.paragraph,
-    );
-    lines.visible < lines.lines.len()
+    ))
 }
 
 /// `Type > Convert To Paragraph Text`: point type boxed at its own text

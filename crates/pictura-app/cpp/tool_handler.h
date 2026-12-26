@@ -59,6 +59,9 @@ public:
     // The frame refreshed (a document edit, undo, or tab switch) with this tool
     // active; re-read any document state the tool mirrors on the canvas.
     virtual void onDocumentRefreshed(ToolServices& ctx) {}
+    // An edit repainted only its region, which skips the frame refresh. Runs on
+    // every such present, so it must stay cheap.
+    virtual void onRegionPresented(ToolServices& ctx) {}
     // Drop handler-local press/gesture state without committing.
     virtual void onSessionCancelled(ToolServices& ctx) { (void)ctx; }
     // Ordinary undo and redo keep the same document identity.

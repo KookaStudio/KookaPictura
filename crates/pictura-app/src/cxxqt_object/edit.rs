@@ -411,6 +411,15 @@ impl PictureViewRust {
             return Presentation::none();
         }
         self.non_preview_revision = self.non_preview_revision.wrapping_add(1);
+        // As in a commit, a canvas-sized bound composites in full, so the
+        // display must rebuild instead of waiting for a region.
+        let full = Edit::Structural { damage: None };
+        let edit = match edit {
+            Edit::Structural {
+                damage: Some(rects),
+            } if self.structural_is_full(rects) => &full,
+            other => other,
+        };
         let blit = self.refresh_for(edit);
         let mut presentation = presentation_of(edit, blit, true);
         presentation.dirty = Dirty::Unchanged;
@@ -847,6 +856,24 @@ mod tests {
         }
         let presentation = view.apply_edit("Image Size", Edit::Full);
         present_core(&mut view, &presentation);
+        assert_display_current(&view);
+    }
+
+    #[test]
+    fn a_canvas_sized_preview_rebuilds_the_display() {
+        let mut view = view(doc_with_layer());
+        view.session.doc.as_mut().expect("doc").layers[0].visible = false;
+        let preview = view.preview_edit(&Edit::Structural {
+            damage: Some(vec![PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 4,
+                right: 4,
+            }]),
+        });
+        assert_eq!(preview.rebuild, Rebuild::Sync);
+        assert!(preview.regions.is_empty());
+        present_core(&mut view, &preview);
         assert_display_current(&view);
     }
 

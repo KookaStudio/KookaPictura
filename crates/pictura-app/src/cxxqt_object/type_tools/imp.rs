@@ -350,6 +350,22 @@ pub(super) fn type_layer_character_setting(view: &PictureView, path: &QString) -
         })
 }
 
+pub(super) fn type_layer_glyph_scale(view: &PictureView, path: &QString) -> f64 {
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| pictura_render::resolve_path(doc, &path.to_string()))
+        .map_or(1.0, pictura_render::type_layer_glyph_scale)
+}
+
+pub(super) fn type_setting_glyph_scale(setting: &TypeSetting) -> f64 {
+    if setting.path_kind != 0 {
+        return 1.0;
+    }
+    pictura_render::type_glyph_scale([setting.xx, setting.xy, setting.yx, setting.yy])
+}
+
 pub(super) fn type_layer_vertical(view: &PictureView, path: &QString) -> bool {
     view.rust()
         .session

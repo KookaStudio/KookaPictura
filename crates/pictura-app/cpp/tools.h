@@ -242,6 +242,8 @@ public:
 
     void onSessionCancelled();
     void onHistoryRestored();
+    // The active view presented a region without a frame refresh.
+    void onRegionPresented();
 
     // The tool's handler; null for an unimplemented row. The options UI uses
     // this to reach the handler's family options port.
