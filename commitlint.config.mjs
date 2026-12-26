@@ -2,6 +2,12 @@ export default {
   extends: ['@commitlint/config-conventional'],
   // Commitlint's default ignores also admit bare versions and unnumbered reverts.
   defaultIgnores: false,
+  // Parse Git's autosquash prefix so the target still passes every header rule.
+  parserPreset: {
+    parserOpts: {
+      headerPattern: /^(?:(?:fixup|squash|amend)! )*(\w+)(?:\((.*)\))?!?: (.*)$/,
+    },
+  },
   ignores: [(message) =>
     /^Merge (?:(?:remote-tracking )?branch(?:es)?|tags?|commits?) '[^'\r\n]+'/.test(message) ||
     /^Merge pull request #\d+ from \S+/.test(message) ||

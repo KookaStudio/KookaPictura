@@ -531,10 +531,22 @@ npm for these development tools. Run `npm ci --ignore-scripts` at the root of
 The hook runs the installed CLI offline and blocks commits if it is missing.
 Building or running the application does not require these packages.
 
+The root `npm ci` replaces `node_modules`. Keep the optional PSD oracle
+outside the checkout so reinstalling the hooks preserves it. If you previously
+installed `ag-psd` at the root, install it once under a separate prefix and
+set `NODE_PATH` in each shell that runs the oracle tests.
+
+```bash
+npm i --no-save --prefix "$HOME/.local/share/pictura/agpsd" ag-psd@34.1.0
+export NODE_PATH="$HOME/.local/share/pictura/agpsd/node_modules${NODE_PATH:+:$NODE_PATH}"
+```
+
 Use a subject such as `fix(codec): RLE row padding (#12)`. For documentation
 changes the marker may follow the number, as in
 `docs: record free-transform-quad (#21) TASK-ALLOWS-DOCS`. The hook and PR
-commit check share `commitlint.config.mjs`. Merge messages and release-please's
+commit check share `commitlint.config.mjs`. Git's `fixup! `, `squash! ` and
+`amend! ` prefixes are accepted when the target header has a valid type and
+issue suffix. Merge messages and release-please's
 `chore(master): release X.Y.Z` remain valid. Run
 `python3 scripts/check-commit-msg.py --self-check` to exercise the hook in a
 temporary repository.

@@ -9,10 +9,10 @@
 //! committed `channel_mixer.psd`, `curves.psd`, `selective_color.psd`, and
 //! `color_lookup.psd` fixtures and assert the authored values.
 //!
-//! Needs `node` with the `ag-psd` npm package resolvable from the crate's
-//! parents: `npm i ag-psd` at the repo root, or point `NODE_PATH` at an existing
-//! install. The tests self-skip with a message when either is absent, mirroring
-//! the psd-tools/magick oracles.
+//! Install the oracle separately from the root commitlint dependencies.
+//! `npm i --no-save --prefix "$HOME/.local/share/pictura/agpsd" ag-psd@34.1.0`
+//! Set `NODE_PATH` to that prefix's `node_modules` (see DEVELOPING.md, Worktrees).
+//! The tests self-skip with a message when Node or ag-psd is absent.
 
 use std::path::PathBuf;
 

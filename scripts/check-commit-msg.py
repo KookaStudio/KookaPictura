@@ -75,6 +75,15 @@ def git_hook(repo):
         raise AssertionError("Expected only the valid commit")
 
 
+def autosquash_headers(repo):
+    run(repo, "git", "commit", "--allow-empty", "--fixup", "HEAD")
+    for directive in ("fixup", "squash", "amend"):
+        lint(repo, f"{directive}! feat(codec)!: add a (#2)")
+        lint(repo, f"{directive}! fix: missing issue", succeeds=False)
+        lint(repo, f"{directive}! bug: invalid type (#2)", succeeds=False)
+    lint(repo, "fixup! fixup! docs: update guide (#69) TASK-ALLOWS-DOCS")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-check", action="store_true", required=True)
@@ -94,6 +103,7 @@ def main():
         invalid_headers(repo)
         automation_headers(repo)
         git_hook(repo)
+        autosquash_headers(repo)
     print("Commit message checks passed")
 
 
