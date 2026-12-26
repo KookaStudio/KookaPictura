@@ -10,4 +10,6 @@
 | `tcs_tall` | Re-set boxed type at 144 px in a 60 px box, enlarge the box, then blank it | No ink but text, size and box kept; text returns; blank refused | `pictura-render::text_too_tall_for_its_box_still_commits_and_comes_back` |
 | `tcs_tall_edit` | Reopen a 24 px paragraph, retype, set 144, commit, click it, set 24 | One state with the new text and size; it reopens and shows again | `tst_type_size_scale::tallTextCommitsIntoItsBox` |
 | `tcs_tall_new` | Type 144 px text into a short new box and commit | One state adds the layer | `tst_type_size_scale::tallNewTextCommits` |
+| `tcs_no_ghost` | Commit 24 px point type and boxed type, reopen by click or double-click, set 96, cancel | No committed ink while open; it returns on cancel | `tst_type_size_scale::resizingHidesTheCommittedText` |
+| `tcs_full_preview` | Hide a layer through a preview whose damage is the whole canvas | One full rebuild; the display matches the document | `pictura-app::a_canvas_sized_preview_rebuilds_the_display` |
 | CS6 readout | In Photoshop CS6, scale 36 px type with 40 px leading to W 150%, H 400% and read the Character panel | Size and leading match Kooka Pictura's | manual: needs a Photoshop CS6 installation |

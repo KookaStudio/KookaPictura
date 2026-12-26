@@ -4,7 +4,7 @@
 
 #include "type_text_edit.h"
 
-#include "pictura_app/src/cxxqt_object.cxxqt.h"
+#include "api/view_bridge.h"
 
 #include <QtCore/QtMath>
 #include <QtGui/QColor>

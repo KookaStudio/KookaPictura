@@ -1684,6 +1684,7 @@ free	type_font_opentype_features	type_font_opentype_features	api/type_api.h	pict
 free	type_layer_at	type_layer_at	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_layer_character_setting	type_layer_character_setting	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_layer_font	type_layer_font	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
+free	type_layer_glyph_scale	type_layer_glyph_scale	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_layer_is_paragraph	type_layer_is_paragraph	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_layer_is_warped	type_layer_is_warped	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h
 free	type_layer_paragraph_setting	type_layer_paragraph_setting	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
@@ -1704,6 +1705,7 @@ free	type_preview_rect	type_preview_rect	api/type_api.h	pictura_app/src/cxxqt_ob
 free	type_preview_rgba	type_preview_rgba	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_register_font	type_register_font	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_replace_text	type_replace_text	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
+free	type_setting_glyph_scale	type_setting_glyph_scale	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_update_all_text_layers	type_update_all_text_layers	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_update_layer	type_update_layer	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_warp_cancel	type_warp_cancel	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h

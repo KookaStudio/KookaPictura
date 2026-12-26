@@ -62,3 +62,19 @@ SHALL show the text. Blank text SHALL still be refused.
 
 - **WHEN** new 144 px type is typed into a box shorter than one line and committed
 - **THEN** one "Horizontal Type" state adds the layer with its text
+
+### Requirement: An open edit replaces the committed text on the canvas
+
+While a type layer is open for editing, the canvas SHALL show only the text
+being edited, whatever share of the canvas its box covers. Cancelling SHALL
+show the committed text again.
+
+#### Scenario: Resizing in a large box [tcs_no_ghost]
+
+- **WHEN** a committed type layer, point type or in a box that covers most of the canvas, is reopened with a caret or a selected word and given another size, then cancelled
+- **THEN** no copy of the committed text shows while the edit is open, and it shows again after the cancel
+
+#### Scenario: A preview that covers the canvas [tcs_full_preview]
+
+- **WHEN** an unrecorded preview declares damage of three quarters of the canvas or more
+- **THEN** the whole display is rebuilt and matches the document

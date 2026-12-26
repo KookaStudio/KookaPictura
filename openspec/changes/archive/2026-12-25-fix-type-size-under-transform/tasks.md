@@ -11,6 +11,7 @@
 - [x] 2.2 Add the glyph scale and expose it through the type bridge.
 - [x] 2.3 Show and set scaled sizes in the Type session, the options bar, and the Character panel.
 - [x] 2.4 Keep `tool_type.cpp` under its cap by moving overlay and clipboard helpers out.
+- [x] 2.5 Rebuild the display when a preview's damage covers most of the canvas, so an open edit hides the committed text.
 
 ## 3. Verification
 

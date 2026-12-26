@@ -100,6 +100,8 @@ private slots:
     void sessionScaleUpdatesTheBar();
     void tallTextCommitsIntoItsBox();
     void tallNewTextCommits();
+    void resizingHidesTheCommittedText_data();
+    void resizingHidesTheCommittedText();
 
 private:
     // Commit "Size" at 36 px and stretch it to twice the width and `ky` times
@@ -315,6 +317,52 @@ void TypeSizeScaleTest::tallNewTextCommits()
     QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
     QVERIFY2(f.committedOnce(base, "Horizontal Type"), "one Horizontal Type state");
     QCOMPARE(layerType(f).text, QStringLiteral("tall"));
+}
+
+void TypeSizeScaleTest::resizingHidesTheCommittedText_data()
+{
+    QTest::addColumn<bool>("paragraph");
+    QTest::addColumn<bool>("word");
+    QTest::newRow("point, caret") << false << false;
+    QTest::newRow("point, word") << false << true;
+    QTest::newRow("box, caret") << true << false;
+    QTest::newRow("box, word") << true << true;
+}
+
+void TypeSizeScaleTest::resizingHidesTheCommittedText()
+{
+    QFETCH(bool, paragraph);
+    QFETCH(bool, word);
+    const Fixture& f = *f_;
+    const auto ink = [&f]() {
+        int n = 0;
+        for (int y = 0; y < 300; ++y) {
+            for (int x = 0; x < 400; ++x) {
+                n += qGray(f.view->composite_argb(x, y)) < 128;
+            }
+        }
+        return n;
+    };
+    setBarSize(f, 24.0);
+    if (paragraph) {
+        f.drag({QPointF(10, 30), QPointF(80, 50), QPointF(390, 290)});
+    } else {
+        f.drag({QPointF(10, 60)});
+    }
+    QTest::keyClicks(f.canvas, QStringLiteral("Lorem Ipsum"));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    QVERIFY(ink() > 0);
+    const QPointF at(layerRect(f, typeLayer(f)).left() + 20, paragraph ? 45 : 52);
+    f.drag({at});
+    if (word) {
+        f.drag({at});
+    }
+    QVERIFY(typing(f));
+    QVERIFY2(ink() == 0, "opening the edit hides the committed text");
+    setBarSize(f, 96.0);
+    QVERIFY2(typing(f) && ink() == 0, "resizing leaves no copy at the old size");
+    QVERIFY(f.tools->textSession()->cancelText());
+    QVERIFY2(ink() > 0, "cancelling shows it again");
 }
 
 PICTURA_QT_TEST_MAIN(TypeSizeScaleTest)
