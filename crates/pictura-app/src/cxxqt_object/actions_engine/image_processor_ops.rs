@@ -71,11 +71,11 @@ impl super::ffi::ActionsEngine {
         let rust = self.as_mut().rust_mut().get_mut();
         let paths = match result {
             Ok(paths) => {
-                rust.last_error.clear();
+                rust.engine.set_last_error(String::new());
                 paths
             }
             Err(error) => {
-                rust.last_error = error;
+                rust.engine.set_last_error(error);
                 Vec::new()
             }
         };
@@ -93,8 +93,12 @@ impl super::ffi::ActionsEngine {
             let settings = DialogSettings::from_json(&json.to_string())?;
             settings.output_settings().map_err(str::to_string)?;
             if settings.run_action {
-                preflight_action(&self.rust().library, &settings.set, &settings.action)
-                    .map_err(|error| error.to_string())?;
+                preflight_action(
+                    self.rust().engine.library(),
+                    &settings.set,
+                    &settings.action,
+                )
+                .map_err(|error| error.to_string())?;
             }
             Ok::<(), String>(())
         })();
@@ -115,7 +119,7 @@ impl super::ffi::ActionsEngine {
             let action = if settings.run_action {
                 Some(
                     pictura_script::image_processor::processor_action_library(
-                        &self.as_ref().get_ref().rust().library,
+                        self.as_ref().get_ref().rust().engine.library(),
                         &settings.set,
                         &settings.action,
                     )
@@ -157,22 +161,24 @@ impl super::ffi::ActionsEngine {
         });
         let rust = self.as_mut().rust_mut().get_mut();
         if rust.image_processor_job.is_some() {
-            rust.last_error = "An Image Processor job is already active.".into();
+            rust.engine
+                .set_last_error("An Image Processor job is already active.".into());
             return false;
         }
         let (source_kind, source, destination, settings, reuse, profile_id, action) = match parsed {
             Ok(value) => value,
             Err(error) => {
-                rust.last_error = error;
+                rust.engine.set_last_error(error);
                 return false;
             }
         };
         if source_kind == 0 && rust.image_processor_open_sources.is_empty() {
-            rust.last_error = "There are no captured open documents.".into();
+            rust.engine
+                .set_last_error("There are no captured open documents.".into());
             return false;
         }
         let open_sources = std::mem::take(&mut rust.image_processor_open_sources);
-        rust.last_error.clear();
+        rust.engine.set_last_error(String::new());
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let handle = std::thread::spawn(move || {

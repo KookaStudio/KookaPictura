@@ -15,7 +15,7 @@ impl super::ffi::ActionsEngine {
             Ok(options) => options,
             Err(err) => return QString::from(format!("Invalid batch options: {err}").as_str()),
         };
-        match batch::validate(&options, &self.rust().library) {
+        match batch::validate(&options, self.rust().engine.library()) {
             Ok(()) => QString::default(),
             Err(err) => QString::from(err.to_string().as_str()),
         }
@@ -27,7 +27,7 @@ impl super::ffi::ActionsEngine {
         action: &QString,
         command: &QString,
     ) -> bool {
-        let library = &self.rust().library;
+        let library = self.rust().engine.library();
         batch::find_action(library, &set.to_string(), &action.to_string()).is_some_and(
             |(set, action)| {
                 batch::action_reaches_command(library, set, action, &command.to_string())
