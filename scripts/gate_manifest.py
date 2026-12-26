@@ -21,7 +21,7 @@ REQUIRED_FIELDS = {
 OPTIONAL_FIELDS = {"docs_only", "ci_build", "script", "scripts"}
 MANDATORY_CI = frozenset({
     "agent-build", "agent-command-guard", "agent-cpu-budget", "archive",
-    "build-caching", "build-lock", "cpu-budget", "file-size", "flatpak", "gate-manifest",
+    "build-caching", "build-lock", "cpu-budget", "file-size", "flatpak", "fortest-budget", "gate-manifest",
     "guard", "heavy-policy", "icon-provenance", "openspec", "parity",
     "selftest-budget", "selftest-codes", "shell-seams", "source-fragments",
     "test-plan", "worktree-hook",

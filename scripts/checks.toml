@@ -186,6 +186,20 @@ ci_guards = false
 ci_build = true
 
 [[check]]
+id = "fortest-budget"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = '''
+python3 scripts/fortest_budget_test.py --self-check &&
+  bash scripts/check-fortest-budget.sh
+'''
+script = "scripts/check-fortest-budget.sh"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "gate-manifest"
 scope = "guards"
 cost = "cheap"
