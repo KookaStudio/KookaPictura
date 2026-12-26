@@ -129,6 +129,7 @@ private slots:
     void channelHoverAndCtrlOverlay();
     void channelRowsUseLayerSurfaces();
     void channelRowsFollowLightFamily();
+    void railExpansionPreservesWidth();
     void compactStripChrome();
     void compactFlyoutClosesWhenGroupTearsOff();
     void compactFlyoutStaysOpenForTabTearOff();
@@ -621,6 +622,36 @@ void PanelsParityTest::channelRowsFollowLightFamily()
     QVERIFY2(panel->rowTextColorForTest(0).lightness() < 96
                  && panel->rowTextColorForTest(1).lightness() < 96,
              "the channel names follow the light family's dark text");
+}
+
+void PanelsParityTest::railExpansionPreservesWidth()
+{
+    window_->resize(1200, 800);
+    window_->show();
+    auto* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column);
+    QTRY_VERIFY(column->isVisible());
+    const int floor = column->minimumWidth();
+    const int wide = pictura::PanelColumn::maxNormalWidth();
+    QVERIFY(wide > floor + 1);
+    column->setPreferredWidth(wide);
+    QTRY_COMPARE(column->width(), wide);
+
+    auto* toggle = column->panelColumnToggle();
+    toggle->click();
+    QTRY_VERIFY(column->width() < floor);
+    QCOMPARE(column->persistedWidth(), wide);
+    toggle->click();
+    QTRY_COMPARE(column->width(), wide);
+    QCOMPARE(column->persistedWidth(), wide);
+
+    toggle->click();
+    QTRY_VERIFY(column->width() < floor);
+    const int restored = (floor + wide) / 2;
+    column->setRestoredWidth(restored);
+    toggle->click();
+    QTRY_COMPARE(column->width(), restored);
+    QCOMPARE(column->persistedWidth(), restored);
 }
 
 void PanelsParityTest::compactStripChrome()

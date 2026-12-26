@@ -942,11 +942,10 @@ void PanelColumn::updateResizeGrip()
 void PanelColumn::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    // A normal-mode resize lands the flip's widening; the live width is now the
-    // real normal width, so `persistedWidth` may use it again.
+    // Raising the minimum during expansion can synchronously resize to the
+    // floor before setPreferredWidth applies the remembered normal width.
     if (!Column::iconic && width() > 0) {
         widthFlipPending_ = false;
-        normalWidth = width();
     }
     applyPendingGroupHeights();
     updateResizeGrip();
