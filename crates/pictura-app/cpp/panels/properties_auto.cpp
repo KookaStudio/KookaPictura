@@ -59,6 +59,7 @@ QPushButton* PropertiesPanel::makeAutoButton(QWidget* parent)
     auto* button = new PropertiesAutoButton(parent, [this] { applyAuto(true); });
     button->setObjectName(QStringLiteral("propertiesAuto"));
     button->setToolTip(QCoreApplication::translate("PicturaUi", "Alt-click for Auto Options"));
+    button->setFixedWidth(qMax(46, button->fontMetrics().horizontalAdvance(button->text()) + 16));
     button->hide();
     connect(button, &QPushButton::clicked, this, [this] {
         if (auto* curves = controls_->curves(); curves && !loadPreferences().autoCorrectionSaved) {
@@ -72,13 +73,13 @@ QPushButton* PropertiesPanel::makeAutoButton(QWidget* parent)
 
 void PropertiesPanel::placeAutoButton()
 {
-    if (!controls_->curves()) {
+    if (!controls_->curves() && !controls_->isAncestorOf(autoButton_)) {
         auto* layout = static_cast<QVBoxLayout*>(controls_->parentWidget()->layout());
         if (layout->indexOf(autoButton_) < 0) {
             layout->insertWidget(1, autoButton_, 0, Qt::AlignRight);
         }
-        autoButton_->setEnabled(true);
     }
+    if (!controls_->curves()) autoButton_->setEnabled(true);
     autoButton_->setVisible(canAutoCorrect());
 }
 

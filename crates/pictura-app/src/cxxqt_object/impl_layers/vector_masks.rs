@@ -33,6 +33,9 @@ pub mod ffi {
         /// mask, or Current Path has no selected, non-empty path.
         fn vector_mask_add(view: Pin<&mut PictureView>, kind: &QString) -> bool;
 
+        /// Load the active vector mask's effective coverage as a selection.
+        fn vector_mask_load_selection(view: Pin<&mut PictureView>) -> bool;
+
         /// Whether Current Path has a path to author: the Paths panel's
         /// selected saved path or Work Path, non-empty.
         fn vector_mask_current_path_available(view: &PictureView) -> bool;

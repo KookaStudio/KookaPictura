@@ -7,6 +7,7 @@
 #include "api/type_api.h"
 
 #include "adjustment_controls.h"
+#include "adjustment_catalogue.h"
 #include "tools.h"
 #include "adjustment_presets.h"
 #include "image_view.h"
@@ -63,21 +64,6 @@ constexpr int kCommitDelayMs = 500;
 
 enum Page { NothingPage, AdjustmentPage, LayerPage };
 
-// CS6's canvas ceiling (Canvas Size / New).
-constexpr int kMaxCanvas = 300000;
-
-struct ModeEntry {
-    const char* key;
-    const char* name;
-};
-
-// Image ▸ Mode's order; the keys are `image_mode`'s names.
-constexpr ModeEntry kModes[] = {
-    {"bitmap", QT_TRANSLATE_NOOP("PicturaUi", "Bitmap")},       {"grayscale", QT_TRANSLATE_NOOP("PicturaUi", "Grayscale")}, {"duotone", QT_TRANSLATE_NOOP("PicturaUi", "Duotone")},
-    {"indexed", QT_TRANSLATE_NOOP("PicturaUi", "Indexed Color")}, {"rgb", QT_TRANSLATE_NOOP("PicturaUi", "RGB Color")},     {"cmyk", QT_TRANSLATE_NOOP("PicturaUi", "CMYK Color")},
-    {"lab", QT_TRANSLATE_NOOP("PicturaUi", "Lab Color")},       {"multichannel", QT_TRANSLATE_NOOP("PicturaUi", "Multichannel")},
-};
-
 QByteArray bytes(const ::rust::Vec<std::uint8_t>& v)
 {
     return QByteArray(reinterpret_cast<const char*>(v.data()), qsizetype(v.size()));
@@ -89,23 +75,6 @@ QByteArray bytes(const ::rust::Vec<std::uint8_t>& v)
             std::size_t(block.size())};
 }
 
-QSpinBox* canvasSpin(QWidget* parent, const QString& name)
-{
-    auto* spin = new QSpinBox(parent);
-    spin->setObjectName(name);
-    spin->setRange(1, kMaxCanvas);
-    spin->setSuffix(QStringLiteral(" px"));
-    spin->setKeyboardTracking(false);
-    return spin;
-}
-
-void setItemEnabled(QComboBox* combo, int index, bool enabled)
-{
-    if (auto* model = qobject_cast<QStandardItemModel*>(combo->model())) {
-        model->item(index)->setEnabled(enabled);
-    }
-}
-
 QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString& tip,
                           const QString& name)
 {
@@ -113,6 +82,8 @@ QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString&
     button->setObjectName(name);
     button->setIcon(icon(iconId));
     button->setToolTip(tip);
+    button->setAccessibleName(tip);
+    button->setFixedSize(28, 24);
     button->setAutoRaise(true);
     return button;
 }
@@ -123,19 +94,19 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     : QWidget(parent)
 {
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(6, 6, 6, 6);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     header_ = new QLabel(this);
     header_->setObjectName(QStringLiteral("propertiesHeader"));
-    QFont bold = header_->font();
-    bold.setBold(true);
-    header_->setFont(bold);
-
+    header_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     layerTabs_ = new QButtonGroup(this);
     const auto tab = [this](const QString& name, const QString& glyph, const QString& label,
                             AdjustmentTarget target) {
         auto* button = new QToolButton(this);
         button->setObjectName(name);
         button->setIcon(icon(glyph));
+        button->setFixedSize(23, 23);
+        button->setIconSize(QSize(18, 18));
         button->setCheckable(true);
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::TabFocus);
@@ -148,36 +119,41 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     pictureTab_ = tab(QStringLiteral("propertiesPictureTab"), QStringLiteral("layers.kindPixel"),
                       tr("Layer content"), AdjustmentTarget::Content);
     maskTab_ = tab(QStringLiteral("propertiesMaskTab"), QStringLiteral("layers.mask"),
-                   tr("Layer mask"), AdjustmentTarget::LayerMask);
-    vectorTab_ = tab(QStringLiteral("propertiesVectorMaskTab"), QStringLiteral("layers.kindShape"),
-                     tr("Vector mask"), AdjustmentTarget::VectorMask);
-    connect(layerTabs_, &QButtonGroup::idClicked, this, [this](int index) {
-        if (!adjustmentTabs_) {
-            setLayerTab(index);
-            return;
-        }
-        emit adjustmentTargetRequested(path_, static_cast<AdjustmentTarget>(index));
-        // A cancelled transform leaves the original page active.
-        layerTabs_->button(static_cast<int>(adjustmentTarget_))->setChecked(true);
+                   tr("Masks"), AdjustmentTarget::LayerMask);
+    connect(pictureTab_, &QToolButton::clicked, this, [this] {
+        requestTarget(AdjustmentTarget::Content);
+    });
+    connect(maskTab_, &QToolButton::clicked, this, [this] {
+        if (!view_ || path_.isEmpty()) return;
+        const auto row = layers_api::rowForPath(*view_, path_);
+        requestTarget(row.hasMask ? AdjustmentTarget::LayerMask
+                      : row.hasVectorMask ? AdjustmentTarget::VectorMask
+                                          : AdjustmentTarget::EmptyMasks);
     });
     auto* headerRow = new QWidget(this);
     auto* headerLayout = new QHBoxLayout(headerRow);
-    headerLayout->setContentsMargins(0, 0, 0, 0);
-    headerLayout->setSpacing(4);
+    headerLayout->setContentsMargins(9, 4, 8, 4);
+    headerLayout->setSpacing(1);
     headerLayout->addWidget(pictureTab_);
     headerLayout->addWidget(maskTab_);
-    headerLayout->addWidget(vectorTab_);
-    headerLayout->addWidget(header_);
-    headerLayout->addStretch(1);
+    headerLayout->addSpacing(4);
+    headerLayout->addWidget(header_, 1);
     layout->addWidget(headerRow);
+    auto* divider = new QFrame(this);
+    divider->setObjectName(QStringLiteral("propertiesDivider"));
+    divider->setFixedHeight(1);
+    layout->addWidget(divider);
     // One scroll area for every page, the footer outside it: the panel's
     // minimum size stays small, so it never crowds the panel column.
     auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("propertiesScroll"));
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
     auto* body = new QWidget(scroll);
+    body->setObjectName(QStringLiteral("propertiesBody"));
     auto* bodyLayout = new QVBoxLayout(body);
+    bodyLayout->setSpacing(0);
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     stack_ = new QStackedWidget(body);
     bodyLayout->addWidget(stack_);
@@ -193,14 +169,23 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
 
     auto* adjustmentPage = new QWidget(stack_);
     auto* adjustmentLayout = new QVBoxLayout(adjustmentPage);
-    adjustmentLayout->setContentsMargins(0, 0, 0, 0);
-    preset_ = new PresetCombo(adjustmentPage);
+    adjustmentLayout->setContentsMargins(9, 8, 8, 4);
+    adjustmentLayout->setSpacing(6);
+    presetRow_ = new QWidget(adjustmentPage);
+    auto* presetLayout = new QHBoxLayout(presetRow_);
+    presetLayout->setContentsMargins(0, 0, 0, 0);
+    presetLayout->addWidget(new QLabel(tr("Preset"), presetRow_));
+    preset_ = new PresetCombo(presetRow_);
     preset_->setObjectName(QStringLiteral("propertiesPreset"));
-    preset_->hide();
-    adjustmentLayout->addWidget(preset_);
+    preset_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    presetLayout->addWidget(preset_, 1);
+    presetRow_->hide();
+    adjustmentLayout->addWidget(presetRow_);
     autoButton_ = makeAutoButton(adjustmentPage);
     adjustmentLayout->addWidget(autoButton_, 0, Qt::AlignRight);
     controls_ = new AdjustmentControls(adjustmentPage);
+    controls_->setPropertiesMode();
+    connect(controls_, &AdjustmentControls::gradientChanged, this, &PropertiesPanel::applyPresetBlock);
     controls_->setObjectName(QStringLiteral("propertiesControls"));
     controls_->setCurvesAutoButton(autoButton_);
     connect(controls_, &AdjustmentControls::curvesClippingChanged, this, &PropertiesPanel::setClippingPreview);
@@ -288,13 +273,14 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     // CS6's footer: Clip to Layer, Reset, Toggle Visibility, Delete.
     footer_ = new QWidget(this);
     auto* footer = new QHBoxLayout(footer_);
-    footer->setContentsMargins(0, 0, 0, 0);
+    footer->setContentsMargins(6, 2, 12, 2);
+    footer->setSpacing(2);
     clip_ = footerButton(footer_, QStringLiteral("layers.clipMask"),
                          QStringLiteral("This adjustment clips to the layer (click to affect "
                                         "all layers below)"),
                          QStringLiteral("propertiesClip"));
     clip_->setCheckable(true);
-    auto* reset = footerButton(footer_, QStringLiteral("edit.undo"),
+    auto* reset = footerButton(footer_, QStringLiteral("layers.reset"),
                                QStringLiteral("Reset to adjustment defaults"),
                                QStringLiteral("propertiesReset"));
     visible_ = footerButton(footer_, QStringLiteral("layers.eyeOn"),
@@ -304,8 +290,11 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
                                 QStringLiteral("Delete this adjustment layer"),
                                 QStringLiteral("propertiesDelete"));
     remove_ = remove;
+    auto* previous = footerButton(footer_, QStringLiteral("edit.stepBackward"),
+        tr("Previous state preview is unavailable"), QStringLiteral("propertiesPrevious"));
+    previous->setEnabled(false);
     footer->addStretch(1);
-    for (QToolButton* button : {clip_, reset, visible_, remove_}) {
+    for (QToolButton* button : {clip_, previous, reset, visible_, remove_}) {
         footer->addWidget(button);
     }
     layout->addWidget(footer_);
@@ -337,7 +326,14 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     layerBody_->addWidget(contentPage_);
 
     maskPage_ = new PropertiesMaskPage(layerBody_);
+    connect(maskPage_, &PropertiesMaskPage::maskColorRangeRequested,
+            this, &PropertiesPanel::maskColorRangeRequested);
     connect(maskPage_, &PropertiesMaskPage::changed, this, &PropertiesPanel::refresh);
+    connect(maskPage_, &PropertiesMaskPage::targetRequested, this, &PropertiesPanel::requestTarget);
+    connect(maskPage_, &PropertiesMaskPage::commandRequested, this, [this](const QString& id) {
+        if (registry_) registry_->dispatch(id);
+    });
+    layout->addWidget(maskPage_->footer());
     layerBody_->addWidget(maskPage_);
     layerPageLayout->addWidget(layerBody_);
 
@@ -403,149 +399,6 @@ void PropertiesPanel::setTools(ToolController* tools)
     }
 }
 
-void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
-{
-    canvas_ = new QWidget(this);
-    canvas_->setObjectName(QStringLiteral("propertiesCanvas"));
-    auto* section = new QVBoxLayout(canvas_);
-    section->setContentsMargins(0, 0, 0, 0);
-    section->setSpacing(0);
-    auto* band = new QWidget(canvas_);
-    band->setObjectName(QStringLiteral("propertiesSectionBand"));
-    band->setAttribute(Qt::WA_StyledBackground, true);
-    auto* bandRow = new QHBoxLayout(band);
-    bandRow->setContentsMargins(8, 4, 8, 4);
-    auto* title = new QLabel(QCoreApplication::translate("PicturaUi", "Canvas"), band);
-    title->setObjectName(QStringLiteral("propertiesSectionTitle"));
-    QFont bold = title->font();
-    bold.setBold(true);
-    title->setFont(bold);
-    bandRow->addWidget(title);
-    bandRow->addStretch(1);
-    section->addWidget(band);
-
-    auto* body = new QWidget(canvas_);
-    body->setObjectName(QStringLiteral("propertiesSectionBody"));
-    section->addWidget(body);
-    auto* grid = new QGridLayout(body);
-    grid->setContentsMargins(4, 4, 8, 6);
-    grid->setHorizontalSpacing(6);
-    grid->setVerticalSpacing(3);
-
-    link_ = new QToolButton(body);
-    link_->setObjectName(QStringLiteral("propertiesCanvasLink"));
-    link_->setIcon(icon(QStringLiteral("layers.link")));
-    link_->setToolTip(QCoreApplication::translate("PicturaUi", "Link width and height"));
-    link_->setCheckable(true);
-    link_->setAutoRaise(true);
-    width_ = canvasSpin(body, QStringLiteral("propertiesCanvasWidth"));
-    height_ = canvasSpin(body, QStringLiteral("propertiesCanvasHeight"));
-
-    mode_ = new QComboBox(body);
-    mode_->setObjectName(QStringLiteral("propertiesCanvasMode"));
-    for (const ModeEntry& entry : kModes) {
-        mode_->addItem(QCoreApplication::translate("PicturaUi", entry.name), QLatin1String(entry.key));
-    }
-    depth_ = new QComboBox(body);
-    depth_->setObjectName(QStringLiteral("propertiesCanvasDepth"));
-    for (int bits : {1, 8, 16, 32}) {
-        depth_->addItem(bits == 1 ? QCoreApplication::translate("PicturaUi", "1 Bit/Channel")
-                                  : QCoreApplication::translate("PicturaUi", "%1 Bits/Channel").arg(bits),
-                        bits);
-    }
-
-    // Size on the left, Mode and depth beside it on the same two rows; both
-    // keep their natural width and the slack goes to a trailing column.
-    grid->addWidget(link_, 0, 0, 2, 1, Qt::AlignVCenter);
-    grid->addWidget(new QLabel(QStringLiteral("W"), body), 0, 1);
-    grid->addWidget(width_, 0, 2);
-    grid->addWidget(new QLabel(QStringLiteral("H"), body), 1, 1);
-    grid->addWidget(height_, 1, 2);
-    auto* modeLabel = new QLabel(QCoreApplication::translate("PicturaUi", "Mode"), body);
-    grid->addWidget(modeLabel, 0, 3, Qt::AlignRight | Qt::AlignVCenter);
-    grid->addWidget(mode_, 0, 4);
-    grid->addWidget(depth_, 1, 4);
-    grid->setColumnMinimumWidth(3, modeLabel->sizeHint().width() + 10);
-    grid->setColumnStretch(5, 1);
-
-    resolution_ = new QLabel(body);
-    resolution_->setObjectName(QStringLiteral("propertiesCanvasResolution"));
-    resolution_->setProperty("propertiesCaption", true);
-    grid->addWidget(resolution_, 2, 1, 1, 4);
-    layout->addWidget(canvas_);
-
-    // A linked edit keeps the document's aspect; the other field follows as
-    // the user types, and Enter or leaving the field resizes.
-    connect(width_, &QSpinBox::valueChanged, this, [this](int w) {
-        if (link_->isChecked() && view_ && view_->document_width() > 0) {
-            const QSignalBlocker block(height_);
-            height_->setValue(std::max(
-                1, qRound(double(w) * view_->document_height() / view_->document_width())));
-        }
-    });
-    connect(height_, &QSpinBox::valueChanged, this, [this](int h) {
-        if (link_->isChecked() && view_ && view_->document_height() > 0) {
-            const QSignalBlocker block(width_);
-            width_->setValue(std::max(
-                1, qRound(double(h) * view_->document_width() / view_->document_height())));
-        }
-    });
-    connect(width_, &QSpinBox::editingFinished, this, &PropertiesPanel::applyCanvasSize);
-    connect(height_, &QSpinBox::editingFinished, this, &PropertiesPanel::applyCanvasSize);
-    connect(mode_, &QComboBox::activated, this,
-            [this](int index) { emit modeRequested(mode_->itemData(index).toString()); });
-    connect(depth_, &QComboBox::activated, this,
-            [this](int index) { emit depthRequested(depth_->itemData(index).toInt()); });
-}
-
-void PropertiesPanel::applyCanvasSize()
-{
-    if (!view_ || !view_->has_document()) {
-        return;
-    }
-    const int w = width_->value();
-    const int h = height_->value();
-    if (w == view_->document_width() && h == view_->document_height()) {
-        return;
-    }
-    PictureView* view = view_;
-    runDocumentCommand(window(), *view, tr("Canvas Size"),
-                       [view, w, h] { view->resize_canvas(QStringLiteral("center"), w, h); });
-    refresh();
-}
-
-void PropertiesPanel::refreshCanvas()
-{
-    // A field being typed into keeps its text until the edit finishes.
-    if (!width_->hasFocus()) {
-        const QSignalBlocker block(width_);
-        width_->setValue(view_->document_width());
-    }
-    if (!height_->hasFocus()) {
-        const QSignalBlocker block(height_);
-        height_->setValue(view_->document_height());
-    }
-    resolution_->setText(QCoreApplication::translate("PicturaUi", "Resolution: %1").arg(image_resolution(*view_)));
-
-    const QString mode = image_mode(*view_);
-    for (int i = 0; i < mode_->count(); ++i) {
-        const QString key = mode_->itemData(i).toString();
-        setItemEnabled(mode_, i, key == mode || image_mode_available(*view_, key));
-        if (key == mode) {
-            mode_->setCurrentIndex(i);
-        }
-    }
-    const int bits = image_depth_bits(*view_);
-    for (int i = 0; i < depth_->count(); ++i) {
-        const int value = depth_->itemData(i).toInt();
-        setItemEnabled(depth_, i, value == bits || image_depth_available(*view_, value));
-        if (value == bits) {
-            depth_->setCurrentIndex(i);
-        }
-    }
-    canvas_->show();
-}
-
 void PropertiesPanel::setPage(int index)
 {
     for (int i = 0; i < stack_->count(); ++i) {
@@ -557,26 +410,29 @@ void PropertiesPanel::setPage(int index)
         stack_->widget(i)->setSizePolicy(policy, policy);
     }
     stack_->setCurrentIndex(index);
-    // The body is stack, Canvas, stretch: the layer summary and Canvas sit on
-    // top; No Properties and an adjustment's controls take the whole panel.
+    // The mask page owns its trailing stretch. A second stretch outside the
+    // stack can compress it to the old, cleared page's height during a switch.
     if (auto* body = qobject_cast<QBoxLayout*>(stack_->parentWidget()->layout())) {
-        body->setStretch(0, index == LayerPage ? 0 : 1);
-        body->setStretch(2, index == LayerPage ? 1 : 0);
+        const bool summary = index == LayerPage && adjustmentTarget_ == AdjustmentTarget::Content;
+        body->setStretch(0, summary ? 0 : 1);
+        body->setStretch(2, summary ? 1 : 0);
     }
 }
 
 QString PropertiesPanel::resolutionForTest() const { return resolution_->text(); }
 
-void PropertiesPanel::setLayerTab(int index)
+void PropertiesPanel::requestTarget(AdjustmentTarget target)
 {
-    showMaskTab_ = index == 1;
-    layerBody_->setCurrentIndex(index);
-    layerTabs_->button(index)->setChecked(true);
+    if (!view_ || path_.isEmpty() || stack_->isHidden()) return;
+    emit adjustmentTargetRequested(path_, target);
+    // A cancelled transform leaves the original page active.
+    (adjustmentTarget_ == AdjustmentTarget::Content ? pictureTab_ : maskTab_)->setChecked(true);
+    maskPage_->restoreSelection();
 }
 
 void PropertiesPanel::thumbnailActivated(const QString& path, AdjustmentTarget target)
 {
-    if (!adjustmentTabs_ || path != path_) return;
+    if (path != path_) return;
     if (target != AdjustmentTarget::Content && stack_->currentIndex() == AdjustmentPage)
         finishAdjustment();
     adjustmentTarget_ = target;
@@ -671,46 +527,61 @@ void PropertiesPanel::refresh()
         showNothing();
         return;
     }
-    const QStringList page = adjustment_page(*view_, path_);
-    if (page.isEmpty()) {
-        kind_.clear();
-        showLayer(row);
+    if (row.kind == QLatin1String("background") && !row.hasMask && !row.hasVectorMask) {
+        showNothing();
         return;
     }
     // A reorder can select different content at the same positional path.
-    if (stack_->currentIndex() == LayerPage && adjustmentContent_ != row.contentIdentity)
+    if (stack_->currentIndex() == LayerPage && row.hasAdjustment && !row.shape
+        && adjustmentContent_ != row.contentIdentity)
         adjustmentTarget_ = AdjustmentTarget::Content;
     adjustmentContent_ = row.contentIdentity;
-    adjustmentTabs_ = true;
-    pictureTab_->setIcon(icon(QStringLiteral("layers.kindAdjustment")));
-    pictureTab_->setAccessibleName(tr("Adjustment"));
-    pictureTab_->setToolTip(pictureTab_->accessibleName());
-    pictureTab_->show();
-    maskTab_->setVisible(row.hasMask);
-    vectorTab_->setVisible(row.hasVectorMask);
-    // Creation targets the mask for painting while Properties opens the adjustment.
-    // Only an explicit header or thumbnail choice opens a mask editor.
-    const bool vector = adjustmentTarget_ == AdjustmentTarget::VectorMask && row.hasVectorMask;
-    const bool layerMask = adjustmentTarget_ == AdjustmentTarget::LayerMask && row.hasMask;
-    if (vector || layerMask) {
+    const QStringList page = row.shape ? QStringList() : adjustment_page(*view_, path_);
+    const bool adjustment = !page.isEmpty();
+    const bool pixel = row.kind == QLatin1String("pixel");
+    pictureTab_->setEnabled(true);
+    pictureTab_->setVisible(!row.shape && (pixel || adjustment || row.hasMask || row.hasVectorMask));
+    maskTab_->setVisible(pixel || adjustment || row.shape || row.hasMask || row.hasVectorMask);
+    if (adjustment) {
+        QString glyph = QStringLiteral("layers.kindAdjustment");
+        for (const auto& entry : adjustmentCatalogue()) {
+            if (entry.kind == row.adjustmentKind && !entry.panelIcon.isEmpty()) {
+                glyph = entry.panelIcon;
+                break;
+            }
+        }
+        pictureTab_->setIcon(icon(glyph));
+        pictureTab_->setAccessibleName(tr("Adjustment"));
+        pictureTab_->setToolTip(pictureTab_->accessibleName());
+    }
+    if (row.shape && adjustmentTarget_ == AdjustmentTarget::Content)
+        adjustmentTarget_ = AdjustmentTarget::VectorMask;
+    const bool masks = adjustmentTarget_ != AdjustmentTarget::Content && !maskTab_->isHidden();
+    maskPage_->footer()->setVisible(masks);
+    if (masks) {
+        if (adjustmentTarget_ != AdjustmentTarget::VectorMask || !row.hasVectorMask)
+            adjustmentTarget_ = row.hasMask ? AdjustmentTarget::LayerMask
+                : row.hasVectorMask ? AdjustmentTarget::VectorMask : AdjustmentTarget::EmptyMasks;
         kind_.clear();
-        preset_->hide();
+        presetRow_->hide();
         footer_->hide();
         canvas_->hide();
-        stack_->show();
-        setPage(LayerPage);
+        maskPage_->setTarget(view_, path_, row, adjustmentTarget_);
+        contentPage_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        maskPage_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         layerBody_->setCurrentWidget(maskPage_);
-        auto maskRow = row;
-        maskRow.hasVectorMask = vector;
-        maskRow.hasMask = layerMask;
-        maskPage_->setTarget(view_, path_, maskRow);
-        auto* selected = vector ? vectorTab_ : maskTab_;
-        selected->setChecked(true);
-        header_->setText(selected->accessibleName());
+        setPage(LayerPage);
+        stack_->show();
+        maskTab_->setChecked(true);
+        header_->setText(tr("Masks"));
         return;
     }
     adjustmentTarget_ = AdjustmentTarget::Content;
     pictureTab_->setChecked(true);
+    if (!adjustment) {
+        showLayer(row);
+        return;
+    }
     kind_ = row.adjustmentKind;
     clip_->setChecked(row.clipping);
     const QStringList clipPaths{path_};
@@ -732,12 +603,11 @@ void PropertiesPanel::refresh()
 
 void PropertiesPanel::showNothing()
 {
-    adjustmentTabs_ = false;
     adjustmentTarget_ = AdjustmentTarget::Content;
-    vectorTab_->hide();
+    maskPage_->footer()->hide();
     kind_.clear();
     if (preset_) {
-        preset_->hide();
+        presetRow_->hide();
     }
     footer_->hide();
     if (pictureTab_) {
@@ -753,6 +623,11 @@ void PropertiesPanel::showNothing()
         maskPage_->clear();
     }
     if (view_ && view_->has_document()) {
+        pictureTab_->setIcon(icon(QStringLiteral("file.new")));
+        pictureTab_->setChecked(true);
+        pictureTab_->setAccessibleName(tr("Document"));
+        pictureTab_->setToolTip(tr("Document"));
+        pictureTab_->show();
         header_->setText(QCoreApplication::translate("PicturaUi", "Document"));
         setPage(LayerPage);
         stack_->hide();
@@ -767,17 +642,16 @@ void PropertiesPanel::showNothing()
 
 void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
 {
-    adjustmentTabs_ = false;
     adjustmentTarget_ = AdjustmentTarget::Content;
-    vectorTab_->hide();
+    maskPage_->footer()->hide();
     kind_.clear();
     if (preset_) {
-        preset_->hide();
+        presetRow_->hide();
     }
     stack_->show();
     setPage(LayerPage);
     footer_->hide();
-    refreshCanvas();
+    canvas_->hide();
 
     const QString kind = pictura::type_api::readLayer(*view_, path_).isType
                              ? QStringLiteral("type")
@@ -800,9 +674,6 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
     }
     header_->setText(title);
 
-    if (!hasMask) {
-        showMaskTab_ = false;
-    }
     if (pictureTab_) {
         pictureTab_->setAccessibleName(tr("Layer content"));
         pictureTab_->setToolTip(pictureTab_->accessibleName());
@@ -813,11 +684,9 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
                                                                  : QStringLiteral("layers.kindPixel");
         pictureTab_->setIcon(icon(tabIcon));
     }
-    if (maskTab_) {
-        maskTab_->setVisible(hasMask);
-    }
-    setLayerTab(showMaskTab_ ? 1 : 0);
-
+    layerBody_->setCurrentWidget(contentPage_);
+    contentPage_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    maskPage_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     pixelContent_->setVisible(pixelKind);
     summaryPage_->setVisible(!pixelKind);
     if (pixelKind) {
@@ -883,7 +752,7 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
                                  summaryPage_));
         dynamicText_->showFor(view_, kind == QLatin1String("type") ? path_ : QString());
     }
-    maskPage_->setTarget(view_, path_, row);
+    maskPage_->setTarget(view_, path_, row, AdjustmentTarget::Content);
 }
 
 void PropertiesPanel::showAdjustment(const QStringList& page)
@@ -899,6 +768,7 @@ void PropertiesPanel::showAdjustment(const QStringList& page)
     canvas_->hide();
     footer_->show();
     const bool supported = adjustmentPresetSupportsMenu(kind_);
+    presetRow_->setVisible(supported);
     preset_->setVisible(supported);
     if (supported && view_) {
         preset_->setBlock(kind_, bytes(adjustment_block(*view_, path_)));
@@ -919,6 +789,8 @@ void PropertiesPanel::showAdjustment(const QStringList& page)
         });
     }
     refreshCurvesContext();
+    if (kind_ == QLatin1String("gradient-map"))
+        controls_->setGradientBlock(bytes(adjustment_block(*view_, path_)));
     controls_->setPage(page, dirty_ || curveGestureActive_);
     placeAutoButton();
     if (auto* curves = controls_->curves()) {
@@ -1156,7 +1028,7 @@ void PropertiesPanel::flushPendingPreview()
 void PropertiesPanel::edited()
 {
     dirty_ = true;
-    if (preset_ && !preset_->isHidden() && view_ && !path_.isEmpty()) {
+    if (preset_ && !presetRow_->isHidden() && view_ && !path_.isEmpty()) {
         preset_->setBlock(kind_, bytes(adjustment_block(*view_, path_)));
     }
     if (!curveGestureActive_) {

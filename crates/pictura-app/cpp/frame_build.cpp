@@ -417,6 +417,21 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             menu_->distributeSelectedLayers(edge);
         }
     });
+    auto* properties = panels_->propertiesPanel();
+    connect(properties, &PropertiesPanel::maskColorRangeRequested, this, [this] {
+        if (menu_) menu_->openColorRange(true);
+    });
+    properties->setGuideOptions(int(rulerUnit_), guideDashed_);
+    connect(properties, &PropertiesPanel::rulerUnitRequested, this,
+            [this](int unit) { setRulerUnit(RulerUnit(unit)); });
+    connect(properties, &PropertiesPanel::guideStyleRequested, this, [this](bool dashed) {
+        guideDashed_ = dashed;
+        if (preferencesDialog_) {
+            preferencesDialog_->setGuideAppearance(guideColor_, dashed);
+        }
+        applyGuideViewState();
+        saveSession();
+    });
     // The Properties panel's pixel-layer page reuses the Move tool's Align and
     // Distribute handlers.
     connect(panels_->propertiesPanel(), &PropertiesPanel::alignRequested, this,

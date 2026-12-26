@@ -10,9 +10,9 @@ mod imp;
 
 pub(in crate::cxxqt_object) use imp::ColorRangePreviewState;
 use imp::{
-    color_range_apply, color_range_available, color_range_out_of_gamut_available,
-    color_range_preview, color_range_preview_clear, color_range_preview_image,
-    color_range_preview_set,
+    color_range_apply, color_range_apply_to_mask, color_range_available,
+    color_range_out_of_gamut_available, color_range_preview, color_range_preview_clear,
+    color_range_preview_image, color_range_preview_set,
 };
 
 use super::qobject::PictureView;
@@ -81,6 +81,19 @@ pub mod ffi {
         #[allow(clippy::too_many_arguments)]
         fn color_range_apply(
             view: Pin<&mut PictureView>,
+            select: i32,
+            samples: &QString,
+            fuzziness: i32,
+            localized: bool,
+            range: i32,
+            invert: bool,
+        ) -> bool;
+
+        /// Replace the targeted raster mask with the previewed coverage.
+        #[allow(clippy::too_many_arguments)]
+        fn color_range_apply_to_mask(
+            view: Pin<&mut PictureView>,
+            path: &QString,
             select: i32,
             samples: &QString,
             fuzziness: i32,

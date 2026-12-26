@@ -36,25 +36,9 @@ class PresetCombo;
 class PropertiesMaskPage;
 class PropertiesPixelLayer;
 
-// Window > Properties (PAN-006). For an adjustment layer it builds the
-// adjustment's controls from the engine's per-kind descriptor
-// (`adjustment_page`), edits live on the canvas, and records one "Modify …
-// Layer" state per gesture (a slider release, a field or toggle change, or a
-// pause in a curve drag); the footer carries Clip to Layer, Reset, Toggle
-// Visibility, and Delete. A pixel or background layer gets the CC-style
-// pixel-layer page (header tabs, Transform, Align and distribute); any other
-// non-adjustment layer gets a read-only summary (kind, size, position, blend,
-// opacity, fill, mask, locks) — a post-CS6 page photorust has, ported on
-// request (#70). A masked layer's controls live on the header's Mask tab.
-// Below the page, or with no active layer a "Document" header, sits the
-// post-CS6 Canvas section: W/H (a centred Canvas Size, proportions optionally
-// linked), the resolution, and the Mode / Bits per Channel menus, which route
-// through Image ▸ Mode. With no document it reads No Properties.
-// Ported from photorust's PropertiesPanel; Kooka's panel column hosts it.
-// ponytail: no Previous State toggle or Auto-Select menu items; the controls an
-// engine descriptor omits are absent.
-// The Canvas section has no X/Y, orientation toggle, or Fill menu, and the
-// resolution is read-only.
+// A persistent header and action bar frame one scrolling contextual editor.
+// Adjustment changes coalesce into one history state per gesture. Layer and
+// mask selection routes through Layers so a pending transform can veto it.
 class CommandRegistry;
 
 class PropertiesPanel : public QWidget {
@@ -71,8 +55,13 @@ public:
     void scheduleThresholdSelectionRefresh();
     // Commit a pending live edit before a footer command changes the layer.
     void flushPending() { commit(); }
-    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
+    void setCommandRegistry(CommandRegistry* registry);
+    void setGuideOptions(int rulerUnit, bool dashed);
     QString currentPath() const { return path_; }
+    bool targetsLayerMask(const PictureView* view, const QString& path) const
+    {
+        return view_ == view && path_ == path && adjustmentTarget_ == AdjustmentTarget::LayerMask;
+    }
 
     // The header: the adjustment's name, "Layer Properties", "Document", or
     // "No Properties".
@@ -117,11 +106,14 @@ public:
     }
 
 signals:
+    void maskColorRangeRequested();
     void adjustmentTargetRequested(const QString& path, AdjustmentTarget target);
     // The Canvas section's Mode / Bits per Channel menus; the window runs the
     // Image ▸ Mode conversion (with its dialogs) and refreshes.
     void modeRequested(const QString& mode);
     void depthRequested(int bits);
+    void rulerUnitRequested(int unit);
+    void guideStyleRequested(bool dashed);
     // The pixel layer page's Align / Distribute buttons; the window reuses the
     // Move tool's handlers.
     void alignRequested(int edge);
@@ -145,8 +137,7 @@ private:
     void loadPreset();
     // Shrink the hidden pages so the stack sizes to the current one.
     void setPage(int index);
-    // Show the layer page's content (0) or mask (1) tab.
-    void setLayerTab(int index);
+    void requestTarget(AdjustmentTarget target);
     void buildCanvas(QVBoxLayout* layout);
     void refreshCanvas();
     // W or H was edited: resize the canvas about its centre.
@@ -182,9 +173,8 @@ private:
     QLabel* header_ = nullptr;
     QToolButton* pictureTab_ = nullptr;
     QToolButton* maskTab_ = nullptr;
-    QToolButton* vectorTab_ = nullptr;
+    QWidget* presetRow_ = nullptr;
     quint64 adjustmentContent_ = 0;
-    bool adjustmentTabs_ = false;
     AdjustmentTarget adjustmentTarget_ = AdjustmentTarget::Content;
     QButtonGroup* layerTabs_ = nullptr;
     QStackedWidget* stack_ = nullptr;
@@ -215,14 +205,17 @@ private:
     PropertiesMaskPage* maskPage_ = nullptr;
     // Dynamic Text section, shown only for a type layer.
     DynamicTextSection* dynamicText_ = nullptr;
-    // True while the header's Mask tab is selected for a masked layer.
-    bool showMaskTab_ = false;
 
     // Canvas section.
     QWidget* canvas_ = nullptr;
     QSpinBox* width_ = nullptr;
     QSpinBox* height_ = nullptr;
     QToolButton* link_ = nullptr;
+    QToolButton* portrait_ = nullptr;
+    QToolButton* landscape_ = nullptr;
+    QComboBox* rulerUnits_ = nullptr;
+    QComboBox* guideStyle_ = nullptr;
+    QPushButton* crop_ = nullptr;
     QLabel* resolution_ = nullptr;
     QComboBox* mode_ = nullptr;
     QComboBox* depth_ = nullptr;

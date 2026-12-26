@@ -42,6 +42,12 @@ constexpr Filter kFilters[] = {
 
 } // namespace
 
+void populatePhotoFilters(QComboBox* combo)
+{
+    for (const Filter& filter : kFilters)
+        combo->addItem(QLatin1String(filter.name), uint(filter.rgb));
+}
+
 PhotoFilterDialog::PhotoFilterDialog(PictureView* view, const QByteArray& block,
                                      const QRect& visible, QWidget* parent)
     : AdjustmentDialog(view, block, visible, QStringLiteral("Photo Filter"), parent)
@@ -63,9 +69,7 @@ PhotoFilterDialog::PhotoFilterDialog(PictureView* view, const QByteArray& block,
     useColor_->setObjectName(QStringLiteral("useColor"));
     filter_ = new QComboBox(use);
     filter_->setObjectName(QStringLiteral("filter"));
-    for (const Filter& filter : kFilters) {
-        filter_->addItem(QLatin1String(filter.name), uint(filter.rgb));
-    }
+    populatePhotoFilters(filter_);
     color_ = swatch(QStringLiteral("color"));
     grid->addWidget(useFilter_, 0, 0);
     grid->addWidget(filter_, 0, 1);

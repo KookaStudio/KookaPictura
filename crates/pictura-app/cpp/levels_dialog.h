@@ -17,7 +17,7 @@ class QToolButton;
 
 namespace pictura {
 
-// The strip above a Levels slider: the input histogram (black bars on white)
+// The strip above a Levels slider: the input histogram (themed in Properties)
 // or the output ramp (black to white). Both inset by `kInset` so a slider
 // thumb at 0 or 255 sits on the strip's edge.
 class LevelsStrip : public QWidget {
@@ -26,7 +26,7 @@ class LevelsStrip : public QWidget {
 public:
     static constexpr int kInset = 6;
 
-    LevelsStrip(bool ramp, int height, QWidget* parent = nullptr);
+    LevelsStrip(bool ramp, int height, QWidget* parent = nullptr, bool panel = false);
     void setBins(const std::array<int, 256>& bins);
 
 protected:
@@ -34,6 +34,7 @@ protected:
 
 private:
     bool ramp_ = false;
+    bool panel_ = false;
     std::array<int, 256> bins_{};
 };
 

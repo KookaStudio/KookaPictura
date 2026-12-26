@@ -264,6 +264,8 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_layer_commands
     tst_properties_panel
     tst_adjustment_properties
+    tst_properties_content
+    tst_properties_document_pixel
     tst_properties_transform
     tst_properties_preview
     tst_channels_panel

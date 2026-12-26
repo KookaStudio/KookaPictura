@@ -6,7 +6,8 @@
 #include "curve_widget.h"
 #include "curves_controls.h"
 #include "histogram_panel.h"
-#include "jump_slider.h"
+#include "ramp_slider.h"
+#include "icons.h"
 #include "levels_dialog.h"
 #include "theme.h"
 
@@ -19,6 +20,7 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
@@ -99,12 +101,13 @@ void AdjustmentControls::refreshThresholdHistogram(const PictureView& view, cons
 
 void AdjustmentControls::insert(QWidget* widget)
 {
+    layout_->removeWidget(widget);
     layout_->insertWidget(layout_->count() - 1, widget);
 }
 
 void AdjustmentControls::clear()
 {
-    if (curves_ && curvesAutoButton_) {
+    if (curvesAutoButton_ && isAncestorOf(curvesAutoButton_)) {
         curvesAutoButton_->setParent(parentWidget());
     }
     while (layout_->count() > 1) {
@@ -112,6 +115,9 @@ void AdjustmentControls::clear()
         delete item->widget();
         delete item;
     }
+    reloadGradient_ = {};
+    mixerTotal_ = nullptr;
+    spectrum_ = nullptr;
     rows_.clear();
     groups_ = nullptr;
     curves_ = nullptr;
@@ -130,15 +136,34 @@ void AdjustmentControls::build(const QStringList& page)
         if (kind == QLatin1String("title")) {
             title_ = cells.value(1);
         } else if (kind == QLatin1String("note")) {
+            if (properties_ && title_ == QLatin1String("Gradient Map")) {
+                addGradientMap();
+                continue;
+            }
             auto* note = new QLabel(cells.value(1));
+            if (properties_) {
+                note->setAlignment(Qt::AlignCenter);
+                note->setContentsMargins(0, 16, 0, 0);
+                QFont font = note->font();
+                font.setItalic(true);
+                note->setFont(font);
+            }
             note->setWordWrap(true);
-            note->setEnabled(false);
+            note->setEnabled(properties_);
             insert(note);
         } else if (kind == QLatin1String("groups")) {
             groups_ = new QComboBox();
             groups_->setObjectName(QStringLiteral("adjustmentGroup"));
             groups_->addItems(cells.value(1).split(QLatin1Char('|')));
-            insert(groups_);
+            QString caption;
+            if (properties_) {
+                groups_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+                if (title_ == QLatin1String("Color Balance")) caption = tr("Tone");
+                if (title_ == QLatin1String("Channel Mixer")) caption = tr("Output Channel");
+                if (title_ == QLatin1String("Selective Color")) caption = tr("Colors");
+            }
+            groups_->setAccessibleName(caption.isEmpty() ? tr("Channel") : caption);
+            insert(caption.isEmpty() ? static_cast<QWidget*>(groups_) : labelled(caption, groups_));
             connect(groups_, &QComboBox::currentIndexChanged, this,
                     &AdjustmentControls::showGroup);
         } else if (kind == QLatin1String("curves")) {
@@ -150,12 +175,14 @@ void AdjustmentControls::build(const QStringList& page)
         } else if (kind == QLatin1String("choice")) {
             addChoice(cells);
         } else if (kind == QLatin1String("color")) {
-            addColor(cells);
+            if (properties_ && title_ == QLatin1String("Photo Filter")) addPhotoFilter(cells);
+            else addColor(cells);
         }
     }
     if (title_ == QLatin1String("Levels")) {
         addLevelsHandles();
     }
+    if (properties_) arrangeProperties();
     showGroup(groups_ ? groups_->currentIndex() : 0);
     loading_ = false;
 }
@@ -175,6 +202,7 @@ void AdjustmentControls::load(const QStringList& page)
         }
     }
     loadCurve();
+    refreshReadouts();
     loading_ = false;
 }
 
@@ -192,29 +220,63 @@ void AdjustmentControls::addSlider(const QStringList& cells, bool threshold)
     spin->setKeyboardTracking(false);
     // CS6's value row, as every Adjustments dialog lays it out: the label,
     // then a fixed-width field at the right, over the slider.
-    spin->setFixedWidth(AdjustmentDialog::kFieldWidth);
+    spin->setObjectName(QStringLiteral("adjustmentField.") + key);
+    spin->setAccessibleName(cells.value(2));
+    if (properties_) {
+        spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        spin->setFixedWidth(qMax(44, spin->sizeHint().width()));
+        column->setSpacing(1);
+        column->setContentsMargins(0, 0, 0, 0);
+    } else {
+        spin->setFixedWidth(AdjustmentDialog::kFieldWidth);
+    }
+    const bool levels = properties_ && title_ == QLatin1String("Levels");
+    const bool balance = properties_ && title_ == QLatin1String("Color Balance");
     auto* head = new QHBoxLayout;
-    head->addWidget(new QLabel(cells.value(2) + QLatin1Char(':'), holder));
-    head->addStretch(1);
-    head->addWidget(spin);
-    const QString unit = cells.value(9);
+    if (!levels) {
+        const auto label = cells.value(2);
+        head->addWidget(new QLabel(balance ? label.section(QLatin1Char('/'), 0, 0).trimmed()
+                                          : label + QLatin1Char(':'), holder));
+        head->addStretch(1);
+        if (balance) head->addWidget(new QLabel(label.section(QLatin1Char('/'), 1).trimmed(), holder));
+    }
+    if (!balance) head->addWidget(spin);
+    QString unit = cells.value(9);
+    if (properties_ && (title_ == QLatin1String("Channel Mixer")
+                        || title_ == QLatin1String("Selective Color")
+                        || title_ == QLatin1String("Photo Filter"))) unit = QStringLiteral("%");
     if (!unit.isEmpty()) {
         auto* label = new QLabel(unit, holder);
         label->setObjectName(QStringLiteral("adjustmentUnit"));
         head->addWidget(label);
     }
-    column->addLayout(head);
+    if (!threshold || !properties_) column->addLayout(head);
     if (threshold) {
         thresholdHistogram_ = new HistogramView(holder);
         thresholdHistogram_->setObjectName(QStringLiteral("thresholdHistogram"));
         thresholdHistogram_->setAccessibleName(tr("Luminance"));
-        thresholdHistogram_->setMinimumHeight(64);
+        thresholdHistogram_->setMinimumHeight(properties_ ? 100 : 64);
         column->addWidget(thresholdHistogram_);
     }
-    auto* slider = new JumpSlider(Qt::Horizontal, holder);
+    auto* slider = new RampSlider(holder);
+    slider->setAccessibleName(cells.value(2));
+    if (properties_) slider->setCompactTrack(true);
     slider->setObjectName(QStringLiteral("adjustmentSlider.") + key);
     slider->setRange(qRound(spin->minimum() * factor), qRound(spin->maximum() * factor));
-    column->addWidget(slider);
+    if (levels) {
+        slider->hide();
+    } else {
+        column->addWidget(slider);
+    }
+    if (threshold && properties_) column->addLayout(head);
+    if (balance) {
+        auto* pair = new QWidget();
+        auto* layout = new QHBoxLayout(pair);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(holder, 1);
+        layout->addWidget(spin);
+        holder = pair;
+    }
     insert(holder);
 
     const auto load = [slider, spin, factor](double v) {
@@ -227,6 +289,7 @@ void AdjustmentControls::addSlider(const QStringList& cells, bool threshold)
     connect(slider, &QSlider::valueChanged, this, [this, key, spin, factor](int v) {
         const QSignalBlocker block(spin);
         spin->setValue(v / factor);
+        refreshReadouts();
         if (!loading_) {
             emit valueChanged(key, v / factor);
         }
@@ -235,6 +298,8 @@ void AdjustmentControls::addSlider(const QStringList& cells, bool threshold)
     connect(spin, &QDoubleSpinBox::valueChanged, this, [this, key, slider, factor](double v) {
         const QSignalBlocker block(slider);
         slider->setValue(qRound(v * factor));
+        if (levelsRefresh_) levelsRefresh_();
+        refreshReadouts();
         if (!loading_) {
             emit valueChanged(key, v);
         }
@@ -272,12 +337,36 @@ void AdjustmentControls::addChoice(const QStringList& cells)
 {
     const QString key = cells.value(1);
     auto* combo = new QComboBox();
+    combo->setAccessibleName(cells.value(2));
     combo->setObjectName(QStringLiteral("adjustmentChoice.") + key);
     combo->addItems(cells.value(6).split(QLatin1Char('|')));
-    QWidget* container = labelled(cells.value(2), combo);
-    const auto load = [combo](double v) {
+    QWidget* container = nullptr;
+    QList<QRadioButton*> methods;
+    if (properties_ && key == QLatin1String("method")) {
+        container = new QWidget();
+        auto* line = new QHBoxLayout(container);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->addStretch();
+        // Keep the descriptor's choice and its preset loading on one model.
+        combo->setParent(container);
+        combo->hide();
+        for (int i = 0; i < combo->count(); ++i) {
+            auto* radio = new QRadioButton(combo->itemText(i), container);
+            methods.append(radio);
+            line->addWidget(radio);
+            connect(radio, &QRadioButton::clicked, combo, [combo, i] { combo->setCurrentIndex(i); });
+            connect(combo, &QComboBox::currentIndexChanged, radio, [radio, i](int selected) {
+                if (selected == i) radio->setChecked(true);
+            });
+        }
+        line->addStretch();
+    } else {
+        container = labelled(cells.value(2), combo);
+    }
+    const auto load = [combo, methods](double v) {
         const QSignalBlocker block(combo);
         combo->setCurrentIndex(int(v));
+        if (auto* radio = methods.value(int(v))) radio->setChecked(true);
     };
     load(cells.value(4).toDouble());
     connect(combo, &QComboBox::currentIndexChanged, this, [this, key](int i) {
@@ -319,20 +408,40 @@ void AdjustmentControls::addColor(const QStringList& cells)
 void AdjustmentControls::addLevelsHandles()
 {
     auto* holder = new QWidget(this);
-    auto* layout = new QVBoxLayout(holder);
-    layout->setContentsMargins(0, 0, 0, 0);
-    auto* pointRow = new QHBoxLayout;
+    auto* outer = new QHBoxLayout(holder);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto* layout = new QVBoxLayout;
+    auto* pointRow = properties_ ? static_cast<QBoxLayout*>(new QVBoxLayout) : new QHBoxLayout;
+    if (properties_) {
+        pointRow->setSpacing(1);
+        outer->addLayout(pointRow);
+        layout->setSpacing(2);
+        auto* channel = new QHBoxLayout;
+        channel->addWidget(groups_, 1);
+        if (curvesAutoButton_) channel->addWidget(curvesAutoButton_);
+        layout->addLayout(channel);
+        pointRow->addSpacing(30);
+    } else {
+        layout->addLayout(pointRow);
+    }
+    outer->addLayout(layout, 1);
     const QStringList pointNames{tr("Black point"), tr("Gray point"), tr("White point")};
     for (int point = 0; point < 3; ++point) {
         auto* button = new QToolButton(holder);
         button->setObjectName(QStringLiteral("propertiesLevelsPoint%1").arg(point));
         button->setText(pointNames[point]);
         button->setAccessibleName(pointNames[point]);
+        if (properties_) {
+            const QStringList icons{QStringLiteral("curves.blackPoint"), QStringLiteral("curves.grayPoint"),
+                                    QStringLiteral("curves.whitePoint")};
+            button->setIcon(icon(icons.at(point)));
+            button->setToolTip(pointNames.at(point));
+        }
         pointRow->addWidget(button);
         connect(button, &QToolButton::clicked, this, [this, point] { emit levelsPickRequested(point); });
     }
-    layout->addLayout(pointRow);
-    auto* histogram = new LevelsStrip(false, 100, holder);
+    if (properties_) pointRow->addStretch();
+    auto* histogram = new LevelsStrip(false, properties_ ? 80 : 100, holder, properties_);
     histogram->setObjectName(QStringLiteral("propertiesLevelsHistogram"));
     layout->addWidget(histogram);
     auto* input = new TriangleSlider(3, holder);
@@ -341,13 +450,43 @@ void AdjustmentControls::addLevelsHandles()
     input->setColor(1, QColor(128, 128, 128));
     input->setColor(2, Qt::white);
     layout->addWidget(input);
-    layout->addWidget(new LevelsStrip(true, 16, holder));
+    auto* ramp = new LevelsStrip(true, 16, holder);
+    layout->addWidget(ramp);
     auto* output = new TriangleSlider(2, holder);
     output->setObjectName(QStringLiteral("propertiesLevelsOutput"));
     output->setColor(0, Qt::black);
     output->setColor(1, Qt::white);
     layout->addWidget(output);
-    layout_->insertWidget(1, holder);
+    if (properties_) {
+        const auto fields = [this](const QStringList& keys) {
+            auto* line = new QHBoxLayout;
+            line->setSpacing(4);
+            if (keys.size() == 2) {
+                line->addStretch();
+                line->addWidget(new QLabel(tr("Output Levels:")));
+            }
+            for (const auto& key : keys) {
+                if (keys.size() == 3 && key != keys.first()) line->addStretch();
+                for (const Row& row : rows_) {
+                    if (row.key.section(QLatin1Char('.'), -1) == key)
+                        line->addWidget(row.widget);
+                }
+            }
+            if (keys.size() == 2) line->addStretch();
+            return line;
+        };
+        layout->insertLayout(layout->indexOf(ramp), fields({QStringLiteral("inputBlack"),
+                            QStringLiteral("gamma"), QStringLiteral("inputWhite")}));
+        layout->addLayout(fields({QStringLiteral("outputBlack"), QStringLiteral("outputWhite")}));
+        for (auto* slider : {input, output}) {
+            slider->setFocusPolicy(Qt::StrongFocus);
+            slider->setAccessibleName(slider == input ? tr("Input Levels") : tr("Output Levels"));
+            connect(slider, &TriangleSlider::dragEnded, this, &AdjustmentControls::gestureEnded);
+        }
+        insert(holder);
+    } else {
+        layout_->insertWidget(1, holder);
+    }
     const auto slider = [this](const QString& key) {
         const QStringList prefixes{QString(), QStringLiteral("red."), QStringLiteral("green."), QStringLiteral("blue.")};
         return qobject_cast<QSlider*>(controlForTest(prefixes.value(groups_->currentIndex()) + key));
@@ -467,6 +606,7 @@ void AdjustmentControls::showGroup(int group)
     for (const Row& row : rows_) {
         row.widget->setVisible(row.group < 0 || row.group == group);
     }
+    refreshReadouts();
 }
 
 bool AdjustmentControls::levelsClippingParameters(int& channel, int& black, int& white) const

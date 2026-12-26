@@ -382,6 +382,54 @@ pub(super) fn color_range_apply(
     range: i32,
     invert: bool,
 ) -> bool {
+    apply_range(
+        view, None, select, samples, fuzziness, localized, range, invert,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn color_range_apply_to_mask(
+    view: Pin<&mut PictureView>,
+    path: &QString,
+    select: i32,
+    samples: &QString,
+    fuzziness: i32,
+    localized: bool,
+    range: i32,
+    invert: bool,
+) -> bool {
+    let path = path.to_string();
+    let rust = view.rust();
+    if rust.layer_target.single() != Some(path.as_str())
+        || rust.layers.edit_target().as_ref() != Some(&path)
+        || rust.session.live.transform().is_some()
+        || rust.placement.pending().is_some()
+    {
+        return false;
+    }
+    apply_range(
+        view,
+        Some(path),
+        select,
+        samples,
+        fuzziness,
+        localized,
+        range,
+        invert,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_range(
+    view: Pin<&mut PictureView>,
+    mask_path: Option<String>,
+    select: i32,
+    samples: &QString,
+    fuzziness: i32,
+    localized: bool,
+    range: i32,
+    invert: bool,
+) -> bool {
     let (shape, refine) = {
         let rust = view.rust();
         let Some(doc) = rust.session.doc.as_ref() else {
@@ -436,6 +484,11 @@ pub(super) fn color_range_apply(
                 part.data.read_into(0, &mut data[at..at + part.data.len()]);
             });
         }
+        if mask_path.is_some() {
+            intersect_selection(rust, &mut data, w, doc.height as usize, |x, y| {
+                (x as i32, y as i32)
+            });
+        }
         (
             Selection {
                 width: doc.width,
@@ -445,6 +498,27 @@ pub(super) fn color_range_apply(
             rust.session.selection.is_some(),
         )
     };
+    if let Some(path) = mask_path {
+        use crate::cxxqt_object::edit::Edit;
+        return view.edit("Color Range", |rust| {
+            let Some(doc) = rust.session.doc.as_mut() else {
+                return Edit::None;
+            };
+            let Some(mut mask) =
+                pictura_render::resolve_path(doc, &path).and_then(|layer| layer.mask.clone())
+            else {
+                return Edit::None;
+            };
+            mask.rect = whole(doc);
+            mask.default_color = 0;
+            mask.data = Some(shape.data);
+            if pictura_render::replace_layer_mask(doc, &path, mask) {
+                Edit::Full
+            } else {
+                Edit::None
+            }
+        }) != Edit::None;
+    }
     // Run on a live selection, Color Range narrows it to a subset (CS6).
     let mode = if refine {
         CombineMode::Intersect

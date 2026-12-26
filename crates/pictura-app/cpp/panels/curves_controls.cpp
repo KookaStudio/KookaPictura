@@ -231,6 +231,9 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
         field->setKeyboardTracking(false);
         if (dialog) {
             field->setMinimumWidth(68);
+        } else {
+            field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+            field->setFixedWidth(43);
         }
         connect(field, &QSpinBox::valueChanged, this, [this, field] {
             const auto points = graph_->points();
@@ -253,11 +256,10 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
             points->addWidget(label);
             points->addWidget(field);
         } else {
-            auto* column = new QVBoxLayout;
-            column->setSpacing(2);
-            column->addWidget(label);
-            column->addWidget(field);
-            points->addLayout(column, 1);
+            points->setSpacing(3);
+            label->setText(text + QLatin1Char(':'));
+            points->addWidget(label);
+            points->addWidget(field);
         }
     };
     addField(tr("Input"), input_);
@@ -288,6 +290,7 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
             rail->addWidget(button);
         };
         addTool(target_, QStringLiteral("curves.target"), tr("Adjust a tone on the image"));
+        channelRow_->insertWidget(0, target_);
         addTool(blackPick_, QStringLiteral("curves.blackPoint"), tr("Sample the black point"));
         addTool(grayPick_, QStringLiteral("curves.grayPoint"), tr("Sample the gray point"));
         addTool(whitePick_, QStringLiteral("curves.whitePoint"), tr("Sample the white point"));

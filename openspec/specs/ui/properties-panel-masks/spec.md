@@ -15,8 +15,7 @@ to the layer-mask bridge and each one undoable step, plus a Density control
 (0-100 %), a Feather control (0-250 px, one decimal), and an Invert button.
 Density and Feather MUST show the mask's stored values, preview while dragged,
 and record one undo step per committed change; Invert MUST flip the mask pixels
-in one undo step. The Mask tab and section SHALL be absent for a layer without a
-mask, and the existing adjustment page behavior SHALL be unchanged.
+in one undo step. An unmasked pixel or adjustment layer SHALL offer the Masks page with creation controls and disabled refinements.
 
 #### Scenario: A masked layer shows the section [lmk_props]
 
@@ -26,14 +25,14 @@ mask, and the existing adjustment page behavior SHALL be unchanged.
 
 #### Scenario: The section is absent without a mask [lmk_props_absent]
 
-- **WHEN** the active layer has no mask
-- **THEN** the Properties panel shows no Mask tab and no Mask section
+- **WHEN** the active pixel layer has no mask
+- **THEN** the Masks page shows No mask selected and disabled refinements
 
 #### Scenario: Delete clears the mask from the panel [lmk_props_delete]
 
 - **WHEN** the user activates Delete in the Mask section
 - **THEN** the mask is removed from the active layer in one undo step and the
-  Mask tab disappears
+  mask editor closes while the Masks button remains
 
 #### Scenario: Density and Feather edit the mask [lmk_props_refine]
 

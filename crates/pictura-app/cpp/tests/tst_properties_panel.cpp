@@ -361,12 +361,21 @@ void PropertiesPanelTest::thresholdHistogramShowsLowerLayers()
     auto* slider = panel_->controlForTest(QStringLiteral("level"));
     QVERIFY(histogram && slider);
     auto* layout = qobject_cast<QVBoxLayout*>(slider->parentWidget()->layout());
-    QVERIFY(layout && layout->indexOf(histogram) > 0);
-    QVERIFY(layout->itemAt(0)->layout());
-    QVERIFY(layout->indexOf(histogram) < layout->indexOf(slider));
+    QVERIFY(layout);
+    QCOMPARE(layout->indexOf(histogram), 0);
+    QCOMPARE(layout->indexOf(slider), 1);
+    QVERIFY(layout->count() >= 3);
+    auto* valueRow = layout->itemAt(2)->layout();
+    auto* field = slider->parentWidget()->findChild<QDoubleSpinBox*>(QStringLiteral("adjustmentField.level"));
+    QVERIFY(valueRow && field && valueRow->indexOf(field) >= 0);
     QCOMPARE(histogram->binForTest(90), 256u * 255);
     QCOMPARE(histogram->binForTest(0), 0u);
     QCOMPARE(histogram->binForTest(180), 0u);
+    auto* level = qobject_cast<QSlider*>(slider);
+    QVERIFY(level);
+    level->setValue(97);
+    QCOMPARE(field->value(), 97.0);
+    panel_->commitForTest();
 }
 
 void PropertiesPanelTest::thresholdHistogramRefreshesSourceAndSelection()
@@ -619,7 +628,7 @@ void PropertiesPanelTest::maskSectionAppearsForAMaskedLayer()
     panel_->setView(view_);
     panel_->refresh();
     QVERIFY2(!panel_->maskSectionVisibleForTest(), "no mask section without a mask");
-    QVERIFY2(!panel_->maskTabForTest()->isVisibleTo(panel_), "no Mask tab without a mask");
+    QVERIFY2(panel_->maskTabForTest()->isVisibleTo(panel_), "Masks offers creation without a mask");
 
     QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
     panel_->refresh();
@@ -632,7 +641,7 @@ void PropertiesPanelTest::maskSectionAppearsForAMaskedLayer()
     remove->click();
     panel_->refresh();
     QVERIFY2(!panel_->maskSectionVisibleForTest(), "section gone after delete");
-    QVERIFY2(!panel_->maskTabForTest()->isVisibleTo(panel_), "Mask tab gone after delete");
+    QVERIFY2(panel_->maskTabForTest()->isVisibleTo(panel_), "Masks remains available after delete");
     QVERIFY(!pictura::layers_api::rowAt(*view_, 0).hasMask);
 }
 
@@ -669,6 +678,9 @@ void PropertiesPanelTest::vectorMaskSectionAppears()
     QVERIFY(vector_mask_add(*view_, QStringLiteral("hide-all")));
     panel_->refresh();
     panel_->maskTabForTest()->click();
+    auto* vectorTab = panel_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskTab"));
+    QVERIFY(vectorTab);
+    vectorTab->click();
     QVERIFY2(panel_->vectorMaskSectionVisibleForTest(), "section back with a new mask");
     auto* remove = panel_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskDelete"));
     QVERIFY(remove);
@@ -970,7 +982,7 @@ void PropertiesPanelTest::pixelLayerHeaderAndTabs()
     QCOMPARE(panel_->messageForTest(), QStringLiteral("Pixel Layer"));
     QVERIFY(panel_->pictureTabForTest());
     QVERIFY(panel_->pictureTabForTest()->isVisibleTo(panel_));
-    QVERIFY(!panel_->maskTabForTest()->isVisibleTo(panel_));
+    QVERIFY(panel_->maskTabForTest()->isVisibleTo(panel_));
     auto* pixel = panel_->pixelLayerForTest();
     QVERIFY(pixel);
     QVERIFY(pixel->isVisibleTo(panel_));

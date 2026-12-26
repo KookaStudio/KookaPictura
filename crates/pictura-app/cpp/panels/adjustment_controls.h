@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QByteArray>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtWidgets/QWidget>
@@ -17,6 +18,7 @@ class QVBoxLayout;
 
 namespace pictura {
 
+class ColorRangeBar;
 class HistogramView;
 class PictureView;
 
@@ -31,6 +33,9 @@ class AdjustmentControls : public QWidget {
 
 public:
     explicit AdjustmentControls(QWidget* parent = nullptr);
+
+    void setPropertiesMode();
+    void setGradientBlock(const QByteArray& block);
 
     // Rebuild for `page` when its set of controls differs from the built one;
     // otherwise reload the values (never while `holdValues`).
@@ -50,6 +55,7 @@ public:
     QWidget* controlForTest(const QString& key) const;
 
 signals:
+    void gradientChanged(const QByteArray& block);
     void valueChanged(const QString& key, double value);
     void levelsPickRequested(int point);
     void levelsChannelChanged();
@@ -82,6 +88,15 @@ private:
     void addColor(const QStringList& cells);
     void addCurves();
     void addLevelsHandles();
+    void addGradientMap();
+    void arrangeProperties();
+    void addPhotoFilter(const QStringList& cells);
+    void refreshReadouts();
+    ColorRangeBar* spectrum_ = nullptr;
+    bool properties_ = false;
+    QLabel* mixerTotal_ = nullptr;
+    QByteArray gradientBlock_;
+    std::function<void()> reloadGradient_;
     void showGroup(int group);
     void loadCurve();
 
