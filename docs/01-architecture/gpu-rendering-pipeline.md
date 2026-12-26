@@ -520,7 +520,7 @@ Not fetched or not usable in this pass:
   `04-image-ops/bit-depth-and-conversion.md` and `01-architecture/performance-targets.md`.
 - **Linux driver matrix.** Which Vulkan drivers and versions are required for the
   zero-copy path, and what the guaranteed fallback is. Resolve in
-  `ARCH-013` build-and-packaging and `11-cross-cutting/testing-strategy.md`.
+  [`ARCH-014` build-and-packaging](build-and-packaging.md) and `11-cross-cutting/testing-strategy.md`.
 - **Dirty-region scope (Stage 1).** Which operations are safely region-composable
   (per-pixel, order-independent across disjoint rects) and which must force a
   full recomposite (colour-mode change, document size, adjustment layers with

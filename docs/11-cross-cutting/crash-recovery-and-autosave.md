@@ -10,7 +10,7 @@
   File Path and Auto Save Format image resources to PSD/PSB. CS5 and earlier
   blocked the UI while saving and had no automatic recovery.
 - **Depends on:** `ARCH-009` undo-history, `ARCH-008` document-model,
-  `ARCH-006` gpu-rendering-pipeline, `ARCH-012` file-formats,
+  `ARCH-006` gpu-rendering-pipeline, `ARCH-010` file-formats,
   `ARCH-002` preference-storage, `11-cross-cutting/update-and-versioning.md`,
   `10-workflow-io/save-and-save-as.md`, `10-workflow-io/scratch-disks-and-memory.md`.
 
@@ -93,7 +93,7 @@ and format travel with the saved document.
 - **Target:** every open document that is **modified since its last checkpoint**
   (a dirty bit driven by the document revision counter from `ARCH-009`).
 - **Content:** a PSD/PSB snapshot written with the normal serializer
-  (`ARCH-012`), plus the Auto Save resources (`Auto Save File Path`,
+  (`ARCH-010`), plus the Auto Save resources (`Auto Save File Path`,
   `Auto Save Format`) so the snapshot names its own origin and format, as CS6
   does. Document pixels and structure are complete; History is not.
 - **When:** at the Auto Save interval (a timer per document, staggered so all
@@ -385,7 +385,7 @@ that must match the CS6 shell and be screen-reader accessible.
   serialized; tile-diffusion model; crash recovery must use autosave),
   `docs/01-architecture/file-formats.md` (PSD serializer, 8/16/32-bit, PSB),
   `docs/02-ui-ux/preferences.md` (File Handling defaults, `Save in Background`,
-  Auto Save), `docs/01-architecture/build-and-packaging.md` (XDG/Flatpak state
+  Auto Save), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) (XDG/Flatpak state
   paths).
 
 Whether CS6 shows a recovery chooser or silently opens the latest backup, and

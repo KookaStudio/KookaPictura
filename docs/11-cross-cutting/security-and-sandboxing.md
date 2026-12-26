@@ -4,7 +4,7 @@
 - **Status:** `Draft`
 - **Parity tier:** `Core` (memory safety, untrusted-input hardening, path handling); **`Non-goal (CS6)`** for in-process parity with Adobe plug-in trust — Kooka Pictura proposes an out-of-process sandbox for untrusted plug-ins and a script permission model that CS6 does not have.
 - **New in CS6:** `No` — CS6 has no application sandbox, no plug-in signing/verification, and no script permission model. Native 8BF plug-ins and ExtendScript run in-process with full user privileges (`ARCH-011`). Kooka Pictura's sandboxing is a Linux-native addition, not CS6 parity.
-- **Depends on:** `01-architecture/system-architecture.md` (`ARCH-001`), `01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`), `01-architecture/file-formats.md` (`ARCH-011` provisional), `01-architecture/build-and-packaging.md`, `11-cross-cutting/error-handling.md` (`XC-004`), `11-cross-cutting/localization.md` (`XC-001`), `11-cross-cutting/logging-and-telemetry.md` (`XC-003`), `00-overview/licensing-and-provenance.md`.
+- **Depends on:** `01-architecture/system-architecture.md` (`ARCH-001`), `01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`), `01-architecture/file-formats.md` (`ARCH-011` provisional), [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md), `11-cross-cutting/error-handling.md` (`XC-004`), `11-cross-cutting/localization.md` (`XC-001`), `11-cross-cutting/logging-and-telemetry.md` (`XC-003`), `00-overview/licensing-and-provenance.md`.
 
 > Sandbox design below is a **design proposal**. Rust crate names are provisional. Rust codec safety posture reflects the published crates at the versions cited; it is not a guarantee and must be re-verified per release via `cargo-audit`.
 
@@ -48,7 +48,7 @@ Kooka Pictura cannot be "CS6-parity secure" because CS6 has no security architec
 | Module allowlist | path list | empty (deny) | per-script | `ARCH-011`. |
 | Decoder resource limits | struct | conservative | width/height/bytes/time | `image::Limits`-style guards. |
 | Decompression-bomb ratio | float | 100× | 1–n | PSD ZIP / PNG / EXR expansion guard. |
-| Flatpak filesystem args | finish-args | minimal | `:ro`, `xdg-*`, `--filesystem` | See `build-and-packaging.md`. |
+| Flatpak filesystem args | finish-args | minimal | `:ro`, `xdg-*`, `--filesystem` | See [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md). |
 | Sandbox helper memory cap | bytes | 512 MiB *(proposal)* | ≥1 tile | Crash isolation for decoders/plug-ins. |
 
 ## Algorithms & pipeline
@@ -116,7 +116,7 @@ Per `ARCH-011`: primary engine is QuickJS via `rquickjs`, with `set_memory_limit
 
 Flatpak's default sandbox already provides the profile this spec wants: no host files except the runtime, app, `~/.var/app/$FLATPAK_ID`, and `$XDG_RUNTIME_DIR/app/$FLATPAK_ID` (the latter two writable); **no network**; no device nodes; limited syscalls; filtered session D-Bus; no host X11/system-bus/PulseAudio by default.
 
-Proposed `finish-args` policy (see `build-and-packaging.md`):
+For the current grants, see [`ARCH-014`](../01-architecture/build-and-packaging.md#edge-cases). The following table describes the proposed `finish-args` policy.
 
 | Need | Grant | Rationale |
 |---|---|---|
@@ -225,7 +225,7 @@ Found via search, **not fetched** (leads):
 - Adobe security bulletins / Photoshop CS6 CVE advisories — not fetched; the claim that native parsers were a historical exploit vector is general and unverified for CS6 specifically.
 - `https://docs.flatpak.org/en/latest/portals.html` and the `xdg-desktop-portal` API docs — referenced for portal details; not fetched in this pass.
 
-Internal cross-references (not sources): `docs/01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`) — capability bits, `catch_unwind`, QuickJS limits, sandbox tiers; `docs/01-architecture/system-architecture.md` (`ARCH-001`) — single-process model, core-subprocess proposal, scratch/GPU recovery; `docs/01-architecture/file-formats.md` — format matrix and crate choices; `docs/01-architecture/build-and-packaging.md` — Flatpak/AppImage/native packaging.
+Internal cross-references (not sources): `docs/01-architecture/plugin-and-scripting-abi.md` (`ARCH-011`) — capability bits, `catch_unwind`, QuickJS limits, sandbox tiers; `docs/01-architecture/system-architecture.md` (`ARCH-001`) — single-process model, core-subprocess proposal, scratch/GPU recovery; `docs/01-architecture/file-formats.md` — format matrix and crate choices; [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) — Flatpak/AppImage/native packaging.
 
 ## Open questions
 
@@ -233,7 +233,7 @@ Internal cross-references (not sources): `docs/01-architecture/plugin-and-script
 - **Out-of-process decode/plug-in host: worth the IPC cost?** *Resolve:* measure tile round-trip latency across shared memory vs. the crash-isolation benefit (`ARCH-001` open question).
 - **Which decoders require native/`unsafe` backends** (e.g. `jpeg2k`/OpenJPEG, `libraw`, Ghostscript for PDF/EPS) and whether they must be sandboxed rather than merely limits-guarded. *Resolve:* per-crate audit in `file-formats.md`.
 - **WASM (`wasmtime`) as a third plug-in tier** for pure-compute plug-ins. *Resolve:* prototype + ABI review (`ARCH-011`).
-- **Flatpak `finish-args` final set.** This spec proposes a policy; the exact manifest is a packaging decision. *Resolve:* `build-and-packaging.md` + Flathub requirements.
+- **Flatpak `finish-args` final set.** This spec proposes a policy; the exact manifest is a packaging decision. *Resolve:* [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) + Flathub requirements.
 - **Script permission persistence and revocation UX.** Storing grants is an attack surface (auto-run notifiers). *Resolve:* security review with `ARCH-011`'s Script Events Manager.
 - **Telemetry endpoint and whether any network permission ships at 1.0.** *Resolve:* product/legal decision (`XC-003`).
 - **Fuzzing coverage target and CI budget** for the codec corpus. *Resolve:* testing-strategy spec.

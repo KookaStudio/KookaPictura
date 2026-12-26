@@ -157,7 +157,7 @@ Widgets, not QML: dense docked grid with menu/keyboard management, consistent wi
 - **Duplicate colors** — CS6 does not document de-duplication, so adding twice is allowed *(inferred)*.
 - **High-contrast / dark theme** — cell borders and the add-cell glyph must stay visible on dark swatches.
 - **Keyboard-only** — grid navigation, add, delete, and rename must be reachable without a pointer.
-- **Linux preset paths** — discovery under `~/.config` / `~/.local/share` (`ARCH-004` build-and-packaging).
+- **Linux preset paths** — discovery under `~/.config` / `~/.local/share` ([`ARCH-014` build-and-packaging](../../01-architecture/build-and-packaging.md)).
 
 ## Parity acceptance criteria
 

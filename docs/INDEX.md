@@ -12,10 +12,8 @@ Full file listing with status. Statuses: `planned` (not written), `stub`,
 > are **not CS6**; see `11-cross-cutting/open-questions.md` §A for the full
 > corrected-attribution list.
 >
-> **One file was never written:** `01-architecture/build-and-packaging.md`
-> (`ARCH-014`). The `**Depends on:**` lines that name it point at a spec that
-> does not exist; the gap and its issue are tracked in
-> [`dev/doc-code-parity-gaps.md`](dev/doc-code-parity-gaps.md) (`ARCH-1`, #494).
+> **Architecture IDs** — `ARCH-012` is unassigned. Performance Targets
+> keeps `ARCH-013` and Build and Packaging uses `ARCH-014`.
 
 ## Root
 
@@ -52,7 +50,7 @@ Full file listing with status. Statuses: `planned` (not written), `stub`,
 | `plugin-and-scripting-abi.md` | Plugin ABI + scripting host design | planned |
 | `file-formats.md` | PSD/PSB/TIFF/PNG/JPEG/RAW read-write matrix | draft |
 | `performance-targets.md` | Latency/throughput budgets | planned |
-| `build-and-packaging.md` | Linux packaging: Flatpak/AppImage/native | planned |
+| [`build-and-packaging.md`](01-architecture/build-and-packaging.md) | Linux build, AppImage, Debian, RPM, Snap and Flatpak | draft |
 
 ## 02-ui-ux
 

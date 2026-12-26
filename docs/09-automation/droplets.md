@@ -4,7 +4,7 @@
 - **Status:** `Draft`
 - **Parity tier:** `Core` — droplets exist in CS6 Standard and Extended; the *executable-wrapper* form is platform-specific and is re-expressed on Linux (see below).
 - **New in CS6:** `No` — `File > Automate > Create Droplet` and droplet playback are unchanged from CS5; droplet options follow the Batch options.
-- **Depends on:** `AUTO-001` (actions), `AUTO-003` (batch-processing), `AUTO-010` (rust-scripting-replacement), `01-architecture/build-and-packaging`, `00-overview/feasibility-and-non-goals`.
+- **Depends on:** `AUTO-001` (actions), `AUTO-003` (batch-processing), `AUTO-010` (rust-scripting-replacement), [`ARCH-014`](../01-architecture/build-and-packaging.md), `00-overview/feasibility-and-non-goals`.
 
 ## CS6 behavior
 

@@ -148,7 +148,7 @@ process gate, not a module.
 
 `None`. The only Qt-specific obligation is the **LGPLv3/GPLv3/commercial**
 licensing of Qt6 itself, which affects linking and distribution strategy (see
-`01-architecture/build-and-packaging.md`). Static linking Qt generally requires
+[Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md)). Static linking Qt generally requires
 either GPL compliance or a commercial Qt license; dynamic linking under LGPL has
 notices and relinking obligations. *Counsel review required before distribution.*
 

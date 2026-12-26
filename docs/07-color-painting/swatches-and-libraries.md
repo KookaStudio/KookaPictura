@@ -178,7 +178,7 @@ Widgets, not QML: dense docked grid with keyboard/menu-driven management, consis
 - **Preset folder discovery** — a library dropped into `Presets/Swatches` appears in the menu only after restart; the app should mirror that or document a refresh.
 - **Concurrent edits** — external modification of a library file between load and save.
 - **Undo/redo** — deleting a swatch has no History entry; provide a local undo affordance or accept CS6's lack of one *(inferred; verify)*.
-- **Linux paths** — preset discovery under `~/.config`/`~/.local/share` per packaging (`01-architecture/build-and-packaging.md`).
+- **Linux paths** — preset discovery under `~/.config`/`~/.local/share` per packaging ([Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md)).
 
 ## Parity acceptance criteria
 

@@ -9,8 +9,8 @@
   both of which must be exercised by this strategy. See
   `11-cross-cutting/crash-recovery-and-autosave.md`.
 - **Depends on:** `ARCH-003` performance-targets, `ARCH-008` document-model,
-  `ARCH-011` file-formats, `ARCH-012` undo-history, `ARCH-004`
-  build-and-packaging, `11-cross-cutting/crash-recovery-and-autosave.md`,
+  `ARCH-011` file-formats, `ARCH-009` undo-history,
+  [`ARCH-014` build-and-packaging](../01-architecture/build-and-packaging.md), `11-cross-cutting/crash-recovery-and-autosave.md`,
   `00-overview/licensing-and-provenance.md`.
 
 > The repository contains a working implementation; this file stays the
@@ -153,7 +153,7 @@ committed as "expected output" of our own code.
   (structural equality + pixel equality at the document bit depth).
 - **Undo invariants:** for any command sequence `C`, `undo(replay(C))` restores
   the pre-state hash; `redo` restores the post-state; non-linear and snapshot
-  behavior per `ARCH-012`.
+  behavior per `ARCH-009`.
 - **Blend algebra:** commutativity/identity where the mode mathematically
   has it, plus boundary tests at 0/1 alpha and 0/255/65535 codes.
 - **Selection algebra:** union/intersect/subtract are associative/commutative as
@@ -279,7 +279,7 @@ rather than through a custom tool.
   tests (fixed RNG seed and deterministic tile order); it never serializes to
   PSD and is inert in production.
 - Round-trip tests rely on the document exposing a stable **structural hash**
-  and **revision counter** (`ARCH-008`, `ARCH-012`), which are already proposed
+  and **revision counter** (`ARCH-008`, `ARCH-009`), which are already proposed
   there.
 
 ## Edge cases

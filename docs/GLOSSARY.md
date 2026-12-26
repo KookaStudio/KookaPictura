@@ -333,7 +333,7 @@ The `Type` column is one of:
 | FilterError | code | Error returned by filter operations for unsupported buffers or invalid parameters instead of panicking; variants include Unsupported and InvalidParams. | crates/pictura-filters/src/lib.rs:33 ; openspec/specs/imaging/filter-application/spec.md:6 |
 | Find Dark & Light Colors | cs6 | Auto Color Correction algorithm that finds the average lightest and darkest pixels to maximize contrast with minimal clipping; used by Auto Color with Snap Neutral Midtones. | docs/04-image-ops/adjustments/levels.md:172 |
 | Find Edges | cs6 | No-dialog Stylize filter that emphasizes significant transitions as dark lines on a white background using a gradient operator. | docs/06-filters/stylize-filters.md:20 |
-| Flatpak | project | Primary sandboxed Linux distribution target; Snap and AppImage were dropped. | docs/01-architecture/build-and-packaging.md:16 |
+| Flatpak | project | Sandboxed Linux package using the KDE runtime. | docs/01-architecture/build-and-packaging.md:63 |
 | flatten | code | Flattens a layer tree into records in on-disk order, emitting a divider, then children, then the folder record for each group. | crates/pictura-codec/src/lib.rs:737 |
 | Flatten Image | cs6 | Destructive command that merges all visible layers into one Background layer, discards hidden layers, and fills leftover transparency with white. | docs/05-layers/merge-and-flatten.md:47 |
 | flatten_rows | code | Flattens the whole tree depth-first, topmost-first, as `(path, depth)` rows; each container is walked last index to 0 because `Layer.children` is bottom-first. | crates/pictura-render/src/document_ops/layer_ops.rs:235 |

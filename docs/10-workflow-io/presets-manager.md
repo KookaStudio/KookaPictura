@@ -138,7 +138,7 @@ application folder.
 | Discovery precedence | user dir first, then system, then Flatpak |
 | Migration source | CS6 `Presets/` folder, opt-in import only (`WF-023`, independent-creation) |
 
-See `01-architecture/build-and-packaging.md` for the Flatpak/AppImage path
+See [Build and Packaging (`ARCH-014`)](../01-architecture/build-and-packaging.md) for the Flatpak/AppImage path
 policy.
 
 ## UI surface
