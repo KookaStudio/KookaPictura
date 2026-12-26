@@ -14,6 +14,9 @@ use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
+
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
 
@@ -27,6 +30,9 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        /// Sample only the selected layer at its position on the document canvas.
+        fn match_color_layer_thumbnail(view: &PictureView, path: &QString, size: u32) -> QImage;
+
         /// The target's Lab statistics — mean then standard deviation, three
         /// channels each — over the whole active layer, restricted to the
         /// selection when `use_selection` is set. Empty when there is no

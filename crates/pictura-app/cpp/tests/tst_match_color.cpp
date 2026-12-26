@@ -27,6 +27,9 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QGroupBox>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 
@@ -44,6 +47,8 @@ private slots:
     void cancelRestoresExactly();
     void neutralizeCommitsOneStateAndUndoRestores();
     void secondDocumentFeedsTheSource();
+    void dialogLayout();
+    void sourceFeedback();
     void slidersAreLaidOutWithTheirFields();
     void ignoreSelectionSpansTheWholeLayer();
     void statisticsRoundTripThroughSaveLoad();
@@ -334,10 +339,84 @@ void MatchColorTest::secondDocumentFeedsTheSource()
     QVERIFY(red);
 }
 
+void MatchColorTest::dialogLayout()
+{
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("cast.png")));
+    QVERIFY(view_->set_layer_name(0, QStringLiteral("Layer 0")));
+    pictura::MatchColorDialog dialog(view_, window_->imageView(), sources());
+    dialog.show();
+    auto* target = dialog.findChild<QLabel*>(QStringLiteral("matchColorTarget"));
+    auto* destination = dialog.findChild<QGroupBox*>(QStringLiteral("matchColorDestination"));
+    auto* options = dialog.findChild<QGroupBox*>(QStringLiteral("matchColorOptions"));
+    auto* statistics = dialog.findChild<QGroupBox*>(QStringLiteral("matchColorStatistics"));
+    auto* buttons = dialog.findChild<QDialogButtonBox*>();
+    auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorPreview"));
+    auto* slider = dialog.findChild<QSlider*>(QStringLiteral("matchColorFadeSlider"));
+    QVERIFY(target && destination && options && statistics && buttons && preview && slider);
+    QCOMPARE(target->text(), QStringLiteral("cast.png (Layer 0, RGB/8)"));
+    QVERIFY(destination->isAncestorOf(options));
+    QCOMPARE(buttons->orientation(), Qt::Vertical);
+    const int initialWidth = slider->width();
+    for (int extra : {0, 120}) {
+        dialog.resize(dialog.size() + QSize(extra, extra));
+        QCoreApplication::processEvents();
+        QVERIFY(destination->geometry().bottom() < statistics->y());
+        QVERIFY(destination->geometry().right() < buttons->x());
+        QVERIFY(buttons->geometry().bottom() < preview->y());
+        QVERIFY(statistics->geometry().right() < preview->x());
+    }
+    QVERIFY(slider->width() > initialWidth);
+    dialog.reject();
+}
+
+void MatchColorTest::sourceFeedback()
+{
+    QVERIFY(openImage(Qt::red, QStringLiteral("source.png")));
+    QVERIFY(view_->select_rect(2, 2, 6, 6, QStringLiteral("new"), 0.0));
+    const QString patch = view_->layer_via_copy(view_->active_layer_path());
+    QVERIFY(!patch.isEmpty());
+    QVERIFY(view_->set_layer_name_path(patch, QStringLiteral("Patch")));
+    QVERIFY(openImage(Qt::blue, QStringLiteral("target.png")));
+    pictura::MatchColorDialog dialog(view_, window_->imageView(), sources());
+    auto* source = dialog.findChild<QComboBox*>(QStringLiteral("matchColorSource"));
+    auto* layer = dialog.findChild<QComboBox*>(QStringLiteral("matchColorLayer"));
+    auto* image = dialog.findChild<QLabel*>(QStringLiteral("matchColorThumbnail"));
+    auto* useSource = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorUseSourceSelection"));
+    auto* useTarget = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorUseTargetSelection"));
+    auto* ignore = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorIgnoreSelection"));
+    QVERIFY(source && layer && image && useSource && useTarget && ignore);
+    const auto center = [image]() {
+        const auto thumb = image->pixmap().toImage();
+        return thumb.pixelColor(thumb.rect().center());
+    };
+    QVERIFY(!layer->isEnabled());
+    QCOMPARE(layer->currentText(), view_->layer_name(0));
+    QVERIFY(!(source->model()->index(1, 0).flags() & Qt::ItemIsEnabled));
+    QVERIFY(!useSource->isEnabled() && !useTarget->isEnabled() && !ignore->isEnabled());
+    QVERIFY(center().blue() > center().red());
+    source->setCurrentIndex(2);
+    QVERIFY(layer->isEnabled() && useSource->isEnabled());
+    QVERIFY(center().red() > center().blue());
+    useSource->setChecked(true);
+    const int patchIndex = layer->findText(QStringLiteral("Patch"));
+    QVERIFY(patchIndex > 0);
+    layer->setCurrentIndex(patchIndex);
+    QVERIFY(!image->pixmap().isNull());
+    QCOMPARE(center().alpha(), 0);
+    const auto patchImage = image->pixmap().toImage();
+    QCOMPARE(patchImage.pixelColor(patchImage.width() / 4, patchImage.height() / 4), QColor(Qt::red));
+    source->setCurrentIndex(0);
+    QVERIFY(!layer->isEnabled() && !useSource->isEnabled());
+    QVERIFY(!useSource->isChecked());
+    QVERIFY(center().blue() > center().red());
+    dialog.reject();
+}
+
 void MatchColorTest::slidersAreLaidOutWithTheirFields()
 {
     QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("cast.png")));
     pictura::MatchColorDialog dialog(view_, window_->imageView(), sources());
+    dialog.show();
     // Each slider is parented into the dialog's layout and moves its field.
     struct {
         const char* slider;
@@ -352,6 +431,8 @@ void MatchColorTest::slidersAreLaidOutWithTheirFields()
         auto* spin = dialog.findChild<QSpinBox*>(QString::fromUtf8(row.spin));
         QVERIFY(slider && spin);
         QVERIFY(slider->parentWidget() != nullptr);
+        QVERIFY(slider->y() >= spin->geometry().bottom());
+        QVERIFY(slider->width() > spin->width());
         QCOMPARE(slider->value(), spin->value());
         slider->setValue(spin->value() + 1);
         QCOMPARE(spin->value(), slider->value());
@@ -381,8 +462,10 @@ void MatchColorTest::ignoreSelectionSpansTheWholeLayer()
     {
         // Checked, "Ignore Selection When Applying Adjustment" spans the layer.
         pictura::MatchColorDialog dialog(view_, window_->imageView(), sources());
-        dialog.findChild<QCheckBox*>(QStringLiteral("matchColorIgnoreSelection"))
-            ->setChecked(true);
+        auto* ignore = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorIgnoreSelection"));
+        auto* target = dialog.findChild<QCheckBox*>(QStringLiteral("matchColorUseTargetSelection"));
+        QVERIFY(ignore && ignore->isEnabled() && target && target->isEnabled());
+        ignore->setChecked(true);
         dialog.findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"))
             ->setChecked(true);
         dialog.accept();

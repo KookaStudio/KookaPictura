@@ -1,10 +1,11 @@
 use super::*;
 
+use super::super::image_view::layer_thumbnail_positioned;
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QString;
+use cxx_qt_lib::{QImage, QString};
 use pictura_core::{Plane, PsdRect};
 use pictura_paint::stamp::{layer_surface, surface_from_composite};
 use pictura_render::{
@@ -33,6 +34,19 @@ pub(super) fn selection_plane(view: &PictureView, use_selection: bool) -> Option
 
 pub(super) fn stats_vec(stats: MatchColorStats) -> Vec<f64> {
     stats.mean.iter().chain(stats.std.iter()).copied().collect()
+}
+
+pub(super) fn match_color_layer_thumbnail(view: &PictureView, path: &QString, size: u32) -> QImage {
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return QImage::default();
+    };
+    let Some(layer) = pictura_render::resolve_path(doc, &path.to_string()) else {
+        return QImage::default();
+    };
+    pictura_core::memory::eviction::transient(|| {
+        layer_thumbnail_positioned(layer, doc.width, doc.height, size)
+    })
+    .unwrap_or_default()
 }
 
 pub(super) fn match_color_target_stats(view: &PictureView, use_selection: bool) -> Vec<f64> {

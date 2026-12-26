@@ -3,11 +3,13 @@
 #include <QtCore/QPointer>
 #include <QtCore/QList>
 #include <QtCore/QString>
+#include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
 class QCheckBox;
 class QComboBox;
 class QIODevice;
+class QLabel;
 class QSlider;
 class QSpinBox;
 
@@ -55,6 +57,7 @@ signals:
 private:
     void buildUi();
     void rebuildLayerCombo();
+    void updateThumbnail();
     void recomputeStats();
     void applyPreview();
     void cancelPreview();
@@ -71,7 +74,11 @@ private:
 
     QComboBox* sourceCombo_ = nullptr;
     QComboBox* layerCombo_ = nullptr;
-    QList<QString> layerPaths_;
+    QLabel* layerLabel_ = nullptr;
+    QLabel* thumbnail_ = nullptr;
+    QString targetLayer_;
+    QImage targetImage_;
+    QList<double> loadedStats_;
     QCheckBox* useSourceSelection_ = nullptr;
     QCheckBox* useTargetSelection_ = nullptr;
     QCheckBox* ignoreSelection_ = nullptr;

@@ -408,6 +408,10 @@ QWidget#layersFilterBar QToolButton:checked { background: ${surface-control-acti
 QWidget#layersFilterBar QToolButton#layersFilterToggle:checked { background: ${selection}; color: ${content-on-selection}; }
 
 QPushButton { background: ${surface-control}; color: ${content-control}; border: 1px solid ${border-control}; border-radius: 3px; padding: 4px 10px; }
+QDialog#matchColorDialog QDialogButtonBox QPushButton { min-width: 46px; padding: 3px 5px; border-radius: 11px; }
+QDialog#matchColorDialog QSlider::handle:horizontal { width: 12px; margin: -8px 0; }
+QDialog#matchColorDialog QGroupBox { border-radius: 0; }
+QDialog#matchColorDialog QGroupBox::title { left: 15px; font-weight: 400; }
 QPushButton:hover { background: ${surface-control}; border-color: ${border-control}; }
 QPushButton:pressed { background: ${surface-control-pressed}; }
 QPushButton:checked { background: ${surface-control-pressed}; border-color: ${border-input}; }

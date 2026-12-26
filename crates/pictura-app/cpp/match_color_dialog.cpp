@@ -5,8 +5,11 @@
 
 #include "match_color_dialog.h"
 #include "frame.h"
+#include "dialogs.h"
+#include "api/document_api.h"
 
 #include "api/layers_api.h"
+#include "api/layers_bridge.h"
 
 #include "image_view.h"
 
@@ -16,7 +19,12 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QFileDialog>
-#include <QtWidgets/QFormLayout>
+#include <QtWidgets/QGridLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QStyleOptionSlider>
+#include <QtGui/QPainter>
+#include <QtGui/QStandardItemModel>
+#include <QtCore/QFileInfo>
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QPushButton>
@@ -41,6 +49,34 @@ constexpr int kLoadedSource = 1;
 constexpr int kLuminanceMin = 1;
 constexpr int kLuminanceMax = 200;
 constexpr int kFadeMax = 100;
+
+constexpr int kThumbSize = 96;
+
+// Keep QSlider's input handling and align the painted pointer to its hit area.
+class MatchSlider final : public QSlider {
+public:
+    MatchSlider() : QSlider(Qt::Horizontal) { setFixedHeight(21); }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QStyleOptionSlider option;
+        initStyleOption(&option);
+        const QRect handle = style()->subControlRect(
+            QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, this);
+        const int x = handle.center().x();
+        const int inset = handle.width() / 2;
+        QPainter painter(this);
+        painter.fillRect(inset, 7, width() - 2 * inset, 3, palette().mid());
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(palette().shadow().color());
+        painter.setBrush(hasFocus() || isSliderDown()
+                             ? palette().highlight() : palette().windowText());
+        const QPoint pointer[] = {{x, 10}, {x + 5, 17}, {x + 5, 19},
+                                  {x - 5, 19}, {x - 5, 17}};
+        painter.drawPolygon(pointer, 5);
+    }
+};
 
 // A slider plus its numeric field, moving together.
 void bindSlider(QSlider* slider, QSpinBox* spin)
@@ -132,88 +168,163 @@ bool MatchColorDialog::writeStatistics(QIODevice* device, const QList<double>& s
 void MatchColorDialog::buildUi()
 {
     auto* destination = new QGroupBox(tr("Destination Image"));
-    auto* destinationForm = new QFormLayout(destination);
-    ignoreSelection_ = new QCheckBox(tr("Ignore Selection When Applying Adjustment"));
-    ignoreSelection_->setObjectName(QStringLiteral("matchColorIgnoreSelection"));
-    destinationForm->addRow(QString(), ignoreSelection_);
-
-    auto* statistics = new QGroupBox(tr("Image Statistics"));
-    auto* statisticsForm = new QFormLayout(statistics);
-    sourceCombo_ = new QComboBox;
-    sourceCombo_->setObjectName(QStringLiteral("matchColorSource"));
-    sourceCombo_->addItem(tr("None"));
-    sourceCombo_->addItem(tr("Loaded Statistics"));
-    for (const Source& source : sources_) {
-        sourceCombo_->addItem(source.name);
+    destination->setObjectName(QStringLiteral("matchColorDestination"));
+    auto* destinationLayout = new QVBoxLayout(destination);
+    destinationLayout->setContentsMargins(9, 6, 9, 9);
+    destinationLayout->setSpacing(7);
+    auto* targetRow = new QHBoxLayout;
+    targetRow->addWidget(new QLabel(tr("Target:")));
+    auto* target = new QLabel;
+    target->setObjectName(QStringLiteral("matchColorTarget"));
+    target->setTextFormat(Qt::PlainText);
+    target->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    if (hasOriginalDocument()) {
+        auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+        const QString name = frame && frame->activeView() == view_
+            ? frame->documentName(frame->activeDocumentIndex())
+            : QFileInfo(document_api::filePath(*view_)).fileName();
+        const auto active = view_->active_layer_path();
+        targetLayer_ = layer_name_for_path(*view_, active);
+        targetImage_ = match_color_layer_thumbnail(*view_, active, kThumbSize);
+        target->setText(tr("%1 (%2, %3/%4)")
+            .arg(name.isEmpty() ? tr("Untitled") : name, targetLayer_,
+                 document_api::documentMode(*view_).toUpper(),
+                 QString::number(document_api::documentDepthBits(*view_))));
+        target->setToolTip(target->text());
     }
-    statisticsForm->addRow(tr("Source:"), sourceCombo_);
-    layerCombo_ = new QComboBox;
-    layerCombo_->setObjectName(QStringLiteral("matchColorLayer"));
-    statisticsForm->addRow(tr("Layer:"), layerCombo_);
-    useSourceSelection_ = new QCheckBox(tr("Use Selection In Source To Calculate Colors"));
-    useSourceSelection_->setObjectName(QStringLiteral("matchColorUseSourceSelection"));
-    statisticsForm->addRow(QString(), useSourceSelection_);
-    useTargetSelection_ = new QCheckBox(tr("Use Selection In Target To Calculate Adjustment"));
-    useTargetSelection_->setObjectName(QStringLiteral("matchColorUseTargetSelection"));
-    statisticsForm->addRow(QString(), useTargetSelection_);
-    auto* statisticsButtons = new QHBoxLayout;
-    auto* save = new QPushButton(tr("Save Statistics…"));
-    auto* load = new QPushButton(tr("Load Statistics…"));
-    statisticsButtons->addWidget(save);
-    statisticsButtons->addWidget(load);
-    statisticsButtons->addStretch(1);
-    statisticsForm->addRow(QString(), statisticsButtons);
+    targetRow->addWidget(target, 1);
+    destinationLayout->addLayout(targetRow);
+    ignoreSelection_ = new QCheckBox(tr("Ignore Selection when Applying Adjustment"));
+    ignoreSelection_->setObjectName(QStringLiteral("matchColorIgnoreSelection"));
+    ignoreSelection_->setEnabled(hasOriginalDocument() && view_->has_selection());
+    auto* ignoreRow = new QHBoxLayout;
+    ignoreRow->addSpacing(40);
+    ignoreRow->addWidget(ignoreSelection_);
+    destinationLayout->addLayout(ignoreRow);
 
     auto* options = new QGroupBox(tr("Image Options"));
-    auto* optionsForm = new QFormLayout(options);
-    neutralize_ = new QCheckBox(tr("Neutralize"));
-    neutralize_->setObjectName(QStringLiteral("matchColorNeutralize"));
-    optionsForm->addRow(QString(), neutralize_);
-    auto addSliderRow = [optionsForm](const QString& label, const QString& sliderName,
-                                      const QString& spinName, int min, int max,
-                                      int value, QSlider*& slider, QSpinBox*& spin) {
+    options->setObjectName(QStringLiteral("matchColorOptions"));
+    auto* optionsLayout = new QVBoxLayout(options);
+    optionsLayout->setContentsMargins(46, 6, 76, 8);
+    optionsLayout->setSpacing(0);
+    auto addSliderRow = [optionsLayout](const QString& label, const QString& sliderName,
+                                        const QString& spinName, int min, int max,
+                                        int value, QSlider*& slider, QSpinBox*& spin) {
         auto* row = new QHBoxLayout;
-        slider = new QSlider(Qt::Horizontal);
+        slider = new MatchSlider;
         slider->setObjectName(sliderName);
+        slider->setAccessibleName(label);
         slider->setRange(min, max);
         slider->setValue(value);
         spin = new QSpinBox;
         spin->setObjectName(spinName);
+        spin->setAccessibleName(label);
+        spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        spin->setMinimumSize(43, 22);
         spin->setRange(min, max);
         spin->setValue(value);
         bindSlider(slider, spin);
-        row->addWidget(slider, 1);
+        row->addWidget(new QLabel(label), 1);
         row->addWidget(spin);
-        optionsForm->addRow(label, row);
+        optionsLayout->addLayout(row);
+        optionsLayout->addWidget(slider);
+        optionsLayout->addStretch(1);
     };
-    addSliderRow(tr("Luminance:"), QStringLiteral("matchColorLuminanceSlider"),
+    addSliderRow(tr("Luminance"), QStringLiteral("matchColorLuminanceSlider"),
                  QStringLiteral("matchColorLuminance"), kLuminanceMin, kLuminanceMax, 100,
                  luminanceSlider_, luminanceSpin_);
-    addSliderRow(tr("Color Intensity:"), QStringLiteral("matchColorColorIntensitySlider"),
+    addSliderRow(tr("Color Intensity"), QStringLiteral("matchColorColorIntensitySlider"),
                  QStringLiteral("matchColorColorIntensity"), kLuminanceMin, kLuminanceMax, 100,
                  intensitySlider_, intensitySpin_);
-    addSliderRow(tr("Fade:"), QStringLiteral("matchColorFadeSlider"),
+    addSliderRow(tr("Fade"), QStringLiteral("matchColorFadeSlider"),
                  QStringLiteral("matchColorFade"), 0, kFadeMax, 0, fadeSlider_, fadeSpin_);
+    neutralize_ = new QCheckBox(tr("Neutralize"));
+    neutralize_->setObjectName(QStringLiteral("matchColorNeutralize"));
+    optionsLayout->addWidget(neutralize_);
+    destinationLayout->addWidget(options, 1);
+
+    auto* statistics = new QGroupBox(tr("Image Statistics"));
+    statistics->setObjectName(QStringLiteral("matchColorStatistics"));
+    auto* grid = new QGridLayout(statistics);
+    grid->setContentsMargins(9, 7, 9, 10);
+    grid->setHorizontalSpacing(6);
+    grid->setVerticalSpacing(7);
+    grid->setColumnStretch(1, 3);
+    grid->setColumnStretch(2, 1);
+    grid->setColumnMinimumWidth(2, 12);
+    useSourceSelection_ = new QCheckBox(tr("Use Selection in Source to Calculate Colors"));
+    useSourceSelection_->setObjectName(QStringLiteral("matchColorUseSourceSelection"));
+    useTargetSelection_ = new QCheckBox(tr("Use Selection in Target to Calculate Adjustment"));
+    useTargetSelection_->setObjectName(QStringLiteral("matchColorUseTargetSelection"));
+    useTargetSelection_->setEnabled(ignoreSelection_->isEnabled());
+    grid->addWidget(useSourceSelection_, 0, 1, 1, 3);
+    grid->setRowStretch(1, 1);
+    grid->addWidget(useTargetSelection_, 2, 1, 1, 3);
+    grid->setRowStretch(3, 1);
+
+    sourceCombo_ = new QComboBox;
+    sourceCombo_->setObjectName(QStringLiteral("matchColorSource"));
+    sourceCombo_->addItem(tr("None"));
+    sourceCombo_->addItem(tr("Loaded Statistics"));
+    auto* model = qobject_cast<QStandardItemModel*>(sourceCombo_->model());
+    model->item(kLoadedSource)->setEnabled(false);
+    for (const Source& source : sources_) {
+        sourceCombo_->addItem(source.name);
+    }
+    layerCombo_ = new QComboBox;
+    layerCombo_->setObjectName(QStringLiteral("matchColorLayer"));
+    for (auto* combo : {sourceCombo_, layerCombo_}) {
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumSize(135, 23);
+    }
+    grid->addWidget(new QLabel(tr("Source:")), 4, 0, Qt::AlignRight);
+    grid->addWidget(sourceCombo_, 4, 1);
+    layerLabel_ = new QLabel(tr("Layer:"));
+    grid->addWidget(layerLabel_, 5, 0, Qt::AlignRight);
+    grid->addWidget(layerCombo_, 5, 1);
+    auto* load = new QPushButton(tr("Load Statistics…"));
+    auto* save = new QPushButton(tr("Save Statistics…"));
+    for (auto* button : {load, save}) {
+        button->setMinimumWidth(119);
+        button->setAutoDefault(false);
+    }
+    grid->addWidget(load, 6, 1, Qt::AlignLeft);
+    grid->addWidget(save, 7, 1, Qt::AlignLeft);
+    thumbnail_ = new QLabel;
+    thumbnail_->setObjectName(QStringLiteral("matchColorThumbnail"));
+    thumbnail_->setFixedSize(kThumbSize + 2, kThumbSize + 2);
+    thumbnail_->setAlignment(Qt::AlignCenter);
+    thumbnail_->setFrameShape(QFrame::Box);
+    grid->addWidget(thumbnail_, 4, 3, 4, 1, Qt::AlignCenter);
 
     preview_ = new QCheckBox(tr("Preview"));
     preview_->setObjectName(QStringLiteral("matchColorPreview"));
     preview_->setChecked(true);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                                         Qt::Vertical);
+    buttons->button(QDialogButtonBox::Ok)->setDefault(true);
+    buttons->layout()->setSpacing(11);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    auto* outer = new QVBoxLayout(this);
-    outer->addWidget(destination);
-    outer->addWidget(statistics);
-    outer->addWidget(options);
-    auto* bottom = new QHBoxLayout;
-    bottom->addWidget(preview_);
-    bottom->addStretch(1);
-    bottom->addWidget(buttons);
-    outer->addLayout(bottom);
+    auto* left = new QVBoxLayout;
+    left->setSpacing(9);
+    left->addWidget(destination, 13);
+    left->addWidget(statistics, 10);
+    auto* right = new QVBoxLayout;
+    right->setSpacing(0);
+    right->addSpacing(6);
+    right->addWidget(buttons, 0, Qt::AlignRight);
+    right->addSpacing(18);
+    right->addWidget(preview_);
+    right->addStretch(1);
+    auto* outer = new QHBoxLayout(this);
+    outer->setContentsMargins(11, 10, 11, 10);
+    outer->setSpacing(8);
+    outer->addLayout(left, 1);
+    outer->addLayout(right);
+    resize(461, 538);
 
-    // "None" and "Loaded Statistics" have no layers to list; a real source
-    // lists its pixel layers plus "Merged".
     const auto sourceChanged = [this]() {
         rebuildLayerCombo();
         recomputeStats();
@@ -223,6 +334,7 @@ void MatchColorDialog::buildUi()
     };
     connect(sourceCombo_, &QComboBox::currentIndexChanged, this, sourceChanged);
     connect(layerCombo_, &QComboBox::currentIndexChanged, this, [this]() {
+        updateThumbnail();
         recomputeStats();
         if (preview_->isChecked()) {
             applyPreview();
@@ -274,26 +386,50 @@ void MatchColorDialog::rebuildLayerCombo()
 {
     const QSignalBlocker block(layerCombo_);
     layerCombo_->clear();
-    layerPaths_.clear();
-    layerCombo_->setEnabled(sourceCombo_->currentIndex() >= kLoadedSource + 1);
-    if (!layerCombo_->isEnabled() || !hasValidSource()) {
-        return;
+    const int index = sourceCombo_->currentIndex();
+    const bool realSource = index > kLoadedSource && hasValidSource();
+    layerCombo_->setEnabled(realSource);
+    layerLabel_->setEnabled(realSource);
+    PictureView* source = realSource ? sources_.at(index - kLoadedSource - 1).view.data() : nullptr;
+    useSourceSelection_->setEnabled(source && source->has_selection());
+    if (!useSourceSelection_->isEnabled()) {
+        const QSignalBlocker selectionBlock(useSourceSelection_);
+        useSourceSelection_->setChecked(false);
     }
-    PictureView* source = sources_.at(sourceCombo_->currentIndex() - kLoadedSource - 1).view;
     if (!source) {
+        if (index == kNoneSource) {
+            layerCombo_->addItem(targetLayer_);
+        }
+        updateThumbnail();
         return;
     }
     layerCombo_->addItem(tr("Merged"));
-    layerPaths_.append(QString());
-    for (const auto& row : pictura::layers_api::rows(*source)) {
+    for (const auto& row : layers_api::rows(*source)) {
         if (row.kind != QLatin1String("pixel") && row.kind != QLatin1String("background")
             && row.kind != QLatin1String("type")) {
             continue;
         }
-        layerCombo_->addItem(row.name);
-        layerPaths_.append(row.path);
+        layerCombo_->addItem(row.name, row.path);
     }
     layerCombo_->setCurrentIndex(0);
+    updateThumbnail();
+}
+
+void MatchColorDialog::updateThumbnail()
+{
+    QImage image;
+    const int index = sourceCombo_->currentIndex();
+    if (index == kNoneSource) {
+        image = targetImage_;
+    } else if (index > kLoadedSource && hasValidSource()) {
+        PictureView* source = sources_.at(index - kLoadedSource - 1).view;
+        const QString path = layerCombo_->currentData().toString();
+        image = path.isEmpty()
+            ? documentPreviewImage(source, kThumbSize).scaled(
+                  kThumbSize, kThumbSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+            : match_color_layer_thumbnail(*source, path, kThumbSize);
+    }
+    thumbnail_->setPixmap(QPixmap::fromImage(image));
 }
 
 void MatchColorDialog::recomputeStats()
@@ -307,11 +443,7 @@ void MatchColorDialog::recomputeStats()
         match_color_target_stats(*view_, useTargetSelection_->isChecked()));
     const int index = sourceCombo_->currentIndex();
     if (index <= kNoneSource || index == kLoadedSource) {
-        // "None" matches the target to itself; "Loaded Statistics" keeps
-        // whatever the file put in sourceStats_.
-        if (index == kNoneSource) {
-            sourceStats_ = targetStats_;
-        }
+        sourceStats_ = index == kLoadedSource ? loadedStats_ : targetStats_;
         return;
     }
     PictureView* source = sources_.at(index - kLoadedSource - 1).view;
@@ -319,10 +451,7 @@ void MatchColorDialog::recomputeStats()
         sourceStats_ = targetStats_;
         return;
     }
-    const QString path = layerCombo_->currentIndex() > 0
-            && layerCombo_->currentIndex() < layerPaths_.size()
-        ? layerPaths_.at(layerCombo_->currentIndex())
-        : QString();
+    const QString path = layerCombo_->currentData().toString();
     sourceStats_ = statsList(match_color_source_stats(
         *source, path, useSourceSelection_->isChecked()));
     // A source with nothing to read (a missing layer) degrades to a
@@ -392,8 +521,14 @@ void MatchColorDialog::loadStatistics()
     if (loaded.size() != 6) {
         return;
     }
-    sourceStats_ = loaded;
-    sourceCombo_->setCurrentIndex(kLoadedSource);
+    loadedStats_ = loaded;
+    auto* model = qobject_cast<QStandardItemModel*>(sourceCombo_->model());
+    model->item(kLoadedSource)->setEnabled(true);
+    if (sourceCombo_->currentIndex() != kLoadedSource) {
+        sourceCombo_->setCurrentIndex(kLoadedSource);
+        return;
+    }
+    recomputeStats();
     if (preview_->isChecked()) {
         applyPreview();
     }
