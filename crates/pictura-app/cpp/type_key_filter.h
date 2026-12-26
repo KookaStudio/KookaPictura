@@ -54,4 +54,7 @@ private:
     std::function<void(const QKeyEvent&)> key_;
 };
 
+// Ctrl+A / C / X / V (`key` a `Qt::Key`) on `edit` and the system clipboard.
+void typeClipboardKey(TypeTextEdit& edit, int key);
+
 } // namespace pictura

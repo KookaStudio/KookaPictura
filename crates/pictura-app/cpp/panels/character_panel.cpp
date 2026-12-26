@@ -258,11 +258,12 @@ CharacterPanel::CharacterPanel(QWidget* parent)
                  if (!parseNumber(text, v) || v < 1.0 || v > 1296.0) {
                      return false;
                  }
-                 shown_.size = v;
+                 shown_.size = v / scale_;
                  return true;
              },
-             [this]() { return QStringLiteral("%1 px").arg(number(shown_.size)); },
-             [this]() { return shown_.size; }, [this](double v) { shown_.size = v; }};
+             [this]() { return QStringLiteral("%1 px").arg(number(shown_.size * scale_)); },
+             [this]() { return shown_.size * scale_; },
+             [this](double v) { shown_.size = v / scale_; }};
     leading_ = {nullptr, nullptr, 1.0, 0.0, 5000.0,
                 [this](const QString& text) {
                     if (text.trimmed().remove(u'(').startsWith(QStringLiteral("auto"),
@@ -275,21 +276,22 @@ CharacterPanel::CharacterPanel(QWidget* parent)
                         return false;
                     }
                     shown_.leading_mode = 1;
-                    shown_.leading_value = v;
+                    shown_.leading_value = v / scale_;
                     return true;
                 },
                 [this]() {
                     return shown_.leading_mode == 1
-                        ? QStringLiteral("%1 px").arg(number(shown_.leading_value))
+                        ? QStringLiteral("%1 px").arg(number(shown_.leading_value * scale_))
                         : tr("(Auto)");
                 },
                 // Auto leading is CS6's 120% of the size (the renderer's rule).
                 [this]() {
-                    return shown_.leading_mode == 1 ? shown_.leading_value : shown_.size * 1.2;
+                    return scale_
+                        * (shown_.leading_mode == 1 ? shown_.leading_value : shown_.size * 1.2);
                 },
                 [this](double v) {
                     shown_.leading_mode = 1;
-                    shown_.leading_value = v;
+                    shown_.leading_value = v / scale_;
                 }};
     kerning_ = {nullptr, nullptr, 1.0, -1000.0, 10000.0,
                 [this](const QString& text) {
@@ -488,7 +490,10 @@ CharacterPanel::CharacterPanel(QWidget* parent)
     };
     commitNumeric(verticalScale_, &CharacterSetting::vertical_scale);
     commitNumeric(horizontalScale_, &CharacterSetting::horizontal_scale);
-    commitNumeric(baselineShift_, &CharacterSetting::baseline_shift);
+    connect(baselineShift_, &NumericField::valueCommitted, this, [this](double v) {
+        shown_.baseline_shift = v / scale_;
+        apply();
+    });
     connect(tsume_, &NumericField::valueCommitted, this, [this](double value) {
         shown_.tsume = value;
         apply();
@@ -558,6 +563,10 @@ void CharacterPanel::buildComboField(ComboField& field, const QString& name, con
 void CharacterPanel::commitCombo(ComboField& field)
 {
     const QString before = field.show();
+    // The field rounds a scaled value; parsing it back would store the rounding.
+    if (field.combo->currentText() == before) {
+        return;
+    }
     if (field.parse(field.combo->currentText()) && field.show() != before) {
         apply();
     }
@@ -817,6 +826,9 @@ void CharacterPanel::refresh()
     shown_ = inSession ? live
              : type    ? layer.spec.character
                        : pictura::type_api::defaultCharacterSetting();
+    scale_ = inSession ? session->textScale()
+             : type    ? pictura::type_api::glyphScale(layer.spec.setting)
+                       : 1.0;
     const QString family = inSession ? liveFamily
                            : type    ? familyForFontName(layer.spec.font)
                                      : QString();
@@ -854,7 +866,7 @@ void CharacterPanel::refresh()
     syncCombos();
     verticalScale_->setValue(shown_.vertical_scale);
     horizontalScale_->setValue(shown_.horizontal_scale);
-    baselineShift_->setValue(shown_.baseline_shift);
+    baselineShift_->setValue(shown_.baseline_shift * scale_);
     tsume_->setValue(shown_.tsume);
     tsume_->setVisible(showAsianOptions_);
     {

@@ -286,6 +286,9 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
         }
         if (view == activeView()) {
             panels_->setPanelsRefreshedByChanged(false);
+            if (tools_) {
+                tools_->onRegionPresented();
+            }
         }
         panels_->setPanelsFreshlyBound(false);
         panels_->schedulePanelRefresh();

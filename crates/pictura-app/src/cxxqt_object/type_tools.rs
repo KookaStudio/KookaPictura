@@ -330,6 +330,12 @@ pub mod ffi {
         /// The type layer at `path`'s character attribute set; the model defaults for a non-type layer.
         fn type_layer_character_setting(view: &PictureView, path: &QString) -> CharacterSetting;
 
+        /// The type size shown on the canvas over the stored size, for the type layer at `path`, without laying out its text; 1 for a non-type layer.
+        fn type_layer_glyph_scale(view: &PictureView, path: &QString) -> f64;
+
+        /// As `type_layer_glyph_scale`, for a placement.
+        fn type_setting_glyph_scale(setting: &TypeSetting) -> f64;
+
         /// The stored orientation, without laying out the text.
         fn type_layer_vertical(view: &PictureView, path: &QString) -> bool;
 
