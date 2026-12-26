@@ -1,5 +1,6 @@
 #include "tools.h"
 #include "image_view.h"
+#include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 
 #include <QtGui/QTransform>
@@ -43,7 +44,7 @@ void ToolController::refreshCloneOverlay()
     const CloneSource& slot = clone_->active();
     const auto* healing = optionsFor<HealingGroup>(ToolId::HealingBrush);
     const bool stampActive = active_ == ToolId::CloneStamp;
-    PictureView* donor = stampActive ? v : slot.healingView();
+    PictureView* donor = stampActive ? slot.sampledView() : slot.healingView();
     if (!slot.hasSource || !slot.overlayShow || slot.overlayOpacity == 0
         || cloneSamplingOwnsPointer(outlineModifiers_)
         || (slot.overlayAutoHide && dragging_)
@@ -52,8 +53,7 @@ void ToolController::refreshCloneOverlay()
                              || (donor != v && donor->document_mode() != v->document_mode())
                              || ((donor != v || healing->get().sample != 0)
                                  && !healing_source_supported(*donor))))
-        || (stampActive && slot.sourceGeneration != 0
-            && (slot.sourceView != v || slot.sourceGeneration != v->document_generation()))
+        || (stampActive && donor != v && image_mode(*donor) != image_mode(*v))
         || !QRect(0, 0, donor->document_width(), donor->document_height()).contains(slot.source)) {
         clearCloneOverlaySource();
         return;
@@ -105,7 +105,7 @@ void ToolController::refreshCloneOverlay()
         stampActive ? stampOptions.ignoreAdjustments : healing->get().ignoreAdjustments;
     QImage fresh = clone_overlay_source(*donor, sourceRect.x(), sourceRect.y(), sourceRect.width(),
                                         sourceRect.height(), scope, ignoreAdjustments,
-                                        active_ == ToolId::CloneStamp && dragging_, left, top, step,
+                                        stampActive && donor == v && dragging_, left, top, step,
                                         imageId, busy);
     if (busy && !cloneOverlayTimer_->isActive()) cloneOverlayTimer_->start();
     if (!busy) cloneOverlayTimer_->stop();

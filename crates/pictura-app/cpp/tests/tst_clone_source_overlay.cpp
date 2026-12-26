@@ -37,6 +37,7 @@ private slots:
     void defaultSamplePreview();
     void altSamplingCrosshair();
     void panHidesSourcePreview();
+    void crossDocumentHealingPreview_data();
     void crossDocumentHealingPreview();
     void previewMapping();
     void nonAlignedMapping();
@@ -729,19 +730,28 @@ void CloneSourceOverlayTest::panHidesSourcePreview()
     }
 }
 
+void CloneSourceOverlayTest::crossDocumentHealingPreview_data()
+{
+    QTest::addColumn<bool>("stamp");
+    QTest::newRow("healing") << false;
+    QTest::newRow("clone") << true;
+}
+
 void CloneSourceOverlayTest::crossDocumentHealingPreview()
 {
+    QFETCH(bool, stamp);
+    const auto tool = stamp ? pictura::ToolId::CloneStamp : pictura::ToolId::HealingBrush;
     OverlayFixture t;
     QVERIFY(t.ready());
-    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
+    t.frame->setActiveTool(tool);
     t.f.drag({QPointF(12, 20)}, Qt::AltModifier);
     t.f.canvas->modifierKeyChanged(Qt::NoModifier);
     QImage plain(64, 64, QImage::Format_RGB32);
     plain.fill(Qt::white);
     paint_fixture::Fixture target(*t.frame, plain, QStringLiteral("clone_overlay_target"));
     QVERIFY(target.ok());
-    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
-    target.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush)->setSize(16);
+    t.frame->setActiveTool(tool);
+    target.tools->optionsFor<pictura::PaintOptions>(tool)->setSize(16);
     QApplication::processEvents();
     const int history = target.view->history_index();
     target.canvas->mouseMoved(QPointF(40, 20));

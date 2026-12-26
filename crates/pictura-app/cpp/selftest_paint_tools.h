@@ -27,7 +27,7 @@ int runMixerBrushChecks(PicturaMainWindow& frame);
 int runCloneStampChecks(PicturaMainWindow& frame);
 
 // pattern_stamp_tool (543): the bar lists the built-in patterns with
-// Impressionist disabled; an Aligned stroke paints the checkerboard pinned to
+// Impressionist off by default; an Aligned stroke paints the checkerboard pinned to
 // the document in one "Pattern Stamp" state; unaligned pins it to the stroke.
 int runPatternStampChecks(PicturaMainWindow& frame);
 

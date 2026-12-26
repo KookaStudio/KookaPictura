@@ -275,7 +275,7 @@ int pictura::runPatternStampChecks(pictura::PicturaMainWindow& frame)
         frame.findChild<QCheckBox*>(QStringLiteral("optionsPatternImpressionist"));
     const bool bar = pattern && impressionist && pattern->count() == 10
         && pattern->currentText() == QStringLiteral("Checkerboard")
-        && !pattern->itemIcon(pattern->currentIndex()).isNull() && !impressionist->isEnabled();
+        && !pattern->itemIcon(pattern->currentIndex()).isNull() && impressionist->isEnabled() && !impressionist->isChecked();
 
     // The checkerboard's 32 px quadrants: light (215) where x < 32 matches
     // y < 32, dark (90) elsewhere.

@@ -144,7 +144,7 @@ void PatternAuthoringTest::consumerReuse()
     const pictura::PaintTip tip{10, 100, 100, 0, 25, 0, 1, 0, 0, 0};
     const ::rust::Slice<const std::uint8_t> bytes(
         reinterpret_cast<const std::uint8_t*>(row.native.constData()), size_t(row.native.size()));
-    QVERIFY(pictura::begin_pattern_preset(*f.view, tip, 100, 100, QStringLiteral("normal"), bytes, 0, 0));
+    QVERIFY(pictura::begin_pattern_preset(*f.view, tip, 100, 100, QStringLiteral("normal"), bytes, 0, 0, false));
     QVERIFY(f.view->paint_dab(10, 10, 1.0));
     QVERIFY(f.view->end_paint());
     QCOMPARE(f.view->sample_argb(10, 10), blue);

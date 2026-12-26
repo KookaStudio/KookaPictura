@@ -22,11 +22,17 @@
 
 namespace pictura {
 
-PictureView* CloneSource::healingView() const
+PictureView* CloneSource::sampledView() const
 {
     PictureView* view = sourceView.data();
-    return healingSourceValid && view && view->document_generation() == sourceGeneration
-        ? view : nullptr;
+    return view && view->document_generation() == sourceGeneration ? view : nullptr;
+}
+
+PictureView* CloneSource::healingView() const
+{
+    // Session cancellation invalidates healing samples even when the document
+    // remains open and Clone Stamp can continue using its source.
+    return healingSourceValid ? sampledView() : nullptr;
 }
 
 void CloneSourceOptions::setSample(PictureView& view, const QPoint& point)

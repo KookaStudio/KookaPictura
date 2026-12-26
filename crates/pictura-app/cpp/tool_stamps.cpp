@@ -7,6 +7,7 @@
 
 #include "tool_handler.h"
 
+#include "api/document_bridge.h"
 #include "api/paint_api.h"
 #include "paint_tip.h"
 
@@ -191,31 +192,46 @@ protected:
     bool begin(ToolServices& ctx, PictureView& v, const QPointF& imagePos) override
     {
         CloneSource slot = clone_->active();
-        if (!slot.hasSource) {
+        PictureView* donor = slot.sampledView();
+        if (!slot.hasSource || !donor || (donor != &v && image_mode(*donor) != image_mode(v))) {
             return false;
         }
         const StampOptions o = stamp_->get();
-        if (!o.cloneAligned || !slot.hasOffset) {
+        const bool measureOffset = !o.cloneAligned || !slot.hasOffset;
+        if (measureOffset) {
             slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
             slot.offset = slot.source - slot.anchor;
             slot.hasOffset = true;
-            clone_->setActive(slot);
         }
         const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
         const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
-        return begin_clone_stamp(v, paintTip(*paint_), paint_->opacity(), paint_->flow(),
-                                 paint_->mode(), slot.offset.x(), slot.offset.y(),
-                                 slot.anchor.x() + 0.5, slot.anchor.y() + 0.5, sx, sy,
-                                 slot.angle, o.cloneSample, o.ignoreAdjustments);
+        const CloneStampParams params{slot.offset.x(), slot.offset.y(),
+                                      slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
+                                      sx, sy, slot.angle, o.cloneSample, o.ignoreAdjustments};
+        const auto tip = paintTip(*paint_);
+        const bool opened = donor == &v
+            ? begin_clone_stamp(v, tip, paint_->opacity(), paint_->flow(), paint_->mode(), params)
+            : begin_clone_stamp_from(v, *donor, tip, paint_->opacity(), paint_->flow(),
+                                     paint_->mode(), params);
+        if (opened && measureOffset) {
+            clone_->setActive(slot);
+        }
+        return opened;
     }
 
     bool holdPaints() const override { return stamp_->get().cloneAirbrush; }
 
     void refuseSource(ToolServices& ctx) override
     {
-        ctx.refused(clone_->active().hasSource
-                        ? QObject::tr("Clone Stamp: paint away from the source point.")
-                        : QObject::tr("Clone Stamp: Alt-click to set a source point first."));
+        const auto& slot = clone_->active();
+        PictureView* donor = slot.sampledView();
+        if (!slot.hasSource || !donor) {
+            ctx.refused(QObject::tr("Clone Stamp: Alt-click to set a source point first."));
+        } else if (image_mode(*donor) != image_mode(*ctx.view())) {
+            ctx.refused(QObject::tr("Clone Stamp: source and target must have the same color mode."));
+        } else {
+            ctx.refused(QObject::tr("Clone Stamp: paint away from the source point."));
+        }
     }
 
 private:
@@ -225,7 +241,6 @@ private:
 
 // Pattern Stamp: paints the chosen pattern, pinned to the document when
 // Aligned and to each stroke's start otherwise.
-// ponytail: built-in generated patterns only; Impressionist is not wired.
 class PatternStampToolHandler : public StampToolHandler {
 public:
     PatternStampToolHandler(std::shared_ptr<PaintOptions> paint, std::shared_ptr<StampGroup> stamp)
@@ -244,10 +259,10 @@ protected:
         if (!o.patternPreset.isEmpty()) {
             return begin_pattern_preset(v, paintTip(*paint_), paint_->opacity(), paint_->flow(),
                 paint_->mode(), {reinterpret_cast<const std::uint8_t*>(o.patternPreset.constData()),
-                 size_t(o.patternPreset.size())}, origin.x(), origin.y());
+                 size_t(o.patternPreset.size())}, origin.x(), origin.y(), o.impressionist);
         }
         return begin_pattern_stamp(v, paintTip(*paint_), paint_->opacity(), paint_->flow(),
-                                   paint_->mode(), o.pattern, origin.x(), origin.y());
+                                   paint_->mode(), o.pattern, origin.x(), origin.y(), o.impressionist);
     }
 
     bool holdPaints() const override { return stamp_->get().patternAirbrush; }

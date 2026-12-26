@@ -621,7 +621,7 @@ void PresetManagerTest::appliesImportedPatternsAndCustomShape()
     QCOMPARE(patternPicker->itemText(0), QStringLiteral("Blue tile"));
     const PaintTip tip{10, 100, 100, 0, 25, 0, 1, 0, 0, 0};
     QVERIFY(begin_pattern_preset(*view, tip, 100, 100, QStringLiteral("normal"),
-        presetBytes(pattern.rows.first().native), 0, 0));
+        presetBytes(pattern.rows.first().native), 0, 0, false));
     QVERIFY(view->paint_dab(15, 15, 1.0));
     QVERIFY(view->end_paint());
     QCOMPARE(view->sample_argb(15, 15), 0xff2255ccu);

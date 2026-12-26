@@ -232,8 +232,17 @@ QWidget* OptionsBar::buildStampPage(ToolId id)
     } else {
         auto* impressionist = new QCheckBox(QCoreApplication::translate("PicturaUi", "Impressionist"), page);
         impressionist->setObjectName(QStringLiteral("optionsPatternImpressionist"));
-        impressionist->setToolTip(QCoreApplication::translate("PicturaUi", "Impressionist: not implemented yet"));
-        impressionist->setEnabled(false);
+        impressionist->setChecked(initial.impressionist);
+        connect(impressionist, &QCheckBox::toggled, this, [update](bool on) {
+            update([on](StampOptions& o) { o.impressionist = on; });
+        });
+        if (controller_) {
+            connect(controller_, &ToolController::stampOptionsChanged, impressionist,
+                    [this, impressionist] {
+                        const QSignalBlocker block(impressionist);
+                        impressionist->setChecked(stamp_->get().impressionist);
+                    });
+        }
         layout->addWidget(impressionist);
     }
 

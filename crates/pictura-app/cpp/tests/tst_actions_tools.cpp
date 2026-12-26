@@ -66,6 +66,8 @@ private slots:
     void colorReplacementRecordsAndReplays();
     void mixerBrushRecordsAndReplays();
     void cloneStampRecordsAndReplays();
+    void externalCloneRefusesReplay();
+    void patternStampRecordsAndReplays_data();
     void patternStampRecordsAndReplays();
     void historyBrushRecordsAndReplays();
     void artHistoryBrushRecordsAndReplays();
@@ -260,12 +262,7 @@ void ActionsToolsTest::cloneStampRecordsAndReplays()
     const auto prepare = [](Fixture& f) {
         f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::CloneStamp)->setSize(12);
         auto* clone = f.tools->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp);
-        pictura::CloneSource slot = clone->active();
-        slot.source = QPoint(10, 10);
-        slot.hasSource = true;
-        slot.healingSourceValid = true;
-        slot.hasOffset = false;
-        clone->setActive(slot);
+        clone->setSample(*f.view, QPoint(10, 10));
     };
     {
         Fixture f(*window_, cloneSeed(), QStringLiteral("actions_clone"));
@@ -292,17 +289,67 @@ void ActionsToolsTest::cloneStampRecordsAndReplays()
     }
 }
 
+void ActionsToolsTest::externalCloneRefusesReplay()
+{
+    QString actionId;
+    {
+        Fixture donor(*window_, cloneSeed(), QStringLiteral("actions_clone_donor"));
+        QVERIFY(donor.ok());
+        window_->setActiveTool(pictura::ToolId::CloneStamp);
+        donor.drag({QPointF(10, 10)}, Qt::AltModifier);
+        Fixture target(*window_, whiteSeed(), QStringLiteral("actions_clone_target"));
+        QVERIFY(target.ok());
+        window_->setActiveTool(pictura::ToolId::CloneStamp);
+        actionId = startRecordingAction(QStringLiteral("Record Set"),
+                                        QStringLiteral("External Clone Stamp"));
+        QVERIFY(!actionId.isEmpty());
+        target.drag({QPointF(45, 10), QPointF(45, 12)});
+        stopRecording();
+        QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
+                 QStringList{QStringLiteral("Clone Stamp")});
+        QVERIFY(target.view->sample_argb(45, 10) != 0xffffffffu);
+    }
+    Fixture replay(*window_, cloneSeed(), QStringLiteral("actions_external_replay"));
+    QVERIFY(replay.ok());
+    const int history = replay.view->history_index();
+    auto* panel = window_->actionsPanel();
+    panel->playActionForTest(actionId);
+    for (int guard = 0; panel->isPlaying() && guard < 100; ++guard) {
+        panel->advancePlaybackForTest();
+    }
+    QVERIFY(!panel->lastErrorForTest().isEmpty());
+    QCOMPARE(replay.view->history_index(), history);
+    QCOMPARE(replay.view->sample_argb(45, 10), qRgb(255, 255, 255));
+}
+
+void ActionsToolsTest::patternStampRecordsAndReplays_data()
+{
+    QTest::addColumn<bool>("impressionist");
+    QTest::newRow("plain") << false;
+    QTest::newRow("impressionist") << true;
+}
+
 void ActionsToolsTest::patternStampRecordsAndReplays()
 {
+    QFETCH(bool, impressionist);
+    const auto seam = [](const Fixture& f) {
+        QList<quint32> pixels;
+        for (int y = 6; y <= 14; ++y)
+            for (int x = 26; x <= 38; ++x)
+                pixels.append(f.view->sample_argb(x, y));
+        return pixels;
+    };
+    QList<quint32> recordedSeam;
     quint32 recorded = 0;
     QString actionId;
-    const auto prepare = [](Fixture& f) {
+    const auto prepare = [impressionist](Fixture& f) {
         f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::PatternStamp)->setSize(16);
         auto* stamp = f.tools->optionsFor<pictura::StampGroup>(pictura::ToolId::PatternStamp);
         pictura::StampOptions o = stamp->get();
         o.pattern = 0;
         o.patternPreset.clear();
         o.patternAligned = true;
+        o.impressionist = impressionist;
         stamp->set(o);
     };
     {
@@ -311,12 +358,14 @@ void ActionsToolsTest::patternStampRecordsAndReplays()
         prepare(f);
         window_->setActiveTool(pictura::ToolId::PatternStamp);
         actionId = startRecordingAction(QStringLiteral("Record Set"),
-                                        QStringLiteral("Pattern Stamp Action"));
+                                        impressionist ? QStringLiteral("Impressionist Action")
+                                                      : QStringLiteral("Pattern Stamp Action"));
         QVERIFY(!actionId.isEmpty());
-        f.drag({QPointF(15, 10), QPointF(25, 10)});
+        f.drag({QPointF(15, 10), QPointF(40, 10)});
         stopRecording();
         QCOMPARE(stepsForAction(window_->actionsPanel(), actionId),
                  QStringList{QStringLiteral("Pattern Stamp")});
+        recordedSeam = seam(f);
         recorded = f.view->sample_argb(20, 10);
         QVERIFY(recorded != 0xffffffffu);
     }
@@ -325,7 +374,9 @@ void ActionsToolsTest::patternStampRecordsAndReplays()
         QVERIFY2(f.ok(), "fixture");
         f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::PatternStamp)->setSize(4);
         window_->setActiveTool(pictura::ToolId::Move);
+        f.tools->optionsFor<pictura::StampGroup>(pictura::ToolId::PatternStamp)->set({});
         playAction(actionId);
+        QCOMPARE(seam(f), recordedSeam);
         QCOMPARE(f.view->sample_argb(20, 10), recorded);
     }
 }
