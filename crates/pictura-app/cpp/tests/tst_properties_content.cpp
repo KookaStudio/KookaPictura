@@ -10,6 +10,9 @@
 #include "panels/ramp_slider.h"
 #include "qt_test_support.h"
 
+#include <QtGui/QAction>
+#include <QtGui/QImage>
+#include <QtGui/QPixmap>
 #include <QtTest/QtTest>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -19,6 +22,7 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 #include <algorithm>
+#include <array>
 #include <utility>
 #include <memory>
 
