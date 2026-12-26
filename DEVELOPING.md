@@ -517,12 +517,27 @@ Work on separate issues in parallel with linked worktrees. Enable the committed
 hooks once per clone:
 
 ```bash
+npm ci --ignore-scripts
 git config core.hooksPath .githooks
 ```
 
 This replaces the clone's default `.git/hooks` entirely — any personal hooks
 installed there stop running, and checkouts of branches that predate
 `.githooks/` run no hooks at all.
+
+The same opt-in enables `.githooks/commit-msg`. Install Node.js 22 or 24 and
+npm for these development tools. Run `npm ci --ignore-scripts` at the root of
+**each new or existing worktree** before committing and after lockfile changes.
+The hook runs the installed CLI offline and blocks commits if it is missing.
+Building or running the application does not require these packages.
+
+Use a subject such as `fix(codec): RLE row padding (#12)`. For documentation
+changes the marker may follow the number, as in
+`docs: record free-transform-quad (#21) TASK-ALLOWS-DOCS`. The hook and PR
+commit check share `commitlint.config.mjs`. Merge messages and release-please's
+`chore(master): release X.Y.Z` remain valid. Run
+`python3 scripts/check-commit-msg.py --self-check` to exercise the hook in a
+temporary repository.
 
 Create a worktree per issue, next to the repo rather than inside it:
 

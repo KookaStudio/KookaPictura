@@ -221,8 +221,10 @@ non-trivial changes and works from the CLI, with or without an agent** (the
   workflow, Conventional Commits with the type list above); the title check
   fails on a malformed title. Squash-only merging makes the PR title the commit
   release-please reads. It blocks merge only once `Conventional PR title` is a
-  required status check on `master`. The `(#N)` suffix and `TASK-ALLOWS-DOCS`
-  stay review-enforced; local `commit-msg` hooks are still tracked in issue #69.
+  required status check on `master`. Commitlint checks the issue suffix locally
+  and in PR commits, allowing the trailing `TASK-ALLOWS-DOCS` marker, merges
+  and release-please's `chore(master): release X.Y.Z`. For tracked hooks run
+  `npm ci --ignore-scripts` in each worktree (see DEVELOPING.md, Worktrees).
 
 ## Rules
 

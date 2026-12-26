@@ -136,6 +136,17 @@ ci_guards = false
 ci_build = true
 
 [[check]]
+id = "commit-msg"
+scope = "manual"
+cost = "moderate"
+phase = "parallel"
+command = "python3 scripts/check-commit-msg.py --self-check"
+script = "scripts/check-commit-msg.py"
+local_fast = false
+local_full = false
+ci_guards = false
+
+[[check]]
 id = "cpu-budget"
 scope = "guards"
 cost = "cheap"

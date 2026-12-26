@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+if [ ! -x ./node_modules/.bin/commitlint ] || [ ! -d ./node_modules/@commitlint/config-conventional ]; then
+    echo 'commit-msg: run npm ci --ignore-scripts in this worktree to install commitlint.' >&2
+    exit 1
+fi
+
+exec ./node_modules/.bin/commitlint --edit "$1"
