@@ -318,6 +318,14 @@ QWidget* LayerStyleDialog::buildContourPage()
     return page.done();
 }
 
+QPushButton* LayerStyleDialog::snapPatternButton(const QString& key)
+{
+    auto* button = new QPushButton(tr("Snap To Origin"));
+    button->setObjectName(key + QStringLiteral(".snapToOrigin"));
+    connect(button, &QPushButton::clicked, this, [this, key] { setPatternOffset(key, {}); });
+    return button;
+}
+
 QWidget* LayerStyleDialog::buildTexturePage()
 {
     Page page;
@@ -338,7 +346,10 @@ QWidget* LayerStyleDialog::buildTexturePage()
     texture->addRow(tr("Depth:"), depth);
     texture->addRow(invert);
     texture->addRow(linked);
-    const auto gate = [patterns, scale, depth, invert, linked](bool on) {
+    auto* snap = snapPatternButton(QStringLiteral("bevel"));
+    texture->addRow(snap);
+    const auto gate = [patterns, scale, depth, invert, linked, snap](bool on) {
+        snap->setEnabled(on);
         patterns->setEnabled(on);
         scale->setEnabled(on);
         depth->setEnabled(on);
@@ -573,6 +584,7 @@ QWidget* LayerStyleDialog::buildPatternOverlayPage()
     QCheckBox* link = check(QStringLiteral("patternOverlay.link"), tr("Link with Layer"));
     bindCheck(link, QStringLiteral("patternOverlay.link"));
     pattern->addRow(QString(), link);
+    pattern->addRow(QString(), snapPatternButton(QStringLiteral("patternOverlay")));
     return page.done();
 }
 

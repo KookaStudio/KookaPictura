@@ -92,6 +92,7 @@ pub struct BevelTexture {
     pub depth: f32,
     pub invert: bool,
     pub linked: bool,
+    pub origin: (i32, i32),
 }
 
 impl BevelTexture {
@@ -105,6 +106,7 @@ impl BevelTexture {
             depth: num_clamped(obj, b"picturaTextureDepth", 100.0, -1000.0, 1000.0)?,
             invert: bool_or(obj, b"picturaTextureInvert", false)?,
             linked: bool_or(obj, b"picturaTextureLink", true)?,
+            origin: pictura_codec::fill::decode_pattern_origin(obj)?,
         })
     }
 
@@ -427,8 +429,8 @@ pub(super) fn build_bevel_emboss(
             };
             texture.height(
                 pattern,
-                x.saturating_sub(origin_x),
-                y.saturating_sub(origin_y),
+                x.saturating_sub(origin_x).saturating_sub(texture.origin.0),
+                y.saturating_sub(origin_y).saturating_sub(texture.origin.1),
             )
         });
         height[sy * pw + sx] as f64 + relief

@@ -65,7 +65,7 @@ public:
 protected:
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
-    // A left drag on the canvas behind the dialog moves the current shadow.
+    // A left drag on the canvas behind the dialog moves the current shadow or pattern.
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -92,6 +92,8 @@ private:
     QWidget* buildStylesPage();
     QWidget* buildContourPage();
     QWidget* buildTexturePage();
+    QPushButton* snapPatternButton(const QString& key);
+    void setPatternOffset(const QString& key, const QPointF& offset);
 
     QWidget* buildBlendingOptionsPage();
     QWidget* buildBevelPage();

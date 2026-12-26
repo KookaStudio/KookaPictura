@@ -151,6 +151,58 @@ fn bevel_texture_round_trips_and_renders() {
 }
 
 #[test]
+fn style_pattern_phase_round_trips_and_resets() {
+    for effect in ["patternOverlay", "bevel"] {
+        let mut doc = document();
+        let key = |name: &str| format!("{effect}.{name}");
+        assert!(set_document_layer_style_value(
+            &mut doc,
+            "0",
+            &key("on"),
+            1.0
+        ));
+        let layer = &mut doc.layers[0];
+        let (scale, link) = if effect == "bevel" {
+            assert!(set_layer_style_value(layer, "bevel.textureOn", 1.0));
+            (key("textureScale"), key("textureLink"))
+        } else {
+            (key("scale"), key("link"))
+        };
+        assert!(set_layer_style_value(layer, &scale, 75.0));
+        let anchored = crate::composite_rgba(&doc).data;
+        let layer = &mut doc.layers[0];
+        assert!(!set_layer_style_value(layer, &key("phaseX"), 0.0));
+        assert!(set_layer_style_value(layer, &key("phaseX"), 5.0));
+        assert!(set_layer_style_value(layer, &key("phaseY"), -9.0));
+        let moved = crate::composite_rgba(&doc).data;
+        assert_ne!(moved, anchored, "{effect}");
+        let bytes = pictura_codec::write_psd(&doc).unwrap();
+        let mut reopened = pictura_codec::read_psd(&bytes).unwrap();
+        assert_eq!(crate::composite_rgba(&reopened).data, moved);
+        let layer = &mut reopened.layers[0];
+        assert_eq!(layer_style_value(layer, &key("phaseX")), Some(5.0));
+        assert_eq!(layer_style_value(layer, &key("phaseY")), Some(-9.0));
+        assert!(set_layer_style_value(layer, &key("phaseX"), 0.0));
+        assert!(set_layer_style_value(layer, &key("phaseY"), 0.0));
+        assert_eq!(layer_style_value(layer, &scale), Some(75.0));
+        assert_eq!(crate::composite_rgba(&reopened).data, anchored);
+
+        assert!(set_layer_style_value(&mut reopened.layers[0], &link, 0.0));
+        let unlinked = crate::composite_rgba(&reopened).data;
+        assert_ne!(unlinked, anchored, "{effect}");
+        let layer = &mut reopened.layers[0];
+        let (left, top) = (layer.rect.left, layer.rect.top);
+        assert!(set_layer_style_value(
+            layer,
+            &key("phaseX"),
+            f64::from(left)
+        ));
+        assert!(set_layer_style_value(layer, &key("phaseY"), f64::from(top)));
+        assert_eq!(crate::composite_rgba(&reopened).data, anchored, "{effect}");
+    }
+}
+
+#[test]
 fn repeated_gradient_edits_its_own_stops() {
     let mut doc = document();
     let layer = &mut doc.layers[0];

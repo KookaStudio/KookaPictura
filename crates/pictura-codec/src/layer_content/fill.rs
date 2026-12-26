@@ -154,13 +154,13 @@ pub(crate) fn pattern_params_from_desc_using(
         pattern_id,
         scale,
         link_with_layer,
-        origin: decode_origin(obj).ok_or(Malformed)?,
+        origin: decode_pattern_origin(obj).ok_or(Malformed)?,
     })
 }
 
 /// The optional `phase` `Pnt ` object's `Hrzn`/`Vrtc` doubles as an integer
 /// pixel origin; absent is `(0, 0)`.
-fn decode_origin(obj: &DescValue) -> Option<(i32, i32)> {
+pub fn decode_pattern_origin(obj: &DescValue) -> Option<(i32, i32)> {
     let Some(phase) = desc_item(obj, b"phase") else {
         return Some((0, 0));
     };
@@ -175,6 +175,18 @@ fn decode_origin(obj: &DescValue) -> Option<(i32, i32)> {
         }
     };
     Some((axis(b"Hrzn")?, axis(b"Vrtc")?))
+}
+
+/// Pixel offsets for the phase of a pattern fill or layer effect.
+pub fn pattern_phase(origin: (i32, i32)) -> DescValue {
+    DescValue::Object {
+        name: String::new(),
+        class_id: b"Pnt ".to_vec(),
+        items: vec![
+            (b"Hrzn".to_vec(), DescValue::Double(f64::from(origin.0))),
+            (b"Vrtc".to_vec(), DescValue::Double(f64::from(origin.1))),
+        ],
+    }
 }
 
 fn decode_kind(value: &[u8]) -> Option<GradientKind> {
@@ -331,17 +343,7 @@ pub fn encode_pattern_fill(params: &PatternFillParams) -> AdjustmentData {
         (b"Algn".to_vec(), DescValue::Bool(params.link_with_layer)),
     ];
     if params.origin != (0, 0) {
-        items.push((
-            b"phase".to_vec(),
-            DescValue::Object {
-                name: String::new(),
-                class_id: b"Pnt ".to_vec(),
-                items: vec![
-                    (b"Hrzn".to_vec(), DescValue::Double(params.origin.0 as f64)),
-                    (b"Vrtc".to_vec(), DescValue::Double(params.origin.1 as f64)),
-                ],
-            },
-        ));
+        items.push((b"phase".to_vec(), pattern_phase(params.origin)));
     }
     AdjustmentData {
         key: *b"PtFl",

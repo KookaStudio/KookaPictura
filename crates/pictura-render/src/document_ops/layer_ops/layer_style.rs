@@ -18,6 +18,7 @@
 //! a colour fill; a Pattern Overlay can be edited but not created (no pattern
 //! preset system yet); Blend If is not authored here.
 
+use pictura_codec::fill::{decode_pattern_origin, pattern_phase};
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Channel, Document, Knockout, Layer, LayerBlock};
 
@@ -366,6 +367,10 @@ fn styleable(layer: &Layer) -> bool {
     !layer.is_group() && !layer.background
 }
 
+fn is_pattern_axis(kind: &str, name: &str) -> bool {
+    matches!(kind, "bevel" | "patternOverlay") && matches!(name, "phaseX" | "phaseY")
+}
+
 /// The value of `key` on `layer`: an effect field (its default when the effect
 /// or field is absent), `<effect>.on` (enabled and present), the read-only
 /// `<effect>.exists` (on or off), `fx.visible` (the master switch), or a
@@ -394,6 +399,10 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
             }
             if name == "exists" {
                 return flag(obj.is_some());
+            }
+            if is_pattern_axis(kind, name) {
+                let (x, y) = obj.and_then(decode_pattern_origin).unwrap_or_default();
+                return Some(f64::from(if name == "phaseX" { x } else { y }));
             }
             if effect.key == b"patternFill" && name == "pattern" {
                 return Some(obj.map_or(0.0, |o| pattern_index(o).map_or(-1.0, |i| i as f64)));
@@ -466,10 +475,25 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
         return false;
     }
     let mut obj = existing.unwrap_or_else(|| default_effect(effect));
+    let phase = is_pattern_axis(kind, name).then(|| {
+        let (x, y) = decode_pattern_origin(&obj).unwrap_or_default();
+        let px = value.round() as i32;
+        if name == "phaseX" {
+            (px, y)
+        } else {
+            (x, px)
+        }
+    });
     let DescValue::Object { items: fields, .. } = &mut obj else {
         return false;
     };
-    if name == "on" {
+    if let Some(origin) = phase {
+        if origin == (0, 0) {
+            fields.retain(|(key, _)| key != b"phase");
+        } else {
+            set_item(fields, b"phase", pattern_phase(origin));
+        }
+    } else if name == "on" {
         set_item(fields, b"enab", DescValue::Bool(value >= 0.5));
         set_item(fields, b"present", DescValue::Bool(value >= 0.5));
     } else {

@@ -13,6 +13,7 @@
 
 #include <QtCore/QSettings>
 #include <QtGui/QAction>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
@@ -30,6 +31,8 @@ private slots:
     void initTestCase();
     void init();
     void cleanup();
+    void snapPatternOverlay();
+    void snapBevelTexture();
     void showAllEffectsTurnsEverythingOn();
     void deleteHiddenEffectsKeepsOnInstances();
     void resetDefaultListDropsOffExtras();
@@ -115,6 +118,77 @@ QAction* LayerStyleBarTest::fxAction(LayerStyleDialog& dialog, const QString& na
         return nullptr;
     }
     return fx->menu()->findChild<QAction*>(name);
+}
+
+void LayerStyleBarTest::snapPatternOverlay()
+{
+    set(QStringLiteral("patternOverlay.on"), 1.0);
+    set(QStringLiteral("patternOverlay.link"), 0.0);
+    set(QStringLiteral("patternOverlay.scale"), 80.0);
+    set(QStringLiteral("patternOverlay.phaseX"), -2.0);
+    set(QStringLiteral("patternOverlay.phaseY"), 1.0);
+    pictura::layer_style_commit(*view_, QStringLiteral("Setup"));
+    const auto history = view_->history_index();
+    LayerStyleDialog dialog(view_, path_, QStringLiteral("patternOverlay"));
+    auto* snap = button(dialog, QStringLiteral("patternOverlay.snapToOrigin"));
+    auto* canvas = window_->findChild<pictura::ImageView*>();
+    QVERIFY(snap && canvas);
+    dialog.show();
+    const QPoint start = canvas->rect().center();
+    canvas->setZoom(2.0, start);
+    const QPoint end = start + QPoint(12, -8);
+    QTest::mousePress(canvas, Qt::LeftButton, {}, start);
+    QTest::mouseMove(canvas, end);
+    QTest::mouseRelease(canvas, Qt::LeftButton, {}, end);
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseX")), 4.0);
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseY")), -3.0);
+    snap->click();
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseX")), 0.0);
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseY")), 0.0);
+    QCOMPARE(value(QStringLiteral("patternOverlay.link")), 0.0);
+    QCOMPARE(value(QStringLiteral("patternOverlay.scale")), 80.0);
+    dialog.accept();
+    QCOMPARE(view_->history_index(), history + 1);
+    QVERIFY(view_->undo());
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseX")), -2.0);
+    QCOMPARE(value(QStringLiteral("patternOverlay.phaseY")), 1.0);
+}
+
+void LayerStyleBarTest::snapBevelTexture()
+{
+    set(QStringLiteral("bevel.on"), 1.0);
+    set(QStringLiteral("bevel.textureDepth"), 60.0);
+    set(QStringLiteral("bevel.phaseX"), 4.0);
+    set(QStringLiteral("bevel.phaseY"), -3.0);
+    LayerStyleDialog dialog(view_, path_, QString());
+    selectRow(dialog, QStringLiteral("@texture"));
+    auto* snap = button(dialog, QStringLiteral("bevel.snapToOrigin"));
+    auto* enabled = dialog.findChild<QCheckBox*>(QStringLiteral("bevel.textureOn"));
+    QVERIFY(snap && enabled && !snap->isEnabled());
+    enabled->setChecked(true);
+    QVERIFY(snap->isEnabled());
+    auto* canvas = window_->findChild<pictura::ImageView*>();
+    QVERIFY(canvas);
+    dialog.show();
+    const QPoint start = canvas->rect().center();
+    canvas->setZoom(2.0, start);
+    canvas->setRotation(90.0);
+    QTest::mousePress(canvas, Qt::LeftButton, {}, start);
+    QTest::mouseMove(canvas, start + QPoint(8, 12));
+    QCOMPARE(value(QStringLiteral("bevel.phaseX")), 10.0);
+    QCOMPARE(value(QStringLiteral("bevel.phaseY")), -7.0);
+    QTest::mouseRelease(canvas, Qt::LeftButton, {}, start + QPoint(10, 14));
+    QCOMPARE(value(QStringLiteral("bevel.phaseX")), 11.0);
+    QCOMPARE(value(QStringLiteral("bevel.phaseY")), -8.0);
+    snap->click();
+    QCOMPARE(value(QStringLiteral("bevel.phaseX")), 0.0);
+    QCOMPARE(value(QStringLiteral("bevel.phaseY")), 0.0);
+    QCOMPARE(value(QStringLiteral("bevel.textureLink")), 1.0);
+    QCOMPARE(value(QStringLiteral("bevel.textureDepth")), 60.0);
+    dialog.reject();
+    QCOMPARE(value(QStringLiteral("bevel.phaseX")), 4.0);
+    QCOMPARE(value(QStringLiteral("bevel.phaseY")), -3.0);
+    QCOMPARE(value(QStringLiteral("bevel.textureOn")), 0.0);
 }
 
 void LayerStyleBarTest::showAllEffectsTurnsEverythingOn()
