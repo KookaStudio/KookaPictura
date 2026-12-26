@@ -108,7 +108,8 @@ public:
                             [this](const QString& start) {
                                 return QFileDialog::getExistingDirectory(this, tr("Photo Folder"), start);
                             }, &browseFolder);
-        connect(sourceMode_, &QComboBox::currentIndexChanged, this, [=, this](int index) {
+        connect(sourceMode_, &QComboBox::currentIndexChanged, this,
+                [this, add, remove, up, down, browseFolder](int index) {
             const bool files = index == 0;
             files_->setEnabled(files);
             for (auto* button : {add, remove, up, down}) button->setEnabled(files);
