@@ -16,7 +16,7 @@ inline QToolButton* sectionHeader(QWidget* parent, const QString& title, const Q
     header->setCheckable(true);
     header->setChecked(true);
     header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    header->setIcon(icon(QStringLiteral("chevron.down")));
+    header->setIcon(icon(QStringLiteral("layers.disclosureDown")));
     header->setIconSize(QSize(12, 12));
     header->setAutoRaise(true);
     header->setFocusPolicy(Qt::StrongFocus);
@@ -25,8 +25,8 @@ inline QToolButton* sectionHeader(QWidget* parent, const QString& title, const Q
     header->setFont(bold);
     QObject::connect(header, &QToolButton::toggled, content, [content, header](bool on) {
         content->setVisible(on);
-        header->setIcon(icon(on ? QStringLiteral("chevron.down")
-                                : QStringLiteral("chevron.up")));
+        header->setIcon(icon(on ? QStringLiteral("layers.disclosureDown")
+                                : QStringLiteral("layers.disclosureRight")));
     });
     return header;
 }

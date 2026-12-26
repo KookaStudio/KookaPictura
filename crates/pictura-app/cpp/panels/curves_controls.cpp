@@ -294,7 +294,7 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
         addTool(blackPick_, QStringLiteral("curves.blackPoint"), tr("Sample the black point"));
         addTool(grayPick_, QStringLiteral("curves.grayPoint"), tr("Sample the gray point"));
         addTool(whitePick_, QStringLiteral("curves.whitePoint"), tr("Sample the white point"));
-        addTool(point_, QStringLiteral("adjustments.curves"), tr("Edit curve points"));
+        addTool(point_, QStringLiteral("properties.curvePoints"), tr("Edit curve points"));
         addTool(pencil_, QStringLiteral("tool.pencil"), tr("Draw a freehand curve"));
         addTool(smooth_, QStringLiteral("curves.smooth"), tr("Smooth the freehand curve"));
         addTool(clipping_, QStringLiteral("curves.clipping"), tr("Show clipping"));

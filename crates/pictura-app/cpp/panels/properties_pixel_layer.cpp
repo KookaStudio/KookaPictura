@@ -113,7 +113,7 @@ QToolButton* alignButton(QWidget* parent, const QString& name, const QString& ic
     auto* button = new QToolButton(parent);
     button->setObjectName(name);
     button->setIcon(icon(iconId));
-    button->setIconSize(QSize(16, 16));
+    button->setIconSize(QSize(18, 18));
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
     button->setToolTip(tip);
@@ -170,10 +170,10 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                               transformContent_);
 
     mirrorH_ = alignButton(transformContent_, QStringLiteral("propertiesTransformMirrorH"),
-                           QStringLiteral("image.flipHorizontal"),
+                           QStringLiteral("properties.mirrorH"),
                            QCoreApplication::translate("PicturaUi", "Flip Horizontal"));
     mirrorV_ = alignButton(transformContent_, QStringLiteral("propertiesTransformMirrorV"),
-                           QStringLiteral("image.flipVertical"),
+                           QStringLiteral("properties.mirrorV"),
                            QCoreApplication::translate("PicturaUi", "Flip Vertical"));
 
     dial_ = new AngleDial(transformContent_);
@@ -242,7 +242,8 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                            1, 0);
     auto* more = new QToolButton(alignContent_);
     more->setObjectName(QStringLiteral("propertiesMoreAlignment"));
-    more->setText(QStringLiteral("…"));
+    more->setIcon(icon(QStringLiteral("ellipsis")));
+    more->setAccessibleName(tr("Distribute and Align To"));
     more->setToolTip(tr("Distribute and Align To"));
     more->setAutoRaise(true);
     more->setCheckable(true);

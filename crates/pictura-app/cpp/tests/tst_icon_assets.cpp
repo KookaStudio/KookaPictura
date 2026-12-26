@@ -113,6 +113,7 @@ private slots:
     void infoGlyphsResolve();
     void adjustmentsGlyphsResolve();
     void gradientAdjustmentsRemainDistinct();
+    void propertiesGlyphs();
     void lightIconResolves();
     void actionsGlyphsResolve();
     void optionsGlyphsResolve();
@@ -262,6 +263,29 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
         QVERIFY2(!icon.isNull(), qPrintable(id + QStringLiteral(" resolves")));
         QVERIFY2(!icon.pixmap(16, 16).isNull(),
                  qPrintable(id + QStringLiteral(" renders at 16px")));
+    }
+}
+
+void IconAssetsTest::propertiesGlyphs()
+{
+    for (int size : {16, 20}) {
+        QList<QImage> shapes;
+        for (const char* name : pictura::test::existingSvgIconIds) {
+            const QString id = QString::fromLatin1(name);
+            if (!id.startsWith(QStringLiteral("properties."))) continue;
+            const auto render = [&](Qt::GlobalColor color) {
+                return pictura::icon(id, QColor(color)).pixmap(size).toImage().convertToFormat(QImage::Format_ARGB32);
+            };
+            const auto light = render(Qt::white);
+            const auto dark = render(Qt::black);
+            QVERIFY2(qAlpha(strongestPixel(light)) > 120 && qRed(strongestPixel(light)) > 240, name);
+            QVERIFY2(qAlpha(strongestPixel(dark)) > 120 && qRed(strongestPixel(dark)) < 15, name);
+            const auto shape = light.convertToFormat(QImage::Format_Alpha8);
+            QCOMPARE(shape, dark.convertToFormat(QImage::Format_Alpha8));
+            QVERIFY2(!shapes.contains(shape), name);
+            shapes.append(shape);
+        }
+        QVERIFY(!shapes.isEmpty());
     }
 }
 

@@ -1,3 +1,4 @@
+#include "icons.h"
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 #include "canvas_ruler.h"
@@ -51,6 +52,27 @@ private slots:
         QVERIFY(panel_->canvasWidthForTest()->isVisibleTo(panel_));
         QVERIFY(!panel_->pixelLayerForTest()->isVisibleTo(panel_));
         QVERIFY(!panel_->maskTabForTest()->isVisibleTo(panel_));
+    }
+
+    void documentIcons()
+    {
+        view_->set_active_layer(QString());
+        panel_->setView(view_);
+        using namespace pictura::command_ids;
+        const struct { const char* name; const char* id; } cases[] = {
+            {"propertiesPictureTab", "properties.document"},
+            {"propertiesPortrait", "properties.portrait"},
+            {"propertiesLandscape", "properties.landscape"},
+            {ViewRulers, "properties.rulers"}, {ViewShowGrid, "properties.grid"},
+            {ViewShowPixelGrid, "properties.pixelGrid"}, {ViewShowGuides, "properties.guides"},
+            {ViewLockGuides, "properties.lockGuides"}, {ViewShowSmartGuides, "properties.smartGuides"}
+        };
+        for (auto [name, id] : cases) {
+            auto* button = panel_->findChild<QToolButton*>(QString::fromLatin1(name));
+            QVERIFY2(button && button->isVisibleTo(panel_) && !button->icon().isNull(), name);
+            QCOMPARE(button->icon().pixmap(20).toImage(),
+                     pictura::icon(QString::fromLatin1(id)).pixmap(20).toImage());
+        }
     }
 
     void documentSectionsAndActions()
@@ -110,11 +132,21 @@ private slots:
         panel_->setView(view_);
         auto* pixel = panel_->pixelLayerForTest();
         QVERIFY(pixel && pixel->isVisibleTo(panel_));
+        QCOMPARE(panel_->pictureTabForTest()->icon().pixmap(20).toImage(),
+                 pictura::icon(QStringLiteral("layers.kindPixel")).pixmap(20).toImage());
         QVERIFY(!panel_->canvasWidthForTest()->isVisibleTo(panel_));
         auto* more = pixel->findChild<QToolButton*>(QStringLiteral("propertiesMoreAlignment"));
         QVERIFY(more && pixel->transformContentForTest()->isVisibleTo(panel_));
         QVERIFY(pixel->alignButtonForTest(0)->isVisibleTo(panel_));
         QVERIFY(!pixel->distributeButtonForTest(0)->isVisibleTo(panel_));
+        QCOMPARE(more->icon().pixmap(16).toImage(),
+                 pictura::icon(QStringLiteral("ellipsis")).pixmap(16).toImage());
+        for (const auto& axis : {QStringLiteral("H"), QStringLiteral("V")}) {
+            auto* mirror = pixel->findChild<QToolButton*>(QStringLiteral("propertiesTransformMirror") + axis);
+            QVERIFY(mirror && !mirror->icon().isNull());
+            QCOMPARE(mirror->icon().pixmap(16).toImage(),
+                     pictura::icon(QStringLiteral("properties.mirror") + axis).pixmap(16).toImage());
+        }
         more->click();
         QVERIFY(pixel->distributeButtonForTest(0)->isVisibleTo(panel_));
         QVERIFY(pixel->alignToForTest()->isVisibleTo(panel_));

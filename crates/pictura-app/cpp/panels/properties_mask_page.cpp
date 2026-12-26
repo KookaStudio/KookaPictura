@@ -33,6 +33,7 @@ QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString&
     button->setAutoRaise(true);
     button->setAccessibleName(tip);
     button->setFocusPolicy(Qt::TabFocus);
+    button->setIconSize(QSize(20, 20));
     button->setFixedSize(24, 24);
     return button;
 }
@@ -185,8 +186,8 @@ PropertiesMaskPage::PropertiesMaskPage(QWidget* parent)
         return button;
     };
     load_ = tool("path.loadSelection", tr("Load mask as selection"), "propertiesMaskLoad");
-    maskApply_ = tool("layers.mask", tr("Apply layer mask"), "propertiesMaskApply");
-    vectorMaskRasterize_ = tool("layers.mask", tr("Rasterize vector mask"), "propertiesVectorMaskRasterize");
+    maskApply_ = tool("properties.applyMask", tr("Apply layer mask"), "propertiesMaskApply");
+    vectorMaskRasterize_ = tool("properties.rasterizeMask", tr("Rasterize vector mask"), "propertiesVectorMaskRasterize");
     maskEnable_ = tool("layers.eyeOff", tr("Enable layer mask"), "propertiesMaskEnable");
     maskDisable_ = tool("layers.eyeOn", tr("Disable layer mask"), "propertiesMaskDisable");
     vectorMaskEnable_ = tool("layers.eyeOff", tr("Enable vector mask"), "propertiesVectorMaskEnable");
@@ -326,11 +327,12 @@ void PropertiesMaskPage::setTarget(PictureView* view, const QString& path,
         button->setIcon(icon(glyph));
     };
     identify(layerTab_, hasMask_ ? tr("Layer Mask") : tr("Add layer mask"),
-             hasMask_ ? QStringLiteral("layers.mask") : QStringLiteral("layers.newLayer"));
+             hasMask_ ? QStringLiteral("layers.mask") : QStringLiteral("properties.addMask"));
     identify(vectorTab_, shape ? tr("Shape Path") : hasVector_ ? tr("Vector Mask")
              : vector_mask_current_path_available(*view) ? tr("Add vector mask from current path")
                                                          : tr("Add vector mask"),
-             hasVector_ ? QStringLiteral("layers.kindShape") : QStringLiteral("path.newPath"));
+             shape ? QStringLiteral("layers.kindShape") : hasVector_ ? QStringLiteral("properties.vectorMask")
+                                                                    : QStringLiteral("properties.addVectorMask"));
     title_->setText(vector ? (shape ? tr("Shape Path") : tr("Vector Mask"))
                            : layer ? tr("Layer Mask") : tr("No mask selected"));
     QFont font = title_->font();

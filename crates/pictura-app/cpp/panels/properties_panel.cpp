@@ -83,6 +83,7 @@ QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString&
     button->setIcon(icon(iconId));
     button->setToolTip(tip);
     button->setAccessibleName(tip);
+    button->setIconSize(QSize(20, 20));
     button->setFixedSize(28, 24);
     button->setAutoRaise(true);
     return button;
@@ -106,7 +107,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
         button->setObjectName(name);
         button->setIcon(icon(glyph));
         button->setFixedSize(23, 23);
-        button->setIconSize(QSize(18, 18));
+        button->setIconSize(QSize(22, 22));
         button->setCheckable(true);
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::TabFocus);
@@ -290,7 +291,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
                                 QStringLiteral("Delete this adjustment layer"),
                                 QStringLiteral("propertiesDelete"));
     remove_ = remove;
-    auto* previous = footerButton(footer_, QStringLiteral("edit.stepBackward"),
+    auto* previous = footerButton(footer_, QStringLiteral("properties.previous"),
         tr("Previous state preview is unavailable"), QStringLiteral("propertiesPrevious"));
     previous->setEnabled(false);
     footer->addStretch(1);
@@ -538,7 +539,7 @@ void PropertiesPanel::refresh()
     adjustmentContent_ = row.contentIdentity;
     const QStringList page = row.shape ? QStringList() : adjustment_page(*view_, path_);
     const bool adjustment = !page.isEmpty();
-    const bool pixel = row.kind == QLatin1String("pixel");
+    const bool pixel = row.kind == QLatin1String("pixel") || row.kind == QLatin1String("background");
     pictureTab_->setEnabled(true);
     pictureTab_->setVisible(!row.shape && (pixel || adjustment || row.hasMask || row.hasVectorMask));
     maskTab_->setVisible(pixel || adjustment || row.shape || row.hasMask || row.hasVectorMask);
@@ -552,8 +553,16 @@ void PropertiesPanel::refresh()
         }
         pictureTab_->setIcon(icon(glyph));
         pictureTab_->setAccessibleName(tr("Adjustment"));
-        pictureTab_->setToolTip(pictureTab_->accessibleName());
+    } else if (!row.shape) {
+        const auto glyph = row.smartObject ? QStringLiteral("layers.kindSmartObject")
+            : row.kind == QLatin1String("type") ? QStringLiteral("layers.kindType")
+            : row.kind == QLatin1String("group") ? QStringLiteral("layers.kindGroup")
+            : row.hasAdjustment ? QStringLiteral("layers.kindAdjustment")
+            : QStringLiteral("layers.kindPixel");
+        pictureTab_->setIcon(icon(glyph));
+        pictureTab_->setAccessibleName(tr("Layer content"));
     }
+    pictureTab_->setToolTip(pictureTab_->accessibleName());
     if (row.shape && adjustmentTarget_ == AdjustmentTarget::Content)
         adjustmentTarget_ = AdjustmentTarget::VectorMask;
     const bool masks = adjustmentTarget_ != AdjustmentTarget::Content && !maskTab_->isHidden();
@@ -623,7 +632,7 @@ void PropertiesPanel::showNothing()
         maskPage_->clear();
     }
     if (view_ && view_->has_document()) {
-        pictureTab_->setIcon(icon(QStringLiteral("file.new")));
+        pictureTab_->setIcon(icon(QStringLiteral("properties.document")));
         pictureTab_->setChecked(true);
         pictureTab_->setAccessibleName(tr("Document"));
         pictureTab_->setToolTip(tr("Document"));
@@ -658,7 +667,6 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
                              : row.kind;
     const bool pixelKind = kind == QLatin1String("pixel")
         || kind == QLatin1String("background");
-    const bool hasMask = row.hasMask || row.hasVectorMask;
 
     QString title;
     if (kind == QLatin1String("pixel")) {
@@ -674,16 +682,6 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
     }
     header_->setText(title);
 
-    if (pictureTab_) {
-        pictureTab_->setAccessibleName(tr("Layer content"));
-        pictureTab_->setToolTip(pictureTab_->accessibleName());
-        pictureTab_->setVisible(pixelKind || hasMask);
-        const QString tabIcon = kind == QLatin1String("type") ? QStringLiteral("layers.kindType")
-            : kind == QLatin1String("group")                     ? QStringLiteral("layers.kindGroup")
-            : kind == QLatin1String("shape")                     ? QStringLiteral("layers.kindShape")
-                                                                 : QStringLiteral("layers.kindPixel");
-        pictureTab_->setIcon(icon(tabIcon));
-    }
     layerBody_->setCurrentWidget(contentPage_);
     contentPage_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     maskPage_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);

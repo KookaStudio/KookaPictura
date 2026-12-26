@@ -11,7 +11,6 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QAction>
-#include <QtGui/QPainter>
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QGridLayout>
@@ -60,33 +59,6 @@ void setItemEnabled(QComboBox* combo, int index, bool enabled)
         model->item(index)->setEnabled(enabled);
     }
 }
-
-class OrientationButton final : public QToolButton {
-public:
-    OrientationButton(QWidget* parent, bool portrait)
-        : QToolButton(parent), portrait_(portrait)
-    {
-        setCheckable(true);
-        setAutoRaise(true);
-        setFixedSize(25, 25);
-    }
-
-private:
-    void paintEvent(QPaintEvent* event) override
-    {
-        QToolButton::paintEvent(event);
-        QPainter painter(this);
-        painter.setPen(palette().buttonText().color());
-        QRect page(QPoint(), portrait_ ? QSize(12, 16) : QSize(16, 12));
-        page.moveCenter(rect().center());
-        painter.drawRect(page);
-        painter.setBrush(palette().buttonText());
-        painter.drawEllipse(page.center() - QPoint(0, 2), 2, 2);
-        painter.drawRoundedRect(QRect(page.center().x() - 3, page.bottom() - 4, 7, 4), 2, 2);
-    }
-
-    bool portrait_;
-};
 
 QGridLayout* addSection(QVBoxLayout* sections, const QString& title, const QString& name)
 {
@@ -178,8 +150,10 @@ void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
         grid->addWidget(new QLabel(row ? QStringLiteral("Y") : QStringLiteral("X"), body), row, 3);
         grid->addWidget(origin, row, 4);
     }
-    portrait_ = new OrientationButton(body, true);
-    landscape_ = new OrientationButton(body, false);
+    portrait_ = new QToolButton(body);
+    landscape_ = new QToolButton(body);
+    portrait_->setIcon(icon(QStringLiteral("properties.portrait")));
+    landscape_->setIcon(icon(QStringLiteral("properties.landscape")));
     portrait_->setObjectName(QStringLiteral("propertiesPortrait"));
     landscape_->setObjectName(QStringLiteral("propertiesLandscape"));
     portrait_->setToolTip(tr("Resize canvas to portrait"));
@@ -187,6 +161,11 @@ void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
     auto* orientation = new QHBoxLayout();
     orientation->setSpacing(1);
     for (auto* button : {portrait_, landscape_}) {
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        button->setFixedSize(25, 25);
+        button->setIconSize(QSize(20, 20));
+        button->setAccessibleName(button->toolTip());
         orientation->addWidget(button);
         connect(button, &QToolButton::clicked, this, [this, button]() {
             const int w = width_->value();
@@ -226,15 +205,16 @@ void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
         button->setObjectName(QString::fromLatin1(id));
         button->setProperty("documentCommand", QString::fromLatin1(id));
         button->setIcon(icon(iconId));
-        button->setIconSize(QSize(18, 18));
+        button->setIconSize(QSize(20, 20));
+        button->setAccessibleName(tip);
         button->setAutoRaise(true);
         button->setToolTip(tip);
         row->addWidget(button, 0, column);
     };
     auto* rulers = addSection(section, tr("Rulers && Grids"), QStringLiteral("propertiesRulersHeader"));
-    toggle(rulers, 0, command_ids::ViewRulers, QStringLiteral("tool.ruler"), tr("Rulers"));
-    toggle(rulers, 1, command_ids::ViewShowGrid, QStringLiteral("crop.overlay.grid"), tr("Grid"));
-    toggle(rulers, 2, command_ids::ViewShowPixelGrid, QStringLiteral("layers.lockAlpha"), tr("Pixel Grid"));
+    toggle(rulers, 0, command_ids::ViewRulers, QStringLiteral("properties.rulers"), tr("Rulers"));
+    toggle(rulers, 1, command_ids::ViewShowGrid, QStringLiteral("properties.grid"), tr("Grid"));
+    toggle(rulers, 2, command_ids::ViewShowPixelGrid, QStringLiteral("properties.pixelGrid"), tr("Pixel Grid"));
     rulerUnits_ = new QComboBox(rulers->parentWidget());
     rulerUnits_->setObjectName(QStringLiteral("propertiesRulerUnits"));
     for (int i = 0; i < kRulerUnitCount; ++i) {
@@ -245,9 +225,9 @@ void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
     connect(rulerUnits_, &QComboBox::activated, this, &PropertiesPanel::rulerUnitRequested);
 
     auto* guides = addSection(section, tr("Guides"), QStringLiteral("propertiesGuidesHeader"));
-    toggle(guides, 0, command_ids::ViewShowGuides, QStringLiteral("crop.overlay.ruleOfThirds"), tr("Guides"));
-    toggle(guides, 1, command_ids::ViewLockGuides, QStringLiteral("layers.lockAll"), tr("Lock Guides"));
-    toggle(guides, 2, command_ids::ViewShowSmartGuides, QStringLiteral("layers.lockPosition"), tr("Smart Guides"));
+    toggle(guides, 0, command_ids::ViewShowGuides, QStringLiteral("properties.guides"), tr("Guides"));
+    toggle(guides, 1, command_ids::ViewLockGuides, QStringLiteral("properties.lockGuides"), tr("Lock Guides"));
+    toggle(guides, 2, command_ids::ViewShowSmartGuides, QStringLiteral("properties.smartGuides"), tr("Smart Guides"));
     guideStyle_ = new QComboBox(guides->parentWidget());
     guideStyle_->setObjectName(QStringLiteral("propertiesGuideStyle"));
     guideStyle_->addItems({tr("Lines"), tr("Dashed Lines")});

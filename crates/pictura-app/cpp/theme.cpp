@@ -312,6 +312,8 @@ QWidget#infoBlock QToolButton:pressed { background: ${surface-pressed}; }
    body padded off the pane, and muted captions over the control groups. */
 QScrollArea#propertiesScroll, QWidget#propertiesBody, QWidget#propertiesSectionBody,
 QWidget#propertiesCanvas { background: ${surface-panel}; border: 0; }
+QToolButton#propertiesPictureTab, QToolButton#propertiesMaskTab,
+QToolButton#propertiesLayerMaskTab, QToolButton#propertiesVectorMaskTab { padding: 0; }
 QFrame#propertiesDivider { background: ${border-panel}; border: 0; }
 QLabel#propertiesMaskThumbnail { border: 1px solid ${border-panel}; }
 QWidget#propertiesMaskRefine QToolButton { background: ${surface-control}; border-color: ${border-control}; padding: 2px 6px; }

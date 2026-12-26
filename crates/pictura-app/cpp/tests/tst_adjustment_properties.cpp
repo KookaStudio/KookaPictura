@@ -1,3 +1,4 @@
+#include "icons.h"
 #include "panels/layers_panel_test_access.h"
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
@@ -285,6 +286,35 @@ private slots:
         QCOMPARE(properties_mask_thumbnail(*view_, false, 16), initial);
     }
 
+    void maskIcons()
+    {
+        const auto row = pictura::layers_api::rowAt(*view_, 0);
+        layers_->setView(view_);
+        QVERIFY(layersTest(*layers_).selectRowForTest(row.path));
+        properties_->setView(view_);
+        mask_->click();
+        auto* raster = properties_->findChild<QToolButton*>(QStringLiteral("propertiesLayerMaskTab"));
+        auto* apply = properties_->findChild<QToolButton*>(QStringLiteral("propertiesMaskApply"));
+        auto* flatten = properties_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskRasterize"));
+        QVERIFY(raster && apply && flatten);
+        checkIcon(raster, "properties.addMask");
+        checkIcon(vector_, "properties.addVectorMask");
+        raster->click();
+        checkIcon(raster, "layers.mask");
+        checkIcon(apply, "properties.applyMask");
+        vector_->click();
+        checkIcon(vector_, "properties.vectorMask");
+        checkIcon(flatten, "properties.rasterizeMask");
+    }
+
+    void adjustmentIcons()
+    {
+        QVERIFY(addMaskedAdjustment(QStringLiteral("curves")));
+        checkIcon(content_, "adjustments.curves");
+        checkIcon(properties_->findChild<QToolButton*>(QStringLiteral("curvesPointMode")), "properties.curvePoints");
+        checkIcon(properties_->findChild<QToolButton*>(QStringLiteral("propertiesPrevious")), "properties.previous");
+    }
+
     void emptyMaskCreation()
     {
         const auto row = pictura::layers_api::rowAt(*view_, 0);
@@ -327,6 +357,7 @@ private slots:
         QVERIFY(title && thumb && remove && add);
         QCOMPARE(title->text(), QStringLiteral("Shape Path"));
         QVERIFY(!thumb->pixmap().isNull() && vector_->isChecked());
+        checkIcon(vector_, "layers.kindShape");
         QVERIFY(!remove->isEnabled() && content_->isHidden());
         if (!layer_mask_present_path(*view_, path)) add->click();
         QVERIFY(layer_mask_present_path(*view_, path));
@@ -480,6 +511,13 @@ private slots:
     }
 
 private:
+    void checkIcon(QToolButton* button, const char* id)
+    {
+        QVERIFY2(button && button->isVisibleTo(properties_) && !button->icon().isNull(), id);
+        QCOMPARE(button->icon().pixmap(18).toImage(),
+                 pictura::icon(QString::fromLatin1(id)).pixmap(18).toImage());
+    }
+
     bool addMaskedAdjustment(const QString& kind)
     {
         if (!view_->add_adjustment(kind)) return false;
