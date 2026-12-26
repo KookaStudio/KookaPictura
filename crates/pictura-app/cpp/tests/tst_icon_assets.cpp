@@ -112,6 +112,7 @@ private slots:
     void pathGlyphsResolve();
     void infoGlyphsResolve();
     void adjustmentsGlyphsResolve();
+    void gradientAdjustmentsRemainDistinct();
     void lightIconResolves();
     void actionsGlyphsResolve();
     void optionsGlyphsResolve();
@@ -261,6 +262,31 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
         QVERIFY2(!icon.isNull(), qPrintable(id + QStringLiteral(" resolves")));
         QVERIFY2(!icon.pixmap(16, 16).isNull(),
                  qPrintable(id + QStringLiteral(" renders at 16px")));
+    }
+}
+
+void IconAssetsTest::gradientAdjustmentsRemainDistinct()
+{
+    const QSize size(16, 16);
+    for (int scale : {1, 2}) {
+        const QImage fill = pictura::icon(QStringLiteral("adjustments.gradient"))
+                                .pixmap(size, scale).toImage();
+        const QImage map = pictura::icon(QStringLiteral("adjustments.gradient-map"))
+                               .pixmap(size, scale).toImage();
+        QCOMPARE(fill.size(), size * scale);
+        QCOMPARE(map.size(), size * scale);
+
+        const QRect fillBounds = nontransparentBounds(fill);
+        const QRect mapBounds = nontransparentBounds(map);
+        QCOMPARE(fillBounds.width(), fillBounds.height());
+        QVERIFY(mapBounds.width() > mapBounds.height());
+
+        // Stay clear of the frame and sample every logical pixel inside the ramp.
+        const int y = 8 * scale;
+        QVERIFY(qAlpha(fill.pixel(4 * scale, y)) > qAlpha(fill.pixel(11 * scale, y)));
+        for (int x = 4; x < 11; ++x) {
+            QVERIFY(qAlpha(map.pixel(x * scale, y)) < qAlpha(map.pixel((x + 1) * scale, y)));
+        }
     }
 }
 

@@ -23,6 +23,11 @@ def self_check():
     assert svg_markup('<svg><script>alert(1)</script></svg>') == ''
     preview = glyph_preview('<svg data-pictura-preserve-paint="true"><path fill="#000000"/></svg>')
     assert 'fixed-paint' in preview and '--art-light' in preview
+    ramp = '<svg><stop stop-color="currentColor"/><rect fill="url(#map-ramp)"/></svg>'
+    assert catalog_style(ramp) == " mono"
+    assert catalog_style(ramp.replace("currentColor", "#fff")) == ""
+    assert catalog_style('<svg><path fill="#000" stroke="currentColor"/></svg>') == ""
+    assert catalog_style('<svg><path stroke="rgb(220,42,42)"/></svg>') == ""
     return True
 
 
@@ -112,6 +117,12 @@ def render_app(output):
     render_catalog(manifest, output.with_name("sol-icon-catalog.html"), output.name)
 
 
+def catalog_style(source):
+    # A local paint server references an ID. Its stops determine the colour.
+    authored = re.search(r"""\b(?:fill|stroke|stop-color)\s*(?:=\s*["']|:)\s*(?:#|rgba?\()""", source, re.I)
+    return "" if authored else " mono"
+
+
 def render_catalog(manifest, output, app_review):
     bindings = {}
     for icon_id, record in sorted(manifest["bindings"].items()):
@@ -127,11 +138,7 @@ def render_catalog(manifest, output, app_review):
         kind = "mapped" if mapped else "available"
         search = f"{glyph} {description} {tags} {provenance} {names}"
         url = attr(Path(os.path.relpath(file, output.parent)).as_posix())
-        has_color = re.search(
-            r"(?:fill|stroke|stop-color)[^#<>]{0,8}(?:#|rgba?[(])",
-            file.read_text(encoding="utf-8"),
-        )
-        style = "" if has_color else " mono"
+        style = catalog_style(file.read_text(encoding="utf-8"))
         target = html.escape(names) if mapped else '<span class="absent">Available</span>'
         rows.append(
             f'<tr id="{attr(glyph)}" data-kind="{kind}" data-search="{attr(search.lower())}">'
