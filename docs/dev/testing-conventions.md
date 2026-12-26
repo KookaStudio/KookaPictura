@@ -236,6 +236,7 @@ self-test and links `pictura_shell`.
   failure ownership. Both run from `scripts/verify-fast.sh` and the guards CI
   workflow, in addition to the `selftest.cpp` ceiling in
   `scripts/file-size-allowlist.txt`.
+- New checks observe behavior through dispatch, the bridge, signals or public queries. The header `ForTest` budget only shrinks.
 - **Reports as per-entry JUnit.** `add_test` passes
   `-o <CMAKE_BINARY_DIR>/qt-test-results/<entry>.xml,junitxml` to the driver, so
   each registered entry still writes its own JUnit file regardless of which
