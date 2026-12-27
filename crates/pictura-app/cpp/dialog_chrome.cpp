@@ -14,6 +14,7 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLayout>
+#include <QtWidgets/QProgressDialog>
 #include <QtWidgets/QToolButton>
 
 namespace pictura {
@@ -131,6 +132,15 @@ bool resizable(const QDialog* dialog)
 
 void syncMargin(QDialog* dialog, const DialogTitleBar* bar)
 {
+    if (auto* progress = qobject_cast<QProgressDialog*>(dialog)) {
+        // It places its children by hand from the top edge, so the bar's room
+        // goes into the label, which its size hint includes.
+        if (auto* label = progress->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly)) {
+            label->setContentsMargins(0, bar->sizeHint().height(), 0, 0);
+            progress->resize(progress->size().expandedTo(progress->sizeHint()));
+        }
+        return;
+    }
     QLayout* layout = dialog->layout();
     if (!layout || layout->property(kBaseTopProperty).isValid()) {
         return;
@@ -246,6 +256,7 @@ protected:
         case QEvent::Polish:
         case QEvent::Show:
         case QEvent::Resize:
+        case QEvent::LayoutRequest:
         case QEvent::WindowTitleChange:
         case QEvent::MouseMove:
         case QEvent::MouseButtonPress:
@@ -273,6 +284,10 @@ protected:
         case QEvent::Show:
             syncMargin(dialog, bar);
             placeChrome(dialog);
+            return false;
+        case QEvent::LayoutRequest:
+            // A message box replaces its layout on a style change.
+            syncMargin(dialog, bar);
             return false;
         case QEvent::Resize:
             placeChrome(dialog);

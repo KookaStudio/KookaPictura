@@ -26,6 +26,16 @@ by it.
 - **WHEN** a dialog is shown with the chrome
 - **THEN** every child widget of the dialog's layout lies below the title bar
 
+#### Scenario: A progress dialog's label stays clear [dc_progress_label]
+
+- **WHEN** a `QProgressDialog`, which has no layout, is shown with the chrome
+- **THEN** its label text lies below the title bar
+
+#### Scenario: A restyled message box stays clear [dc_restyled_box]
+
+- **WHEN** a shown message box rebuilds its layout after a style change
+- **THEN** its text still lies below the title bar
+
 #### Scenario: The close button rejects [dc_close_rejects]
 
 - **WHEN** the title bar's close button is clicked

@@ -12,6 +12,7 @@
 #include <QtWidgets/QLayout>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QProgressDialog>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
@@ -63,6 +64,8 @@ private slots:
     void resizeEdgesOnlyWhenResizable();
     void pickersAndExemptions();
     void messageBoxGetsChrome();
+    void restyledMessageBoxKeepsItsText();
+    void progressDialogKeepsItsLabel();
 };
 
 void DialogChromeTest::appDialogIsFrameless()
@@ -210,6 +213,42 @@ void DialogChromeTest::messageBoxGetsChrome()
     auto* text = box.findChild<QLabel*>(QStringLiteral("qt_msgbox_label"));
     QVERIFY(text);
     QVERIFY(text->geometry().top() >= bar->height());
+}
+
+void DialogChromeTest::restyledMessageBoxKeepsItsText()
+{
+    // Qt rebuilds a message box's layout on a style change, which can still be
+    // pending when a box is shown during startup.
+    QMessageBox box(QMessageBox::Warning, QStringLiteral("Droplet"), QStringLiteral("Body text"),
+                    QMessageBox::Ok);
+    box.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&box));
+    const int height = box.height();
+    QEvent restyle(QEvent::StyleChange);
+    QCoreApplication::sendEvent(&box, &restyle);
+    QWidget* bar = pictura::dialogTitleBar(&box);
+    QVERIFY(bar);
+    auto* text = box.findChild<QLabel*>(QStringLiteral("qt_msgbox_label"));
+    QVERIFY(text);
+    QTRY_VERIFY(text->geometry().top() >= bar->height());
+    QCOMPARE(box.height(), height);
+}
+
+void DialogChromeTest::progressDialogKeepsItsLabel()
+{
+    // QProgressDialog places its children by hand, without a layout to inset.
+    QProgressDialog progress(QStringLiteral("Processing a.png (1 of 2)"),
+                             QStringLiteral("Cancel"), 0, 2);
+    progress.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&progress));
+    QWidget* bar = pictura::dialogTitleBar(&progress);
+    QVERIFY(bar);
+    auto* label = progress.findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+    QVERIFY(label);
+    const int textHeight = label->fontMetrics().height();
+    const QRect inside = label->contentsRect().translated(label->pos());
+    QVERIFY2(inside.top() >= bar->height(), qPrintable(QString::number(inside.top())));
+    QVERIFY2(inside.height() >= textHeight, qPrintable(QString::number(inside.height())));
 }
 
 #include "qt_test_support.h"
