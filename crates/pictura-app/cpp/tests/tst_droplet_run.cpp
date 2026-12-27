@@ -11,12 +11,15 @@
 #include "session.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QDirIterator>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QMap>
 #include <QtCore/QProcess>
+#include <QtCore/QProcessEnvironment>
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtGui/QImageReader>
@@ -42,6 +45,22 @@ bool writeFile(const QString& path, const QByteArray& bytes)
 {
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+}
+
+// Every file under `root` with its bytes, except the diagnostic logs and the
+// empty locks every process takes.
+QMap<QString, QByteArray> tree(const QString& root)
+{
+    QMap<QString, QByteArray> files;
+    QDirIterator it(root, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        if (!path.contains(QStringLiteral("/logs/"))
+            && !path.endsWith(QStringLiteral("/.profile-presence.lock"))) {
+            files.insert(QDir(root).relativeFilePath(path), fileBytes(path));
+        }
+    }
+    return files;
 }
 
 QJsonObject commandStep(const QString& command, const QJsonObject& params = {})
@@ -74,6 +93,11 @@ private slots:
     void unusableDropletSetsTheStatus();
     void runLeavesTheProfileUntouched();
     void dialogFailsAHeadlessInput();
+    void dialogStopsBeforeALaterSave();
+    void saveStepSavesTheInput();
+    void saveAsStepKeepsTheInputName();
+    void unmigratedProfileIsLeftAlone();
+    void historyLogRecordsTheRun();
     void progressAndHeadlessOutputsMatch();
 
 private:
@@ -82,7 +106,7 @@ private:
     // A droplet playing `steps`, saving to the `out` folder unless `options`
     // says otherwise.
     QString writeDroplet(const QJsonArray& steps, const QJsonObject& options = {}) const;
-    static Result run(const QStringList& arguments);
+    static Result run(const QStringList& arguments, const QString& profile = {});
 
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<QTemporaryDir> dir_;
@@ -154,9 +178,15 @@ QString DropletRunTest::writeDroplet(const QJsonArray& steps, const QJsonObject&
     return writeFile(file, QJsonDocument(droplet).toJson()) ? file : QString();
 }
 
-Result DropletRunTest::run(const QStringList& arguments)
+Result DropletRunTest::run(const QStringList& arguments, const QString& profile)
 {
     QProcess process;
+    if (!profile.isEmpty()) {
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("XDG_STATE_HOME"), profile);
+        environment.insert(QStringLiteral("XDG_CONFIG_HOME"), profile + QStringLiteral("/config"));
+        process.setProcessEnvironment(environment);
+    }
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(QStringLiteral(PICTURA_TEST_EXECUTABLE), arguments);
     Result result;
@@ -245,10 +275,10 @@ void DropletRunTest::unusableDropletSetsTheStatus()
 
 void DropletRunTest::runLeavesTheProfileUntouched()
 {
-    const QByteArray palette = fileBytes(palette_);
-    const QByteArray session = fileBytes(pictura::sessionFilePath());
-    QVERIFY(!palette.isEmpty());
-    QVERIFY(!session.isEmpty());
+    const QString profile = qEnvironmentVariable("XDG_STATE_HOME");
+    const auto before = tree(profile);
+    QVERIFY(!fileBytes(palette_).isEmpty());
+    QVERIFY(!fileBytes(pictura::sessionFilePath()).isEmpty());
     const QString input = writePng(QStringLiteral("a.png"));
     const QString droplet = writeDroplet(kRotate);
     for (const bool headless : {true, false}) {
@@ -258,9 +288,107 @@ void DropletRunTest::runLeavesTheProfileUntouched()
         }
         const Result result = run(arguments);
         QVERIFY2(result.status == 0, qPrintable(result.output));
-        QCOMPARE(fileBytes(palette_), palette);
-        QCOMPARE(fileBytes(pictura::sessionFilePath()), session);
+        const auto after = tree(profile);
+        QCOMPARE(after.keys(), before.keys());
+        for (auto it = before.begin(); it != before.end(); ++it) {
+            QVERIFY2(after.value(it.key()) == it.value(), qPrintable(it.key()));
+        }
     }
+}
+
+void DropletRunTest::unmigratedProfileIsLeftAlone()
+{
+    // Preferences still in the session store, as before their own file existed,
+    // and no workspace store yet.
+    const QString profile = path(QStringLiteral("profile"));
+    QVERIFY(QDir().mkpath(profile + QStringLiteral("/kooka-pictura")));
+    QVERIFY(writeFile(profile + QStringLiteral("/kooka-pictura/state.json"),
+                      R"({"schemaVersion":13,"uiLanguage":"en","recent":[]})"));
+    const auto before = tree(profile);
+    const Result result = run({QStringLiteral("--headless"), QStringLiteral("--droplet"),
+                               writeDroplet(kRotate), writePng(QStringLiteral("a.png"))},
+                              profile);
+    QVERIFY2(result.status == 0, qPrintable(result.output));
+    const auto after = tree(profile);
+    QCOMPARE(after.keys(), before.keys());
+    QCOMPARE(after, before);
+}
+
+void DropletRunTest::historyLogRecordsTheRun()
+{
+    const QString profile = path(QStringLiteral("profile"));
+    const QString log = path(QStringLiteral("history.txt"));
+    QVERIFY(QDir().mkpath(profile + QStringLiteral("/kooka-pictura")));
+    QVERIFY(writeFile(profile + QStringLiteral("/kooka-pictura/state.json"),
+                      QJsonDocument(QJsonObject{
+                          {QStringLiteral("schemaVersion"), 13},
+                          {QStringLiteral("historyLogEnabled"), true},
+                          {QStringLiteral("historyLogDestination"), 1},
+                          {QStringLiteral("historyLogPath"), log},
+                      }).toJson()));
+    const Result result = run({QStringLiteral("--headless"), QStringLiteral("--droplet"),
+                               writeDroplet(kRotate), writePng(QStringLiteral("a.png"))},
+                              profile);
+    QVERIFY2(result.status == 0, qPrintable(result.output));
+    QVERIFY2(fileBytes(log).contains("Quit"), fileBytes(log).constData());
+}
+
+void DropletRunTest::saveStepSavesTheInput()
+{
+    // The recorded Save names the file that was open while recording.
+    const QString recorded = writePng(QStringLiteral("recorded.png"));
+    const QByteArray original = fileBytes(recorded);
+    const QString droplet = writeDroplet(
+        {commandStep(QStringLiteral("image.rotate90cw")),
+         commandStep(QStringLiteral("file.save"), {{QStringLiteral("in"), recorded}})},
+        {{QStringLiteral("destination"), QStringLiteral("none")}});
+    const QString a = writePng(QStringLiteral("a.png"));
+    const QString b = writePng(QStringLiteral("b.png"));
+    const Result result =
+        run({QStringLiteral("--headless"), QStringLiteral("--droplet"), droplet, a, b});
+    QVERIFY2(result.status == 0, qPrintable(result.output));
+    QCOMPARE(fileBytes(recorded), original);
+    QCOMPARE(QImageReader(a).size(), QSize(4, 8));
+    QCOMPARE(QImageReader(b).size(), QSize(4, 8));
+}
+
+void DropletRunTest::saveAsStepKeepsTheInputName()
+{
+    QVERIFY(QDir(dir_->path()).mkdir(QStringLiteral("recorded")));
+    const QString recorded = writePng(QStringLiteral("recorded/first.png"));
+    const QByteArray original = fileBytes(recorded);
+    const QString droplet = writeDroplet(
+        {commandStep(QStringLiteral("image.rotate90cw")),
+         commandStep(QStringLiteral("file.saveAs"), {{QStringLiteral("as"), QStringLiteral("PNG")},
+                                                     {QStringLiteral("in"), recorded}})},
+        {{QStringLiteral("destination"), QStringLiteral("none")}});
+    const QString a = writePng(QStringLiteral("a.png"));
+    const QString b = writePng(QStringLiteral("b.png"));
+    const QByteArray input = fileBytes(a);
+    const Result result =
+        run({QStringLiteral("--headless"), QStringLiteral("--droplet"), droplet, a, b});
+    QVERIFY2(result.status == 0, qPrintable(result.output));
+    QCOMPARE(fileBytes(recorded), original);
+    QCOMPARE(fileBytes(a), input);
+    QCOMPARE(QImageReader(path(QStringLiteral("recorded/a.png"))).size(), QSize(4, 8));
+    QCOMPARE(QImageReader(path(QStringLiteral("recorded/b.png"))).size(), QSize(4, 8));
+}
+
+void DropletRunTest::dialogStopsBeforeALaterSave()
+{
+    // This command reports success once its dialog closes, even when cancelled.
+    const QString input = writePng(QStringLiteral("a.png"));
+    const QByteArray original = fileBytes(input);
+    const QString droplet = writeDroplet(
+        {commandStep(QStringLiteral("image.rotate90cw")),
+         commandStep(QStringLiteral("file.automate.merge.to.hdr.pro")),
+         commandStep(QStringLiteral("file.save"), {{QStringLiteral("in"), input}})},
+        {{QStringLiteral("destination"), QStringLiteral("none")}});
+    const Result result =
+        run({QStringLiteral("--headless"), QStringLiteral("--droplet"), droplet, input});
+    QVERIFY2(result.status == 1, qPrintable(result.output));
+    QVERIFY2(result.output.contains(QStringLiteral("opened the dialog")), qPrintable(result.output));
+    QCOMPARE(fileBytes(input), original);
 }
 
 void DropletRunTest::dialogFailsAHeadlessInput()

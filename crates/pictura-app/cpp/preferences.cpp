@@ -179,17 +179,18 @@ Preferences readPreferences(bool* clean, QString* notice)
     const auto root = configurationDirectory();
     QLockFile stateLock(sessionFilePath() + QStringLiteral(".lock"));
     const bool stateExists = QFileInfo::exists(sessionFilePath());
-    const bool stateLocked = stateExists && stateLock.tryLock(1000);
+    const bool readOnly = profileReadOnly();
+    const bool stateLocked = !readOnly && stateExists && stateLock.tryLock(1000);
 
     auto state = readSessionObject();
     const auto migrated = preferenceMigrationMarker();
     const auto legacy = state.value(migrated).toBool() ? QJsonObject{} : state;
     const auto reply = prefs_load(bytes(root.toUtf8()), bytes(systemFiles()), bytes(json(legacy)),
-                                 stateExists && !stateLocked);
+                                 stateExists && !stateLocked, readOnly);
 
     bool ready = reply.can_clean_legacy;
     QString message = fromRust(reply.notice);
-    if (ready && !state.isEmpty()) {
+    if (ready && !readOnly && !state.isEmpty()) {
         auto cleaned = state;
         removeLegacyPreferenceKeys(cleaned);
         cleaned.insert(migrated, true);

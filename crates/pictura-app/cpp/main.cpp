@@ -437,7 +437,7 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QApplication::aboutToQuit, &frame,
                      &pictura::PicturaMainWindow::saveSession);
     pictura::history_log_start();
-    QObject::connect(&app, &QApplication::aboutToQuit, &frame, [&frame] {
+    const auto closeHistoryLog = [&frame] {
         for (int i = 0; i < frame.documentCount(); ++i) {
             if (const auto* view = frame.viewAt(i); view && view->has_document()) {
                 pictura::history_log_close(frame.documentName(i));
@@ -445,10 +445,14 @@ int main(int argc, char* argv[])
         }
         pictura::history_log_quit();
         pictura::history_log_shutdown();
-    });
+    };
+    QObject::connect(&app, &QApplication::aboutToQuit, &frame, closeHistoryLog);
 
     if (dropletFile && !selfTest) {
-        return pictura::runDroplet(frame, *dropletFile, dropletPaths, headless);
+        const int status = pictura::runDroplet(frame, *dropletFile, dropletPaths, headless);
+        // No event loop ran to quit, so `aboutToQuit` is never emitted.
+        closeHistoryLog();
+        return status;
     }
 
     bool documentMode = false;

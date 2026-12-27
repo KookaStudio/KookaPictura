@@ -70,6 +70,21 @@ be an input error under the droplet's error policy.
 - **WHEN** a missing file, an empty folder, and a good file are given with `Log Errors To File`
 - **THEN** the good file is processed and the log names the other two
 
+### Requirement: Recorded save steps
+
+In a droplet run a Save step SHALL save the active document to its own file,
+not to the file recorded with the step. A Save As step that is not overridden
+SHALL write to the recorded folder in the recorded format under the input's own
+name.
+
+#### Scenario: A Save step saves the input [dr_save_step]
+- **WHEN** a droplet whose Save step was recorded on another file runs over two images
+- **THEN** both images are replaced by their results and the recorded file is unchanged
+
+#### Scenario: A Save As step keeps the input's name [dr_save_as_step]
+- **WHEN** a droplet whose Save As step recorded a path runs over two images
+- **THEN** the recorded folder holds one result per image, and the recorded file and both images are unchanged
+
 ### Requirement: Droplet command line
 
 `pictura --droplet <file.opd> <paths…>` SHALL run the droplet over the paths
@@ -77,8 +92,9 @@ without showing the main window, and SHALL then exit. The status SHALL be 0 when
 every input was processed, 1 when an input failed or the run was cancelled, and
 2 when the droplet could not start. With `--headless` the run SHALL need no
 display, SHALL write messages to stderr, and SHALL fail an input whose action
-opens a dialog rather than wait. A run SHALL NOT modify the user's action
-library, session, or preferences.
+opens a dialog rather than wait, without running the action's later steps. A
+run SHALL NOT modify the user's action library, session, workspaces, or
+preferences, and SHALL NOT migrate them.
 
 #### Scenario: A headless run writes the destination [dr_cli_run]
 - **WHEN** a droplet with destination `Folder` runs headless over an image
@@ -94,11 +110,23 @@ library, session, or preferences.
 
 #### Scenario: The profile is untouched [dr_profile_untouched]
 - **WHEN** a droplet runs with a saved action library and session present
-- **THEN** both files are byte-identical afterwards
+- **THEN** every profile file is byte-identical afterwards, and only diagnostic logs and empty lock files are added
+
+#### Scenario: An unmigrated profile is untouched [dr_profile_unmigrated]
+- **WHEN** a droplet runs with preferences still in the session store
+- **THEN** the session store is unchanged and no preferences file is created
+
+#### Scenario: The History Log is completed [dr_history_log]
+- **WHEN** a droplet runs with the History Log enabled
+- **THEN** the log ends with the Quit entry
 
 #### Scenario: A dialog fails a headless input [dr_headless_dialog]
 - **WHEN** a headless droplet's action opens a dialog
 - **THEN** the run ends, and the input fails with an error naming the dialog
+
+#### Scenario: A dialog stops the later steps [dr_dialog_stops]
+- **WHEN** a headless droplet's action opens a dialog before a Save step
+- **THEN** the input fails and its file is unchanged
 
 #### Scenario: Progress window and headless output match [dr_output_matches]
 - **WHEN** the same droplet and input run with and without `--headless`

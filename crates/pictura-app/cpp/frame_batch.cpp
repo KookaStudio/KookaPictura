@@ -55,12 +55,26 @@ bool BatchHost::running() const
     return runner_ && runner_->isRunning();
 }
 
-std::optional<QString> BatchHost::saveAsRedirect(const QString& format)
+std::optional<QString> BatchHost::saveRedirect() const
 {
-    if (!runner_ || !runner_->redirectsSaveAs()) {
+    if (!running() || !runner_->isDroplet()) {
         return std::nullopt;
     }
-    return runner_->saveAsRedirect(format);
+    return frame_.documentPath(frame_.activeDocumentIndex());
+}
+
+std::optional<QString> BatchHost::saveAsRedirect(const QString& format, const QString& recorded)
+{
+    if (!running()) {
+        return std::nullopt;
+    }
+    if (runner_->redirectsSaveAs()) {
+        return runner_->saveAsRedirect(format);
+    }
+    if (runner_->isDroplet() && !recorded.isEmpty()) {
+        return runner_->besideRecordedPath(recorded);
+    }
+    return std::nullopt;
 }
 
 void BatchHost::report(const QString& title, const QString& text)

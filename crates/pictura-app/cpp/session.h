@@ -144,8 +144,8 @@ struct SessionState {
 QString sessionFilePath();
 
 // A droplet run plays its own actions in a full frame, so nothing it holds may
-// reach the user's profile: session, preference, and Actions palette saves then
-// do nothing and report success.
+// reach the user's profile: session, preference, workspace, and Actions palette
+// saves then do nothing and report success.
 void setProfileReadOnly(bool readOnly);
 bool profileReadOnly();
 

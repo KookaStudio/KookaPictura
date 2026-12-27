@@ -23,6 +23,7 @@ mod ffi {
             systems: &str,
             legacy: &str,
             defer_legacy_write: bool,
+            read_only: bool,
         ) -> PreferencesReply;
         fn prefs_update(
             root: &str,

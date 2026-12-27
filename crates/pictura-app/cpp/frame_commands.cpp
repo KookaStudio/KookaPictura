@@ -638,13 +638,14 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
                                 [this]() { return debugToolsetEnabled(); });
 
     registry.setExecutor(command_ids::FileSave, [this](const CommandParams& params) {
+        const auto redirected = batch().saveRedirect();
         return saveActiveAsWithRememberedOptions(
-            params.values.value(QStringLiteral("in")).toString());
+            redirected.value_or(params.values.value(QStringLiteral("in")).toString()));
     });
     registry.setExecutor(command_ids::FileSaveAs, [this](const CommandParams& params) {
         QString path = params.values.value(QStringLiteral("in")).toString();
         if (const auto redirected =
-                batch().saveAsRedirect(params.values.value(QStringLiteral("as")).toString())) {
+                batch().saveAsRedirect(params.values.value(QStringLiteral("as")).toString(), path)) {
             if (redirected->isEmpty()) {
                 return false;
             }

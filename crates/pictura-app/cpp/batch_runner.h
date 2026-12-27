@@ -59,6 +59,9 @@ public:
     bool redirectsSaveAs() const;
     // The batch path for a Save As step in `format`; empty refuses the save.
     QString saveAsRedirect(const QString& format);
+    bool isDroplet() const { return droplet_; }
+    // The input's own name in the folder and format of a recorded Save As.
+    QString besideRecordedPath(const QString& recorded) const;
     void setMessageHandler(MessageHandler handler) { messageHandler_ = std::move(handler); }
 
 signals:
@@ -139,8 +142,12 @@ public:
                       QString* error);
     BatchRunner* runner() const { return runner_; }
     bool running() const;
-    // Where a replayed Save As step writes during a run that overrides it.
-    std::optional<QString> saveAsRedirect(const QString& format);
+    // Where a replayed Save step writes during a droplet run: the active
+    // document's own file, not the one open while the step was recorded.
+    std::optional<QString> saveRedirect() const;
+    // Where a replayed Save As step writes during a run that overrides it, or
+    // in a droplet, where every input would replace the `recorded` file.
+    std::optional<QString> saveAsRedirect(const QString& format, const QString& recorded);
     void setMessageHandler(BatchRunner::MessageHandler handler)
     {
         messageHandler_ = std::move(handler);

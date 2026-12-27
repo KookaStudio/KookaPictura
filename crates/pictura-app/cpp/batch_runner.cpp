@@ -273,6 +273,9 @@ void BatchRunner::play()
     phase_ = Phase::Playing;
     ActionsPanel::BatchPlayback playback;
     playback.overrideOpen = options_.overrideOpen;
+    if (headless_) {
+        playback.stopReason = [this] { return cancelledDialogError(); };
+    }
     if (!panel || !panel->playActionForBatch(options_.set, options_.action, playback)) {
         phase_ = Phase::Idle;
         failInput(panel ? panel->lastError() : tr("The Actions panel is not available."));
@@ -459,6 +462,15 @@ QString BatchRunner::saveAsRedirect(const QString& format)
         redirectedSave_ = true;
     }
     return path;
+}
+
+QString BatchRunner::besideRecordedPath(const QString& recorded) const
+{
+    const QFileInfo target(recorded);
+    const QString name = QFileInfo(inputLabel()).completeBaseName();
+    return target.dir().filePath(target.suffix().isEmpty()
+                                     ? name
+                                     : name + QLatin1Char('.') + target.suffix());
 }
 
 void BatchRunner::report(const QString& text)

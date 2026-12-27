@@ -230,7 +230,8 @@ it.
 2. Under **Save Droplet In**, click **Choose…** to pick the `.opd` file.
 3. Set the same options as in **Batch**: overrides, destination, file naming and
    error handling. With the destination **None**, the action must contain a Save
-   or Save As step.
+   or Save As step. Save writes over the file being processed. Save As writes to
+   the folder and format you recorded, under each file's own name.
 4. On Linux, tick **Also create desktop launcher** to get a `.desktop` file next
    to the droplet. Flatpak and Snap versions do not offer it.
 5. Click OK.

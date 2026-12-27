@@ -124,6 +124,8 @@ public:
     // without opening their recorded file. `playbackFinished` reports the end.
     struct BatchPlayback {
         bool overrideOpen = false;
+        // Asked before each step: a reason ends playback with that error.
+        std::function<QString()> stopReason;
     };
     bool playActionForBatch(const QString& setName, const QString& actionName,
                             const BatchPlayback& batch);

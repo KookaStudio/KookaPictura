@@ -48,6 +48,14 @@ Batch leaves documents open for None. A droplet process exits, so the work would
 be lost. Creating or running a None droplet is refused unless the action reaches
 an enabled `file.save` or `file.saveAs` step.
 
+### D4a. Recorded save paths follow the input
+
+A recorded Save or Save As holds the path that was open or chosen while
+recording. Replaying it as recorded would write every input over that one file.
+In a droplet, Save writes the active document's own file, and Save As without
+the override keeps the recorded folder and format but uses the input's name.
+Batch and ordinary playback are unchanged.
+
 ### D5. Save and Close matches Batch
 
 `droplets.md` criterion 5 says files are not saved when the action has no Save

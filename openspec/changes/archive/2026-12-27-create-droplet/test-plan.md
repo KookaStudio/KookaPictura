@@ -19,8 +19,13 @@ binary. The dialog runs in the real main window.
 | `dr_cli_run` | Run `--headless --droplet` over a PNG | Rotated copy, original unchanged, status 0 | `tst_droplet_run::headlessRunWritesTheDestination` |
 | `dr_cli_failure` | Run over a corrupt PNG | stderr names it, status 1 | `tst_droplet_run::failedInputSetsTheStatus` |
 | `dr_cli_refused` | Run a malformed droplet, then one without paths | Reason on stderr, status 2 | `tst_droplet_run::unusableDropletSetsTheStatus` |
-| `dr_profile_untouched` | Seed a palette and session, run | Both byte-identical | `tst_droplet_run::runLeavesTheProfileUntouched` |
+| `dr_profile_untouched` | Seed a palette and session, run | Every profile file identical, none added but logs and locks | `tst_droplet_run::runLeavesTheProfileUntouched` |
 | `dr_headless_dialog` | Run an action whose Save As PDF step has no path | Run ends, status 1, dialog named | `tst_droplet_run::dialogFailsAHeadlessInput` |
+| `dr_dialog_stops` | Run a step that opens a dialog, then a Save | Status 1, input unchanged | `tst_droplet_run::dialogStopsBeforeALaterSave` |
+| `dr_save_step` | Run a Save recorded on another file over two PNGs, destination None | Both replaced, recorded file unchanged | `tst_droplet_run::saveStepSavesTheInput` |
+| `dr_save_as_step` | Run a Save As recorded with a path over two PNGs | One result each in the recorded folder, recorded file unchanged | `tst_droplet_run::saveAsStepKeepsTheInputName` |
+| `dr_profile_unmigrated` | Run with legacy preferences in `state.json` only | Profile unchanged | `tst_droplet_run::unmigratedProfileIsLeftAlone` |
+| `dr_history_log` | Run with the History Log enabled | Log holds Quit | `tst_droplet_run::historyLogRecordsTheRun` |
 | `dr_output_matches` | Run the same droplet with and without `--headless` | Byte-identical outputs | `tst_droplet_run::progressAndHeadlessOutputsMatch` |
 | `dr_launcher_quoting` | Generate for awkward paths and decode `Exec` | Original paths | `pictura-script::launcher_exec_round_trips_special_paths` |
 | `dr_launcher_control` | Generate for a path with a newline | Refused | `pictura-script::launcher_refuses_control_characters` |
