@@ -1096,6 +1096,14 @@ void PanelHost::refreshPanels()
     }
 }
 
+void PanelHost::showCanvasHover(const ImageView& canvas, const QPointF& position)
+{
+    if (infoPanel_) {
+        infoPanel_->setRulerCoordinates(canvas.rulerOrigin(), canvas.rulerUnit());
+        infoPanel_->setCursorPosition(position);
+    }
+}
+
 } // namespace pictura
 
 #include "moc_panel_host.cpp"

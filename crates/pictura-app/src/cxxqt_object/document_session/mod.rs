@@ -17,7 +17,7 @@ mod tests;
 mod transform;
 
 pub(super) use active::{ActiveSession, PathRestore, SessionKind};
-pub(super) use previews::{FilterPreview, FilterPreviewSession, PreviewBaseline};
+pub(super) use previews::{FilterPreview, FilterPreviewSession, PreviewBaseline, PreviewSource};
 pub(super) use selection::{SelectionGesture, SelectionMoveState};
 pub(super) use session::{DocumentSession, QuickSelectionSnapshot};
 pub(super) use stroke::{

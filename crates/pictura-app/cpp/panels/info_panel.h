@@ -1,17 +1,23 @@
 #pragma once
 
+#include <QtCore/QList>
+#include <QtCore/QMetaObject>
 #include <QtCore/QPointF>
 #include <QtCore/QStringList>
+#include <QtCore/QVector>
+#include <QtGui/QColor>
 #include <QtWidgets/QWidget>
+
+#include <array>
 
 #include "gesture_readout.h"
 
-class QColor;
 class QEvent;
 class QGridLayout;
 class QLabel;
 class QMenu;
 class QResizeEvent;
+class QTimer;
 class QToolButton;
 class QVBoxLayout;
 
@@ -116,7 +122,19 @@ private:
     static const ColorReadout kSamplerSpaces[7];
     void applyUnit(Readout* readout, MeasureUnit unit);
     void setBitDepth(Readout* readout, int bits);
-    void refreshColorBlock(Readout* readout, const QColor& color);
+    // One pixel's values, read once for every block that shows it: the picture
+    // as shown, or the pictures before and after a live adjustment.
+    struct ColorSample {
+        QVector<QColor> colors;
+        QVector<std::array<double, 3>> scenes;
+    };
+    // Show the pixel at (x, y) in `readout`; true when it read native 32-bit
+    // scene values.
+    bool showColor(Readout* readout, int x, int y, ColorSample& sample);
+    QStringList colorValues(const Readout* readout, const QColor& color) const;
+    // Refresh the colours as the bound view's live adjustment changes: its
+    // region previews do not refresh the panels.
+    void followAdjustments();
     void refresh(bool full);
     void refreshDocumentRows(int width, int height);
     void updateDocumentDetails();
@@ -134,6 +152,9 @@ private:
     QString formatMeasure(double value, MeasureUnit unit, double percentBase) const;
 
     PictureView* view_ = nullptr;
+    QTimer* adjustmentTimer_ = nullptr;
+    QList<QMetaObject::Connection> adjustmentLinks_;
+    bool adjustmentShown_ = false;
     QPointF cursor_;
     QPointF rulerOrigin_;
     int rulerUnit_ = -1;

@@ -52,6 +52,8 @@ public:
                           ToolController* tools, CurvesControls::CanvasSample sample);
     CurvesControls* curves() const { return curves_; }
     void setCurvesAutoButton(QPushButton* button) { curvesAutoButton_ = button; }
+    // Whether the pointer holds one of the sliders or Levels triangles.
+    bool dragging() const;
     QWidget* controlForTest(const QString& key) const;
 
 signals:

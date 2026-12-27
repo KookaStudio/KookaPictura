@@ -4,7 +4,6 @@
 #include "status_readouts.h"
 
 #include "api/selection_api.h"
-#include "color_models.h"
 #include "icons.h"
 
 #include "api/document_bridge.h"
@@ -38,14 +37,6 @@
 namespace pictura {
 
 namespace {
-
-// The CMYK readout's four whole percentages, through the working profile.
-QVector<int> cmykPercents(const QColor& color)
-{
-    const CmykPercent inks = rgbToCmyk(color);
-    return {int(std::lround(inks.c)), int(std::lround(inks.m)), int(std::lround(inks.y)),
-            int(std::lround(inks.k))};
-}
 
 QString capitaliseFirst(QString text)
 {
@@ -488,74 +479,6 @@ void InfoPanel::setBitDepth(Readout* readout, int bits)
     refresh();
 }
 
-void InfoPanel::refreshColorBlock(Readout* readout, const QColor& color)
-{
-    const int bits = readout->bits;
-    switch (readout->colorMode) {
-    // ponytail: no proofing engine; Proof Color reads the same sRGB values as Actual Color.
-    case ColorReadout::ActualColor:
-    case ColorReadout::ProofColor:
-        setValues(readout, {formatChannel(color.red(), bits), formatChannel(color.green(), bits),
-                            formatChannel(color.blue(), bits)});
-        break;
-    case ColorReadout::Grayscale:
-        setValues(readout, {formatChannel(qGray(color.rgb()), bits)});
-        break;
-    case ColorReadout::Rgb:
-        setValues(readout, {formatChannel(color.red(), bits), formatChannel(color.green(), bits),
-                            formatChannel(color.blue(), bits)});
-        break;
-    case ColorReadout::Hsb: {
-        const int hue = color.hue() < 0 ? 0 : color.hue();
-        setValues(readout, {uiNumericLocale().toString(hue),
-                            uiNumericLocale().toString(qRound(color.saturationF() * 100.0)),
-                            uiNumericLocale().toString(qRound(color.valueF() * 100.0))});
-        break;
-    }
-    case ColorReadout::Cmyk: {
-        const QVector<int> cmyk = cmykPercents(color);
-        setValues(readout, {uiNumericLocale().toString(cmyk[0]), uiNumericLocale().toString(cmyk[1]),
-                            uiNumericLocale().toString(cmyk[2]), uiNumericLocale().toString(cmyk[3])});
-        break;
-    }
-    case ColorReadout::Lab: {
-        double l = 0.0;
-        double a = 0.0;
-        double b = 0.0;
-        rgbToLab(color, &l, &a, &b);
-        setValues(readout, {uiNumericLocale().toString(qRound(l)), uiNumericLocale().toString(qRound(a)),
-                            uiNumericLocale().toString(qRound(b))});
-        break;
-    }
-    case ColorReadout::TotalInk: {
-        const QVector<int> cmyk = cmykPercents(color);
-        const int total = cmyk[0] + cmyk[1] + cmyk[2] + cmyk[3];
-        setValues(readout, {uiNumericLocale().toString(total)});
-        break;
-    }
-    case ColorReadout::Opacity: {
-        const int opacity = view_ ? active_layer_opacity(*view_) : -1;
-        setValues(readout, opacity >= 0
-                               ? QStringList{uiNumericLocale().toString(qRound(opacity / 255.0 * 100.0))}
-                               : QStringList{});
-        break;
-    }
-    }
-}
-
-// The legacy readout scales the 8-bit sample. Native HDR cursor values take the scene path.
-QString InfoPanel::formatChannel(int value, int bits) const
-{
-    switch (bits) {
-    case 16:
-        return uiNumericLocale().toString(value * 257);
-    case 32:
-        return uiNumericLocale().toString(value / 255.0, 'f', 3);
-    default:
-        return uiNumericLocale().toString(value);
-    }
-}
-
 QString InfoPanel::formatMeasure(double value, MeasureUnit unit, double percentBase) const
 {
     const double ppi = view_ ? document_ppi(*view_) : 72.0;
@@ -619,6 +542,7 @@ QString InfoPanel::colorModeName(ColorReadout mode) const
 void InfoPanel::setView(PictureView* view)
 {
     view_ = view;
+    followAdjustments();
     refresh();
 }
 
@@ -752,38 +676,10 @@ void InfoPanel::refresh(bool full)
 
     const bool inside = x >= 0 && y >= 0 && x < width && y < height;
     if (inside) {
-        // The readout follows the pointer; a pending Move composite must not
-        // stall it. It catches up on the next refresh after the worker lands.
-        const auto wantsSceneColor = [](const Readout* readout) {
-            const auto mode = readout->colorMode;
-            return readout->bits == 32 && (mode == ColorReadout::ActualColor
-                || mode == ColorReadout::Rgb || mode == ColorReadout::Grayscale);
-        };
-        const bool leftNative = wantsSceneColor(topLeft_);
-        const bool rightNative = !measureShown_ && wantsSceneColor(topRight_);
-        const auto scene = leftNative || rightNative ? hdr_scene_pixel(*view_, x, y)
-                                                     : ::rust::Vec<double>{};
-        QColor legacy;
-        const auto refreshReadout = [&](Readout* readout, bool native) {
-            if (native && scene.size() == 4) {
-                const auto format = [](double value) {
-                    return uiNumericLocale().toString(value, 'g', 7);
-                };
-                if (readout->colorMode == ColorReadout::Grayscale) {
-                    setValues(readout, {format(0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2])});
-                } else {
-                    setValues(readout, {format(scene[0]), format(scene[1]), format(scene[2])});
-                }
-                return;
-            }
-            if (!legacy.isValid()) {
-                legacy = QColor::fromRgba(QRgb(view_->composite_argb(x, y)));
-            }
-            refreshColorBlock(readout, legacy);
-        };
-        refreshReadout(topLeft_, leftNative);
+        ColorSample sample;
+        showColor(topLeft_, x, y, sample);
         if (!measureShown_) {
-            refreshReadout(topRight_, rightNative);
+            showColor(topRight_, x, y, sample);
         }
     } else {
         setValues(topLeft_, {});
@@ -971,10 +867,8 @@ void InfoPanel::refreshSamplers()
         if (x < 0 || y < 0 || x >= view_->document_width() || y >= view_->document_height()) {
             setValues(r, {}); continue;
         }
-        const bool native = r->bits == 32 && (r->colorMode == ColorReadout::ActualColor
-            || r->colorMode == ColorReadout::Rgb || r->colorMode == ColorReadout::Grayscale);
-        const auto scene = native ? hdr_scene_pixel(*view_, x, y) : ::rust::Vec<double>{};
-        const bool nativeScene = native && scene.size() == 4;
+        ColorSample sample;
+        const bool nativeScene = showColor(r, x, y, sample);
         if (r->bits == 8) {
             r->footer->setText(tr("8-bit"));
         } else if (nativeScene) {
@@ -984,14 +878,6 @@ void InfoPanel::refreshSamplers()
         }
         r->footer->setToolTip(r->bits != 8 && !nativeScene
                                   ? tr("Scaled from an 8-bit composite sample") : QString());
-        if (nativeScene) {
-            const auto format = [](double v) { return uiNumericLocale().toString(v, 'g', 7); };
-            if (r->colorMode == ColorReadout::Grayscale)
-                setValues(r, {format(0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2])});
-            else setValues(r, {format(scene[0]), format(scene[1]), format(scene[2])});
-        } else {
-            refreshColorBlock(r, QColor::fromRgba(QRgb(view_->composite_argb(x, y))));
-        }
     }
     layoutSamplers();
 }

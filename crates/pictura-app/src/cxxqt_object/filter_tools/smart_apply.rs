@@ -13,7 +13,7 @@ use pictura_core::{FilterMask, Layer, PsdRect, SmartFilter};
 use pictura_filters::catalogue;
 use pictura_render::Adjustment;
 
-use super::super::document_session::{FilterPreview, PreviewBaseline};
+use super::super::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
 use super::super::geometry::layer_has_effects;
 use super::super::qobject::PictureView;
 use super::super::state::PictureViewRust;
@@ -340,6 +340,10 @@ pub(in crate::cxxqt_object) fn smart_preview(
     gallery: bool,
 ) -> Option<Option<PsdRect>> {
     let plan = prepare_preview(rust, steps, gallery)?;
+    let source = match steps {
+        [step] if pictura_render::adjustment_step(step).is_some() => PreviewSource::Adjustment,
+        _ => PreviewSource::Filter,
+    };
     let path = plan.path.clone();
     restore_preview(rust, &path);
     let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, &path)?.clone();
@@ -349,6 +353,7 @@ pub(in crate::cxxqt_object) fn smart_preview(
         layer_path: path,
         baseline: PreviewBaseline::Layer(Box::new(original)),
         rect: layer.rect,
+        source,
     });
     Some(region)
 }

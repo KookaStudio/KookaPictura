@@ -605,6 +605,12 @@ std::function<bool()>& canvasBrush()
     return active;
 }
 
+std::function<void(ImageView*, const QPointF&)>& canvasHover()
+{
+    static std::function<void(ImageView*, const QPointF&)> hover;
+    return hover;
+}
+
 using ToolHostProvider = std::function<ToolController*()>;
 using ViewHostProvider = std::function<ImageView*()>;
 
@@ -702,6 +708,7 @@ protected:
             }
             return QObject::eventFilter(watched, event);
         }
+        reportHover(widget, event);
         // Swallow only input addressed to the blocked top-level window; the
         // dialog and its popups are separate windows and pass through. A click
         // there brings the dialog forward, as a modal one would: on macOS it
@@ -743,14 +750,29 @@ private:
         return left && overCanvas(widget);
     }
 
-    static bool overCanvas(QWidget* widget)
+    static ImageView* canvasOf(QWidget* widget)
     {
         for (QWidget* w = widget; w; w = w->parentWidget()) {
-            if (qobject_cast<ImageView*>(w)) {
-                return true;
+            if (auto* canvas = qobject_cast<ImageView*>(w)) {
+                return canvas;
             }
         }
-        return false;
+        return nullptr;
+    }
+
+    static bool overCanvas(QWidget* widget) { return canvasOf(widget) != nullptr; }
+
+    static void reportHover(QWidget* widget, QEvent* event)
+    {
+        if (event->type() != QEvent::MouseMove || !canvasHover()) {
+            return;
+        }
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        ImageView* canvas = canvasOf(widget);
+        if (canvas && mouse->buttons() == Qt::NoButton) {
+            canvasHover()(canvas,
+                          canvas->widgetToImage(widget->mapTo(canvas, mouse->position())));
+        }
     }
 
     // A hover or left-button press/drag/release over a canvas while a dialog's
@@ -796,6 +818,11 @@ void setDialogCanvasSampling(std::function<bool()> active)
 void setDialogCanvasBrush(std::function<bool()> active)
 {
     canvasBrush() = std::move(active);
+}
+
+void setDialogCanvasHover(std::function<void(ImageView*, const QPointF&)> hover)
+{
+    canvasHover() = std::move(hover);
 }
 
 void setDialogCanvasToolHosts(std::function<ToolController*()> tools,

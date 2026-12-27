@@ -12,6 +12,7 @@ class QImage;
 class QKeyEvent;
 class QComboBox;
 class QDialog;
+class QPointF;
 class QWidget;
 
 namespace pictura {
@@ -46,6 +47,11 @@ void setDialogCanvasSampling(std::function<bool()> active);
 // left-button input over a canvas reaches it, so a dialog's refinement brush
 // (Refine Edge) can stroke the image.
 void setDialogCanvasBrush(std::function<bool()> active);
+
+// While a dialog runs under runDialog, a buttonless move over a canvas is
+// reported to `hover` as a document position instead of reaching the canvas, so
+// the Info panel follows the pointer while the tools stay blocked.
+void setDialogCanvasHover(std::function<void(ImageView*, const QPointF&)> hover);
 
 // The active tool controller and canvas, resolved by the composition root, so
 // a dialog can arm the canvas brush from either the menu or the Layers panel.

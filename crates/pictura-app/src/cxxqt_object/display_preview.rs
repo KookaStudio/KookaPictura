@@ -202,6 +202,22 @@ impl PictureViewRust {
         preview.exact_fallback
     }
 
+    /// The document with the layers as they were when the live Properties
+    /// adjustment edit began; `None` without one.
+    pub(super) fn before_adjustment_edit(&self) -> Option<Document> {
+        let preview = self
+            .display_preview
+            .as_ref()
+            .filter(|preview| preview.kind == PreviewKind::Adjustment)?;
+        let mut original = self.session.doc.as_ref()?.clone();
+        for (path, before) in &preview.pre_layers {
+            if let Some(layer) = pictura_render::resolve_path_mut(&mut original, path) {
+                *layer = before.clone();
+            }
+        }
+        Some(original)
+    }
+
     pub(super) fn display_preview_active(&self) -> bool {
         self.display_preview.is_some()
     }

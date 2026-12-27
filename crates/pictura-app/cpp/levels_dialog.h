@@ -51,6 +51,7 @@ public:
     int value(int index) const;
     void setTrackInsets(int left, int right);
     void setInvertedAppearance(bool inverted);
+    bool isDragging() const { return dragging_ >= 0; }
 
 signals:
     void valueChanged(int index, int value);
