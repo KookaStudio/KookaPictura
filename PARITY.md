@@ -390,6 +390,10 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 
 ### Automation & extensibility
 
+Pictura also provides a local MCP bridge outside the Adobe feature comparison.
+It supports legacy handshakes through 2025-11-25 and stateless 2026-07-28
+discovery and tool calls (`crates/pictura-mcp/src/server.rs`, #1080).
+
 Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 
 | ID | Feature | S | E | CC | Status | Scope | Evidence | Check | Notes | Tracking |

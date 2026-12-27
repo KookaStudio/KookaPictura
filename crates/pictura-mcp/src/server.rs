@@ -4,7 +4,12 @@ use crate::tools;
 use serde_json::{json, Value};
 
 /// Newest first. An unknown client version gets the first entry.
-const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const LEGACY_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const STATELESS_VERSION: &str = "2026-07-28";
+const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
+const SERVER_KEY: &str = "io.modelcontextprotocol/serverInfo";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -43,18 +48,62 @@ fn failure(id: &Value, code: i64, message: &str) -> String {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}).to_string()
 }
 
+fn server_info() -> Value {
+    json!({"name": "pictura", "version": env!("CARGO_PKG_VERSION")})
+}
+
+fn supported_versions() -> Vec<&'static str> {
+    std::iter::once(STATELESS_VERSION)
+        .chain(LEGACY_VERSIONS.iter().copied())
+        .collect()
+}
+
 fn initialize(params: &Value) -> Value {
     let asked = params.get("protocolVersion").and_then(Value::as_str);
-    let version = PROTOCOL_VERSIONS
+    let version = LEGACY_VERSIONS
         .iter()
         .find(|known| Some(**known) == asked)
-        .unwrap_or(&PROTOCOL_VERSIONS[0]);
+        .unwrap_or(&LEGACY_VERSIONS[0]);
     json!({
         "protocolVersion": version,
         "capabilities": {"tools": {}},
-        "serverInfo": {"name": "pictura", "version": env!("CARGO_PKG_VERSION")},
+        "serverInfo": server_info(),
         "instructions": INSTRUCTIONS,
     })
+}
+
+fn stateless_request(id: &Value, method: &str, meta: &Value) -> Result<bool, String> {
+    let Some(version) = meta.get(VERSION_KEY) else {
+        if method == "server/discover"
+            || meta.get(CAPABILITIES_KEY).is_some()
+            || meta.get("io.modelcontextprotocol/clientInfo").is_some()
+            || meta.get("io.modelcontextprotocol/logLevel").is_some()
+        {
+            return Err(failure(id, INVALID_PARAMS, "missing protocol version"));
+        }
+        return Ok(false);
+    };
+    let Some(version) = version.as_str() else {
+        return Err(failure(id, INVALID_PARAMS, "invalid protocol version"));
+    };
+    if version != STATELESS_VERSION {
+        return Err(json!({
+            "jsonrpc": "2.0", "id": id,
+            "error": {
+                "code": -32022, "message": "Unsupported protocol version",
+                "data": {"requested": version, "supported": supported_versions()}
+            }
+        })
+        .to_string());
+    }
+    if !meta[CAPABILITIES_KEY].is_object() {
+        return Err(failure(
+            id,
+            INVALID_PARAMS,
+            "missing or invalid client capabilities",
+        ));
+    }
+    Ok(true)
 }
 
 fn tool_result(outcome: Result<Value, CallError>) -> Value {
@@ -98,11 +147,23 @@ pub fn handle_line(line: &str, backend: &mut dyn Backend) -> Option<String> {
         ));
     };
     let id = message.get("id")?;
-    let params = message.get("params").cloned().unwrap_or(Value::Null);
-    Some(match method {
-        "initialize" => success(id, initialize(&params)),
-        "ping" => success(id, json!({})),
-        "tools/list" => success(id, json!({"tools": tools::listing()})),
+    let params = &message["params"];
+    if params.get("_meta").is_some_and(|meta| !meta.is_object()) {
+        return Some(failure(id, INVALID_PARAMS, "invalid request metadata"));
+    }
+    let stateless = match stateless_request(id, method, &params["_meta"]) {
+        Ok(value) => value,
+        Err(response) => return Some(response),
+    };
+    let mut result = match method {
+        "initialize" if !stateless => initialize(params),
+        "ping" if !stateless => json!({}),
+        "server/discover" => json!({
+            "supportedVersions": supported_versions(),
+            "capabilities": {"tools": {}},
+            "instructions": INSTRUCTIONS,
+        }),
+        "tools/list" => json!({"tools": tools::listing()}),
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let Some(control_method) = tools::control_method(name) else {
@@ -113,10 +174,25 @@ pub fn handle_line(line: &str, backend: &mut dyn Backend) -> Option<String> {
                 ));
             };
             let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-            success(id, tool_result(backend.call(control_method, arguments)))
+            tool_result(backend.call(control_method, arguments))
         }
-        _ => failure(id, METHOD_NOT_FOUND, &format!("unknown method: {method}")),
-    })
+        _ => {
+            return Some(failure(
+                id,
+                METHOD_NOT_FOUND,
+                &format!("unknown method: {method}"),
+            ))
+        }
+    };
+    if stateless {
+        result["resultType"] = json!("complete");
+        result["_meta"] = json!({(SERVER_KEY): server_info()});
+        if matches!(method, "server/discover" | "tools/list") {
+            result["ttlMs"] = json!(300_000);
+            result["cacheScope"] = json!("private");
+        }
+    }
+    Some(success(id, result))
 }
 
 #[cfg(test)]
@@ -161,7 +237,7 @@ mod tests {
         assert_eq!(known["result"]["protocolVersion"], "2025-03-26");
         assert!(known["result"]["capabilities"]["tools"].is_object());
         let unknown = ask(&mut backend, &asked("1999-01-01"));
-        assert_eq!(unknown["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+        assert_eq!(unknown["result"]["protocolVersion"], LEGACY_VERSIONS[0]);
     }
 
     #[test]
@@ -227,5 +303,137 @@ mod tests {
         assert_eq!(content[0]["mimeType"], "image/png");
         let text = content[1]["text"].as_str().unwrap();
         assert!(text.contains("width") && !text.contains("AAAA"));
+    }
+
+    const EXPECTED_VERSIONS: &[&str] = &[
+        "2026-07-28",
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26",
+        "2024-11-05",
+    ];
+
+    fn modern(method: &str) -> Value {
+        json!({
+            "jsonrpc": "2.0", "id": "probe", "method": method,
+            "params": {"_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }}
+        })
+    }
+
+    fn assert_complete(result: &Value, cacheable: bool) {
+        assert_eq!(result["resultType"], "complete");
+        assert_eq!(
+            result["_meta"]["io.modelcontextprotocol/serverInfo"],
+            json!({
+                "name": "pictura", "version": env!("CARGO_PKG_VERSION")
+            })
+        );
+        if cacheable {
+            assert_eq!(result["ttlMs"], 300_000);
+            assert_eq!(result["cacheScope"], "private");
+        } else {
+            assert!(result.get("ttlMs").is_none());
+            assert!(result.get("cacheScope").is_none());
+        }
+    }
+
+    #[test]
+    fn stateless_discovery() {
+        let mut backend = Fake::default();
+        let reply = ask(&mut backend, &modern("server/discover").to_string());
+        assert_eq!(reply["id"], "probe");
+        let result = &reply["result"];
+        assert_complete(result, true);
+        assert_eq!(result["supportedVersions"], json!(EXPECTED_VERSIONS));
+        assert_eq!(result["capabilities"], json!({"tools": {}}));
+        assert_eq!(result["instructions"], INSTRUCTIONS);
+        assert!(backend.calls.is_empty());
+    }
+
+    #[test]
+    fn inline_tools() {
+        let mut backend = Fake::default();
+        let mut request = modern("tools/call");
+        request["params"]["name"] = json!("pictura_filter");
+        request["params"]["arguments"] = json!({"kind": "gaussian-blur"});
+        let reply = ask(&mut backend, &request.to_string());
+        assert_complete(&reply["result"], false);
+        assert_eq!(reply["result"]["content"][0]["type"], "text");
+        assert_eq!(
+            backend.calls,
+            vec![("filter".to_string(), json!({"kind": "gaussian-blur"}))]
+        );
+
+        backend.reply = Some(Err(CallError::new("refused", "no")));
+        let refused = ask(&mut backend, &request.to_string());
+        assert_complete(&refused["result"], false);
+        assert_eq!(refused["result"]["isError"], true);
+
+        let list = ask(&mut backend, &modern("tools/list").to_string());
+        assert_complete(&list["result"], true);
+        assert_eq!(list["result"]["tools"], tools::listing());
+    }
+
+    #[test]
+    fn invalid_modern_metadata() {
+        let mut backend = Fake::default();
+        let mut request = modern("tools/call");
+        request["params"]["name"] = json!("pictura_filter");
+        let probe = r#"{"jsonrpc":"2.0","id":1,"method":"server/discover"}"#;
+        assert_eq!(ask(&mut backend, probe)["error"]["code"], INVALID_PARAMS);
+        for meta in [
+            Value::Null,
+            json!([]),
+            json!({"io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"}}),
+            json!({"io.modelcontextprotocol/logLevel": "info"}),
+            json!({(VERSION_KEY): STATELESS_VERSION}),
+            json!({(VERSION_KEY): STATELESS_VERSION, (CAPABILITIES_KEY): []}),
+            json!({(VERSION_KEY): 1, (CAPABILITIES_KEY): {}}),
+            json!({(CAPABILITIES_KEY): {}}),
+        ] {
+            request["params"]["_meta"] = meta;
+            assert_eq!(
+                ask(&mut backend, &request.to_string())["error"]["code"],
+                INVALID_PARAMS
+            );
+        }
+        let mut request = modern("tools/call");
+        request["params"]["name"] = json!("pictura_filter");
+        request["params"]["_meta"][VERSION_KEY] = json!("2099-12-31");
+        let reply = ask(&mut backend, &request.to_string());
+        assert_eq!(reply["id"], "probe");
+        assert_eq!(reply["error"]["code"], -32022);
+        assert_eq!(
+            reply["error"]["data"],
+            json!({"requested":"2099-12-31", "supported": EXPECTED_VERSIONS})
+        );
+        assert!(backend.calls.is_empty());
+    }
+
+    #[test]
+    fn mixed_protocols() {
+        let mut backend = Fake::default();
+        let init = ask(
+            &mut backend,
+            r#"{"id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28"}}"#,
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
+        assert!(init["result"].get("resultType").is_none());
+        for method in ["initialize", "ping"] {
+            let reply = ask(&mut backend, &modern(method).to_string());
+            assert_eq!(reply["error"]["code"], METHOD_NOT_FOUND);
+        }
+        let ping = ask(&mut backend, r#"{"id":2,"method":"ping"}"#);
+        assert_eq!(ping["result"], json!({}));
+        let list = ask(&mut backend, &modern("tools/list").to_string());
+        assert_complete(&list["result"], true);
+        let old = ask(
+            &mut backend,
+            r#"{"id":3,"method":"tools/list","params":{"_meta":{"progressToken":1}}}"#,
+        );
+        assert_eq!(old["result"], json!({"tools": tools::listing()}));
     }
 }
