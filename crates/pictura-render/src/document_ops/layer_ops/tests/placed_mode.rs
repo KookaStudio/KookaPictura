@@ -155,8 +155,7 @@ pub(super) fn no_dither() -> pictura_codec::ConversionOptions {
     }
 }
 
-/// File > Place into a document converted to CMYK with the coated profile (#1958).
-pub(super) fn cmyk_place(rgba: &[u8]) -> Document {
+fn coated_document() -> Document {
     let profile = pictura_codec::Profile::coated_cmyk();
     let mut doc = Document::from_rgba("Layer 1", 2, 2, &[[255, 255, 255, 255]; 4].concat());
     crate::convert_mode_with_profiles(
@@ -167,6 +166,12 @@ pub(super) fn cmyk_place(rgba: &[u8]) -> Document {
         Default::default(),
     )
     .expect("converts");
+    doc
+}
+
+/// File > Place into a document converted to CMYK with the coated profile (#1958).
+pub(super) fn cmyk_place(rgba: &[u8]) -> Document {
+    let mut doc = coated_document();
     crate::record_placed_cmyk(&mut doc, rgba);
     let payload =
         raster_smart_object_payload(doc.mode, doc.depth, "red", 2, 2, rgba).expect("payload");
@@ -365,4 +370,70 @@ fn pasted_colour_in_rgb_keeps_rgb_planes() {
     assert_eq!(plane(layer, 1), vec![20; 4]);
     assert_eq!(plane(layer, 2), vec![30; 4]);
     assert_eq!(plane(layer, -1), vec![40; 4]);
+}
+
+// [paste_cmyk_reopen]
+#[test]
+fn pasted_cmyk_colour_survives_reopen() {
+    let mut doc = coated_document();
+    let expected = coated_red();
+    assert_ne!(expected, [255, 0, 0]);
+    let path = crate::paste_clip(
+        &mut doc,
+        "0",
+        &clip(&RED.repeat(4)),
+        (0, 0),
+        crate::PasteMode::Plain,
+        None,
+    );
+    assert_eq!(path, "1");
+    assert_eq!(shown_rgb(&doc), expected);
+    assert!(doc.source.cmyk_encodings().get(expected).is_some());
+    let reopened = save_and_reopen(&doc);
+    assert_eq!(shown_rgb(&reopened), expected);
+    assert_eq!(stored_rgb(&reopened), expected);
+}
+
+// [paste_cmyk_masks]
+#[test]
+fn pasted_cmyk_preserves_alpha_and_masks() {
+    let mut copied = clip(&[255, 0, 0, 128].repeat(4));
+    copied.mask = vec![255, 128, 0, 255];
+    let sel: pictura_core::Plane<u8> = vec![255, 0, 0, 0].into();
+    let coverage = pictura_core::Coverage::for_canvas(&sel, 2, 2).expect("coverage");
+    let expected = coated_red();
+    for (mode, mask) in [
+        (crate::PasteMode::Into, [255, 0, 0, 0]),
+        (crate::PasteMode::Outside, [0, 255, 255, 255]),
+    ] {
+        let mut doc = coated_document();
+        let path = crate::paste_clip(&mut doc, "0", &copied, (0, 0), mode, Some(&coverage));
+        assert_eq!(path, "1");
+        let layer = &doc.layers[1];
+        for (id, value) in expected.into_iter().enumerate() {
+            assert_eq!(plane(layer, id as i16), vec![value; 4]);
+        }
+        assert_eq!(plane(layer, -1), vec![128, 64, 0, 128]);
+        let actual = layer.mask.as_ref().expect("mask");
+        assert_eq!(actual.data.as_deref(), Some(&mask[..]));
+    }
+}
+
+// [paste_cmyk_other]
+#[test]
+fn pasted_red_outside_cmyk_is_unchanged() {
+    for mode in [ColorMode::Rgb, ColorMode::Lab] {
+        let mut doc = doc_in(mode);
+        let path = crate::paste_clip(
+            &mut doc,
+            "0",
+            &clip(&RED.repeat(4)),
+            (0, 0),
+            crate::PasteMode::Plain,
+            None,
+        );
+        assert_eq!(path, "1");
+        assert_eq!(shown_rgb(&doc), [255, 0, 0], "{mode:?}");
+        assert!(doc.source.cmyk_encodings().is_empty());
+    }
 }

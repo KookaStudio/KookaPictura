@@ -319,7 +319,9 @@ pub fn paste_clip(
         (_, Some(coverage)) => Some(selection_mask(doc, coverage, mode == PasteMode::Outside)),
     };
     let name = next_layer_name(doc, "Layer");
-    let Some(mut layer) = raster_layer_from_rgba(doc.mode, &name, w, h, &clip.masked_rgba()) else {
+    let mut rgba = clip.masked_rgba();
+    super::super::mode::map_pasted_cmyk(doc, &mut rgba);
+    let Some(mut layer) = raster_layer_from_rgba(doc.mode, &name, w, h, &rgba) else {
         return String::new();
     };
     layer.rect = PsdRect {
