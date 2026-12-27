@@ -101,7 +101,7 @@ fn notify_without_regions() {
 #[test]
 fn rebuild_once() {
     let mut view = view();
-    let before_frame = view.frame_revision;
+    let before_frame = view.frame.frame_revision;
     let presentation = Presentation::rebuild(Rebuild::Sync);
     let steps = present_core(&mut view, &presentation);
     assert_eq!(
@@ -118,7 +118,11 @@ fn rebuild_once() {
             .count(),
         1
     );
-    assert_eq!(view.frame_revision, before_frame + 1, "one display rebuild");
+    assert_eq!(
+        view.frame.frame_revision,
+        before_frame + 1,
+        "one display rebuild"
+    );
 }
 
 #[test]

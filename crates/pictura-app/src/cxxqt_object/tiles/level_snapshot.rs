@@ -31,7 +31,7 @@ impl PictureViewRust {
         self.fit_tiles();
         let level = level as usize;
         let (w, h) = {
-            let cache = self.tiles.cache.borrow();
+            let cache = self.frame.cache.borrow();
             if level >= cache.level_count() {
                 return None;
             }
@@ -44,7 +44,7 @@ impl PictureViewRust {
             right: w as i32,
         };
         let doc = self.session.doc.snapshot()?;
-        let cache = self.tiles.cache.borrow();
+        let cache = self.frame.cache.borrow();
         let has_source = (0..level).any(|finer| {
             let (fw, fh) = cache.level_size(finer);
             let finer_whole = PsdRect {

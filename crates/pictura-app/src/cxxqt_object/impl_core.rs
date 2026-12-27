@@ -51,8 +51,10 @@ pub(super) use deferred_composite::{DeferredJobs, TransformSpec};
 mod deferred_composite;
 mod display;
 mod document_job;
-pub(in crate::cxxqt_object) use display::{mask_display_plane, mask_region_plane};
 pub(super) use document_job::{document_engine_error, DocumentJobs, JobBar, Outcome};
+pub(in crate::cxxqt_object) use pictura_render::view_frame::{
+    mask_display_plane, mask_region_plane,
+};
 pub(super) mod recovery;
 pub(in crate::cxxqt_object) mod save;
 pub(in crate::cxxqt_object) mod save_jobs;
@@ -612,7 +614,7 @@ impl qobject::PictureView {
 
     /// Non-consuming revision of the displayed canvas pixels.
     pub fn canvas_revision(&self) -> u64 {
-        self.rust().canvas_revision
+        self.rust().frame.canvas_revision
     }
 
     /// Record the view-pyramid level and document rectangle the canvas presents.
@@ -930,26 +932,13 @@ impl super::PictureViewRust {
     /// composites nothing: the presented tiles are rebuilt on request.
     pub(super) fn reset_pyramid(&mut self) {
         self.non_preview_revision = self.non_preview_revision.wrapping_add(1);
-        self.clear_display_preview();
-        self.damage = pictura_render::CanvasDamage::default();
-        // A full rebuild supersedes any reduced-level or GPU stroke present.
-        self.session.live.clear_preview();
-        self.session.live.clear_gpu_stroke();
-        self.session.live.clear_gpu_placer();
-        self.session.live.set_pending_present(None);
-        self.session.live.set_present_flush_due(false);
-        self.session.live.clear_stroke_tiles();
-        self.invalidate_tiles();
-        // A solo target whose mask is gone ends the mode.
-        self.rebuild_mask_solo_source();
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
-        self.frame_revision = self.frame_revision.wrapping_add(1);
+        self.rebuild_view_frame();
     }
 
     /// Take the outstanding canvas damage, clipped to the canvas.
     pub(super) fn take_damage(&mut self) -> PsdRect {
         let canvas = self.canvas_rect();
-        self.damage.take(canvas)
+        self.frame.take_damage(canvas)
     }
 
     /// The damage to redraw, or `None` when the account is clean.

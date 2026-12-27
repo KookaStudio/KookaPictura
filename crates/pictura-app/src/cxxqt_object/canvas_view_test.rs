@@ -236,7 +236,7 @@ fn a_region_repair_writes_the_cached_tile_in_place() {
     shown(&rust, 0);
     let before = {
         let tile = rust
-            .tiles
+            .frame
             .cache
             .borrow_mut()
             .get(key(0, 0, 0))
@@ -258,7 +258,7 @@ fn a_region_repair_writes_the_cached_tile_in_place() {
     rust.apply_refreshed_region(rect.left, rect.top, rect, crop_buffer(&changed, rect));
 
     let after = rust
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .get(key(0, 0, 0))
@@ -276,7 +276,7 @@ fn the_display_after_a_region_refresh_matches_a_full_recomposite() {
         .expect("valid composite");
     let mut rust = view_of(doc.clone());
     shown(&rust, 0);
-    let revision = rust.canvas_revision;
+    let revision = rust.frame.canvas_revision;
 
     let rect = PsdRect {
         top: 8,
@@ -292,7 +292,7 @@ fn the_display_after_a_region_refresh_matches_a_full_recomposite() {
     rust.apply_refreshed_region(rect.left, rect.top, rect, crop_buffer(&changed, rect));
 
     assert!(
-        rust.canvas_revision > revision,
+        rust.frame.canvas_revision > revision,
         "refresh bumps the revision"
     );
     assert_eq!(
@@ -764,10 +764,10 @@ fn reset_pyramid_rebuilds_and_clears_damage() {
         .replace(varied_rgba(600, 400, 0))
         .expect("valid composite");
     let mut rust = view_of(doc);
-    assert_eq!(rust.damage, CanvasDamage::default());
+    assert_eq!(rust.frame.damage, CanvasDamage::default());
     assert_tiles_match_a_rebuild(&rust);
 
-    rust.damage.mark(PsdRect {
+    rust.frame.damage.mark(PsdRect {
         top: 1,
         left: 1,
         bottom: 5,
@@ -780,7 +780,11 @@ fn reset_pyramid_rebuilds_and_clears_damage() {
         .expect("valid composite");
     rust.session.doc.set(Some(restored));
     rust.reset_pyramid();
-    assert_eq!(rust.damage, CanvasDamage::default(), "reset clears damage");
+    assert_eq!(
+        rust.frame.damage,
+        CanvasDamage::default(),
+        "reset clears damage"
+    );
     assert_tiles_match_a_rebuild(&rust);
 }
 
@@ -825,7 +829,7 @@ fn display_accessors_report_levels_and_damage() {
         bottom: 12,
         right: 20,
     };
-    rust.damage.mark(dirty);
+    rust.frame.damage.mark(dirty);
     assert_eq!(rust.display_rect_damage(), Some(dirty));
     assert_eq!(rust.display_rect_damage(), None, "take starts afresh");
 }
@@ -1013,7 +1017,7 @@ fn a_whole_document_region_refresh_repairs_the_cached_tiles() {
     )]);
     let mut view = view_of(doc);
     assert_tiles_match_a_rebuild(&view);
-    let frame = view.frame_revision;
+    let frame = view.frame.frame_revision;
 
     let doc = view.session.doc.as_mut().expect("document");
     doc.layers[0].channels_mut()[0]
@@ -1027,7 +1031,7 @@ fn a_whole_document_region_refresh_repairs_the_cached_tiles() {
         !pictura_render::DocumentComposite::is_stored(doc),
         "a layered RGB document keeps no composite (#1216)"
     );
-    assert_eq!(view.frame_revision, frame, "the frame is not rebuilt");
+    assert_eq!(view.frame.frame_revision, frame, "the frame is not rebuilt");
     assert_tiles_match_a_rebuild(&view);
 }
 
@@ -1074,7 +1078,7 @@ fn a_region_repair_writes_only_its_tiles() {
     let mut view = view_of(doc.clone());
     shown(&view, 0);
     let below = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .get(key(0, 0, 1))
@@ -1094,7 +1098,7 @@ fn a_region_repair_writes_only_its_tiles() {
     view.apply_refreshed_region(rect.left, rect.top, rect, patch.clone());
 
     let after = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .get(key(0, 0, 1))
@@ -1104,7 +1108,7 @@ fn a_region_repair_writes_only_its_tiles() {
         "a tile the repair does not reach keeps its allocation"
     );
     let top = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .get(key(0, 0, 0))

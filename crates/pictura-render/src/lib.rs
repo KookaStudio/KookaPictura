@@ -32,6 +32,7 @@ pub use backend::Backend;
 mod blend;
 mod canvas_damage;
 pub mod cold_profile;
+pub mod view_frame;
 pub use canvas_damage::CanvasDamage;
 mod composite;
 mod contact_sheet;

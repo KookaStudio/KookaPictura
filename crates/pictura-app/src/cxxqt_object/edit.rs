@@ -397,7 +397,7 @@ impl PictureViewRust {
                 // shifted, so only that is re-resolved.
                 if self.layers.solo().is_some() {
                     self.rebuild_mask_solo_source();
-                    self.frame_revision = self.frame_revision.wrapping_add(1);
+                    self.frame.source_changed();
                 }
                 None
             }
@@ -801,7 +801,7 @@ mod tests {
         let mut view = view(doc_with_layer());
         view.session.link_sets.insert("0".into(), 1);
         reset_refresh_calls();
-        let frame = view.frame_revision;
+        let frame = view.frame.frame_revision;
         let presentation = view.apply_edit("New Layer", Edit::Inserted);
         assert!(presentation.notify);
         assert_eq!(presentation.rebuild, Rebuild::None);
@@ -809,7 +809,7 @@ mod tests {
         assert!(view.session.link_sets.is_empty());
         present_core(&mut view, &presentation);
         assert_eq!(view.session.history.count(), 1);
-        assert_eq!(view.frame_revision, frame, "no display rebuild");
+        assert_eq!(view.frame.frame_revision, frame, "no display rebuild");
         assert_eq!(refresh_calls(), 0, "no composite ran");
     }
 

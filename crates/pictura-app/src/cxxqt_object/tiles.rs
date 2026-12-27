@@ -31,7 +31,6 @@ pub(in crate::cxxqt_object) use level_snapshot::LevelSnapshotJob;
 
 use super::helpers::paint_timing;
 use super::image_view::{current_buffer_with_blend_time, level_display_image};
-use super::impl_core::mask_region_plane;
 use super::qobject;
 use super::state::PictureViewRust;
 use core::pin::Pin;
@@ -39,10 +38,12 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QImage;
 use pictura_core::memory::eviction::{self, HotHold};
 use pictura_core::{Document, LayerMask, PixelBuffer, PsdRect};
-use pictura_render::planar::{crop_planar, into_rgba_frame};
+use pictura_render::planar::into_rgba_frame;
+pub(in crate::cxxqt_object) use pictura_render::view_frame::display_region;
+use pictura_render::view_frame::{mask_region_plane, LiveDisplay, StrokeKind};
 use pictura_render::{
-    patch_buffer_region, CompositeScope, DocumentComposite, FilterProxy, FrameTileSample,
-    FrameTileSamples, PyramidLevel, Ticket, TileKey, TilePyramid, TileSource, TILE_SIDE,
+    CompositeScope, DocumentComposite, FilterProxy, FrameTileSample, FrameTileSamples,
+    PyramidLevel, Ticket, TileKey, TilePyramid, TileSource, TILE_SIDE,
 };
 use rebuild::{build_keys, expand_coarsest_keys};
 use std::cell::{Cell, RefCell};
@@ -63,11 +64,8 @@ pub(super) const REPAIR_PIXELS: u64 = 4_000_000;
 /// to 4096 px, so the floor sits at the repair limit.
 pub(super) const GPU_REGION_PIXELS: u64 = REPAIR_PIXELS;
 
-/// The view's tile cache and its worker queue. The cache sits in a `RefCell`
-/// because the canvas and the panels read crops through `&self`; everything
-/// runs on the GUI thread.
+/// The adapter's tile worker queue, memory holds and file preview.
 pub(in crate::cxxqt_object) struct DisplayTiles {
-    pub(in crate::cxxqt_object) cache: RefCell<TilePyramid>,
     /// Keys asked for and not yet handed to a worker.
     wanted: RefCell<HashSet<TileKey>>,
     /// Whether a worker build is running; one runs at a time.
@@ -90,7 +88,6 @@ pub(in crate::cxxqt_object) struct DisplayTiles {
 impl Default for DisplayTiles {
     fn default() -> Self {
         Self {
-            cache: RefCell::new(TilePyramid::new(0, 0, 0)),
             wanted: RefCell::new(HashSet::new()),
             in_flight: Cell::new(false),
             force_async: Cell::new(false),
@@ -100,30 +97,6 @@ impl Default for DisplayTiles {
             preview: RefCell::new(None),
         }
     }
-}
-
-/// Straight-alpha sRGB RGBA, planar, for `rect` of `doc` as the canvas shows
-/// it. A document whose stored composite is authoritative crops it (unless a
-/// stroke is writing the layers, which the stored composite lags); any other
-/// document composites the region.
-pub(in crate::cxxqt_object) fn display_region(
-    doc: &Document,
-    rect: PsdRect,
-    painting: bool,
-) -> PixelBuffer {
-    let stored = !painting && doc.composite_is_authoritative() && DocumentComposite::is_stored(doc);
-    let raw = if stored {
-        crop_planar(
-            doc.composite.buffer(),
-            rect.left,
-            rect.top,
-            rect.width().max(0) as u32,
-            rect.height().max(0) as u32,
-        )
-    } else {
-        pictura_render::composite_region(doc, rect)
-    };
-    into_rgba_frame(pictura_codec::display_to_srgb(doc, &raw).into_owned())
 }
 
 /// What a worker needs to build tiles off the GUI thread.
@@ -184,8 +157,53 @@ impl PictureViewRust {
         pictura_render::mask_coverage_layer(doc, path)
     }
 
+    fn stroke_kind(&self) -> StrokeKind {
+        if self.session.live.mask_stroke().is_some() {
+            StrokeKind::Mask
+        } else if self.session.live.stroke().is_some() {
+            StrokeKind::Layer
+        } else {
+            StrokeKind::Idle
+        }
+    }
+
     fn painting(&self) -> bool {
-        self.session.live.stroke().is_some() || self.session.live.mask_stroke().is_some()
+        self.stroke_kind() != StrokeKind::Idle
+    }
+
+    pub(super) fn rebuild_view_frame(&mut self) {
+        let live = &self.session.live;
+        let display = LiveDisplay {
+            stroke: self.stroke_kind(),
+            preview: self.display_preview.is_some() || live.preview().is_some(),
+            gpu_stroke: live.gpu_stroke().is_some(),
+            pending_present: live
+                .stroke_session()
+                .and_then(|stroke| stroke.pending_present),
+        };
+        let outcome = self.frame.rebuild(
+            self.session.doc.as_ref(),
+            display,
+            self.layers.solo().as_deref(),
+        );
+        self.tiles.preview.get_mut().take();
+        self.tiles.wanted.get_mut().clear();
+        if outcome.preview {
+            self.clear_display_preview();
+            self.session.live.clear_preview();
+        }
+        if outcome.gpu_stroke {
+            self.session.live.clear_gpu_stroke();
+        }
+        self.session.live.clear_gpu_placer();
+        if outcome.pending_present.is_some() {
+            self.session.live.set_pending_present(None);
+        }
+        self.session.live.set_present_flush_due(false);
+        self.session.live.clear_stroke_tiles();
+        if outcome.missing_solo {
+            self.layers.set_solo(None);
+        }
     }
 
     /// Whether display tiles are on their way: a worker is building them or
@@ -207,15 +225,7 @@ impl PictureViewRust {
 
     /// Make the cache the document's size, starting it empty when it was not.
     pub(in crate::cxxqt_object) fn fit_tiles(&self) {
-        let (w, h) = self
-            .session
-            .doc
-            .as_ref()
-            .map_or((0, 0), |doc| (doc.width, doc.height));
-        let mut cache = self.tiles.cache.borrow_mut();
-        if !cache.fits(w, h) {
-            let budget = pictura_core::memory::governor().display_budget();
-            *cache = TilePyramid::new(w, h, budget);
+        if self.frame.fit(self.session.doc.as_ref()) {
             self.tiles.wanted.borrow_mut().clear();
         }
     }
@@ -226,7 +236,7 @@ impl PictureViewRust {
     pub(in crate::cxxqt_object) fn drop_file_preview(&mut self) {
         if self.tiles.preview.get_mut().take().is_some() {
             self.fit_tiles();
-            self.tiles.cache.get_mut().invalidate();
+            self.frame.cache.get_mut().invalidate();
             self.tiles.wanted.get_mut().clear();
         }
     }
@@ -235,36 +245,29 @@ impl PictureViewRust {
     pub(in crate::cxxqt_object) fn invalidate_tiles(&mut self) {
         self.tiles.preview.get_mut().take();
         self.fit_tiles();
-        self.tiles.cache.get_mut().invalidate();
+        self.frame.cache.get_mut().invalidate();
         self.tiles.wanted.get_mut().clear();
     }
 
     pub(in crate::cxxqt_object) fn refresh_hdr_tiles(&mut self) {
         self.fit_tiles();
-        self.tiles.cache.get_mut().invalidate();
+        self.frame.cache.get_mut().invalidate();
         self.tiles.wanted.get_mut().clear();
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
+        self.frame.canvas_changed();
     }
 
     /// The soloed mask changed as a whole (entered, restored): its tiles go
     /// stale and the composite's stay.
     pub(crate) fn invalidate_mask_tiles(&mut self) {
         self.fit_tiles();
-        let (w, h) = self.tiles.cache.get_mut().size();
-        let whole = PsdRect {
-            top: 0,
-            left: 0,
-            bottom: h as i32,
-            right: w as i32,
-        };
-        self.tiles.cache.get_mut().damage(TileSource::Mask, whole);
+        self.frame.invalidate_mask(self.layers.solo().as_deref());
     }
 
     /// The level count and sizes the canvas presents from.
     pub(crate) fn display_level_count(&self) -> i32 {
         self.fit_tiles();
         match self.session.doc.as_ref() {
-            Some(_) => self.tiles.cache.borrow().level_count() as i32,
+            Some(_) => self.frame.cache.borrow().level_count() as i32,
             None => 0,
         }
     }
@@ -273,7 +276,7 @@ impl PictureViewRust {
         if level < 0 || level >= self.display_level_count() {
             return None;
         }
-        Some(self.tiles.cache.borrow().level_size(level as usize))
+        Some(self.frame.cache.borrow().level_size(level as usize))
     }
 
     /// Whether `level` exists and `rect` (in its pixels) overlaps it: a crop
@@ -306,7 +309,7 @@ impl PictureViewRust {
     ) -> (PyramidLevel, Vec<TileKey>) {
         self.fit_tiles();
         let level = level.max(0) as usize;
-        let (crop, missing) = self.tiles.cache.borrow_mut().crop_with_samples(
+        let (crop, missing) = self.frame.cache.borrow_mut().crop_with_samples(
             source,
             level,
             rect,
@@ -319,7 +322,7 @@ impl PictureViewRust {
         if let Some(output) = samples.as_deref_mut() {
             *output = FrameTileSamples::default();
         }
-        self.tiles
+        self.frame
             .cache
             .borrow_mut()
             .crop_with_samples(source, level, rect, samples)
@@ -333,7 +336,7 @@ impl PictureViewRust {
         };
         let t = Instant::now();
         let below = keys.iter().map(|key| key.level as usize).max().unwrap_or(0);
-        let mut local = self.tiles.cache.borrow().snapshot(below);
+        let mut local = self.frame.cache.borrow().snapshot(below);
         let mut hold = eviction::hot();
         let built = build_keys(
             doc,
@@ -348,7 +351,7 @@ impl PictureViewRust {
         );
         hold.close();
         {
-            let mut cache = self.tiles.cache.borrow_mut();
+            let mut cache = self.frame.cache.borrow_mut();
             for (key, data) in built {
                 cache.insert(key, data);
             }
@@ -379,7 +382,7 @@ impl PictureViewRust {
         self.fit_tiles();
         let source = self.canvas_source();
         let level = self.presented_level.max(0) as usize;
-        let cache = self.tiles.cache.get_mut();
+        let cache = self.frame.cache.get_mut();
         if level >= cache.level_count() {
             return;
         }
@@ -435,37 +438,6 @@ impl PictureViewRust {
         }
     }
 
-    /// Fold an already composited straight-sRGB `region` of document rect
-    /// `clipped` into the tiles, widening it to the repair alignment from the
-    /// display source where it falls short.
-    fn repair_display(
-        &mut self,
-        clipped: PsdRect,
-        region: PixelBuffer,
-        sample: Option<&Arc<FrameTileSample>>,
-    ) {
-        self.drop_file_preview();
-        self.fit_tiles();
-        let painting = self.painting();
-        let cache = self.tiles.cache.get_mut();
-        cache.damage_hdr(clipped);
-        if !cache.any_current_under(TileSource::Composite, clipped) {
-            cache.damage(TileSource::Composite, clipped);
-            return;
-        }
-        let aligned = cache.repair_rect(clipped);
-        let buffer = match self.session.doc.as_ref() {
-            Some(doc) if aligned != clipped => widen(doc, painting, clipped, region, aligned),
-            _ => region,
-        };
-        self.tiles.cache.get_mut().repair_with_sample(
-            TileSource::Composite,
-            aligned,
-            &buffer,
-            sample,
-        );
-    }
-
     /// Repair a soloed mask's tiles over `clipped` from the mask plane, or mark
     /// them stale when the region is large on a large document.
     pub(crate) fn sync_mask_solo_region(&mut self, clipped: PsdRect) {
@@ -478,24 +450,17 @@ impl PictureViewRust {
             return;
         };
         self.fit_tiles();
-        let sync = self.tiles_sync();
-        let cache = self.tiles.cache.get_mut();
-        let aligned = cache.repair_rect(clipped);
-        let area = aligned.width().max(0) as u64 * aligned.height().max(0) as u64;
-        if !cache.any_current_under(TileSource::Mask, aligned) || (!sync && area > REPAIR_PIXELS) {
-            cache.damage(TileSource::Mask, aligned);
-            return;
-        }
-        cache.repair(
-            TileSource::Mask,
-            aligned,
-            &mask_region_plane(&mask, aligned),
-        );
+        let limit = if self.tiles_sync() {
+            u64::MAX
+        } else {
+            REPAIR_PIXELS
+        };
+        self.frame.repair_mask(&mask, clipped, limit);
     }
 
     /// End mask solo's display: drop the mask tiles and any still queued.
     pub(crate) fn drop_mask_solo_source(&mut self) {
-        self.tiles.cache.get_mut().drop_source(TileSource::Mask);
+        self.frame.drop_mask();
         self.tiles
             .wanted
             .get_mut()
@@ -515,7 +480,7 @@ impl PictureViewRust {
     pub(in crate::cxxqt_object) fn refresh_mask_solo(&mut self) {
         if self.layers.solo().is_some() {
             self.rebuild_mask_solo_source();
-            self.frame_revision = self.frame_revision.wrapping_add(1);
+            self.frame.source_changed();
         }
     }
 
@@ -533,46 +498,31 @@ impl PictureViewRust {
     ) -> Option<PsdRect> {
         self.drop_file_preview();
         self.fit_tiles();
-        let painting_mask = self.session.live.mask_stroke().is_some();
+        let painting_mask = self.stroke_kind() == StrokeKind::Mask;
         let gpu_compute = self.gpu_compute;
-        let sync = self.tiles_sync();
-        let (width, height, authoritative) = {
-            let doc = self.session.doc.as_ref()?;
-            (doc.width, doc.height, doc.composite_is_authoritative())
+        let limit = if self.tiles_sync() {
+            u64::MAX
+        } else {
+            REPAIR_PIXELS
         };
-        let clipped = clip(rect, width, height)?;
-        self.tiles.cache.get_mut().damage_hdr(clipped);
-        let aligned = self.tiles.cache.get_mut().repair_rect(clipped);
-        let area = aligned.width() as u64 * aligned.height() as u64;
-        let has_current = self
-            .tiles
-            .cache
-            .get_mut()
-            .any_current_under(TileSource::Composite, aligned);
-        if !authoritative && (!has_current || (!sync && area > REPAIR_PIXELS)) {
+        let doc = self.session.doc.as_mut()?;
+        let clipped = rect.clip_to(doc.width, doc.height)?;
+        let Some(aligned) =
+            self.frame
+                .refresh_bounds(clipped, doc.composite_is_authoritative(), limit)
+        else {
             #[cfg(test)]
             if !painting_mask {
                 super::impl_core::note_refresh();
             }
-            self.tiles
-                .cache
-                .get_mut()
-                .damage(TileSource::Composite, aligned);
-            // A layered RGB document keeps no stored composite. Drop any
-            // frame from an earlier state so a history capture does not treat
-            // it as the current picture; the visible tiles rebuild instead.
-            if !authoritative {
-                if let Some(doc) = self.session.doc.as_mut() {
-                    doc.composite
-                        .replace(PixelBuffer::new(0, 0, 4))
-                        .expect("valid composite");
-                }
-            }
-            self.damage.mark(clipped);
-            self.canvas_revision = self.canvas_revision.wrapping_add(1);
+            // History must not capture a stored picture from an earlier edit.
+            doc.composite
+                .replace(PixelBuffer::new(0, 0, 4))
+                .expect("valid composite");
             self.sync_mask_solo_region(clipped);
             return Some(clipped);
-        }
+        };
+        let area = aligned.width() as u64 * aligned.height() as u64;
         let gpu = region_on_gpu(gpu_compute, area);
         let t = Instant::now();
         let served = (!painting_mask && !gpu).then(|| self.backdrop_refresh(aligned));
@@ -606,7 +556,7 @@ impl PictureViewRust {
             None => (display_region(doc, aligned, false), None),
         };
         let t = Instant::now();
-        self.apply_display_repair(aligned, region, sample.as_ref());
+        self.apply_display_repair(clipped, aligned, region, sample.as_ref());
         paint_timing::record("rr_tiles_repair", t.elapsed());
         Some(clipped)
     }
@@ -620,11 +570,12 @@ impl PictureViewRust {
         clipped: PsdRect,
         srgb: PixelBuffer,
     ) {
-        self.apply_display_repair(clipped, srgb, None);
+        self.apply_display_repair(clipped, clipped, srgb, None);
     }
 
     fn apply_display_repair(
         &mut self,
+        changed: PsdRect,
         clipped: PsdRect,
         srgb: PixelBuffer,
         sample: Option<&Arc<FrameTileSample>>,
@@ -632,9 +583,14 @@ impl PictureViewRust {
         if srgb.width == 0 || srgb.height == 0 {
             return;
         }
-        self.repair_display(clipped, srgb, sample);
-        self.damage.mark(clipped);
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
+        self.drop_file_preview();
+        self.fit_tiles();
+        let stroke = self.stroke_kind();
+        let Some(doc) = self.session.doc.as_ref() else {
+            return;
+        };
+        self.frame
+            .apply_refreshed_region(doc, stroke, changed, clipped, srgb, sample);
         self.sync_mask_solo_region(clipped);
     }
 
@@ -657,7 +613,7 @@ impl PictureViewRust {
         if !missing.is_empty() {
             self.build_now(&missing);
             let (crop, missing) =
-                self.tiles
+                self.frame
                     .cache
                     .borrow_mut()
                     .crop(TileSource::Composite, level as usize, whole);
@@ -684,7 +640,7 @@ impl PictureViewRust {
         self.fit_tiles();
         let level = level as usize;
         let (w, h) = {
-            let cache = self.tiles.cache.borrow();
+            let cache = self.frame.cache.borrow();
             if level >= cache.level_count() {
                 return None;
             }
@@ -696,7 +652,7 @@ impl PictureViewRust {
             bottom: h as i32,
             right: w as i32,
         };
-        let (crop, missing) = self.tiles.cache.borrow_mut().crop(source, level, whole);
+        let (crop, missing) = self.frame.cache.borrow_mut().crop(source, level, whole);
         Some((whole, missing, crop))
     }
 
@@ -709,13 +665,13 @@ impl PictureViewRust {
     ) {
         self.fit_tiles();
         let source = self.canvas_source();
-        self.tiles.cache.get_mut().patch(source, level, rect, rows);
+        self.frame.cache.get_mut().patch(source, level, rect, rows);
     }
 
     /// The cache accounting (#942), for tests and profiles.
     #[cfg(test)]
     pub(crate) fn tile_stats(&self) -> pictura_render::TileStats {
-        self.tiles.cache.borrow().stats()
+        self.frame.cache.borrow().stats()
     }
 }
 
@@ -725,68 +681,6 @@ impl PictureViewRust {
 /// (#1238).
 pub(super) fn region_on_gpu(gpu_compute: bool, area: u64) -> bool {
     gpu_compute && area >= GPU_REGION_PIXELS
-}
-
-/// `region` (straight planar, covering `clipped`) grown to `aligned` by
-/// compositing the border strips it lacks.
-fn widen(
-    doc: &Document,
-    painting: bool,
-    clipped: PsdRect,
-    region: PixelBuffer,
-    aligned: PsdRect,
-) -> PixelBuffer {
-    let mut out = PixelBuffer::new(aligned.width() as u32, aligned.height() as u32, 4);
-    patch_buffer_region(
-        &mut out,
-        &region,
-        clipped.left - aligned.left,
-        clipped.top - aligned.top,
-    );
-    let strips = [
-        PsdRect {
-            bottom: clipped.top,
-            ..aligned
-        },
-        PsdRect {
-            top: clipped.bottom,
-            ..aligned
-        },
-        PsdRect {
-            top: clipped.top,
-            bottom: clipped.bottom,
-            right: clipped.left,
-            ..aligned
-        },
-        PsdRect {
-            top: clipped.top,
-            bottom: clipped.bottom,
-            left: clipped.right,
-            ..aligned
-        },
-    ];
-    for strip in strips {
-        if strip.width() > 0 && strip.height() > 0 {
-            let pixels = display_region(doc, strip, painting);
-            patch_buffer_region(
-                &mut out,
-                &pixels,
-                strip.left - aligned.left,
-                strip.top - aligned.top,
-            );
-        }
-    }
-    out
-}
-
-fn clip(rect: PsdRect, width: u32, height: u32) -> Option<PsdRect> {
-    let clipped = PsdRect {
-        top: rect.top.max(0),
-        left: rect.left.max(0),
-        bottom: rect.bottom.min(height as i32),
-        right: rect.right.min(width as i32),
-    };
-    (clipped.width() > 0 && clipped.height() > 0).then_some(clipped)
 }
 
 impl qobject::PictureView {
@@ -851,7 +745,7 @@ impl qobject::PictureView {
         };
         let soloed = rust.mask_solo_active();
         let (keys, ticket, local) = {
-            let cache = rust.tiles.cache.borrow();
+            let cache = rust.frame.cache.borrow();
             // A mask key queued before solo ended has no mask to build from.
             let keys: Vec<TileKey> = rust
                 .tiles
@@ -918,7 +812,7 @@ impl qobject::PictureView {
             let mut refused = Vec::new();
             let soloed = rust.mask_solo_active();
             {
-                let mut cache = rust.tiles.cache.borrow_mut();
+                let mut cache = rust.frame.cache.borrow_mut();
                 // Mask tiles built for a solo that has since ended are dropped.
                 for (key, data) in built
                     .into_iter()
@@ -933,7 +827,7 @@ impl qobject::PictureView {
             }
             rust.tiles.wanted.borrow_mut().extend(refused);
             if landed {
-                rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+                rust.frame.canvas_changed();
             }
             landed
         };
@@ -974,7 +868,7 @@ impl PictureViewRust {
             right: x + pixels.width as i32,
             bottom: y + pixels.height as i32,
         };
-        let cache = self.tiles.cache.get_mut();
+        let cache = self.frame.cache.get_mut();
         if let (Some(base), Some((bx, by))) =
             (&self.movement.pixels().base, self.movement.base_origin())
         {
@@ -993,7 +887,7 @@ impl PictureViewRust {
             let opacity = self.movement.opacity().clamp(0, 255) as u8;
             cache.paint_stand_in(TileSource::Composite, level, rect, layer, opacity, true);
         }
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
+        self.frame.canvas_changed();
     }
 
     /// Paint the document over `rects` (document pixels), reduced to the
@@ -1065,7 +959,7 @@ impl PictureViewRust {
             return true;
         }
         self.fit_tiles();
-        let cache = self.tiles.cache.get_mut();
+        let cache = self.frame.cache.get_mut();
         for (at, pixels, sample) in &parts {
             cache.paint_stand_in_with_sample(
                 TileSource::Composite,
@@ -1075,7 +969,7 @@ impl PictureViewRust {
                 sample.as_ref(),
             );
         }
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
+        self.frame.canvas_changed();
         true
     }
 
@@ -1106,7 +1000,7 @@ impl PictureViewRust {
         let Some((level, rect)) = self.presented_level_rect() else {
             return Vec::new();
         };
-        let cache = self.tiles.cache.borrow();
+        let cache = self.frame.cache.borrow();
         if level >= cache.level_count() {
             return Vec::new();
         }
@@ -1128,7 +1022,7 @@ impl PictureViewRust {
             return 0;
         };
         let mut job = {
-            let cache = self.tiles.cache.borrow();
+            let cache = self.frame.cache.borrow();
             let below = keys.iter().map(|key| key.level as usize).max().unwrap_or(0);
             TileJob {
                 doc,
@@ -1147,7 +1041,7 @@ impl PictureViewRust {
         let built = job.build();
         hold.close();
         self.keep_view_hold(self.tiles.view_key.get(), hold);
-        let mut cache = self.tiles.cache.borrow_mut();
+        let mut cache = self.frame.cache.borrow_mut();
         built
             .into_iter()
             .filter(|(key, data)| cache.install(*key, job.ticket, Arc::clone(data)))
@@ -1158,7 +1052,7 @@ impl PictureViewRust {
     /// document is fit to it: the coarsest level still at least as fine as
     /// the screen, as `ImageView::presentLevelForZoom` picks.
     pub(in crate::cxxqt_object) fn fit_view(&self, vw: u32, vh: u32) -> (i32, PsdRect) {
-        let (w, h) = self.tiles.cache.borrow().size();
+        let (w, h) = self.frame.cache.borrow().size();
         let zoom = (f64::from(vw) / f64::from(w.max(1))).min(f64::from(vh) / f64::from(h.max(1)));
         let mut level = 0;
         while level + 1 < self.display_level_count() && 0.5f64.powi(level + 1) >= zoom {

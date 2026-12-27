@@ -22,7 +22,7 @@ impl PictureViewRust {
         }
         let doc = self.session.doc.as_ref()?;
         let region = rect.clip_to(doc.width, doc.height)?;
-        let mut cache = self.tiles.cache.borrow_mut();
+        let mut cache = self.frame.cache.borrow_mut();
         if !cache.fits(doc.width, doc.height) {
             return None;
         }
@@ -73,25 +73,25 @@ mod tests {
         };
         view.fit_tiles();
         let source = TileSource::Composite;
-        let key = view.tiles.cache.borrow().keys_in(source, 0, rect)[0];
+        let key = view.frame.cache.borrow().keys_in(source, 0, rect)[0];
         let refuses_without_building = |view: &PictureViewRust| {
-            let stats = view.tiles.cache.borrow().stats();
+            let stats = view.frame.cache.borrow().stats();
             assert!(view.ready_gallery_crop(rect).is_none());
-            assert_eq!(view.tiles.cache.borrow().stats(), stats);
+            assert_eq!(view.frame.cache.borrow().stats(), stats);
             assert!(view.tiles.wanted.borrow().is_empty());
             assert!(!view.tiles.in_flight.get());
         };
 
         refuses_without_building(&view);
         let pixels: Arc<[u8]> = vec![255; 8 * 8 * 4].into();
-        view.tiles.cache.borrow_mut().insert(key, pixels.clone());
+        view.frame.cache.borrow_mut().insert(key, pixels.clone());
         let (crop, scale) = view.ready_gallery_crop(rect).expect("current crop");
         assert_eq!(scale, 1.0);
         assert_eq!((crop.width(), crop.height()), (8, 8));
-        view.tiles.cache.borrow_mut().damage(source, rect);
+        view.frame.cache.borrow_mut().damage(source, rect);
         refuses_without_building(&view);
 
-        view.tiles.cache.borrow_mut().insert(key, pixels);
+        view.frame.cache.borrow_mut().insert(key, pixels);
         view.session.live.set_filter_preview(FilterPreview {
             layer_path: "0".into(),
             baseline: PreviewBaseline::Section {

@@ -268,8 +268,8 @@ pub(super) fn mask_solo_set(mut view: Pin<&mut PictureView>, path: &QString) -> 
     {
         let mut rust = view.as_mut().rust_mut();
         rust.layers.set_solo((!path.is_empty()).then_some(path));
-        rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
-        rust.frame_revision = rust.frame_revision.wrapping_add(1);
+        rust.frame.canvas_changed();
+        rust.frame.source_changed();
     }
     view.as_mut().rust_mut().rebuild_mask_solo_source();
     view.as_mut().changed();

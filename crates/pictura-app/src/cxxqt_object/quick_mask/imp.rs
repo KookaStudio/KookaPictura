@@ -214,8 +214,8 @@ impl PictureViewRust {
         !self.session.quick_mask.active
     }
     pub(in crate::cxxqt_object) fn invalidate_quick_mask(&mut self) {
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
-        self.frame_revision = self.frame_revision.wrapping_add(1);
+        self.frame.canvas_changed();
+        self.frame.source_changed();
     }
     pub(in crate::cxxqt_object) fn apply_quick_mask_options(&mut self, values: (bool, u32, u8)) {
         let q = &mut self.session.quick_mask;
@@ -368,7 +368,7 @@ impl PictureViewRust {
             )
         };
         if changed {
-            self.canvas_revision = self.canvas_revision.wrapping_add(1);
+            self.frame.canvas_changed();
         }
         changed
     }

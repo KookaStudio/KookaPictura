@@ -85,6 +85,25 @@ fn view_of(doc: Document) -> PictureViewRust {
     view
 }
 
+#[test]
+fn refresh_reports_only_the_clipped_change() {
+    let mut view = view_of(layered(1025, 95));
+    let dirty = rect(-3, 1, 17, 15);
+    let clipped = rect(0, 1, 17, 15);
+    let source = view.frame.frame_revision;
+    for populated in [false, true] {
+        if populated {
+            assert_crop_matches(&view, 0, clipped);
+        }
+        let revision = view.frame.canvas_revision;
+        assert_eq!(view.refresh_display_rect(dirty), Some(clipped));
+        assert_eq!(view.take_damage(), clipped);
+        assert!(view.take_damage().is_empty());
+        assert_eq!(view.frame.canvas_revision, revision + 1);
+        assert_eq!(view.frame.frame_revision, source);
+    }
+}
+
 /// The pyramid a whole rebuild of the display composite gives: the R5
 /// reference, at test sizes only.
 fn reference(view: &PictureViewRust) -> (PixelBuffer, ViewPyramid) {
@@ -111,7 +130,7 @@ fn assert_crop_matches(view: &PictureViewRust, level: usize, r: PsdRect) {
 
 fn assert_presented_levels_match(view: &PictureViewRust) {
     for level in 0..view.display_level_count() as usize {
-        let (w, h) = view.tiles.cache.borrow().level_size(level);
+        let (w, h) = view.frame.cache.borrow().level_size(level);
         assert_crop_matches(view, level, whole(w, h));
     }
 }
@@ -151,7 +170,7 @@ fn only_visible_tiles_are_built() {
     let (_, missing) = view.tile_crop(TileSource::Composite, 0, view.presented_rect);
     assert!(missing.is_empty());
     let visible = view
-        .tiles
+        .frame
         .cache
         .borrow()
         .keys_in(TileSource::Composite, 0, view.presented_rect)
@@ -193,7 +212,7 @@ fn an_edit_repairs_the_visible_tiles() {
         tx: 7,
         ty: 4,
     };
-    let far_before = view.tiles.cache.borrow_mut().get(far).expect("cached");
+    let far_before = view.frame.cache.borrow_mut().get(far).expect("cached");
 
     let dirty = rect(130, 90, 410, 333);
     {
@@ -210,7 +229,7 @@ fn an_edit_repairs_the_visible_tiles() {
     assert_eq!(view.refresh_display_rect(dirty), Some(dirty));
     assert_presented_levels_match(&view);
     let far_after = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .get(far)
@@ -276,7 +295,7 @@ fn a_missing_large_tile_does_not_block() {
 
     // The coarsest level is built; the level-0 tiles are not.
     let coarsest = view.display_level_count() - 1;
-    let (w, h) = view.tiles.cache.borrow().level_size(coarsest as usize);
+    let (w, h) = view.frame.cache.borrow().level_size(coarsest as usize);
     view.tiles.force_async.set(false);
     view.tile_crop(TileSource::Composite, coarsest, whole(w, h));
     view.tiles.force_async.set(true);
@@ -300,7 +319,7 @@ fn a_worker_folds_the_coarsest_level_from_the_fit_level() {
     let mut view = view_of(layered(W, H));
     view.tiles.force_async.set(true);
     let level_size = |view: &PictureViewRust, level: usize| {
-        let (w, h) = view.tiles.cache.borrow().level_size(level);
+        let (w, h) = view.frame.cache.borrow().level_size(level);
         whole(w, h)
     };
     // The canvas's fit level first, through the worker.
@@ -329,7 +348,7 @@ fn a_worker_folds_the_coarsest_level_from_the_fit_level() {
     );
     view.run_tile_job(&missing);
     for level in fit + 1..coarsest {
-        let cache = view.tiles.cache.borrow();
+        let cache = view.frame.cache.borrow();
         for key in cache.keys_in(TileSource::Composite, level, level_size(&view, level)) {
             assert!(cache.contains(key), "level {level} cached: {key:?}");
         }
@@ -350,7 +369,7 @@ fn a_worker_folds_the_coarsest_level_from_the_fit_level() {
 fn small_documents_build_tiles_synchronously() {
     let view = view_of(layered(640, 480));
     for level in 0..view.display_level_count() {
-        let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+        let (w, h) = view.frame.cache.borrow().level_size(level as usize);
         let (_, missing) = view.tile_crop(TileSource::Composite, level, whole(w, h));
         assert!(missing.is_empty(), "level {level} is exact at once");
     }
@@ -362,7 +381,7 @@ fn a_cached_level_snapshot_never_builds_missing_tiles() {
     let view = view_of(layered(W, H));
     view.tiles.force_async.set(true);
     let level = view.display_level_count() as u32 - 1;
-    let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+    let (w, h) = view.frame.cache.borrow().level_size(level as usize);
     let area = whole(w, h);
     assert!(
         view.cached_level_snapshot(level).is_none(),
@@ -373,7 +392,7 @@ fn a_cached_level_snapshot_never_builds_missing_tiles() {
     let planes = planes_of(&source).expect("RGBA");
     let expected_level = pyramid.crop(planes, level as usize, area);
     let expected = expected_level.data();
-    let (fw, fh) = view.tiles.cache.borrow().level_size(0);
+    let (fw, fh) = view.frame.cache.borrow().level_size(0);
     let fine_area = whole(fw, fh);
     let (_, fine_missing) = view.tile_crop(TileSource::Composite, 0, fine_area);
     assert_eq!(view.run_tile_job(&fine_missing), fine_missing.len());
@@ -733,7 +752,7 @@ fn a_lazy_move_paints_its_preview_into_the_stale_tiles() {
 
     let doc = view.session.doc.as_mut().expect("document");
     let dirty = translate_move_group(doc, &paths, 1000, 0).expect("moved");
-    view.tiles
+    view.frame
         .cache
         .get_mut()
         .damage(TileSource::Composite, dirty);
@@ -741,7 +760,7 @@ fn a_lazy_move_paints_its_preview_into_the_stale_tiles() {
 
     // Read the cache as the canvas does, without building what is missing.
     let (crop, missing) = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .crop(TileSource::Composite, 1, level_rect);
@@ -781,14 +800,14 @@ fn a_reduced_stand_in_shows_the_document_in_the_stale_tiles() {
     let shrunk = super::super::tests::pixel_layer("over", 1200, 1000, OVER);
     *layer = shrunk;
     let dirty = rect(0, 0, 2400, 2000);
-    view.tiles
+    view.frame
         .cache
         .get_mut()
         .damage(TileSource::Composite, dirty);
     view.paint_reduced_stand_in(&[dirty]);
 
     let (crop, missing) = view
-        .tiles
+        .frame
         .cache
         .borrow_mut()
         .crop(TileSource::Composite, 1, level_rect);

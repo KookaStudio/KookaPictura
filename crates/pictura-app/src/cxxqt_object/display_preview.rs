@@ -163,8 +163,7 @@ impl PictureViewRust {
             };
             self.patch_display_level(level as usize, level_rect, &rgba);
         }
-        self.canvas_revision = self.canvas_revision.wrapping_add(1);
-        self.damage.mark(rect);
+        self.frame.mark_changed(rect);
         if let Some(preview) = self.display_preview.as_mut() {
             preview.presented = true;
             preview.level = Some(level as u32);
@@ -446,11 +445,11 @@ mod tests {
     fn no_stored_level_falls_back_to_exact() {
         let mut view = view_of(document());
         let before = shown(&view, 0, view.presented_rect);
-        view.damage.take(view.presented_rect);
+        view.frame.damage.take(view.presented_rect);
         view.presented_level = 99;
         view.begin_display_preview(vec!["0".to_string()], PreviewKind::Opacity);
         assert!(view.present_display_preview().is_none());
-        assert!(view.damage.take(view.presented_rect).is_empty());
+        assert!(view.frame.damage.take(view.presented_rect).is_empty());
         assert_eq!(shown(&view, 0, view.presented_rect), before);
     }
 

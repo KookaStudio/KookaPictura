@@ -570,7 +570,7 @@ fn assert_tiles_are_the_layers(view: &PictureViewRust, level: i32) {
     let source = super::super::super::tiles::display_region(doc, whole_rect(LW, LH), false);
     let planes = super::super::super::image_view::planes_of(&source).expect("RGBA");
     let pyramid = pictura_render::ViewPyramid::rebuild(planes);
-    let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+    let (w, h) = view.frame.cache.borrow().level_size(level as usize);
     let (crop, missing) = view.tile_crop(
         pictura_render::TileSource::Composite,
         level,
@@ -591,7 +591,7 @@ fn first_paint_shows_the_files_merged_image() {
     let path = lazy_psd();
     let view = lazy_view(&path);
     let level = view.display_level_count() - 1;
-    let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+    let (w, h) = view.frame.cache.borrow().level_size(level as usize);
     let (crop, missing) = view.tile_crop(
         pictura_render::TileSource::Composite,
         level,
@@ -614,7 +614,7 @@ fn an_edit_replaces_the_merged_preview() {
     let path = lazy_psd();
     let mut view = lazy_view(&path);
     let level = view.display_level_count() - 1;
-    let (w, h) = view.tiles.cache.borrow().level_size(level as usize);
+    let (w, h) = view.frame.cache.borrow().level_size(level as usize);
     drop(view.tile_crop(
         pictura_render::TileSource::Composite,
         level,

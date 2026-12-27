@@ -330,7 +330,11 @@ pub(super) fn clone_overlay_source(
         } else {
             rust.session.content_revision
         },
-        canvas_revision: if snapshot { 0 } else { rust.canvas_revision },
+        canvas_revision: if snapshot {
+            0
+        } else {
+            rust.frame.canvas_revision
+        },
         path: path.to_owned(),
         scope,
         ignore_adjustments,

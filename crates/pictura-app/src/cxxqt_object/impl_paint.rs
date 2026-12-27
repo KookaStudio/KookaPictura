@@ -748,7 +748,7 @@ impl qobject::PictureView {
         // change, so the commit's region refresh repairs them when the stroke
         // ends.
         rust.patch_display_level(level as usize, rect, &rgba);
-        rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+        rust.frame.canvas_changed();
         Some(PsdRect {
             top: rect.top * scale,
             left: rect.left * scale,

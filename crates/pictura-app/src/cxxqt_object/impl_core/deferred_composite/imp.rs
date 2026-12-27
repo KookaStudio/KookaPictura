@@ -277,8 +277,7 @@ impl PictureViewRust {
             }
             if defer && whole && large {
                 self.invalidate_tiles();
-                self.damage.mark(region.clipped);
-                self.canvas_revision = self.canvas_revision.wrapping_add(1);
+                self.frame.mark_changed(region.clipped);
                 self.sync_mask_solo_region(region.clipped);
             } else if let Some(srgb) = self.session.doc.as_ref().map(|doc| region.take_srgb(doc)) {
                 self.apply_refreshed_region(region.x0, region.y0, region.clipped, srgb);
