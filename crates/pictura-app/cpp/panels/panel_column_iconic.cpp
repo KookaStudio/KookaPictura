@@ -410,6 +410,22 @@ void PanelColumn::revealPanelContent(const QString& objectName)
     openIconFlyout(objectName, anchor, false);
 }
 
+PanelColumn::DropTarget PanelColumn::resolveFlyoutDrop(const QPoint& globalPos, PanelGroup* source)
+{
+    PanelGroup* group = flyoutGroup_;
+    if (!group || group == source || !group->isVisible()
+        || !group->rect().contains(group->mapFromGlobal(globalPos))) {
+        return {};
+    }
+    // Like a floating overlay, the body accepts both payloads as appended tabs.
+    DropTarget hit;
+    static_cast<PanelLayoutModel::DropTarget&>(hit) = PanelLayoutModel::hitGroup(
+        -1, group->tabInsertionIndexAt(globalPos), group->order.size(), false, false, true, false);
+    hit.group = group;
+    hit.owner = this;
+    return hit;
+}
+
 void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& globalPos,
                                  bool activateGroup)
 {
@@ -439,7 +455,6 @@ void PanelColumn::openIconFlyout(const QString& objectName, const QPoint& global
     ensureFlyout();
     flyoutGroup_ = group;
     flyoutName_ = objectName;
-    flyoutGroupIndex_ = groups().indexOf(group);
     // Phase 7: a compact icon in a float opens the same flyout; remember the
     // overlay to return the group to on close.
     flyoutFloat_ = floatForGroup(group);
@@ -637,7 +652,6 @@ void PanelColumn::detachFlyoutForDrag(PanelGroup* group)
     }
     flyoutGroup_ = nullptr;
     flyoutName_.clear();
-    flyoutGroupIndex_ = -1;
     flyoutFloat_ = nullptr;
     flyoutWasCollapsed_ = false;
     group->setFlyout(false);
@@ -662,12 +676,10 @@ void PanelColumn::restoreFlyoutGroup()
     }
     restoringFlyout_ = true;
     PanelGroup* group = flyoutGroup_;
-    const int index = flyoutGroupIndex_;
     PanelFloat* originFloat = flyoutFloat_;
     const bool wasCollapsed = flyoutWasCollapsed_;
     flyoutGroup_ = nullptr;
     flyoutName_.clear();
-    flyoutGroupIndex_ = -1;
     flyoutFloat_ = nullptr;
     flyoutWasCollapsed_ = false;
     group->setFlyout(false);
@@ -703,7 +715,8 @@ void PanelColumn::restoreFlyoutGroup()
         return;
     }
     // The group stayed in `groups()` while popped; only its widget parent
-    // changed. Put it back at its remembered splitter slot exactly once.
+    // changed. Merging an earlier source can shift the destination's slot.
+    const int index = groups().indexOf(group);
     group->setParent(nullptr);
     splitter_->insertWidget(qBound(0, index, splitter_->count()), group);
     splitter_->setStretchFactor(qBound(0, index, splitter_->count()), 1);
