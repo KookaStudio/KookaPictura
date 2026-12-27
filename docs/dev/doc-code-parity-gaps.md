@@ -249,7 +249,7 @@ Quick Mask is tracked by `#172`.
 | ID | Spec | Gap | Status | Evidence | Issue |
 |---|---|---|---|---|---|
 | AUTO-1 | `actions.md` + `script-events-and-jsx.md` | Shared ActionDescriptor / command-recording bus (foundation) | SHIPPED | `crates/pictura-script/src/command_catalogue/`; `crates/pictura-app/cpp/commands.cpp`; `crates/pictura-codec/src/action_descriptor.rs` | #616 |
-| AUTO-2 | `droplets.md` | Create Droplet, `.opd`, `.desktop` launcher | MISSING | `crates/pictura-script/src/command_catalogue/entries.rs` | #617 |
+| AUTO-2 | `droplets.md` | Create Droplet, `.opd`, `.desktop` launcher. Diverges from criterion 5: Save And Close without a Save As step saves over the original, as Batch does. Destination None is refused unless the action has a save step. `--create-droplet` and the wrapper program are not shipped | SHIPPED | `crates/pictura-script/src/droplet.rs`; `crates/pictura-app/cpp/frame_droplet.cpp`; `crates/pictura-app/cpp/droplet_dialog.cpp` | #617 |
 | AUTO-3 | `batch-processing.md` | File ▸ Automate ▸ Batch engine + dialog (Folder and Opened Files sources; Import/Bridge sources deferred to #1406) | SHIPPED | `crates/pictura-script/src/batch/`; `crates/pictura-app/cpp/batch_runner.cpp`; `crates/pictura-app/cpp/batch_dialog.cpp` | #618 |
 | AUTO-4 | `batch-processing.md` | Remaining Automate commands (Image Processor, Conditional Mode Change, Crop And Straighten Photos, PDF Presentation, Contact Sheet II, Picture Package, Photomerge, Web Photo Gallery) | MISSING | `crates/pictura-script/src/command_catalogue/entries.rs` | #619 |
 | AUTO-5 | `rust-scripting-replacement.md` | Scripting host, DOM, ActionManager, notifiers (QuickJS) | MISSING | `crates/pictura-script` covers action automation, not a scripting host/DOM | #620 |
