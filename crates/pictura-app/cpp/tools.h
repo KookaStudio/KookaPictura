@@ -37,6 +37,7 @@ class QTimer;
 
 namespace pictura {
 
+class BrushSizeHud;
 class HudColorPicker;
 class ImageView;
 class PuppetWarpEditor;
@@ -806,11 +807,13 @@ private:
     PuppetWarpEditor* puppetWarp_ = nullptr;
     bool puppetWarpCommitting_ = false;
     ToolRegistry registry_;
+    friend class BrushSizeHud;
+    QPointer<BrushSizeHud> brushSizeHud_;
     friend class HudColorPicker;
-    void bindHudColorPicker();
-    void unbindHudColorPicker();
-    void cancelHudColorPicker();
-    bool hudColorPickerAvailable() const;
+    void bindCanvasHuds();
+    void unbindCanvasHuds();
+    void cancelCanvasHuds();
+    bool canvasHudAvailable() const;
     QColor sampleHudColor(const QPointF& point) const;
     QPointer<HudColorPicker> hudColorPicker_;
 

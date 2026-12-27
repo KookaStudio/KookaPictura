@@ -1040,7 +1040,7 @@ void BrushPresetPicker::sync()
     hardness_->setValue(paint_->hardness());
     hardnessSlider_->setValue(paint_->hardness());
     const bool sampled = paint_->sampledSize() > 0;
-    const bool editableHardness = !sampled && !paint_->bristleEnabled() && paint_->media().kind != 1;
+    const bool editableHardness = paint_->supportsHardness();
     hardness_->setEnabled(editableHardness);
     hardnessSlider_->setEnabled(editableHardness);
     sampleSize_->setVisible(sampled);

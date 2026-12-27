@@ -8,7 +8,10 @@
 #include <memory>
 
 #include <QtCore/QEvent>
+#include <QtGui/QContextMenuEvent>
+#include <QtGui/QFocusEvent>
 #include <QtGui/QImage>
+#include <QtGui/QMouseEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QSpinBox>
 
@@ -143,6 +146,10 @@ private slots:
     void pickerPreviewTracksSizeWhileOpen();
     void pickerPreviewSurvivesPointerLeavingCanvas();
     void pickerPreviewClearsOnClose();
+    void hudPreviewAndRelease();
+    void hudTransformedTip();
+    void hudFixedTips();
+    void hudRouting();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -567,6 +574,191 @@ void BrushOutlineTest::pickerPreviewClearsOnClose()
     QVERIFY(f.canvas->hasBrushOutline());
     picker.hide();
     QVERIFY2(!f.canvas->hasBrushOutline(), "closing the picker clears the ring");
+}
+
+namespace {
+
+void mouse(QWidget* canvas, QEvent::Type type, QPoint at, Qt::KeyboardModifiers mods = Qt::AltModifier)
+{
+    const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::RightButton;
+    const auto buttons = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::RightButton;
+    QMouseEvent event(type, QPointF(at), QPointF(canvas->mapToGlobal(at)), button, buttons, mods);
+    QApplication::sendEvent(canvas, &event);
+}
+
+} // namespace
+
+void BrushOutlineTest::hudPreviewAndRelease()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_preview"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QVERIFY(showWindow(*window_));
+    setCentreZoom(f.canvas, 1.0);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    paint->setSize(10);
+    paint->setHardness(60);
+    paint->setRoundness(100);
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    auto* size = picker.findChild<QSpinBox*>(QStringLiteral("brushPickerSize"));
+    auto* hardness = picker.findChild<QSpinBox*>(QStringLiteral("brushPickerHardness"));
+    QVERIFY(size && hardness);
+    const int history = f.view->history_index();
+    const int count = f.view->history_count();
+    const QPoint end = f.canvas->imageToWidget({30, 30}).toPoint();
+    const QPoint start = end - QPoint(20, 10);
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    auto* hud = f.canvas->findChild<QWidget*>(QStringLiteral("brushSizeHud"));
+    QVERIFY(hud && hud->isVisible());
+    const auto redAt = [&](QPoint p) {
+        const auto shot = f.canvas->grab().toImage();
+        const auto color = shot.pixelColor(p * shot.devicePixelRatio());
+        return color.red() > color.green() + 40;
+    };
+    QVERIFY(redAt(start));
+    QVERIFY(!redAt(start - QPoint(9, 0)));
+    mouse(f.canvas, QEvent::MouseMove, end);
+    QVERIFY(redAt(end - QPoint(9, 0)));
+    QVERIFY(!redAt(start));
+    QCOMPARE(size->value(), 10);
+    QCOMPARE(hardness->value(), 60);
+    mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
+    QVERIFY(hud->isHidden());
+    QCOMPARE(paint->size(), 30);
+    QCOMPARE(size->value(), 30);
+    QCOMPARE(paint->hardness(), 70);
+    QCOMPARE(hardness->value(), 70);
+    QCOMPARE(f.view->history_index(), history);
+    QCOMPARE(f.view->history_count(), count);
+    for (int y = 0; y < kDocSize; ++y) {
+        for (int x = 0; x < kDocSize; ++x) {
+            QCOMPARE(f.view->sample_argb(x, y), qRgb(255, 255, 255));
+        }
+    }
+}
+
+void BrushOutlineTest::hudTransformedTip()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_transform"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QVERIFY(showWindow(*window_));
+    f.canvas->setPixelAspectRatio(2.0);
+    f.canvas->setPixelAspectCorrection(true);
+    f.canvas->setRotation(90);
+    setCentreZoom(f.canvas, 2.0);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    paint->setSize(20);
+    paint->setHardness(90);
+    paint->setRoundness(0);
+    const QPoint start = f.canvas->rect().center();
+    const QPoint end = start + QPoint(0, 20);
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    mouse(f.canvas, QEvent::MouseMove, end, Qt::NoModifier);
+    const auto shot = f.canvas->grab().toImage();
+    const auto redAt = [&](QPoint p) {
+        const auto color = shot.pixelColor(p * shot.devicePixelRatio());
+        return color.red() > color.green() + 40;
+    };
+    QVERIFY(redAt(end - QPoint(0, 32)));
+    QVERIFY(!redAt(end - QPoint(32, 0)));
+    QCOMPARE(paint->hardness(), 90);
+    mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
+    QCOMPARE(paint->hardness(), 100);
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    mouse(f.canvas, QEvent::MouseButtonRelease, start - QPoint(0, 110));
+    QCOMPARE(paint->hardness(), 0);
+    QCOMPARE(paint->size(), 20);
+    paint->setRoundness(100);
+}
+
+void BrushOutlineTest::hudFixedTips()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_fixed"));
+    QVERIFY(f.ok());
+    QVERIFY(showWindow(*window_));
+    window_->setActiveTool(pictura::ToolId::Pencil);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Pencil);
+    paint->setHardness(36);
+    paint->setSize(8);
+    const QPoint start = f.canvas->rect().center();
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    mouse(f.canvas, QEvent::MouseButtonRelease, start - QPoint(20, 15));
+    QCOMPARE(paint->size(), 1);
+    QCOMPARE(paint->hardness(), 36);
+
+    window_->setActiveTool(pictura::ToolId::Brush);
+    paint->setBristleEnabled(true);
+    paint->setSize(4998);
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    mouse(f.canvas, QEvent::MouseButtonRelease, start + QPoint(20, 15));
+    QCOMPARE(paint->size(), 5000);
+    QCOMPARE(paint->hardness(), 36);
+    paint->setBristleEnabled(false);
+    paint->setSize(10);
+    const auto dragFixed = [&] {
+        mouse(f.canvas, QEvent::MouseButtonPress, start);
+        mouse(f.canvas, QEvent::MouseButtonRelease, start + QPoint(1, 15));
+        QCOMPARE(paint->hardness(), 36);
+    };
+    paint->setSampledPreset(QByteArray("sample"), 10);
+    dragFixed();
+    paint->setSampledPreset({});
+    pictura::BrushMediaOptions media;
+    media.kind = 1;
+    paint->setMedia(media);
+    dragFixed();
+    paint->setMedia({});
+    paint->setAliased(true);
+    dragFixed();
+    paint->setAliased(false);
+    QCOMPARE(paint->size(), 13);
+}
+
+void BrushOutlineTest::hudRouting()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_routes"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QVERIFY(showWindow(*window_));
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    paint->setSize(12);
+    const int history = f.view->history_count();
+    QSignalSpy releases(f.canvas, &pictura::ImageView::mouseReleased);
+    QSignalSpy picker(f.tools, &pictura::ToolController::brushPickerRequested);
+    QSignalSpy sample(f.tools, &pictura::ToolController::foregroundSampled);
+    const QPoint p = f.canvas->imageToWidget({30, 30}).toPoint();
+    const auto menu = [&] {
+        QContextMenuEvent event(QContextMenuEvent::Mouse, p, f.canvas->mapToGlobal(p));
+        QApplication::sendEvent(f.canvas, &event);
+    };
+    mouse(f.canvas, QEvent::MouseButtonPress, p);
+    menu();
+    mouse(f.canvas, QEvent::MouseMove, p + QPoint(10, 0));
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    mouse(f.canvas, QEvent::MouseButtonRelease, p + QPoint(10, 0));
+    menu();
+    mouse(f.canvas, QEvent::MouseButtonPress, p);
+    QFocusEvent focusOut(QEvent::FocusOut);
+    QApplication::sendEvent(f.canvas, &focusOut);
+    mouse(f.canvas, QEvent::MouseButtonRelease, p + QPoint(10, 0));
+    mouse(f.canvas, QEvent::MouseButtonPress, p);
+    window_->setActiveTool(pictura::ToolId::Pencil);
+    mouse(f.canvas, QEvent::MouseButtonRelease, p + QPoint(10, 0));
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QCOMPARE(releases.count(), 0);
+    QCOMPARE(f.view->history_count(), history);
+    QCOMPARE(picker.count(), 0);
+    QCOMPARE(sample.count(), 0);
+    QCOMPARE(paint->size(), 12);
+    QTest::mouseClick(f.canvas, Qt::LeftButton, Qt::AltModifier, p);
+    QCOMPARE(sample.count(), 1);
+    QCOMPARE(sample.first().first().value<QColor>(), QColor(Qt::white));
+    mouse(f.canvas, QEvent::MouseButtonPress, p, Qt::NoModifier);
+    mouse(f.canvas, QEvent::MouseButtonRelease, p, Qt::NoModifier);
+    menu();
+    QCOMPARE(picker.count(), 1);
+    if (auto* popup = QApplication::activePopupWidget()) popup->close();
 }
 
 PICTURA_QT_TEST_MAIN(BrushOutlineTest)

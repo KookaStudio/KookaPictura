@@ -239,6 +239,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       while dragging (#1040)
 - [x] Spot healing, healing brush, patch, content-aware move and red eye
 - [x] Brush, pencil, colour replacement and mixer brush
+- [x] Alt + right drag previews Brush and Pencil diameter and editable Brush hardness (#1719)
 - [x] Clone stamp and pattern stamp
 - [x] History brush and art history brush
 - [x] Airbrush on the stamp tools and History Brush; Art History Brush paints
