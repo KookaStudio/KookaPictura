@@ -882,7 +882,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-app/cpp/client_registration.cpp`.
 - [x] **Agent Control in Flatpak and Snap builds**, with no extra sandbox
       permission. `crates/pictura-app/cpp/agent_control.cpp`.
-- [ ] MCP protocol revision 2026-07-28
+- [x] MCP protocol revision 2026-07-28 with stateless discovery and tools alongside the legacy handshake
       ([#1080](https://github.com/KookaStudio/KookaPictura/issues/1080)).
 - [x] **Live agent sessions with permissions:** a control server in the running
       app, off by default, with permission tiers, allowed folders, and approval
