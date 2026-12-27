@@ -100,6 +100,7 @@ mod tests {
                 layer_rect: rect,
                 rect,
                 planes: Vec::new(),
+                whole: std::sync::OnceLock::new(),
             },
             rect,
             source: PreviewSource::Filter,

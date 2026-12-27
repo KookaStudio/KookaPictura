@@ -101,7 +101,7 @@ fn original_layer(doc: &Document, preview: &FilterPreview, x: i32, y: i32) -> Op
     one_pixel
         .then(|| preview.baseline.original_pixel(live, x, y))
         .flatten()
-        .or_else(|| Some(preview.baseline.original(live).into_owned()))
+        .or_else(|| Some(preview.baseline.cached_original(live).clone()))
 }
 
 /// The adjusted document at a pixel the live section preview left out; `None`
@@ -186,6 +186,33 @@ mod tests {
         let at = pixel_rect(view, x, y).expect("inside");
         let doc = view.session.doc.as_ref().expect("doc");
         sample_planar_argb(&pictura_render::composite_region(doc, at), 0, 0)
+    }
+
+    #[test]
+    fn adjustment_readout_rebuilds_a_section_original_once() {
+        let mut view = view();
+        let whole = |layer: &Layer| {
+            layer
+                .channels()
+                .iter()
+                .map(|channel| (channel.id, channel.data.to_vec()))
+                .collect::<Vec<_>>()
+        };
+        let layer = |view: &PictureViewRust| {
+            pictura_render::resolve_path(view.session.doc.as_ref().expect("doc"), "0")
+                .expect("layer")
+                .clone()
+        };
+        let before = whole(&layer(&view));
+        for op in [Adjustment::Invert, Adjustment::Posterize(2)] {
+            preview(&mut view, ActiveOp::Adjustment(op), left_half());
+            let live = layer(&view);
+            assert_ne!(whole(&live), before);
+            let baseline = &view.session.live.filter_preview().expect("live").baseline;
+            let first = baseline.cached_original(&live);
+            assert_eq!(whole(first), before);
+            assert!(std::ptr::eq(first, baseline.cached_original(&live)));
+        }
     }
 
     #[test]

@@ -64,6 +64,8 @@ private slots:
     void filterPreviewStaysSingle();
     void propertiesEditPairsUntilCommit();
     void pausedDragKeepsThePairs();
+    void soloedMaskEditPairs();
+    void heldButtonElsewhereDoesNotDelayTheCommit();
     void escapeRevertsTheProperties();
     void hoverReachesTheInfoPanelDuringADialog();
 
@@ -279,6 +281,7 @@ void InfoBeforeAfterTest::propertiesEditPairsUntilCommit()
     for (const int value : {60, -40}) {
         const QRgb left = view_->composite_argb(5, 5);
         const QRgb right = view_->composite_argb(15, 5);
+        qInfo() << "DBG set" << value;
         brightness->setValue(value);
         QTRY_COMPARE(pointer(), pair(left, view_->composite_argb(5, 5)));
         QVERIFY(view_->composite_argb(5, 5) != left);
@@ -319,6 +322,57 @@ void InfoBeforeAfterTest::pausedDragKeepsThePairs()
     QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, at(0.8));
     QTRY_COMPARE(pointer(), single(view_->composite_argb(5, 5)));
     QCOMPARE(view_->history_index(), base + 1);
+}
+
+// [iba_exact] A soloed mask keeps the edit off the display-only path: the exact
+// present reports the damage while the preview state is set aside.
+void InfoBeforeAfterTest::soloedMaskEditPairs()
+{
+    open();
+    if (QTest::currentTestFailed()) return;
+    QSlider* brightness = brightnessLayer();
+    QVERIFY(brightness);
+    pictura::mask_solo_set(*view_, QStringLiteral("1"));
+    QCOMPARE(QString(pictura::mask_solo_get(*view_)), QStringLiteral("1"));
+    // A panel outside the dock: other panels' refreshes cannot stand in for its
+    // own, which a present that reports only a region would leave it with.
+    pictura::InfoPanel panel;
+    panel.setView(view_);
+    panel.setCursorPosition(QPointF(5, 5));
+    const QRgb left = view_->composite_argb(5, 5);
+    const QRgb right = view_->composite_argb(15, 5);
+    for (const int value : {30, 60}) {
+        const QRgb last = view_->composite_argb(5, 5);
+        brightness->setValue(value);
+        QTRY_VERIFY(view_->composite_argb(5, 5) != last);
+        QTRY_COMPARE(panel.colorBlockTextForTest(0), pair(left, view_->composite_argb(5, 5)));
+        QTRY_VERIFY(panel.samplerCellTextForTest(0).endsWith(
+            pair(right, view_->composite_argb(15, 5))));
+    }
+    properties_->commitForTest();
+    QTRY_COMPARE(panel.colorBlockTextForTest(0), single(view_->composite_argb(5, 5)));
+    QTRY_VERIFY(panel.samplerCellTextForTest(0).endsWith(single(view_->composite_argb(15, 5))));
+}
+
+// [iba_pause] Only a drag of the panel's own controls holds the commit back.
+void InfoBeforeAfterTest::heldButtonElsewhereDoesNotDelayTheCommit()
+{
+    open();
+    if (QTest::currentTestFailed()) return;
+    window_->resize(1600, 1000);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    QSlider* brightness = brightnessLayer();
+    QVERIFY(brightness);
+    const int base = view_->history_index();
+    QWindow* window = window_->windowHandle();
+    const QPoint status(window_->width() / 2, window_->height() - 4);
+    brightness->setValue(60);
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, status);
+    QVERIFY(QGuiApplication::mouseButtons() & Qt::LeftButton);
+    const bool committed = QTest::qWaitFor([&] { return view_->history_index() == base + 1; }, 3000);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, status);
+    QVERIFY(committed);
 }
 
 // [iba_escape]

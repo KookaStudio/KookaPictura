@@ -62,6 +62,12 @@ began. The values SHALL return to single readings when the edit commits.
 - **THEN** the readouts stay paired and no history state is added until the
   button is released, which adds one
 
+#### Scenario: Editing off the display-only path [iba_exact]
+
+- **WHEN** a Properties slider moves while a mask is soloed, so each step
+  composites the exact picture
+- **THEN** the readouts pair the values at every step of the edit
+
 #### Scenario: Esc during an edit [iba_escape]
 
 - **WHEN** a Properties adjustment edit is abandoned with Esc

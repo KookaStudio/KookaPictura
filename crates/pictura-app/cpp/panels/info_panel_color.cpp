@@ -52,6 +52,7 @@ bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
             || mode == ColorReadout::Grayscale);
     if (wantsScene && sample.scenes.isEmpty()) {
         auto scene = adjustment_preview_scene(*view_, x, y);
+        adjustmentShown_ = adjustmentShown_ || !scene.empty();
         if (scene.empty()) {
             scene = hdr_scene_pixel(*view_, x, y);
         }
@@ -73,6 +74,7 @@ bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
     if (sample.colors.isEmpty()) {
         for (const quint32 argb : adjustment_preview_argb(*view_, x, y)) {
             sample.colors.append(QColor::fromRgba(QRgb(argb)));
+            adjustmentShown_ = true;
         }
         if (sample.colors.isEmpty()) {
             // The readout follows the pointer; a pending Move composite must not
@@ -157,17 +159,20 @@ void InfoPanel::followAdjustments()
     adjustmentTimer_->setInterval(0);
     const QPointer<PictureView> view = view_;
     connect(adjustmentTimer_, &QTimer::timeout, this, [this, view] {
-        if (view) {
-            refresh(false);
-            refreshSamplers();
-        }
-    });
-    const auto changed = [this, view] {
         const bool live = view && adjustment_preview_active(*view);
-        if (live || adjustmentShown_) {
-            adjustmentTimer_->start();
+        if (!live && !adjustmentShown_) {
+            return;
         }
         adjustmentShown_ = live;
+        refresh(false);
+        refreshSamplers();
+    });
+    // Ask for the preview on the next turn, not in the signal: an exact present
+    // reports its damage while the preview state is set aside.
+    const auto changed = [this] {
+        if (!adjustmentTimer_->isActive()) {
+            adjustmentTimer_->start();
+        }
     };
     adjustmentLinks_ = {connect(view_, &PictureView::regionDamaged, this, changed),
                         connect(view_, &PictureView::changed, this, changed)};

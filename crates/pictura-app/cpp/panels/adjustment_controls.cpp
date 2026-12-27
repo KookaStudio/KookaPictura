@@ -631,6 +631,16 @@ bool AdjustmentControls::levelsClippingParameters(int& channel, int& black, int&
     return true;
 }
 
+bool AdjustmentControls::dragging() const
+{
+    const auto sliders = findChildren<QSlider*>();
+    const auto triangles = findChildren<TriangleSlider*>();
+    return std::any_of(sliders.cbegin(), sliders.cend(),
+                       [](const QSlider* slider) { return slider->isSliderDown(); })
+        || std::any_of(triangles.cbegin(), triangles.cend(),
+                       [](const TriangleSlider* slider) { return slider->isDragging(); });
+}
+
 QWidget* AdjustmentControls::controlForTest(const QString& key) const
 {
     for (const Row& row : rows_) {

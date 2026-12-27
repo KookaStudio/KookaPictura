@@ -345,7 +345,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     commitTimer_->setInterval(kCommitDelayMs);
     connect(commitTimer_, &QTimer::timeout, this, [this] {
         // A drag that pauses is still one edit; it commits after the release.
-        if (QGuiApplication::mouseButtons() & Qt::LeftButton) {
+        if (controls_->dragging()) {
             commitTimer_->start();
             return;
         }

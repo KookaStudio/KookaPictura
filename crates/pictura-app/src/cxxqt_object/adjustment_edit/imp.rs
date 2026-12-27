@@ -421,10 +421,17 @@ pub(super) fn adjustment_reset(view: Pin<&mut PictureView>, path: &QString) -> b
 
 pub(super) fn adjustment_commit(mut view: Pin<&mut PictureView>, title: &QString) {
     let label = format!("Modify {title} Layer");
+    let exact_shown =
+        view.rust().display_preview_active() && !view.rust().display_preview_presented();
     if commit_display_preview(view.as_mut(), &label).is_none() {
         // A fallback preview already composited the exact frame; capture it
         // without recompositing.
         view.as_mut().edit(&label, |_| Edit::Record);
+    }
+    if exact_shown {
+        // Such a commit records silently, but the panels that followed the
+        // live edit still have to leave it.
+        view.as_mut().changed();
     }
 }
 

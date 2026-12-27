@@ -2,6 +2,7 @@
 
 use pictura_core::{Layer, PsdRect};
 use rayon::prelude::*;
+use std::sync::OnceLock;
 
 /// The pre-filter pixels backing a live filter preview.
 pub(in crate::cxxqt_object) struct FilterPreview {
@@ -41,6 +42,8 @@ pub(in crate::cxxqt_object) enum PreviewBaseline {
         layer_rect: PsdRect,
         rect: PsdRect,
         planes: Vec<(i16, Vec<u8>)>,
+        /// The whole original, once [`Self::cached_original`] rebuilt it.
+        whole: OnceLock<Box<Layer>>,
     },
 }
 
@@ -81,6 +84,7 @@ impl PreviewBaseline {
             layer_rect: lrect,
             rect,
             planes,
+            whole: OnceLock::new(),
         }
     }
 
@@ -95,6 +99,7 @@ impl PreviewBaseline {
                 layer_rect,
                 rect,
                 planes,
+                ..
             } => (*layer_rect, *rect, planes),
         };
         let (cw, ch) = (rect.width() as usize, rect.height() as usize);
@@ -135,6 +140,7 @@ impl PreviewBaseline {
                 layer_rect,
                 rect,
                 planes,
+                ..
             } => (*layer_rect, *rect, planes),
         };
         let at = PsdRect {
@@ -176,6 +182,18 @@ impl PreviewBaseline {
         pixel.rect = at;
         pixel.set_channels(channels);
         Some(pixel)
+    }
+
+    /// [`Self::original`], rebuilt once per baseline: the Info panel reads it
+    /// for every readout and pointer move. `live` must be the layer the preview
+    /// left, which holds for as long as its session does.
+    pub(in crate::cxxqt_object) fn cached_original(&self, live: &Layer) -> &Layer {
+        match self {
+            Self::Layer(original) => original,
+            Self::Section { whole, .. } => {
+                whole.get_or_init(|| Box::new(self.original(live).into_owned()))
+            }
+        }
     }
 
     /// The layer as it was before the preview, given the live one.
