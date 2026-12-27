@@ -1,5 +1,5 @@
 use super::*;
-use pictura_core::{BitDepth, CharacterOverrides, ColorMode, ParagraphOverrides, TypeSpec};
+use pictura_core::{BitDepth, CharacterOverrides, ColorMode, ParagraphOverrides};
 
 fn spec(text: &str) -> TypeSpec {
     let mut spec = TypeSpec::new(text, "Liberation Sans", 20.0);

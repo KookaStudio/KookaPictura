@@ -46,6 +46,18 @@ using character_icons::Field;
 
 constexpr QSize kIconSize(24, 20);
 
+// `style` where a family offers it, else Regular, else the family's first.
+QString styleAmong(const QStringList& available, const QString& style)
+{
+    for (const QString& wanted : {style, QStringLiteral("Regular")}) {
+        const int index = int(available.indexOf(wanted, 0, Qt::CaseInsensitive));
+        if (index >= 0) {
+            return available.at(index);
+        }
+    }
+    return available.value(0);
+}
+
 QIcon swatchIcon(const QColor& color)
 {
     QPixmap pixmap(16, 16);
@@ -904,21 +916,12 @@ QString CharacterPanel::comboText(const ComboField& field) const
 void CharacterPanel::pickFamily(const QString& family)
 {
     const QStringList available = QFontDatabase::styles(family);
-    const auto styleIn = [available](const QString& style) {
-        for (const QString& wanted : {style, QStringLiteral("Regular")}) {
-            const int index = int(available.indexOf(wanted, 0, Qt::CaseInsensitive));
-            if (index >= 0) {
-                return available.at(index);
-            }
-        }
-        return available.value(0);
-    };
     for (const TypeStyle& style : shownStyles_) {
-        registerTypeFont(family, styleIn(style.character.font_style));
+        registerTypeFont(family, styleAmong(available, style.character.font_style));
     }
-    apply([family, styleIn](TypeStyle& s) {
+    apply([family, available](TypeStyle& s) {
         s.family = family;
-        s.character.font_style = styleIn(s.character.font_style);
+        s.character.font_style = styleAmong(available, s.character.font_style);
     });
     const QSignalBlocker block(style_);
     style_->clear();
@@ -934,10 +937,15 @@ void CharacterPanel::pickStyle(const QString& style)
     if (style.isEmpty() || std::none_of(shownStyles_.begin(), shownStyles_.end(), differs)) {
         return;
     }
+    // The list is the first run's family's; another may not have the style.
+    const auto styleFor = [style](const TypeStyle& s) {
+        const QStringList available = QFontDatabase::styles(s.family);
+        return available.isEmpty() ? style : styleAmong(available, style);
+    };
     for (const TypeStyle& shown : shownStyles_) {
-        registerTypeFont(shown.family, style);
+        registerTypeFont(shown.family, styleFor(shown));
     }
-    applyCharacter([style](CharacterSetting& c) { c.font_style = style; });
+    apply([styleFor](TypeStyle& s) { s.character.font_style = styleFor(s); });
 }
 
 void CharacterPanel::applyCharacter(std::function<void(CharacterSetting&)> edit)

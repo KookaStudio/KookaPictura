@@ -26,12 +26,20 @@
 
 #include <QtWidgets/QMessageBox>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 
 namespace pictura {
 
 namespace {
+
+bool everyStyleHas(const type_api::TypeSpec& spec, bool CharacterSetting::* flag)
+{
+    const QList<TypeStyle> styles = typeStyles(spec);
+    return std::all_of(styles.begin(), styles.end(),
+                       [flag](const TypeStyle& style) { return style.character.*flag; });
+}
 
 const QString kLoremIpsum = QStringLiteral(
     "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor "
@@ -252,7 +260,7 @@ void MenuRegistrar::wireTypeOptions()
             PictureView* view = activeView();
             const QString path = target();
             return view && !path.isEmpty()
-                && type_api::layerCharacterSetting(*view, path).*(row.field);
+                && everyStyleHas(type_api::readLayer(*view, path).spec, row.field);
         });
         commands_->setHandler(id, [this, target, row]() {
             PictureView* view = activeView();
@@ -261,7 +269,7 @@ void MenuRegistrar::wireTypeOptions()
                 return;
             }
             type_api::TypeSpec spec = type_api::readLayer(*view, path).spec;
-            const bool on = !(spec.character.*(row.field));
+            const bool on = !everyStyleHas(spec, row.field);
             editTypeStyle(spec, [&](TypeStyle& style) { style.character.*(row.field) = on; });
             if (type_api::updateLayer(*view, path, spec)) {
                 refresh();

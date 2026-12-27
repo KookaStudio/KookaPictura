@@ -17,9 +17,12 @@ use unicode_bidi::{BidiInfo, Level};
 use crate::text_render::{glyph_matrix, BundledText};
 use crate::type_box::{flat_rect, TextBox};
 use crate::type_justify::{spreads, spreads_last};
-use crate::type_layer::{align_factor, compose, leading_px, map, named_run};
+use crate::type_layer::{align_factor, compose, leading_px, map, named_run, type_lines};
 use crate::type_paragraph::{wrap_ranges, FIT};
 use crate::type_style::{shape_styled_faces, tracking_step, RunStyle};
+
+mod edit;
+pub(crate) use edit::{change_text, replace_text_ranges};
 
 /// Whether type of this kind can hold several styles.
 fn supported(spec: &TypeSpec) -> bool {
@@ -63,18 +66,27 @@ pub(crate) fn restyle_runs(
     let Some(style) = style else {
         return;
     };
-    for run in &mut spec.runs {
-        let family = run.character.font_family.clone();
-        style.apply_except(&spec.overrides.character, &mut run.character);
-        if run.character.font_family != family {
-            run.font = None;
-        }
-    }
+    let kept = spec.overrides.character.clone();
+    edit_runs(spec, |_, character| style.apply_except(&kept, character));
     *spec = fit_type_runs(spec.clone());
 }
 
+/// Apply `edit` to the run at each index. A run whose family or style changes
+/// no longer names its old face.
+pub(crate) fn edit_runs(spec: &mut TypeSpec, edit: impl Fn(usize, &mut CharacterAttrs)) {
+    for (index, run) in spec.runs.iter_mut().enumerate() {
+        let c = &run.character;
+        let face = (c.font_family.clone(), c.font_style.clone());
+        edit(index, &mut run.character);
+        if (&run.character.font_family, &run.character.font_style) != (&face.0, &face.1) {
+            run.font = None;
+        }
+    }
+}
+
 /// Give the runs that name no face the PostScript name `old`, the layer's
-/// stored style, already uses for their family and style.
+/// stored style, already uses for their family and style, else the registered
+/// face's.
 pub(crate) fn keep_face_names(runs: &mut [CharacterRun], old: &TextStyle) {
     let whole = CharacterRun {
         len: 0,
@@ -92,7 +104,11 @@ pub(crate) fn keep_face_names(runs: &mut [CharacterRun], old: &TextStyle) {
                 k.character.font_family == run.character.font_family
                     && k.character.font_style == run.character.font_style
             })
-            .and_then(|k| k.font.clone());
+            .and_then(|k| k.font.clone())
+            .or_else(|| {
+                let c = &run.character;
+                crate::fonts::font_postscript_name(&c.font_family, &c.font_style)
+            });
     }
 }
 
@@ -405,12 +421,13 @@ pub(crate) fn layout(spec: &TypeSpec) -> Option<Layout> {
         .collect::<Option<_>>()?;
     let mut chars = Vec::new();
     let (mut run, mut left) = (0, spec.runs[0].len);
-    for ch in spec.text.chars() {
+    // The runs count a line break of any kind as one unit.
+    for ch in type_lines(&spec.text).join("\r").chars() {
         while left == 0 && run + 1 < spec.runs.len() {
             run += 1;
             left = spec.runs[run].len;
         }
-        chars.push((if ch == '\n' { '\r' } else { ch }, run));
+        chars.push((ch, run));
         left = left.saturating_sub(ch.len_utf16());
     }
     let last_run = run;

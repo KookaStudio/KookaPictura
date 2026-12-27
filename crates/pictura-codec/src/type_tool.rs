@@ -227,6 +227,7 @@ fn engine_data_view(text: &DescValue) -> (Vec<String>, Option<TextStyle>, Option
     for run in &mut style.runs {
         run.character.anti_alias = style.character.anti_alias;
     }
+    style.runs = pictura_core::merge_runs(style.runs);
     (fonts, Some(style), crate::type_shape::extract_box(&root))
 }
 

@@ -3,7 +3,9 @@
 
 #include <QtTest/QtTest>
 
+#include "api/layers_bridge.h"
 #include "api/type_api.h"
+#include "commands.h"
 #include "panels/character_panel.h"
 #include "panels/numeric_field.h"
 #include "selftest_paint_fixture.h"
@@ -11,12 +13,15 @@
 #include "type_style_runs.h"
 #include "type_text_edit.h"
 
+#include <QtGui/QFontDatabase>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFontComboBox>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QToolButton>
 
 #include "qt_test_support.h"
+
+#include <algorithm>
 
 namespace {
 
@@ -30,6 +35,12 @@ QImage seed()
     QImage image(500, 300, QImage::Format_RGB32);
     image.fill(Qt::white);
     return image;
+}
+
+bool dispatch(Fixture& f, const QString& id)
+{
+    f.frame.registry()->refresh();
+    return f.frame.registry()->dispatch(id);
 }
 
 QString typeLayer(const Fixture& f)
@@ -81,6 +92,11 @@ QStringList colors(const pictura::type_api::TypeSpec& spec)
     return runs(spec, [](const TypeStyle& s) { return QColor::fromRgba(s.character.color).name(); });
 }
 
+QStringList fontStyles(const pictura::type_api::TypeSpec& spec)
+{
+    return runs(spec, [](const TypeStyle& s) { return s.character.font_style; });
+}
+
 void typeInto(QComboBox* combo, const QString& text)
 {
     combo->setEditText(text);
@@ -104,6 +120,10 @@ private slots:
     void runsFollowEdits();
     void undoAndActionsKeepRuns();
     void verticalTypeKeepsOneStyle();
+    void fontStyleOfOneWordIsKept();
+    void fontStyleStaysWithinEachFamily();
+    void swatchFillsEveryRun();
+    void menuToggleTurnsOnForAll();
 
 private:
     void key(Qt::Key k, Qt::KeyboardModifiers mods = Qt::NoModifier)
@@ -389,6 +409,88 @@ void TypeCharacterRunsTest::verticalTypeKeepsOneStyle()
     typeInto(barSize(), QStringLiteral("40"));
     commit();
     QCOMPARE(sizes(layerType(*f_)), QStringList{QStringLiteral("abc:40")});
+}
+
+void TypeCharacterRunsTest::fontStyleOfOneWordIsKept()
+{
+    makeLayer();
+    reopen();
+    selectMiddleWord();
+    panel_->refresh();
+    auto* style = panel_->findChild<QComboBox*>(QStringLiteral("characterStyle"));
+    QVERIFY(style);
+    const int bold = style->findText(QStringLiteral("Bold"), Qt::MatchFixedString);
+    QVERIFY(bold >= 0);
+    style->setCurrentIndex(bold);
+    commit();
+    QCOMPARE(fontStyles(layerType(*f_)), QStringList({"one :", "two:Bold", " six:"}));
+}
+
+void TypeCharacterRunsTest::fontStyleStaysWithinEachFamily()
+{
+    makeLayer();
+    pictura::type_api::TypeSpec spec = layerType(*f_);
+    const QStringList first = QFontDatabase::styles(spec.font);
+    QString other;
+    QString picked;
+    for (const QString& family : QFontDatabase::families()) {
+        const QStringList has = QFontDatabase::styles(family);
+        const auto missing = std::find_if(first.begin(), first.end(),
+                                          [&](const QString& s) { return !has.contains(s); });
+        if (missing != first.end() && has.contains(QStringLiteral("Regular"))
+            && QFontDatabase::isSmoothlyScalable(family)) {
+            other = family;
+            picked = *missing;
+            break;
+        }
+    }
+    if (picked.isEmpty()) {
+        QSKIP("no installed family lacks one of the first family's styles");
+    }
+    pictura::TypeStyleRuns styles(spec);
+    styles.edit(4, 7, [&](TypeStyle& s) {
+        s.family = other;
+        s.character.font_style = QStringLiteral("Regular");
+    });
+    styles.store(spec);
+    QVERIFY(pictura::type_api::updateLayer(*f_->view, typeLayer(*f_), spec));
+
+    panel_->refresh();
+    auto* style = panel_->findChild<QComboBox*>(QStringLiteral("characterStyle"));
+    QVERIFY(style);
+    const int index = style->findText(picked);
+    QVERIFY(index >= 0);
+    style->setCurrentIndex(index);
+    QCOMPARE(fontStyles(layerType(*f_)),
+             QStringList({"one :" + picked, "two:Regular", " six:" + picked}));
+}
+
+void TypeCharacterRunsTest::swatchFillsEveryRun()
+{
+    makeMixedLayer();
+    const int base = f_->view->history_index();
+    pictura::apply_swatch_to_selected_layers(*f_->view, qRgb(200, 0, 0));
+    QVERIFY2(f_->committedOnce(base, "Apply Swatch"), "one Apply Swatch state");
+    QCOMPARE(colors(layerType(*f_)), QStringList{kText + QStringLiteral(":#c80000")});
+    QCOMPARE(sizes(layerType(*f_)), QStringList({"one :24", "two:48", " six:24"}));
+}
+
+void TypeCharacterRunsTest::menuToggleTurnsOnForAll()
+{
+    makeLayer();
+    pictura::type_api::TypeSpec spec = layerType(*f_);
+    pictura::TypeStyleRuns styles(spec);
+    styles.edit(0, 3, [](TypeStyle& s) { s.character.swash = true; });
+    styles.store(spec);
+    QVERIFY(pictura::type_api::updateLayer(*f_->view, typeLayer(*f_), spec));
+    const auto swash = [this] {
+        return runs(layerType(*f_), [](const TypeStyle& s) { return int(s.character.swash); });
+    };
+    QCOMPARE(swash(), QStringList({"one:1", " two six:0"}));
+    QVERIFY(dispatch(*f_, QStringLiteral("type.openType.swash")));
+    QCOMPARE(swash(), QStringList{kText + QStringLiteral(":1")});
+    QVERIFY(dispatch(*f_, QStringLiteral("type.openType.swash")));
+    QCOMPARE(swash(), QStringList{kText + QStringLiteral(":0")});
 }
 
 PICTURA_QT_TEST_MAIN(TypeCharacterRunsTest)
