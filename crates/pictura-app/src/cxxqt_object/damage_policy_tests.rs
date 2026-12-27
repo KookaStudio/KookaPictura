@@ -979,7 +979,12 @@ fn named_layers_include_old_positions() {
             layer.rect.right += 80 * i as i32;
         }
         let normalized = view.resolve_layers(edit.clone());
-        let rect = normalized.history_hint().unwrap()[0];
+        assert_eq!(normalized.history_hint(), None);
+        let Edit::Regions { rects, .. } = normalized else {
+            panic!("expected bounded damage");
+        };
+        assert_eq!(rects.len(), 3);
+        let rect = rects.into_iter().reduce(PsdRect::union).unwrap();
         assert_eq!(
             (rect.left, rect.top, rect.right, rect.bottom),
             (1, 1, 168, 7)
@@ -1070,4 +1075,81 @@ fn adjustment_mask_shrink_erases_old_reach() {
     assert_eq!(frame.regions.first(), Some(&mask(360).rect));
     assert_eq!(before, full_composites());
     assert_display_current(&view);
+}
+
+#[test]
+fn clipped_pixels_survive_redo() {
+    let mut clipped = pixel_layer("clipped", 768, 8, (10, 0, 0));
+    clipped.clipping = true;
+    let mut view = view_sized(512, 8, vec![pixel_layer("base", 8, 8, (0, 0, 0)), clipped]);
+    view.session.record(&LayerTarget::default(), "Open");
+    let doc = view.session.doc.as_mut().unwrap();
+    let data = doc.layers[1].channels_mut()[0].data.as_mut_slice();
+    data[300] = 123;
+    data[600] = 234;
+    let edit = view.resolve_layers(Edit::layer("1", true));
+    assert_eq!(edit.history_hint(), None);
+    assert_eq!(
+        Edit::region_or_full(Some(tiny()), false).history_hint(),
+        None
+    );
+    view.apply_edit("Matting", edit);
+    let before = view.session.history.undo().unwrap().doc;
+    let after = view.session.history.redo().unwrap().doc;
+    for (x, expected) in [(300, 123), (600, 234)] {
+        assert_eq!(before.layers[1].channels()[0].data[x], 10);
+        assert_eq!(after.layers[1].channels()[0].data[x], expected);
+    }
+}
+
+#[test]
+fn solo_mask_change_refreshes_all_tiles() {
+    let mut view = bounded_view();
+    let edit = Edit::mask_change(view.session.doc.as_ref().unwrap(), "1");
+    assert!(matches!(
+        view.resolve_layers(edit.clone()),
+        Edit::Regions { .. }
+    ));
+    view.layers.set_solo(Some("1".into()));
+    assert_eq!(view.resolve_layers(edit), Edit::Full);
+}
+
+#[test]
+fn fixed_stack_keeps_base_bounded() {
+    let mut knockout = pixel_layer("knockout", 8, 8, (40, 0, 0));
+    knockout.knockout = Knockout::Shallow;
+    let base = placed("base", 20, 20, (20, 0, 0));
+    let rect = base.rect;
+    let adjustment = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        name: "clipped adjustment".into(),
+        clipping: true,
+        adjustment: Some(pictura_render::encode_brightness_contrast(30, 0)),
+        ..Default::default()
+    });
+    let mut view = view_sized(64, 64, vec![knockout, base, adjustment]);
+    let doc = view.session.doc.as_mut().unwrap();
+    let edit = Edit::changing_layers(doc, vec!["1".into()], false);
+    doc.layers[1].opacity = 128;
+    assert_eq!(view.preview_edit(&edit).regions, vec![rect]);
+    assert_display_current(&view);
+}
+
+#[test]
+fn distant_targets_keep_separate_regions() {
+    let first = placed("first", 0, 0, (200, 0, 0));
+    let last = placed("last", 194, 115, (0, 200, 0));
+    let expected = vec![first.rect, last.rect];
+    let view = view_sized(200, 120, vec![first, last]);
+    let doc = view.session.doc.as_ref().unwrap();
+    let paths = vec!["0".into(), "1".into()];
+    for edit in [
+        Edit::in_place(doc, &paths, true),
+        Edit::changing_layers(doc, paths.clone(), true),
+        Edit::type_layers(doc, paths),
+    ] {
+        let Edit::Regions { rects, .. } = view.resolve_layers(edit) else {
+            panic!("expected bounded damage");
+        };
+        assert_eq!(rects, expected);
+    }
 }

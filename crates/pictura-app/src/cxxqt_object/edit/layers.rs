@@ -7,7 +7,7 @@ use pictura_render::damage;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::cxxqt_object) struct LayerDamage {
     paths: Vec<String>,
-    before: Option<PsdRect>,
+    before: Option<Vec<PsdRect>>,
     kind: Change,
     notify: bool,
 }
@@ -15,20 +15,25 @@ pub(in crate::cxxqt_object) struct LayerDamage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
     Layer,
+    InPlace,
     Type,
     // Raster mask writes can change tiles outside the visible reach.
     Mask,
 }
 
 impl Change {
-    fn reach(self, doc: &Document, paths: &[String]) -> Option<PsdRect> {
-        let influence = |path: &String| match self {
-            Self::Type => damage::ink_influence(doc, path),
-            _ => damage::influence(doc, path),
-        };
-        let mut paths = paths.iter();
-        let first = influence(paths.next()?)?;
-        paths.try_fold(first, |rect, path| Some(rect.union(influence(path)?)))
+    fn reach(self, doc: &Document, paths: &[String]) -> Option<Vec<PsdRect>> {
+        if paths.is_empty() {
+            return None;
+        }
+        paths
+            .iter()
+            .map(|path| match self {
+                Self::Type => damage::ink_influence(doc, path),
+                Self::Layer => damage::influence(doc, path),
+                Self::InPlace | Self::Mask => damage::in_place_influence(doc, path),
+            })
+            .collect()
     }
 
     fn capture(self, doc: &Document, paths: Vec<String>, notify: bool) -> Edit {
@@ -49,7 +54,20 @@ impl Edit {
         doc: &Document,
         paths: &[String],
     ) -> Option<PsdRect> {
-        Change::Layer.reach(doc, paths)
+        super::merge_rects(Change::Layer.reach(doc, paths)?)
+    }
+
+    pub(in crate::cxxqt_object) fn in_place(
+        doc: &Document,
+        paths: &[String],
+        notify: bool,
+    ) -> Self {
+        match Change::InPlace.reach(doc, paths) {
+            Some(rects) => {
+                Self::regions_hinted(damage::merge_overlapping(rects), Vec::new(), notify)
+            }
+            None => Self::Full,
+        }
     }
 
     pub(in crate::cxxqt_object) fn layer(path: &str, notify: bool) -> Self {
@@ -72,7 +90,7 @@ impl Edit {
         paths: Vec<String>,
         notify: bool,
     ) -> Self {
-        Change::Layer.capture(doc, paths, notify)
+        Change::InPlace.capture(doc, paths, notify)
     }
 
     /// A transform session also owns the untrimmed source rectangle, which
@@ -82,13 +100,14 @@ impl Edit {
         paths: Vec<String>,
         source: PsdRect,
     ) -> Self {
-        let Some(old) = Self::layer_union(doc, &paths) else {
+        let Some(mut old) = Change::InPlace.reach(doc, &paths) else {
             return Self::Full;
         };
+        old.push(source);
         Self::Layers(LayerDamage {
             paths,
-            before: Some(old.union(source)),
-            kind: Change::Layer,
+            before: Some(old),
+            kind: Change::InPlace,
             notify: false,
         })
     }
@@ -106,7 +125,8 @@ impl Edit {
 
     pub(in crate::cxxqt_object) fn region_or_full(rect: Option<PsdRect>, notify: bool) -> Self {
         match rect {
-            Some(rect) => Self::regions(vec![rect], notify),
+            // Styled filters report visible damage, which can exclude written tiles.
+            Some(rect) => Self::regions_hinted(vec![rect], Vec::new(), notify),
             None => Self::Full,
         }
     }
@@ -129,22 +149,21 @@ impl PictureViewRust {
         let Some(after) = change.kind.reach(doc, &change.paths) else {
             return Edit::Full;
         };
-        let rect = change.before.map_or(after, |before| before.union(after));
-        // A dialog can move the text several times before commit. An ink
-        // bound for the final tick cannot limit the history scan.
+        if matches!(change.kind, Change::Mask | Change::Type) && self.layers.solo().is_some() {
+            return Edit::Full;
+        }
+        let mut rects = change.before.unwrap_or_default();
+        rects.extend(after);
+        let rects = damage::merge_overlapping(rects);
         if change.kind == Change::Type
             && (self.has_active_session()
                 || self.session.pending_previews.any()
-                || self.layers.solo().is_some()
-                || self.structural_is_full(&[rect]))
+                || self.structural_is_full(&rects))
         {
             return Edit::Full;
         }
-        match change.kind {
-            Change::Layer => Edit::regions(vec![rect], change.notify),
-            Change::Mask | Change::Type => {
-                Edit::regions_hinted(vec![rect], Vec::new(), change.notify)
-            }
-        }
+        // Display reach can omit off-canvas pixels, clipped tiles and earlier
+        // preview writes. Only the display can use these bounds.
+        Edit::regions_hinted(rects, Vec::new(), change.notify)
     }
 }

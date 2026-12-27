@@ -94,7 +94,10 @@ impl PictureViewRust {
         }
         let canvas = u64::from(doc.width) * u64::from(doc.height);
         let area = match edit {
-            Edit::Regions { rects, .. } => rects.iter().map(rect_area).sum(),
+            Edit::Regions { rects, .. }
+            | Edit::Structural {
+                damage: Some(rects),
+            } => rects.iter().map(rect_area).sum(),
             Edit::Full | Edit::Structural { damage: None } => canvas,
             _ => return None,
         };
@@ -135,7 +138,10 @@ impl PictureViewRust {
         edit: &Edit,
     ) -> bool {
         let rects = match edit {
-            Edit::Regions { rects, .. } => rects.clone(),
+            Edit::Regions { rects, .. }
+            | Edit::Structural {
+                damage: Some(rects),
+            } => rects.clone(),
             Edit::Full | Edit::Structural { damage: None } => vec![self.canvas_rect()],
             _ => return false,
         };

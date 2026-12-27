@@ -104,7 +104,9 @@ impl qobject::PictureView {
                 .rust_mut()
                 .filters
                 .set_last(Some((kind.to_string(), Vec::new())));
-            let outcome = Edit::layer(active.as_deref().unwrap_or_default(), true);
+            let outcome = self.rust().session.doc.as_ref().map_or(Edit::Full, |doc| {
+                Edit::in_place(doc, active.as_slice(), true)
+            });
             self.as_mut().edit("Filter", |_| outcome);
             if let Some(capture) = fade_capture {
                 let label = super::filter_map::descriptor::descriptor(&kind.to_string())
@@ -344,7 +346,7 @@ pub(super) fn apply_op_active_region(
         return None;
     };
     let styled = pictura_render::resolve_path(doc, &path).is_some_and(layer_has_effects);
-    let old_reach = styled.then(|| Edit::layer_union(doc, std::slice::from_ref(&path)));
+    let old_reach = styled.then(|| pictura_render::damage::in_place_influence(doc, &path));
     let (doc_w, doc_h) = (doc.width, doc.height);
     let mode = pictura_render::document_color_mode(doc).into();
     let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
@@ -492,9 +494,10 @@ pub(super) fn apply_op_active_region(
         return None;
     }
     let region_out = match old_reach {
-        Some(old) => {
-            pictura_render::damage::union(old, Edit::layer_union(doc, std::slice::from_ref(&path)))
-        }
+        Some(old) => pictura_render::damage::union(
+            old,
+            pictura_render::damage::in_place_influence(doc, &path),
+        ),
         None => Some(written_region),
     };
     match baseline {
@@ -727,15 +730,18 @@ pub(super) fn cancel_filter_preview_session(
         }
         super::document_session::FilterPreviewSession::Layer(preview) => {
             let doc = rust.session.doc.as_mut()?;
-            let paths = std::slice::from_ref(&preview.layer_path);
+            let path = &preview.layer_path;
             let styled = pictura_render::resolve_path(doc, &preview.layer_path)
                 .is_some_and(layer_has_effects);
-            let old = styled.then(|| Edit::layer_union(doc, paths));
+            let old = styled.then(|| pictura_render::damage::in_place_influence(doc, path));
             let layer = pictura_render::resolve_path_mut(doc, &preview.layer_path)?;
             let restored = preview.baseline.restore(layer);
             pictura_core::layer_bounds::shrink_layer_to(layer, preview.rect);
             Some(match old {
-                Some(old) => pictura_render::damage::union(old, Edit::layer_union(doc, paths)),
+                Some(old) => pictura_render::damage::union(
+                    old,
+                    pictura_render::damage::in_place_influence(doc, path),
+                ),
                 None => Some(restored),
             })
         }

@@ -68,7 +68,7 @@ impl DisplayPreview {
         if self.level.is_some_and(|level| level > 0) {
             return Edit::Full;
         }
-        Edit::region_or_full(Edit::layer_union(doc, &self.paths), true)
+        Edit::in_place(doc, &self.paths, true)
     }
 }
 
