@@ -56,7 +56,9 @@ mod tests {
     use pictura_core::{BitDepth, ColorMode, Document};
 
     use super::*;
-    use crate::cxxqt_object::document_session::{DocumentSession, FilterPreview, PreviewBaseline};
+    use crate::cxxqt_object::document_session::{
+        DocumentSession, FilterPreview, PreviewBaseline, PreviewSource,
+    };
 
     #[test]
     fn gallery_ready_crop_refuses_missing_stale_and_transient_tiles() {
@@ -100,6 +102,7 @@ mod tests {
                 planes: Vec::new(),
             },
             rect,
+            source: PreviewSource::Filter,
         });
         refuses_without_building(&view);
     }

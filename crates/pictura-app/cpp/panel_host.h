@@ -149,6 +149,8 @@ public:
     ToolPresetsPanel* toolPresetsPanel() const { return toolPresetsPanel_; }
     StylesPanel* stylesPanel() const { return stylesPanel_; }
     InfoPanel* infoPanel() const { return infoPanel_; }
+    // Show the canvas pointer, in image pixels, in the Info panel.
+    void showCanvasHover(const ImageView& canvas, const QPointF& position);
     HistogramPanel* histogramPanel() const { return histogramPanel_; }
     PlaceholderPanel* gradientsPanel() const { return gradientsPanel_; }
     PlaceholderPanel* patternsPanel() const { return patternsPanel_; }

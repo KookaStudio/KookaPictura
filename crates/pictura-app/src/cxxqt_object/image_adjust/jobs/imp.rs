@@ -1,6 +1,8 @@
 use super::*;
 
-use super::super::super::document_session::{FilterPreview, PreviewBaseline, SessionKind};
+use super::super::super::document_session::{
+    FilterPreview, PreviewBaseline, PreviewSource, SessionKind,
+};
 use super::super::super::filter_tools::jobs::commit_op_start;
 use super::super::super::geometry::{clamp_region, layer_has_effects};
 use super::super::super::impl_filters::{cancel_filter_preview, pixel_filter_target, ActiveOp};
@@ -270,6 +272,7 @@ pub(in crate::cxxqt_object) fn preview_poll(rust: &mut PictureViewRust) -> Optio
         layer_path: path,
         baseline,
         rect: layer_rect,
+        source: PreviewSource::Adjustment,
     });
     Some(match result.refresh {
         WorkerAdjustRefresh::Region {

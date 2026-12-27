@@ -13,7 +13,6 @@ use super::compute::{luma16, reduce_plane, Bins, Read};
 use super::plates;
 use super::source::{scoped, Source};
 use super::stats::{stats, Pointer};
-use crate::cxxqt_object::display_preview::PreviewKind;
 use crate::cxxqt_object::prepared_job::{Landed, PreparedJob};
 use crate::cxxqt_object::qobject::PictureView;
 use crate::cxxqt_object::tiles::LevelSnapshotJob;
@@ -376,20 +375,10 @@ fn compute_source_mode(
 
 /// The document as it was before an active adjustment preview, if any.
 fn preview_original(rust: &PictureViewRust) -> Option<Document> {
-    let doc = rust.session.doc.as_ref()?;
-    if let Some(preview) = rust
-        .display_preview
-        .as_ref()
-        .filter(|preview| preview.kind == PreviewKind::Adjustment)
-    {
-        let mut original = doc.clone();
-        for (path, before) in &preview.pre_layers {
-            if let Some(layer) = pictura_render::resolve_path_mut(&mut original, path) {
-                *layer = before.clone();
-            }
-        }
+    if let Some(original) = rust.before_adjustment_edit() {
         return Some(original);
     }
+    let doc = rust.session.doc.as_ref()?;
     if rust.adjust_jobs.preview_active() {
         if let Some(preview) = rust.session.live.filter_preview() {
             let mut original = doc.clone();

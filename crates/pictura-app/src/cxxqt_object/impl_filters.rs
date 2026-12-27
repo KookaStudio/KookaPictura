@@ -2,7 +2,7 @@ mod adjustment;
 
 pub(super) use adjustment::NewLayerOptions;
 
-use super::document_session::{FilterPreview, PreviewBaseline};
+use super::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
 use super::filter_map::filter_from_kind_params;
 use super::geometry::layer_has_effects;
 use super::hit_testing::active_mask_target;
@@ -218,6 +218,29 @@ pub(super) enum ActiveOp {
     Adjustment(pictura_render::Adjustment),
     /// Image > Apply Image: its kernel needs document positions.
     ApplyImage(pictura_render::ApplyImageParams),
+}
+
+impl ActiveOp {
+    /// Whether the op is an Image > Adjustments command. HDR Toning is one,
+    /// although it runs as a filter.
+    fn is_adjustment(&self) -> bool {
+        matches!(
+            self,
+            Self::Adjustment(_) | Self::Filter(pictura_filters::Filter::HdrToning(_))
+        )
+    }
+
+    fn preview_source(&self, section: Option<PsdRect>, ignore_selection: bool) -> PreviewSource {
+        match (self, section) {
+            (Self::Adjustment(adjustment), Some(section)) => PreviewSource::AdjustmentSection {
+                adjustment: Box::new(adjustment.clone()),
+                section,
+                ignore_selection,
+            },
+            _ if self.is_adjustment() => PreviewSource::Adjustment,
+            _ => PreviewSource::Filter,
+        }
+    }
 }
 
 /// Apply `op` to the active pixel layer within the selection, as a preview
@@ -471,6 +494,7 @@ pub(super) fn apply_op_active_region(
             layer_path: path,
             baseline,
             rect: preview_rect,
+            source: op.preview_source(section, ignore_selection),
         }),
         None => rust.session.live.clear_filter_preview(),
     }
@@ -654,7 +678,7 @@ fn apply_mask_op(
     } else {
         rust.session
             .live
-            .set_mask_filter_preview(path.to_string(), original);
+            .set_mask_filter_preview(path.to_string(), original, op.is_adjustment());
     }
     Some(Some(mask.rect))
 }
@@ -681,7 +705,7 @@ pub(super) fn cancel_filter_preview_session(
             rust.invalidate_quick_mask();
             Some(None)
         }
-        super::document_session::FilterPreviewSession::Mask { path, original } => {
+        super::document_session::FilterPreviewSession::Mask { path, original, .. } => {
             let doc = rust.session.doc.as_mut()?;
             let rect = PsdRect {
                 left: 0,

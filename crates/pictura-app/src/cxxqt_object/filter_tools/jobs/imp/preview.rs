@@ -341,7 +341,7 @@ fn exact_preview_take(rust: &mut PictureViewRust) -> Option<(PixelBuffer, bool)>
             let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, owner)?.clone();
             rust.session
                 .live
-                .set_mask_filter_preview(request.path.clone(), original);
+                .set_mask_filter_preview(request.path.clone(), original, false);
         }
         *pictura_render::resolve_path_mut(rust.session.doc.as_mut()?, owner)? = layer;
     }

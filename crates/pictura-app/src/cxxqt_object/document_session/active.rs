@@ -545,7 +545,9 @@ impl ActiveSession {
     ) -> Option<(&String, &pictura_core::Layer)> {
         match self {
             ActiveSession::FilterPreview(preview) => match &**preview {
-                FilterPreviewSession::Mask { path, original } => Some((path, original.as_ref())),
+                FilterPreviewSession::Mask { path, original, .. } => {
+                    Some((path, original.as_ref()))
+                }
                 FilterPreviewSession::Layer(_) | FilterPreviewSession::QuickMask { .. } => None,
             },
             _ => None,
@@ -565,11 +567,28 @@ impl ActiveSession {
         &mut self,
         path: String,
         original: pictura_core::Layer,
+        adjustment: bool,
     ) {
         *self = ActiveSession::FilterPreview(Box::new(FilterPreviewSession::Mask {
             path,
             original: Box::new(original),
+            adjustment,
         }));
+    }
+
+    /// Whether an Image > Adjustments command is previewing on a layer's
+    /// pixels or its mask.
+    pub(in crate::cxxqt_object) fn adjustment_preview(&self) -> bool {
+        match self {
+            ActiveSession::FilterPreview(preview) => match &**preview {
+                FilterPreviewSession::Layer(preview) => {
+                    !matches!(preview.source, super::previews::PreviewSource::Filter)
+                }
+                FilterPreviewSession::Mask { adjustment, .. } => *adjustment,
+                FilterPreviewSession::QuickMask { .. } => false,
+            },
+            _ => false,
+        }
     }
 
     /// Take the live layer preview out of the slot. A mask preview stays.

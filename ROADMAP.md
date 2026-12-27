@@ -844,7 +844,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Info panel live gesture readouts: marquee, zoom, and crop size, crop
       angle, the start, ΔX/ΔY, angle, and distance of line, pen, gradient, and
       move drags, and Free Transform scale, angle, and skew (#1971)
-- [ ] Info panel before/after readouts for adjustments (#1972)
+- [x] Info panel before/after readouts for adjustments, for the pointer and every
+      color sampler, in Image > Adjustments dialogs and Properties edits (#1972)
 - [x] Character panel font style, language, tsume, underline, fractional widths,
       faux bold, and italic (#517)
 - [x] Font, size, colour, and other character settings on part of a horizontal

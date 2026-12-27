@@ -138,10 +138,7 @@ void PicturaMainWindow::wireCanvas(DocWindow& window)
         if (tools_) tools_->notifyRulerChanged();
     });
     connect(window.canvas, &ImageView::mouseMoved, this, [this, canvas = window.canvas](const QPointF& p) {
-        if (panels_->infoPanel()) {
-            panels_->infoPanel()->setRulerCoordinates(canvas->rulerOrigin(), canvas->rulerUnit());
-            panels_->infoPanel()->setCursorPosition(p);
-        }
+        panels_->showCanvasHover(*canvas, p);
     });
     // Scroll All Windows: a Hand drag pans the other visible windows too.
     connect(window.canvas, &ImageView::handPanned, this,

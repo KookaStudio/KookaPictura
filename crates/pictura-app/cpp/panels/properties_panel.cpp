@@ -343,7 +343,14 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     commitTimer_ = new QTimer(this);
     commitTimer_->setSingleShot(true);
     commitTimer_->setInterval(kCommitDelayMs);
-    connect(commitTimer_, &QTimer::timeout, this, &PropertiesPanel::commit);
+    connect(commitTimer_, &QTimer::timeout, this, [this] {
+        // A drag that pauses is still one edit; it commits after the release.
+        if (QGuiApplication::mouseButtons() & Qt::LeftButton) {
+            commitTimer_->start();
+            return;
+        }
+        commit();
+    });
 
     // Coalesce slider and curve events to one preview per event-loop turn, so a
     // drag composites the presented frame once, not once per input event.

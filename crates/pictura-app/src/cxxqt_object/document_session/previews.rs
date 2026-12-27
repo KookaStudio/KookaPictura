@@ -11,6 +11,22 @@ pub(in crate::cxxqt_object) struct FilterPreview {
     pub(in crate::cxxqt_object) baseline: PreviewBaseline,
     /// The layer's rect before the preview grew it by the filter's apron (#1208).
     pub(in crate::cxxqt_object) rect: PsdRect,
+    pub(in crate::cxxqt_object) source: PreviewSource,
+}
+
+/// What a live layer preview shows. Filters and Image > Adjustments share the
+/// session, but only adjustments pair the Info panel's values.
+pub(in crate::cxxqt_object) enum PreviewSource {
+    Filter,
+    /// An adjustment over the whole layer.
+    Adjustment,
+    /// An adjustment over `section` only; the pixels outside it are not
+    /// adjusted yet.
+    AdjustmentSection {
+        adjustment: Box<pictura_core::Adjustment>,
+        section: PsdRect,
+        ignore_selection: bool,
+    },
 }
 
 /// What a filter preview overwrote, so the next one starts from the original.
@@ -103,6 +119,65 @@ impl PreviewBaseline {
         rect
     }
 
+    /// A layer that reads as the original at the document pixel `(x, y)`, given
+    /// the live one. Restoring a section copies whole planes, so inside the
+    /// layer it is reduced to that one pixel; valid for a layer of 8-bit planes
+    /// whose appearance there depends on no neighbour.
+    pub(in crate::cxxqt_object) fn original_pixel(
+        &self,
+        live: &Layer,
+        x: i32,
+        y: i32,
+    ) -> Option<Layer> {
+        let (layer_rect, section, planes) = match self {
+            Self::Layer(original) => return Some((**original).clone()),
+            Self::Section {
+                layer_rect,
+                rect,
+                planes,
+            } => (*layer_rect, *rect, planes),
+        };
+        let at = PsdRect {
+            top: y,
+            left: x,
+            bottom: y + 1,
+            right: x + 1,
+        };
+        if live.rect != layer_rect {
+            return None;
+        }
+        if at.intersect(layer_rect).is_none() {
+            return Some(live.clone());
+        }
+        let index = |r: PsdRect| (y - r.top) as usize * r.width() as usize + (x - r.left) as usize;
+        let full = layer_rect.width() as usize * layer_rect.height() as usize;
+        let in_section = at.intersect(section).is_some();
+        let channels = live
+            .channels()
+            .iter()
+            .map(|channel| {
+                if channel.data.len() != full {
+                    return Some(channel.clone());
+                }
+                let saved = planes
+                    .iter()
+                    .find(|(id, _)| in_section && *id == channel.id);
+                let value = match saved {
+                    Some((_, plane)) => plane.get(index(section)).copied(),
+                    None => channel.data.sample(index(layer_rect)),
+                }?;
+                Some(pictura_core::Channel {
+                    id: channel.id,
+                    data: vec![value].into(),
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let mut pixel = live.clone();
+        pixel.rect = at;
+        pixel.set_channels(channels);
+        Some(pixel)
+    }
+
     /// The layer as it was before the preview, given the live one.
     pub(in crate::cxxqt_object) fn original<'a>(
         &'a self,
@@ -136,5 +211,7 @@ pub(in crate::cxxqt_object) enum FilterPreviewSession {
         path: String,
         /// The owning layer before the preview, including retained native channels.
         original: Box<pictura_core::Layer>,
+        /// Whether an Image > Adjustments command previews, not a filter.
+        adjustment: bool,
     },
 }

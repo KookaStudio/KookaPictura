@@ -2,7 +2,7 @@ use super::*;
 
 use super::super::filter_tools::smart_apply;
 use super::super::image_view::masks::positioned_coverage_thumbnail;
-use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline};
+use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
 use crate::cxxqt_object::edit::{structural, Edit};
 use crate::cxxqt_object::geometry::layer_has_effects;
 use crate::cxxqt_object::state::PictureViewRust;
@@ -241,6 +241,7 @@ pub(super) fn preview_blending(
         layer_path: path.to_string(),
         baseline,
         rect,
+        source: PreviewSource::Filter,
     });
     Some((rect, full))
 }

@@ -188,6 +188,12 @@ void MenuRegistrar::registerEditHandlers()
     setDialogCanvasBrush([window = QPointer<MenuRegistrar>(this)]() {
         return window && window->tools_ && window->tools_->canvasBrushActive();
     });
+    setDialogCanvasHover([window = QPointer<MenuRegistrar>(this)](ImageView* canvas,
+                                                                  const QPointF& position) {
+        if (window && window->panels_ && canvas == window->imageView()) {
+            window->panels_->showCanvasHover(*canvas, position);
+        }
+    });
     setDialogCanvasToolHosts(
         [window = QPointer<MenuRegistrar>(this)]() -> ToolController* {
             return window ? window->tools_ : nullptr;

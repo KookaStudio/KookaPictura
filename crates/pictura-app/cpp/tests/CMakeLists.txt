@@ -329,6 +329,7 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_value_input_enter
     tst_info_panel
     tst_info_gesture
+    tst_info_before_after
     tst_navigator_panel
     tst_quick_compare
     tst_hdr_preview
