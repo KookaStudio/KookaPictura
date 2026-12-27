@@ -53,6 +53,9 @@ QStringList batchOpenableExtensions();
 // The Folder source's inputs in batch order.
 QStringList batchResolveFolder(const QString& root, bool recurse);
 
+// The inputs dropped files and folders name, in order and each once.
+QStringList batchResolveInputs(const QStringList& paths, bool recurse);
+
 // Where an overridden Save As writes, or empty when not redirected.
 QString batchOverrideSavePath(const BatchOptions& options, const QString& input,
                               const QString& format, int position, const QDate& date);

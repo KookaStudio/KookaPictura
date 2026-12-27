@@ -38,6 +38,21 @@ pub mod ffi {
             extensions: &QStringList,
         ) -> QStringList;
 
+        /// The inputs dropped files and folders name, in order and each once.
+        fn batch_resolve_inputs(
+            paths: &QStringList,
+            recurse: bool,
+            extensions: &QStringList,
+        ) -> QStringList;
+
+        /// The `.desktop` entry running the droplet at `droplet_path`, or empty
+        /// when a path cannot be written in one.
+        fn droplet_desktop_entry(
+            name: &QString,
+            program: &QString,
+            droplet_path: &QString,
+        ) -> QString;
+
         /// The CS6 File Naming token labels in menu order.
         fn batch_token_labels() -> QStringList;
 
@@ -384,6 +399,21 @@ pub mod ffi {
         /// else the diagnostic.
         #[qinvokable]
         fn batch_validate(&self, options_json: &QString) -> QString;
+
+        /// Validate droplet options JSON against the library; empty when valid,
+        /// else the diagnostic.
+        #[qinvokable]
+        fn droplet_validate(&self, options_json: &QString) -> QString;
+
+        /// The `.opd` text for the named action and options, or empty when they
+        /// are invalid.
+        #[qinvokable]
+        fn droplet_text(&self, name: &QString, options_json: &QString) -> QString;
+
+        /// Replace the library with a droplet's embedded actions. Returns its
+        /// options JSON, or empty with the reason in `last_error`.
+        #[qinvokable]
+        fn droplet_load(self: Pin<&mut Self>, text: &QString) -> QString;
 
         /// Validate Image Processor output settings and its optional action.
         #[qinvokable]

@@ -2,12 +2,13 @@
 //! recorder and player exchange with the C++ command bus.
 
 use crate::command_catalogue;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fmt;
 
 /// A catalogue command id. The id is the dispatch key and never changes when a
 /// label or shortcut changes.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CommandId(String);
 
 impl CommandId {
@@ -357,6 +358,7 @@ static NON_RECORDABLE: &[&str] = &[
     "file.exit",
     "file.automate.batch",
     "file.automate.contact.sheet.ii",
+    "file.automate.create.droplet",
     "file.automate.pdf.presentation",
     "file.automate.photomerge",
     "file.automate.picture.package",
@@ -591,7 +593,7 @@ pub fn coverage_gaps() -> Vec<&'static str> {
 }
 
 /// A command step's parameter values: a JSON object.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CommandParams(Value);
 
 impl CommandParams {

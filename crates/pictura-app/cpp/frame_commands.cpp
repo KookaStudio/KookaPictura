@@ -701,7 +701,9 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
         return actionsPanel() && actionsPanel()->isRecording();
     });
     registry.setHandler(command_ids::FileAutomateBatch, [this]() { batch().showDialog(); });
-    registry.setEnabledProvider(command_ids::FileAutomateBatch, [this]() {
+    const QString createDroplet = QStringLiteral("file.automate.create.droplet");
+    registry.setHandler(createDroplet, [this]() { batch().showDropletDialog(); });
+    const auto canPlayAnAction = [this]() {
         ActionsPanel* panel = actionsPanel();
         if (!panel || panel->isPlaying() || panel->isRecording() || batch().running()) {
             return false;
@@ -712,7 +714,9 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
             }
         }
         return false;
-    });
+    };
+    registry.setEnabledProvider(command_ids::FileAutomateBatch, canPlayAnAction);
+    registry.setEnabledProvider(createDroplet, canPlayAnAction);
 }
 
 void PicturaMainWindow::showDesignSystemDialog()

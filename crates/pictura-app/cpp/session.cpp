@@ -35,6 +35,7 @@ QString instanceToken()
 const qint64 kInstanceStartMs = QDateTime::currentMSecsSinceEpoch();
 
 bool gFailSessionCommitForTest = false;
+bool gProfileReadOnly = false;
 
 } // namespace
 
@@ -51,6 +52,16 @@ QJsonObject readSessionObject()
 void setSessionCommitFailureForTest(bool fail)
 {
     gFailSessionCommitForTest = fail;
+}
+
+void setProfileReadOnly(bool readOnly)
+{
+    gProfileReadOnly = readOnly;
+}
+
+bool profileReadOnly()
+{
+    return gProfileReadOnly;
 }
 
 bool writeSessionObject(const QJsonObject& object)
@@ -190,6 +201,7 @@ SessionState loadSession()
     state.pdfOptions = obj.value(QStringLiteral("pdfOptions")).toString();
     state.saveFormatOptions = obj.value(QStringLiteral("saveFormatOptions")).toObject();
     state.batchOptions = obj.value(QStringLiteral("batchOptions")).toObject();
+    state.dropletOptions = obj.value(QStringLiteral("dropletOptions")).toObject();
     state.statisticsOptions = obj.value(QStringLiteral("statisticsOptions")).toObject();
     state.cropClassicMode = obj.value(QStringLiteral("cropClassicMode")).toBool(false);
     state.cropDeletePixels = obj.value(QStringLiteral("cropDeletePixels")).toBool(true);
@@ -281,6 +293,9 @@ SessionState loadSession()
 
 bool saveSession(const SessionState& state)
 {
+    if (gProfileReadOnly) {
+        return true;
+    }
     const QString path = sessionFilePath();
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
         return false;
@@ -363,6 +378,7 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("pdfOptions"), state.pdfOptions);
     obj.insert(QStringLiteral("saveFormatOptions"), state.saveFormatOptions);
     obj.insert(QStringLiteral("batchOptions"), state.batchOptions);
+    obj.insert(QStringLiteral("dropletOptions"), state.dropletOptions);
     obj.insert(QStringLiteral("statisticsOptions"), state.statisticsOptions);
     obj.insert(QStringLiteral("cropClassicMode"), state.cropClassicMode);
     obj.insert(QStringLiteral("cropDeletePixels"), state.cropDeletePixels);

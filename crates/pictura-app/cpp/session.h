@@ -88,6 +88,9 @@ struct SessionState {
     // The last accepted File > Automate > Batch options (the batch engine's
     // `BatchOptions` JSON); empty until the first batch.
     QJsonObject batchOptions;
+    // The last accepted Create Droplet choices: `options` (as above), `folder`,
+    // and `launcher`; empty until the first droplet.
+    QJsonObject dropletOptions;
     // The last accepted File > Scripts > Statistics mode and align choice
     // (`{"mode": int, "align": bool}`); empty until the first merge.
     QJsonObject statisticsOptions;
@@ -139,6 +142,12 @@ struct SessionState {
 
 // Path of the session store, $XDG_STATE_HOME/kooka-pictura/state.json.
 QString sessionFilePath();
+
+// A droplet run plays its own actions in a full frame, so nothing it holds may
+// reach the user's profile: session, preference, and Actions palette saves then
+// do nothing and report success.
+void setProfileReadOnly(bool readOnly);
+bool profileReadOnly();
 
 // The caller holds the session lock for a read-modify-write.
 QJsonObject readSessionObject();

@@ -143,6 +143,11 @@ QStringList batchOpenableExtensions()
     return extensions;
 }
 
+QStringList batchResolveInputs(const QStringList& paths, bool recurse)
+{
+    return batch_resolve_inputs(paths, recurse, batchOpenableExtensions());
+}
+
 QStringList batchResolveFolder(const QString& root, bool recurse)
 {
     return batch_resolve_folder(root, recurse, batchOpenableExtensions());

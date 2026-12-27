@@ -338,6 +338,36 @@ fn folder_source_survives_a_link_cycle() {
 }
 
 #[test]
+fn inputs_expand_folders() {
+    let tree = TempTree::new("inputs-folder");
+    tree.file("b.png");
+    tree.file("a.png");
+    tree.file("notes.txt");
+    tree.file("sub/c.png");
+    let given = [tree.0.clone()];
+    let flat = resolve_inputs(&given, false, &exts());
+    assert_eq!(relative(&tree.0, &flat), ["a.png", "b.png"]);
+    let deep = resolve_inputs(&given, true, &exts());
+    assert_eq!(relative(&tree.0, &deep), ["a.png", "b.png", "sub/c.png"]);
+}
+
+#[test]
+fn inputs_list_a_repeated_file_once() {
+    let tree = TempTree::new("inputs-dedupe");
+    let b = tree.file("b.png");
+    tree.file("a.png");
+    let missing = tree.0.join("missing.png");
+    let empty = tree.0.join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    let given = [b, tree.0.clone(), missing, empty];
+    let found = resolve_inputs(&given, false, &exts());
+    assert_eq!(
+        relative(&tree.0, &found),
+        ["b.png", "a.png", "missing.png", "empty"]
+    );
+}
+
+#[test]
 fn error_log_line_names_the_input() {
     assert_eq!(
         error_log_line("/in/b.png", "cannot read\nfile"),

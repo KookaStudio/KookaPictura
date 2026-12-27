@@ -9,10 +9,10 @@ pub mod source;
 pub use naming::{BatchDate, FileNaming, NamingField, TOKEN_LABELS};
 pub use options::{
     action_reaches_command, error_log_line, find_action, override_save_path, validate,
-    BatchDestination, BatchError, BatchOptions, BatchSource, ErrorPolicy, OPEN_COMMAND,
-    SAVE_AS_COMMAND,
+    validate_outputs, BatchDestination, BatchError, BatchOptions, BatchSource, ErrorPolicy,
+    OPEN_COMMAND, SAVE_AS_COMMAND,
 };
-pub use source::resolve_folder;
+pub use source::{resolve_folder, resolve_inputs};
 
 #[cfg(test)]
 mod tests;

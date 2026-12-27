@@ -34,7 +34,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Colour and painting | Shipped — ICC profiles, Assign Profile, Convert to Profile, colour settings, the brush engine |
 | Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate); smart-object open and the other vendor containers remain (#1466, #399) |
 | Panels | 20 of 22 populated; Gradients and Patterns are placeholders |
-| Automation | The control server, Rust command catalogue, Actions engine, command bus and Batch ship; droplets, scripting and plug-ins are open |
+| Automation | The control server, Rust command catalogue, Actions engine, command bus, Batch and droplets ship; scripting and plug-ins are open |
 | HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
 | Preset manager, Blend-If UI | Open |
 
@@ -896,7 +896,11 @@ gaps are the CS6 Extended 3D object and camera tools.
       `executeRecorded` (#273, #616).
       `crates/pictura-script/src/command_catalogue.rs`,
       `crates/pictura-app/cpp/commands.cpp`.
-- [ ] Create Droplet, the `.opd` format, and the `.desktop` launcher (#617)
+- [x] **File ▸ Automate ▸ Create Droplet** — saves an action and its Batch
+      options as a portable `.opd` file, with an optional `.desktop` launcher on
+      Linux; `pictura --droplet <file.opd> <paths…>` runs it, silently with
+      `--headless` (#617).
+      `crates/pictura-script/src/droplet.rs`, `crates/pictura-app/cpp/frame_droplet.cpp`.
 - [x] **File ▸ Automate ▸ Batch** — runs an action over a folder (optionally
       with subfolders) or the open documents, with the Open and Save As
       overrides, None / Save and Close / Folder destinations, CS6 File Naming,

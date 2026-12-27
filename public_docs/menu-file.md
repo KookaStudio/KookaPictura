@@ -61,6 +61,7 @@ PNG** are also on the top level; the submenu adds data sets, Zoomify and paths.
 | Batch… | `—` | Runs an action over a folder of files. |  |
 | Conditional Mode Change… | `—` | While recording an action, add a mode conversion that runs only for the chosen source modes. Duotone is unavailable. |  |
 | Contact Sheet II | `—` | Places JPEG and PNG photos from a folder onto new sheets. Choose the grid, page size, and captions. |  |
+| Create Droplet… | `—` | Saves an action as a file you can run on images and folders. | [Droplets](actions.md#droplets) |
 | Crop And Straighten Photos | `—` | Splits a scan with separated photos and contrasting borders into straightened copies. Use a flat scan or a scan on one plain pixel layer. |  |
 | PDF Presentation | `—` | Combines ordered JPEG and PNG files or simple open documents into a multipage PDF. |  |
 | Photomerge… | `—` | Aligns overlapping JPEG or PNG photos into a layered panorama. Choose a projection and optionally blend overlaps with masks. |  |
@@ -88,7 +89,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **File ▸ Check In…**
 - **File ▸ Import ▸ WIA Support**
 - **File ▸ Export ▸ Render Video…**
-- **File ▸ Automate ▸ Create Droplet…**
 - **File ▸ Automate ▸ Merge To HDR Pro…**
 - **File ▸ Scripts ▸ Script Events Manager**
 - **File ▸ Scripts ▸ Browse…**

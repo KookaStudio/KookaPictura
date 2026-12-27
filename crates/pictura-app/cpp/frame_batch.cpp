@@ -63,12 +63,12 @@ std::optional<QString> BatchHost::saveAsRedirect(const QString& format)
     return runner_->saveAsRedirect(format);
 }
 
-void BatchHost::report(const QString& text)
+void BatchHost::report(const QString& title, const QString& text)
 {
     if (messageHandler_) {
-        messageHandler_(QObject::tr("Batch"), text);
+        messageHandler_(title, text);
     } else {
-        QMessageBox::warning(&frame_, QObject::tr("Batch"), text);
+        QMessageBox::warning(&frame_, title, text);
     }
 }
 
@@ -111,7 +111,7 @@ bool BatchHost::start(const BatchOptions& options)
     }
     const QString error = panel->validateBatch(options.toJson());
     if (!error.isEmpty()) {
-        report(error);
+        report(QObject::tr("Batch"), error);
         return false;
     }
     if (runner_) {
@@ -127,7 +127,7 @@ bool BatchHost::start(const BatchOptions& options)
         }
     });
     if (!runner_->start()) {
-        report(runner_->startError());
+        report(QObject::tr("Batch"), runner_->startError());
         return false;
     }
     return true;

@@ -310,6 +310,9 @@ Preferences loadPreferences()
 
 bool savePreferences(const Preferences& before, const Preferences& after, bool explicitAgentGrant)
 {
+    if (profileReadOnly()) {
+        return true;
+    }
     QJsonObject changes;
 #define PICTURA_PREF(Type, name) diff(changes, #name, before.name, after.name);
 #include "preference_fields.inc"

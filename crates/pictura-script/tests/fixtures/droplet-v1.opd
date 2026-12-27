@@ -1,0 +1,75 @@
+{
+  "format": "kooka-pictura-droplet",
+  "version": 1,
+  "name": "Rotate and save",
+  "options": {
+    "set": "Set",
+    "action": "Main",
+    "source": "folder",
+    "sourceFolder": "",
+    "includeSubfolders": false,
+    "overrideOpen": false,
+    "suppressOpen": true,
+    "suppressProfile": false,
+    "destination": "saveAndClose",
+    "destinationFolder": "",
+    "overrideSave": false,
+    "naming": {
+      "fields": [
+        "Document Name",
+        "extension"
+      ],
+      "startingSerial": 1,
+      "windows": false,
+      "mac": false
+    },
+    "errors": "stop",
+    "errorLog": ""
+  },
+  "actions": {
+    "name": "Set",
+    "expanded": true,
+    "actions": [
+      {
+        "name": "Main",
+        "color": 0,
+        "expanded": true,
+        "steps": [
+          {
+            "flags": {
+              "expanded": true,
+              "enabled": true,
+              "withDialog": false
+            },
+            "dialogOptions": 0,
+            "displayName": "",
+            "kind": {
+              "type": "command",
+              "command": "image.rotate90cw",
+              "params": {}
+            }
+          },
+          {
+            "flags": {
+              "expanded": true,
+              "enabled": true,
+              "withDialog": false
+            },
+            "dialogOptions": 0,
+            "displayName": "",
+            "kind": {
+              "type": "play",
+              "action": "Finish"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Finish",
+        "color": 0,
+        "expanded": true,
+        "steps": []
+      }
+    ]
+  }
+}

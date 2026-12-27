@@ -106,6 +106,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "file.automate.batch",
         "file.automate.conditional.mode.change",
         "file.automate.contact.sheet.ii",
+        "file.automate.create.droplet",
         "file.automate.pdf.presentation",
         "file.automate.photomerge",
         "file.automate.picture.package",

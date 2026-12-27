@@ -49,7 +49,8 @@ private:
 };
 
 // Every Batch option (Play, Source, Destination, File Naming, Errors), shared by
-// the Batch dialog and the future Create Droplet dialog.
+// the Batch and Create Droplet dialogs. A droplet's inputs are what is dropped on
+// it, so its mode has no source chooser and lists the open options under Play.
 class BatchOptionsWidget : public QWidget {
     Q_OBJECT
 
@@ -58,7 +59,9 @@ public:
     using FolderProvider = std::function<QString(const QString& title, const QString& start)>;
     using FileProvider = std::function<QString(const QString& title, const QString& start)>;
 
-    explicit BatchOptionsWidget(QWidget* parent = nullptr);
+    enum class Mode { Batch, Droplet };
+
+    explicit BatchOptionsWidget(QWidget* parent = nullptr, Mode mode = Mode::Batch);
 
     void setLibrary(const ActionLibrary& library);
     void setOptions(const BatchOptions& options);
@@ -66,6 +69,9 @@ public:
 
     void setFolderProvider(FolderProvider provider) { folderProvider_ = std::move(provider); }
     void setFileProvider(FileProvider provider) { fileProvider_ = std::move(provider); }
+
+signals:
+    void actionChanged();
 
 private:
     void fillActions();
@@ -110,7 +116,8 @@ public:
     using MessageHandler = std::function<void(const QString& text)>;
     using ConfirmHandler = std::function<bool(const QString& text)>;
 
-    explicit BatchDialog(QWidget* parent = nullptr);
+    explicit BatchDialog(QWidget* parent = nullptr,
+                         BatchOptionsWidget::Mode mode = BatchOptionsWidget::Mode::Batch);
 
     BatchOptionsWidget* optionsWidget() const { return options_; }
     BatchOptions options() const;
@@ -122,8 +129,15 @@ public:
 
     void accept() override;
 
+protected:
+    bool event(QEvent* event) override;
+    // The last question before the dialog closes; false keeps it open.
+    virtual bool confirmAccept(const BatchOptions& chosen);
+    bool confirm(const QString& text);
+
 private:
     BatchOptionsWidget* options_ = nullptr;
+    BatchOptionsWidget::Mode mode_;
     Validator validator_;
     OpenProbe openProbe_;
     MessageHandler messageHandler_;
