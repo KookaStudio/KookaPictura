@@ -60,7 +60,7 @@ later edit. Rebinding SHALL discard pending work for the outgoing surface.
 
 #### Scenario: History Brush sources after a stroke [content_history_source]
 
-- **WHEN** a region-only commit advances the current history index
+- **WHEN** a region-only commit captures a new history state, including when the oldest state drops and the index stays fixed
 - **THEN** History MUST expose the newly selected row on the next event turn for History Brush source selection
 
 #### Scenario: History reflects automatic save snapshots [content_save_snapshot]

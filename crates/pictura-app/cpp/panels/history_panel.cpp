@@ -88,9 +88,9 @@ void HistoryPanel::setView(PictureView* view)
     refresh();
 }
 
-bool HistoryPanel::historyPositionChanged() const
+bool HistoryPanel::historyRevisionChanged() const
 {
-    return view_ && displayedIndex_ != history_api::index(*view_);
+    return view_ && displayedRevision_ != history_api::revision(*view_);
 }
 
 void HistoryPanel::refreshContent()
@@ -112,10 +112,11 @@ void HistoryPanel::refreshContent()
     }
 
     const int count = history_api::count(*view_);
-    displayedIndex_ = history_api::index(*view_);
+    displayedRevision_ = history_api::revision(*view_);
+    const int currentIndex = history_api::index(*view_);
     QListWidgetItem* currentItem = nullptr;
     for (int i = 0; i < count; ++i) {
-        const bool isCurrent = i == displayedIndex_;
+        const bool isCurrent = i == currentIndex;
         auto* item = new QListWidgetItem(
             sourceIcon(i == sourceState),
             (isCurrent ? QStringLiteral("> ") : QString()) + history_api::label(*view_, i), list_);

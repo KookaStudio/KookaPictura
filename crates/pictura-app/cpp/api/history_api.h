@@ -18,6 +18,7 @@ bool canRedo(const PictureView& view);
 int depth(const PictureView& view);
 int count(const PictureView& view);
 int index(const PictureView& view);
+quint64 revision(const PictureView& view);
 QString label(const PictureView& view, int i);
 bool jump(PictureView& view, int i);
 bool addSnapshot(PictureView& view, const QString& label);

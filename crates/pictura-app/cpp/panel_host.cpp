@@ -1009,7 +1009,7 @@ void PanelHost::regionPresented(PictureView* view)
         // A History Brush source can be picked before the thumbnail debounce.
         // Region previews that leave history unchanged need no prompt work.
         if (!promptRefreshTimer_->isActive() && !filter_commit_running(*view)
-            && historyPanel_->historyPositionChanged()) {
+            && historyPanel_->historyRevisionChanged()) {
             promptHistoryOnly_ = true;
             promptRefreshTimer_->start(0);
         }

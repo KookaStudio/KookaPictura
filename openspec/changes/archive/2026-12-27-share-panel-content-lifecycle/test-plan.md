@@ -10,5 +10,5 @@
 | `content_hidden_controls` | Enable Move controls and hide the active layer before panel delivery, then drag | The box disappears and dragging leaves the layer and history unchanged | `tst_transform_controls::hiddenLayerShowsNoControlsOrMove` |
 | `content_visibility_commands` | Unlock the active layer and hide it before panel delivery | Puppet Warp is disabled before the debounce | `tst_puppet_warp::targetEligibility` |
 | `content_region_selection` | Alt-drag two selected layers and process the next event turn | The copies are selected immediately after the move commit | `tst_alt_drag_duplicate::altDragDuplicatesTheSelection` |
-| `content_history_source` | Commit a stroke and process one event turn | The new History row is selected and available before thumbnail delivery | `tst_edit_refresh::aStrokeCommitRefreshesPanels` |
+| `content_history_source` | Commit strokes below and at the History States limit and process one event turn after each | History selects the new row and shows the shifted source rows even at a fixed index before thumbnail delivery | `tst_edit_refresh::aStrokeCommitRefreshesPanels` |
 | `content_save_snapshot` | Enable automatic snapshots and save as PSD | History displays the new snapshot | `tst_history_options::autoSaveSnapshot` |

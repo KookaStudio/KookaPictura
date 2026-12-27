@@ -28,7 +28,7 @@ public:
     explicit HistoryPanel(QWidget* parent = nullptr);
 
     void setView(PictureView* view) override;
-    bool historyPositionChanged() const;
+    bool historyRevisionChanged() const;
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
 
     // Phase D: run a wired History per-widget menu entry by its action id.
@@ -63,7 +63,7 @@ private:
     PictureView* view_ = nullptr;
     CommandRegistry* registry_ = nullptr;
     QListWidget* list_ = nullptr;
-    int displayedIndex_ = -1;
+    quint64 displayedRevision_ = 0;
     QPushButton* snapshotButton_ = nullptr;
     bool autoFirstSnapshot_ = true;
     bool autoSnapshotOnSave_ = false;

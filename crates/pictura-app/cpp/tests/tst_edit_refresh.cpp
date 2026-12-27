@@ -9,6 +9,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QList>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -819,6 +820,26 @@ void EditRefreshTest::aStrokeCommitRefreshesPanels()
     QVERIFY(view->paint_dab(16.0, 16.0, 1.0));
     QVERIFY(view->end_paint());
     QTRY_COMPARE_WITH_TIMEOUT(historyList->count(), beforeEdit + 2, 1000);
+
+    // At capacity the previous stroke replaces the layer edit one row above
+    // the cursor. Neither the row count nor the cursor reveals that shift.
+    const int oldLimit = pictura::history_states();
+    const auto restoreLimit = qScopeGuard([oldLimit] { pictura::set_history_states(oldLimit); });
+    const int index = view->history_index();
+    pictura::set_history_states(index);
+    const int row = historyList->currentRow();
+    QVERIFY(row > 0);
+    const QString stroke = view->history_label(index);
+    QVERIFY(historyList->item(row - 1)->text() != stroke);
+    QVERIFY(view->begin_paint(0xFF0000FFu, 0xFFFFFFFFu, 20, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(48.0, 48.0, 1.0));
+    QVERIFY(view->end_paint());
+    QCoreApplication::processEvents();
+    QCOMPARE(view->history_index(), index);
+    QCOMPARE(historyList->count(), beforeEdit + 2);
+    QCOMPARE(historyList->currentRow(), row);
+    QCOMPARE(historyList->item(row - 1)->text(), stroke);
 
     closeAll(*window_);
 }
