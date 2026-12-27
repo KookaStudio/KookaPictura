@@ -1,5 +1,7 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include "histogram_stats_block.h"
 #include "histogram_view.h"
 
@@ -8,7 +10,6 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
 
 class QComboBox;
 class QMenu;
@@ -22,7 +23,7 @@ class PictureView;
 // Window > Histogram (#515): Compact, Expanded, and All Channels views over
 // bins the document bridge computes on a worker. The channel, source, and
 // display toggles are panel state, never document data.
-class HistogramPanel : public QWidget {
+class HistogramPanel : public PanelContent {
     Q_OBJECT
 
 public:
@@ -34,9 +35,7 @@ public:
     explicit HistogramPanel(QWidget* parent = nullptr);
     ~HistogramPanel() override;
 
-    void setView(PictureView* view);
-    // A cached read, as every document change triggers.
-    void refresh();
+    void setView(PictureView* view) override;
     void uncachedRefresh();
     // The active layer changed without a document change: re-read only when
     // the source follows the active layer.
@@ -86,6 +85,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     void start(bool uncached);
     // The Source menu index a read uses: Entire Image while the menu is hidden.
     int effectiveSource() const;

@@ -1,7 +1,6 @@
 #include "layer_comps_panel.h"
 
 #include "api/layer_comps_api.h"
-#include "api/history_api.h"
 #include "icons.h"
 #include "layer_comp_options_dialog.h"
 
@@ -95,7 +94,7 @@ public:
 } // namespace
 
 LayerCompsPanel::LayerCompsPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     setObjectName(QStringLiteral("layerCompsPanel"));
     auto* layout = new QVBoxLayout(this);
@@ -172,13 +171,7 @@ LayerCompsPanel::LayerCompsPanel(QWidget* parent)
 
 void LayerCompsPanel::setView(PictureView* view)
 {
-    if (viewConnection_) {
-        QObject::disconnect(viewConnection_);
-    }
     view_ = view;
-    if (view_) {
-        viewConnection_ = history_api::connectChanged(*view_, this, [this] { refresh(); });
-    }
     refresh();
 }
 
@@ -225,7 +218,7 @@ void LayerCompsPanel::addCompRow(int index)
     }
 }
 
-void LayerCompsPanel::refresh()
+void LayerCompsPanel::refreshContent()
 {
     if (!list_) {
         return;

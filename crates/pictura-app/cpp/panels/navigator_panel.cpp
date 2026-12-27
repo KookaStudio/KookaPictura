@@ -299,7 +299,7 @@ void NavigatorThumbnail::mouseReleaseEvent(QMouseEvent* event)
 }
 
 NavigatorPanel::NavigatorPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     QWidget* body = this;
     auto* layout = new QVBoxLayout(body);
@@ -407,7 +407,7 @@ void NavigatorPanel::setView(PictureView* view)
     refresh();
 }
 
-void NavigatorPanel::refresh()
+void NavigatorPanel::refreshContent()
 {
     if (!canvas_) {
         thumbnail_->setImage(QImage());

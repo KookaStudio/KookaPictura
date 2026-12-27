@@ -1,8 +1,9 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtWidgets/QWidget>
 
 class QEvent;
 class QListWidget;
@@ -14,7 +15,7 @@ namespace pictura {
 class CommandRegistry;
 class PictureView;
 
-class HistoryPanel : public QWidget {
+class HistoryPanel : public PanelContent {
     Q_OBJECT
 
 public:
@@ -26,8 +27,8 @@ public:
 
     explicit HistoryPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
-    void refresh();
+    void setView(PictureView* view) override;
+    bool historyPositionChanged() const;
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
 
     // Phase D: run a wired History per-widget menu entry by its action id.
@@ -53,6 +54,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     void activate(QListWidgetItem* item);
     void createSnapshot(bool prompt);
     void applyOptionsToView();
@@ -61,8 +63,8 @@ private:
     PictureView* view_ = nullptr;
     CommandRegistry* registry_ = nullptr;
     QListWidget* list_ = nullptr;
+    int displayedIndex_ = -1;
     QPushButton* snapshotButton_ = nullptr;
-    QMetaObject::Connection viewConnection_;
     bool autoFirstSnapshot_ = true;
     bool autoSnapshotOnSave_ = false;
     bool allowNonLinear_ = false;

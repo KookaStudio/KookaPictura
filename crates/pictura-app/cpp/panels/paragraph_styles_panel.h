@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QtWidgets/QWidget>
+#include "panel_content.h"
 
 class QListWidget;
 class QToolButton;
@@ -20,15 +20,14 @@ class PictureView;
 // creates a style from the options dialog and deletes the selected one;
 // double-clicking a row edits it in place, which re-applies it to every layer
 // that set it.
-class ParagraphStylesPanel : public QWidget {
+class ParagraphStylesPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit ParagraphStylesPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
-    void refresh();
 
     QListWidget* listForTest() const { return list_; }
     // Apply the style at `row` to the active type layer, as a click would.
@@ -40,6 +39,7 @@ public:
     bool deleteSelectedStyle();
 
 private:
+    void refreshContent() override;
     // A row's Qt::UserRole value: false for the default style.
     int selectedRow() const;
     void applyRow(int row);

@@ -8,7 +8,6 @@
 #include "session.h"
 
 #include <QtCore/QSize>
-#include <QtCore/QTimer>
 #include <QtCore/QVariant>
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
@@ -53,7 +52,7 @@ QIcon sourceIcon(bool source)
 } // namespace
 
 HistoryPanel::HistoryPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     const SessionState options = pictura::loadSession();
     autoFirstSnapshot_ = options.historyAutoFirstSnapshot;
@@ -82,20 +81,19 @@ HistoryPanel::HistoryPanel(QWidget* parent)
 
 void HistoryPanel::setView(PictureView* view)
 {
-    if (viewConnection_) {
-        QObject::disconnect(viewConnection_);
-    }
     view_ = view;
     if (view_) {
-        viewConnection_ = history_api::connectChanged(*view_, this, [this] {
-            QTimer::singleShot(0, this, [this] { refresh(); });
-        });
         applyOptionsToView();
     }
     refresh();
 }
 
-void HistoryPanel::refresh()
+bool HistoryPanel::historyPositionChanged() const
+{
+    return view_ && displayedIndex_ != history_api::index(*view_);
+}
+
+void HistoryPanel::refreshContent()
 {
     list_->clear();
     if (!view_) {
@@ -114,10 +112,10 @@ void HistoryPanel::refresh()
     }
 
     const int count = history_api::count(*view_);
-    const int current = history_api::index(*view_);
+    displayedIndex_ = history_api::index(*view_);
     QListWidgetItem* currentItem = nullptr;
     for (int i = 0; i < count; ++i) {
-        const bool isCurrent = i == current;
+        const bool isCurrent = i == displayedIndex_;
         auto* item = new QListWidgetItem(
             sourceIcon(i == sourceState),
             (isCurrent ? QStringLiteral("> ") : QString()) + history_api::label(*view_, i), list_);

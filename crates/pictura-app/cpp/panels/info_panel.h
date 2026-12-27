@@ -1,12 +1,13 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QList>
 #include <QtCore/QMetaObject>
 #include <QtCore/QPointF>
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
 #include <QtGui/QImage>
 
 #include <array>
@@ -26,14 +27,14 @@ namespace pictura {
 
 class PictureView;
 
-class InfoPanel : public QWidget {
+class InfoPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit InfoPanel(QWidget* parent = nullptr);
     ~InfoPanel() override;
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void setColorPreview(const QImage& image, const QRect& area)
     {
         colorPreview_ = image;
@@ -50,7 +51,7 @@ public:
     void setGestureReadout(const GestureReadout& readout);
     // The active tool and its keyboard hints, shown as their own readout row.
     void setToolInfo(const QString& name, const QStringList& hints);
-    void refresh();
+    using PanelContent::refresh;
     void updatePanelMenu(QMenu* menu);
 
     QString samplerTextForTest() const;
@@ -85,6 +86,7 @@ public:
     void setBitDepthForTest(int index, int bits);
 
 private:
+    void refreshContent() override;
     enum class ColorReadout {
         ActualColor,
         ProofColor,

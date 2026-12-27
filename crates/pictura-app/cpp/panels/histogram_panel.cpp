@@ -49,7 +49,7 @@ QToolButton* toolButton(QWidget* parent, const QString& name, const QString& ico
 } // namespace
 
 HistogramPanel::HistogramPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(4, 4, 4, 4);
@@ -138,7 +138,7 @@ void HistogramPanel::setView(PictureView* view)
     refresh();
 }
 
-void HistogramPanel::refresh()
+void HistogramPanel::refreshContent()
 {
     rebuildChannels();
     updateSource();

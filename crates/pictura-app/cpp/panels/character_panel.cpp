@@ -243,7 +243,7 @@ QToolButton* toggleButton(QWidget* parent, const QString& name, const QString& t
 } // namespace
 
 CharacterPanel::CharacterPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
     , shownStyles_{TypeStyle{QString(), pictura::type_api::defaultCharacterSetting()}}
 {
     auto* layout = new QVBoxLayout(this);
@@ -832,7 +832,7 @@ void CharacterPanel::setTextSession(std::function<TextSession*()> session)
     session_ = std::move(session);
 }
 
-void CharacterPanel::refresh()
+void CharacterPanel::refreshContent()
 {
     if (applying_) {
         return;

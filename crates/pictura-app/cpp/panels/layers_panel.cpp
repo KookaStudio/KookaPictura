@@ -121,7 +121,7 @@ QPixmap labelSwatch(int label)
 }
 
 LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
     , colors_(colors)
 {
     setupOpacityShortcut();
@@ -464,9 +464,6 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
 
 void LayersPanel::setView(PictureView* view)
 {
-    if (viewConnection_) {
-        QObject::disconnect(viewConnection_);
-    }
     // A different view means a document switch: the mask solo view and the
     // filter are transient, so both reset. The layer solo snapshot belongs to
     // the outgoing document and stays in its Rust state. A replacement inside
@@ -497,9 +494,6 @@ void LayersPanel::setView(PictureView* view)
             proxy_->setFilter(defaultFilter);
         }
     }
-    if (viewConnection_) {
-        disconnect(viewConnection_);
-    }
     view_ = view;
     rememberedGeneration_ = view ? view->document_generation() : 0;
     model_->setView(view);
@@ -508,22 +502,6 @@ void LayersPanel::setView(PictureView* view)
     if (view_) {
         set_layers_panel_options(*view_, addCopyOnDuplicate_, useDefaultMasksOnFill_,
                                  addMaskByDefault_);
-        // One queued refresh per burst of changes; a synchronous refresh
-        // before it runs (New Layer from the panel) consumes it.
-        viewConnection_ = connect(view_, &PictureView::changed, this, [this] {
-            clearOpacityShortcut();
-            // A notifying edit supersedes any in-place visibility patch.
-            visibilityPatched_ = false;
-            if (refreshQueued_) {
-                return;
-            }
-            refreshQueued_ = true;
-            QTimer::singleShot(0, this, [this] {
-                if (refreshQueued_) {
-                    refresh();
-                }
-            });
-        });
     }
     refresh();
 }
@@ -541,9 +519,8 @@ void LayersPanel::refreshPatternAction()
     patternFill_->setToolTip(hasPatterns ? tr("Pattern") : tr("No patterns are loaded"));
 }
 
-void LayersPanel::refresh()
+void LayersPanel::refreshContent()
 {
-    refreshQueued_ = false;
     visibilityPatched_ = false;
     ++refreshCount_;
     refreshPatternAction();

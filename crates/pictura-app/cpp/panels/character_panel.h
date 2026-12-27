@@ -1,12 +1,13 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QList>
 #include <QtCore/QPoint>
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtCore/QVariant>
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
 
 #include "type_style_runs.h"
 
@@ -38,13 +39,13 @@ class PictureView;
 //
 // ponytail: no font style combo (the model's font style is not applied by the
 // renderer, as in the options bar) and no language (#517).
-class CharacterPanel : public QWidget {
+class CharacterPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit CharacterPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     // The open type session, if any: while one is open the panel edits that
     // session instead of the selected layer.
@@ -52,7 +53,6 @@ public:
     void setShowAsianOptions(bool on);
     void updatePanelMenu(QMenu* menu);
     void performPanelMenuAction(const QString& actionId);
-    void refresh();
 
     // The dense form's natural minimum width would raise the panel column's
     // shared floor; the column supplies the width, so report none.
@@ -79,6 +79,7 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void refreshContent() override;
     // An editable preset combo behind a scrub icon. `parse` reads typed or
     // picked text into a character set (false rejects it); `show` writes one as
     // text; `scrubFrom` is the value a drag starts at; `scrubTo` stores a

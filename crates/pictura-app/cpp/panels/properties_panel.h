@@ -1,10 +1,11 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
 
 #include "adjustment_target.h"
 #include "api/layers_api.h"
@@ -41,16 +42,15 @@ class PropertiesPixelLayer;
 // mask selection routes through Layers so a pending transform can veto it.
 class CommandRegistry;
 
-class PropertiesPanel : public QWidget {
+class PropertiesPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit PropertiesPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void updateLevelsClipping();
     void setTools(ToolController* tools);
-    void refresh();
     void thumbnailActivated(const QString& path, AdjustmentTarget target);
     void scheduleThresholdSelectionRefresh();
     // Commit a pending live edit before a footer command changes the layer.
@@ -120,6 +120,7 @@ signals:
     void distributeRequested(int edge);
 
 private:
+    void refreshContent() override;
     // The selected layer's path and its Layers-panel row, or empty / -1.
     QString activePath() const;
     void finishAdjustment();

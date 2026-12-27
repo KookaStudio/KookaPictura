@@ -1,5 +1,7 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include "adjustment_target.h"
 
 #include <QtGui/QCursor>
@@ -16,7 +18,6 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 #include <QtGui/QImage>
-#include <QtWidgets/QWidget>
 
 #include <functional>
 
@@ -62,19 +63,18 @@ class PercentField;
 class PictureView;
 class CommandRegistry;
 
-class LayersPanel : public QWidget {
+class LayersPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit LayersPanel(ColorState* colors = nullptr, QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     // Styles-panel drags (#512): a style dropped on a row that can carry one
     // is applied to that layer; `Shift` at the drop adds its effects.
     void installStyleDrops();
     void setChannelsPanel(ChannelsPanel* channels);
     void updateSelectiveColorAvailability();
-    void refresh();
     bool filterOpacityShortcut(QWidget* source, QEvent* event);
     void clearOpacityShortcut();
 
@@ -198,6 +198,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     friend class LayersPanelTestAccess;
 
     void syncControls();
@@ -412,10 +413,7 @@ private:
     PendingPreview gesture_;
     QTimer* previewTimer_ = nullptr;
     bool refreshing_ = false;
-    // A refresh is queued from `changed` and has not run yet.
-    bool refreshQueued_ = false;
     bool applyingTarget_ = false;
-    QMetaObject::Connection viewConnection_;
     QMetaObject::Connection visibilityConnection_;
     // The visibility signal patched the rows and the debounced pass has not
     // consumed that patch yet.

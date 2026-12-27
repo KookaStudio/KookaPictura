@@ -54,7 +54,7 @@ using namespace info_panel_detail;
 } // namespace
 
 InfoPanel::InfoPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(4, 4, 4, 4);
@@ -615,7 +615,7 @@ void InfoPanel::refreshToolLabel()
     toolLabel_->setText(lines.join(QLatin1Char('\n')));
 }
 
-void InfoPanel::refresh() { refresh(true); }
+void InfoPanel::refreshContent() { refresh(true); }
 
 void InfoPanel::updatePanelMenu(QMenu* menu)
 {

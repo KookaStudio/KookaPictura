@@ -432,10 +432,15 @@ void HistoryOptionsTest::autoSaveSnapshot()
     pictura::PictureView* view = newDocument();
     QVERIFY(view);
     QCOMPARE(pictura::history_api::snapshotCount(*view), 0);
+    auto* list = historyList();
+    QVERIFY(list);
+    const int before = list->count();
     const QString path = files_.filePath(QStringLiteral("auto-save.psd"));
     QVERIFY(window_->saveActiveAs(path));
     QCOMPARE(pictura::history_api::snapshotCount(*view), 1);
     QCOMPARE(pictura::history_api::snapshotLabel(*view, 0), QStringLiteral("Snapshot 1"));
+    QTRY_COMPARE_WITH_TIMEOUT(list->count(), before + 1, 1000);
+    QCOMPARE(list->item(0)->text(), QStringLiteral("Snapshot 1"));
 }
 
 void HistoryOptionsTest::invalidEditLeavesHistoryUnchanged()

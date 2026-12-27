@@ -23,7 +23,7 @@
 #include "document_registry.h"
 #include "panel_host.h"
 #include "panels/color_panel.h"
-#include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "qt_test_support.h"
@@ -122,6 +122,7 @@ class PanelHostTest : public QObject {
 private slots:
     void initTestCase();
     void buildColumnsToggleAndWorkspace();
+    void explicitRefreshAfterBind();
     void menuPlacement_data();
     void menuPlacement();
     void restorePlacement_data();
@@ -140,6 +141,34 @@ private:
 void PanelHostTest::initTestCase()
 {
     QVERIFY(stateHome_.isValid());
+}
+
+void PanelHostTest::explicitRefreshAfterBind()
+{
+    QMainWindow shell;
+    auto documents = std::make_unique<pictura::DocumentRegistry>(stubDocumentHooks(&shell),
+                                                                &shell);
+    pictura::CommandRegistry commands(&shell);
+    pictura::ColorState colors;
+    pictura::PanelHost::Hooks hooks;
+    hooks.saveSession = []() {};
+    hooks.activeView = []() -> pictura::PictureView* { return nullptr; };
+    hooks.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+    pictura::PanelHost host(&shell, documents.get(), &commands, &colors, nullptr, hooks);
+
+    pictura::SessionState state;
+    host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+    host.retargetDock();
+    const int binds = host.dockRetargetCount();
+    QVERIFY(host.layersPanel());
+    const int initial = layersTest(*host.layersPanel()).refreshCountForTest();
+    host.schedulePanelRefresh();
+    host.refreshPanels();
+    QCOMPARE(layersTest(*host.layersPanel()).refreshCountForTest(), initial + 1);
+    // negative window: the scheduled pass must not repeat an explicit refresh
+    QTest::qWait(250);
+    QCOMPARE(layersTest(*host.layersPanel()).refreshCountForTest(), initial + 1);
+    QCOMPARE(host.dockRetargetCount(), binds);
 }
 
 void PanelHostTest::buildColumnsToggleAndWorkspace()
