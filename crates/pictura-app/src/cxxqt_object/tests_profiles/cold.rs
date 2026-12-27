@@ -4,7 +4,8 @@
 //! Run with
 //! `cargo test -p pictura_app --lib first_full_edit_profile -- --ignored --nocapture`.
 //! Set `PICTURA_PROFILE_PSD` to use a local document; otherwise a generated
-//! fixture is used.
+//! fixture is used. Set `PICTURA_PROFILE_CPU_REFERENCE` to an independent
+//! raw planar RGBA8 file for exact post-edit verification in every sample.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,10 +16,11 @@ use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::impl_core::{
     last_backend, refresh_calls, reset_last_backend, reset_refresh_calls,
 };
-use crate::cxxqt_object::metrics;
 use crate::cxxqt_object::open_jobs::{apply_opened, decode_psd};
+use crate::cxxqt_object::{metrics, picture};
 use pictura_core::{BitDepth, ColorMode, Document, LayerMask, LayerStack, PsdRect};
 use pictura_render::cold_profile::{Cohort, Report, PRIMARY, REGION, REPEATED_FULL};
+use pictura_render::Backend;
 
 const CHILD: &str = "cxxqt_object::tests_profiles::cold::first_full_edit_child";
 const SAMPLES: usize = 3;
@@ -79,22 +81,23 @@ fn temp_dir(label: &str) -> PathBuf {
     path
 }
 
-/// The topmost visible, unlocked pixel layer with opacity below 255 and area.
-fn compatible_target(doc: &Document) -> Result<usize, String> {
+/// Preserve the generated direction even when a higher opaque root exists.
+fn compatible_target(doc: &Document, local: bool) -> Result<usize, String> {
     doc.layers
         .iter()
         .enumerate()
         .rev()
-        .find(|(_, layer)| {
+        .filter(|(_, layer)| {
             layer.visible
-                && !layer.is_group()
+                && layer.kind() == pictura_core::LayerKind::Pixel
+                && !layer.background
                 && !layer.clipping
                 && layer.lock.bits() == 0
-                && layer.opacity < 255
+                && (local || layer.opacity < 255)
                 && layer.rect.width() > 0
                 && layer.rect.height() > 0
-                && !layer.has_adjustment_content()
         })
+        .min_by_key(|(_, layer)| layer.opacity == 255)
         .map(|(index, _)| index)
         .ok_or_else(|| "requested profile input has no compatible edit target".to_string())
 }
@@ -108,85 +111,93 @@ fn resolve_input(explicit: Option<&Path>, generated: &Path) -> Result<PathBuf, S
     }
 }
 
-fn set_opacity(view: &mut PictureViewRust, index: usize, value: u8) {
-    view.session
-        .doc
-        .as_mut()
-        .expect("open document")
-        .layers
-        .get_mut(index)
-        .expect("edit target")
-        .opacity = value;
-}
-
-fn open_and_edit(path: &Path, gpu: bool, metrics_on: bool) -> (PictureViewRust, usize) {
+fn open(path: &Path, gpu: bool, metrics_on: bool) -> PictureViewRust {
     metrics::set_for_this_thread(metrics_on);
-    let started = Instant::now();
     let opened = decode_psd(
-        path.to_str().expect("utf-8 path"),
+        path.to_str().expect("invalid profile input path"),
         pictura_codec::Policy::Preserve,
         gpu,
         &|_, _| {},
     )
-    .expect("production decode");
+    .expect("production decode failed");
     let mut view = PictureViewRust {
         gpu_compute: gpu,
         ..Default::default()
     };
     apply_opened(&mut view, opened);
-    let opening = started.elapsed();
-    assert!(!opening.is_zero());
+    assert!(!view.session.read_only(), "read-only profile input");
+    view
+}
 
-    let index = compatible_target(view.session.doc.as_ref().expect("document")).expect("target");
-    let original = view
-        .session
-        .doc
-        .as_ref()
-        .unwrap()
-        .layers
-        .get(index)
-        .unwrap()
-        .opacity;
-    let alternate = if original == 255 { 128 } else { 255 };
+struct Frame {
+    pixels: pictura_core::PixelBuffer,
+    elapsed: u64,
+    composite: Option<u64>,
+    backend: Backend,
+}
+
+fn edit(view: &mut PictureViewRust, index: usize, opacity: u8, metrics_on: bool) -> Frame {
     reset_refresh_calls();
     reset_last_backend();
-    set_opacity(&mut view, index, alternate);
-    let edit = Instant::now();
+    metrics::set_for_this_thread(metrics_on);
+    let previous = picture::composites_so_far();
+    let started = Instant::now();
+    let doc = view.session.doc.as_mut().unwrap();
+    assert_eq!(
+        pictura_render::set_opacity_paths(doc, &[&index.to_string()], opacity),
+        1
+    );
     let _ = view.apply_edit("Opacity", Edit::Full);
     view.reset_pyramid();
-    let first_edit = edit.elapsed();
-    assert_eq!(refresh_calls(), 1, "exactly one full composite");
-    assert!(!first_edit.is_zero());
-    (view, index)
-}
-
-fn digest(bytes: &[u8]) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
-}
-
-fn cohort(gpu: bool, metrics_on: bool) -> Cohort {
-    Cohort {
-        mode: "application".to_string(),
-        input: "generated-app-v1".to_string(),
-        edit_recipe: "opacity-a-to-b".to_string(),
-        machine: std::env::var("PICTURA_PROFILE_MACHINE").unwrap_or_else(|_| "unspecified".into()),
-        build: if cfg!(debug_assertions) {
-            "debug".to_string()
-        } else {
-            "release".to_string()
-        },
-        threads: std::env::var("RAYON_NUM_THREADS")
-            .ok()
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_else(rayon::current_num_threads) as u32,
-        requested_backend: if gpu { "gpu" } else { "cpu" }.to_string(),
-        executed_backend: "cpu".to_string(),
-        fallback: None,
-        metrics: if metrics_on { "on" } else { "off" }.to_string(),
+    // Layered RGB8 documents defer rendering until a consumer asks for pixels.
+    let read = metrics_on.then(Instant::now);
+    let pixels = picture::picture(view.session.doc.as_ref().unwrap(), view).into_owned();
+    let finished = Instant::now();
+    let elapsed = finished.duration_since(started).as_nanos() as u64;
+    let read_ns = read.map(|time| finished.duration_since(time).as_nanos() as u64);
+    assert_eq!(refresh_calls(), 1);
+    let (backend, composite) = match (last_backend(), picture::composites_so_far() - previous) {
+        (Some(backend), 0) => (backend, metrics::phase_ns("recomposite_full_composite")),
+        // picture_region's uncached read uses the CPU region compositor.
+        (None, 1) => (Backend::Cpu, read_ns),
+        _ => panic!("expected exactly one observed full render"),
+    };
+    Frame {
+        pixels,
+        elapsed,
+        composite,
+        backend,
     }
+}
+
+fn undo(view: &mut PictureViewRust, index: usize, original: u8) {
+    let PictureViewRust {
+        session,
+        layer_target,
+        ..
+    } = view;
+    let doc = session.doc.as_mut().unwrap();
+    session
+        .history
+        .undo_live(doc, &mut session.selection, layer_target)
+        .expect("undo opacity");
+    assert_eq!(doc.layers.get(index).unwrap().opacity, original);
+    view.reset_pyramid();
+}
+
+fn open_and_edit(path: &Path, metrics_on: bool) -> (PictureViewRust, usize) {
+    let mut view = open(path, false, metrics_on);
+    let doc = view.session.doc.as_ref().unwrap();
+    let index = compatible_target(doc, true).expect("target");
+    let original = doc.layers.get(index).unwrap().opacity;
+    let alternate = if original == 255 { 128 } else { 255 };
+    let frame = edit(&mut view, index, alternate, metrics_on);
+    assert!(frame.elapsed > 0);
+    assert!(
+        frame.pixels.data
+            == pictura_render::composite_rgba(view.session.doc.as_ref().unwrap()).data
+    );
+    (view, index)
 }
 
 fn median(values: &[u64]) -> u64 {
@@ -209,8 +220,19 @@ fn wait_for(mut child: std::process::Child) -> std::process::ExitStatus {
     }
 }
 
-fn run_child(input: &Path, report: &Path, gpu: bool, metrics_on: bool) -> std::process::ExitStatus {
-    let child = Command::new(std::env::current_exe().expect("test binary"))
+fn run_child(
+    input: &Path,
+    report: &Path,
+    local: bool,
+    metrics_on: bool,
+    reference: Option<&Path>,
+) -> std::process::ExitStatus {
+    let mut command = Command::new(std::env::current_exe().expect("test binary"));
+    command.env_remove("PICTURA_PROFILE_CPU_REFERENCE");
+    if let Some(path) = reference {
+        command.env("PICTURA_PROFILE_CPU_REFERENCE", path);
+    }
+    let child = command
         .arg("--exact")
         .arg(CHILD)
         .arg("--ignored")
@@ -218,9 +240,15 @@ fn run_child(input: &Path, report: &Path, gpu: bool, metrics_on: bool) -> std::p
         .env("PICTURA_COLD_CHILD", "1")
         .env("PICTURA_COLD_INPUT", input)
         .env("PICTURA_PROFILE_REPORT", report)
-        .env("PICTURA_COLD_GPU", if gpu { "1" } else { "0" })
+        .env("PICTURA_COLD_GENERATED", if local { "0" } else { "1" })
+        .env("PICTURA_COLD_GPU", "0")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .env("PICTURA_METRICS", if metrics_on { "1" } else { "0" })
-        .env("RAYON_NUM_THREADS", "4")
+        .env(
+            "RAYON_NUM_THREADS",
+            std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "4".into()),
+        )
         .spawn()
         .expect("spawn profile child");
     wait_for(child)
@@ -247,7 +275,19 @@ fn first_full_edit_follows_production_open() {
     let dir = temp_dir("sequence");
     let input = dir.join("input.psd");
     write_input(&input, 96, 64);
-    let (view, _) = open_and_edit(&input, false, false);
+    let (view, index) = open_and_edit(&input, false);
+    assert_eq!(index, 5);
+    assert_eq!(
+        view.session
+            .doc
+            .as_ref()
+            .unwrap()
+            .layers
+            .get(index)
+            .unwrap()
+            .opacity,
+        255
+    );
     let doc = view.session.doc.as_ref().unwrap();
     let shown = crate::cxxqt_object::picture::picture(doc, &view).into_owned();
     assert!(shown.data == pictura_render::composite_rgba(doc).data);
@@ -271,7 +311,15 @@ fn profile_local_input_errors_are_redacted() {
     for layer in doc.layers.iter_mut() {
         layer.opacity = 255;
     }
-    let error = compatible_target(&doc).expect_err("no compatible target");
+    assert!(compatible_target(&doc, false).is_err());
+    assert_eq!(compatible_target(&doc, true).unwrap(), 5);
+    doc.layers.get_mut(3).unwrap().opacity = 100;
+    doc.layers.get_mut(4).unwrap().opacity = 190;
+    assert_eq!(compatible_target(&doc, true).unwrap(), 4);
+    for layer in doc.layers.iter_mut() {
+        layer.visible = false;
+    }
+    let error = compatible_target(&doc, true).expect_err("no compatible target");
     assert!(!error.is_empty());
     std::fs::remove_dir_all(dir).ok();
 }
@@ -281,21 +329,59 @@ fn profile_metrics_preserve_open_edit_and_saved_samples() {
     let dir = temp_dir("exact");
     let input = dir.join("input.psd");
     write_input(&input, 96, 64);
+    check_save(&dir, &input);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn opaque_local_profile_is_reversible() {
+    let dir = temp_dir("opaque");
+    let input = dir.join("sentinel-name.psd");
+    let mut doc = scene(96, 64);
+    doc.layers.get_mut(5).unwrap().opacity = 255;
+    let bytes = pictura_codec::write_psd(&doc).unwrap();
+    std::fs::write(&input, &bytes).unwrap();
+    let mut view = open(&input, false, false);
+    let original = pictura_render::composite_rgba(view.session.doc.as_ref().unwrap());
+    let index = compatible_target(view.session.doc.as_ref().unwrap(), true).unwrap();
+    let frame = edit(&mut view, index, 128, false);
+    assert!(matches!(frame.backend, Backend::Cpu));
+    assert!(frame.composite.is_none());
+    assert!(frame.pixels.data != original.data);
+    undo(&mut view, index, 255);
+    assert!(picture::picture(view.session.doc.as_ref().unwrap(), &view).data == original.data);
+    check_save(&dir, &input);
+    let output = dir.join("opaque.report");
+    let reference = dir.join("reference.bin");
+    std::fs::write(&reference, original.data.as_ref()).unwrap();
+    assert!(!run_child(&input, &output, true, false, Some(&reference)).success());
+    assert!(!output.exists());
+    std::fs::write(&reference, frame.pixels.data.as_ref()).unwrap();
+    assert!(run_child(&input, &output, true, true, Some(&reference)).success());
+    let report = Report::read(&output).unwrap();
+    assert!(report.cohort.input.starts_with("local-"));
+    assert_eq!(report.cohort.edit_recipe, "opacity-255-to-128");
+    assert!(!report.render().contains("sentinel-name"));
+    assert!(report.metrics.contains_key("first_edit_composite"));
+    assert!(std::fs::read(&input).unwrap() == bytes);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+fn check_save(dir: &Path, input: &Path) {
     let off = dir.join("off");
     let on = dir.join("on");
-    assert!(run_save_child(&input, &off, false).success());
-    assert!(run_save_child(&input, &on, true).success());
-    assert_eq!(
-        std::fs::read(off.join("composite.bin")).unwrap(),
-        std::fs::read(on.join("composite.bin")).unwrap(),
+    assert!(run_save_child(input, &off, false).success());
+    assert!(run_save_child(input, &on, true).success());
+    assert!(
+        std::fs::read(off.join("composite.bin")).unwrap()
+            == std::fs::read(on.join("composite.bin")).unwrap(),
         "composite is identical with metrics on/off"
     );
-    assert_eq!(
-        std::fs::read(off.join("saved.psd")).unwrap(),
-        std::fs::read(on.join("saved.psd")).unwrap(),
+    assert!(
+        std::fs::read(off.join("saved.psd")).unwrap()
+            == std::fs::read(on.join("saved.psd")).unwrap(),
         "saved samples are identical with metrics on/off"
     );
-    std::fs::remove_dir_all(dir).ok();
 }
 
 #[test]
@@ -306,23 +392,47 @@ fn first_full_edit_profile() {
     }
     let dir = temp_dir("parent");
     let generated = dir.join("generated.psd");
-    write_input(&generated, 1200, 800);
+
     let explicit = std::env::var_os("PICTURA_PROFILE_PSD").map(PathBuf::from);
     let input = resolve_input(explicit.as_deref(), &generated).expect("profile input");
 
-    for sample in 0..SAMPLES {
-        let report = dir.join(format!("off-{sample}.report"));
-        let status = run_child(&input, &report, false, false);
-        assert!(status.success(), "metrics-off child failed: {status}");
-        let parsed = Report::read(&report).expect("read report");
-        assert_eq!(parsed.cohort.metrics, "off");
-        assert!(parsed.metrics[PRIMARY] > 0);
+    if explicit.is_none() {
+        write_input(&generated, 1200, 800);
     }
-    let attribution = dir.join("on.report");
-    let status = run_child(&input, &attribution, false, true);
-    assert!(status.success(), "metrics-on child failed: {status}");
-    let parsed = Report::read(&attribution).expect("read attribution report");
-    assert!(parsed.metrics.contains_key("first_edit_composite"));
+    let reference = std::env::var_os("PICTURA_PROFILE_CPU_REFERENCE").map(PathBuf::from);
+    let mut first = None;
+    for metrics_on in [false, true] {
+        for sample in 0..SAMPLES {
+            let report = dir.join(format!("{metrics_on}-{sample}.report"));
+            let status = run_child(
+                &input,
+                &report,
+                explicit.is_some(),
+                metrics_on,
+                reference.as_deref(),
+            );
+            assert!(
+                status.success(),
+                "unsupported input or profile child failed: {status}"
+            );
+            let parsed = Report::read(&report).expect("read report");
+            assert_eq!(parsed.cohort.metrics, if metrics_on { "on" } else { "off" });
+            assert_eq!(
+                parsed.metrics.contains_key("first_edit_composite"),
+                metrics_on
+            );
+            assert!(parsed.metrics[PRIMARY] > 0);
+            assert_eq!(parsed.revision, pictura_testkit::COLD_REVISION);
+            let mut identity = parsed.cohort.clone();
+            identity.metrics.clear();
+            let current = (identity, parsed.digests.clone());
+            assert!(
+                first.get_or_insert_with(|| current.clone()) == &current,
+                "workload or output changed across children"
+            );
+            eprint!("{}", parsed.render());
+        }
+    }
     std::fs::remove_dir_all(dir).ok();
 }
 
@@ -338,64 +448,36 @@ fn first_full_edit_child() {
     let gpu = std::env::var("PICTURA_COLD_GPU").as_deref() == Ok("1");
     let metrics_on = std::env::var("PICTURA_METRICS").as_deref() == Ok("1");
 
-    metrics::set_for_this_thread(metrics_on);
+    let local = std::env::var("PICTURA_COLD_GENERATED").as_deref() != Ok("1");
     let started = Instant::now();
-    let opened = decode_psd(
-        input.to_str().expect("utf-8 path"),
-        pictura_codec::Policy::Preserve,
-        gpu,
-        &|_, _| {},
-    )
-    .expect("production decode");
-    let opening_composite = metrics::phase_ns("opening_composite");
-    let mut view = PictureViewRust {
-        gpu_compute: gpu,
-        ..Default::default()
-    };
-    apply_opened(&mut view, opened);
+    let mut view = open(&input, gpu, metrics_on);
     let opening = started.elapsed().as_nanos() as u64;
-
-    let index = compatible_target(view.session.doc.as_ref().expect("document")).expect("target");
-    let original = view
-        .session
-        .doc
-        .as_ref()
-        .unwrap()
-        .layers
-        .get(index)
-        .unwrap()
-        .opacity;
-    let alternate = if original == 255 { 128 } else { 255 };
-    let shown = |view: &PictureViewRust| {
-        let doc = view.session.doc.as_ref().unwrap();
-        crate::cxxqt_object::picture::picture(doc, view)
-            .data
-            .to_vec()
+    let doc = view.session.doc.as_ref().unwrap();
+    let opening_composite = if doc.composite_is_authoritative() {
+        metrics::phase_ns("opening_composite")
+    } else {
+        None
     };
-    let before = shown(&view);
-    reset_refresh_calls();
-    reset_last_backend();
-    metrics::set_for_this_thread(metrics_on);
-    set_opacity(&mut view, index, alternate);
-    let started = Instant::now();
-    let _ = view.apply_edit("Opacity", Edit::Full);
-    view.reset_pyramid();
-    let first_edit = started.elapsed().as_nanos() as u64;
-    let first_edit_composite = metrics::phase_ns("recomposite_full_composite");
-    assert_eq!(refresh_calls(), 1);
-    let after = shown(&view);
-    assert_ne!(before, after, "the first edit changes pixels");
-
+    let index = compatible_target(doc, local).expect("target");
+    let original = doc.layers.get(index).unwrap().opacity;
+    let alternate = if original == 255 { 128 } else { 255 };
+    let first = edit(&mut view, index, alternate, metrics_on);
     let mut repeated = Vec::new();
-    for _ in 0..3 {
-        set_opacity(&mut view, index, original);
-        let _ = view.apply_edit("Reset", Edit::Full);
-        view.reset_pyramid();
-        set_opacity(&mut view, index, alternate);
-        let started = Instant::now();
-        let _ = view.apply_edit("Opacity", Edit::Full);
-        view.reset_pyramid();
-        repeated.push(started.elapsed().as_nanos() as u64);
+    for iteration in 0..3 {
+        undo(&mut view, index, original);
+        if iteration == 0 {
+            let before = picture::picture(view.session.doc.as_ref().unwrap(), &view);
+            assert!(
+                before.data != first.pixels.data,
+                "profile edit has no visible effect"
+            );
+        }
+        let next = edit(&mut view, index, alternate, metrics_on);
+        assert!(
+            next.pixels.data == first.pixels.data,
+            "repeated edit differs"
+        );
+        repeated.push(next.elapsed);
     }
 
     let region = view
@@ -414,28 +496,49 @@ fn first_full_edit_child() {
         regions.push(started.elapsed().as_nanos() as u64);
     }
 
-    let mut report = Report::new(cohort(gpu, metrics_on));
-    report.set_metric(PRIMARY, opening.saturating_add(first_edit));
+    if let Some(reference) = std::env::var_os("PICTURA_PROFILE_CPU_REFERENCE") {
+        assert!(!gpu, "CPU reference requires forced CPU");
+        let expected = std::fs::read(reference).expect("missing CPU reference");
+        assert!(
+            first.pixels.data.as_ref() == expected.as_slice(),
+            "CPU reference mismatch"
+        );
+    }
+    let kind = if local { "local" } else { "generated-app-v1" };
+    let id =
+        pictura_testkit::cold_input_id(kind, std::fs::File::open(input).expect("profile input"));
+    let mut report = Report::new(Cohort::observed(
+        "application",
+        id,
+        format!("opacity-{original}-to-{alternate}"),
+        pictura_testkit::COLD_BUILD,
+        gpu,
+        first.backend,
+        metrics_on,
+    ));
+    report.revision = pictura_testkit::COLD_REVISION.into();
+    report.set_metric(PRIMARY, opening.saturating_add(first.elapsed));
     report.set_metric("opening", opening);
-    report.set_metric("first_edit", first_edit);
+    report.set_metric("first_edit", first.elapsed);
     if let Some(ns) = opening_composite {
         report.set_metric("opening_composite", ns);
     }
-    if let Some(ns) = first_edit_composite {
+    if let Some(ns) = first.composite {
         report.set_metric("first_edit_composite", ns);
     }
     report.set_metric(REPEATED_FULL, median(&repeated));
     report.set_metric(REGION, median(&regions));
-    report.cohort.executed_backend = match last_backend() {
-        Some(pictura_render::Backend::Gpu) => "gpu",
-        _ => "cpu",
-    }
-    .to_string();
-    if gpu && !pictura_render::gpu_available() {
-        report.cohort.fallback = Some("unavailable".to_string());
-    }
-    report.set_digest("output", digest(&after));
-    report.write(&output).expect("write report");
+    report.set_digest(
+        "output",
+        format!(
+            "{:016x}",
+            pictura_testkit::hash_bytes(first.pixels.data.as_ref())
+        ),
+    );
+    assert!(
+        report.write(&output).is_ok(),
+        "could not write profile report"
+    );
 }
 
 #[test]
@@ -449,12 +552,14 @@ fn profile_save_child() {
         std::env::var_os("PICTURA_COLD_OUTPUT_DIR").expect("PICTURA_COLD_OUTPUT_DIR"),
     );
     let metrics_on = std::env::var("PICTURA_METRICS").as_deref() == Ok("1");
-    let (view, _) = open_and_edit(&input, false, metrics_on);
+    let (view, _) = open_and_edit(&input, metrics_on);
     let doc = view.session.doc.as_ref().unwrap();
     let composite = crate::cxxqt_object::picture::picture(doc, &view)
         .data
         .to_vec();
     let saved = pictura_codec::write_psd(&pictura_render::save_view(doc)).expect("save");
+    let reopened = pictura_codec::read_psd(&saved).expect("decode saved document");
+    assert!(pictura_render::composite_rgba(&reopened).data.as_ref() == composite.as_slice());
     std::fs::write(output.join("composite.bin"), composite).expect("write composite");
     std::fs::write(output.join("saved.psd"), saved).expect("write saved");
 }
@@ -464,7 +569,21 @@ fn first_full_edit_child_failure_is_reported() {
     let dir = temp_dir("failure");
     let missing = dir.join("missing.psd");
     let report = dir.join("failure.report");
-    let status = run_child(&missing, &report, false, false);
+    let status = run_child(&missing, &report, true, false, None);
     assert!(!status.success(), "a missing input must fail the child");
+    let mut doc = scene(96, 64);
+    for layer in doc.layers.iter_mut() {
+        layer.visible = false;
+    }
+    std::fs::write(&missing, pictura_codec::write_psd(&doc).unwrap()).unwrap();
+    assert!(!run_child(&missing, &report, true, false, None).success());
+    let mut invisible = Document::new(96, 64, ColorMode::Rgb, BitDepth::Eight);
+    invisible.layers = LayerStack::from_layers(vec![
+        pixel_layer("floor", 96, 64, (0, 0, 0)),
+        pixel_layer("identical", 96, 64, (0, 0, 0)),
+    ]);
+    std::fs::write(&missing, pictura_codec::write_psd(&invisible).unwrap()).unwrap();
+    assert!(!run_child(&missing, &report, true, false, None).success());
+    assert!(!report.exists());
     std::fs::remove_dir_all(dir).ok();
 }

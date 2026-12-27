@@ -5,6 +5,18 @@
 //! into one comparison space (planar, 8-bit is enough for M0) and apply a
 //! per-operation-class tolerance.
 
+/// Build-time identities shared by the engine and application test binaries.
+pub const COLD_REVISION: &str = env!("COLD_REVISION");
+pub const COLD_BUILD: &str = env!("COLD_BUILD");
+
+/// Anonymous workload identity. Stream large private documents outside timing.
+pub fn cold_input_id(kind: &str, mut input: impl std::io::Read) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    std::io::copy(&mut input, &mut hash).expect("read profile input");
+    format!("{kind}-{:x}", hash.finalize())
+}
+
 /// Result of comparing two same-shaped buffers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diff {

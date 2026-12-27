@@ -16,7 +16,7 @@ use std::path::Path;
 /// Protocol identity written into every report.
 pub const PROTOCOL: &str = "cold-composite-responsiveness";
 /// Protocol version.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// Primary metric: cold end-to-end time in nanoseconds.
 pub const PRIMARY: &str = "primary";
@@ -85,13 +85,58 @@ pub struct PhaseReport {
     pub nested: bool,
 }
 
+impl Cohort {
+    /// Capture the executing pool and observed first frame after timing.
+    pub fn observed(
+        mode: &str,
+        input: String,
+        edit_recipe: String,
+        build: &str,
+        gpu: bool,
+        backend: crate::Backend,
+        metrics: bool,
+    ) -> Self {
+        let fallback = if gpu && matches!(backend, crate::Backend::Cpu) {
+            #[cfg(feature = "gpu")]
+            let available = crate::gpu_available();
+            #[cfg(not(feature = "gpu"))]
+            let available = false;
+            Some(if available { "declined" } else { "unavailable" }.into())
+        } else {
+            None
+        };
+        Self {
+            mode: mode.into(),
+            input,
+            edit_recipe,
+            machine: std::env::var("PICTURA_PROFILE_MACHINE")
+                .unwrap_or_else(|_| "unspecified".into()),
+            build: format!(
+                "{build}-assertions{}-gpu{}-software{}",
+                cfg!(debug_assertions),
+                cfg!(feature = "gpu"),
+                cfg!(feature = "software-gpu")
+            ),
+            threads: rayon::current_num_threads() as u32,
+            requested_backend: if gpu { "gpu" } else { "cpu" }.into(),
+            executed_backend: match backend {
+                crate::Backend::Gpu => "gpu",
+                crate::Backend::Cpu => "cpu",
+            }
+            .into(),
+            fallback,
+            metrics: if metrics { "on" } else { "off" }.into(),
+        }
+    }
+}
+
 impl Report {
     /// An empty report for `cohort`.
     pub fn new(cohort: Cohort) -> Self {
         Self {
             protocol: PROTOCOL.to_string(),
             version: VERSION,
-            revision: String::new(),
+            revision: "unknown".into(),
             cohort,
             metrics: BTreeMap::new(),
             phases: BTreeMap::new(),
@@ -386,10 +431,28 @@ pub fn compare(baseline: &[Report], candidate: &[Report]) -> Comparison {
     if baseline.is_empty() || candidate.is_empty() {
         return invalid("empty cohort");
     }
+    for batch in [baseline, candidate] {
+        if batch.iter().any(|r| r.revision != batch[0].revision) {
+            return invalid("mixed revisions in one batch");
+        }
+    }
     let first = &baseline[0];
     for report in baseline.iter().chain(candidate) {
-        if report.protocol != first.protocol || report.version != first.version {
+        if report.protocol != PROTOCOL || report.version != VERSION {
             return invalid("protocol/version mismatch");
+        }
+        if report.revision.trim().is_empty()
+            || report.cohort.build.trim().is_empty()
+            || report.cohort.input.trim().is_empty()
+            || !matches!(report.cohort.mode.as_str(), "application" | "engine")
+            || report.cohort.machine.trim().is_empty()
+            || report.cohort.edit_recipe.trim().is_empty()
+            || !matches!(report.cohort.requested_backend.as_str(), "cpu" | "gpu")
+            || !matches!(report.cohort.executed_backend.as_str(), "cpu" | "gpu")
+            || report.cohort.threads == 0
+            || report.cohort.metrics != "off"
+        {
+            return invalid("incomplete identity or attribution sample");
         }
         if report.cohort != first.cohort {
             return invalid("cohort mismatch");
@@ -632,6 +695,57 @@ mod tests {
         let mut text = report(1, 1, 1).render();
         text.push_str("metric.primary=NaN\n");
         assert!(Report::parse(&text).is_err());
+    }
+
+    #[test]
+    fn cold_profile_rejects_unlike_inputs_and_builds() {
+        let sample = |input: &[u8], build: &str| {
+            let mut r = report(100, 50, 20);
+            r.revision = pictura_testkit::COLD_REVISION.into();
+            r.cohort = Cohort::observed(
+                "application",
+                pictura_testkit::cold_input_id("local", input),
+                "opacity-255-to-128".into(),
+                build,
+                false,
+                crate::Backend::Cpu,
+                false,
+            );
+            r.set_digest("output", "same");
+            Report::parse(&r.render()).unwrap()
+        };
+        let base = vec![sample(b"one", "dev-app"); 3];
+        assert!(!base[0].revision.is_empty());
+        assert_eq!(base[0].cohort.threads, rayon::current_num_threads() as u32);
+        assert_eq!(compare(&base, &base).outcome, Outcome::Inconclusive);
+        for other in [sample(b"two", "dev-app"), sample(b"one", "release")] {
+            assert_eq!(compare(&base, &vec![other; 3]).outcome, Outcome::Invalid);
+        }
+        let mut incomplete = base.clone();
+        for r in &mut incomplete {
+            r.cohort.executed_backend.clear();
+        }
+        assert_eq!(compare(&incomplete, &incomplete).outcome, Outcome::Invalid);
+        let mut missing_recipe = base.clone();
+        for r in &mut missing_recipe {
+            r.cohort.edit_recipe.clear();
+        }
+        assert_eq!(
+            compare(&missing_recipe, &missing_recipe).outcome,
+            Outcome::Invalid
+        );
+        let mut mixed = base.clone();
+        mixed[0].revision = "different".into();
+        assert_eq!(compare(&base, &mixed).outcome, Outcome::Invalid);
+        let mut legacy = base.clone();
+        legacy[0].version = 1;
+        assert_eq!(compare(&legacy, &legacy).outcome, Outcome::Invalid);
+        let mut attribution = base.clone();
+        attribution[0].cohort.metrics = "on".into();
+        assert_eq!(
+            compare(&attribution, &attribution).outcome,
+            Outcome::Invalid
+        );
     }
 
     #[test]
