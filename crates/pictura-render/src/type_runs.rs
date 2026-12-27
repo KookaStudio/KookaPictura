@@ -8,9 +8,11 @@
 //! ponytail: CS6's line metrics for mixed type have no oracle here, and kerning
 //! and ligatures stop at a run boundary.
 
+use std::ops::Range;
+
 use pictura_core::{
-    CharacterAttrs, CharacterRun, PixelBuffer, PsdRect, RasterRequest, Rasterizer, ShapedGlyph,
-    TextDirection, TextStyle, TextStyleSheet, TypeSpec,
+    CharacterAttrs, CharacterOverrides, CharacterRun, PixelBuffer, PsdRect, RasterRequest,
+    Rasterizer, ShapedGlyph, TextDirection, TextStyle, TextStyleSheet, TypeSpec,
 };
 use unicode_bidi::{BidiInfo, Level};
 
@@ -63,14 +65,68 @@ pub(crate) fn restyle_runs(
     let Some(style) = style else {
         return;
     };
+    let kept = spec.overrides.character.clone();
+    set_on_runs(spec, style, &kept);
+    *spec = fit_type_runs(spec.clone());
+}
+
+/// Set the fields `style` holds, except those `kept` sets, on every run.
+pub(crate) fn set_on_runs(
+    spec: &mut TypeSpec,
+    style: &CharacterOverrides,
+    kept: &CharacterOverrides,
+) {
     for run in &mut spec.runs {
         let family = run.character.font_family.clone();
-        style.apply_except(&spec.overrides.character, &mut run.character);
+        style.apply_except(kept, &mut run.character);
         if run.character.font_family != family {
             run.font = None;
         }
     }
-    *spec = fit_type_runs(spec.clone());
+}
+
+/// Replace the byte `range` of `spec`'s text; the runs follow.
+fn splice_text(spec: &mut TypeSpec, range: Range<usize>, replacement: &str) {
+    let units = |text: &str| text.encode_utf16().count();
+    pictura_core::splice_runs(
+        &mut spec.runs,
+        units(&spec.text[..range.start]),
+        units(&spec.text[range.clone()]),
+        units(replacement),
+    );
+    spec.text.replace_range(range, replacement);
+}
+
+/// Replace the byte ranges `matches` (in text order) of `spec`'s text, each
+/// replacement in the style of the characters it stands for.
+pub(crate) fn replace_text_ranges(
+    spec: &mut TypeSpec,
+    matches: &[(usize, usize)],
+    replacement: &str,
+) {
+    for &(start, end) in matches.iter().rev() {
+        splice_text(spec, start..end, replacement);
+    }
+}
+
+/// Set `spec`'s text to `text`: what they share at either end keeps its styles.
+pub(crate) fn change_text(spec: &mut TypeSpec, text: &str) {
+    let shared = |a: &str, b: &str| -> usize {
+        let pairs = a.chars().zip(b.chars());
+        pairs
+            .take_while(|(x, y)| x == y)
+            .map(|(x, _)| x.len_utf8())
+            .sum()
+    };
+    let start = shared(&spec.text, text);
+    let (old, new) = (&spec.text[start..], &text[start..]);
+    let pairs = old.chars().rev().zip(new.chars().rev());
+    let tail: usize = pairs
+        .take_while(|(x, y)| x == y)
+        .map(|(x, _)| x.len_utf8())
+        .sum();
+    let end = spec.text.len() - tail;
+    splice_text(spec, start..end, &text[start..text.len() - tail]);
 }
 
 /// Give the runs that name no face the PostScript name `old`, the layer's

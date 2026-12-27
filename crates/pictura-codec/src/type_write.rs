@@ -403,10 +403,19 @@ pub(crate) fn existing_engine_tree(text_desc: &[u8]) -> Option<EngineValue> {
 
 /// Whether this type layer's runs can be reproduced by a single style.
 pub fn type_tool_has_uniform_runs(tool: &TypeTool) -> bool {
+    uniform(tool, &["StyleRun", "ParagraphRun"])
+}
+
+/// Whether this type layer's paragraphs all share one style.
+pub fn type_tool_has_uniform_paragraphs(tool: &TypeTool) -> bool {
+    uniform(tool, &["ParagraphRun"])
+}
+
+fn uniform(tool: &TypeTool, keys: &[&str]) -> bool {
     let Some(root) = existing_engine_tree(&tool.text_desc) else {
         return false;
     };
-    ["StyleRun", "ParagraphRun"].into_iter().all(|key| {
+    keys.iter().all(|key| {
         let Some(EngineValue::List(runs)) =
             crate::engine_data::path(&root, &["EngineDict", key, "RunArray"])
         else {

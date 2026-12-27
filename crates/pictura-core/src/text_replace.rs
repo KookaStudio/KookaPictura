@@ -10,16 +10,11 @@ pub struct ReplaceOptions {
     pub whole_word: bool,
 }
 
-/// Replace every match of `find` with `replacement`, returning the new text and
-/// the number of matches. An empty `find` changes nothing.
-pub fn replace_matches(
-    text: &str,
-    find: &str,
-    replacement: &str,
-    options: &ReplaceOptions,
-) -> (String, usize) {
+/// The byte ranges of every match of `find`, in text order. An empty `find`
+/// matches nothing.
+pub fn find_matches(text: &str, find: &str, options: &ReplaceOptions) -> Vec<(usize, usize)> {
     if find.is_empty() {
-        return (text.to_string(), 0);
+        return Vec::new();
     }
     let mut matches = Vec::new();
     if options.forward {
@@ -36,6 +31,18 @@ pub fn replace_matches(
         }
         matches.reverse();
     }
+    matches
+}
+
+/// Replace every match of `find` with `replacement`, returning the new text and
+/// the number of matches. An empty `find` changes nothing.
+pub fn replace_matches(
+    text: &str,
+    find: &str,
+    replacement: &str,
+    options: &ReplaceOptions,
+) -> (String, usize) {
+    let matches = find_matches(text, find, options);
     let mut out = String::with_capacity(text.len());
     let mut cursor = 0;
     for (start, end) in &matches {

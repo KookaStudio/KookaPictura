@@ -267,6 +267,30 @@ fn runs_read_back_as_written() {
 }
 
 #[test]
+fn runs_that_differ_only_in_private_attributes_read_back() {
+    let mut mixed = spec("one two six", false);
+    mixed.runs = vec![
+        run(4, "Liberation Sans", 36.0),
+        run(3, "Liberation Sans", 36.0),
+        run(4, "Liberation Sans", 36.0),
+    ];
+    mixed.runs[1].character.font_style = "Bold".into();
+    mixed.runs[2].character.oldstyle = true;
+    let tool = author_type_tool(&mixed, [0.0, 0.0, 9.0, 9.0], None, None);
+    let read: Vec<_> = read_style(&tool)
+        .runs
+        .into_iter()
+        .map(|r| (r.len, r.character))
+        .collect();
+    let wrote: Vec<_> = mixed
+        .runs
+        .into_iter()
+        .map(|r| (r.len, r.character))
+        .collect();
+    assert_eq!(read, wrote);
+}
+
+#[test]
 fn editing_one_run_keeps_the_others() {
     let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00a\x00b\x00c\x00\r) >> \
             /StyleRun << /RunArray [ \

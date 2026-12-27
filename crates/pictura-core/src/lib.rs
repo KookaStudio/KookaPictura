@@ -100,12 +100,12 @@ pub use text_render::{
     layout_lines, FontPolicy, GlyphMask, LayoutLine, LayoutParams, PlacedGlyph, RasterRequest,
     Rasterizer, ShapedGlyph, TextAlign, TextLayout, TextProvenance,
 };
-pub use text_replace::{replace_matches, ReplaceOptions};
+pub use text_replace::{find_matches, replace_matches, ReplaceOptions};
 pub use tiled_plane::{
     DenseRef, Residency, SharedTile, TileData, TileDecode, TileMut, TileRect, TileRef, TileSample,
     TileState, TILE,
 };
-pub use type_runs::{normalize_runs, CharacterRun};
+pub use type_runs::{clip_runs, merge_runs, normalize_runs, splice_runs, CharacterRun};
 pub use type_tool::{
     AntiAlias, CharacterAttrs, CharacterOverrides, CharacterStyle, Composer, DynamicBlock,
     DynamicPosition, DynamicShape, DynamicText, Justify, KerningMode, Leading, NamedStyleAttrs,

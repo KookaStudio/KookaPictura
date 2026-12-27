@@ -1052,13 +1052,12 @@ pub(super) fn type_replace_text(
             let Some(spec) = pictura_render::type_layer_spec(layer) else {
                 continue;
             };
-            let (next, count) =
-                pictura_core::replace_matches(&spec.text, &find, &replace, &options);
-            if count == 0 {
+            let matches = pictura_core::find_matches(&spec.text, &find, &options);
+            if matches.is_empty() {
                 continue;
             }
-            if pictura_render::replace_variable_text(doc, &target, &next) {
-                changed += count;
+            if pictura_render::replace_type_matches(doc, &target, &matches, &replace) {
+                changed += matches.len();
             }
         }
         if changed == 0 {

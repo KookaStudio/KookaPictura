@@ -248,25 +248,27 @@ fn recolor_layer(doc: &mut Document, path: &str, rgb: [u8; 3]) -> bool {
             changed
         }
         LayerKind::Text => {
-            if !layer
-                .type_tool()
-                .is_some_and(pictura_codec::type_tool_has_uniform_runs)
-            {
-                return false;
-            }
-            let Some(mut spec) = pictura_render::type_layer_spec(layer) else {
+            let (Some(tool), Some(mut spec)) =
+                (layer.type_tool(), pictura_render::type_layer_spec(layer))
+            else {
                 return false;
             };
-            if spec.rgba()[..3] == [r, g, b] {
+            // Runs the spec holds are kept; ones it cannot hold would be lost.
+            let kept = pictura_codec::type_tool_has_uniform_runs(tool)
+                || (!spec.runs.is_empty() && pictura_codec::type_tool_has_uniform_paragraphs(tool));
+            if !kept {
                 return false;
             }
-            let [alpha, ..] = spec.character.fill_color;
-            spec.character.fill_color = [
-                alpha,
-                f64::from(r) / 255.0,
-                f64::from(g) / 255.0,
-                f64::from(b) / 255.0,
-            ];
+            let mut changed = false;
+            let runs = spec.runs.iter_mut().map(|run| &mut run.character);
+            for character in std::iter::once(&mut spec.character).chain(runs) {
+                changed |= character.rgba()[..3] != [r, g, b];
+                let [_, rgb @ ..] = &mut character.fill_color;
+                *rgb = [r, g, b].map(|v| f64::from(v) / 255.0);
+            }
+            if !changed {
+                return false;
+            }
             spec.overrides.character.fill_color = Some(spec.character.fill_color);
             pictura_render::replace_type_layer(doc, path, &spec)
         }

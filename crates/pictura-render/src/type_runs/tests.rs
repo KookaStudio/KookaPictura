@@ -217,3 +217,110 @@ fn a_named_style_sets_only_what_it_defines_on_each_run() {
         .collect();
     assert_eq!(got, [(6, 20.0, 50.0), (5, 60.0, 50.0)]);
 }
+
+fn layer_runs(doc: &Document, path: &str) -> Vec<(usize, f64, f64)> {
+    let spec = crate::type_layer_spec(crate::resolve_path(doc, path).unwrap()).unwrap();
+    let runs = spec.runs.iter();
+    runs.map(|r| (r.len, r.character.size, r.character.tracking))
+        .collect()
+}
+
+fn document_with(spec: &TypeSpec) -> (Document, String) {
+    let mut doc = Document::new(
+        600,
+        400,
+        pictura_core::ColorMode::Rgb,
+        pictura_core::BitDepth::Eight,
+    );
+    let path = crate::add_type_layer(&mut doc, "", spec);
+    (doc, path)
+}
+
+#[test]
+fn replaced_text_keeps_the_styles_around_it() {
+    let spec = mixed(&[("a ", 20.0), ("red", 60.0), (" a cat", 30.0)]);
+    let options = pictura_core::ReplaceOptions {
+        forward: true,
+        case_sensitive: true,
+        whole_word: true,
+    };
+    let (mut doc, path) = document_with(&spec);
+    let matches = pictura_core::find_matches(&spec.text, "a", &options);
+    assert!(crate::replace_type_matches(
+        &mut doc, &path, &matches, "longer"
+    ));
+    let text = |doc: &Document| {
+        crate::type_layer_spec(crate::resolve_path(doc, &path).unwrap())
+            .unwrap()
+            .text
+    };
+    assert_eq!(text(&doc), "longer red longer cat");
+    let sizes = [(7, 20.0, 0.0), (3, 60.0, 0.0), (11, 30.0, 0.0)];
+    assert_eq!(layer_runs(&doc, &path), sizes);
+
+    // A data set gives the whole text: only its changed middle is restyled.
+    assert!(crate::replace_variable_text(
+        &mut doc,
+        &path,
+        "longer orange longer cat"
+    ));
+    assert_eq!(text(&doc), "longer orange longer cat");
+    let sizes = [(7, 20.0, 0.0), (6, 60.0, 0.0), (11, 30.0, 0.0)];
+    assert_eq!(layer_runs(&doc, &path), sizes);
+
+    // Line breaks count once and match whichever way they are written.
+    for text in ["one\n", "longer\n"] {
+        let (mut doc, path) = document_with(&mixed(&[("one\r", 20.0), ("two\rsix", 60.0)]));
+        for breaks in ["\n", "\r\n"] {
+            let text = format!("{text}two\nsix").replace('\n', breaks);
+            assert!(crate::replace_variable_text(&mut doc, &path, &text));
+            let first = text.find(breaks).unwrap() + 1;
+            let sizes = [(first, 20.0, 0.0), (7, 60.0, 0.0)];
+            assert_eq!(layer_runs(&doc, &path), sizes, "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn a_redefined_style_restyles_every_run() {
+    let (mut doc, path) = document_with(&mixed(&[("small ", 20.0), ("large", 60.0)]));
+    let tracking = |value| pictura_core::CharacterOverrides {
+        tracking: Some(value),
+        ..Default::default()
+    };
+    doc.text_styles
+        .create_character_style("Tight", tracking(50.0))
+        .unwrap();
+    assert!(crate::apply_type_style(&mut doc, &path, "Tight", false));
+    crate::edit_named_style(
+        &mut doc,
+        crate::NamedStyleEdit {
+            from: "Tight",
+            to: "Wide",
+            attrs: pictura_core::NamedStyleAttrs::Character(tracking(200.0)),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        layer_runs(&doc, &path),
+        [(6, 20.0, 200.0), (5, 60.0, 200.0)]
+    );
+}
+
+#[test]
+fn warping_a_mixed_layer_stores_the_one_style_it_shows() {
+    let (mut doc, path) = document_with(&mixed(&[("small ", 20.0), ("large", 60.0)]));
+    let read =
+        |doc: &Document| crate::type_layer_spec(crate::resolve_path(doc, &path).unwrap()).unwrap();
+    let mut spec = read(&doc);
+    spec.warp = pictura_core::warp::TextWarp {
+        style: pictura_core::warp::WarpStyle::Arc,
+        bend: 50.0,
+        ..Default::default()
+    };
+    assert!(crate::replace_type_layer(&mut doc, &path, &spec));
+    let layer = crate::resolve_path(&doc, &path).unwrap();
+    let style = layer.type_tool().unwrap().style.clone().unwrap();
+    assert!(style.runs.is_empty());
+    assert_eq!(style.character.size, 20.0);
+}

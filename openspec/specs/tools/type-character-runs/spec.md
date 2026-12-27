@@ -35,6 +35,26 @@ selected layer and keep every other difference between its runs.
 - **WHEN** a color is set on a selected layer whose words differ in size, with no session open
 - **THEN** every word takes the color and keeps its size
 
+#### Scenario: Font style by family [tcr_font_style]
+
+- **WHEN** a font style is picked for text in two families and one lacks it
+- **THEN** the family that has the style takes it, and the other takes its Regular
+
+#### Scenario: Filling the layer [tcr_fill]
+
+- **WHEN** a swatch is applied to a layer whose words differ in size
+- **THEN** every word takes the color and keeps its size
+
+#### Scenario: Menu toggles [tcr_menu_toggle]
+
+- **WHEN** a Type menu character toggle that only the first word has is chosen twice
+- **THEN** it turns on for all the text, then off for all of it
+
+#### Scenario: Redefining a named style [tcr_style_edit]
+
+- **WHEN** the character style applied to a mixed layer is redefined
+- **THEN** every run takes the attributes that changed and keeps its other differences
+
 ### Requirement: Fields show a mixed selection as blank
 
 A field whose attribute differs within the selection SHALL be blank, and leaving
@@ -55,6 +75,11 @@ at the caret.
 
 - **WHEN** text is typed before, inside, and after a styled word, and part of it is deleted
 - **THEN** the remaining characters keep their styles and the lengths match the text
+
+#### Scenario: Replaced text [tcr_replace]
+
+- **WHEN** Find and Replace Text or a data set changes text before and inside a styled word
+- **THEN** each replacement takes the style of the text it replaces, and all other text keeps its own
 
 ### Requirement: Mixed type lays out by run
 
@@ -94,6 +119,11 @@ not model.
 - **WHEN** a layer with three fonts, sizes, and colors is saved and reopened
 - **THEN** its runs, text, and pixels are the same
 
+#### Scenario: Font style of one word [tcr_private]
+
+- **WHEN** runs differ only in font style or an OpenType feature, and the layer is committed
+- **THEN** each run reads back with its own
+
 #### Scenario: Imported runs [tcr_import]
 
 - **WHEN** one word of an imported two-run layer is edited
@@ -113,3 +143,8 @@ change in a session SHALL apply to all their text.
 
 - **WHEN** a character of vertical type is selected and resized
 - **THEN** all its text takes the size
+
+#### Scenario: Warping mixed type [tcr_warp]
+
+- **WHEN** a mixed layer is warped
+- **THEN** it shows and stores its first run's style only

@@ -8,8 +8,8 @@
 //! the document readable.
 
 use pictura_core::{
-    normalize_runs, AntiAlias, CharacterAttrs, CharacterRun, Composer, Justify, KerningMode,
-    Leading, ParagraphAttrs, TextDirection, TextStyle, DEFAULT_LANGUAGE,
+    clip_runs, AntiAlias, CharacterAttrs, CharacterRun, Composer, Justify, KerningMode, Leading,
+    ParagraphAttrs, TextDirection, TextStyle, DEFAULT_LANGUAGE,
 };
 
 use crate::error::PsdError;
@@ -168,7 +168,8 @@ pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
     }
 }
 
-/// The text's runs, empty unless it has several styles. `RunLengthArray`
+/// One run per style entry, empty with fewer than two. Neighbours may be equal
+/// here and still differ in what the text descriptor adds. `RunLengthArray`
 /// counts the closing return EngineData adds, which the runs do not cover.
 fn extract_runs(
     root: &EngineValue,
@@ -198,7 +199,7 @@ fn extract_runs(
             }
         })
         .collect();
-    normalize_runs(runs, text)
+    clip_runs(runs, text)
 }
 
 /// One style run's font name and effective character attributes.

@@ -14,8 +14,6 @@
 //! ponytail: vertical type sets every character upright on a fixed
 //! `ascent + descent` cell — no `vert` alternates, rotated Latin, or tate-chu-yoko.
 
-use std::borrow::Cow;
-
 use pictura_core::{
     AntiAlias, BitDepth, Channel, CharacterAttrs, ColorMode, Document, Layer, LayerBlock,
     LayoutLine, LockFlags, PixelBuffer, PlacedGlyph, PsdRect, RasterRequest, TextAlign, TextLayout,
@@ -618,8 +616,23 @@ pub fn replace_variable_text(doc: &mut Document, path: &str, text: &str) -> bool
     let Some(mut spec) = crate::resolve_path(doc, path).and_then(type_layer_spec) else {
         return false;
     };
+    crate::type_runs::change_text(&mut spec, &type_lines(text).join("\r"));
+    // The caller's own line breaks are stored.
     spec.text = text.into();
-    let spec = crate::type_runs::fit_type_runs(spec);
+    replace_type_content(doc, path, &spec, true)
+}
+
+/// Replace the byte ranges `matches` of the type layer's text at `path`.
+pub fn replace_type_matches(
+    doc: &mut Document,
+    path: &str,
+    matches: &[(usize, usize)],
+    replacement: &str,
+) -> bool {
+    let Some(mut spec) = crate::resolve_path(doc, path).and_then(type_layer_spec) else {
+        return false;
+    };
+    crate::type_runs::replace_text_ranges(&mut spec, matches, replacement);
     replace_type_content(doc, path, &spec, true)
 }
 
@@ -632,14 +645,13 @@ fn replace_type_content(
     if !rgb8(doc) {
         return false;
     }
-    let mut spec = Cow::Borrowed(spec);
-    if let Some(style) = crate::resolve_path(doc, path)
-        .and_then(|layer| layer.type_tool()?.style.as_ref())
-        .filter(|_| !spec.runs.is_empty())
+    let mut spec = crate::type_runs::fit_type_runs(spec.clone());
+    if let Some(style) =
+        crate::resolve_path(doc, path).and_then(|layer| layer.type_tool()?.style.as_ref())
     {
-        crate::type_runs::keep_face_names(&mut spec.to_mut().runs, style);
+        crate::type_runs::keep_face_names(&mut spec.runs, style);
     }
-    let spec = spec.as_ref();
+    let spec = &spec;
     let Some((existing, font_name, rect, bounds, was_blank)) = crate::resolve_path(doc, path)
         .and_then(|layer| Some((layer.rect, layer.type_tool()?)))
         .map(|(rect, tool)| {
