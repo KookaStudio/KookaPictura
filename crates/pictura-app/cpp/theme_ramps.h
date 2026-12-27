@@ -193,7 +193,7 @@ const Ramp kLight1Ramp = {
     QColor(0xe4, 0xe4, 0xe4), // surfacePanel
     QColor(),                 // surfaceColorFooter (the surface; see rampFor)
     QColor(),                 // layerSelected (derived from surfaceRecessed)
-    QColor(),                 // contentLayerSelected (falls back to contentOnSelection)
+    QColor(25, 25, 25),       // contentLayerSelected (neutral grey down to level 0)
     QColor(0xc0, 0xc0, 0xc0), // borderSubtle
     QColor(),                 // borderHeader (derived from surfaceHeader)
     QColor(),                 // borderColumn (falls back to borderSubtle)

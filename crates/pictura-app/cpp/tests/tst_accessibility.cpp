@@ -17,6 +17,8 @@
 #include "panels/angle_dial.h"
 #include "panels/color_panel.h"
 #include "panels/histogram_view.h"
+#include "panels/layer_row_delegate.h"
+#include "panels/layers_panel_model.h"
 #include "panels/swatches_panel.h"
 #include "tab_spinner.h"
 #include "api/layers_bridge.h"
@@ -37,6 +39,8 @@
 #include <QtCore/QScopeGuard>
 #include <QtGui/QAccessible>
 #include <QtGui/QPainter>
+#include <QtGui/QStandardItemModel>
+#include <QtWidgets/QStyleOptionViewItem>
 #include <QtSvg/QSvgRenderer>
 #include <QtTest/QtTest>
 #include <QtWidgets/QCheckBox>
@@ -58,6 +62,7 @@ private slots:
     void paintedControls();
     void canvas();
     void modes();
+    void selectedLayerContrast();
     void lightArtwork();
 };
 
@@ -367,6 +372,71 @@ static double luminance(const QColor& color)
     };
     return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF())
         + 0.0722 * linear(color.blueF());
+}
+
+void AccessibilityTest::selectedLayerContrast()
+{
+    using Family = Theme::ThemeFamily;
+    const auto original = loadPreferences();
+    const auto familyBefore = Theme::currentFamily();
+    const int levelBefore = Theme::currentLevel();
+    const auto restore = qScopeGuard([&] {
+        accessibility::configure(original);
+        Theme::apply(familyBefore, levelBefore);
+    });
+    QObject owner;
+    LayerRowDelegate delegate(&owner);
+    delegate.setThumbnailSize(0);
+    QStandardItemModel model(1, 1);
+    const auto index = model.index(0, 0);
+    model.setData(index, QStringLiteral("Smart Object"), Qt::DisplayRole);
+    model.setData(index, QStringLiteral("0"), PathRole);
+    QStyleOptionViewItem option;
+    option.rect = QRect(0, 0, 280, 36);
+    option.font.setPixelSize(18);
+    const auto label = delegate.nameRect(option.rect, index, option.font);
+
+    for (bool highContrast : {false, true}) {
+        auto settings = original;
+        settings.highContrast = highContrast;
+        accessibility::configure(settings);
+        for (auto family : {Family::Light, Family::Sand, Family::Flamingo, Family::Dark}) {
+            for (int level = 0; level < Theme::kLevelCount; ++level) {
+                Theme::apply(family, level);
+                for (auto group : {QPalette::Active, QPalette::Inactive}) {
+                    option.state = QStyle::State_Enabled | QStyle::State_Selected;
+                    if (group == QPalette::Active)
+                        option.state |= QStyle::State_Active | QStyle::State_HasFocus;
+                    option.palette = qApp->palette();
+                    option.palette.setCurrentColorGroup(group);
+                    for (bool quickMask : {false, true}) {
+                        owner.setProperty("quickMaskActivePath", quickMask ? QStringLiteral("0") : QString());
+                        QImage row(option.rect.size(), QImage::Format_RGB32);
+                        QPainter painter(&row);
+                        delegate.paint(&painter, option, index);
+                        painter.end();
+                        const QColor surface = row.pixelColor(260, 18);
+                        if (quickMask)
+                            QCOMPARE(surface, Theme::tokenColor(QStringLiteral("quick-mask-active")));
+                        else if (highContrast)
+                            QCOMPARE(surface, option.palette.highlight().color());
+                        const bool lightInk = quickMask || highContrast || family == Family::Dark;
+                        const QColor ink = lightInk ? option.palette.highlightedText().color()
+                            : Theme::tokenColor(QStringLiteral("content-layer-selected"));
+                        const double fg = luminance(ink), bg = luminance(surface);
+                        if (Theme::isLightFamily(family) || highContrast)
+                            QVERIFY((qMax(fg, bg) + 0.05) / (qMin(fg, bg) + 0.05) >= 4.5);
+                        int painted = 0;
+                        for (int y = label.top(); y <= label.bottom(); ++y)
+                            for (int x = label.left(); x <= label.right(); ++x)
+                                if (qAbs(row.pixelColor(x, y).lightness() - ink.lightness()) < 12)
+                                    ++painted;
+                        QVERIFY(painted > 5);
+                    }
+                }
+            }
+        }
+    }
 }
 
 void AccessibilityTest::lightArtwork()
