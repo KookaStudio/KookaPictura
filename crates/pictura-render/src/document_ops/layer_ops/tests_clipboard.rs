@@ -203,6 +203,7 @@ fn paste_inserts_a_layer_above_the_target_with_the_mask_as_alpha() {
         pixel_layer("top", 4, 4, 9),
     ]);
     let clip = Clip {
+        cmyk: None,
         rect: prect(0, 0, 2, 1),
         rgba: vec![1, 2, 3, 255, 4, 5, 6, 200],
         mask: vec![128, 255],
@@ -314,6 +315,7 @@ fn cut_then_paste_in_place_restores_the_pixels() {
 fn paste_refuses_a_malformed_clip() {
     let mut doc = doc_with(vec![pixel_layer("base", 4, 4, 40)]);
     let clip = Clip {
+        cmyk: None,
         rect: prect(0, 0, 2, 2),
         rgba: vec![0; 4],
         mask: vec![255; 4],
@@ -351,6 +353,7 @@ fn a_foreign_image_becomes_a_fully_covered_clip_at_the_origin() {
 #[test]
 fn masked_rgba_folds_the_selection_into_alpha() {
     let clip = Clip {
+        cmyk: None,
         rect: prect(0, 0, 2, 1),
         rgba: vec![9, 9, 9, 255, 9, 9, 9, 200],
         mask: vec![128, 0],

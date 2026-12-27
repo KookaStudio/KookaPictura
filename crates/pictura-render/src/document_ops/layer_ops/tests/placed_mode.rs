@@ -437,3 +437,85 @@ fn pasted_red_outside_cmyk_is_unchanged() {
         assert!(doc.source.cmyk_encodings().is_empty());
     }
 }
+
+fn paste_at_origin(doc: &mut Document, path: &str, clip: &crate::Clip) -> String {
+    let created = crate::paste_clip(doc, path, clip, (0, 0), crate::PasteMode::Plain, None);
+    assert!(!created.is_empty());
+    created
+}
+
+// [paste_cmyk_same]
+#[test]
+fn matching_cmyk_copies_keep_colour_and_plates() {
+    let mut doc = coated_document();
+    let mut path = paste_at_origin(&mut doc, "0", &clip(&RED.repeat(4)));
+    let expected = coated_red();
+    let plates = doc.source.cmyk_encodings().get(expected).unwrap();
+    for _ in 0..2 {
+        let copied = crate::copy_layer(&doc, &path, None).unwrap();
+        path = paste_at_origin(&mut doc, &path, &copied);
+        assert_eq!(shown_rgb(&doc), expected);
+    }
+    for copied in [
+        crate::copy_layer(&doc, &path, None).unwrap(),
+        crate::copy_merged(&doc, &composite_rgba(&doc), None).unwrap(),
+        crate::copy_merged_region(&doc, None, |_| composite_rgba(&doc)).unwrap(),
+    ] {
+        let mut destination = coated_document();
+        paste_at_origin(&mut destination, "0", &copied);
+        assert_eq!(shown_rgb(&destination), expected);
+        assert_eq!(
+            destination.source.cmyk_encodings().get(expected),
+            Some(plates)
+        );
+        let reopened = save_and_reopen(&destination);
+        assert_eq!(shown_rgb(&reopened), expected);
+        assert_eq!(stored_rgb(&reopened), expected);
+    }
+}
+
+// [paste_cmyk_same]
+#[test]
+fn matching_cmyk_copy_crops_retained_plates() {
+    let mut doc = coated_document();
+    let mut rgba = [255; 16];
+    rgba[12..].copy_from_slice(&RED);
+    paste_at_origin(&mut doc, "0", &clip(&rgba));
+    let source = save_and_reopen(&doc);
+    let selection = pictura_core::Plane::from(vec![0, 0, 0, 255]);
+    let coverage = pictura_core::Coverage::for_canvas(&selection, 2, 2).unwrap();
+    let copied = crate::copy_layer(&source, "1", Some(&coverage)).unwrap();
+    let mut destination = coated_document();
+    paste_at_origin(&mut destination, "0", &copied);
+    let expected = coated_red();
+    assert_eq!(shown_rgb(&destination), expected);
+    let reopened = save_and_reopen(&destination);
+    assert_eq!(shown_rgb(&reopened), expected);
+    assert_eq!(stored_rgb(&reopened), expected);
+    let original = source.layers[1].source_channels.as_ref().unwrap();
+    let pasted = reopened.layers[1].source_channels.as_ref().unwrap();
+    for id in 0..4 {
+        let plate = |store: &pictura_core::SourceChannels| {
+            store
+                .retained_channel(store.rect, store.depth, id)
+                .unwrap()
+                .narrow_to_u8()
+        };
+        assert_eq!(plate(pasted), [plate(original)[3]]);
+    }
+}
+
+// [paste_cmyk_cross]
+#[test]
+fn different_cmyk_profiles_map_to_destination() {
+    let mut source = doc_in(ColorMode::Cmyk);
+    let path = paste_at_origin(&mut source, "0", &clip(&RED.repeat(4)));
+    assert_eq!(shown_rgb(&source), [255, 0, 0]);
+    let copied = crate::copy_layer(&source, &path, None).unwrap();
+    let mut destination = coated_document();
+    paste_at_origin(&mut destination, "0", &copied);
+    let expected = coated_red();
+    assert_eq!(shown_rgb(&destination), expected);
+    assert!(destination.source.cmyk_encodings().get(expected).is_some());
+    assert_eq!(shown_rgb(&save_and_reopen(&destination)), expected);
+}
