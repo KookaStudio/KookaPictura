@@ -19,8 +19,10 @@
 | `tcr_font_style` | Pick a style one of two families lacks | The other keeps Regular | `tst_type_character_runs::fontStyleStaysWithinEachFamily` |
 | `tcr_fill` | Apply a swatch to a mixed layer | All take the color; sizes kept | `tst_type_character_runs::swatchFillsEveryRun` |
 | `tcr_menu_toggle` | Choose Swash twice when only the first word has it | On for all, then off | `tst_type_character_runs::menuToggleTurnsOnForAll` |
-| `tcr_style_edit` | Redefine and rename the applied style | Every run takes the change; sizes kept | `pictura-render::a_redefined_style_restyles_every_run` |
+| `tcr_style_edit` | Redefine and rename the applied style | Every run takes the change; sizes kept | `pictura-render::a_redefined_style_restyles_every_run`, `pictura-render::a_redefined_style_leaves_manual_formatting`, `pictura-render::a_restyled_run_names_its_new_face` |
 | `tcr_replace` | Replace two words around a styled one, then the styled one | Styles stay with their text | `pictura-render::replaced_text_keeps_the_styles_around_it` |
+| `tcr_replace_value` | Replace a bold value, its label, and two values at once | Values keep their own style | `pictura-render::a_replaced_value_keeps_its_style` |
+| `tcr_replace_breaks` | Give the same text with each kind of line break | Same pixels | `pictura-render::every_line_break_paints_the_same` |
 | `tcr_private` | Make one word bold, another Oldstyle; read back | Each keeps its own | `pictura-codec::runs_that_differ_only_in_private_attributes_read_back`, `tst_type_character_runs::fontStyleOfOneWordIsKept` |
 | `tcr_warp` | Warp a mixed layer | One stored style | `pictura-render::warping_a_mixed_layer_stores_the_one_style_it_shows` |
 | An unmodeled key survives a re-set | Re-set a one-run layer that carries an unknown key | Key and value kept | `pictura-codec::re_author_preserves_unmodeled_keys_and_merges_the_model` |

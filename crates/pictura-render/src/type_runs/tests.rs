@@ -324,3 +324,147 @@ fn warping_a_mixed_layer_stores_the_one_style_it_shows() {
     assert!(style.runs.is_empty());
     assert_eq!(style.character.size, 20.0);
 }
+
+#[test]
+fn a_replaced_value_keeps_its_style() {
+    let sizes = |pieces: &[(&str, f64)], text: &str| -> Vec<(usize, f64)> {
+        let (mut doc, path) = document_with(&mixed(pieces));
+        assert!(crate::replace_variable_text(&mut doc, &path, text));
+        let runs = layer_runs(&doc, &path).into_iter();
+        runs.map(|(len, size, _)| (len, size)).collect()
+    };
+    let price = [("Price: ", 20.0), ("5", 60.0)];
+    assert_eq!(sizes(&price, "Price: 15"), [(7, 20.0), (2, 60.0)]);
+    assert_eq!(sizes(&price, "Price: 50"), [(7, 20.0), (2, 60.0)]);
+    assert_eq!(sizes(&price, "Price 15"), [(6, 20.0), (2, 60.0)]);
+    assert_eq!(sizes(&price, "Cost: 15"), [(6, 20.0), (2, 60.0)]);
+    assert_eq!(sizes(&price, "Price: on request"), [(7, 20.0), (10, 60.0)]);
+    let city = [("in ", 20.0), ("Rome", 60.0), (" now", 20.0)];
+    assert_eq!(
+        sizes(&city, "in New York now"),
+        [(3, 20.0), (8, 60.0), (4, 20.0)]
+    );
+    // Two changes: the text between them keeps its own style.
+    let two = [("5", 60.0), (" and ", 20.0), ("6", 60.0)];
+    assert_eq!(sizes(&two, "15 and 16"), [(2, 60.0), (5, 20.0), (2, 60.0)]);
+    // Other words take the styles of the ones they stand for.
+    let phrase = [("Buy ", 20.0), ("red", 60.0), (" apples", 20.0)];
+    assert_eq!(
+        sizes(&phrase, "Get green pears"),
+        [(4, 20.0), (5, 60.0), (6, 20.0)]
+    );
+    // One word in two styles keeps the characters it shares.
+    let word = [("5", 60.0), ("kg", 20.0)];
+    assert_eq!(sizes(&word, "50kg"), [(2, 60.0), (2, 20.0)]);
+}
+
+#[test]
+fn every_line_break_paints_the_same() {
+    let painted = |breaks: &str| {
+        let (mut doc, path) = document_with(&mixed(&[("one\rtwo\r", 20.0), ("six", 60.0)]));
+        let text = "uno\ndue\nsix".replace('\n', breaks);
+        assert!(crate::replace_variable_text(&mut doc, &path, &text));
+        let layer = crate::resolve_path(&doc, &path).unwrap();
+        let planes = layer.channels().iter().map(|c| c.data.to_vec());
+        (layer.rect, planes.collect::<Vec<_>>())
+    };
+    let one = painted("\r");
+    assert!(painted("\n") == one, "\\n");
+    assert!(painted("\r\n") == one, "\\r\\n");
+}
+
+#[test]
+fn a_redefined_style_leaves_manual_formatting() {
+    let style = |size, tracking| pictura_core::CharacterOverrides {
+        size: Some(size),
+        tracking: Some(tracking),
+        ..Default::default()
+    };
+    let (mut doc, path) = document_with(&mixed(&[("a ", 20.0), ("b ", 60.0), ("c", 20.0)]));
+    let styles = &mut doc.text_styles;
+    // The layer stores the fractional tracking as 0.
+    styles
+        .create_character_style("Body", style(20.0, 0.4))
+        .unwrap();
+    assert!(crate::apply_type_style(&mut doc, &path, "Body", false));
+    // By hand: a size on the first word, which the layer records, and tracking
+    // on the last, which it does not.
+    let mut spec = crate::type_layer_spec(crate::resolve_path(&doc, &path).unwrap()).unwrap();
+    let run = |len, size, tracking| CharacterRun {
+        len,
+        font: None,
+        character: CharacterAttrs {
+            size,
+            tracking,
+            ..spec.character.clone()
+        },
+    };
+    spec.runs = vec![run(2, 40.0, 0.0), run(2, 20.0, 0.0), run(1, 20.0, 75.0)];
+    spec.character = spec.runs[0].character.clone();
+    spec.overrides.character.size = Some(40.0);
+    assert!(crate::replace_type_layer(&mut doc, &path, &spec));
+    crate::edit_named_style(
+        &mut doc,
+        crate::NamedStyleEdit {
+            from: "Body",
+            to: "Body",
+            attrs: pictura_core::NamedStyleAttrs::Character(style(30.0, 10.0)),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        layer_runs(&doc, &path),
+        [(2, 40.0, 10.0), (2, 30.0, 10.0), (1, 30.0, 75.0)]
+    );
+}
+
+#[test]
+fn a_restyled_run_names_its_new_face() {
+    let family = "Run Face Test";
+    for (style, bytes) in [
+        (
+            "Regular",
+            &include_bytes!("../../../../assets/fonts/NotoSans-Regular.ttf")[..],
+        ),
+        (
+            "Bold",
+            &include_bytes!("../../../../assets/fonts/NotoSans-Bold.ttf")[..],
+        ),
+    ] {
+        assert!(crate::fonts::register_font(family, style, bytes.to_vec()));
+    }
+    let mut spec = mixed(&[("small ", 20.0), ("large", 60.0)]);
+    for run in &mut spec.runs {
+        run.character.font_family = family.into();
+        run.character.font_style = "Regular".into();
+    }
+    let (mut doc, path) = document_with(&fit_type_runs(spec));
+    let style = |name: &str| pictura_core::CharacterOverrides {
+        font_family: Some(family.into()),
+        font_style: Some(name.into()),
+        ..Default::default()
+    };
+    let faces = |doc: &Document| -> Vec<Option<String>> {
+        let bytes = pictura_codec::write_psd(doc).expect("writes");
+        let back = pictura_codec::read_psd(&bytes).expect("reads");
+        let layer = crate::resolve_path(&back, &path).unwrap();
+        let runs = layer.type_tool().unwrap().style.clone().unwrap().runs;
+        runs.into_iter().map(|run| run.font).collect()
+    };
+    doc.text_styles
+        .create_character_style("Face", style("Regular"))
+        .unwrap();
+    assert!(crate::apply_type_style(&mut doc, &path, "Face", false));
+    let named = |style| vec![crate::font_postscript_name(family, style); 2];
+    assert_ne!(faces(&doc), named("Bold"));
+    crate::edit_named_style(
+        &mut doc,
+        crate::NamedStyleEdit {
+            from: "Face",
+            to: "Face",
+            attrs: pictura_core::NamedStyleAttrs::Character(style("Bold")),
+        },
+    )
+    .unwrap();
+    assert_eq!(faces(&doc), named("Bold"));
+}

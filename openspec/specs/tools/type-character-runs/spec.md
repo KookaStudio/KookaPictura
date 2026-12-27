@@ -53,7 +53,7 @@ selected layer and keep every other difference between its runs.
 #### Scenario: Redefining a named style [tcr_style_edit]
 
 - **WHEN** the character style applied to a mixed layer is redefined
-- **THEN** every run takes the attributes that changed and keeps its other differences
+- **THEN** each run takes the changes to the attributes it still has from the style, names the face it now uses, and keeps what was set on it by hand
 
 ### Requirement: Fields show a mixed selection as blank
 
@@ -80,6 +80,16 @@ at the caret.
 
 - **WHEN** Find and Replace Text or a data set changes text before and inside a styled word
 - **THEN** each replacement takes the style of the text it replaces, and all other text keeps its own
+
+#### Scenario: Replaced value [tcr_replace_value]
+
+- **WHEN** a data set changes `Price: 5` to `Price: 15` and only the `5` is bold
+- **THEN** the whole `15` is bold
+
+#### Scenario: Line breaks in replaced text [tcr_replace_breaks]
+
+- **WHEN** a data set gives mixed text whose lines end in `\r`, `\n`, or `\r\n`
+- **THEN** every form shows the same pixels, each style on its own characters
 
 ### Requirement: Mixed type lays out by run
 

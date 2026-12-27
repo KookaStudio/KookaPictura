@@ -2,7 +2,8 @@
 //! the applied-reference rewrite and the type re-resolution it owns.
 
 use pictura_core::{
-    CharacterOverrides, Document, Layer, LayerStack, NamedStyleAttrs, ResolvedStyle, StyleError,
+    CharacterAttrs, Document, Layer, LayerStack, NamedStyleAttrs, ResolvedStyle, StyleError,
+    StyleOverrides, TypeSpec,
 };
 
 /// One named character or paragraph style edit. `from == to` writes attributes
@@ -39,28 +40,53 @@ pub fn edit_named_style(doc: &mut Document, edit: NamedStyleEdit<'_>) -> Result<
     Ok(())
 }
 
-/// The style the layer at `path` takes from its applied styles and overrides.
-fn resolved(doc: &Document, path: &str) -> Option<ResolvedStyle> {
+/// The style the layer at `path` takes from its applied styles, with its manual
+/// overrides and without them.
+fn resolved(doc: &Document, path: &str) -> Option<[ResolvedStyle; 2]> {
     let layer = crate::resolve_path(doc, path)?;
-    Some(doc.text_styles.resolve(
-        &layer.type_overrides,
-        layer.applied_character_style.as_deref(),
-        layer.applied_paragraph_style.as_deref(),
-    ))
+    Some(
+        [&layer.type_overrides, &StyleOverrides::default()].map(|overrides| {
+            doc.text_styles.resolve(
+                overrides,
+                layer.applied_character_style.as_deref(),
+                layer.applied_paragraph_style.as_deref(),
+            )
+        }),
+    )
+}
+
+/// `character` as a type layer reads it back: EngineData rounds some values.
+fn stored(character: CharacterAttrs) -> CharacterAttrs {
+    let (family, style) = (character.font_family.clone(), character.font_style.clone());
+    let spec = TypeSpec {
+        character: character.clone(),
+        ..TypeSpec::new("a", "", 1.0)
+    };
+    let tool = pictura_codec::author_type_tool(&spec, [0.0; 4], None, None);
+    CharacterAttrs {
+        font_family: family,
+        font_style: style,
+        ..tool.style.map_or(character, |style| style.character)
+    }
 }
 
 /// Re-resolve the type layer at `path`, preserving its manual overrides, after
-/// an edit to the style it inherits or applies. Its runs take what the edit
-/// changed since `before` and keep their other differences.
-fn re_resolve_layer(doc: &mut Document, path: &str, before: Option<ResolvedStyle>) {
+/// an edit to the style it inherits or applies. Each run takes the changes to
+/// the attributes it still has from `before`; what was set on it by hand stays.
+fn re_resolve_layer(doc: &mut Document, path: &str, before: Option<[ResolvedStyle; 2]>) {
     let (Some(before), Some(after)) = (before, resolved(doc, path)) else {
         return;
     };
     let Some(mut spec) = crate::resolve_path(doc, path).and_then(crate::type_layer_spec) else {
         return;
     };
-    let changed = CharacterOverrides::between(&before.character, &after.character);
-    crate::type_runs::set_on_runs(&mut spec, &changed, &CharacterOverrides::default());
+    // The layer's overrides record what was set on its first run.
+    let before = before.map(|style| stored(style.character));
+    crate::type_runs::edit_runs(&mut spec, |index, character| {
+        let which = index.min(1);
+        character.follow(&before[which], &after[which].character);
+    });
+    let [after, _] = after;
     spec.character = after.character;
     spec.paragraph = after.paragraph;
     crate::replace_type_layer(doc, path, &spec);

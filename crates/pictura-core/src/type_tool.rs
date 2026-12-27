@@ -764,19 +764,20 @@ fn merge_character(attrs: &mut CharacterAttrs, over: &CharacterOverrides) {
     character_fields!(set);
 }
 
-impl CharacterOverrides {
-    /// The fields that differ between two styles, at `to`'s values.
-    pub fn between(from: &CharacterAttrs, to: &CharacterAttrs) -> Self {
-        let mut out = Self::default();
-        macro_rules! changed {
+impl CharacterAttrs {
+    /// Follow a style that changed `from` one set `to` another: the fields that
+    /// still hold `from`'s value take `to`'s.
+    pub fn follow(&mut self, from: &Self, to: &Self) {
+        macro_rules! follow {
             ($($field:ident),* $(,)?) => {
-                $( if from.$field != to.$field { out.$field = Some(to.$field.clone()); } )*
+                $( if self.$field == from.$field { self.$field = to.$field.clone(); } )*
             };
         }
-        character_fields!(changed);
-        out
+        character_fields!(follow);
     }
+}
 
+impl CharacterOverrides {
     /// Overwrite `attrs` with the fields these set, except those `kept` sets.
     pub fn apply_except(&self, kept: &Self, attrs: &mut CharacterAttrs) {
         let mut over = self.clone();
