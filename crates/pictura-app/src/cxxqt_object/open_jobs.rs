@@ -12,6 +12,7 @@
 //! the self-test, and the existing tests keep their behaviour.
 
 pub(super) mod compatibility;
+mod credentials;
 mod hdr_merge;
 mod imp;
 mod picture_package;
@@ -197,6 +198,7 @@ pub mod ffi {
             path: &QString,
             confirmed: bool,
         ) -> QString;
+        fn content_credentials_at_risk(view: &PictureView) -> bool;
         fn native_save_warning(view: &PictureView) -> QString;
 
         /// Start opening `path` as a PSD/PSB on a worker. The view's

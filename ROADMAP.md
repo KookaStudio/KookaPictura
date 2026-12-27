@@ -133,7 +133,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   and a simple clip path. Text, images, patterns, masks, filters, and other
   gradients become pixel layers. Scripts, animation, embedded HTML, and linked
   files are skipped and reported. SVGZ and SVG Smart Objects are out of scope.
-- [ ] Content Credentials (#1512)
+- [x] Content Credentials — local JPEG and PNG source verification and interactive loss warnings (#1512)
+- [ ] Content Credentials — signing and preservation on output (#1512)
 - [x] Adobe interoperability for editable Photoshop PDFs (#1513). Preserve
   Photoshop Editing writes Photoshop's `/AdobePhotoshop` layout beside Pictura's
   payload for Gray/RGB/CMYK/Lab at 8/16 bits. Photoshop CC 2015 opens it with

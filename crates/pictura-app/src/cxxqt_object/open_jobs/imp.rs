@@ -22,6 +22,10 @@ use std::time::Duration;
 
 use super::compatibility::{native_access, source_pixels, NativeCompatibility};
 
+pub fn content_credentials_at_risk(view: &PictureView) -> bool {
+    view.rust().session.compatibility.credentials.at_risk()
+}
+
 pub(super) fn output_path_protected(path: &QString) -> bool {
     super::compatibility::destination_is_protected(Path::new(&path.to_string()))
 }
@@ -376,6 +380,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         doc
     };
     progress(70, "Compositing");
+    let compatibility = NativeCompatibility::raster(&bytes);
     if let Some(section) = pictura_codec::raster_image_resources(&bytes) {
         doc.image_resources = section.into();
         pictura_codec::resolve_paths(&mut doc);
@@ -402,7 +407,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
             format_for_path(path)
         },
         pdf_password: None,
-        compatibility: NativeCompatibility::default(),
+        compatibility,
     })
 }
 

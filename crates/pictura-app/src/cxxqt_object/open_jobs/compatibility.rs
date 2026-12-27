@@ -1,5 +1,6 @@
 //! Compatibility state attached to a native document open.
 
+use super::credentials::Credentials;
 use crate::cxxqt_object::image_view::premultiplied_display_image;
 use crate::cxxqt_object::qobject;
 use cxx_qt::CxxQtType;
@@ -106,12 +107,20 @@ pub(in crate::cxxqt_object) fn destination_is_protected(path: &Path) -> bool {
 #[derive(Clone, Default)]
 pub(in crate::cxxqt_object) struct NativeCompatibility {
     pub(in crate::cxxqt_object) access: VersionAccess,
+    pub(in crate::cxxqt_object) credentials: Credentials,
     source: Option<Arc<ProtectedSource>>,
     pin: Option<Arc<SourcePin>>,
     pixels: Option<PixelBuffer>,
 }
 
 impl NativeCompatibility {
+    pub(super) fn raster(bytes: &[u8]) -> Self {
+        Self {
+            credentials: Credentials::inspect(bytes),
+            ..Self::default()
+        }
+    }
+
     pub(in crate::cxxqt_object) fn new(
         access: VersionAccess,
         path: &Path,
@@ -121,6 +130,7 @@ impl NativeCompatibility {
         let source = access.is_read_only().then(|| ProtectedSource::new(path));
         Self {
             access,
+            credentials: Credentials::default(),
             source,
             pin,
             pixels,
@@ -160,6 +170,12 @@ impl NativeCompatibility {
     }
 
     pub(in crate::cxxqt_object) fn notice(&self) -> String {
+        if self.credentials.at_risk() {
+            return format!(
+                "Source Content Credentials: {}. Saves and exports are unsigned. Metadata may retain links.",
+                self.credentials.description()
+            );
+        }
         let Some(reason) = self.access.notice() else {
             return String::new();
         };

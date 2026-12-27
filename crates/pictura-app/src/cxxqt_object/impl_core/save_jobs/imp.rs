@@ -134,6 +134,10 @@ fn save_start_with_compatibility(
         Ok(history) => (history, false),
         Err(()) => (None, true),
     };
+    session
+        .compatibility
+        .credentials
+        .clean_output_document(&mut doc);
     let print_resources = session.print_resources.clone();
     let delay = rust.injection.save_delay();
     let sync_failure = rust.injection.save_sync_failure();

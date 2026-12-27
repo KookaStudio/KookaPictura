@@ -274,6 +274,10 @@ impl qobject::PictureView {
             } else {
                 (None, false)
             };
+            session
+                .compatibility
+                .credentials
+                .clean_output_xmp(&mut metadata.xmp);
             metadata.vanishing_point = store_planes(session.vanishing_planes.as_deref(), doc);
             if keeps_working && embed {
                 metadata.icc = Some(if doc.source.mode() == Some(ColorMode::Cmyk) {
@@ -378,6 +382,10 @@ impl qobject::PictureView {
         } else {
             (None, false)
         };
+        rust.session
+            .compatibility
+            .credentials
+            .clean_output_document(&mut doc);
         if crate::history::unreadable_tiles(&doc) > 0 {
             super::super::helpers::memory_gate::refuse_for_scratch();
             return false;

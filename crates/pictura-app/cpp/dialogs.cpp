@@ -4,6 +4,7 @@
 #include "save_format_options.h"
 
 #include "api/document_api.h"
+#include "api/document_bridge.h"
 #include "image_view.h"
 #include "native_window_macos.h"
 #include "tools.h"
@@ -813,6 +814,24 @@ ToolController* dialogCanvasTools()
 ImageView* dialogCanvasView()
 {
     return canvasView() ? canvasView()() : nullptr;
+}
+
+bool confirmCredentialLoss(QWidget* parent, const PictureView& view)
+{
+    if (!content_credentials_at_risk(view)) {
+        return true;
+    }
+    const QPointer<const PictureView> guard(&view);
+    QMessageBox box(QMessageBox::Warning,
+                    QCoreApplication::translate("PicturaUi", "Content Credentials"),
+                    QCoreApplication::translate(
+                        "PicturaUi", "This output will be unsigned. Overwriting the original "
+                                     "will remove any embedded Content Credentials. Metadata "
+                                     "may still contain provenance links. Continue?"),
+                    QMessageBox::Yes | QMessageBox::Cancel, parent);
+    box.setObjectName(QStringLiteral("credentialLossWarning"));
+    box.setDefaultButton(QMessageBox::Cancel);
+    return runDialog(box, parent) == QMessageBox::Yes && guard;
 }
 
 int runDialog(QDialog& dialog, QWidget* parent)

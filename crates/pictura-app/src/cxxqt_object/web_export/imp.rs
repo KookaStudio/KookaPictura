@@ -344,7 +344,12 @@ pub(super) fn web_metadata(view: &PictureView) -> WebMetadata {
             history_xmp: Vec::new(),
         };
     };
-    let metadata = pictura_codec::raster_metadata(doc);
+    let mut metadata = pictura_codec::raster_metadata(doc);
+    view.rust()
+        .session
+        .compatibility
+        .credentials
+        .clean_output_xmp(&mut metadata.xmp);
     let history_xmp = view
         .rust()
         .session

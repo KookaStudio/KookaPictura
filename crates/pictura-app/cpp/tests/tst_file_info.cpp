@@ -6,11 +6,19 @@
 
 #include "api/view_bridge.h"
 #include "commands.h"
+#include "export_as_dialog.h"
 #include "file_info_dialog.h"
 #include "frame.h"
+#include "save_for_web_dialog.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QImage>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QPushButton>
 
 #include <memory>
 
@@ -63,6 +71,7 @@ class FileInfoTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void cancelCredentialLoss();
     void fileInfoDisabledWithoutDocument();
     void categoriesInCs6Order();
     void missingValueKeepsEditableControl();
@@ -84,6 +93,91 @@ private slots:
 private:
     pictura::test::ScopedStateHome stateHome_;
 };
+
+void FileInfoTest::cancelCredentialLoss()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QImage image(8, 8, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    const QString path = dir.filePath(QStringLiteral("source.jpg"));
+    QVERIFY(image.save(path));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QByteArray bytes = file.readAll();
+    const QByteArray packet = QByteArrayLiteral(
+        "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF "
+        "xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+        "<rdf:Description xmlns:dcterms='http://purl.org/dc/terms/' "
+        "dcterms:provenance='https://example.invalid/original.c2pa'/>"
+        "</rdf:RDF></x:xmpmeta>");
+    const QByteArray app1 = QByteArrayLiteral("http://ns.adobe.com/xap/1.0/\0") + packet;
+    const auto length = app1.size() + 2;
+    QByteArray header = QByteArray::fromHex("ffe1");
+    header.append(static_cast<char>(length >> 8));
+    header.append(static_cast<char>(length & 0xff));
+    bytes.insert(2, header + app1);
+    // APP11 contains a C2PA JUMBF box whose declared size exceeds its payload.
+    bytes.insert(2, QByteArray::fromHex(
+        "ffeb00224a50000100000001000000806a756d62000000186a756d646332706100000000"));
+    QVERIFY(file.seek(0));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+    Fixture fixture = openFixture(path);
+    QVERIFY(fixture.view);
+    QCOMPARE(fixture.view->xmp_packet(), QString::fromUtf8(packet));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), bytes);
+    file.close();
+    auto info = makeDialog(fixture);
+    QVERIFY(info->rowsForTest(QStringLiteral("Photoshop")).contains(
+        QStringLiteral("Content Credentials at open\tInvalid credentials")));
+    const auto cancelWarning = [&](auto attempt) {
+        bool warned = false;
+        QTimer timer;
+        timer.setSingleShot(true);
+        connect(&timer, &QTimer::timeout, &timer, [&] {
+            auto* box = fixture.window->findChild<QMessageBox*>(
+                QStringLiteral("credentialLossWarning"));
+            if (box) {
+                warned = box->defaultButton() == box->button(QMessageBox::Cancel)
+                    && box->text().contains(QStringLiteral("unsigned"))
+                    && box->text().contains(QStringLiteral("provenance links"));
+                box->reject();
+            }
+        });
+        timer.start(0);
+        return !attempt() && warned;
+    };
+    QVERIFY(cancelWarning([&] { return fixture.window->saveActive(); }));
+    QVERIFY(cancelWarning([&] { return fixture.window->saveAsWithDialog(); }));
+    QVERIFY(cancelWarning([&] { return fixture.window->saveCopyWithDialog(); }));
+    QVERIFY(cancelWarning([&] {
+        return pictura::exportAsFromView(fixture.window.get(), fixture.view);
+    }));
+    QVERIFY(cancelWarning([&] {
+        return pictura::saveForWebFromView(fixture.window.get(), fixture.view, path);
+    }));
+    QVERIFY(cancelWarning([&] {
+        return pictura::quickExportPngFromView(fixture.window.get(), fixture.view);
+    }));
+    const QString output = dir.filePath(QStringLiteral("source.png"));
+    QVERIFY(!QFile::exists(output));
+
+    QTimer::singleShot(0, fixture.window.get(), [&] {
+        auto* box = fixture.window->findChild<QMessageBox*>(QStringLiteral("credentialLossWarning"));
+        if (box) {
+            box->button(QMessageBox::Yes)->click();
+        }
+    });
+    QVERIFY(pictura::quickExportPngFromView(fixture.window.get(), fixture.view));
+    QVERIFY(QFile::exists(output));
+    QVERIFY(fixture.window->openDocumentAtPath(output));
+    fixture.view = fixture.window->activeView();
+    QVERIFY(fixture.view);
+    QVERIFY(makeDialog(fixture)->rowsForTest(QStringLiteral("Photoshop")).contains(
+        QStringLiteral("Content Credentials at open\tNo embedded credentials")));
+}
 
 void FileInfoTest::fileInfoDisabledWithoutDocument()
 {

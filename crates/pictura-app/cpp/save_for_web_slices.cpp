@@ -722,7 +722,8 @@ bool SaveForWebDialog::writeSliceOutput(const QString& path, int format,
 bool saveForWebFromView(QWidget* parent, PictureView* view, const QString& documentName,
                         QString* notice)
 {
-    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
+    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()
+        || !confirmCredentialLoss(parent, *view)) {
         return false;
     }
     const int w = view->document_width();

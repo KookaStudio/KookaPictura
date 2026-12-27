@@ -160,6 +160,11 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         }
         return false;
     }
+    if (view && content_credentials_at_risk(*view)
+        && (!interactive || !confirmCredentialLoss(dialogParent_, *view)
+            || view != documents_.activeView())) {
+        return false;
+    }
     for (const auto& entry : editSessions_) {
         if (entry.editor == view) {
             return saveEmbeddedContents(entry);
@@ -739,6 +744,9 @@ bool ImportSaveCoordinator::saveCopyWithDialog()
     if (!view || !view->has_document()) {
         return false;
     }
+    if (!confirmCredentialLoss(dialogParent_, *view) || view != documents_.activeView()) {
+        return false;
+    }
     if (!pictura::compatibility_reason(*view).isEmpty()) {
         if (!pictura::compatibility_preview_available(*view)) {
             if (hooks_.showStatus) {
@@ -946,6 +954,10 @@ bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed, int preferr
 {
     PictureView* view = documents_.activeView();
     if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
+        return false;
+    }
+    if (!saveActiveInProgress()
+        && (!confirmCredentialLoss(dialogParent_, *view) || view != documents_.activeView())) {
         return false;
     }
     const QStringList& filters = saveFileFilters();
