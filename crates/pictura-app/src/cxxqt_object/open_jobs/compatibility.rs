@@ -108,6 +108,7 @@ pub(in crate::cxxqt_object) fn destination_is_protected(path: &Path) -> bool {
 pub(in crate::cxxqt_object) struct NativeCompatibility {
     pub(in crate::cxxqt_object) access: VersionAccess,
     pub(in crate::cxxqt_object) credentials: Credentials,
+    pub(in crate::cxxqt_object) saved_unsigned: bool,
     source: Option<Arc<ProtectedSource>>,
     pin: Option<Arc<SourcePin>>,
     pixels: Option<PixelBuffer>,
@@ -131,6 +132,7 @@ impl NativeCompatibility {
         Self {
             access,
             credentials: Credentials::default(),
+            saved_unsigned: false,
             source,
             pin,
             pixels,

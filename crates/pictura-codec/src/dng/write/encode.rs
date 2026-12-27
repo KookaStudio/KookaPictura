@@ -2,8 +2,6 @@
 //! and PackBits 16-bit samples, deflated half and single floats behind the
 //! floating-point predictor, and lossy JPEG for linear images.
 
-use std::io::Write;
-
 use super::{invalid, ljpeg_encode, Value, TILE};
 use crate::error::PsdError;
 
@@ -102,7 +100,7 @@ impl DngEncoding {
 }
 
 fn zlib(bytes: &[u8]) -> Vec<u8> {
-    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    let mut encoder = crate::deflate::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(bytes).expect("writing to a Vec");
     encoder.finish().expect("writing to a Vec")
 }

@@ -128,6 +128,7 @@ fn pdf_save_impl(
     let mut rust = view.rust_mut();
     if !copy {
         rust.path = Some(path);
+        rust.session.compatibility.saved_unsigned = true;
         rust.session.mark_saved();
     }
     rust.session.pdf_options = Some(pdf::write_joboptions(&options, false));

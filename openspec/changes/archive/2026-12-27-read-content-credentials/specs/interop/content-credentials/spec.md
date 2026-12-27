@@ -18,7 +18,7 @@ The application SHALL check embedded C2PA in JPEG and PNG locally, without fetch
 
 ### Requirement: Disclose loss on output
 
-Rendered saves and exports MUST NOT sign or preserve source credentials. Interactive document Save, Save As, Save a Copy, Export As, Quick Export and Save for Web SHALL warn before proceeding when credentials were detected.
+Rendered saves and exports MUST NOT sign or preserve source credentials. Interactive document Save, Save As, Save a Copy, Export As, Quick Export and Save for Web SHALL warn before proceeding when credentials were detected. After a successful document Save or Save As, subsequent Save operations on that path SHALL skip the warning until open or revert. Copies and exports MUST NOT consume the document warning.
 
 #### Scenario: Cancel credential loss
 - **WHEN** a user inspects a credential-bearing source, cancels the output warning and then confirms on a second attempt
@@ -35,3 +35,15 @@ Rendered saves and exports MUST NOT sign or preserve source credentials. Interac
 #### Scenario: Preserve source metadata
 - **WHEN** a JPEG contains a provenance property in XMP
 - **THEN** opening preserves the source and its live XMP, metadata-preserving output removes only unambiguous C2PA links, and the warning explains that other links may remain
+
+#### Scenario: Noninteractive document save
+- **WHEN** automation saves a credential-bearing raster
+- **THEN** the save proceeds unsigned without a credential dialog
+
+#### Scenario: Successful document save
+- **WHEN** a document save succeeds after cancellation, export or a failed save
+- **THEN** only the successful save suppresses subsequent Save warnings, File Info retains the open result and reverting to credential-bearing bytes restores the warning
+
+#### Scenario: Stable compression
+- **WHEN** codec output is built alone or together with credential inspection
+- **THEN** the same inputs and settings produce identical compressed bytes

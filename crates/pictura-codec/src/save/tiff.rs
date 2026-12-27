@@ -1,8 +1,6 @@
 //! Classic TIFF Save As writer, streamed a band of rows at a time (#1320).
 
-use std::io::Write;
-
-use flate2::write::ZlibEncoder;
+use crate::deflate::ZlibEncoder;
 use flate2::Compression;
 use pictura_core::{BitDepth, ColorMode, Compression as PsdCompression, Document};
 

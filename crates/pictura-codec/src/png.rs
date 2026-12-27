@@ -4,11 +4,11 @@
 //! Only the one shape both need: 8-bit RGBA (PNG colour type 6), no
 //! interlacing. The writer emits one `IDAT` with filter 0 per row; the reader
 //! takes any `IDAT` split and the five row filters. Neither is a general codec;
-//! the shipped raster paths stay on Qt. `flate2` supplies the zlib stream.
+//! the shipped raster paths stay on Qt.
 
-use std::io::{Read, Write};
+use std::io::Read;
 
-use flate2::write::ZlibEncoder;
+use crate::deflate::ZlibEncoder;
 use flate2::Compression;
 
 /// Encode straight-alpha RGBA8888 to PNG bytes. `None` when the dimensions are

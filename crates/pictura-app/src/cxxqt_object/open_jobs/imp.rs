@@ -22,8 +22,9 @@ use std::time::Duration;
 
 use super::compatibility::{native_access, source_pixels, NativeCompatibility};
 
-pub fn content_credentials_at_risk(view: &PictureView) -> bool {
-    view.rust().session.compatibility.credentials.at_risk()
+pub fn content_credentials_at_risk(view: &PictureView, current_path: bool) -> bool {
+    let state = &view.rust().session.compatibility;
+    state.credentials.at_risk() && !(current_path && state.saved_unsigned)
 }
 
 pub(super) fn output_path_protected(path: &QString) -> bool {

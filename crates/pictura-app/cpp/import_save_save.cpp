@@ -160,9 +160,8 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         }
         return false;
     }
-    if (view && content_credentials_at_risk(*view)
-        && (!interactive || !confirmCredentialLoss(dialogParent_, *view)
-            || view != documents_.activeView())) {
+    if (interactive && view
+        && (!confirmCredentialLoss(dialogParent_, *view, true) || view != documents_.activeView())) {
         return false;
     }
     for (const auto& entry : editSessions_) {

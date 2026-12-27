@@ -198,7 +198,7 @@ pub mod ffi {
             path: &QString,
             confirmed: bool,
         ) -> QString;
-        fn content_credentials_at_risk(view: &PictureView) -> bool;
+        fn content_credentials_at_risk(view: &PictureView, current_path: bool) -> bool;
         fn native_save_warning(view: &PictureView) -> QString;
 
         /// Start opening `path` as a PSD/PSB on a worker. The view's

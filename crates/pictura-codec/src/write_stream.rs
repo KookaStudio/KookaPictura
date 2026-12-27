@@ -269,7 +269,7 @@ pub(crate) fn write_payload<P: ScanRows + Sync>(
             sink.patch(counts_at, &counts)?;
         }
         Compression::Zip | Compression::ZipPrediction => {
-            use flate2::write::ZlibEncoder;
+            use crate::deflate::ZlibEncoder;
             let predict = kind == Compression::ZipPrediction;
             let mut enc = ZlibEncoder::new(&mut *sink, flate2::Compression::default());
             for plane in planes {

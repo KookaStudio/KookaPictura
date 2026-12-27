@@ -59,6 +59,9 @@ proposal, design, and test plan.
 ## Prerequisites
 
 - Rust 1.98, pinned by `rust-toolchain.toml`.
+- A C compiler, Perl with core modules and Make (NMake for MSVC) to build
+  vendored OpenSSL for Content Credentials. To use system OpenSSL instead,
+  install its development headers and libraries and set `OPENSSL_NO_VENDOR=1`.
 - Qt 6 with the Core, Gui, Widgets, Svg, and Network modules, plus the matching
   `qmake6` (`qt6-base-dev` on Debian/Ubuntu).
 - Qt 6 GUI **private** headers, found as the `Qt6::GuiPrivate` component

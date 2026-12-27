@@ -816,9 +816,9 @@ ImageView* dialogCanvasView()
     return canvasView() ? canvasView()() : nullptr;
 }
 
-bool confirmCredentialLoss(QWidget* parent, const PictureView& view)
+bool confirmCredentialLoss(QWidget* parent, const PictureView& view, bool currentPath)
 {
-    if (!content_credentials_at_risk(view)) {
+    if (!content_credentials_at_risk(view, currentPath)) {
         return true;
     }
     const QPointer<const PictureView> guard(&view);

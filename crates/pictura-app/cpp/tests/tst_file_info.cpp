@@ -4,6 +4,7 @@
 
 #include <QtTest/QtTest>
 
+#include "api/document_bridge.h"
 #include "api/view_bridge.h"
 #include "commands.h"
 #include "export_as_dialog.h"
@@ -172,6 +173,42 @@ void FileInfoTest::cancelCredentialLoss()
     });
     QVERIFY(pictura::quickExportPngFromView(fixture.window.get(), fixture.view));
     QVERIFY(QFile::exists(output));
+    QVERIFY(!fixture.window->saveActiveAs(dir.filePath(QStringLiteral("missing/copy.psd"))));
+    QVERIFY(cancelWarning([&] { return fixture.window->saveActive(); }));
+
+    const auto saveWithoutWarning = [&](bool interactive) {
+        QTimer timer;
+        timer.setSingleShot(true);
+        connect(&timer, &QTimer::timeout, &timer, [&] {
+            if (auto* box = fixture.window->findChild<QMessageBox*>(
+                    QStringLiteral("credentialLossWarning"))) {
+                box->reject();
+            }
+        });
+        timer.start(0);
+        return fixture.window->saveActive(interactive);
+    };
+    QVERIFY(saveWithoutWarning(false));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto saved = file.readAll();
+    file.close();
+    QVERIFY(!saved.isEmpty());
+    QVERIFY(!saved.contains("original.c2pa"));
+    QVERIFY(saveWithoutWarning(true));
+    QVERIFY(makeDialog(fixture)->rowsForTest(QStringLiteral("Photoshop")).contains(
+        QStringLiteral("Content Credentials at open\tInvalid credentials")));
+
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+    QVERIFY(fixture.window->revertActive());
+    QVERIFY(cancelWarning([&] { return fixture.window->saveActive(); }));
+    QVERIFY(fixture.window->saveActiveAs(dir.filePath(QStringLiteral("copy.psd"))));
+    QVERIFY(!pictura::content_credentials_at_risk(*fixture.view, true));
+    QVERIFY(pictura::content_credentials_at_risk(*fixture.view, false));
+    QVERIFY(makeDialog(fixture)->rowsForTest(QStringLiteral("Photoshop")).contains(
+        QStringLiteral("Content Credentials at open\tInvalid credentials")));
+
     QVERIFY(fixture.window->openDocumentAtPath(output));
     fixture.view = fixture.window->activeView();
     QVERIFY(fixture.view);

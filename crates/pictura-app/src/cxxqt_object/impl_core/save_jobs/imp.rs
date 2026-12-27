@@ -430,6 +430,7 @@ fn finish(rust: &mut PictureViewRust) -> NativeSaveResult {
     }
     session.history_log.set_filename(&job.path);
     rust.path = Some(job.path);
+    session.compatibility.saved_unsigned = true;
     session.saved_id = job.start_history;
     session.saved_metadata_revision = job.start_metadata;
     session.saved_print_revision = job.print_revision;

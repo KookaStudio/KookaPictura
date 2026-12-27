@@ -27,8 +27,6 @@ mod xmp;
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use pictura_core::{Document, MarkerKind, PixelBuffer};
 
 pub use joboptions::{parse_joboptions, same_preset, write_joboptions};
@@ -108,7 +106,7 @@ pub(crate) struct Built {
 }
 
 fn flate(data: &[u8]) -> Vec<u8> {
-    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    let mut encoder = crate::deflate::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(data).expect("writing to a Vec");
     encoder.finish().expect("writing to a Vec")
 }

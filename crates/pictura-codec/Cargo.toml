@@ -13,6 +13,8 @@ pictura-color = { path = "../pictura-color" }
 pictura-core = { path = "../pictura-core" }
 thiserror.workspace = true
 flate2 = "1"
+# Keep save bytes independent of the flate2 backend enabled by c2pa via zip.
+miniz_oxide = "0.9"
 quick-xml = "0.42"
 # Parallel layer-channel encoding in the PSD writer. Already a workspace
 # dependency used by pictura-render and pictura-app; the codec joins it rather

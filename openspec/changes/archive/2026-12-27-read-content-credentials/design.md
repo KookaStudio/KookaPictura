@@ -17,3 +17,9 @@ The c2pa 0.92.10 openssl feature vendors OpenSSL on non-WASM targets. Linux, mac
 - https://docs.rs/c2pa/latest/c2pa/struct.Reader.html
 - https://docs.rs/c2pa/latest/c2pa/validation_results/enum.ValidationState.html
 - https://docs.rs/crate/c2pa/0.92.10/features
+
+## Save behavior
+
+Track successful document writes separately from the source result. Only the current document's completed write suppresses a repeat Save warning. Opening and reverting replace this state. Save As, copies and exports still disclose loss on separate outputs.
+
+Use the already locked miniz_oxide encoder directly for codec writes. The SDK's zip dependency selects a different flate2 backend when features unify in a workspace build. Keep flate2 for decoding and preserve bounded streaming and the existing golden bytes.
