@@ -15,6 +15,7 @@
 #include "session.h"
 
 #include <QtCore/QEventLoop>
+#include <QtWidgets/QApplication>
 
 #include <cstdio>
 
