@@ -434,7 +434,7 @@ fn from_tiles(doc: &Document, view: &PictureViewRust, rect: PsdRect) -> Option<P
         return None;
     }
     view.fit_tiles();
-    let mut cache = view.tiles.cache.borrow_mut();
+    let mut cache = view.frame.cache.borrow_mut();
     let keys = cache.keys_in(TileSource::Composite, 0, rect);
     if !keys.iter().all(|&key| cache.contains(key)) {
         return None;

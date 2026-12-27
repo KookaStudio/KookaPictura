@@ -32,7 +32,7 @@ pub(super) fn set_gamut_warning(mut view: Pin<&mut PictureView>, on: bool, rgb: 
     let mut rust = view.as_mut().rust_mut();
     if rust.proofing.warning() != warning {
         rust.proofing.set_warning(warning);
-        rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+        rust.frame.canvas_changed();
     }
 }
 

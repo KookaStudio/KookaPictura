@@ -425,7 +425,7 @@ impl qobject::PictureView {
             if let Some(extent) = preview.extent {
                 let restore = snapshot_region(&preview, extent);
                 rust.patch_display_level(preview.level as usize, extent, &restore);
-                rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+                rust.frame.canvas_changed();
             }
             for entry in preview.samples {
                 match entry {

@@ -2,7 +2,6 @@ mod domains;
 use super::pdf_export::import::ffi::VectorPlaceResult;
 use crate::layer_target::LayerTarget;
 use pictura_core::PsdRect;
-use pictura_render::CanvasDamage;
 use std::cell::RefCell;
 
 /// A selection mask's `(Plane::ident, width)`: equal keys hold equal masks.
@@ -59,19 +58,8 @@ pub struct PictureViewRust {
     pub(super) gpu_compute: bool,
     pub(super) colors: domains::ColorPreferences,
     pub(super) save: super::save_format::SaveState,
-    /// Outstanding display damage; the canvas redraws the region `take` reports.
-    /// No longer consumed by present: it keys on [`Self::canvas_revision`].
-    pub(super) damage: CanvasDamage,
-    /// Non-consuming revision of the displayed canvas pixels, bumped whenever
-    /// `image` or the pyramid is rebuilt. Lets the shell cache without draining
-    /// the damage account before `image` reads it.
-    pub(super) canvas_revision: u64,
+    pub(super) frame: pictura_render::view_frame::ViewFrame,
     pub(super) native_pixels: domains::NativePixels,
-    /// Bumped when the level-0 frame is rebuilt whole **or the canvas display
-    /// source changes** (mask solo enter/exit); a region change always reaches
-    /// the shell as a `region_damaged`. A shell whose copy of the frame carries
-    /// this revision needs no full image on `changed`.
-    pub(super) frame_revision: u64,
     /// The interactive render session: the preview backdrop and reduced document.
     pub(super) render_session: pictura_render::RenderSession,
     /// The composite below a painted root layer, shared with the tile worker
@@ -92,8 +80,7 @@ pub struct PictureViewRust {
     /// the session drops a reduced document the gesture no longer matches.
     pub(super) non_preview_revision: u64,
     pub(super) type_outline_cache: RefCell<Option<TypeOutlineCache>>,
-    /// The canvas display as a tile pyramid: the composite's tiles and, while
-    /// a mask is soloed, the mask's (#1216). No full-resolution frame is kept.
+    /// Tile worker queue and presentation holds.
     pub(super) tiles: super::tiles::DisplayTiles,
     /// Quick Compare's before image: the document as this view received it.
     pub(super) compare_baseline: Option<super::tiles::quick_compare::Baseline>,
@@ -138,10 +125,8 @@ impl Default for PictureViewRust {
             gpu_compute: true,
             colors: Default::default(),
             save: Default::default(),
-            damage: CanvasDamage::default(),
-            canvas_revision: 0,
+            frame: Default::default(),
             native_pixels: Default::default(),
-            frame_revision: 0,
             render_session: pictura_render::RenderSession::default(),
             stroke_backdrop: Default::default(),
             backdrop_resume: None,

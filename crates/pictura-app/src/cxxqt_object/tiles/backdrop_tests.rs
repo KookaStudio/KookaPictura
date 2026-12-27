@@ -65,7 +65,7 @@ fn assert_level_matches(view: &PictureViewRust, level: usize) {
     let source = display_region(doc, rect(0, 0, W as i32, H as i32), view.painting());
     let planes = planes_of(&source).expect("RGBA");
     let pyramid = ViewPyramid::rebuild(planes_of(&source).expect("RGBA"));
-    let (w, h) = view.tiles.cache.borrow().level_size(level);
+    let (w, h) = view.frame.cache.borrow().level_size(level);
     let r = rect(0, 0, w as i32, h as i32);
     let (crop, missing) = view.tile_crop(TileSource::Composite, level as i32, r);
     assert!(missing.is_empty(), "a small document builds at once");
@@ -97,7 +97,7 @@ fn painting_view() -> PictureViewRust {
     view.composite_into_doc();
     view.reset_pyramid();
     for level in 0..view.display_level_count() as usize {
-        let (w, h) = view.tiles.cache.borrow().level_size(level);
+        let (w, h) = view.frame.cache.borrow().level_size(level);
         let _ = view.tile_crop(
             TileSource::Composite,
             level as i32,
@@ -156,7 +156,7 @@ fn a_painting_tile_job_uses_the_backdrop() {
     let mut view = painting_view();
     let dirty = rect(300, 260, 700, 600);
     paint_top(&mut view, dirty);
-    view.tiles
+    view.frame
         .cache
         .borrow_mut()
         .damage(TileSource::Composite, dirty);
@@ -167,7 +167,7 @@ fn a_painting_tile_job_uses_the_backdrop() {
         dirty.bottom / 2,
     );
     let keys = view
-        .tiles
+        .frame
         .cache
         .borrow()
         .keys_in(TileSource::Composite, 1, half);

@@ -3,7 +3,7 @@ use super::*;
 use cxx_qt::CxxQtType;
 
 pub(crate) fn frame_revision(view: &PictureView) -> u64 {
-    view.rust().frame_revision
+    view.rust().frame.frame_revision
 }
 
 pub(crate) fn preview_present_level(view: &PictureView) -> i32 {

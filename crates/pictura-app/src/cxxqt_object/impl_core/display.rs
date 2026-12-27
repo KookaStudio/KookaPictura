@@ -9,7 +9,7 @@ use crate::cxxqt_object::qobject;
 use crate::cxxqt_object::state::PictureViewRust;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QImage;
-use pictura_core::{LayerMask, PixelBuffer, PsdRect};
+use pictura_core::{LayerMask, PsdRect};
 use pictura_render::{FrameTileSamples, TileKey, TileSource};
 
 impl qobject::PictureView {
@@ -168,97 +168,14 @@ thread_local! {
     static MASK_SAMPLE_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// The mask's stored coverage at a document pixel, for display: `data` in-rect,
-/// `default_color` off-rect and for an empty rectangle, `255` for a data-less
-/// mask. The enabled/disabled bit is deliberately ignored so the solo plane and
-/// the Channels mask thumbnail keep showing the mask's raster even while the mask
-/// is switched off (the compositor instead reveals where a disabled mask sits).
 fn mask_sample(mask: &LayerMask, x: i32, y: i32) -> u8 {
     #[cfg(test)]
     MASK_SAMPLE_CALLS.with(|calls| calls.set(calls.get() + 1));
-    let Some(data) = mask.data.as_ref() else {
-        return 255;
-    };
-    let mw = i64::from(mask.rect.right) - i64::from(mask.rect.left);
-    let mh = i64::from(mask.rect.bottom) - i64::from(mask.rect.top);
-    if mw <= 0 || mh <= 0 {
-        return mask.default_color;
-    }
-    let mx = i64::from(x) - i64::from(mask.rect.left);
-    let my = i64::from(y) - i64::from(mask.rect.top);
-    if mx < 0 || my < 0 || mx >= mw || my >= mh {
-        return mask.default_color;
-    }
-    data.sample(my as usize * mw as usize + mx as usize)
-        .unwrap_or(mask.default_color)
+    pictura_render::view_frame::mask_sample(mask, x, y)
 }
 
-/// The document-sized grayscale mask plane: each sample replicated across RGB,
-/// opaque. The grayscale value is the stored channel, not density/feather
-/// (composite-time parameters). A whole-document restore rebuilds this, so it
-/// fills one plane per core and touches only the pages it writes.
-pub(in crate::cxxqt_object) fn mask_display_plane(
-    mask: &LayerMask,
-    width: u32,
-    height: u32,
-) -> PixelBuffer {
-    use rayon::prelude::*;
-    let mut buffer = PixelBuffer::zeroed(width, height, 4);
-    let plane = buffer.pixel_count();
-    if plane == 0 {
-        return buffer;
-    }
-    let stride = width as usize;
-    buffer
-        .data
-        .as_mut_slice()
-        .par_chunks_mut(plane)
-        .enumerate()
-        .for_each(|(channel, out)| {
-            if channel == 3 {
-                out.fill(255);
-                return;
-            }
-            out.par_chunks_mut(stride).enumerate().for_each(|(y, row)| {
-                for (x, sample) in row.iter_mut().enumerate() {
-                    *sample = mask_sample(mask, x as i32, y as i32);
-                }
-            });
-        });
-    buffer
-}
-
-/// The same grayscale plane over `clipped` only, sized and originated at the
-/// rectangle: the level-0 source of the solo mask's display tiles, filled one
-/// row per task so a large tile footprint is cheap.
-pub(in crate::cxxqt_object) fn mask_region_plane(
-    mask: &LayerMask,
-    clipped: PsdRect,
-) -> PixelBuffer {
-    use rayon::prelude::*;
-    let rw = clipped.width().max(0) as u32;
-    let rh = clipped.height().max(0) as u32;
-    let mut buffer = PixelBuffer::zeroed(rw, rh, 4);
-    let plane = buffer.pixel_count();
-    if plane == 0 {
-        return buffer;
-    }
-    let data = buffer.data.as_mut_slice();
-    let (gray, rest) = data.split_at_mut(plane);
-    gray.par_chunks_mut(rw as usize)
-        .enumerate()
-        .for_each(|(oy, row)| {
-            let y = clipped.top + oy as i32;
-            for (ox, sample) in row.iter_mut().enumerate() {
-                *sample = mask_sample(mask, clipped.left + ox as i32, y);
-            }
-        });
-    let (green_blue, alpha) = rest.split_at_mut(2 * plane);
-    green_blue[..plane].copy_from_slice(gray);
-    green_blue[plane..].copy_from_slice(gray);
-    alpha.fill(255);
-    buffer
-}
+#[cfg(test)]
+use pictura_render::view_frame::mask_display_plane;
 
 #[cfg(test)]
 mod tests {

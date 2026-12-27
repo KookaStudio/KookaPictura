@@ -82,11 +82,11 @@ fn a_superseded_move_composite_is_dropped() {
     let mut view = view(64);
     let (job, regions) = move_and_defer(&mut view, 3, 4);
     view.settle_move_composite().expect("settles");
-    let revision = view.canvas_revision;
+    let revision = view.frame.canvas_revision;
 
     assert!(view.land_move_composite(job.generation, regions).is_none());
     assert_eq!(
-        view.canvas_revision, revision,
+        view.frame.canvas_revision, revision,
         "the late result changes no tile"
     );
     assert_display_current(&view);
@@ -107,7 +107,7 @@ fn a_replaced_document_drops_the_move_composite() {
     let replacement = Document::new(8, 8, ColorMode::Rgb, BitDepth::Eight);
     let composite = replacement.composite.buffer().clone();
     view.session.doc.set(Some(replacement));
-    let revision = view.canvas_revision;
+    let revision = view.frame.canvas_revision;
 
     assert!(view.land_move_composite(job.generation, regions).is_none());
     assert_eq!(
@@ -115,7 +115,7 @@ fn a_replaced_document_drops_the_move_composite() {
         composite
     );
     assert_eq!(
-        view.canvas_revision, revision,
+        view.frame.canvas_revision, revision,
         "the late result changes no tile"
     );
 }
@@ -331,12 +331,12 @@ fn a_deferred_whole_landing_skips_the_display_conversion() {
             .collect::<Vec<_>>()
     };
     assert_eq!(probe(&regions[0].raw), probe(&full), "the region is stale");
-    let revision = view.canvas_revision;
+    let revision = view.frame.canvas_revision;
     view.land_move_composite(job.generation, regions)
         .expect("the current job lands");
     assert_eq!(DISPLAY_COPIES.get(), copies, "a display copy was made");
     assert_ne!(
-        view.canvas_revision, revision,
+        view.frame.canvas_revision, revision,
         "the display was not invalidated"
     );
 }

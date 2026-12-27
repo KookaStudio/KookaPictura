@@ -110,7 +110,7 @@ pub(super) fn set_proof_setup(
     if next != rust.proofing.proof {
         rust.proofing.proof = next;
         rust.proofing.invalidate();
-        rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+        rust.frame.canvas_changed();
     }
 }
 
@@ -120,7 +120,7 @@ pub(super) fn set_proof_colors(mut view: Pin<&mut PictureView>, on: bool) -> boo
         return false;
     }
     rust.proofing.proof.colors = on;
-    rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
+    rust.frame.canvas_changed();
     true
 }
 
