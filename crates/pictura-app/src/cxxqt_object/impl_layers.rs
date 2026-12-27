@@ -1,8 +1,7 @@
 use super::edit::{
-    duplicate_edit, insertion_edit, regions_influence, structural, structural_before,
-    structural_paths, Edit,
+    duplicate_edit, insertion_edit, structural, structural_before, structural_paths, Edit,
 };
-use super::geometry::set_visible_paths_union;
+use super::geometry::set_visible_paths;
 use super::helpers::{memory_gate, paint_timing};
 use super::image_view::masks::{mask_thumbnail_positioned, vector_mask_thumbnail_image};
 use super::image_view::{fill_thumbnail_image, layer_thumbnail_image, layer_thumbnail_positioned};
@@ -35,16 +34,14 @@ fn property_compositing(doc: &Document, path: &str) -> Option<(BlendMode, u8, u8
     pictura_render::resolve_path(doc, path).map(|layer| (layer.blend, layer.opacity, layer.fill))
 }
 
-/// The reach of every node whose eye `apply_visibility` flips, or `None` when
-/// any is unbounded. Solo hides the nodes it does not name, so the named paths'
-/// reach alone would leave those hidden layers on screen.
-fn visibility_change_region(doc: &Document, visible: &[&str]) -> Option<pictura_core::PsdRect> {
+/// Solo also hides nodes outside the named paths.
+fn visibility_changes(doc: &Document, visible: &[&str]) -> Vec<String> {
     let wanted: std::collections::HashSet<&str> = visible
         .iter()
         .copied()
         .filter(|path| pictura_render::resolve_path(doc, path).is_some())
         .collect();
-    let mut region: Option<pictura_core::PsdRect> = None;
+    let mut changed = Vec::new();
     for (path, _) in pictura_render::flatten_rows(doc) {
         let Some(layer) = pictura_render::resolve_path(doc, &path) else {
             continue;
@@ -52,10 +49,14 @@ fn visibility_change_region(doc: &Document, visible: &[&str]) -> Option<pictura_
         if layer.visible == wanted.contains(path.as_str()) {
             continue;
         }
-        let rect = pictura_render::damage::influence(doc, &path)?;
-        region = Some(region.map_or(rect, |union| union.union(rect)));
+        changed.push(path);
     }
-    region
+    changed
+}
+
+#[cfg(test)]
+fn visibility_change_region(doc: &Document, visible: &[&str]) -> Option<pictura_core::PsdRect> {
+    Edit::layer_union(doc, &visibility_changes(doc, visible))
 }
 
 /// The edit for a completed layer move: [`Edit::Inserted`] when the moved node
@@ -84,21 +85,33 @@ pub(super) fn move_edit(
     structural(before, after)
 }
 
+fn changed_properties(
+    doc: &Document,
+    refs: &[&str],
+    before: &[Option<(BlendMode, u8, u8)>],
+) -> Option<Vec<String>> {
+    let mut changed = Vec::new();
+    for (&path, &old) in refs.iter().zip(before) {
+        if property_compositing(doc, path) != old {
+            if pictura_render::resolve_path(doc, path)?.is_group() {
+                return None;
+            }
+            changed.push(path.to_owned());
+        }
+    }
+    Some(changed)
+}
+
 pub(super) fn changed_property_region(
     doc: &Document,
     refs: &[&str],
     before: &[Option<(BlendMode, u8, u8)>],
 ) -> Option<Option<pictura_core::PsdRect>> {
-    refs.iter()
-        .zip(before)
-        .filter(|(path, before)| property_compositing(doc, path) != **before)
-        .try_fold(None, |union: Option<pictura_core::PsdRect>, (path, _)| {
-            if pictura_render::resolve_path(doc, path)?.is_group() {
-                return None;
-            }
-            let rect = pictura_render::damage::influence(doc, path)?;
-            Some(Some(union.map_or(rect, |u| u.union(rect))))
-        })
+    let paths = changed_properties(doc, refs, before)?;
+    if paths.is_empty() {
+        return Some(None);
+    }
+    Edit::layer_union(doc, &paths).map(Some)
 }
 
 impl qobject::PictureView {
@@ -149,10 +162,7 @@ impl qobject::PictureView {
                 return Edit::None;
             };
             layer.visible = visible;
-            match pictura_render::damage::influence(doc, &i.to_string()) {
-                Some(rect) => Edit::regions(vec![rect], false),
-                None => Edit::Full,
-            }
+            Edit::layer(&i.to_string(), false)
         };
         let edit = if record {
             self.as_mut().edit("Layer Visibility", apply)
@@ -790,15 +800,12 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
-            let (count, region) = set_visible_paths_union(doc, &refs, visible);
+            let (count, touched) = set_visible_paths(doc, &refs, visible);
             changed = count;
             if count == 0 {
                 return Edit::None;
             }
-            match region {
-                Some(rect) => Edit::regions(vec![rect], false),
-                None => Edit::Full,
-            }
+            Edit::layers(touched, false)
         };
         if record {
             self.as_mut().edit("Set Visibility", apply);
@@ -884,15 +891,12 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
-            let region = visibility_change_region(doc, &refs);
+            let touched = visibility_changes(doc, &refs);
             changed = pictura_render::apply_visibility(doc, &refs);
             if changed == 0 {
                 return Edit::None;
             }
-            match region {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            }
+            Edit::layers(touched, true)
         };
         if record {
             self.as_mut().edit(&label, apply);
@@ -1024,10 +1028,7 @@ impl qobject::PictureView {
             if !f(layer, background) {
                 return Edit::None;
             }
-            match pictura_render::damage::influence(doc, &i.to_string()) {
-                Some(rect) => Edit::regions(vec![rect], false),
-                None => Edit::Full,
-            }
+            Edit::layer(&i.to_string(), false)
         });
         paint_timing::report();
         !matches!(edit, Edit::None)
@@ -1071,32 +1072,23 @@ impl qobject::PictureView {
         let refs = as_str_slice(&owned);
         let mut changed = 0;
         self.as_mut().edit(label, |rust| {
-            let before = rust
-                .session
-                .doc
-                .as_ref()
-                .and_then(|doc| pictura_render::damage::influence_paths(doc, &refs));
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
+            let damage = Edit::changing_layers(doc, owned.clone(), true);
             changed = op(doc, &refs);
             if changed == 0 {
-                return Edit::None;
+                Edit::None
+            } else {
+                damage
             }
-            let after = rust
-                .session
-                .doc
-                .as_ref()
-                .and_then(|doc| pictura_render::damage::influence_paths(doc, &refs));
-            regions_influence(before, after, true)
         });
         changed as i32
     }
 
     /// As [`Self::batch_changed`] for a per-layer property: repaint only the
     /// changed layers' bounds, or nothing when `repaint` is false (a lock or a
-    /// colour label changes no pixel). A layer whose reach is not its bounds (a
-    /// group, a layer with effects) falls back to the full recomposite.
+    /// colour label changes no pixel). Groups keep the conservative fallback.
     fn batch_property(
         mut self: Pin<&mut Self>,
         paths: &QStringList,
@@ -1123,10 +1115,10 @@ impl qobject::PictureView {
             if !repaint {
                 return Edit::Meta;
             }
-            match changed_property_region(doc, &refs, &before) {
-                Some(Some(rect)) => Edit::regions(vec![rect], true),
-                _ => Edit::Full,
-            }
+            Edit::layers(
+                changed_properties(doc, &refs, &before).unwrap_or_default(),
+                true,
+            )
         });
         paint_timing::report();
         changed as i32

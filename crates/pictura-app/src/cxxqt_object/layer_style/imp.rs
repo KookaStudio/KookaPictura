@@ -59,6 +59,21 @@ pub(super) fn layer_style_global_altitude(view: &PictureView) -> f64 {
         .map_or(f64::NAN, |doc| doc.global_light.altitude as f64)
 }
 
+fn styled_layers(doc: &Document) -> Edit {
+    let paths: Vec<_> = pictura_render::flatten_rows(doc)
+        .into_iter()
+        .map(|(path, _)| path)
+        .filter(|path| {
+            pictura_render::resolve_path(doc, path).is_some_and(pictura_render::has_layer_style)
+        })
+        .collect();
+    if paths.is_empty() {
+        Edit::Meta
+    } else {
+        Edit::changing_layers(doc, paths, true)
+    }
+}
+
 pub(super) fn layer_style_set_global_light(
     mut view: Pin<&mut PictureView>,
     angle: i32,
@@ -69,9 +84,10 @@ pub(super) fn layer_style_set_global_light(
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
+        let damage = styled_layers(doc);
         changed = pictura_render::set_document_global_light(doc, angle, altitude);
         if changed {
-            Edit::Full
+            damage
         } else {
             Edit::None
         }
@@ -131,13 +147,16 @@ pub(super) fn layer_style_create_layers(mut view: Pin<&mut PictureView>, path: &
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
-        let (paths, base) = pictura_render::create_style_layers_with_base(doc, &path);
+        let before = pictura_render::damage::influence(doc, &path);
+        let (mut paths, base) = pictura_render::create_style_layers_with_base(doc, &path);
         created = paths.len();
         if created == 0 {
             return Edit::None;
         }
+        paths.push(base.clone());
+        let after = Edit::layer_union(doc, &paths);
         rust.select_only_layer(&base);
-        Edit::Structural { damage: None }
+        structural(before, after)
     });
     created as i32
 }
@@ -191,16 +210,19 @@ fn apply_document_style_edit(
     let path = path.to_string();
     {
         let mut rust = view.as_mut().rust_mut();
-        if let Some(staged) = rust
-            .session
-            .style_preview
-            .as_mut()
-            .and_then(|session| session.staged.as_mut())
-        {
-            return edit(staged, &path);
+        if let Some(preview) = rust.session.style_preview.as_mut() {
+            if !preview.paths.contains(&path) {
+                preview.paths.push(path.clone());
+            }
+            if let Some(staged) = preview.staged.as_mut() {
+                return edit(staged, &path);
+            }
         }
     }
-    let before = paint_bounds(view.as_ref().get_ref(), &path);
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return false;
+    };
+    let damage = Edit::changing_layers(doc, vec![path.clone()], false);
     let changed = view
         .as_mut()
         .rust_mut()
@@ -209,9 +231,7 @@ fn apply_document_style_edit(
         .as_mut()
         .is_some_and(|doc| edit(doc, &path));
     if changed {
-        refresh_paint_bounds(view.as_mut(), &path, before);
-        let mut rust = view.as_mut().rust_mut();
-        rust.session.content_revision = rust.session.content_revision.wrapping_add(1);
+        view.as_mut().preview(|_| damage);
     }
     changed
 }
@@ -372,61 +392,6 @@ fn channel_names(mode: pictura_core::ColorMode) -> &'static [&'static str] {
     match mode {
         pictura_core::ColorMode::Rgb => &["Red", "Green", "Blue"],
         _ => &[],
-    }
-}
-
-/// The layer's paint bounds before or after a style change.
-pub(super) fn paint_bounds(view: &PictureView, path: &str) -> Option<pictura_core::PsdRect> {
-    view.rust()
-        .session
-        .doc
-        .as_ref()
-        .and_then(|doc| pictura_render::layer_paint_bounds(doc, path))
-}
-
-/// Recomposite only the union of the bounds before and after a style edit,
-/// clipped to the canvas.
-pub(super) fn refresh_paint_bounds(
-    mut view: Pin<&mut PictureView>,
-    path: &str,
-    before: Option<pictura_core::PsdRect>,
-) {
-    let after = paint_bounds(view.as_ref().get_ref(), path);
-    let (Some(a), Some(b)) = (before, after) else {
-        let Some(bounds) = before.or(after) else {
-            return;
-        };
-        let Some((width, height)) = view
-            .as_ref()
-            .get_ref()
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .map(|doc| (doc.width, doc.height))
-        else {
-            return;
-        };
-        let Some(rect) = bounds.clip_to(width, height) else {
-            return;
-        };
-        view.as_mut().refresh_region(rect);
-        return;
-    };
-    let union = a.union(b);
-    let Some((width, height)) = view
-        .as_ref()
-        .get_ref()
-        .rust()
-        .session
-        .doc
-        .as_ref()
-        .map(|doc| (doc.width, doc.height))
-    else {
-        return;
-    };
-    if let Some(rect) = union.clip_to(width, height) {
-        view.as_mut().refresh_region(rect);
     }
 }
 
@@ -595,6 +560,7 @@ pub(super) fn layer_style_pattern_names() -> QStringList {
 pub(in crate::cxxqt_object) struct StylePreview {
     opening: Document,
     staged: Option<Document>,
+    paths: Vec<String>,
 }
 
 fn style_document(view: &PictureView) -> Option<&Document> {
@@ -617,25 +583,34 @@ pub(super) fn layer_style_begin_preview(mut view: Pin<&mut PictureView>) -> bool
     rust.session.style_preview = Some(StylePreview {
         opening,
         staged: None,
+        paths: Vec::new(),
     });
     true
 }
 
 pub(super) fn layer_style_show_preview(mut view: Pin<&mut PictureView>, show: bool) {
-    {
+    let damage = {
         let mut rust = view.as_mut().rust_mut();
         let session = &mut rust.session;
         let Some(preview) = session.style_preview.as_mut() else {
             return;
+        };
+        let Some(doc) = session.doc.as_ref() else {
+            return;
+        };
+        let damage = if preview.paths.is_empty() {
+            Edit::Meta
+        } else {
+            Edit::changing_layers(doc, preview.paths.clone(), true)
         };
         match (show, preview.staged.is_some()) {
             (true, true) => session.doc.set(preview.staged.take()),
             (false, false) => preview.staged = session.doc.replace(preview.opening.clone()),
             _ => return,
         }
-        session.content_revision = session.content_revision.wrapping_add(1);
-    }
-    view.as_mut().recomposite();
+        damage
+    };
+    view.as_mut().preview(|_| damage);
 }
 
 pub(super) fn layer_style_end_preview(
@@ -655,16 +630,16 @@ pub(super) fn layer_style_end_preview(
             (false, true, None) => Some(preview.opening),
             _ => None,
         };
-        if let Some(doc) = next {
+        next.map(|doc| {
+            let damage = session.doc.as_ref().map_or(Edit::None, |current| {
+                Edit::changing_layers(current, preview.paths, true)
+            });
             session.doc.set(Some(doc));
-            session.content_revision = session.content_revision.wrapping_add(1);
-            true
-        } else {
-            false
-        }
+            damage
+        })
     };
-    if redraw {
-        view.as_mut().recomposite();
+    if let Some(damage) = redraw {
+        view.as_mut().preview(|_| damage);
     }
     if commit && dirty {
         layer_style_commit(view, label);
@@ -907,9 +882,10 @@ pub(super) fn layer_effects_drop(
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
+        let damage = Edit::changing_layers(doc, vec![source.clone(), target.clone()], true);
         changed = pictura_render::move_layer_effects(doc, &source, &effect, &target, copy);
         if changed {
-            Edit::Full
+            damage
         } else {
             Edit::None
         }
@@ -946,9 +922,10 @@ pub(super) fn layer_style_set_all_visible(mut view: Pin<&mut PictureView>, visib
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
+        let damage = styled_layers(doc);
         changed = pictura_render::set_all_effects_visible(doc, visible);
         if changed > 0 {
-            Edit::Full
+            damage
         } else {
             Edit::None
         }

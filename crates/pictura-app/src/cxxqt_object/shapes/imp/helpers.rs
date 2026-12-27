@@ -90,7 +90,7 @@ pub(super) fn replace_shape_boolean_outline(
         {
             return Edit::None;
         }
-        let before = pictura_render::damage::influence(doc, &path);
+        let damage = Edit::changing_layers(doc, vec![path.clone()], true);
         let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
             return Edit::None;
         };
@@ -103,11 +103,7 @@ pub(super) fn replace_shape_boolean_outline(
         if clear_work_path {
             doc.work_path = VectorPath::default();
         }
-        let after = pictura_render::damage::influence(doc, &path);
-        match pictura_render::damage::union(before, after) {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
-        }
+        damage
     });
     !matches!(edit, Edit::None)
 }

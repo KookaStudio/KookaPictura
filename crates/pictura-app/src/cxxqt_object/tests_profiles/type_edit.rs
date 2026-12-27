@@ -108,3 +108,47 @@ fn type_edit_profile() {
         edit_once("huge box", &boxed, &boxed_recoloured, bounded);
     }
 }
+
+#[test]
+#[ignore = "4000x4000 type colour preview latency; run explicitly with --ignored --nocapture"]
+fn type_preview_4000_profile() {
+    use crate::cxxqt_object::presentation::present_core;
+    let mut spec = TypeSpec {
+        origin: (1200.0, 1800.0),
+        ..TypeSpec::new("Pictura", "Liberation Sans", 96.0)
+    };
+    let mut doc = Document::new(4000, 4000, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers =
+        LayerStack::from_layers(vec![pixel_layer("background", 4000, 4000, (120, 170, 220))]);
+    assert_eq!(pictura_render::add_type_layer(&mut doc, "0", &spec), "1");
+    for method in ["current", "forced-full"] {
+        let mut view = PictureViewRust {
+            session: DocumentSession::with_document(doc.clone()),
+            gpu_compute: false,
+            ..Default::default()
+        };
+        view.reset_pyramid();
+        let mut times = Vec::new();
+        for tick in 0..11 {
+            spec.character.fill_color = [1.0, if tick % 2 == 0 { 0.8 } else { 0.1 }, 0.2, 0.1];
+            let t = std::time::Instant::now();
+            let named = (method == "current").then(|| view.type_change("1"));
+            assert!(pictura_render::replace_type_layer(
+                view.session.doc.as_mut().unwrap(),
+                "1",
+                &spec
+            ));
+            let edit = named.unwrap_or(Edit::Full);
+            let frame = view.preview_edit(&edit);
+            present_core(&mut view, &frame);
+            if tick > 0 {
+                times.push(t.elapsed());
+            }
+        }
+        times.sort();
+        ms(
+            &format!("type preview 4000 {method} median"),
+            (times[4] + times[5]) / 2,
+        );
+    }
+}

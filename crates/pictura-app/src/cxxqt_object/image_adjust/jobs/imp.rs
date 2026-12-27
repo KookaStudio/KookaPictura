@@ -394,10 +394,7 @@ pub(super) fn image_adjust_preview_cancel(mut view: Pin<&mut PictureView>) {
     let Some(region) = region else {
         return;
     };
-    match region {
-        Some(rect) => view.as_mut().refresh_region(rect),
-        None => view.as_mut().recomposite(),
-    }
+    view.as_mut().refresh_filter_region(region);
 }
 
 pub(super) fn image_adjust_preview_set_delay(mut view: Pin<&mut PictureView>, ms: u64) {

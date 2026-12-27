@@ -2,9 +2,7 @@
 //! full recomposite.
 
 use crate::cxxqt_object::document_session::{DocumentSession, StrokeSession};
-use crate::cxxqt_object::edit::{
-    insertion_edit, presentation_of, regions_influence, structural_paths, Edit,
-};
+use crate::cxxqt_object::edit::{insertion_edit, presentation_of, structural_paths, Edit};
 use crate::cxxqt_object::impl_layers::{changed_property_region, move_edit};
 use crate::cxxqt_object::metrics::{set_for_this_thread, with};
 use crate::cxxqt_object::presentation::Rebuild;
@@ -244,10 +242,9 @@ fn type_edit(view: &mut PictureViewRust) -> Edit {
 
 fn batch_edit(view: &mut PictureViewRust) -> Edit {
     let doc = view.session.doc.as_mut().expect("document");
-    let before = pictura_render::damage::influence_paths(doc, &["1", "2"]);
+    let edit = Edit::changing_layers(doc, vec!["1".into(), "2".into()], true);
     assert!(pictura_render::set_opacity_paths(doc, &["1", "2"], 128) > 0);
-    let after = pictura_render::damage::influence_paths(doc, &["1", "2"]);
-    regions_influence(before, after, true)
+    edit
 }
 
 fn insert_edit(view: &mut PictureViewRust) -> Edit {
@@ -911,4 +908,166 @@ fn mask_present_covers_the_feather_reach() {
     let present = dab.grow(pad);
     assert!(present.left <= dab.left - feather);
     assert!(present.top <= dab.top - feather);
+}
+
+#[test]
+fn type_colour_preview_is_regional() {
+    set_for_this_thread(true);
+    let mut view = bounded_view();
+    let mut spec = TypeSpec {
+        origin: (30.0, 60.0),
+        ..TypeSpec::new("Type", "Liberation Sans", 18.0)
+    };
+    let path = pictura_render::add_type_layer(view.session.doc.as_mut().unwrap(), "2", &spec);
+    assert!(!path.is_empty());
+    view.reset_pyramid();
+    present_all(&view);
+    let before = full_composites();
+    let edit = view.type_change(&path);
+    spec.character.fill_color = [1.0, 0.8, 0.2, 0.1];
+    assert!(pictura_render::replace_type_layer(
+        view.session.doc.as_mut().unwrap(),
+        &path,
+        &spec
+    ));
+    let frame = view.preview_edit(&edit);
+    assert!(!frame.regions.is_empty());
+    assert_eq!(before, full_composites());
+    assert_display_current(&view);
+}
+
+#[test]
+fn style_toggle_is_regional() {
+    set_for_this_thread(true);
+    let mut view = view_sized(
+        512,
+        512,
+        vec![
+            pixel_layer("base", 512, 512, (240, 240, 240)),
+            placed("object", 250, 250, (10, 30, 200)),
+        ],
+    );
+    let before = full_composites();
+    for enabled in [1.0, 0.0] {
+        let doc = view.session.doc.as_mut().unwrap();
+        let edit = Edit::changing_layers(doc, vec!["1".into()], false);
+        assert!(pictura_render::set_document_layer_style_value(
+            doc,
+            "1",
+            "dropShadow.on",
+            enabled
+        ));
+        if enabled > 0.0 {
+            pictura_render::set_document_layer_style_value(doc, "1", "dropShadow.distance", 8.0);
+        }
+        let frame = view.preview_edit(&edit);
+        let rect = frame.regions.first().expect("effect region");
+        assert!(rect.width() > 6 && rect.width() < 512, "{rect:?}");
+        assert_eq!(before, full_composites());
+        assert_display_current(&view);
+    }
+}
+
+#[test]
+fn named_layers_include_old_positions() {
+    assert_bounded("Move layers", |view| {
+        let doc = view.session.doc.as_mut().unwrap();
+        let edit = Edit::changing_layers(doc, vec!["1".into(), "2".into()], true);
+        for i in [1usize, 2] {
+            let layer = doc.layers[i].as_mut();
+            layer.rect.left += 80 * i as i32;
+            layer.rect.right += 80 * i as i32;
+        }
+        let normalized = view.resolve_layers(edit.clone());
+        let rect = normalized.history_hint().unwrap()[0];
+        assert_eq!(
+            (rect.left, rect.top, rect.right, rect.bottom),
+            (1, 1, 168, 7)
+        );
+        edit
+    });
+}
+
+#[test]
+fn unknown_layer_forces_full_refresh() {
+    set_for_this_thread(true);
+    let mut view = bounded_view();
+    let before = full_composites();
+    view.apply_edit("Missing", Edit::layers(vec!["1".into(), "99".into()], true));
+    assert_eq!(before + 1, full_composites());
+}
+
+#[test]
+fn hidden_layers_erase_their_effects() {
+    set_for_this_thread(true);
+    let mut view = view_sized(
+        512,
+        512,
+        vec![
+            pixel_layer("base", 512, 512, (240, 240, 240)),
+            styled_layer_at(
+                PsdRect {
+                    left: 80,
+                    top: 80,
+                    right: 128,
+                    bottom: 128,
+                },
+                &[("dropShadow.on", 1.0), ("dropShadow.distance", 10.0)],
+            ),
+            placed("object", 380, 380, (10, 30, 200)),
+        ],
+    );
+    let before = full_composites();
+    for visible in [false, true] {
+        let doc = view.session.doc.as_mut().unwrap();
+        let (count, touched) = super::geometry::set_visible_paths(doc, &["1", "2"], visible);
+        assert_eq!(count, 2);
+        let frame = view.apply_edit("Visibility", Edit::layers(touched, false));
+        assert!(!frame.regions.is_empty());
+        assert_eq!(before, full_composites());
+        assert_display_current(&view);
+    }
+}
+
+#[test]
+fn adjustment_mask_shrink_erases_old_reach() {
+    set_for_this_thread(true);
+    let mask = |size: i32| LayerMask {
+        rect: PsdRect {
+            top: 16,
+            left: 16,
+            right: 16 + size,
+            bottom: 16 + size,
+        },
+        default_color: 0,
+        disabled: false,
+        density: 255,
+        data: Some(vec![255u8; (size * size) as usize].into()),
+        ..Default::default()
+    };
+    let adjustment = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        name: "adjustment".into(),
+        rect: PsdRect {
+            top: 0,
+            left: 0,
+            right: 512,
+            bottom: 512,
+        },
+        adjustment: Some(pictura_render::encode_brightness_contrast(30, 0)),
+        mask: Some(mask(360)),
+        ..Default::default()
+    });
+    let mut view = view_sized(
+        512,
+        512,
+        vec![pixel_layer("base", 512, 512, (110, 120, 130)), adjustment],
+    );
+    let before = full_composites();
+    let doc = view.session.doc.as_mut().unwrap();
+    let edit = Edit::mask_change(doc, "1");
+    doc.layers[1].mask = Some(mask(8));
+    let frame = view.apply_edit("Mask", edit);
+    assert_eq!(frame.regions.first(), Some(&mask(360).rect));
+    assert_eq!(before, full_composites());
+    assert_display_current(&view);
 }

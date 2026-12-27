@@ -11,8 +11,11 @@ pub(super) fn type_set_text_gamma(enabled: bool, gamma: f64) {
 }
 
 pub(super) fn type_text_gamma_refresh(view: Pin<&mut PictureView>) {
-    if view.as_ref().rust().session.doc.is_some() {
-        view.recomposite();
+    if let Some(doc) = view.rust().session.doc.as_ref() {
+        let paths = type_paths(doc);
+        if !paths.is_empty() {
+            view.preview(|_| Edit::layers(paths, true));
+        }
     }
 }
 
@@ -73,16 +76,16 @@ pub(super) fn type_missing_glyph_protection() -> bool {
 }
 
 pub(super) fn type_missing_glyph_protection_refresh(mut view: Pin<&mut PictureView>) {
-    let changed = {
+    let (damage, changed) = {
         let mut rust = view.as_mut().rust_mut();
         let Some(doc) = rust.session.doc.as_mut() else {
             return;
         };
-        pictura_render::re_render_type_layers(doc)
+        let damage = Edit::type_layers(doc, type_paths(doc));
+        (damage, pictura_render::re_render_type_layers(doc))
     };
     view.as_mut().clear_link_sets();
-    view.as_mut().recomposite();
     if changed > 0 {
-        view.as_mut().changed();
+        view.as_mut().preview(|_| damage);
     }
 }

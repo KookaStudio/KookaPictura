@@ -338,17 +338,7 @@ pub(super) fn edit_adjustment(
     // The exact path runs instead: keep the pre-gesture preview state so the
     // commit can still detect a no-op and record the change.
     let saved = view.as_mut().rust_mut().display_preview.take();
-    let applied = view.as_mut().preview(|rust| {
-        match rust
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, &path))
-        {
-            Some(rect) => Edit::regions(vec![rect], false),
-            None => Edit::Full,
-        }
-    });
+    let applied = view.as_mut().preview(|_| Edit::layer(&path, false));
     if let Some(mut saved) = saved {
         saved.exact_fallback = true;
         view.as_mut().rust_mut().display_preview = Some(saved);
@@ -436,9 +426,15 @@ pub(super) fn adjustment_commit(mut view: Pin<&mut PictureView>, title: &QString
 }
 
 pub(super) fn adjustment_cancel(mut view: Pin<&mut PictureView>) {
+    let paths = view
+        .rust()
+        .display_preview
+        .as_ref()
+        .map(|preview| preview.paths.clone())
+        .unwrap_or_default();
     let exact_fallback = view.as_mut().rust_mut().cancel_display_preview();
     if exact_fallback {
-        view.as_mut().preview(|_| Edit::Full);
+        view.as_mut().preview(|_| Edit::layers(paths, true));
     }
     view.as_mut().changed();
 }

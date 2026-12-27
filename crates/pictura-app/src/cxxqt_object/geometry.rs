@@ -207,33 +207,35 @@ fn tile_rect(x0: usize, x1: usize, y0: usize, y1: usize, tile: i32) -> PsdRect {
         right: x1 as i32 * tile,
     }
 }
-/// Apply `set_visible_paths` and return the changed count plus the union of the
-/// changed layers' bounded influence regions.
-///
-/// The second value is `None` when any changed layer is unbounded (a group, or
-/// a channel-less/unmasked adjustment), which forces the caller's full
-/// `recomposite` fallback. A union of `None` (nothing changed) is distinct: the
-/// caller sees `changed == 0` and records nothing.
+/// Capture just the paths whose visibility actually flips.
+pub(super) fn set_visible_paths(
+    doc: &mut Document,
+    paths: &[&str],
+    visible: bool,
+) -> (usize, Vec<String>) {
+    let touched = paths
+        .iter()
+        .filter(|path| {
+            pictura_render::resolve_path(doc, path).is_some_and(|layer| layer.visible != visible)
+        })
+        .map(|path| (*path).to_owned())
+        .collect();
+    (
+        pictura_render::set_visible_paths(doc, paths, visible),
+        touched,
+    )
+}
+
+#[cfg(test)]
 pub(super) fn set_visible_paths_union(
     doc: &mut Document,
     paths: &[&str],
     visible: bool,
 ) -> (usize, Option<PsdRect>) {
-    let mut union: Option<PsdRect> = None;
-    let mut unbounded = false;
-    for path in paths {
-        if let Some(layer) = pictura_render::resolve_path(doc, path) {
-            if layer.visible != visible {
-                match pictura_render::damage::influence(doc, path) {
-                    Some(rect) => union = Some(union.map_or(rect, |u| u.union(rect))),
-                    None => unbounded = true,
-                }
-            }
-        }
-    }
-    let changed = pictura_render::set_visible_paths(doc, paths, visible);
-    (changed, if unbounded { None } else { union })
+    let (count, touched) = set_visible_paths(doc, paths, visible);
+    (count, super::edit::Edit::layer_union(doc, &touched))
 }
+
 /// Clamp `rect` to `width`×`height`.
 ///
 /// Returns `(x0, y0, w, h)` in document pixels, or `None` when the intersection

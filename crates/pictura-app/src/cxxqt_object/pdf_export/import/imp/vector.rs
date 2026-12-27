@@ -152,18 +152,22 @@ pub fn place_prepared_pdf(
             if rust.placement.pending().is_some() {
                 return QString::default();
             }
+            let target = rust.layer_target.clone();
+            let Edit::Structural { damage } = insert(&mut rust) else {
+                return QString::default();
+            };
             let before = PendingVectorPlace {
+                path: created.clone(),
+                initial_reach: damage
+                    .and_then(|rects| rects.into_iter().reduce(pictura_core::PsdRect::union)),
                 doc,
-                target: rust.layer_target.clone(),
+                target,
                 generation: rust.session.document_generation,
                 history_id: rust.session.history.current_id(),
             };
-            if matches!(insert(&mut rust), Edit::None) {
-                return QString::default();
-            }
             rust.placement.begin(before);
         }
-        view.as_mut().recomposite();
+        view.as_mut().preview(|_| Edit::layer(&created, true));
     } else {
         view.as_mut().edit(&label, insert);
     }
@@ -193,9 +197,17 @@ impl PictureView {
             return false;
         }
         self.as_mut().rust_mut().placement.set_result(result);
+        let current = self
+            .rust()
+            .session
+            .doc
+            .as_ref()
+            .and_then(|doc| Edit::layer_union(doc, std::slice::from_ref(&before.path)));
+        let reach = pictura_render::damage::union(before.initial_reach, current);
         if result == VectorPlaceResult::Committed {
-            self.as_mut()
-                .commit_transform_edit("Place", true, |_| Edit::Structural { damage: None });
+            self.as_mut().commit_transform_edit("Place", true, |_| {
+                structural_after(reach.map(|rect| vec![rect]))
+            });
             return true;
         }
         {
@@ -203,7 +215,7 @@ impl PictureView {
             rust.session.doc.set(Some(before.doc));
             rust.layer_target = before.target;
         }
-        self.as_mut().recomposite();
+        self.as_mut().preview(|_| Edit::region_or_full(reach, true));
         false
     }
 }

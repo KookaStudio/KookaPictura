@@ -273,10 +273,7 @@ impl qobject::PictureView {
                 rust.session.live.take_selection_move();
                 rust.session.set_selection_in_place(Some(moved_selection));
             }
-            let outcome = match dirty {
-                Some(rect) => Edit::regions(vec![rect], false),
-                None => Edit::Full,
-            };
+            let outcome = Edit::region_or_full(dirty, false);
             self.as_mut().edit("Move Selection", |_| outcome);
             return true;
         }
@@ -342,10 +339,7 @@ impl qobject::PictureView {
                 }
             }
         }
-        let outcome = match dirty {
-            Some(rect) => Edit::regions(vec![rect], false),
-            None => Edit::Full,
-        };
+        let outcome = Edit::region_or_full(dirty, false);
         self.as_mut().edit("Move Selection", |_| outcome);
         true
     }

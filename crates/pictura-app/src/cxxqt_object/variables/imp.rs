@@ -163,8 +163,20 @@ fn evaluate(
 fn install_evaluation(rust: &mut PictureViewRust, result: Option<Document>) -> Edit {
     match result {
         Some(doc) => {
+            let Some(before) = rust.session.doc.as_ref() else {
+                return Edit::None;
+            };
+            let by_id = layer_paths_by_id(before);
+            let targets = before
+                .variables
+                .definitions()
+                .values()
+                .flat_map(|variable| &variable.bindings)
+                .filter_map(|binding| by_id.get(&binding.layer_id).cloned())
+                .collect();
+            let edit = Edit::changing_layers(before, targets, true);
             rust.session.doc.set(Some(doc));
-            Edit::Full
+            edit
         }
         None => Edit::None,
     }

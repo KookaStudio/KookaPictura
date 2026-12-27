@@ -618,6 +618,10 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                 if !valid(rust) {
                     return Edit::None;
                 }
+                let Some(doc) = rust.session.doc.as_ref() else {
+                    return Edit::None;
+                };
+                let damage = Edit::mask_change(doc, &snap.binding.path);
                 let Some(layer) = rust
                     .session
                     .doc
@@ -643,7 +647,7 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                         && layer.mask.as_ref().is_some_and(|m| m.feather() > 0.0));
                 rust.session.last_transform = None;
                 if effects {
-                    Edit::Full
+                    damage
                 } else {
                     Edit::regions(vec![snap.binding.rect, rect], true)
                 }
@@ -668,11 +672,11 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                 if !valid(rust) {
                     return Edit::None;
                 }
-                let (width, height) = rust
-                    .session
-                    .doc
-                    .as_ref()
-                    .map_or((0, 0), |doc| (doc.width, doc.height));
+                let Some(doc) = rust.session.doc.as_ref() else {
+                    return Edit::None;
+                };
+                let damage = Edit::changing_layers(doc, vec![snap.binding.path.clone()], true);
+                let (width, height) = (doc.width, doc.height);
                 let Some(layer) = rust
                     .session
                     .doc
@@ -685,7 +689,7 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                     return Edit::None;
                 }
                 rust.session.last_transform = None;
-                Edit::Full
+                damage
             });
             !matches!(outcome, Edit::None)
         }
@@ -713,7 +717,7 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                     return Edit::None;
                 }
                 rust.session.last_transform = None;
-                Edit::Full
+                Edit::layer(&snap.binding.path, true)
             });
             !matches!(outcome, Edit::None)
         }

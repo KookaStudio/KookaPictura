@@ -437,7 +437,10 @@ pub(super) fn content_aware_commit(mut view: Pin<&mut PictureView>) -> bool {
     let Some(mut session) = view.as_mut().rust_mut().session.live.take_transform() else {
         return false;
     };
-    let Some(result) = session.content_aware.as_mut().and_then(|s| s.result.take()) else {
+    let Some(state) = session.content_aware.as_mut() else {
+        return false;
+    };
+    let Some(result) = state.result.take() else {
         return false;
     };
     {
@@ -448,8 +451,13 @@ pub(super) fn content_aware_commit(mut view: Pin<&mut PictureView>) -> bool {
         }
         rust.session.last_transform = None;
     }
+    let path = session
+        .lifted
+        .as_ref()
+        .map_or(&session.path, |(path, _)| path);
+    let damage = Edit::changing_layers(state.original(), vec![path.clone()], true);
     view.as_mut()
-        .commit_transform_edit("Content-Aware Scale", true, |_| Edit::Full);
+        .commit_transform_edit("Content-Aware Scale", true, |_| damage);
     if !view.rust().move_composite_pending() {
         view.as_mut().move_committed();
     }

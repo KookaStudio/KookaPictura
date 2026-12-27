@@ -26,6 +26,8 @@ pub(super) struct TypeOutlineCache {
 }
 
 pub(super) struct PendingVectorPlace {
+    pub path: String,
+    pub initial_reach: Option<PsdRect>,
     pub doc: pictura_core::Document,
     pub target: LayerTarget,
     pub generation: u64,

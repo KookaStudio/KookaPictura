@@ -21,6 +21,20 @@ use pictura_core::{layer_pixel_locked, layer_transparency_locked, PsdRect};
 use pictura_render::Adjustment;
 
 impl qobject::PictureView {
+    /// A failed filter may already have restored the previous preview before
+    /// returning an error. In that case the displayed extent is unknown.
+    pub(super) fn restore_filter_preview(mut self: Pin<&mut Self>) {
+        let restored = cancel_filter_preview(&mut self.as_mut().rust_mut());
+        self.refresh_filter_region(restored.flatten());
+    }
+
+    pub(super) fn refresh_filter_region(self: Pin<&mut Self>, region: Option<PsdRect>) {
+        match region {
+            Some(rect) => self.refresh_region(rect),
+            None => self.recomposite(),
+        }
+    }
+
     pub fn apply_filter(mut self: Pin<&mut Self>, kind: &QString) -> bool {
         if super::filter_tools::depth_refusal(&kind.to_string(), self.rust().session.doc.as_ref())
             .is_some()
@@ -83,25 +97,14 @@ impl qobject::PictureView {
             let Some(layer) = active_pixel_layer_mut(doc, active.as_deref()) else {
                 return false;
             };
-            // A filter only changes the active layer, so its clamped rect bounds
-            // the composited result — unless a layer effect spills past that
-            // rect, which needs a full recomposite.
-            let region = (!layer_has_effects(layer)).then_some(layer.rect);
-            pictura_render::apply_filter(layer, &filter, mask.as_ref(), gpu_compute)
-                .is_ok()
-                .then_some(region)
+            pictura_render::apply_filter(layer, &filter, mask.as_ref(), gpu_compute).is_ok()
         };
-        if let Some(region) = applied {
+        if applied {
             self.as_mut()
                 .rust_mut()
                 .filters
                 .set_last(Some((kind.to_string(), Vec::new())));
-            let outcome = match region {
-                // Creation adds a row, so the panel must refresh even when
-                // the recomposite is limited to the new mask's region.
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            };
+            let outcome = Edit::layer(active.as_deref().unwrap_or_default(), true);
             self.as_mut().edit("Filter", |_| outcome);
             if let Some(capture) = fade_capture {
                 let label = super::filter_map::descriptor::descriptor(&kind.to_string())
@@ -135,10 +138,7 @@ impl qobject::PictureView {
             .rust_mut()
             .filters
             .set_last(Some((kind.to_string(), Vec::new())));
-        let outcome = match region {
-            Some(rect) => Edit::regions(vec![rect], false),
-            None => Edit::Full,
-        };
+        let outcome = Edit::region_or_full(region, false);
         self.as_mut().edit("Filter", |_| outcome);
         true
     }
@@ -343,6 +343,8 @@ pub(super) fn apply_op_active_region(
             .set_error(Some("there is no document".to_string()));
         return None;
     };
+    let styled = pictura_render::resolve_path(doc, &path).is_some_and(layer_has_effects);
+    let old_reach = styled.then(|| Edit::layer_union(doc, std::slice::from_ref(&path)));
     let (doc_w, doc_h) = (doc.width, doc.height);
     let mode = pictura_render::document_color_mode(doc).into();
     let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
@@ -424,15 +426,15 @@ pub(super) fn apply_op_active_region(
         .filter(|_| !commit)
         .map(|visible| clamp_to(visible.grow(apron), lrect));
     // The composite changes where this call writes and where the last preview
-    // was put back; a layer effect can spill anywhere.
-    let region_out = (!layer_has_effects(layer)).then(|| {
+    // was put back. Styled layers also include the old and new effect reach.
+    let written_region = {
         let written = section.unwrap_or(lrect);
         match restored {
             Some(r) if written.width() > 0 && written.height() > 0 => r.union(written),
             Some(r) => r,
             None => written,
         }
-    });
+    };
     // A section baseline holds 8-bit channels only, so a store edit keeps the
     // whole layer, which shares its planes until they are written.
     let baseline = (!commit).then(|| PreviewBaseline::save(layer, section.filter(|_| !native)));
@@ -489,6 +491,12 @@ pub(super) fn apply_op_active_region(
         rust.filters.set_error(Some(error.to_string()));
         return None;
     }
+    let region_out = match old_reach {
+        Some(old) => {
+            pictura_render::damage::union(old, Edit::layer_union(doc, std::slice::from_ref(&path)))
+        }
+        None => Some(written_region),
+    };
     match baseline {
         Some(baseline) => rust.session.live.set_filter_preview(FilterPreview {
             layer_path: path,
@@ -719,10 +727,17 @@ pub(super) fn cancel_filter_preview_session(
         }
         super::document_session::FilterPreviewSession::Layer(preview) => {
             let doc = rust.session.doc.as_mut()?;
+            let paths = std::slice::from_ref(&preview.layer_path);
+            let styled = pictura_render::resolve_path(doc, &preview.layer_path)
+                .is_some_and(layer_has_effects);
+            let old = styled.then(|| Edit::layer_union(doc, paths));
             let layer = pictura_render::resolve_path_mut(doc, &preview.layer_path)?;
             let restored = preview.baseline.restore(layer);
             pictura_core::layer_bounds::shrink_layer_to(layer, preview.rect);
-            Some((!layer_has_effects(layer)).then_some(restored))
+            Some(match old {
+                Some(old) => pictura_render::damage::union(old, Edit::layer_union(doc, paths)),
+                None => Some(restored),
+            })
         }
     }
 }

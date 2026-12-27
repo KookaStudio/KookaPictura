@@ -132,16 +132,7 @@ pub(super) fn clear(mut view: Pin<&mut PictureView>, path: &str, label: &str) ->
         None => false,
     };
     if cleared {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, path));
-        let outcome = match region {
-            Some(rect) => Edit::regions(vec![rect], false),
-            None => Edit::Full,
-        };
+        let outcome = Edit::layer(path, false);
         view.as_mut().edit(label, |_| outcome);
     }
     cleared
@@ -225,17 +216,7 @@ pub(super) fn clipboard_paste(
     }
     view.as_mut().rust_mut().select_only_layer(&created);
     view.as_mut().clear_link_sets();
-    // The paste only adds a layer, so its bounded rect bounds the composite change.
-    let region = view
-        .rust()
-        .session
-        .doc
-        .as_ref()
-        .and_then(|doc| pictura_render::damage::influence(doc, &created));
-    let outcome = match region {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    };
+    let outcome = Edit::layer(&created, false);
     view.as_mut().edit(label, |_| outcome);
     QString::from(created.as_str())
 }

@@ -137,17 +137,13 @@ fn replace_path_layer(rust: &mut PictureViewRust, target: &str, candidate: Layer
     let Some(doc) = rust.session.doc.as_mut() else {
         return Edit::None;
     };
-    let before = pictura_render::damage::content_influence(doc, target);
+    let damage = Edit::changing_layers(doc, vec![target.to_owned()], true);
     let Some(layer) = pictura_render::resolve_path_mut(doc, target) else {
         return Edit::None;
     };
     *layer = candidate;
     rust.paths.set_editing(None);
-    let after = pictura_render::damage::content_influence(doc, target);
-    match pictura_render::damage::union(before, after) {
-        Some(rect) => Edit::regions(vec![rect], true),
-        None => Edit::Full,
-    }
+    damage
 }
 
 fn merged_layer(layer: &Layer, width: u32, height: u32) -> Option<Layer> {

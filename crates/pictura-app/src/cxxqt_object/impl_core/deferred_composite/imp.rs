@@ -3,7 +3,6 @@
 
 use super::super::super::document_session::RepeatTransform;
 use super::super::super::edit::Edit;
-use super::super::super::geometry::layer_has_effects;
 use super::super::super::image_view::{composite_regions, RegionComposite};
 use super::super::super::qobject::PictureView;
 use super::super::super::{metrics, qobject, PictureViewRust};
@@ -225,25 +224,29 @@ impl PictureViewRust {
         let mut job = self.deferred.transform.take()?;
         let done = job.worker.take()?.join().ok().flatten()?;
         // Committed: the session ends without restoring a lift's `before`.
-        drop(self.session.live.take_transform());
+        let session = self.session.live.take_transform();
         self.session.last_transform = job.repeat.take();
         if job.lifted {
+            let (path, before) = session?.lifted?;
+            let edit = Edit::changing_layers(&before, vec![path], true);
             self.session.doc.set(Some(done));
             // ponytail: CS6 carries the selection border through the
             // transform; it is dropped rather than left outlining old pixels.
             self.session.set_selection_in_place(None);
-            return Some((job.label.clone(), Edit::Full));
+            return Some((job.label.clone(), edit));
         }
-        let mut dirty = job.spec.orig_rect;
+        let edit = Edit::transform(
+            self.session.doc.as_ref()?,
+            job.spec.paths.clone(),
+            job.spec.orig_rect,
+        );
         {
             let doc = self.session.doc.as_mut()?;
             for path in &job.spec.paths {
                 let layer = pictura_render::resolve_path(&done, path)?.clone();
-                dirty = dirty.union(layer.rect);
                 *pictura_render::resolve_path_mut(doc, path)? = layer;
             }
         }
-        let edit = transform_edit(self, &job.spec.paths, dirty);
         Some((job.label.clone(), edit))
     }
 
@@ -379,20 +382,6 @@ impl PictureViewRust {
 
 fn rect_area(rect: &PsdRect) -> u64 {
     u64::from(rect.width().max(0) as u32) * u64::from(rect.height().max(0) as u32)
-}
-
-/// The edit a transformed layer set needs: a bounded region, or the whole
-/// document when a member's effects can spread outside its rect.
-fn transform_edit(rust: &PictureViewRust, paths: &[String], dirty: PsdRect) -> Edit {
-    if rust.session.doc.as_ref().is_some_and(|doc| {
-        paths
-            .iter()
-            .any(|path| pictura_render::resolve_path(doc, path).is_some_and(layer_has_effects))
-    }) {
-        Edit::Full
-    } else {
-        Edit::regions(vec![dirty], false)
-    }
 }
 
 impl qobject::PictureView {
