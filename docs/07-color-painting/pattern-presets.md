@@ -124,7 +124,7 @@ preset bitmaps (commonly 8-bit) applied to 8/16/32-bpc documents; whether
 | Texture Invert | bool | Off | On/Off | Inverts texture highs/lows |
 | Texture Depth | percent | 100% | −1000…+1000 *(inferred)* | Paint penetration |
 | Fill mode / opacity | enum / percent | Normal / 100% | 27 modes, 0–100% | Tool and Fill dialog |
-| Tolerance | int | 32 *(inferred)* | 0–255 | Paint Bucket |
+| Tolerance | int | 16 *(project choice, #2039)* | 0–255 | Paint Bucket |
 | Contiguous | bool | On *(inferred)* | On/Off | Paint Bucket |
 | Script | enum | None | Brick Fill / Cross Weave / Random Fill / Spiral / Symmetry Fill | CS6 Scripted Patterns |
 | Pattern record color mode | enum | per pattern | Bitmap/Gray/Indexed/RGB/CMYK/Multichannel/Duotone/Lab | `.pat` records *(community)* |
