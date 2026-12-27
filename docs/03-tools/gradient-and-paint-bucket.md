@@ -103,7 +103,7 @@ hold Gradient to reveal it).
 | Fill | Bucket | enum | Foreground | Foreground / Pattern | Pattern requires a loaded pattern. |
 | Mode | Bucket | enum | Normal | CS6 blend-mode list | |
 | Opacity | Bucket | percent | 100 | 0 – 100 | |
-| Tolerance | Bucket | int | 32 (inferred) | 0 – 255 (documented) | Max explicit numeric range in the Help. |
+| Tolerance | Bucket | int | 16 (project choice, #2039) | 0 – 255 (documented) | Max explicit numeric range in the Help. |
 | Anti-aliased | Bucket | bool | on (inferred) | on / off | |
 | Contiguous | Bucket | bool | on (inferred) | on / off | |
 | All Layers | Bucket | bool | off | on / off | Fill using merged visible data. |
