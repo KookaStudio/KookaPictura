@@ -309,6 +309,7 @@ void TypeSizeScaleTest::sessionScaleUpdatesTheBar()
     // The panel's leading keeps the size; a bar size is the canvas size.
     auto* panel = window_->findChild<pictura::CharacterPanel*>();
     QVERIFY(panel);
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
     panel->refresh();
     typeInto(panel->leadingFieldForTest(), QStringLiteral("60"));
     QVERIFY(typing(f));
@@ -336,6 +337,7 @@ void TypeSizeScaleTest::tallTextCommitsIntoItsBox()
     QVERIFY(typing(f));
     QTest::keyClick(f.canvas, Qt::Key_End);
     QTest::keyClicks(f.canvas, QStringLiteral("bb"));
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
     setBarSize(f, 144.0);
     QVERIFY(f.tools->textSession()->commitText());
     QVERIFY2(f.committedOnce(base, "Edit Type Layer"), "one Edit Type Layer state");
@@ -346,6 +348,7 @@ void TypeSizeScaleTest::tallTextCommitsIntoItsBox()
     f.drag({QPointF(40, 45)});
     QVERIFY(typing(f));
     QVERIFY2(f.canvas->typeOverlayImageForTest().isNull(), "nothing fits the box");
+    QTest::keyClick(f.canvas, Qt::Key_A, Qt::ControlModifier);
     setBarSize(f, 24.0);
     QVERIFY2(!f.canvas->typeOverlayImageForTest().isNull(), "the text shows again");
 }

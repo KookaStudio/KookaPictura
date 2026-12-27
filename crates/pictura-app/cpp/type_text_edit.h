@@ -1,6 +1,11 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QString>
+
+#include <optional>
+
+#include "type_style_runs.h"
 
 namespace pictura {
 
@@ -11,7 +16,7 @@ namespace pictura {
 // anchor and the caret.
 class TypeTextEdit {
 public:
-    void reset(const QString& text, int caret);
+    void reset(const QString& text, int caret, const TypeStyleRuns& styles = {});
 
     const QString& text() const { return text_; }
     int caret() const { return caret_; }
@@ -20,6 +25,14 @@ public:
     int selectionStart() const { return qMin(caret_, anchor_); }
     int selectionEnd() const { return qMax(caret_, anchor_); }
     QString selectedText() const;
+
+    // The styles covering the text, kept in step with every change to it.
+    const TypeStyleRuns& styles() const { return styles_; }
+    // What the controls show: the selection's styles, or the one typing uses.
+    QList<TypeStyle> selectedStyles() const;
+    // Restyle the selection, or with none what is typed next; `whole` restyles
+    // all of the text.
+    void editStyle(const TypeStyleEdit& edit, bool whole);
 
     // Replace the selection (or insert at the caret) with `text`; '\n' and
     // "\r\n" become '\r'.
@@ -48,8 +61,12 @@ private:
     int lineEnd(int index) const;
     int wordStep(int from, int direction) const;
     int clampToChar(int index, int direction) const;
+    TypeStyle typingStyle() const;
 
     QString text_;
+    TypeStyleRuns styles_;
+    // Set at the caret for the text typed next; moving the caret drops it.
+    std::optional<TypeStyle> pending_;
     int caret_ = 0;
     int anchor_ = 0;
 };

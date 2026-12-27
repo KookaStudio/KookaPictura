@@ -1,12 +1,14 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QPoint>
 #include <QtCore/QSize>
 #include <QtCore/QString>
+#include <QtCore/QVariant>
 #include <QtGui/QColor>
 #include <QtWidgets/QWidget>
 
-#include "api/type_api.h"
+#include "type_style_runs.h"
 
 #include <array>
 #include <functional>
@@ -78,19 +80,19 @@ protected:
 
 private:
     // An editable preset combo behind a scrub icon. `parse` reads typed or
-    // picked text into the shown setting (false rejects it); `show` writes
-    // the shown setting back as text; `scrubFrom` is the value a drag starts
-    // at; `scrubTo` stores a scrubbed value into the shown setting.
+    // picked text into a character set (false rejects it); `show` writes one as
+    // text; `scrubFrom` is the value a drag starts at; `scrubTo` stores a
+    // scrubbed value.
     struct ComboField {
         QLabel* icon = nullptr;
         QComboBox* combo = nullptr;
         double step = 1.0;
         double minimum = 0.0;
         double maximum = 0.0;
-        std::function<bool(const QString&)> parse;
-        std::function<QString()> show;
-        std::function<double()> scrubFrom;
-        std::function<void(double)> scrubTo;
+        std::function<bool(const QString&, CharacterSetting&)> parse;
+        std::function<QString(const CharacterSetting&)> show;
+        std::function<double(const CharacterSetting&)> scrubFrom;
+        std::function<void(double, CharacterSetting&)> scrubTo;
     };
 
     ComboField* comboFor(QObject* watched);
@@ -99,8 +101,19 @@ private:
     void commitCombo(ComboField& field);
     void syncCombos();
     void updateIcons();
-    // `preview` shows the layer's new attributes without a history state.
-    void apply(bool preview = false);
+    // Make `edit` to the open session's selected text, or to every run of the
+    // selected layer; `preview` shows a layer's change without a history state.
+    void apply(const TypeStyleEdit& edit, bool preview = false);
+    // `apply` for a change to the character set alone.
+    void applyCharacter(std::function<void(CharacterSetting&)> edit);
+    // The first of the shown styles.
+    const CharacterSetting& shown() const { return shownStyles_.first().character; }
+    // Whether `value` differs between the shown styles.
+    bool mixed(const std::function<QVariant(const TypeStyle&)>& value) const;
+    // The field's text; empty when the shown styles differ in it.
+    QString comboText(const ComboField& field) const;
+    void pickFamily(const QString& family);
+    void pickStyle(const QString& style);
     void resetCharacter();
     bool hasTypeLayer() const;
     void updateColorIcon();
@@ -112,11 +125,11 @@ private:
     // A session edit in progress: its options echo must not rewrite the
     // controls that produced it.
     bool applying_ = false;
-    // The attributes the controls show; edits land here, then `apply` writes
-    // them to the layer.
-    CharacterSetting shown_{};
+    // The styles the controls show: the session's selection, or the layer's
+    // runs. A field they differ in is blank. Never empty.
+    QList<TypeStyle> shownStyles_;
     // The type's scale on the canvas: the size, leading, and baseline shift
-    // fields show `shown_`'s stored values times it.
+    // fields show the stored values times it.
     double scale_ = 1.0;
     QFontComboBox* family_ = nullptr;
     QComboBox* style_ = nullptr;
@@ -140,6 +153,7 @@ private:
     bool scrubMoved_ = false;
     QPoint scrubOrigin_;
     double scrubStart_ = 0.0;
+    double scrubValue_ = 0.0;
 };
 
 } // namespace pictura

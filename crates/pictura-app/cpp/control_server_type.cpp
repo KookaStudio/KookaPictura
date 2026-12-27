@@ -11,6 +11,7 @@
 #include "fonts.h"
 #include "frame.h"
 #include "type_fonts.h"
+#include "type_style_runs.h"
 
 #include "api/view_bridge.h"
 
@@ -43,16 +44,17 @@ type_api::TypeSpec newSpec(const QJsonObject& params)
 // Only the fields `params` names change, as a panel changes one field.
 void restyle(type_api::TypeSpec& spec, const QJsonObject& params)
 {
-    spec.font = familyForFontName(spec.font);
-    if (params.contains(QStringLiteral("font"))) {
-        spec.font = params.value(QStringLiteral("font")).toString();
-    }
-    if (params.contains(QStringLiteral("size"))) {
-        spec.character.size = params.value(QStringLiteral("size")).toDouble();
-    }
-    if (params.contains(QStringLiteral("color"))) {
-        spec.character.color = quint32(params.value(QStringLiteral("color")).toInteger());
-    }
+    editTypeStyle(spec, [&params](TypeStyle& style) {
+        if (params.contains(QStringLiteral("font"))) {
+            style.family = params.value(QStringLiteral("font")).toString();
+        }
+        if (params.contains(QStringLiteral("size"))) {
+            style.character.size = params.value(QStringLiteral("size")).toDouble();
+        }
+        if (params.contains(QStringLiteral("color"))) {
+            style.character.color = quint32(params.value(QStringLiteral("color")).toInteger());
+        }
+    });
     if (params.contains(QStringLiteral("justify"))) {
         spec.paragraph.justify = params.value(QStringLiteral("justify")).toInt();
     }

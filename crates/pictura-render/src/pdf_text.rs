@@ -50,9 +50,11 @@ pub fn pdf_type_fonts(doc: &Document) -> Vec<String> {
     fn walk(layers: &[Layer], out: &mut Vec<String>) {
         for layer in layers {
             walk(layer.children(), out);
-            let family = crate::type_layer_spec(layer).map(|s| s.character.font_family);
-            if let Some(family) = family.filter(|f| !f.is_empty() && !out.contains(f)) {
-                out.push(family);
+            let families = crate::type_layer_spec(layer).map(crate::missing_fonts::type_families);
+            for family in families.into_iter().flatten() {
+                if !family.is_empty() && !out.contains(&family) {
+                    out.push(family);
+                }
             }
         }
     }
@@ -110,7 +112,7 @@ impl Found<'_> {
             return None;
         }
         let spec = crate::type_layer_spec(layer)?;
-        if crate::type_layer::type_needs_fallback(&spec) {
+        if crate::type_runs::is_mixed(&spec) || crate::type_layer::type_needs_fallback(&spec) {
             return None;
         }
         let (face, pens) = crate::type_layer::type_pens(&spec)?;

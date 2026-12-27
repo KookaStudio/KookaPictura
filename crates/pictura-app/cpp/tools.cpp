@@ -527,8 +527,9 @@ void ToolController::setForeground(const QColor& color, bool reflected)
     // ...and is the text colour, so it restyles text being typed or a selected
     // type layer, as CS6's does with the Type tool active.
     TypeOptions options = type_->get();
-    if (options.color != color) {
+    if (options.color != color || options.colorMixed) {
         options.color = color;
+        options.colorMixed = false;
         type_->set(options);
     }
 }

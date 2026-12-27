@@ -847,6 +847,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Info panel before/after readouts for adjustments (#1972)
 - [x] Character panel font style, language, tsume, underline, fractional widths,
       faux bold, and italic (#517)
+- [x] Font, size, colour, and other character settings on part of a horizontal
+      type layer, kept in PSD, undo, and actions (#2015)
 - [x] The Paragraph Justification dialog and RTL direction (#518)
 - [x] The Character Styles panel (#519)
 - [x] Navigator proxy colour, Ctrl-drag proxy positioning, zoom buttons, and

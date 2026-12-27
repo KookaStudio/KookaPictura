@@ -6,10 +6,12 @@
 #include <QtCore/QString>
 #include <QtGui/QColor>
 
+#include <functional>
+
 namespace pictura {
 
-struct CharacterSetting;
 struct ParagraphSetting;
+struct TypeStyle;
 
 // Session-command ports a tool handler may implement alongside ToolHandler.
 // `ToolController` resolves one typed (`cropCommitSession`, `cropBoxSession`,
@@ -69,10 +71,14 @@ public:
     virtual bool textActive() const = 0;
     virtual bool insertText(const QString& text) = 0;
     // The open session's attributes, which the Character and Paragraph panels
-    // edit in place of any layer; false with no session open. Setting them
-    // previews at once, records no state, and lands on commit.
-    virtual bool textCharacter(CharacterSetting& character, QString& family) const = 0;
-    virtual bool setTextCharacter(const CharacterSetting& character, const QString& family) = 0;
+    // edit in place of any layer. Changing them previews at once, records no
+    // state, and lands on commit.
+    // The styles in the selection, or the one at the caret; empty with no
+    // session open.
+    virtual QList<TypeStyle> textStyles() const = 0;
+    // Restyle the selection, or with none the text typed next; false with no
+    // session open.
+    virtual bool editTextStyle(const std::function<void(TypeStyle&)>& edit) = 0;
     // How much the session's transform scales the stored type size on the
     // canvas; the panel shows sizes multiplied by it. 1 with no session open.
     virtual double textScale() const = 0;
@@ -80,7 +86,8 @@ public:
     virtual bool setTextParagraph(const ParagraphSetting& paragraph) = 0;
     // Shows `color` on the text being typed or the selected type layer without
     // a history state (the Text Color picker's live preview); calling it with
-    // the original colour drops the preview. The committed colour still goes
+    // the original colour drops the preview. Text of several colours has no
+    // original to go back to, so it shows no preview. The committed colour still goes
     // through the options bar.
     virtual bool previewTextColor(const QColor& color) = 0;
 };

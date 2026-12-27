@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace pictura {
 
@@ -320,9 +321,17 @@ void NumericField::commitEdit()
         commitPending();
         return;
     }
-    blank_ = false;
     bool ok = false;
     const double entered = numberLocale_.toDouble(edit_->text(), &ok);
+    if (!ok && blank_) {
+        edit_->clear();
+        return;
+    }
+    if (blank_) {
+        // Whatever is typed into a blank box is a change.
+        value_ = std::numeric_limits<double>::quiet_NaN();
+        blank_ = false;
+    }
     if (!ok) {
         edit_->setText(formatValue(value_));
         return;

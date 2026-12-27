@@ -206,7 +206,7 @@ fn no_existing_engine_data_authors_a_complete_skeleton() {
 }
 
 #[test]
-fn multi_run_engine_data_collapses_to_the_single_run() {
+fn one_style_replaces_several_runs() {
     let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00a\x00\r) >> \
             /StyleRun << /RunArray [ \
             << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 10.0 >> >> >> \
@@ -225,6 +225,99 @@ fn multi_run_engine_data_collapses_to_the_single_run() {
         .map(as_list)
         .expect("lengths");
     assert_eq!(lengths, [EngineValue::Int(2)]);
+}
+
+fn run(len: usize, family: &str, size: f64) -> CharacterRun {
+    let mut run = CharacterRun {
+        len,
+        font: None,
+        character: spec("", false).character,
+    };
+    run.character.font_family = family.into();
+    run.character.size = size;
+    run
+}
+
+#[test]
+fn runs_read_back_as_written() {
+    let mut mixed = spec("one \u{1f600} three", false);
+    mixed.runs = vec![
+        run(4, "Liberation Sans", 36.0),
+        run(3, "DejaVu Serif", 96.0),
+        run(5, "Liberation Sans", 12.0),
+    ];
+    mixed.runs[1].character.swash = true;
+    mixed.runs[2].character.fill_color = [1.0, 0.0, 0.0, 1.0];
+    let authored = |existing: Option<&[u8]>| {
+        let tool = author_type_tool(&mixed, [0.0, 0.0, 9.0, 9.0], existing, None);
+        (read_style(&tool), tool)
+    };
+    let (style, tool) = authored(None);
+    let plain = |runs: &[CharacterRun]| -> Vec<_> {
+        runs.iter().map(|r| (r.len, r.character.clone())).collect()
+    };
+    assert_eq!(plain(&style.runs), plain(&mixed.runs));
+    assert_eq!(style.character, mixed.runs[0].character);
+    assert_eq!(
+        tool.fonts,
+        ["AdobeInvisFont", "LiberationSans", "DejaVuSerif"]
+    );
+    // Writing over its own descriptor changes nothing.
+    assert_eq!(authored(Some(&tool.text_desc)).0, style);
+}
+
+#[test]
+fn editing_one_run_keeps_the_others() {
+    let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00a\x00b\x00c\x00\r) >> \
+            /StyleRun << /RunArray [ \
+            << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 10.0 /Kashida 7 >> >> >> \
+            << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 40.0 /Kashida 8 >> >> >> ] \
+            /RunLengthArray [ 1 3 ] >> \
+            /ParagraphRun << /RunArray [ << /ParagraphSheet << /Properties << /Justification 0 >> >> >> ] >> \
+            >> /ResourceDict << /FontSet [ << /Name (X) >> ] >> >>";
+    let existing = descriptor_with_engine(source);
+    let root = existing_engine_tree(&existing).expect("parses");
+    let mut runs = extract_style(&root, &extract_fonts(&root)).runs;
+    let sizes = |runs: &[CharacterRun]| -> Vec<_> {
+        runs.iter().map(|r| (r.len, r.character.size)).collect()
+    };
+    assert_eq!(sizes(&runs), [(1, 10.0), (2, 40.0)]);
+
+    let kashida = |engine: &[u8]| -> Vec<EngineValue> {
+        let root = parse_engine_data(engine).expect("parses");
+        let runs = path(&root, &["EngineDict", "StyleRun", "RunArray"]).map(as_list);
+        let data = |run| path(run, &["StyleSheet", "StyleSheetData", "Kashida"]).cloned();
+        runs.expect("runs").iter().filter_map(data).collect()
+    };
+    let mut edited = spec("aaaaabc", false);
+    runs[0].len = 5;
+    runs[0].character.size = 96.0;
+    edited.character = runs[0].character.clone();
+    edited.runs = runs.clone();
+    let engine = engine_data(&edited, Some(&existing), None);
+    let root = parse_engine_data(&engine).expect("parses");
+    let back = extract_style(&root, &extract_fonts(&root)).runs;
+    assert_eq!(sizes(&back), [(5, 96.0), (2, 40.0)]);
+    assert_eq!(back[1], runs[1], "the other run");
+    assert_eq!(kashida(&engine), [EngineValue::Int(7), EngineValue::Int(8)]);
+
+    // A run split in two copies the keys of the run it came from.
+    let mut split = spec("abc", false);
+    runs[0].len = 1;
+    runs[1].len = 1;
+    let mut third = runs[1].clone();
+    third.character.size = 20.0;
+    runs.push(third);
+    split.runs = runs;
+    let engine = engine_data(&split, Some(&existing), None);
+    assert_eq!(
+        kashida(&engine),
+        [
+            EngineValue::Int(7),
+            EngineValue::Int(8),
+            EngineValue::Int(8)
+        ]
+    );
 }
 
 #[test]

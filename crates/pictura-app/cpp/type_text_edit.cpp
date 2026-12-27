@@ -22,9 +22,11 @@ QString normalized(QString text)
 
 } // namespace
 
-void TypeTextEdit::reset(const QString& text, int caret)
+void TypeTextEdit::reset(const QString& text, int caret, const TypeStyleRuns& styles)
 {
     text_ = normalized(text);
+    styles_ = styles;
+    pending_.reset();
     caret_ = anchor_ = clampToChar(caret, -1);
 }
 
@@ -33,11 +35,45 @@ QString TypeTextEdit::selectedText() const
     return text_.mid(selectionStart(), selectionEnd() - selectionStart());
 }
 
+// A selection is replaced in its first style; a caret continues the text
+// before it.
+TypeStyle TypeTextEdit::typingStyle() const
+{
+    return pending_ ? *pending_ : styles_.at(hasSelection() ? selectionStart() : qMax(0, caret_ - 1));
+}
+
+QList<TypeStyle> TypeTextEdit::selectedStyles() const
+{
+    return hasSelection() ? styles_.styles(selectionStart(), selectionEnd())
+                          : QList<TypeStyle>{typingStyle()};
+}
+
+void TypeTextEdit::editStyle(const TypeStyleEdit& edit, bool whole)
+{
+    if (whole || text_.isEmpty()) {
+        styles_.edit(0, int(text_.size()), edit);
+        pending_.reset();
+    } else if (hasSelection()) {
+        styles_.edit(selectionStart(), selectionEnd(), edit);
+    } else {
+        TypeStyle style = typingStyle();
+        edit(style);
+        styles_.shareLayerAttributes(style);
+        pending_ = style;
+    }
+}
+
 void TypeTextEdit::insert(const QString& text)
 {
     const int from = selectionStart();
+    const int removed = selectionEnd() - from;
     const QString clean = normalized(text);
-    text_.replace(from, selectionEnd() - from, clean);
+    if (removed == 0 && clean.isEmpty()) {
+        return;
+    }
+    styles_.splice(from, removed, int(clean.size()), typingStyle());
+    pending_.reset();
+    text_.replace(from, removed, clean);
     caret_ = anchor_ = from + int(clean.size());
 }
 
@@ -67,6 +103,7 @@ void TypeTextEdit::moveTo(int index, bool extend)
     if (!extend) {
         anchor_ = caret_;
     }
+    pending_.reset();
 }
 
 void TypeTextEdit::step(int direction, bool byWord, bool extend)
@@ -115,6 +152,7 @@ void TypeTextEdit::selectAll()
 {
     anchor_ = 0;
     caret_ = int(text_.size());
+    pending_.reset();
 }
 
 void TypeTextEdit::selectWord(int index)
@@ -133,6 +171,7 @@ void TypeTextEdit::selectWord(int index)
     }
     anchor_ = from;
     caret_ = to;
+    pending_.reset();
 }
 
 int TypeTextEdit::lineStart(int index) const

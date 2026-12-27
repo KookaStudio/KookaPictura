@@ -1,0 +1,219 @@
+use super::*;
+use pictura_core::Document;
+
+/// `pieces` of text, each at its own size, at a baseline origin of (100, 200).
+fn mixed(pieces: &[(&str, f64)]) -> TypeSpec {
+    let text: String = pieces.iter().map(|(text, _)| *text).collect();
+    let mut spec = TypeSpec::new(text, "Liberation Sans", pieces[0].1);
+    spec.origin = (100.0, 200.0);
+    spec.runs = pieces
+        .iter()
+        .map(|(text, size)| CharacterRun {
+            len: text.encode_utf16().count(),
+            font: None,
+            character: CharacterAttrs {
+                size: *size,
+                ..spec.character.clone()
+            },
+        })
+        .collect();
+    fit_type_runs(spec)
+}
+
+fn uniform(text: &str, size: f64) -> TypeSpec {
+    let mut spec = TypeSpec::new(text, "Liberation Sans", size);
+    spec.origin = (100.0, 200.0);
+    spec
+}
+
+#[test]
+fn mixed_line_uses_its_largest_run() {
+    let spec = mixed(&[("one ", 24.0), ("two", 96.0), (" six\rnext", 24.0)]);
+    let layout = layout(&spec).expect("lays out");
+    let face = crate::fonts::face_for("Liberation Sans", "").unwrap();
+    let [first, second] = &layout.lines[..] else {
+        panic!("two lines");
+    };
+    assert!((first.ascent - face.ascent(96.0)).abs() < 1e-3);
+    assert!((second.ascent - face.ascent(24.0)).abs() < 1e-3);
+    assert!(
+        first
+            .glyphs
+            .iter()
+            .all(|g| (g.y - first.baseline).abs() < 1e-3),
+        "one baseline"
+    );
+    assert!((first.baseline).abs() < 1.0, "the origin is the baseline");
+    assert!(
+        (second.baseline - first.baseline - 28.8).abs() < 1e-2,
+        "its own leading"
+    );
+    // The other order: the line below is as far away as its big word needs.
+    let spec = mixed(&[("one\rtwo ", 24.0), ("big", 96.0)]);
+    let layout = super::layout(&spec).expect("lays out");
+    let apart = layout.lines[1].baseline - layout.lines[0].baseline;
+    assert!((apart - 115.2).abs() < 1e-2, "{apart}");
+}
+
+#[test]
+fn mixed_text_wraps_by_run_widths() {
+    let boxed = |spec: TypeSpec| TypeSpec {
+        box_bounds: Some([0.0, 0.0, 200.0, 400.0]),
+        ..spec
+    };
+    let lines = |spec: &TypeSpec| -> Vec<String> {
+        let layout = layout(spec).expect("lays out");
+        let text = |l: &Line| layout.chars[l.start..l.end].iter().map(|c| c.0).collect();
+        layout.lines.iter().map(text).collect()
+    };
+    let small = boxed(mixed(&[("aaa ", 20.0), ("bbb", 21.0), (" ccc", 20.0)]));
+    assert_eq!(lines(&small), ["aaa bbb ccc"]);
+    let big = boxed(mixed(&[("aaa ", 20.0), ("bbb", 90.0), (" ccc", 20.0)]));
+    assert_eq!(lines(&big), ["aaa bbb ", "ccc"]);
+    let layout = super::layout(&big).unwrap();
+    for line in &layout.lines {
+        let end = line.stops[line.end - line.start - usize::from(line.soft)];
+        assert!(line.stops[0] >= -1.0 && end <= 200.0, "{:?}", line.stops);
+    }
+    assert!(!crate::type_overflows(&big));
+    let short = TypeSpec {
+        box_bounds: Some([0.0, 0.0, 200.0, 105.0]),
+        ..big.clone()
+    };
+    assert!(crate::type_overflows(&short));
+    // Point type keeps the breaks, the styles and the place.
+    let point = crate::type_to_point(&big).expect("converts");
+    assert_eq!(point.text, "aaa bbb\rccc");
+    let sizes: Vec<_> = point
+        .runs
+        .iter()
+        .map(|r| (r.len, r.character.size))
+        .collect();
+    assert_eq!(sizes, [(4, 20.0), (3, 90.0), (4, 20.0)]);
+    let baseline = |spec: &TypeSpec| crate::type_baselines(spec)[0];
+    assert!((baseline(&point)[1] - baseline(&big)[1]).abs() < 1.0);
+}
+
+#[test]
+fn mixed_caret_stops_match_the_pens() {
+    let spec = mixed(&[("ab", 20.0), ("\u{1f600}c", 60.0), ("\rd", 20.0)]);
+    let stops = crate::type_caret_stops(&spec);
+    assert_eq!(stops.len(), spec.text.encode_utf16().count() + 1);
+    let layout = layout(&spec).unwrap();
+    let pen = |line: usize, k: usize| f64::from(layout.lines[line].glyphs[k].x) + 100.0;
+    for (stop, pen) in [
+        (0, pen(0, 0)),
+        (1, pen(0, 1)),
+        (2, pen(0, 2)),
+        (4, pen(0, 3)),
+        (6, pen(1, 0)),
+    ] {
+        assert!((stops[stop][0] - pen).abs() < 0.5, "stop {stop}: {stops:?}");
+    }
+    assert!(stops[..6].windows(2).all(|s| s[0][0] <= s[1][0]));
+    assert!(stops[..6]
+        .iter()
+        .all(|s| s[1] == stops[0][1] && s[3] == stops[0][3]));
+    assert!(
+        crate::type_caret_stops(&TypeSpec {
+            runs: Vec::new(),
+            ..spec
+        })
+        .len()
+            == 8
+    );
+}
+
+#[test]
+fn equal_runs_are_one_style() {
+    let split = mixed(&[("Wide ", 32.0), ("text", 32.0)]);
+    assert_eq!(split, uniform("Wide text", 32.0));
+    // Runs that differ in nothing the glyphs show paint what one style does.
+    let mut near = mixed(&[("Wide ", 32.0), ("text", 33.0)]);
+    near.runs[1].character = near.runs[0].character.clone();
+    near.runs[1].character.language = "French".into();
+    let (rect, pixels) = crate::render_type(&near).expect("renders");
+    let (one_rect, one) = crate::render_type(&uniform("Wide text", 32.0)).expect("renders");
+    assert_eq!(rect, one_rect);
+    assert!(pixels.data == one.data, "same pixels");
+}
+
+#[test]
+fn each_run_paints_in_its_color_and_matches_its_outline() {
+    let mut spec = mixed(&[("HH ", 30.0), ("HH", 80.0)]);
+    spec.runs[0].character.fill_color = [1.0, 1.0, 0.0, 0.0];
+    spec.runs[1].character.fill_color = [1.0, 0.0, 0.0, 1.0];
+    spec.runs[1].character.underline = true;
+    for matrix in [TypeSpec::IDENTITY, [1.5, 0.0, 0.0, 2.0]] {
+        spec.matrix = matrix;
+        let (rect, buffer) = crate::render_type(&spec).expect("renders");
+        let n = buffer.pixel_count();
+        let count = |plane: usize| {
+            buffer.data[plane * n..][..n]
+                .iter()
+                .filter(|v| **v > 200)
+                .count()
+        };
+        assert!(count(0) > 0 && count(2) > count(0) && count(1) == 0);
+        let paths = crate::type_outline_paths(&spec).expect("outlines");
+        let points = paths.iter().flat_map(|p| &p.points).map(|p| p.anchor);
+        for (x, y) in points {
+            assert!(x >= f64::from(rect.left) - 1.0 && x <= f64::from(rect.right) + 1.0);
+            assert!(y >= f64::from(rect.top) - 1.0 && y <= f64::from(rect.bottom) + 1.0);
+        }
+        assert_eq!(paths.len(), 5, "four letters and one underline");
+    }
+}
+
+#[test]
+fn mixed_runs_survive_a_psd_round_trip() {
+    let mut doc = Document::new(
+        600,
+        400,
+        pictura_core::ColorMode::Rgb,
+        pictura_core::BitDepth::Eight,
+    );
+    let mut spec = mixed(&[("one ", 24.0), ("two", 96.0), (" six", 40.0)]);
+    spec.runs[1].character.fill_color = [1.0, 1.0, 0.0, 0.0];
+    let path = crate::add_type_layer(&mut doc, "", &spec);
+    let read =
+        |doc: &Document| crate::type_layer_spec(crate::resolve_path(doc, &path).unwrap()).unwrap();
+    let bytes = pictura_codec::write_psd(&doc).expect("writes");
+    let back = pictura_codec::read_psd(&bytes).expect("reads");
+    let shape = |spec: &TypeSpec| -> Vec<_> {
+        let runs = spec.runs.iter();
+        runs.map(|r| (r.len, r.character.clone())).collect()
+    };
+    assert_eq!(read(&back).text, spec.text);
+    assert_eq!(shape(&read(&back)), shape(&spec));
+    assert!(crate::render_type(&read(&back)).unwrap() == crate::render_type(&spec).unwrap());
+}
+
+#[test]
+fn a_named_style_sets_only_what_it_defines_on_each_run() {
+    let mut doc = Document::new(
+        400,
+        300,
+        pictura_core::ColorMode::Rgb,
+        pictura_core::BitDepth::Eight,
+    );
+    let spec = mixed(&[("small ", 20.0), ("large", 60.0)]);
+    let path = crate::add_type_layer(&mut doc, "", &spec);
+    doc.text_styles
+        .create_character_style(
+            "Tight",
+            pictura_core::CharacterOverrides {
+                tracking: Some(50.0),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(crate::apply_type_style(&mut doc, &path, "Tight", false));
+    let layer = crate::resolve_path(&doc, &path).unwrap();
+    let runs = crate::type_layer_spec(layer).unwrap().runs;
+    let got: Vec<_> = runs
+        .iter()
+        .map(|run| (run.len, run.character.size, run.character.tracking))
+        .collect();
+    assert_eq!(got, [(6, 20.0, 50.0), (5, 60.0, 50.0)]);
+}

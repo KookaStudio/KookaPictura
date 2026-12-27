@@ -54,6 +54,7 @@ mod stack_mode;
 mod text_render;
 mod text_replace;
 pub mod tiled_plane;
+mod type_runs;
 mod type_tool;
 mod utc;
 pub mod variables;
@@ -104,6 +105,7 @@ pub use tiled_plane::{
     DenseRef, Residency, SharedTile, TileData, TileDecode, TileMut, TileRect, TileRef, TileSample,
     TileState, TILE,
 };
+pub use type_runs::{normalize_runs, CharacterRun};
 pub use type_tool::{
     AntiAlias, CharacterAttrs, CharacterOverrides, CharacterStyle, Composer, DynamicBlock,
     DynamicPosition, DynamicShape, DynamicText, Justify, KerningMode, Leading, NamedStyleAttrs,

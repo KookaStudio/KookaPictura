@@ -713,6 +713,47 @@ impl TextStyleSheet {
     }
 }
 
+/// Hand every field of the character attribute set to `$with`.
+macro_rules! character_fields {
+    ($with:ident) => {
+        $with!(
+            font_family,
+            font_style,
+            size,
+            leading,
+            kerning,
+            tracking,
+            horizontal_scale,
+            vertical_scale,
+            baseline_shift,
+            tsume,
+            anti_alias,
+            fill_color,
+            all_caps,
+            small_caps,
+            superscript,
+            subscript,
+            underline,
+            strikethrough,
+            fractional_widths,
+            faux_bold,
+            faux_italic,
+            standard_ligatures,
+            contextual_alternates,
+            discretionary_ligatures,
+            swash,
+            oldstyle,
+            stylistic_alternates,
+            titling_alternates,
+            ornaments,
+            ordinals,
+            fractions,
+            language,
+            vertical_roman_alignment,
+        );
+    };
+}
+
 /// Overwrite `attrs` with the fields `over` sets.
 fn merge_character(attrs: &mut CharacterAttrs, over: &CharacterOverrides) {
     macro_rules! set {
@@ -720,41 +761,21 @@ fn merge_character(attrs: &mut CharacterAttrs, over: &CharacterOverrides) {
             $( if let Some(value) = &over.$field { attrs.$field = value.clone(); } )*
         };
     }
-    set!(
-        font_family,
-        font_style,
-        size,
-        leading,
-        kerning,
-        tracking,
-        horizontal_scale,
-        vertical_scale,
-        baseline_shift,
-        tsume,
-        anti_alias,
-        fill_color,
-        all_caps,
-        small_caps,
-        superscript,
-        subscript,
-        underline,
-        strikethrough,
-        fractional_widths,
-        faux_bold,
-        faux_italic,
-        standard_ligatures,
-        contextual_alternates,
-        discretionary_ligatures,
-        swash,
-        oldstyle,
-        stylistic_alternates,
-        titling_alternates,
-        ornaments,
-        ordinals,
-        fractions,
-        language,
-        vertical_roman_alignment,
-    );
+    character_fields!(set);
+}
+
+impl CharacterOverrides {
+    /// Overwrite `attrs` with the fields these set, except those `kept` sets.
+    pub fn apply_except(&self, kept: &Self, attrs: &mut CharacterAttrs) {
+        let mut over = self.clone();
+        macro_rules! drop_kept {
+            ($($field:ident),* $(,)?) => {
+                $( if kept.$field.is_some() { over.$field = None; } )*
+            };
+        }
+        character_fields!(drop_kept);
+        merge_character(attrs, &over);
+    }
 }
 
 /// Overwrite `attrs` with the fields `over` sets.
@@ -961,6 +982,9 @@ pub struct TextStyle {
     pub paragraph: ParagraphAttrs,
     pub applied_character_style: Option<String>,
     pub applied_paragraph_style: Option<String>,
+    /// The text's runs when it has several styles, else empty: `font` and
+    /// `character` are then the first run's.
+    pub runs: Vec<crate::CharacterRun>,
 }
 
 impl TextStyle {
@@ -994,6 +1018,9 @@ pub struct TypeSpec {
     pub box_bounds: Option<[f64; 4]>,
     pub path: Option<TextPath>,
     pub character: CharacterAttrs,
+    /// The text's runs when it has several styles, else empty: `character` is
+    /// then the first run's. Built with [`crate::normalize_runs`].
+    pub runs: Vec<crate::CharacterRun>,
     pub paragraph: ParagraphAttrs,
     /// The named styles this run applies, in memory only (a style definition is
     /// not written to PSD, so a reopened file reports `None`).
@@ -1026,6 +1053,7 @@ impl TypeSpec {
                 size,
                 ..CharacterAttrs::default()
             },
+            runs: Vec::new(),
             paragraph: ParagraphAttrs::default(),
             applied_character_style: None,
             applied_paragraph_style: None,

@@ -362,6 +362,8 @@ pub use named_style::{edit_named_style, NamedStyleEdit};
 mod type_layer;
 mod type_outline;
 mod type_path;
+mod type_runs;
+pub use type_runs::fit_type_runs;
 mod type_path_edit;
 mod type_warp;
 mod variable_pixels;

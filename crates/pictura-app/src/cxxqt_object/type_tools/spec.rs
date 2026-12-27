@@ -1,12 +1,13 @@
 //! Type-setting <-> engine-spec conversion: the placement, character, and
 //! paragraph controls as a `TypeSpec`, and the stored path geometry.
 
-use super::attrs::{character_attrs, paragraph_attrs};
-use super::ffi::{CharacterSetting, ParagraphSetting, TypeSetting};
+use super::attrs::{character_attrs, character_setting, paragraph_attrs};
+use super::ffi::{CharacterSetting, ParagraphSetting, TypeRun, TypeSetting};
 use cxx_qt_lib::QString;
 use pictura_core::path::PathPoint;
 use pictura_core::{
-    DynamicBlock, DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind, TypeSpec,
+    CharacterRun, DynamicBlock, DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind,
+    TypeSpec,
 };
 
 pub(super) fn spec(
@@ -54,7 +55,26 @@ pub(super) fn spec(
     spec.paragraph = paragraph_attrs(paragraph);
     spec.warp = super::warp::text_warp(placement);
     spec.block = block_from(placement);
-    spec
+    spec.runs = placement.runs.iter().map(character_run).collect();
+    pictura_render::fit_type_runs(spec)
+}
+
+fn character_run(run: &TypeRun) -> CharacterRun {
+    let mut character = character_attrs(&run.character);
+    character.font_family = run.font.to_string();
+    CharacterRun {
+        len: usize::try_from(run.length).unwrap_or(0),
+        font: None,
+        character,
+    }
+}
+
+fn type_run(run: &CharacterRun) -> TypeRun {
+    TypeRun {
+        length: run.len as i32,
+        font: QString::from(run.character.font_family.as_str()),
+        character: character_setting(&run.character),
+    }
 }
 
 /// The Block gaps a [`TypeSetting`] carries; `None` unless its shape is Block.
@@ -205,5 +225,6 @@ pub(super) fn placement_setting(spec: &TypeSpec) -> TypeSetting {
         dynamic_reverse: dynamic.is_some_and(|d| d.reverse),
         block_word_gap: spec.block.map_or(0.0, |b| b.word_gap),
         block_line_gap: spec.block.map_or(0.0, |b| b.line_gap),
+        runs: spec.runs.iter().map(type_run).collect(),
     }
 }

@@ -50,9 +50,12 @@ ToolId otherOrientation(ToolId id)
 
 // One decimal, as the field accepts; Dynamic Text's fitted sizes would
 // otherwise overflow it.
-QString sizeText(double size)
+QString sizeText(const TypeOptions& options)
 {
-    QString text = QString::number(size, 'f', 1);
+    if (options.sizeMixed) {
+        return QString();
+    }
+    QString text = QString::number(options.size, 'f', 1);
     if (text.endsWith(QLatin1String(".0"))) {
         text.chop(2);
     }
@@ -102,7 +105,7 @@ QIcon typeAlignIcon(int justification, bool vertical, const QColor& color)
 QIcon typeSwatchIcon(const QColor& color)
 {
     QPixmap pixmap(16, 16);
-    pixmap.fill(color);
+    pixmap.fill(color.isValid() ? color : QColor(Qt::transparent));
     QPainter painter(&pixmap);
     painter.setPen(QColor(0, 0, 0, 160));
     painter.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
@@ -265,11 +268,14 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         const QSignalBlocker blockFamily(family);
         const QSignalBlocker blockAntialias(antialias);
         // A per-keystroke sync must not replace the family the user is typing.
-        if (family->currentText() != o.family) {
+        if (o.familyMixed) {
+            family->setCurrentIndex(-1);
+            family->setEditText(QString());
+        } else if (family->currentText() != o.family) {
             family->setCurrentFont(QFont(o.family));
         }
-        size->setEditText(sizeText(o.size));
-        color->setIcon(typeSwatchIcon(o.color));
+        size->setEditText(sizeText(o));
+        color->setIcon(typeSwatchIcon(o.colorMixed ? QColor() : o.color));
         antialias->setCurrentIndex(o.antialias);
         if (QAbstractButton* button = align->button(o.justification)) {
             button->setChecked(true);
@@ -294,14 +300,27 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     connect(orientation, &QToolButton::clicked, this,
             [this, id]() { controller_->setActiveTool(otherOrientation(id)); });
     connect(family, &QFontComboBox::currentFontChanged, this, [update](const QFont& font) {
-        update([&font](TypeOptions& o) { o.family = font.family(); });
+        update([&font](TypeOptions& o) {
+            o.family = font.family();
+            o.familyMixed = false;
+        });
+    });
+    // The combo is silent about picking the font it last had, which a blank
+    // field may still hold.
+    connect(family, &QComboBox::activated, this, [this, family, update](int index) {
+        if (type_->get().familyMixed && index >= 0) {
+            update([&](TypeOptions& o) {
+                o.family = family->itemText(index);
+                o.familyMixed = false;
+            });
+        }
     });
     // A size applies on a pick or Enter (and when the field loses focus), not
     // per keystroke: typing "12" must not restyle the text as 1 px first.
     const auto applySize = [this, size, update]() {
         // The field rounds a scaled size; leaving it untouched must not re-set
         // the text to the rounded value.
-        if (size->currentText() == sizeText(type_->get().size)) {
+        if (size->currentText() == sizeText(type_->get())) {
             return;
         }
         bool ok = false;
@@ -309,11 +328,14 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         // output must re-parse under every system locale (comma decimals).
         const double v = QLocale::c().toDouble(size->currentText(), &ok);
         if (!ok || v < kMinTypeSize || v > kMaxTypeSize) {
-            size->setEditText(sizeText(type_->get().size));
+            size->setEditText(sizeText(type_->get()));
             return;
         }
-        if (v != type_->get().size) {
-            update([v](TypeOptions& o) { o.size = v; });
+        if (v != type_->get().size || type_->get().sizeMixed) {
+            update([v](TypeOptions& o) {
+                o.size = v;
+                o.sizeMixed = false;
+            });
         }
     };
     connect(size, &QComboBox::activated, this, applySize);

@@ -7,6 +7,7 @@
 #include "numeric_field.h"
 #include "type_action_record.h"
 #include "type_fonts.h"
+#include "type_style_runs.h"
 
 #include "api/layers_bridge.h"
 
@@ -48,7 +49,7 @@ constexpr QSize kIconSize(24, 20);
 QIcon swatchIcon(const QColor& color)
 {
     QPixmap pixmap(16, 16);
-    pixmap.fill(color);
+    pixmap.fill(color.isValid() ? color : QColor(Qt::transparent));
     QPainter painter(&pixmap);
     painter.setPen(QColor(0, 0, 0, 160));
     painter.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
@@ -229,7 +230,7 @@ QToolButton* toggleButton(QWidget* parent, const QString& name, const QString& t
 
 CharacterPanel::CharacterPanel(QWidget* parent)
     : QWidget(parent)
-    , shown_(pictura::type_api::defaultCharacterSetting())
+    , shownStyles_{TypeStyle{QString(), pictura::type_api::defaultCharacterSetting()}}
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(6, 6, 6, 6);
@@ -253,92 +254,92 @@ CharacterPanel::CharacterPanel(QWidget* parent)
     layout->addWidget(language_);
 
     size_ = {nullptr, nullptr, 1.0, 1.0, 1296.0,
-             [this](const QString& text) {
+             [this](const QString& text, CharacterSetting& c) {
                  double v = 0.0;
                  if (!parseNumber(text, v) || v < 1.0 || v > 1296.0) {
                      return false;
                  }
-                 shown_.size = v / scale_;
+                 c.size = v / scale_;
                  return true;
              },
-             [this]() { return QStringLiteral("%1 px").arg(number(shown_.size * scale_)); },
-             [this]() { return shown_.size * scale_; },
-             [this](double v) { shown_.size = v / scale_; }};
+             [this](const CharacterSetting& c) { return QStringLiteral("%1 px").arg(number(c.size * scale_)); },
+             [this](const CharacterSetting& c) { return c.size * scale_; },
+             [this](double v, CharacterSetting& c) { c.size = v / scale_; }};
     leading_ = {nullptr, nullptr, 1.0, 0.0, 5000.0,
-                [this](const QString& text) {
+                [this](const QString& text, CharacterSetting& c) {
                     if (text.trimmed().remove(u'(').startsWith(QStringLiteral("auto"),
                                                                 Qt::CaseInsensitive)) {
-                        shown_.leading_mode = 0;
+                        c.leading_mode = 0;
                         return true;
                     }
                     double v = 0.0;
                     if (!parseNumber(text, v) || v < 0.0 || v > 5000.0) {
                         return false;
                     }
-                    shown_.leading_mode = 1;
-                    shown_.leading_value = v / scale_;
+                    c.leading_mode = 1;
+                    c.leading_value = v / scale_;
                     return true;
                 },
-                [this]() {
-                    return shown_.leading_mode == 1
-                        ? QStringLiteral("%1 px").arg(number(shown_.leading_value * scale_))
+                [this](const CharacterSetting& c) {
+                    return c.leading_mode == 1
+                        ? QStringLiteral("%1 px").arg(number(c.leading_value * scale_))
                         : tr("(Auto)");
                 },
                 // Auto leading is CS6's 120% of the size (the renderer's rule).
-                [this]() {
+                [this](const CharacterSetting& c) {
                     return scale_
-                        * (shown_.leading_mode == 1 ? shown_.leading_value : shown_.size * 1.2);
+                        * (c.leading_mode == 1 ? c.leading_value : c.size * 1.2);
                 },
-                [this](double v) {
-                    shown_.leading_mode = 1;
-                    shown_.leading_value = v / scale_;
+                [this](double v, CharacterSetting& c) {
+                    c.leading_mode = 1;
+                    c.leading_value = v / scale_;
                 }};
     kerning_ = {nullptr, nullptr, 1.0, -1000.0, 10000.0,
-                [this](const QString& text) {
+                [this](const QString& text, CharacterSetting& c) {
                     const QString t = text.trimmed();
                     if (t.compare(tr("Metrics"), Qt::CaseInsensitive) == 0) {
-                        shown_.kerning_mode = 0;
+                        c.kerning_mode = 0;
                         return true;
                     }
                     if (t.compare(tr("Optical"), Qt::CaseInsensitive) == 0) {
-                        shown_.kerning_mode = 1;
+                        c.kerning_mode = 1;
                         return true;
                     }
                     double v = 0.0;
                     if (!parseNumber(t, v) || v < -1000.0 || v > 10000.0) {
                         return false;
                     }
-                    shown_.kerning_mode = 2;
-                    shown_.kerning_value = int(std::lround(v));
+                    c.kerning_mode = 2;
+                    c.kerning_value = int(std::lround(v));
                     return true;
                 },
-                [this]() {
-                    switch (shown_.kerning_mode) {
+                [this](const CharacterSetting& c) {
+                    switch (c.kerning_mode) {
                     case 0:
                         return tr("Metrics");
                     case 1:
                         return tr("Optical");
                     default:
-                        return QString::number(shown_.kerning_value);
+                        return QString::number(c.kerning_value);
                     }
                 },
-                [this]() { return shown_.kerning_mode == 2 ? double(shown_.kerning_value) : 0.0; },
-                [this](double v) {
-                    shown_.kerning_mode = 2;
-                    shown_.kerning_value = int(std::lround(v));
+                [this](const CharacterSetting& c) { return c.kerning_mode == 2 ? double(c.kerning_value) : 0.0; },
+                [this](double v, CharacterSetting& c) {
+                    c.kerning_mode = 2;
+                    c.kerning_value = int(std::lround(v));
                 }};
     tracking_ = {nullptr, nullptr, 1.0, -1000.0, 10000.0,
-                 [this](const QString& text) {
+                 [this](const QString& text, CharacterSetting& c) {
                      double v = 0.0;
                      if (!parseNumber(text, v) || v < -1000.0 || v > 10000.0) {
                          return false;
                      }
-                     shown_.tracking = v;
+                     c.tracking = v;
                      return true;
                  },
-                 [this]() { return number(shown_.tracking); },
-                 [this]() { return shown_.tracking; },
-                 [this](double v) { shown_.tracking = std::round(v); }};
+                 [this](const CharacterSetting& c) { return number(c.tracking); },
+                 [this](const CharacterSetting& c) { return c.tracking; },
+                 [this](double v, CharacterSetting& c) { c.tracking = std::round(v); }};
 
     buildComboField(size_, QStringLiteral("characterSize"), tr("Set the font size"),
                     sizePresets());
@@ -449,88 +450,76 @@ CharacterPanel::CharacterPanel(QWidget* parent)
 
     updateIcons();
 
-    connect(family_, &QFontComboBox::currentFontChanged, this, [this](const QFont& font) {
-        const QString family = font.family();
-        const QSignalBlocker block(style_);
-        style_->clear();
-        style_->addItems(QFontDatabase::styles(family));
-        int index = style_->findText(shown_.font_style, Qt::MatchFixedString);
-        if (index < 0) {
-            index = style_->findText(QStringLiteral("Regular"), Qt::MatchFixedString);
+    connect(family_, &QFontComboBox::currentFontChanged, this,
+            [this](const QFont& font) { pickFamily(font.family()); });
+    // The combo is silent about picking the font it last had, which a blank
+    // field may still hold.
+    connect(family_, &QComboBox::activated, this, [this](int index) {
+        if (index >= 0 && mixed([](const TypeStyle& s) { return QVariant(s.family); })) {
+            pickFamily(family_->itemText(index));
         }
-        style_->setCurrentIndex(index < 0 ? 0 : index);
-        shown_.font_style = style_->currentText();
-        registerTypeFont(family, shown_.font_style);
-        apply();
     });
-    connect(style_, &QComboBox::currentTextChanged, this, [this](const QString& style) {
-        if (style == shown_.font_style) {
-            return;
-        }
-        shown_.font_style = style;
-        registerTypeFont(family_->currentFont().family(), style);
-        apply();
-    });
+    connect(style_, &QComboBox::currentTextChanged, this, &CharacterPanel::pickStyle);
     connect(language_, &QComboBox::currentTextChanged, this, [this](const QString& language) {
-        if (language == shown_.language) {
-            return;
+        const auto differs = [&](const TypeStyle& s) { return s.character.language != language; };
+        if (!language.isEmpty()
+            && std::any_of(shownStyles_.begin(), shownStyles_.end(), differs)) {
+            applyCharacter([language](CharacterSetting& c) { c.language = language; });
         }
-        shown_.language = language;
-        apply();
     });
     connect(antiAlias_, &QComboBox::currentIndexChanged, this, [this](int index) {
-        shown_.anti_alias = index;
-        apply();
+        applyCharacter([index](CharacterSetting& c) { c.anti_alias = index; });
     });
     const auto commitNumeric = [this](NumericField* field, double CharacterSetting::* member) {
         connect(field, &NumericField::valueCommitted, this, [this, member](double v) {
-            shown_.*member = v;
-            apply();
+            applyCharacter([member, v](CharacterSetting& c) { c.*member = v; });
         });
     };
     commitNumeric(verticalScale_, &CharacterSetting::vertical_scale);
     commitNumeric(horizontalScale_, &CharacterSetting::horizontal_scale);
+    commitNumeric(tsume_, &CharacterSetting::tsume);
     connect(baselineShift_, &NumericField::valueCommitted, this, [this](double v) {
-        shown_.baseline_shift = v / scale_;
-        apply();
-    });
-    connect(tsume_, &NumericField::valueCommitted, this, [this](double value) {
-        shown_.tsume = value;
-        apply();
+        applyCharacter([shift = v / scale_](CharacterSetting& c) { c.baseline_shift = shift; });
     });
     for (int i = 0; i < 8; ++i) {
         connect(styles_[i], &QToolButton::toggled, this, [this, i](bool on) {
-            *styleFlag(shown_, i) = on;
             // All Caps / Small Caps and Superscript / Subscript exclude each
             // other, as CS6's FontCaps and FontBaseline enums do.
             const int partner = i == 2 ? 3 : i == 3 ? 2 : i == 4 ? 5 : i == 5 ? 4 : -1;
             if (on && partner >= 0) {
-                *styleFlag(shown_, partner) = false;
                 const QSignalBlocker block(styles_[partner]);
                 styles_[partner]->setChecked(false);
             }
-            apply();
+            applyCharacter([i, on, partner](CharacterSetting& c) {
+                *styleFlag(c, i) = on;
+                if (on && partner >= 0) {
+                    *styleFlag(c, partner) = false;
+                }
+            });
         });
         connect(openType_[i], &QToolButton::toggled, this, [this, i](bool on) {
-            *openTypeFlag(shown_, i) = on;
-            apply();
+            applyCharacter([i, on](CharacterSetting& c) { *openTypeFlag(c, i) = on; });
         });
     }
     connect(colorButton_, &QToolButton::clicked, this, [this]() {
-        // Each pick shows on the layer at once without a state; Cancel
-        // reports the opening colour back, which drops the preview. A copy,
+        // Each pick shows on the text at once without a state; Cancel reports
+        // the opening colour back, which drops the preview. Text of several
+        // colours has no one colour to go back to, so it waits for OK. A copy,
         // because the preview rewrites `color_`.
-        const QColor opening = color_;
-        const QColor picked = ColorPickerDialog::getColor(
-            opening, this, tr("Text Color"), nullptr, {}, [this](const QColor& live) {
-                color_ = live;
-                updateColorIcon();
-                apply(true);
-            });
-        if (picked.isValid()) {
-            color_ = picked;
+        const QColor opening = color_.isValid() ? color_ : QColor::fromRgba(shown().color);
+        const auto pick = [this](const QColor& color, bool preview) {
+            color_ = color;
             updateColorIcon();
-            apply();
+            apply([rgba = color.rgba()](TypeStyle& s) { s.character.color = rgba; }, preview);
+        };
+        std::function<void(const QColor&)> live;
+        if (color_.isValid()) {
+            live = [pick](const QColor& color) { pick(color, true); };
+        }
+        const QColor picked =
+            ColorPickerDialog::getColor(opening, this, tr("Text Color"), nullptr, {}, live);
+        if (picked.isValid()) {
+            pick(picked, false);
         }
     });
 
@@ -562,16 +551,18 @@ void CharacterPanel::buildComboField(ComboField& field, const QString& name, con
 
 void CharacterPanel::commitCombo(ComboField& field)
 {
-    const QString before = field.show();
+    const QString before = comboText(field);
     // The field rounds a scaled value; parsing it back would store the rounding.
     if (field.combo->currentText() == before) {
         return;
     }
-    if (field.parse(field.combo->currentText()) && field.show() != before) {
-        apply();
+    const QString text = field.combo->currentText();
+    CharacterSetting next = shown();
+    if (field.parse(text, next) && field.show(next) != before) {
+        applyCharacter([&field, text](CharacterSetting& c) { field.parse(text, c); });
     }
     const QSignalBlocker block(field.combo);
-    field.combo->setEditText(field.show());
+    field.combo->setEditText(comboText(field));
 }
 
 CharacterPanel::ComboField* CharacterPanel::comboFor(QObject* watched)
@@ -598,7 +589,7 @@ bool CharacterPanel::eventFilter(QObject* watched, QEvent* event)
             scrubbing_ = field;
             scrubMoved_ = false;
             scrubOrigin_ = mouse->globalPosition().toPoint();
-            scrubStart_ = field->scrubFrom();
+            scrubStart_ = field->scrubFrom(shown());
             // The value box keeps its press (caret, focus) until a drag starts.
             return onIcon;
         }
@@ -613,9 +604,11 @@ bool CharacterPanel::eventFilter(QObject* watched, QEvent* event)
         if (scrubMoved_ || qAbs(delta) >= 3) {
             scrubMoved_ = true;
             const double step = field->step * modifierScale(mouse->modifiers());
-            field->scrubTo(std::clamp(scrubStart_ + delta * step, field->minimum, field->maximum));
+            scrubValue_ = std::clamp(scrubStart_ + delta * step, field->minimum, field->maximum);
+            CharacterSetting next = shown();
+            field->scrubTo(scrubValue_, next);
             const QSignalBlocker block(field->combo);
-            field->combo->setEditText(field->show());
+            field->combo->setEditText(field->show(next));
             return true;
         }
         break;
@@ -625,7 +618,9 @@ bool CharacterPanel::eventFilter(QObject* watched, QEvent* event)
         scrubbing_ = nullptr;
         scrubMoved_ = false;
         if (scrubbed) {
-            apply();
+            applyCharacter([field, value = scrubValue_](CharacterSetting& c) {
+                field->scrubTo(value, c);
+            });
             return true;
         }
         break;
@@ -710,8 +705,8 @@ void CharacterPanel::updatePanelMenu(QMenu* menu)
         sync(kStyleActionIds[i], styles_[i]->isChecked(), styles_[i]->isEnabled());
         sync(kOpenTypeActionIds[i], openType_[i]->isChecked(), openType_[i]->isEnabled());
     }
-    sync("character.fractionalWidths", shown_.fractional_widths, editable);
-    sync("character.systemLayout", !shown_.fractional_widths, editable);
+    sync("character.fractionalWidths", shown().fractional_widths, editable);
+    sync("character.systemLayout", !shown().fractional_widths, editable);
     TextSession* session = session_ ? session_() : nullptr;
     sync("character.reset", false, type || (session && session->textActive()));
     if (QAction* openType = findSubmenuAction(menu, QStringLiteral("OpenType"))) {
@@ -738,17 +733,17 @@ void CharacterPanel::performPanelMenuAction(const QString& actionId)
         }
     }
     if (actionId == QLatin1String("character.fractionalWidths")) {
-        shown_.fractional_widths = !shown_.fractional_widths;
-        apply();
+        applyCharacter([on = !shown().fractional_widths](CharacterSetting& c) {
+            c.fractional_widths = on;
+        });
         refresh();
         return;
     }
     if (actionId == QLatin1String("character.systemLayout")) {
-        if (!shown_.fractional_widths) {
+        if (!shown().fractional_widths) {
             return;
         }
-        shown_.fractional_widths = false;
-        apply();
+        applyCharacter([](CharacterSetting& c) { c.fractional_widths = false; });
         refresh();
         return;
     }
@@ -759,33 +754,14 @@ void CharacterPanel::performPanelMenuAction(const QString& actionId)
 
 void CharacterPanel::resetCharacter()
 {
-    CharacterSetting live = pictura::type_api::defaultCharacterSetting();
-    QString liveFamily;
-    if (TextSession* session = session_ ? session_() : nullptr;
-        session && session->textCharacter(live, liveFamily)) {
-        const CharacterSetting kept = live;
-        copyPanelFields(pictura::type_api::defaultCharacterSetting(), live);
-        live.size = kept.size;
-        live.font_style = kept.font_style;
-        session->setTextCharacter(live, liveFamily);
-        refresh();
-        return;
-    }
-    if (!hasTypeLayer()) {
-        return;
-    }
-    const QString path = layer_selection_anchor(*view_);
-    const pictura::type_api::LayerType layer = pictura::type_api::readLayer(*view_, path);
-    CharacterSetting character = layer.spec.character;
-    const CharacterSetting defaults = pictura::type_api::defaultCharacterSetting();
-    copyPanelFields(defaults, character);
-    // The model default has no size or style; keep the text legible.
-    character.size = layer.spec.character.size;
-    character.font_style = layer.spec.character.font_style;
-    // ponytail: Reset Character keeps the layer's family; CS6 also resets it.
-    const QString family = familyForFontName(layer.spec.font);
-    registerTypeFont(family, character.font_style);
-    type_action::updateLayer(registry_, *view_, path, {layer.spec.text, family, layer.spec.setting, character, layer.spec.paragraph});
+    applyCharacter([](CharacterSetting& c) {
+        // The model default has no size or style; keep the text legible.
+        const CharacterSetting kept = c;
+        copyPanelFields(pictura::type_api::defaultCharacterSetting(), c);
+        c.size = kept.size;
+        c.font_style = kept.font_style;
+    });
+    // ponytail: Reset Character keeps the family; CS6 also resets it.
     refresh();
 }
 
@@ -800,7 +776,7 @@ void CharacterPanel::syncCombos()
 {
     for (ComboField* field : {&size_, &leading_, &kerning_, &tracking_}) {
         const QSignalBlocker block(field->combo);
-        field->combo->setEditText(field->show());
+        field->combo->setEditText(comboText(*field));
     }
 }
 
@@ -814,73 +790,90 @@ void CharacterPanel::refresh()
     if (applying_) {
         return;
     }
-    CharacterSetting live = pictura::type_api::defaultCharacterSetting();
-    QString liveFamily;
     TextSession* session = session_ ? session_() : nullptr;
-    const bool inSession = session && session->textCharacter(live, liveFamily);
+    shownStyles_ = session ? session->textStyles() : QList<TypeStyle>();
+    const bool inSession = !shownStyles_.isEmpty();
     const bool type = inSession || hasTypeLayer();
     const QString path = type && !inSession ? layer_selection_anchor(*view_) : QString();
     const pictura::type_api::LayerType layer = path.isEmpty()
                                                    ? pictura::type_api::LayerType{}
                                                    : pictura::type_api::readLayer(*view_, path);
-    shown_ = inSession ? live
-             : type    ? layer.spec.character
-                       : pictura::type_api::defaultCharacterSetting();
+    if (!inSession) {
+        shownStyles_ = type ? typeStyles(layer.spec)
+                            : QList<TypeStyle>{{QString(), pictura::type_api::defaultCharacterSetting()}};
+    }
     scale_ = inSession ? session->textScale()
              : type    ? pictura::type_api::glyphScale(layer.spec.setting)
                        : 1.0;
-    const QString family = inSession ? liveFamily
-                           : type    ? familyForFontName(layer.spec.font)
-                                     : QString();
+    const QString family = shownStyles_.first().family;
+    const auto differs = [this](auto member) {
+        return mixed([member](const TypeStyle& s) { return QVariant(s.character.*member); });
+    };
     std::uint32_t features = 0;
     if (type) {
         // The query must see the host face, not the bundled fallback.
-        registerTypeFont(family, shown_.font_style);
-        features = pictura::type_api::openTypeFeatures(family, shown_.font_style);
+        registerTypeFont(family, shown().font_style);
+        features = pictura::type_api::openTypeFeatures(family, shown().font_style);
     }
 
     if (!family.isEmpty()) {
         const QSignalBlocker block(family_);
+        const bool blank = mixed([](const TypeStyle& s) { return QVariant(s.family); });
         // A deferred refresh must not replace the family the user is typing.
-        if (family_->currentText() != family) {
+        if (blank) {
+            family_->setCurrentIndex(-1);
+            family_->setEditText(QString());
+        } else if (family_->currentText() != family) {
             family_->setCurrentFont(QFont(family));
         }
         const QSignalBlocker blockStyle(style_);
         style_->clear();
         style_->addItems(QFontDatabase::styles(family));
-        int index = style_->findText(shown_.font_style, Qt::MatchFixedString);
+        int index = style_->findText(shown().font_style, Qt::MatchFixedString);
         if (index < 0) {
             index = style_->findText(QStringLiteral("Regular"), Qt::MatchFixedString);
         }
-        style_->setCurrentIndex(index < 0 ? 0 : index);
+        style_->setCurrentIndex(differs(&CharacterSetting::font_style) ? -1 : qMax(index, 0));
     }
     {
         const QSignalBlocker block(language_);
-        int index = language_->findText(shown_.language, Qt::MatchFixedString);
+        int index = language_->findText(shown().language, Qt::MatchFixedString);
         if (index < 0) {
-            language_->addItem(shown_.language);
+            language_->addItem(shown().language);
             index = language_->count() - 1;
         }
-        language_->setCurrentIndex(index);
+        language_->setCurrentIndex(differs(&CharacterSetting::language) ? -1 : index);
     }
     syncCombos();
-    verticalScale_->setValue(shown_.vertical_scale);
-    horizontalScale_->setValue(shown_.horizontal_scale);
-    baselineShift_->setValue(shown_.baseline_shift * scale_);
-    tsume_->setValue(shown_.tsume);
+    const auto show = [&](NumericField* field, double CharacterSetting::* member, double scale) {
+        field->setValue(shown().*member * scale);
+        if (differs(member)) {
+            field->setBlank(true);
+        }
+    };
+    show(verticalScale_, &CharacterSetting::vertical_scale, 1.0);
+    show(horizontalScale_, &CharacterSetting::horizontal_scale, 1.0);
+    show(baselineShift_, &CharacterSetting::baseline_shift, scale_);
+    show(tsume_, &CharacterSetting::tsume, 1.0);
     tsume_->setVisible(showAsianOptions_);
     {
         const QSignalBlocker block(antiAlias_);
-        antiAlias_->setCurrentIndex(shown_.anti_alias);
+        antiAlias_->setCurrentIndex(shown().anti_alias);
     }
-    color_ = QColor::fromRgba(shown_.color);
+    color_ = differs(&CharacterSetting::color) ? QColor() : QColor::fromRgba(shown().color);
     updateColorIcon();
+    // A toggle the styles differ in shows off; clicking it sets all of them.
+    const auto allSet = [this](bool* (*flag)(CharacterSetting&, int), int i) {
+        return std::all_of(shownStyles_.begin(), shownStyles_.end(), [&](TypeStyle style) {
+            return *flag(style.character, i);
+        });
+    };
     for (int i = 0; i < 8; ++i) {
         const QSignalBlocker blockStyle(styles_[i]);
-        styles_[i]->setChecked(*styleFlag(shown_, i));
+        styles_[i]->setChecked(allSet(&styleFlag, i));
         styles_[i]->setEnabled(type);
         const QSignalBlocker blockOpenType(openType_[i]);
-        openType_[i]->setChecked(*openTypeFlag(shown_, i));
+        openType_[i]->setChecked(allSet(&openTypeFlag, i));
         openType_[i]->setEnabled(type && (features >> i & 1u));
     }
     for (QWidget* widget : QList<QWidget*>{family_, style_, language_, size_.combo,
@@ -893,33 +886,82 @@ void CharacterPanel::refresh()
     size_.combo->setEnabled(type && layer.spec.setting.dynamic_shape == 0);
 }
 
-void CharacterPanel::apply(bool preview)
+bool CharacterPanel::mixed(const std::function<QVariant(const TypeStyle&)>& value) const
 {
-    CharacterSetting live = pictura::type_api::defaultCharacterSetting();
-    QString liveFamily;
-    if (TextSession* session = session_ ? session_() : nullptr;
-        session && session->textCharacter(live, liveFamily)) {
-        copyPanelFields(shown_, live);
-        live.color = color_.rgba();
-        const QString family = family_->currentFont().family();
-        registerTypeFont(family, shown_.font_style);
+    const QVariant first = value(shownStyles_.first());
+    return std::any_of(shownStyles_.begin(), shownStyles_.end(),
+                       [&](const TypeStyle& style) { return value(style) != first; });
+}
+
+QString CharacterPanel::comboText(const ComboField& field) const
+{
+    return mixed([&field](const TypeStyle& s) { return QVariant(field.show(s.character)); })
+        ? QString()
+        : field.show(shown());
+}
+
+// Each run keeps its font style where the family has it.
+void CharacterPanel::pickFamily(const QString& family)
+{
+    const QStringList available = QFontDatabase::styles(family);
+    const auto styleIn = [available](const QString& style) {
+        for (const QString& wanted : {style, QStringLiteral("Regular")}) {
+            const int index = int(available.indexOf(wanted, 0, Qt::CaseInsensitive));
+            if (index >= 0) {
+                return available.at(index);
+            }
+        }
+        return available.value(0);
+    };
+    for (const TypeStyle& style : shownStyles_) {
+        registerTypeFont(family, styleIn(style.character.font_style));
+    }
+    apply([family, styleIn](TypeStyle& s) {
+        s.family = family;
+        s.character.font_style = styleIn(s.character.font_style);
+    });
+    const QSignalBlocker block(style_);
+    style_->clear();
+    style_->addItems(available);
+    const bool differ =
+        mixed([](const TypeStyle& s) { return QVariant(s.character.font_style); });
+    style_->setCurrentIndex(differ ? -1 : style_->findText(shown().font_style));
+}
+
+void CharacterPanel::pickStyle(const QString& style)
+{
+    const auto differs = [&style](const TypeStyle& s) { return s.character.font_style != style; };
+    if (style.isEmpty() || std::none_of(shownStyles_.begin(), shownStyles_.end(), differs)) {
+        return;
+    }
+    for (const TypeStyle& shown : shownStyles_) {
+        registerTypeFont(shown.family, style);
+    }
+    applyCharacter([style](CharacterSetting& c) { c.font_style = style; });
+}
+
+void CharacterPanel::applyCharacter(std::function<void(CharacterSetting&)> edit)
+{
+    apply([edit = std::move(edit)](TypeStyle& style) { edit(style.character); });
+}
+
+void CharacterPanel::apply(const TypeStyleEdit& edit, bool preview)
+{
+    for (TypeStyle& style : shownStyles_) {
+        edit(style);
+    }
+    if (TextSession* session = session_ ? session_() : nullptr; session && session->textActive()) {
         const QScopedValueRollback guard(applying_, true);
-        session->setTextCharacter(live, family);
+        session->editTextStyle(edit);
         return;
     }
     if (!hasTypeLayer()) {
         return;
     }
     const QString path = layer_selection_anchor(*view_);
-    const pictura::type_api::LayerType layer = pictura::type_api::readLayer(*view_, path);
-    CharacterSetting c = layer.spec.character;
-    copyPanelFields(shown_, c);
-    c.color = color_.rgba();
-
-    const QString family = family_->currentFont().family();
-    registerTypeFont(family, shown_.font_style);
-    const pictura::type_api::TypeSpec spec{layer.spec.text, family, layer.spec.setting, c,
-                                           layer.spec.paragraph};
+    pictura::type_api::TypeSpec spec = pictura::type_api::readLayer(*view_, path).spec;
+    editTypeStyle(spec, edit);
+    registerTypeFont(spec.font, spec.character.font_style);
     if (preview) {
         pictura::type_api::previewLayer(*view_, path, spec);
     } else {
@@ -929,7 +971,7 @@ void CharacterPanel::apply(bool preview)
 
 bool CharacterPanel::editingEnabledForTest() const { return size_.combo->isEnabled(); }
 
-void CharacterPanel::commitForTest() { apply(); }
+void CharacterPanel::commitForTest() { apply([](TypeStyle&) {}); }
 
 } // namespace pictura
 

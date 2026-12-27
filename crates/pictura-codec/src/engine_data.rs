@@ -8,8 +8,8 @@
 //! the document readable.
 
 use pictura_core::{
-    AntiAlias, CharacterAttrs, Composer, Justify, KerningMode, Leading, ParagraphAttrs,
-    TextDirection, TextStyle, DEFAULT_LANGUAGE,
+    normalize_runs, AntiAlias, CharacterAttrs, CharacterRun, Composer, Justify, KerningMode,
+    Leading, ParagraphAttrs, TextDirection, TextStyle, DEFAULT_LANGUAGE,
 };
 
 use crate::error::PsdError;
@@ -58,17 +58,12 @@ pub fn extract_fonts(root: &EngineValue) -> Vec<String> {
         .collect()
 }
 
-/// First style run's effective character attributes and first paragraph run's
-/// effective paragraph attributes, resolved against the style-sheet and
-/// paragraph-sheet defaults.
+/// The effective character attributes of every style run and the first
+/// paragraph run's effective paragraph attributes, resolved against the
+/// style-sheet and paragraph-sheet defaults.
 pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
-    let run = path(root, &["EngineDict", "StyleRun", "RunArray"])
-        .map(as_list)
-        .and_then(|list| list.first())
-        .and_then(|entry| path(entry, &["StyleSheet", "StyleSheetData"]))
-        .filter(|v| is_dict(v));
-    let char_default =
-        style_sheet(root, "ResourceDict").or_else(|| style_sheet(root, "DocumentResources"));
+    let entries = path(root, &["EngineDict", "StyleRun", "RunArray"]).map_or(&[][..], as_list);
+    let (font, character) = run_character(root, fonts, entries.first());
     let paragraph = path(root, &["EngineDict", "ParagraphRun", "RunArray"])
         .map(as_list)
         .and_then(|list| list.first())
@@ -89,6 +84,134 @@ pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
             )
             .filter(|v| is_dict(v))
         });
+
+    let direction = path(
+        root,
+        &["EngineDict", "Rendered", "Shapes", "WritingDirection"],
+    )
+    .and_then(as_i64)
+    .map(|value| TextDirection::from_index(value as i32))
+    .unwrap_or_default();
+
+    let p_int = |key: &str| {
+        paragraph
+            .and_then(|v| get(v, key))
+            .and_then(as_i64)
+            .or_else(|| paragraph_default.and_then(|v| get(v, key)).and_then(as_i64))
+    };
+    let p_num = |key: &str| {
+        paragraph
+            .and_then(|v| get(v, key))
+            .and_then(as_f64)
+            .or_else(|| paragraph_default.and_then(|v| get(v, key)).and_then(as_f64))
+    };
+    let p_bool = |key: &str| {
+        paragraph
+            .and_then(|v| get(v, key))
+            .and_then(as_bool)
+            .or_else(|| {
+                paragraph_default
+                    .and_then(|v| get(v, key))
+                    .and_then(as_bool)
+            })
+    };
+    let p_triplet = |key: &str, default: [f64; 3]| {
+        paragraph
+            .and_then(|v| get(v, key))
+            .or_else(|| paragraph_default.and_then(|v| get(v, key)))
+            .map(as_list)
+            .filter(|values| values.len() >= 3)
+            .map(|values| {
+                [
+                    as_f64(&values[0]).unwrap_or(default[0]),
+                    as_f64(&values[1]).unwrap_or(default[1]),
+                    as_f64(&values[2]).unwrap_or(default[2]),
+                ]
+            })
+            .unwrap_or(default)
+    };
+
+    let paragraph = ParagraphAttrs {
+        justify: Justify::from_index(p_int("Justification").unwrap_or(0) as u8).unwrap_or_default(),
+        direction,
+        word_spacing: p_triplet("WordSpacing", [0.8, 1.0, 1.33]),
+        letter_spacing: p_triplet("LetterSpacing", [0.0, 0.0, 0.0]),
+        glyph_spacing: p_triplet("GlyphSpacing", [1.0, 1.0, 1.0]),
+        start_indent: p_num("StartIndent").unwrap_or(0.0),
+        end_indent: p_num("EndIndent").unwrap_or(0.0),
+        first_line_indent: p_num("FirstLineIndent").unwrap_or(0.0),
+        space_before: p_num("SpaceBefore").unwrap_or(0.0),
+        space_after: p_num("SpaceAfter").unwrap_or(0.0),
+        hanging: p_bool("Hanging").unwrap_or(false),
+        hyphenate: p_bool("AutoHyphenate").unwrap_or(false),
+        composer: if p_bool("EveryLineComposer").unwrap_or(false) {
+            Composer::EveryLine
+        } else {
+            Composer::SingleLine
+        },
+        auto_leading: p_num("AutoLeading").map(|v| v * 100.0).unwrap_or(120.0),
+        hyphenate_word_size: p_int("HyphenatedWordSize").unwrap_or(5) as i32,
+        hyphenate_pre: p_int("PreHyphen").unwrap_or(2) as i32,
+        hyphenate_post: p_int("PostHyphen").unwrap_or(2) as i32,
+        hyphen_limit: p_int("ConsecutiveHyphens").unwrap_or(2) as i32,
+        hyphenation_zone: p_num("Zone").unwrap_or(36.0),
+        hyphenate_caps: p_bool("HyphenateCaps").unwrap_or(true),
+    };
+
+    TextStyle {
+        font,
+        character,
+        paragraph,
+        applied_character_style: None,
+        applied_paragraph_style: None,
+        runs: extract_runs(root, fonts, entries),
+    }
+}
+
+/// The text's runs, empty unless it has several styles. `RunLengthArray`
+/// counts the closing return EngineData adds, which the runs do not cover.
+fn extract_runs(
+    root: &EngineValue,
+    fonts: &[String],
+    entries: &[EngineValue],
+) -> Vec<CharacterRun> {
+    if entries.len() < 2 {
+        return Vec::new();
+    }
+    let lengths =
+        path(root, &["EngineDict", "StyleRun", "RunLengthArray"]).map_or(&[][..], as_list);
+    let text = path(root, &["EngineDict", "Editor", "Text"])
+        .and_then(as_str)
+        .unwrap_or_default();
+    let text = text.strip_suffix('\r').unwrap_or(text);
+    let runs = entries
+        .iter()
+        .zip(lengths)
+        .map(|(entry, len)| {
+            let (font, character) = run_character(root, fonts, Some(entry));
+            CharacterRun {
+                len: as_i64(len)
+                    .and_then(|n| usize::try_from(n).ok())
+                    .unwrap_or(0),
+                font,
+                character,
+            }
+        })
+        .collect();
+    normalize_runs(runs, text)
+}
+
+/// One style run's font name and effective character attributes.
+fn run_character(
+    root: &EngineValue,
+    fonts: &[String],
+    entry: Option<&EngineValue>,
+) -> (Option<String>, CharacterAttrs) {
+    let run = entry
+        .and_then(|entry| path(entry, &["StyleSheet", "StyleSheetData"]))
+        .filter(|v| is_dict(v));
+    let char_default =
+        style_sheet(root, "ResourceDict").or_else(|| style_sheet(root, "DocumentResources"));
 
     let pick_int = |key: &str| {
         run.and_then(|v| get(v, key))
@@ -171,14 +294,6 @@ pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
     let fractional_widths = path(root, &["EngineDict", "UseFractionalGlyphWidths"])
         .and_then(as_bool)
         .unwrap_or(true);
-    let direction = path(
-        root,
-        &["EngineDict", "Rendered", "Shapes", "WritingDirection"],
-    )
-    .and_then(as_i64)
-    .map(|value| TextDirection::from_index(value as i32))
-    .unwrap_or_default();
-
     let character = CharacterAttrs {
         font_family,
         font_style,
@@ -221,79 +336,7 @@ pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
             .to_string(),
         vertical_roman_alignment: pick_bool("VerticalRomanAlignment").unwrap_or(true),
     };
-
-    let p_int = |key: &str| {
-        paragraph
-            .and_then(|v| get(v, key))
-            .and_then(as_i64)
-            .or_else(|| paragraph_default.and_then(|v| get(v, key)).and_then(as_i64))
-    };
-    let p_num = |key: &str| {
-        paragraph
-            .and_then(|v| get(v, key))
-            .and_then(as_f64)
-            .or_else(|| paragraph_default.and_then(|v| get(v, key)).and_then(as_f64))
-    };
-    let p_bool = |key: &str| {
-        paragraph
-            .and_then(|v| get(v, key))
-            .and_then(as_bool)
-            .or_else(|| {
-                paragraph_default
-                    .and_then(|v| get(v, key))
-                    .and_then(as_bool)
-            })
-    };
-    let p_triplet = |key: &str, default: [f64; 3]| {
-        paragraph
-            .and_then(|v| get(v, key))
-            .or_else(|| paragraph_default.and_then(|v| get(v, key)))
-            .map(as_list)
-            .filter(|values| values.len() >= 3)
-            .map(|values| {
-                [
-                    as_f64(&values[0]).unwrap_or(default[0]),
-                    as_f64(&values[1]).unwrap_or(default[1]),
-                    as_f64(&values[2]).unwrap_or(default[2]),
-                ]
-            })
-            .unwrap_or(default)
-    };
-
-    let paragraph = ParagraphAttrs {
-        justify: Justify::from_index(p_int("Justification").unwrap_or(0) as u8).unwrap_or_default(),
-        direction,
-        word_spacing: p_triplet("WordSpacing", [0.8, 1.0, 1.33]),
-        letter_spacing: p_triplet("LetterSpacing", [0.0, 0.0, 0.0]),
-        glyph_spacing: p_triplet("GlyphSpacing", [1.0, 1.0, 1.0]),
-        start_indent: p_num("StartIndent").unwrap_or(0.0),
-        end_indent: p_num("EndIndent").unwrap_or(0.0),
-        first_line_indent: p_num("FirstLineIndent").unwrap_or(0.0),
-        space_before: p_num("SpaceBefore").unwrap_or(0.0),
-        space_after: p_num("SpaceAfter").unwrap_or(0.0),
-        hanging: p_bool("Hanging").unwrap_or(false),
-        hyphenate: p_bool("AutoHyphenate").unwrap_or(false),
-        composer: if p_bool("EveryLineComposer").unwrap_or(false) {
-            Composer::EveryLine
-        } else {
-            Composer::SingleLine
-        },
-        auto_leading: p_num("AutoLeading").map(|v| v * 100.0).unwrap_or(120.0),
-        hyphenate_word_size: p_int("HyphenatedWordSize").unwrap_or(5) as i32,
-        hyphenate_pre: p_int("PreHyphen").unwrap_or(2) as i32,
-        hyphenate_post: p_int("PostHyphen").unwrap_or(2) as i32,
-        hyphen_limit: p_int("ConsecutiveHyphens").unwrap_or(2) as i32,
-        hyphenation_zone: p_num("Zone").unwrap_or(36.0),
-        hyphenate_caps: p_bool("HyphenateCaps").unwrap_or(true),
-    };
-
-    TextStyle {
-        font,
-        character,
-        paragraph,
-        applied_character_style: None,
-        applied_paragraph_style: None,
-    }
+    (font, character)
 }
 
 /// The `FontSet` entry at `index`, from `ResourceDict` else `DocumentResources`.
