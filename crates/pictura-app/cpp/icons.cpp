@@ -31,7 +31,7 @@ QIcon icon(const QString& id)
 {
     const QString svg = visual_assets::iconPath(id);
     if (!svg.isEmpty()) {
-        return QIcon(new SvgIconEngine(svg));
+        return QIcon(new SvgIconEngine(svg, visual_assets::iconPath(id, true)));
     }
     const QString png = QStringLiteral(":/icons/") + id + QStringLiteral(".png");
     if (QFile::exists(png)) {
@@ -44,7 +44,7 @@ QIcon icon(const QString& id, const QColor& color)
 {
     const QString svg = visual_assets::iconPath(id);
     if (!svg.isEmpty()) {
-        return QIcon(new SvgIconEngine(svg, color));
+        return QIcon(new SvgIconEngine(svg, visual_assets::iconPath(id, true), color));
     }
     return icon(id);
 }

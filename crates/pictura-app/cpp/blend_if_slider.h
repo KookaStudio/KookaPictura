@@ -17,6 +17,7 @@ signals:
     void rangeChanged(int black, int white);
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
@@ -27,6 +28,7 @@ private:
     int valueAt(int x) const;
     int values_[4] = {0, 0, 255, 255};
     int original_[4] = {0, 0, 255, 255};
+    int handle_ = 1;
     int active_ = -1;
     int pressValue_ = 0;
     bool moveHalf_ = false;

@@ -17,6 +17,7 @@ namespace pictura {
 ColorRangeBar::ColorRangeBar(QWidget* parent)
     : QWidget(parent)
 {
+    setAccessibleName(tr("Hue range"));
     setFixedHeight(44);
     setMinimumWidth(220);
 }
@@ -35,12 +36,14 @@ void ColorRangeBar::setHueShift(int degrees)
 void ColorRangeBar::setBand(const QVector<int>& band)
 {
     band_ = band.size() == 4 ? band : QVector<int>();
+    describeBand();
     update();
 }
 
 void ColorRangeBar::setEditable(bool editable)
 {
     editable_ = editable;
+    setFocusPolicy(editable ? Qt::StrongFocus : Qt::NoFocus);
     if (!editable_) {
         drag_ = Drag::None;
     }
@@ -148,6 +151,11 @@ void ColorRangeBar::paintEvent(QPaintEvent*)
         editable_ ? QStringLiteral("content-body") : QStringLiteral("content-disabled"));
     for (int i = 0; i < 4; ++i) {
         const int x = xForDegree(band_[i]);
+        if (hasFocus() && keyboardHandle_ == i + 1) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(handle, 2));
+            p.drawRect(x - 6, 31, 12, 12);
+        }
         p.setPen(QPen(ink, 1));
         p.drawLine(x, 0, x, 30);
         p.setPen(QPen(outline, 1));
@@ -195,10 +203,26 @@ void ColorRangeBar::applyDrag(int x)
     if (band_.size() != 4 || pressBand_.size() != 4) {
         return;
     }
+    adjustBand(drag_, pressBand_, pressDegree_, degreeAt(x));
+}
+
+void ColorRangeBar::describeBand()
+{
+    if (band_.size() != 4) {
+        setAccessibleDescription({});
+        return;
+    }
+    const auto selected = keyboardHandle_ == 0 ? tr("Whole band")
+        : tr("Handle %1, %2 degrees").arg(keyboardHandle_).arg(band_[keyboardHandle_ - 1]);
+    setAccessibleDescription(tr("%1. Hue %2 to %3 degrees. Up and Down select a handle.")
+        .arg(selected).arg(band_[1]).arg(band_[2]));
+}
+
+void ColorRangeBar::adjustBand(Drag mode, const QVector<int>& initial, int start, int current)
+{
     int left = 0, width = 0, right = 0;
-    spans(pressBand_, left, width, right);
-    const int current = degreeAt(x);
-    int delta = current - pressDegree_;
+    spans(initial, left, width, right);
+    int delta = current - start;
     if (delta > 180) {
         delta -= 360;
     } else if (delta < -180) {
@@ -207,15 +231,15 @@ void ColorRangeBar::applyDrag(int x)
     // A band must leave at least one degree unclaimed: the codec rejects a
     // full 360-degree span because its end point wraps onto the start.
     constexpr int kMaxSpan = 359;
-    QVector<int> next = pressBand_;
-    switch (drag_) {
+    QVector<int> next = initial;
+    switch (mode) {
     case Drag::Move:
         for (int& v : next) {
             v = wrap(v + delta);
         }
         break;
     case Drag::Recenter: {
-        const int mid = wrap(pressBand_[0] + left + width / 2);
+        const int mid = wrap(initial[0] + left + width / 2);
         int shift = wrap(current - mid);
         if (shift > 180) {
             shift -= 360;
@@ -228,26 +252,26 @@ void ColorRangeBar::applyDrag(int x)
     case Drag::OuterLeft: {
         const int maxLeft = std::max(0, kMaxSpan - width - right);
         const int newLeft = std::clamp(left - delta, 0, maxLeft);
-        next = fromSpans(pressBand_[1] - newLeft, newLeft, width, right);
+        next = fromSpans(initial[1] - newLeft, newLeft, width, right);
         break;
     }
     case Drag::OuterRight: {
         const int maxRight = std::max(0, kMaxSpan - left - width);
         const int newRight = std::clamp(right + delta, 0, maxRight);
-        next = fromSpans(pressBand_[0], left, width, newRight);
+        next = fromSpans(initial[0], left, width, newRight);
         break;
     }
     case Drag::InnerLeft: {
         const int maxWidth = std::max(0, kMaxSpan - left - right);
         const int newWidth = std::clamp(width + delta, 0, maxWidth);
-        const int b = wrap(pressBand_[2] - newWidth);
+        const int b = wrap(initial[2] - newWidth);
         next = fromSpans(b - left, left, newWidth, right);
         break;
     }
     case Drag::InnerRight: {
         const int maxWidth = std::max(0, kMaxSpan - left - right);
         const int newWidth = std::clamp(width + delta, 0, maxWidth);
-        next = fromSpans(pressBand_[0], left, newWidth, right);
+        next = fromSpans(initial[0], left, newWidth, right);
         break;
     }
     case Drag::None:
@@ -255,6 +279,7 @@ void ColorRangeBar::applyDrag(int x)
     }
     if (next != band_) {
         band_ = next;
+        describeBand();
         emit bandChanged(band_);
         update();
     }

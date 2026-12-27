@@ -42,6 +42,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_system_info
     tst_debug_toolset
     tst_tool_hint_bar
+    tst_accessibility
     tst_icon_assets
     tst_visual_asset_cache
     tst_selftest_report

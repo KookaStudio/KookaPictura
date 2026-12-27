@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
+from light_icons import light_master, light_paths
 from icon_catalog import APP_MAP, catalog_id, icon_asset, icon_relative_path, load_map
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -244,6 +245,7 @@ def check_review_artifacts(root: Path, manifest: dict) -> list[str]:
 
     errors = []
     catalog_files = {"assets/" + data["path"] for data in manifest["glyphs"].values()}
+    catalog_files.update("assets/light/" + path.as_posix() for path in light_paths(manifest))
     previews = set()
     for page in ("icon-review.html", "sol-icon-catalog.html"):
         document = (root / page).read_text(encoding="utf-8")
@@ -269,6 +271,13 @@ def check_source_tree(root: Path) -> list[str]:
     icons = load_map(root / APP_MAP)
     cursors = load_map(artwork / "cursors/map.json")
     errors = inventory_errors(artwork, icons, existing_icon_ids(root))
+    expected = light_paths(icons)
+    actual = {file.relative_to(artwork / "light") for file in (artwork / "light").rglob("*.svg")}
+    for path in sorted(actual ^ expected):
+        errors.append(f"light artwork inventory differs: {path}")
+    for path in sorted(actual & expected):
+        if (artwork / "light" / path).read_bytes() != light_master(artwork, path):
+            errors.append(f"stale light artwork: {path}")
     errors += cursor_errors(artwork, cursors)
     errors += check_review_artifacts(root, icons)
     errors += website_errors(root, icons["bindings"])
@@ -292,6 +301,7 @@ def check_staged_package(root: Path, staged: Path) -> list[str]:
         *(icon_relative_path(item["asset"]) for item in icons["bindings"].values()),
         *(Path("cursors/glyphs") / key for key in cursors["glyphs"]),
     }
+    files.update(Path("light") / path for path in light_paths(icons))
     expected = {relative: source / relative for relative in files}
     expected.update({Path("notices") / Path(name).name: root / name for name in NOTICE_FILES})
     actual = {p.relative_to(staged) for p in staged.rglob("*") if p.is_file()}

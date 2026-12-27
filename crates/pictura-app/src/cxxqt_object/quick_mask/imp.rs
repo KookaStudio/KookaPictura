@@ -420,6 +420,7 @@ impl PictureViewRust {
             .map(|s| &s.document.layers[0].channels()[0].data)
             .or_else(|| q.coverage.as_ref().map(|s| &s.data));
         let mut bytes = base.data().to_vec();
+        let patterns = self.proofing.warning().patterns;
         for (oy, row) in bytes
             .chunks_exact_mut(base.width() as usize * 4)
             .enumerate()
@@ -440,7 +441,18 @@ impl PictureViewRust {
                     let v = working_value(c, q.selected);
                     [v, v, v, 255]
                 } else {
-                    overlay(*pixel, c, q.selected, q.color, q.opacity)
+                    let phase =
+                        (rect.left as i64 + ox as i64 - rect.top as i64 - oy as i64).rem_euclid(8);
+                    let tint = if patterns && phase < 2 {
+                        if phase == 0 {
+                            0
+                        } else {
+                            0xffffff
+                        }
+                    } else {
+                        q.color
+                    };
+                    overlay(*pixel, c, q.selected, tint, q.opacity)
                 };
                 *pixel = color;
             }

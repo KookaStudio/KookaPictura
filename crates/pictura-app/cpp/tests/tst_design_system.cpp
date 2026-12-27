@@ -566,7 +566,7 @@ void DesignSystemTest::lightFamilyTokensAreConsistent()
                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
              "the dark family uses the light-coloured chevron asset");
     QVERIFY2(Theme::styleSheet(Theme::ThemeFamily::Light, 1)
-                 .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+                 .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true)),
              "the light family uses the dark-coloured chevron asset");
 }
 
@@ -681,7 +681,7 @@ void DesignSystemTest::midnightFamilyTokensAreConsistent()
                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
              "midnight uses the dark-family light chevron");
     QVERIFY2(!Theme::styleSheet(Family::Midnight, 1)
-                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+                  .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true)),
              "midnight does not use the light-family dark chevron");
 
     QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface")),
@@ -819,7 +819,7 @@ void DesignSystemTest::sandFamilyTokensAreConsistent()
     QVERIFY(Theme::styleSheet(Family::Sand, 0) != Theme::styleSheet(Family::Sand, 3));
     QVERIFY(Theme::styleSheet(Family::Sand, 1) != Theme::styleSheet(Family::Light, 1));
     QVERIFY2(sandSheet.contains(
-                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true)),
              "sand uses the light-family dark chevron");
     QVERIFY2(!sandSheet.contains(
                  pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
@@ -1026,7 +1026,7 @@ void DesignSystemTest::businessClassFamilyTokensAreConsistent()
     QVERIFY2(sheet.contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
              "business class uses the dark-family light chevron");
     QVERIFY2(!sheet.contains(
-                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true)),
              "business class does not use the light-family dark chevron");
 
     QCOMPARE(tokenOf(Theme::tokens(Family::Dark, 1), QStringLiteral("surface")),
@@ -1218,7 +1218,7 @@ void DesignSystemTest::flamingoFamilyTokensAreConsistent()
     QVERIFY(Theme::styleSheet(Family::Flamingo, 0) != Theme::styleSheet(Family::Flamingo, 3));
     QVERIFY(Theme::styleSheet(Family::Flamingo, 1) != Theme::styleSheet(Family::Light, 1));
     QVERIFY2(sheet.contains(
-                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
+                 pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true)),
              "flamingo uses the light-family dark chevron");
     QVERIFY2(!sheet.contains(
                  pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
@@ -1332,19 +1332,18 @@ void DesignSystemTest::inputFamilySharesSurfaceAndFont()
 void DesignSystemTest::inputChevronsFollowTheme()
 {
     const QString dark = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"));
-    const QString light = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"));
+    const QString light = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"), true);
     const QString disabled = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-disabled"));
-    for (const auto& [family, resource] : {
-             std::pair{Theme::ThemeFamily::Dark, dark},
-             std::pair{Theme::ThemeFamily::Light, light},
-         }) {
+    const QString lightDisabled = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-disabled"), true);
+    for (const auto& [family, resource] : {std::pair{Theme::ThemeFamily::Dark, dark},
+                                           std::pair{Theme::ThemeFamily::Light, light}}) {
         const QString sheet = Theme::styleSheet(family, Theme::kDefaultLevel);
         for (const QString& selector : {QStringLiteral("QComboBox::down-arrow { "),
                                         QStringLiteral("QToolButton#workspaceSwitcher::menu-indicator { ")}) {
             QVERIFY(declaration(sheet, selector).contains(resource));
         }
         QVERIFY(declaration(sheet, QStringLiteral("QComboBox::down-arrow:disabled { "))
-                    .contains(disabled));
+                    .contains(Theme::isLightFamily(family) ? lightDisabled : disabled));
         const QString cell = declaration(sheet, QStringLiteral("QComboBox::drop-down { "));
         QVERIFY(cell.contains(QStringLiteral("background: transparent")));
         QVERIFY(cell.contains(QStringLiteral("width: 18px")));
@@ -1356,6 +1355,7 @@ void DesignSystemTest::inputChevronsFollowTheme()
              std::pair{dark, QColor(QStringLiteral("#e0e0e0"))},
              std::pair{light, QColor(QStringLiteral("#2b2b2b"))},
              std::pair{disabled, QColor(QStringLiteral("#808080"))},
+             std::pair{lightDisabled, QColor(QStringLiteral("#575961"))},
          }) {
         QSvgRenderer renderer(resource);
         QVERIFY(renderer.isValid());

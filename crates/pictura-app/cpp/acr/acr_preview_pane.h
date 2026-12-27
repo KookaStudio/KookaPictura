@@ -88,6 +88,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -123,6 +124,7 @@ private:
     std::unique_ptr<RawDetail> rawDetail_;
     bool previewEnabled_ = true;
     QRect imageRect_;
+    std::optional<QPoint> keyboardPoint_;
     QPoint lastPickPos_;
     bool pickerActive_ = false;
     double zoom_ = 1.0;

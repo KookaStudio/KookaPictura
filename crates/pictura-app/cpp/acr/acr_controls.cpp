@@ -81,6 +81,7 @@ AcrSlider::AcrSlider(const QString& label, double minimum, double maximum, doubl
     label_ = new QLabel(label, this);
     label_->installEventFilter(this);
     field_ = new QDoubleSpinBox(this);
+    field_->setAccessibleName(label);
     field_->setDecimals(decimals);
     field_->setRange(minimum, maximum);
     field_->setSingleStep(decimals > 0 ? 0.05 : 1.0);
@@ -282,10 +283,13 @@ AcrRangeSlider::AcrRangeSlider(const QString& label, double minimum, double maxi
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     label_ = new QLabel(label, this);
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(label);
     value_ = new QLabel(this);
     value_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     value_->setText(QStringLiteral("%1 / %2").arg(formatValue(lo_, decimals_),
                                                   formatValue(hi_, decimals_)));
+    setAccessibleDescription(tr("%1. Use Shift for the upper limit.").arg(value_->text()));
 }
 
 double AcrRangeSlider::low() const
@@ -304,6 +308,7 @@ void AcrRangeSlider::setValues(double lo, double hi)
     hi_ = qBound(min_, hi, max_);
     value_->setText(
         QStringLiteral("%1 / %2").arg(formatValue(lo_, decimals_), formatValue(hi_, decimals_)));
+    setAccessibleDescription(tr("%1. Use Shift for the upper limit.").arg(value_->text()));
     update();
 }
 
@@ -409,6 +414,7 @@ AcrCombo::AcrCombo(const QString& label, const QStringList& items, const QString
     row->addWidget(new QLabel(label, this));
     row->addStretch(1);
     combo_ = new QComboBox(this);
+    combo_->setAccessibleName(label);
     combo_->addItems(items);
     setValue(value);
     row->addWidget(combo_);

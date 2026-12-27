@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // View > Show > Grid, Pixel Grid, Layer Edges and the persistent Target Path
 // curve (frame_view.cpp). The interactive path overlay stays in
 // image_view_paths.cpp.
@@ -212,7 +213,7 @@ void ImageView::paintGrid(QPainter& painter)
     const double top = (visible.top() - offset_.y()) / zoom_;
     const double right = (visible.right() - offset_.x()) / horizontalZoom();
     const double bottom = (visible.bottom() - offset_.y()) / zoom_;
-    const Qt::PenStyle style = gridStyle_ == 1 ? Qt::DashLine
+    const Qt::PenStyle style = accessibility::colourBlindSafe() ? Qt::DotLine : gridStyle_ == 1 ? Qt::DashLine
         : gridStyle_ == 2 ? Qt::DotLine : Qt::SolidLine;
     QColor minor = gridColor_;
     minor.setAlpha(130);

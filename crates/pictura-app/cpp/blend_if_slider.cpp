@@ -18,6 +18,9 @@ constexpr int kHandleMidline = 24;
 
 BlendIfSlider::BlendIfSlider(QWidget* parent) : QWidget(parent)
 {
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Blend If"));
+    setAccessibleDescription(tr("Up or Down selects a handle. Left or Right adjusts it."));
     setMinimumWidth(180);
     setFixedHeight(36);
     setToolTip(tr("Drag either half of a split pointer. Hold Alt to split a pointer."));
@@ -60,6 +63,10 @@ void BlendIfSlider::paintEvent(QPaintEvent*)
         triangle << QPoint(x, 17) << QPoint(x, 29) << QPoint(x + direction * 7, 29);
         painter.setBrush(i < 2 ? Qt::black : Qt::white);
         painter.drawPolygon(triangle);
+        if (hasFocus() && i == handle_) {
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(triangle.boundingRect().adjusted(-1, -1, 1, 1));
+        }
     }
 }
 

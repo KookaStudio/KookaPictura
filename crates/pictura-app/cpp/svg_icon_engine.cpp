@@ -15,13 +15,15 @@
 
 #include <utility>
 
+#include "accessibility.h"
 #include "theme.h"
 #include "visual_assets.h"
 
 namespace pictura {
 
-SvgIconEngine::SvgIconEngine(QString svgPath, const QColor& color)
+SvgIconEngine::SvgIconEngine(QString svgPath, QString lightPath, const QColor& color)
     : svgPath_(std::move(svgPath))
+    , lightPath_(std::move(lightPath))
     , color_(color)
 {
 }
@@ -40,17 +42,20 @@ QColor SvgIconEngine::colorFor(QIcon::Mode mode) const
 
 QPixmap SvgIconEngine::render(const QSize& pixelSize, QIcon::Mode mode, qreal scale) const
 {
-    const auto source = visual_assets::svgSource(svgPath_);
+    const bool light = !lightPath_.isEmpty() && !accessibility::highContrast()
+        && Theme::isLightFamily(Theme::currentFamily());
+    const auto source = visual_assets::svgSource(light ? lightPath_ : svgPath_);
     if (source.bytes.isEmpty()) {
         return {};
     }
     const QColor tint = colorFor(mode);
-    const bool preservePaint = !color_.isValid()
-        && source.bytes.contains("data-pictura-preserve-paint=\"true\"");
+    const bool preservePaint = !color_.isValid() && !accessibility::highContrast()
+        && ((light && mode != QIcon::Disabled) || source.bytes.contains("data-pictura-preserve-paint=\"true\""));
+    const qreal opacity = (light || accessibility::highContrast()) ? 1.0 : 0.8;
     QByteArray variant;
     QDataStream key(&variant, QIODevice::WriteOnly);
     key.setVersion(QDataStream::Qt_6_0);
-    key << QByteArrayLiteral("icon") << pixelSize << scale << tint << int(mode) << preservePaint;
+    key << QByteArrayLiteral("icon") << pixelSize << scale << tint << int(mode) << preservePaint << opacity;
 
     const QString memoryKey = QStringLiteral("pictura-icon:")
         + QString::fromLatin1(QCryptographicHash::hash(source.digest + variant,
@@ -83,7 +88,6 @@ QPixmap SvgIconEngine::render(const QSize& pixelSize, QIcon::Mode mode, qreal sc
                             fitted.width(), fitted.height());
         renderer.render(&painter, target);
         // Keep authored paints or transfer the source alpha to the resolved tint.
-        constexpr qreal opacity = 0.8;
         if (preservePaint) {
             painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
             painter.fillRect(result.rect(), QColor::fromRgbF(0, 0, 0, opacity));
@@ -149,7 +153,7 @@ bool SvgIconEngine::isNull()
 
 QIconEngine* SvgIconEngine::clone() const
 {
-    return new SvgIconEngine(svgPath_, color_);
+    return new SvgIconEngine(svgPath_, lightPath_, color_);
 }
 
 } // namespace pictura

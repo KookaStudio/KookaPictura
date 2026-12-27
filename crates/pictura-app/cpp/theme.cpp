@@ -39,6 +39,14 @@ class SpinArrowStyle : public QProxyStyle {
 public:
     using QProxyStyle::QProxyStyle;
 
+    int styleHint(StyleHint hint, const QStyleOption* option, const QWidget* widget,
+                  QStyleHintReturn* result) const override
+    {
+        if (hint == SH_Widget_Animation_Duration && accessibility::motionDisabledByUser())
+            return 0;
+        return QProxyStyle::styleHint(hint, option, widget, result);
+    }
+
     void polish(QWidget* widget) override
     {
         QProxyStyle::polish(widget);
@@ -615,6 +623,9 @@ QColor Theme::panelColor()
 
 QColor Theme::tokenColor(const QString& key)
 {
+    // SVG painting requests this even on a pixmap cache hit.
+    if (key == QStringLiteral("icon"))
+        return rampFor(g_family, clampLevel(g_level)).icon;
     for (const ThemeToken& token : tokens(g_family, g_level)) {
         if (token.color && token.key == key) {
             return QColor(token.value);
@@ -628,14 +639,19 @@ QString Theme::styleSheet(Theme::ThemeFamily family, int level)
     QString qss = styleSheetFor(tokens(family, level));
     // The select chevron is a baked asset (QSS cannot tint an SVG); pick the
     // family's foreground-coloured file.
+    const bool light = isLightFamily(family) && !accessibility::highContrast();
     qss.replace(QStringLiteral("${select-chevron}"),
-                visual_assets::quotedStylesheetPath(isLightFamily(family)
+                visual_assets::quotedStylesheetPath(light
                     ? QStringLiteral("ui.select-chevron-light")
-                    : QStringLiteral("ui.select-chevron")));
+                    : QStringLiteral("ui.select-chevron"), light));
     qss.replace(QStringLiteral("${select-chevron-disabled}"),
-                visual_assets::quotedStylesheetPath(QStringLiteral("ui.select-chevron-disabled")));
+                visual_assets::quotedStylesheetPath(QStringLiteral("ui.select-chevron-disabled"), light));
     qss.replace(QStringLiteral("${checkbox-check}"),
-                visual_assets::quotedStylesheetPath(QStringLiteral("ui.checkbox-check")));
+                visual_assets::quotedStylesheetPath(QStringLiteral("ui.checkbox-check"), light));
+    if (accessibility::highContrast())
+        qss += QStringLiteral("\nQWidget:focus, QToolButton:focus, QPushButton:focus, "
+                              "QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus, "
+                              "QAbstractItemView:focus { border: 2px solid #ffff00; }");
     return qss;
 }
 

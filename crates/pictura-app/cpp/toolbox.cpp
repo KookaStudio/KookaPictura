@@ -196,9 +196,20 @@ ForegroundBackgroundWidget::ForegroundBackgroundWidget(ColorState* state, QWidge
     : QWidget(parent)
     , state_(state)
 {
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Foreground and background colors"));
     setMinimumSize(kMinWidgetSize, kMinWidgetSize);
     setToolTip(tr("Foreground / background colors — click a swatch to make it active"));
     if (state_) {
+        const auto announce = [this] {
+            setAccessibleDescription(tr("Foreground %1, background %2. %3 active. Space edits the active color.")
+                .arg(state_->foreground().name(), state_->background().name(),
+                     state_->foregroundActive() ? tr("Foreground") : tr("Background")));
+        };
+        announce();
+        connect(state_, &ColorState::foregroundChanged, this, announce);
+        connect(state_, &ColorState::backgroundChanged, this, announce);
+        connect(state_, &ColorState::activeChanged, this, announce);
         connect(state_, &ColorState::foregroundChanged, this, [this](const QColor&) { update(); });
         connect(state_, &ColorState::backgroundChanged, this, [this](const QColor&) { update(); });
         connect(state_, &ColorState::activeChanged, this, [this](bool) { update(); });
@@ -1061,6 +1072,7 @@ void Toolbox::refreshSlot(int group)
     const ToolId id = toolInfo(presented).group == group ? presented : groupCurrentTool(group);
     const ToolInfo& info = toolInfo(id);
     button->setIcon(icon(QStringLiteral("tool.") + toolIdName(id)));
+    button->setAccessibleName(QCoreApplication::translate("PicturaTools", info.label));
     button->setToolTip(available(id) ? enabledTooltip(info) : disabledTooltip(info));
     button->setChecked(controller_ && presented == id);
 }

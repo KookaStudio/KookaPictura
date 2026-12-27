@@ -179,7 +179,19 @@ CurveWidget::CurveWidget(QWidget* parent)
 {
     setMinimumSize(160, 160);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    setFocusPolicy(Qt::ClickFocus);
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Tone curve"));
+    const auto describe = [this] {
+        if (selected_ >= 0 && selected_ < points_.size()) {
+            const auto point = points_.at(selected_);
+            setAccessibleDescription(tr("Point %1, input %2, output %3")
+                .arg(selected_ + 1).arg(qRound(point.x() * 255)).arg(qRound(point.y() * 255)));
+        } else {
+            setAccessibleDescription(tr("%1 points. Use Page Up and Page Down to select.").arg(points_.size()));
+        }
+    };
+    connect(this, &CurveWidget::selectionChanged, this, describe);
+    connect(this, &CurveWidget::curveChanged, this, describe);
     resetCurve();
 }
 
@@ -796,6 +808,22 @@ void CurveWidget::keyPressEvent(QKeyEvent* event)
 {
     if (pencil_) {
         QWidget::keyPressEvent(event);
+        return;
+    }
+    if (!points_.isEmpty() && (event->key() == Qt::Key_PageUp || event->key() == Qt::Key_PageDown)) {
+        const int change = event->key() == Qt::Key_PageUp ? -1 : 1;
+        select(qBound(0, selected_ + change, int(points_.size()) - 1));
+        return;
+    }
+    if (!points_.isEmpty() && event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {
+        if (selected_ < 0 || selected_ >= points_.size()) selectFirstPoint();
+        const int delta = event->modifiers().testFlag(Qt::ShiftModifier) ? 10 : 1;
+        const int x = (event->key() == Qt::Key_Right) - (event->key() == Qt::Key_Left);
+        const int y = (event->key() == Qt::Key_Up) - (event->key() == Qt::Key_Down);
+        const auto point = points_.at(selected_);
+        emit gestureStarted();
+        moveSelected(qRound(point.x() * 255) + delta * x, qRound(point.y() * 255) + delta * y);
+        emit gestureEnded();
         return;
     }
     if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {

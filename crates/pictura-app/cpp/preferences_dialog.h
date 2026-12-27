@@ -142,6 +142,7 @@ signals:
     void autoShowHiddenChanged(bool on);
     void brightnessLevelChanged(int level);
     void themeFamilyChanged(int family);
+    void colourCuesChanged();
     void uiScalePercentChanged(int percent);
     void pickerChoiceChanged(int choice);
     void gpuComputeChanged(bool on);

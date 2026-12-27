@@ -15,6 +15,9 @@ BrushTipPreview::BrushTipPreview(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("brushTipPreview"));
+    setFocusPolicy(Qt::TabFocus);
+    setAccessibleName(tr("Brush tip preview"));
+    setAccessibleDescription(tr("Move with the arrow keys."));
     setFixedSize(kWidth, kHeight);
     setCursor(pictura::cursor(Qt::OpenHandCursor));
     if (parent) {

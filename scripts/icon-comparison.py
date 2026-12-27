@@ -98,7 +98,8 @@ def current_rows(manifest):
         search = " ".join((ident, glyph, source, metadata["description"], *metadata["tags"]))
         row = (
             f'<tr data-search="{attr(search.lower())}"><td><code>{html.escape(ident)}</code></td>'
-            f'<td class="svg">{glyph_preview(asset)}</td>'
+            f'<td class="svg">{glyph_preview(asset)}'
+            f'<img class="light-master" src="assets/light/{attr(entries[ident]["asset"])}" alt=""></td>'
             f'<td>{html.escape(metadata["description"])} '
             f'<small><a href="sol-icon-catalog.html#{attr(glyph)}">{html.escape(glyph)}</a></small></td>'
             f'<td>{html.escape(source)} · {html.escape(metadata["license"])}</td></tr>'
@@ -138,12 +139,13 @@ def render_catalog(manifest, output, app_review):
         kind = "mapped" if mapped else "available"
         search = f"{glyph} {description} {tags} {provenance} {names}"
         url = attr(Path(os.path.relpath(file, output.parent)).as_posix())
+        light_url = attr(Path(os.path.relpath(ROOT / "assets/light" / metadata["path"], output.parent)).as_posix())
         style = catalog_style(file.read_text(encoding="utf-8"))
         target = html.escape(names) if mapped else '<span class="absent">Available</span>'
         rows.append(
             f'<tr id="{attr(glyph)}" data-kind="{kind}" data-search="{attr(search.lower())}">'
             f'<td><code>{html.escape(glyph)}</code></td>'
-            f'<td><a href="{url}"><img class="catalog-glyph{style}" src="{url}" '
+            f'<td><a href="{url}"><img class="catalog-glyph{style}" src="{url}" data-light="{light_url}" data-dark="{url}" '
             f'alt="{attr(glyph)}" loading="lazy"></a></td>'
             f'<td>{html.escape(description)}<small>{html.escape(tags)}</small></td>'
             f'<td>{target}<small>{html.escape(provenance)}</small></td></tr>'
@@ -252,6 +254,8 @@ def comparison_page(title, meta, rows, mode, related=None):
             opacity: .8; mask: var(--art) center / contain no-repeat; }}
   .glyph.fixed-paint {{ mask: none; background: var(--art) center / contain no-repeat; }}
   .light .glyph.fixed-paint {{ background-image: var(--art-light); }}
+  .light-master, .light .glyph:has(+ .light-master) {{ display: none; }}
+  .light .light-master {{ display: block; width: var(--size); height: var(--size); object-fit: contain; }}
   .ps {{ display: block; width: auto; height: auto; }}
   .catalog-glyph {{ display: block; width: var(--size); height: var(--size); object-fit: contain; }}
   body:not(.light) .catalog-glyph.mono {{ filter: invert(1); }}
@@ -284,7 +288,7 @@ def comparison_page(title, meta, rows, mode, related=None):
   size.addEventListener('change', () => document.documentElement.style.setProperty('--size', size.value + 'px'));
   surface.addEventListener('change', () => {{
     document.body.classList.toggle('light', surface.checked);
-    for (const image of document.querySelectorAll('.ps')) {{
+    for (const image of document.querySelectorAll('.ps, .catalog-glyph')) {{
       const source = surface.checked ? image.dataset.light : image.dataset.dark || image.dataset.light;
       image.src = source;
       image.parentElement.href = source;

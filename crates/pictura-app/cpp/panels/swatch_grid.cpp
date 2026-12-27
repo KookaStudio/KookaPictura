@@ -49,6 +49,16 @@ SwatchGrid::SwatchGrid(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("swatchGrid"));
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Swatches"));
+    connect(this, &SwatchGrid::currentChanged, this, [this](int index) {
+        if (index < 0 || index >= swatches_.size()) {
+            setAccessibleDescription(QString());
+            return;
+        }
+        const auto& swatch = swatches_.at(index);
+        setAccessibleDescription(tr("%1, %2").arg(swatch.name, swatch.color.name()));
+    });
     setSwatches(defaultSwatches());
     setMouseTracking(true);
     setAcceptDrops(true);

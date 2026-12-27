@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "options_bar.h"
 
 #include "api/layers_bridge.h"
@@ -117,6 +119,9 @@ class PickerGrip final : public QWidget {
 public:
     PickerGrip(QWidget* panel, QMenu* menu) : QWidget(panel), panel_(panel), menu_(menu)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::Grip);
+        setAccessibleName(tr("Resize shape picker"));
         setObjectName(QStringLiteral("optionsShapeCustomResize"));
         setFixedSize(18, 18);
         setCursor(Qt::SizeFDiagCursor);
@@ -124,6 +129,12 @@ public:
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (!accessibility::resizeGrip(this, event))
+            QWidget::keyPressEvent(event);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QStyleOptionSizeGrip option;

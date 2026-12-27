@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "dialog_chrome.h"
 
 #include "icons.h"
@@ -29,6 +31,9 @@ class DialogTitleBar : public QWidget {
 public:
     explicit DialogTitleBar(QDialog* dialog) : QWidget(dialog)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::TitleBar);
+        setAccessibleName(tr("Move dialog"));
         setObjectName(QStringLiteral("dialogTitleBar"));
         setAttribute(Qt::WA_StyledBackground, true);
         auto* layout = new QHBoxLayout(this);
@@ -51,6 +56,14 @@ public:
     void setTitle(const QString& title) { label_->setText(title); }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const auto delta = accessibility::arrowDelta(event);
+        if (delta.isNull())
+            return QWidget::keyPressEvent(event);
+        window()->move(window()->pos() + (delta * 100).toPoint());
+    }
+
     void mousePressEvent(QMouseEvent* event) override
     {
         if (event->button() != Qt::LeftButton) {

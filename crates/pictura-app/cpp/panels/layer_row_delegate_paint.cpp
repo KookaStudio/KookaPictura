@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "layer_row_delegate.h"
 
 #include "icons.h"
@@ -197,7 +198,16 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // eye glyph. Paint it before the bottom rule so the rule stays visible.
     const QColor label = layerLabelColor(index.data(ColorRole).toInt());
     if (label.isValid()) {
-        painter->fillRect(QRect(rect.left(), rect.top(), kEyeColumn, height), label);
+        const QRect gutter(rect.left(), rect.top(), kEyeColumn, height);
+        painter->fillRect(gutter, label);
+        if (accessibility::colourBlindSafe()) {
+            constexpr Qt::BrushStyle patterns[] = {
+                Qt::HorPattern, Qt::VerPattern, Qt::CrossPattern, Qt::BDiagPattern,
+                Qt::FDiagPattern, Qt::DiagCrossPattern, Qt::Dense5Pattern,
+            };
+            const int id = qBound(1, index.data(ColorRole).toInt(), 7);
+            painter->fillRect(gutter, QBrush(labelGlyphTint(label), patterns[id - 1]));
+        }
     }
     // A 1 px bottom rule closes a block; an open list's rows continue it.
     if (!continuesBlock(index, option.widget)) {

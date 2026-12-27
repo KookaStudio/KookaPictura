@@ -6,6 +6,7 @@
 #include "theme.h"
 
 #include <QtGui/QActionGroup>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -85,6 +86,9 @@ CanvasRuler::CanvasRuler(Qt::Orientation orientation, QWidget* parent)
     : QWidget(parent)
     , orientation_(orientation)
 {
+    setFocusPolicy(Qt::TabFocus);
+    setAccessibleName(orientation == Qt::Horizontal ? tr("Horizontal ruler") : tr("Vertical ruler"));
+    setAccessibleDescription(rulerUnitName(unit_));
     setObjectName(orientation == Qt::Horizontal ? QStringLiteral("canvasRulerHorizontal")
                                                 : QStringLiteral("canvasRulerVertical"));
     if (orientation == Qt::Horizontal) {
@@ -106,6 +110,7 @@ void CanvasRuler::setUnit(RulerUnit unit)
 {
     if (unit_ != unit) {
         unit_ = unit;
+        setAccessibleDescription(rulerUnitName(unit_));
         update();
     }
 }
@@ -116,6 +121,14 @@ void CanvasRuler::setTraditionalPoints(bool on)
         traditionalPoints_ = on;
         update();
     }
+}
+
+void CanvasRuler::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Space || event->key() == Qt::Key_Return)
+        emit preferencesRequested();
+    else
+        QWidget::keyPressEvent(event);
 }
 
 void CanvasRuler::mouseDoubleClickEvent(QMouseEvent* event)

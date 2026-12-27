@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // ImageView's document: the image or the document size it presents, the
 // zoom/pan view state over it, the region blits a paint delivers, and a
 // filter dialog's reduced preview. Split from image_view.cpp to keep each
@@ -95,6 +96,7 @@ void ImageView::paintFilterPreview(QPainter& painter)
 
 void ImageView::setMaskOverlay(const QImage& overlay, const QRect& area, bool alphaChannels)
 {
+    patternedMaskOverlay_ = {};
     maskOverlay_ = overlay;
     maskOverlayArea_ = area;
     maskOverlayFromAlphaChannels_ = alphaChannels;
@@ -106,6 +108,7 @@ void ImageView::clearMaskOverlay()
     if (maskOverlay_.isNull()) {
         return;
     }
+    patternedMaskOverlay_ = {};
     maskOverlay_ = QImage();
     maskOverlayArea_ = QRect();
     maskOverlayFromAlphaChannels_ = false;
@@ -123,7 +126,13 @@ void ImageView::paintMaskOverlay(QPainter& painter)
     }
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter.drawImage(QRectF(area), image);
+    if (accessibility::colourBlindSafe()) {
+        if (patternedMaskOverlay_.isNull())
+            patternedMaskOverlay_ = accessibility::patternedOverlay(image, maskOverlayFromAlphaChannels_);
+        painter.drawImage(QRectF(area), patternedMaskOverlay_);
+    } else {
+        painter.drawImage(QRectF(area), image);
+    }
     painter.restore();
 }
 

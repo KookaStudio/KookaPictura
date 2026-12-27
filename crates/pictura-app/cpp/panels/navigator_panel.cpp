@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "navigator_panel.h"
 
 #include "theme.h"
@@ -60,6 +61,9 @@ int sliderForZoom(double zoom)
 NavigatorThumbnail::NavigatorThumbnail(QWidget* parent)
     : QWidget(parent)
 {
+    setFocusPolicy(Qt::StrongFocus);
+    accessibility::setPaintedRole(this, QAccessible::Graphic);
+    setAccessibleName(tr("Navigator preview"));
 }
 
 void NavigatorThumbnail::setImage(const QImage& image)

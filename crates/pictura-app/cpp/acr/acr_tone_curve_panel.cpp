@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "acr_panels.h"
 #include <QtCore/QCoreApplication>
 #include "acr_histogram.h"
@@ -86,6 +88,9 @@ class AcrParamCurveGraph : public QWidget {
 public:
     explicit AcrParamCurveGraph(QWidget* parent = nullptr) : QWidget(parent)
     {
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Chart);
+        setAccessibleName(tr("Tone curve region splits"));
         setMinimumHeight(180);
         setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     }
@@ -149,7 +154,29 @@ protected:
             painter.setBrush(Theme::tokenColor(QStringLiteral("content-control")));
             painter.setPen(Theme::tokenColor(QStringLiteral("border")));
             painter.drawPolygon(handle);
+            if (hasFocus() && region == s_[selected_])
+                painter.drawRect(handle.boundingRect().adjusted(-1, -1, 1, 1));
         }
+    }
+
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        switch (event->key()) {
+        case Qt::Key_Up: selected_ = (selected_ + 1) % 3; break;
+        case Qt::Key_Down: selected_ = (selected_ + 2) % 3; break;
+        case Qt::Key_Left:
+        case Qt::Key_Right: {
+            const double lo = selected_ == 0 ? 0.02 : s_[selected_ - 1] + 0.02;
+            const double hi = selected_ == 2 ? 0.98 : s_[selected_ + 1] - 0.02;
+            const double step = event->key() == Qt::Key_Left ? -0.01 : 0.01;
+            if (lo <= hi) s_[selected_] = qBound(lo, s_[selected_] + step, hi);
+            if (regionsChanged) regionsChanged(s_[0], s_[1], s_[2]);
+            break;
+        }
+        default: return QWidget::keyPressEvent(event);
+        }
+        setAccessibleDescription(tr("Split %1 at %2%").arg(selected_ + 1).arg(qRound(s_[selected_] * 100)));
+        update();
     }
 
     void mousePressEvent(QMouseEvent* event) override
@@ -200,6 +227,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override { dragging_ = -1; }
 
 private:
+    int selected_ = 0;
     QRect plotRect() const { return rect().adjusted(2, 4, -2, -14); }
 
     std::array<int, 256> bins_{};

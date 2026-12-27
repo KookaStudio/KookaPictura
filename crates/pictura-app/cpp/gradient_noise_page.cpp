@@ -59,7 +59,9 @@ QList<Component> components(int model)
 ChannelRangeSlider::ChannelRangeSlider(QWidget* parent)
     : QWidget(parent)
 {
+    setFocusPolicy(Qt::StrongFocus);
     setMinimumHeight(10 + kHandle + 4);
+    setRange(low_, high_);
 }
 
 QSize ChannelRangeSlider::sizeHint() const
@@ -71,6 +73,7 @@ void ChannelRangeSlider::setRange(int low, int high)
 {
     low_ = qBound(0, low, 100);
     high_ = qBound(low_, high, 100);
+    setAccessibleDescription(tr("%1 to %2 percent. Use Shift for the upper limit.").arg(low_).arg(high_));
     update();
 }
 
@@ -146,7 +149,7 @@ void ChannelRangeSlider::mouseMoveEvent(QMouseEvent* event)
     } else {
         high_ = qMax(value, low_);
     }
-    update();
+    setRange(low_, high_);
     emit rangeChanged(low_, high_);
 }
 
@@ -263,6 +266,7 @@ void GradientNoisePage::showSettings()
     const QList<Component> parts = components(settings_.model);
     for (int i = 0; i < 3; ++i) {
         labels_[i]->setText(QLatin1String(parts.at(i).label));
+        ranges_[i]->setAccessibleName(labels_[i]->text());
         ranges_[i]->setRamp(parts.at(i).ramp);
         ranges_[i]->setRange(settings_.low[i], settings_.high[i]);
     }

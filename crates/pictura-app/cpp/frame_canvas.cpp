@@ -15,6 +15,8 @@
 #include "api/document_api.h"
 #include "api/history_api.h"
 #include "api/paint_api.h"
+#include "api/selection_api.h"
+#include <QtCore/QCoreApplication>
 #include "file_drop_router.h"
 #include "pictura_debug_timing.h"
 
@@ -80,6 +82,20 @@ void PicturaMainWindow::setupCanvas(DocWindow& window)
 {
     PictureView* view = window.doc->view;
     window.canvas = new ImageView(this);
+    window.canvas->setAccessibleContext([owner = QPointer<PicturaMainWindow>(this), source = QPointer<PictureView>(view)] {
+        if (!owner || !source) return QString();
+        const QString path = layer_selection_anchor(*source);
+        const QString layer = path.isEmpty() ? tr("None") : layer_name_for_path(*source, path);
+        const auto bounds = selection_api::bounds(*source);
+        const QString selection = bounds.valid
+            ? tr("x %1, y %2, width %3, height %4").arg(bounds.x).arg(bounds.y).arg(bounds.width).arg(bounds.height)
+            : tr("None");
+        return tr("Tool %1, layer %2, selection %3")
+            .arg(QCoreApplication::translate("PicturaTools", toolInfo(owner->activeTool()).label), layer, selection);
+    });
+    connect(view, &PictureView::changed, window.canvas, &ImageView::notifyAccessibleContext);
+    if (tools_)
+        connect(tools_, &ToolController::activeToolChanged, window.canvas, &ImageView::notifyAccessibleContext);
     window.tip = new BrushTipPreview(window.canvas);
     window.tip->move(BrushTipPreview::kMargin, BrushTipPreview::kMargin);
     window.host = new CanvasScrollBars(this);

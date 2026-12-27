@@ -33,6 +33,7 @@ signals:
     void gestureEnded();
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -45,6 +46,8 @@ private:
     int xForDegree(int degree) const;
     int hitHandle(int x) const;
     void applyDrag(int x);
+    void adjustBand(Drag mode, const QVector<int>& initial, int start, int current);
+    void describeBand();
     void paintBar(QPainter& p, int y, int height, int shift);
 
     static int wrap(int degree);
@@ -53,6 +56,7 @@ private:
     static QVector<int> fromSpans(int a, int left, int width, int right);
 
     QVector<int> band_;
+    int keyboardHandle_ = 0;
     int hueShift_ = 0;
     bool editable_ = false;
     Drag drag_ = Drag::None;

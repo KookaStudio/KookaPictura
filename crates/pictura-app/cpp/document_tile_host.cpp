@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "document_tile_host.h"
 
 #include "document_float_window.h"
@@ -22,12 +24,23 @@ public:
     explicit DocumentTileHeader(DocumentTilePane* pane)
         : QWidget(pane), pane_(pane)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::TitleBar);
+        setAccessibleName(tr("Activate tiled document"));
         setObjectName(QStringLiteral("documentTileHeader"));
         setAttribute(Qt::WA_StyledBackground, true);
         setFixedHeight(DocumentFloatWindow::kHeaderHeight);
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if ((event->key() == Qt::Key_Space || event->key() == Qt::Key_Return) && pane_->onActivated)
+            pane_->onActivated();
+        else
+            QWidget::keyPressEvent(event);
+    }
+
     void mousePressEvent(QMouseEvent* event) override
     {
         if (pane_->onActivated) {
@@ -118,6 +131,7 @@ void DocumentTilePane::setDocumentFocus(bool focused)
 void DocumentTilePane::setLabel(const QString& label, bool dirty)
 {
     title_->setFullText(label, dirty);
+    header_->setAccessibleName(tr("Activate %1").arg(headerText()));
 }
 
 QString DocumentTilePane::headerText() const

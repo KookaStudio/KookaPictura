@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "tool_handler.h"
 
 #include "image_view.h"
@@ -68,7 +69,7 @@ public:
         animated_ = false;
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
-        if (animatedZoomAvailable() && loadPreferences().animatedZoom) {
+        if (!accessibility::motionDisabledByUser() && animatedZoomAvailable() && loadPreferences().animatedZoom) {
             timer_ = new QTimer(canvas);
             timer_->setObjectName(QStringLiteral("zoomHoldTimer"));
             timer_->setSingleShot(true);
@@ -186,7 +187,7 @@ private:
     }
     void tick()
     {
-        if (!timer_ || !canvas_ || !context_ || context_->canvas() != canvas_
+        if (accessibility::motionDisabledByUser() || !timer_ || !canvas_ || !context_ || context_->canvas() != canvas_
             || !context_->view() || !context_->view()->has_document() || moved_) {
             stop();
             return;

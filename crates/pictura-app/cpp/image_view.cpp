@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "image_view.h"
 #include "image_view_compare.h"
 
@@ -76,13 +77,15 @@ QColor ImageView::transparencyColorB()
 ImageView::ImageView(QWidget* parent)
     : QWidget(parent)
 {
+    accessibility::install();
+    setAccessibleName(tr("Document canvas"));
+    connect(this, &ImageView::zoomChanged, this, &ImageView::notifyAccessibleContext);
     setMinimumSize(320, 240);
     laidOutSize_ = size();
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     quickCompare_ = new QuickCompare(this);
-    // The workspace default pointer: the bare arrow the tool cursors are built
-    // on. Panels, menus, and dialogs keep the system cursor.
+    // Only the canvas uses the workspace cursor.
     setCursor(pictura::cursor(QStringLiteral("cursor.workspace"), 2, 2));
     antsTimer_ = new QTimer(this);
     antsTimer_->setInterval(120);
