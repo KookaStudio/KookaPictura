@@ -43,7 +43,7 @@ void HistogramView::resetPointer()
 void HistogramView::setInteractive(bool interactive)
 {
     interactive_ = interactive;
-    setFocusPolicy(interactive ? Qt::StrongFocus : Qt::NoFocus);
+    setFocusPolicy(interactive ? Qt::TabFocus : Qt::NoFocus);
     setMouseTracking(interactive);
 }
 

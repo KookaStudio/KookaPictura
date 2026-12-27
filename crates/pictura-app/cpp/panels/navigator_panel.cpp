@@ -61,7 +61,7 @@ int sliderForZoom(double zoom)
 NavigatorThumbnail::NavigatorThumbnail(QWidget* parent)
     : QWidget(parent)
 {
-    setFocusPolicy(Qt::StrongFocus);
+    setFocusPolicy(Qt::TabFocus);
     accessibility::setPaintedRole(this, QAccessible::Graphic);
     setAccessibleName(tr("Navigator preview"));
 }

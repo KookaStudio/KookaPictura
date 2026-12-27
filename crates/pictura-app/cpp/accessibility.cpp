@@ -77,9 +77,12 @@ QString labelFor(QWidget* widget)
     return words(QString::fromLatin1(widget->metaObject()->className()));
 }
 
+constexpr auto generatedLabel = "picturaGeneratedLabel";
+
 void describe(QWidget* widget)
 {
-    if (!widget->accessibleName().isEmpty())
+    if (!widget->accessibleName().isEmpty()
+        && widget->accessibleName() != widget->property(generatedLabel).toString())
         return;
     if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
         if (!button->text().isEmpty())
@@ -91,15 +94,15 @@ void describe(QWidget* widget)
             }
         }
     } else if (widget->isWindow() || qobject_cast<QDockWidget*>(widget)) {
-        if (!widget->windowTitle().isEmpty()) {
-            widget->setAccessibleName(plain(widget->windowTitle()));
-            return;
-        }
+        // Qt exposes the current title, including document and dirty-state changes.
+        return;
     } else if (qobject_cast<QLabel*>(widget) || (widget->focusPolicy() == Qt::NoFocus
                && !QString::fromLatin1(widget->metaObject()->className()).startsWith(QStringLiteral("pictura::")))) {
         return;
     }
-    widget->setAccessibleName(labelFor(widget));
+    const QString name = labelFor(widget);
+    widget->setProperty(generatedLabel, name);
+    widget->setAccessibleName(name);
 }
 
 // A child outline remains visible on custom painters which cover their QSS
@@ -184,6 +187,9 @@ public:
                 return true;
             }
         }
+        if (event->type() == QEvent::ToolTipChange && object->isWidgetType()
+            && object->property(generatedLabel).isValid())
+            describe(static_cast<QWidget*>(object));
         if (event->type() != QEvent::Show || !object->isWidgetType())
             return false;
         auto* widget = static_cast<QWidget*>(object);

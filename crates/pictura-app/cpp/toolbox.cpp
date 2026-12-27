@@ -196,7 +196,7 @@ ForegroundBackgroundWidget::ForegroundBackgroundWidget(ColorState* state, QWidge
     : QWidget(parent)
     , state_(state)
 {
-    setFocusPolicy(Qt::StrongFocus);
+    setFocusPolicy(Qt::TabFocus);
     setAccessibleName(tr("Foreground and background colors"));
     setMinimumSize(kMinWidgetSize, kMinWidgetSize);
     setToolTip(tr("Foreground / background colors — click a swatch to make it active"));

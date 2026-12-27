@@ -49,7 +49,7 @@ SwatchGrid::SwatchGrid(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("swatchGrid"));
-    setFocusPolicy(Qt::StrongFocus);
+    setFocusPolicy(Qt::TabFocus);
     setAccessibleName(tr("Swatches"));
     connect(this, &SwatchGrid::currentChanged, this, [this](int index) {
         if (index < 0 || index >= swatches_.size()) {

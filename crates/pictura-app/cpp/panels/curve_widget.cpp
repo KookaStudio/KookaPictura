@@ -817,7 +817,8 @@ void CurveWidget::keyPressEvent(QKeyEvent* event)
     }
     if (!points_.isEmpty() && event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {
         if (selected_ < 0 || selected_ >= points_.size()) selectFirstPoint();
-        const int delta = event->modifiers().testFlag(Qt::ShiftModifier) ? 10 : 1;
+        const int step = event->modifiers().testFlag(Qt::ShiftModifier) ? 10 : 1;
+        const int delta = reversed_ ? -step : step;
         const int x = (event->key() == Qt::Key_Right) - (event->key() == Qt::Key_Left);
         const int y = (event->key() == Qt::Key_Up) - (event->key() == Qt::Key_Down);
         const auto point = points_.at(selected_);

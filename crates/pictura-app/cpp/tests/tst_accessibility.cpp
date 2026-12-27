@@ -92,6 +92,15 @@ void AccessibilityTest::controls()
     auto* iface = QAccessible::queryAccessibleInterface(tool);
     QCOMPARE(iface->text(QAccessible::Name), QStringLiteral("Brush"));
     QVERIFY(iface->state().checked);
+    dialog.setWindowTitle(QStringLiteral("photo.psd *"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(&dialog)->text(QAccessible::Name),
+             QStringLiteral("photo.psd *"));
+    tool->setToolTip(QStringLiteral("Gradient"));
+    QCOMPARE(iface->text(QAccessible::Name), QStringLiteral("Gradient"));
+    tool->setAccessibleName(QStringLiteral("Preset"));
+    tool->setToolTip(QStringLiteral("New gradient"));
+    QCOMPARE(iface->text(QAccessible::Name), QStringLiteral("Preset"));
+    field->setToolTip(QStringLiteral("In points"));
     QCOMPARE(QAccessible::queryAccessibleInterface(field)->role(), QAccessible::EditableText);
     QCOMPARE(field->accessibleName(), QStringLiteral("Radius"));
 
@@ -131,6 +140,14 @@ void AccessibilityTest::paintedControls()
     curve.selectFirstPoint();
     QTest::keyClick(&curve, Qt::Key_Up);
     QCOMPARE(qRound(curve.points().first().y() * 255), 1);
+    curve.setPoints({{0, 0}, {0.5, 0.5}, {1, 1}});
+    curve.setGraphOptions(false, false, true);
+    curve.selectFirstPoint();
+    QTest::keyClick(&curve, Qt::Key_PageDown);
+    QTest::keyClick(&curve, Qt::Key_Right);
+    QTest::keyClick(&curve, Qt::Key_Up, Qt::ShiftModifier);
+    QCOMPARE(qRound(curve.points().at(1).x() * 255), 127);
+    QCOMPARE(qRound(curve.points().at(1).y() * 255), 118);
     CanvasRuler ruler(Qt::Horizontal);
     QSignalSpy preferences(&ruler, &CanvasRuler::preferencesRequested);
     QTest::keyClick(&ruler, Qt::Key_Space);
@@ -233,6 +250,8 @@ void AccessibilityTest::paintedControls()
     QVERIFY(!swatches.accessibleDescription().isEmpty());
     ColorState state;
     ForegroundBackgroundWidget colors(&state);
+    for (QWidget* control : QList<QWidget*>{&colors, &swatches, &thumb, &histogram})
+        QCOMPARE(control->focusPolicy(), Qt::TabFocus);
     QTest::keyClick(&colors, Qt::Key_Right);
     QVERIFY(!state.foregroundActive());
 
