@@ -945,8 +945,8 @@ pub(super) fn apply_job(
     )
 }
 
-/// A fill may grow its target. Its new extent also covers the old pixels
-/// and any shadow or glow outside the written rectangle.
+/// The edit a landed fill job records: its rect, or the whole document when a
+/// layer style could carry the change past it, as [`refresh_edit`] decides.
 pub(crate) fn fill_edit(rust: &mut PictureViewRust, rect: Option<PsdRect>) -> Edit {
     let styled = rust
         .session
@@ -955,7 +955,7 @@ pub(crate) fn fill_edit(rust: &mut PictureViewRust, rect: Option<PsdRect>) -> Ed
         .is_none_or(|doc| styled_except(&doc.layers, "", ""));
     match rect {
         Some(rect) if !styled => Edit::regions(vec![rect], true),
-        _ => Edit::layer(rust.layer_target.single().unwrap_or_default(), true),
+        _ => Edit::Full,
     }
 }
 
@@ -1028,8 +1028,9 @@ pub(super) fn apply_mask(
 
 /// Present an edit that changed only `rect` of the document: composite that
 /// region, not the document, then emit `changed` for the panels. A layer style
-/// can carry the change past `rect`. Resolve the full reach of the inserted
-/// shape or the active fill target when its written bounds are insufficient.
+/// could carry the change past `rect` (a shadow, a glow), so with one anywhere
+/// but on `own` (a layer whose style `rect` already covers), or with no `rect`,
+/// the whole document is recomposited.
 pub(crate) fn refresh_edit(mut view: Pin<&mut PictureView>, rect: Option<PsdRect>, own: &str) {
     let styled = view
         .rust()
@@ -1042,16 +1043,7 @@ pub(crate) fn refresh_edit(mut view: Pin<&mut PictureView>, rect: Option<PsdRect
             view.as_mut().refresh_regions(&[rect]);
             view.as_mut().changed();
         }
-        _ => {
-            view.as_mut().preview(|rust| {
-                let path = if own.is_empty() {
-                    rust.layer_target.single().unwrap_or_default()
-                } else {
-                    own
-                };
-                Edit::layer(path, true)
-            });
-        }
+        _ => view.as_mut().recomposite(),
     }
 }
 

@@ -4,7 +4,7 @@ The renderer owns influence, including clipping and knockout rules. Type preview
 
 ## Decisions
 
-Resolve affected paths in the edit module before presenting or recording an edit. Capture the old reach before mutation when the layer can move or shrink. Preserve ink trimming and unrestricted type history scanning. Preserve structural link invalidation and existing paint-specific rectangles. A missing bound requires a full composite.
+Resolve affected paths in the edit module before presenting or recording an edit. Capture the old reach before mutation when the layer can move or shrink. Preserve ink trimming and unrestricted type history scanning. Preserve structural link invalidation and existing paint-specific rectangles. A missing bound requires a full composite. The existing `tools/bounded-tool-commit` and `tools/magic-eraser-gradient-commit-responsiveness` contracts require a full refresh for styled fills and Magic Eraser edits. Their written rectangles do not bound effects elsewhere in the stack.
 
 Qt's [QRegion union](https://doc.qt.io/qt-6/qregion.html#united) covers both areas and [QWidget update](https://doc.qt.io/qt-6/qwidget.html#update) accepts a region. The existing presenter uses a single bounding rectangle. Keep this conservative representation across the bridge.
 
