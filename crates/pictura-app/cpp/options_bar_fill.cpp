@@ -290,7 +290,7 @@ QWidget* OptionsBar::buildGradientPage(ToolId id)
 }
 
 // CS6's Paint Bucket bar: Fill (Foreground / Pattern) with the pattern picker,
-// Mode, Opacity, Tolerance (32, the Magic Wand's scale), Anti-alias,
+// Mode, Opacity, Tolerance (0-255 per channel), Anti-alias,
 // Contiguous, and All Layers.
 QWidget* OptionsBar::buildPaintBucketPage(ToolId id)
 {

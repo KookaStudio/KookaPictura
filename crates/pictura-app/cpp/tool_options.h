@@ -186,14 +186,16 @@ struct GradientOptions {
 
 // The Paint Bucket options bar: Fill 0 Foreground / 1 Pattern (`pattern`
 // indexes the built-in patterns), Mode a Brush mode, Opacity 0-100 %,
-// Tolerance 0-255 per channel, Anti-alias, Contiguous, All Layers.
+// Tolerance 0-255 per channel, Anti-alias, Contiguous, All Layers. The default
+// Tolerance is below the Magic Wand's 32 so an outline in a similar colour
+// still stops the fill (#2039).
 struct BucketOptions {
     int fill = 0;
     int pattern = 0;
     QByteArray patternPreset;
     QString mode = QStringLiteral("normal");
     int opacity = 100;
-    int tolerance = 32;
+    int tolerance = 16;
     bool antialias = true;
     bool contiguous = true;
     bool allLayers = false;

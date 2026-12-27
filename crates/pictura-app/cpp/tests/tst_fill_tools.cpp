@@ -77,6 +77,7 @@ private slots:
     void gradientEditorCancelKeepsTheRamp();
     void gradientPresetReplacesTheEditedRamp();
     void paintBucketTool();
+    void paintBucketStopsAtASimilarOutline();
     void fillCommand();
     void fillCommandPreservesTransparency();
     void fillCommandPreservesTransparencyAtDepth16();
@@ -386,7 +387,7 @@ void FillToolsTest::paintBucketTool()
         QFAIL("paint bucket bar");
     }
     const bool bar = fill->currentIndex() == 0 && !pattern->isEnabled() && pattern->count() > 0
-        && mode->count() == 4 && opacity->value() == 100 && tolerance->value() == 32
+        && mode->count() == 4 && opacity->value() == 100 && tolerance->value() == 16
         && antialias->isChecked() && contiguous->isChecked() && !allLayers->isChecked()
         && !pictura::isBrushTool(pictura::ToolId::PaintBucket);
 
@@ -439,6 +440,39 @@ void FillToolsTest::paintBucketTool()
     QVERIFY2(refused, "refused");
     QVERIFY2(global, "global");
     QVERIFY2(patterned, "patterned");
+}
+
+void FillToolsTest::paintBucketStopsAtASimilarOutline()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    // The outline is at most 23 levels from the background on any channel.
+    const QColor background(218, 79, 223);
+    const QColor outline(212, 56, 217);
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(background);
+    {
+        QPainter painter(&seed);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(outline, 12));
+        painter.drawEllipse(QPointF(50, 50), 30, 30);
+    }
+    Fixture f(frame, seed, QStringLiteral("pictura_bucket_similar_outline"));
+    QVERIFY2(f.ok(), "bucket fixture");
+    const QColor blue(32, 101, 187);
+    const Colors colors(f.tools, blue, Qt::white);
+    auto group = f.tools->optionsFor<pictura::BucketGroup>(pictura::ToolId::PaintBucket);
+    group->set(pictura::BucketOptions{});
+    frame.setActiveTool(pictura::ToolId::PaintBucket);
+
+    const int base = f.view->history_index();
+    f.drag({QPointF(50, 50)});
+    QVERIFY(f.committedOnce(base, "Paint Bucket"));
+    QCOMPARE(f.view->sample_argb(50, 50), blue.rgba());
+    QCOMPARE(f.view->sample_argb(50, 30), blue.rgba());
+    QCOMPARE(f.view->sample_argb(50, 20), outline.rgba());
+    QCOMPARE(f.view->sample_argb(80, 50), outline.rgba());
+    QCOMPARE(f.view->sample_argb(2, 2), background.rgba());
+    QCOMPARE(f.view->sample_argb(97, 50), background.rgba());
 }
 
 void FillToolsTest::fillCommand()
