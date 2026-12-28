@@ -90,6 +90,7 @@ struct StampOptions {
     int pattern = 0;
     QByteArray patternPreset;
     bool patternAligned = true;
+    bool impressionist = false;
     bool cloneAirbrush = false;
     bool patternAirbrush = false;
     bool historyAirbrush = false;
@@ -344,6 +345,7 @@ struct CloneSource {
     int overlayMode = 0;
     bool overlayInvert = false;
 
+    PictureView* sampledView(const PictureView* target = nullptr) const;
     PictureView* healingView() const;
 };
 

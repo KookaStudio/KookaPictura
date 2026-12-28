@@ -41,6 +41,7 @@ enum SourceKind {
     },
     Pattern {
         tile: Arc<RgbaImage>,
+        impressionist: bool,
         origin: (i32, i32),
         width: u32,
         height: u32,
@@ -118,10 +119,21 @@ impl StampSource {
         width: u32,
         height: u32,
     ) -> Option<StampSource> {
+        Self::pattern_with_effect(tile, origin, width, height, false)
+    }
+
+    pub fn pattern_with_effect(
+        tile: impl Into<Arc<RgbaImage>>,
+        origin: (i32, i32),
+        width: u32,
+        height: u32,
+        impressionist: bool,
+    ) -> Option<StampSource> {
         let tile = tile.into();
         (tile.width > 0 && tile.height > 0).then_some(StampSource {
             kind: SourceKind::Pattern {
                 tile,
+                impressionist,
                 origin,
                 width,
                 height,
@@ -157,6 +169,7 @@ impl StampSource {
             }
             SourceKind::Pattern {
                 tile,
+                impressionist,
                 origin,
                 width,
                 height,
@@ -164,8 +177,18 @@ impl StampSource {
                 if x < 0 || y < 0 || x >= *width as i32 || y >= *height as i32 {
                     return None;
                 }
-                let tx = (x - origin.0).rem_euclid(tile.width);
-                let ty = (y - origin.1).rem_euclid(tile.height);
+                let mut tx = x.wrapping_sub(origin.0);
+                let mut ty = y.wrapping_sub(origin.1);
+                if *impressionist {
+                    // Approximate paint daubs with a stable displacement per small
+                    // patch. Overlapping dabs must agree, even across strokes.
+                    let (u, v) = (tx.div_euclid(3), ty.div_euclid(2));
+                    let jitter = |a, b| (crate::fill::pixel_noise(a, b) * 11.0) as i32 - 5;
+                    tx = tx.wrapping_add(jitter(u, v));
+                    ty = ty.wrapping_add(jitter(!v, u));
+                }
+                let tx = tx.rem_euclid(tile.width);
+                let ty = ty.rem_euclid(tile.height);
                 let [r, g, b, a] = tile.get(tx, ty);
                 Some(Rgba { r, g, b, a })
             }
@@ -239,6 +262,14 @@ pub enum CloneSampling {
 }
 
 impl CloneSampling {
+    /// An empty path denotes a whole-stack sample, independent of selection.
+    pub fn source_path(self, selected: Option<&str>) -> Option<&str> {
+        match self {
+            Self::AllLayers => Some(""),
+            Self::CurrentLayer | Self::CurrentAndBelow => selected,
+        }
+    }
+
     /// 0 Current Layer, 1 Current And Below, 2 All Layers; `None` otherwise.
     pub fn from_i32(v: i32) -> Option<CloneSampling> {
         match v {
@@ -261,14 +292,21 @@ pub fn sample_scope(
     sampling: CloneSampling,
     ignore_adjustments: bool,
 ) -> Option<Document> {
-    let indices = parse_layer_path(path)?;
-    layer_at(doc, &indices)?;
+    if sampling == CloneSampling::CurrentLayer {
+        return None;
+    }
+    let indices = if sampling == CloneSampling::AllLayers && path.is_empty() {
+        Vec::new()
+    } else {
+        let indices = parse_layer_path(path)?;
+        layer_at(doc, &indices)?;
+        indices
+    };
     let mut scope = doc.clone();
-    match sampling {
-        CloneSampling::CurrentLayer => return None,
-        CloneSampling::CurrentAndBelow => truncate_above(&mut scope.layers, &indices),
-        CloneSampling::AllLayers if ignore_adjustments => strip_adjustments(&mut scope.layers),
-        CloneSampling::AllLayers => {}
+    if sampling == CloneSampling::CurrentAndBelow {
+        truncate_above(&mut scope.layers, &indices);
+    } else if ignore_adjustments {
+        strip_adjustments(&mut scope.layers);
     }
     Some(scope)
 }
@@ -614,6 +652,12 @@ mod tests {
         assert_eq!(below.layers.len(), 1);
         let all = sample_scope(&stack, "0", CloneSampling::AllLayers, false).unwrap();
         assert_eq!(all.layers.len(), 3);
+        let composite = CloneSampling::AllLayers;
+        let path = composite.source_path(None).unwrap();
+        let unselected = sample_scope(&stack, path, composite, true).unwrap();
+        assert_eq!(unselected.layers.len(), 2);
+        assert!(CloneSampling::CurrentAndBelow.source_path(None).is_none());
+        assert!(CloneSampling::CurrentLayer.source_path(None).is_none());
         let plain = sample_scope(&stack, "0", CloneSampling::AllLayers, true).unwrap();
         assert_eq!(plain.layers.len(), 2, "the adjustment layer was sampled");
         assert!(sample_scope(&stack, "0", CloneSampling::CurrentLayer, false).is_none());
@@ -844,6 +888,27 @@ mod tests {
             layer_surface_serial(&no_alpha_doc, "0"),
             "a layer without alpha"
         );
+    }
+
+    #[test]
+    fn impressionist_respects_origin() {
+        let source = |origin, enabled| {
+            StampSource::pattern_with_effect(pattern::tile(0).unwrap(), origin, 80, 80, enabled)
+                .unwrap()
+        };
+        let plain = source((0, 0), false);
+        let varied = source((0, 0), true);
+        let shifted = source((7, 5), true);
+        let mut changed = 0;
+        for y in 0..64 {
+            for x in 0..64 {
+                let pixel = varied.at(x, y).unwrap();
+                assert_eq!(Some(pixel), shifted.at(x + 7, y + 5));
+                changed += usize::from(Some(pixel) != plain.at(x, y));
+            }
+        }
+        assert!(changed > 0 && changed < 64 * 64);
+        assert!(shifted.at(-1, 0).is_none());
     }
 
     #[test]

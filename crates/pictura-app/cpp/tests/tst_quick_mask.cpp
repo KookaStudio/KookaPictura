@@ -293,7 +293,7 @@ void QuickMaskTest::unsupportedToolsRefuse()
     const PaintTip tip { 8, 100, 100, 0, 25, 0, 1, 0, 0, 0 };
     QVERIFY(!healing_begin(*view_, 8, 100));
     QVERIFY(!begin_pattern_stamp(*view_, tip, 100, 100, QStringLiteral("normal"),
-        0, 0, 0));
+        0, 0, 0, false));
     QVERIFY(!begin_eraser(*view_, 0xffffffffu, tip, 0, 100, 100, true, 1));
     QVERIFY(!vp_begin(*view_));
     const std::array<double, 8> plane { 4, 4, 28, 4, 28, 28, 4, 28 };

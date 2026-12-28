@@ -331,7 +331,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Gradient and Paint Bucket availability gates, Gradient Editor
       reachability, and the Gradient Fill dialog (#550)
 - [ ] 16-bit and 32-bit operation for Smudge, Blur and Sharpen (#551)
-- [ ] The cross-document colour-mode rule, and Pattern Stamp Impressionist
+- [x] Clone Stamp cross-document colour-mode checks and approximate Pattern Stamp Impressionist
       (#552)
 - [x] Quick Mask (#172)
 

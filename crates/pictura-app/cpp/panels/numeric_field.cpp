@@ -199,7 +199,10 @@ void NumericField::reserveWidth()
     const int arrowWidth = arrow_ ? arrow_->width() : 0;
     const int frame = edit_->width() - lineEditContents(edit_).width();
     // One extra pixel each for the text cursor and rounding.
-    edit_->setFixedWidth(frame + 2 * kTextInset + valueWidth + suffixWidth + arrowWidth + 2);
+    const int width = frame + 2 * kTextInset + valueWidth + suffixWidth + arrowWidth + 2;
+    // QLineEdit includes the suffix and arrow margins in its minimum hint.
+    layoutInset();
+    edit_->setFixedWidth(std::max(width, edit_->minimumSizeHint().width()));
     layoutInset();
 }
 
@@ -378,7 +381,9 @@ void NumericField::layoutInset()
     const int arrowWidth = arrow_ ? arrow_->width() : 0;
     int suffixWidth = 0;
     if (suffix_) {
-        suffix_->adjustSize();
+        // QLabel's natural width can include extra space beyond the text advance.
+        suffix_->resize(edit_->fontMetrics().horizontalAdvance(config_.suffix),
+                        suffix_->sizeHint().height());
         // `isHidden`, not `isVisible`: the field may not be shown yet.
         suffixWidth = suffix_->isHidden() ? 0 : suffix_->width();
     }
@@ -422,6 +427,9 @@ void NumericField::showPopup()
 
 bool NumericField::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == suffix_ && event->type() == QEvent::FontChange) {
+        reserveWidth();
+    }
     if (watched == edit_) {
         switch (event->type()) {
         case QEvent::Resize:

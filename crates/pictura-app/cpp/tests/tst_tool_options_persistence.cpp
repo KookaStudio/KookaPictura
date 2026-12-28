@@ -156,6 +156,7 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("ignoreAdjustments"), true},
                      {QStringLiteral("pattern"), 1},
                      {QStringLiteral("patternAligned"), false},
+                     {QStringLiteral("impressionist"), true},
                      {QStringLiteral("cloneAirbrush"), true},
                      {QStringLiteral("patternAirbrush"), true},
                      {QStringLiteral("historyAirbrush"), true}}},

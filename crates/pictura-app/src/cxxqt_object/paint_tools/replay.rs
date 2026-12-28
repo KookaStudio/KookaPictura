@@ -259,6 +259,10 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
                 )
             }
             "clone_stamp" => {
+                // A recorded offset alone cannot identify another open document.
+                if flag("external_source", false) {
+                    return false;
+                }
                 let transform = SourceTransform {
                     scale_x: number("scale_x", 1.0) as f32,
                     scale_y: number("scale_y", 1.0) as f32,
@@ -334,7 +338,13 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
                         {
                             return None;
                         }
-                        let source = StampSource::pattern(tile, origin, doc.width, doc.height)?;
+                        let source = StampSource::pattern_with_effect(
+                            tile,
+                            origin,
+                            doc.width,
+                            doc.height,
+                            flag("impressionist", false),
+                        )?;
                         let stroke = Stroke::begin_source(doc, path, cfg, source).ok()?;
                         Some(crate::cxxqt_object::document_session::StrokePlan::layer(
                             path, stroke,
@@ -368,7 +378,13 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
                         {
                             return None;
                         }
-                        let source = StampSource::pattern(tile, origin, doc.width, doc.height)?;
+                        let source = StampSource::pattern_with_effect(
+                            tile,
+                            origin,
+                            doc.width,
+                            doc.height,
+                            flag("impressionist", false),
+                        )?;
                         let stroke = Stroke::begin_source(doc, path, cfg, source).ok()?;
                         Some(crate::cxxqt_object::document_session::StrokePlan::layer(
                             path, stroke,

@@ -10,6 +10,7 @@
 #include "selftest_paint_fixture.h"
 #include "qt_test_support.h"
 #include "api/paint_bridge.h"
+#include "api/layers_bridge.h"
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
@@ -37,6 +38,7 @@ private slots:
     void defaultSamplePreview();
     void altSamplingCrosshair();
     void panHidesSourcePreview();
+    void crossDocumentHealingPreview_data();
     void crossDocumentHealingPreview();
     void previewMapping();
     void nonAlignedMapping();
@@ -424,6 +426,10 @@ void CloneSourceOverlayTest::narrowPanelLayout()
         }
     }
     QVERIFY(!frame->isEnabled() && !lock->isEnabled());
+    auto* opacityEdit = opacity->findChild<QLineEdit*>();
+    QVERIFY(opacityEdit);
+    QCOMPARE(opacityEdit->textMargins().right(),
+             opacityEdit->fontMetrics().horizontalAdvance(QStringLiteral("%")));
 
     QSet<QWidget*> targets;
     for (const char* name : {"cloneSourceSlot1", "cloneSourceFlipH", "cloneSourceFlipV",
@@ -729,19 +735,38 @@ void CloneSourceOverlayTest::panHidesSourcePreview()
     }
 }
 
+void CloneSourceOverlayTest::crossDocumentHealingPreview_data()
+{
+    QTest::addColumn<bool>("stamp");
+    QTest::addColumn<bool>("allLayers");
+    QTest::newRow("healing") << false << false;
+    QTest::newRow("clone") << true << false;
+    QTest::newRow("clone-composite") << true << true;
+}
+
 void CloneSourceOverlayTest::crossDocumentHealingPreview()
 {
+    QFETCH(bool, stamp);
+    QFETCH(bool, allLayers);
+    const auto tool = stamp ? pictura::ToolId::CloneStamp : pictura::ToolId::HealingBrush;
     OverlayFixture t;
     QVERIFY(t.ready());
-    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
+    t.frame->setActiveTool(tool);
     t.f.drag({QPointF(12, 20)}, Qt::AltModifier);
     t.f.canvas->modifierKeyChanged(Qt::NoModifier);
     QImage plain(64, 64, QImage::Format_RGB32);
     plain.fill(Qt::white);
     paint_fixture::Fixture target(*t.frame, plain, QStringLiteral("clone_overlay_target"));
     QVERIFY(target.ok());
-    t.frame->setActiveTool(pictura::ToolId::HealingBrush);
-    target.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::HealingBrush)->setSize(16);
+    t.frame->setActiveTool(tool);
+    if (allLayers) {
+        pictura::set_layer_target(*t.f.view, {}, {});
+        auto* group = target.tools->optionsFor<pictura::StampGroup>(tool);
+        auto options = group->get();
+        options.cloneSample = 2;
+        group->set(options);
+    }
+    target.tools->optionsFor<pictura::PaintOptions>(tool)->setSize(16);
     QApplication::processEvents();
     const int history = target.view->history_index();
     target.canvas->mouseMoved(QPointF(40, 20));

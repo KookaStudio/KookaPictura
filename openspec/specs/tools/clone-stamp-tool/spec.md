@@ -54,10 +54,13 @@ surface, snapshotted when each stroke begins, at the source offset, recording
 exactly one "Clone Stamp" history state per stroke that changed pixels. With
 Aligned on the offset SHALL persist across strokes; with it off every stroke
 SHALL restart at the source point. A stroke without a source point, or at a
-zero offset, SHALL be refused without a history state. The options bar SHALL
+zero offset without a transform in the same document, SHALL be refused without a history state. The options bar SHALL
 offer Size, Hardness, Mode, Opacity, Flow, Aligned (default on), Sample
 (default Current Layer), and Ignore Adjustment Layers, shown only with All
-Layers.
+Layers. A source from another open document SHALL be sampled at stroke start only when
+the colour modes match, including at zero offset. A stale or mismatched donor SHALL
+produce no preview, paint, history entry or new offset and SHALL report a refusal on press.
+Playback of a recorded cross-document stroke SHALL refuse to substitute the target for the donor.
 
 #### Scenario: A stroke before Alt-click is refused
 
@@ -73,6 +76,21 @@ Layers.
 
 - **WHEN** a second stroke starts 10 px further right with Aligned on
 - **THEN** it copies the pixels 30 px to its left, not the source point
+
+#### Scenario: Another document supplies pixels [stamp_donor]
+
+- **WHEN** a matching donor is sampled and painted at the same coordinates in the target
+- **THEN** the preview and stroke use the donor and only the target gains one history entry
+
+#### Scenario: Donor becomes unavailable [stamp_refused]
+
+- **WHEN** the donor mode differs or its document closes
+- **THEN** painting is refused without modifying pixels, history or alignment
+
+#### Scenario: An external clone cannot replay locally [stamp_replay]
+
+- **WHEN** a recorded cross-document stroke is played after the donor closes
+- **THEN** playback fails without changing target pixels or history
 
 ### Requirement: Clone Stamp Airbrush
 
@@ -107,3 +125,17 @@ switch, or session cancel, and SHALL NOT add a second history state.
 
 - **WHEN** the tool changes during a Clone Stamp stroke
 - **THEN** the stroke commits as one history state, as with the Brush
+
+### Requirement: Clone source lifetime and donor selection
+
+Clone Stamp SHALL keep a local sample through snapshot restore and Revert while rejecting a replacement document. External sources SHALL require the original donor generation. All Layers SHALL sample and preview the visible stack without requiring a selected layer. Other scopes SHALL require a single donor layer and identify donor selection failures.
+
+#### Scenario: Local source survives in-place restore [clone_restore]
+
+- **WHEN** a sampled local document restores a named snapshot or reverts
+- **THEN** its source still paints, but replacing the document invalidates it
+
+#### Scenario: Composite donor has no single selection [clone_all]
+
+- **WHEN** an external donor has zero or multiple layers selected
+- **THEN** All Layers can paint and preview while layer-dependent sampling reports a donor selection refusal

@@ -361,7 +361,7 @@ void MaskEditTest::canvasToolsWriteCoverage()
 
     // A tool that cannot paint a mask refuses instead of editing the pixels.
     QVERIFY2(!pictura::begin_pattern_stamp(*view, tip, 100, 100, QStringLiteral("normal"), 0, 0,
-                                           0),
+                                           0, false),
              "pattern stamp refuses a mask target");
     QCOMPARE(view->history_count(), base + 2);
 

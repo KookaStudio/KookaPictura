@@ -1287,6 +1287,7 @@ free	begin_art_history_brush	begin_art_history_brush	api/paint_bridge.h	pictura_
 free	begin_background_eraser	begin_background_eraser	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_brush	begin_brush	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_clone_stamp	begin_clone_stamp	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
+free	begin_clone_stamp_from	begin_clone_stamp_from	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_color_replacement	begin_color_replacement	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_eraser	begin_eraser	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_focus	begin_focus	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
@@ -1310,6 +1311,7 @@ free	clear_ruler	clear_ruler	api/paint_bridge.h	pictura_app/src/cxxqt_object/ann
 free	clone_overlay_cancel	clone_overlay_cancel	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	clone_overlay_source	clone_overlay_source	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	clone_overlay_test_delay	clone_overlay_test_delay	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
+free	clone_source_is_local	clone_source_is_local	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	color_replacement_available	color_replacement_available	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	color_replacement_mode_allowed	color_replacement_mode_allowed	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	color_replacement_mode_count	color_replacement_mode_count	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h

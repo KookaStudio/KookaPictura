@@ -311,22 +311,56 @@ fn begin_brush_tip(
     )
 }
 
+pub(super) fn clone_source_is_local(view: &PictureView, generation: u64) -> bool {
+    let session = &view.rust().session;
+    (session.installed_generation..=session.document_generation).contains(&generation)
+}
+
 pub(super) fn begin_clone_stamp(
     view: Pin<&mut PictureView>,
     tip: &PaintTip,
     opacity: i32,
     flow: i32,
     mode: &QString,
-    offset_x: i32,
-    offset_y: i32,
-    anchor_x: f64,
-    anchor_y: f64,
-    scale_x: f64,
-    scale_y: f64,
-    angle: f64,
-    sampling: i32,
-    ignore_adjustments: bool,
+    params: &ffi::CloneStampParams,
 ) -> bool {
+    start_clone(view, None, stamp_config(tip, opacity, flow, mode), params)
+}
+
+pub(super) fn begin_clone_stamp_from(
+    view: Pin<&mut PictureView>,
+    donor: &PictureView,
+    tip: &PaintTip,
+    opacity: i32,
+    flow: i32,
+    mode: &QString,
+    params: &ffi::CloneStampParams,
+) -> bool {
+    start_clone(
+        view,
+        Some(donor.rust()),
+        stamp_config(tip, opacity, flow, mode),
+        params,
+    )
+}
+
+fn start_clone(
+    view: Pin<&mut PictureView>,
+    donor: Option<&PictureViewRust>,
+    cfg: StrokeConfig,
+    params: &ffi::CloneStampParams,
+) -> bool {
+    let ffi::CloneStampParams {
+        offset_x,
+        offset_y,
+        anchor_x,
+        anchor_y,
+        scale_x,
+        scale_y,
+        angle,
+        sampling,
+        ignore_adjustments,
+    } = *params;
     let transform = SourceTransform {
         scale_x: scale_x as f32,
         scale_y: scale_y as f32,
@@ -334,16 +368,16 @@ pub(super) fn begin_clone_stamp(
     };
     // Sampling where it paints would copy each pixel onto itself; a zero scale
     // has no inverse.
-    if ((offset_x, offset_y) == (0, 0) && transform.is_identity())
+    if (donor.is_none() && (offset_x, offset_y) == (0, 0) && transform.is_identity())
         || transform.scale_x == 0.0
         || transform.scale_y == 0.0
     {
         return false;
     }
     let sampling = CloneSampling::from_i32(sampling).unwrap_or_default();
-    let cfg = stamp_config(tip, opacity, flow, mode);
     let extra = CommandParams::new()
         .with("native_tool", "clone_stamp")
+        .with("external_source", donor.is_some())
         .with("offset_x", offset_x)
         .with("offset_y", offset_y)
         .with("anchor_x", anchor_x)
@@ -354,9 +388,20 @@ pub(super) fn begin_clone_stamp(
         .with("sampling", sampling as i32)
         .with("ignore_adjustments", ignore_adjustments);
     begin_native(view, "Clone Stamp", cfg, extra, |doc, path, _| {
-        let image = match sample_scope(doc, path, sampling, ignore_adjustments) {
+        let (source_doc, source_path) = match donor {
+            Some(donor) => {
+                let source = donor.session.doc.as_ref()?;
+                if source.document_color_mode() != doc.document_color_mode() {
+                    return None;
+                }
+                let path = sampling.source_path(donor.layer_target.single())?;
+                (source, path)
+            }
+            None => (doc, path),
+        };
+        let image = match sample_scope(source_doc, source_path, sampling, ignore_adjustments) {
             Some(scope) => surface_from_composite(&pictura_render::composite_rgba(&scope)),
-            None => layer_surface(doc, path)?,
+            None => layer_surface(source_doc, source_path)?,
         };
         let anchor = (anchor_x as f32, anchor_y as f32);
         let source = StampSource::transformed(image, (offset_x, offset_y), anchor, transform);

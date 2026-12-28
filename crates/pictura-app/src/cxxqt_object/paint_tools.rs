@@ -34,6 +34,19 @@ use replay::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
+    #[namespace = "pictura"]
+    struct CloneStampParams {
+        offset_x: i32,
+        offset_y: i32,
+        anchor_x: f64,
+        anchor_y: f64,
+        scale_x: f64,
+        scale_y: f64,
+        angle: f64,
+        sampling: i32,
+        ignore_adjustments: bool,
+    }
+
     /// The Brush panel's dynamics: one block per option set. Controls are the
     /// index `Control::to_index` uses (0 Off, 1 Fade, 2 Pen Pressure, 3 Pen
     /// Tilt, 4 Stylus Wheel, 5 Rotation, 6 Initial Direction, 7 Direction),
@@ -205,6 +218,7 @@ pub mod ffi {
             image_id: &mut u64,
             busy: &mut bool,
         ) -> QImage;
+        fn clone_source_is_local(view: &PictureView, generation: u64) -> bool;
         fn clone_overlay_cancel(view: Pin<&mut PictureView>);
         fn clone_overlay_test_delay(view: Pin<&mut PictureView>, milliseconds: u64);
 
@@ -294,15 +308,18 @@ pub mod ffi {
             opacity: i32,
             flow: i32,
             mode: &QString,
-            offset_x: i32,
-            offset_y: i32,
-            anchor_x: f64,
-            anchor_y: f64,
-            scale_x: f64,
-            scale_y: f64,
-            angle: f64,
-            sampling: i32,
-            ignore_adjustments: bool,
+            params: &CloneStampParams,
+        ) -> bool;
+
+        /// Cross-document variant. The donor must be a distinct open view.
+        fn begin_clone_stamp_from(
+            view: Pin<&mut PictureView>,
+            donor: &PictureView,
+            tip: &PaintTip,
+            opacity: i32,
+            flow: i32,
+            mode: &QString,
+            params: &CloneStampParams,
         ) -> bool;
 
         /// Begin a Pattern Stamp stroke painting built-in pattern `pattern`
@@ -317,6 +334,7 @@ pub mod ffi {
             pattern: i32,
             origin_x: i32,
             origin_y: i32,
+            impressionist: bool,
         ) -> bool;
 
         fn begin_pattern_preset(
@@ -328,6 +346,7 @@ pub mod ffi {
             file: &[u8],
             origin_x: i32,
             origin_y: i32,
+            impressionist: bool,
         ) -> bool;
 
         /// Begin a History Brush stroke painting the active layer as it was in

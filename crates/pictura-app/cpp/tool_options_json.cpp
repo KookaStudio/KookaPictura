@@ -233,6 +233,7 @@ template <typename F> void fields(StampOptions& o, F&& f)
     f("ignoreAdjustments", o.ignoreAdjustments);
     f("pattern", o.pattern);
     f("patternAligned", o.patternAligned);
+    f("impressionist", o.impressionist);
     f("cloneAirbrush", o.cloneAirbrush);
     f("patternAirbrush", o.patternAirbrush);
     f("historyAirbrush", o.historyAirbrush);
@@ -643,6 +644,8 @@ void applyToolOptionsJson(ToolController& tools, const QJsonObject& json)
         }
         if (id == ToolId::BackgroundEraser) {
             emit tools.backgroundEraserOptionsChanged();
+        } else if (id == ToolId::CloneStamp) {
+            emit tools.stampOptionsChanged();
         }
     });
     if (CropOptions* c = tools.optionsFor<CropOptions>(ToolId::Crop)) {
@@ -704,6 +707,8 @@ void patchToolOptionsJson(ToolController& tools, const QJsonObject& json)
             group->update(clampOptions(read(value.toObject(), group->get())));
             if (id == ToolId::BackgroundEraser) {
                 emit tools.backgroundEraserOptionsChanged();
+            } else if (id == ToolId::CloneStamp) {
+                emit tools.stampOptionsChanged();
             }
         }
     });

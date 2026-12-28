@@ -18,6 +18,7 @@ pub(super) fn begin_pattern_stamp(
     pattern: i32,
     origin_x: i32,
     origin_y: i32,
+    impressionist: bool,
 ) -> bool {
     let pattern_index = pattern;
     let Some(pattern) = usize::try_from(pattern)
@@ -36,9 +37,16 @@ pub(super) fn begin_pattern_stamp(
         .with("native_tool", "pattern_stamp")
         .with("pattern", pattern_index)
         .with("origin_x", origin_x)
-        .with("origin_y", origin_y);
+        .with("origin_y", origin_y)
+        .with("impressionist", impressionist);
     begin_native(view, "Pattern Stamp", cfg, extra, |doc, path, _| {
-        let source = StampSource::pattern(tile, (origin_x, origin_y), doc.width, doc.height)?;
+        let source = StampSource::pattern_with_effect(
+            tile,
+            (origin_x, origin_y),
+            doc.width,
+            doc.height,
+            impressionist,
+        )?;
         Stroke::begin_source(doc, path, cfg, source).ok()
     })
 }
@@ -52,6 +60,7 @@ pub(super) fn begin_pattern_preset(
     file: &[u8],
     origin_x: i32,
     origin_y: i32,
+    impressionist: bool,
 ) -> bool {
     use pictura_codec::preset_library::{decode, Format, Kind, Payload};
     let Ok(mut set) = decode(Kind::Patterns, Format::Native, file) else {
@@ -70,9 +79,16 @@ pub(super) fn begin_pattern_preset(
         .with("native_tool", "pattern_stamp_preset")
         .with("preset", tool_recording::encode_hex(file))
         .with("origin_x", origin_x)
-        .with("origin_y", origin_y);
+        .with("origin_y", origin_y)
+        .with("impressionist", impressionist);
     begin_native(view, "Pattern Stamp", cfg, extra, |doc, path, _| {
-        let source = StampSource::pattern(tile, (origin_x, origin_y), doc.width, doc.height)?;
+        let source = StampSource::pattern_with_effect(
+            tile,
+            (origin_x, origin_y),
+            doc.width,
+            doc.height,
+            impressionist,
+        )?;
         Stroke::begin_source(doc, path, cfg, source).ok()
     })
 }
