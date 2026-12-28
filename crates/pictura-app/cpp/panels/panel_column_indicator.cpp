@@ -65,9 +65,27 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
     if (edgeIndicator_) {
         edgeIndicator_->hide();
     }
+    if (flyoutIndicator_) {
+        flyoutIndicator_->hide();
+    }
     // An unresolved (atomic/forbidden) target draws nothing.
     if (!target.valid) {
         clearIndicator();
+        return;
+    }
+    if (target.onTabBar && target.group && target.group == flyoutGroup_) {
+        clearIndicator();
+        if (!flyoutIndicator_) {
+            flyoutIndicator_ = new QWidget(flyout_);
+            flyoutIndicator_->setObjectName(QStringLiteral("panelFloatDropIndicator"));
+            flyoutIndicator_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        }
+        auto* bar = target.group->tabBar();
+        const int x = target.group->tabInsertionX(target.tabIndex);
+        const QPoint origin = bar->mapTo(flyout_, QPoint(x, 0));
+        flyoutIndicator_->setGeometry(origin.x() - 1, origin.y(), 3, bar->height());
+        flyoutIndicator_->show();
+        flyoutIndicator_->raise();
         return;
     }
     // Phase 3: a float target draws the same indicator over the float's own tab
@@ -269,6 +287,9 @@ void PanelColumn::showIndicatorFor(const DropTarget& target)
 
 void PanelColumn::clearIndicator()
 {
+    if (flyoutIndicator_) {
+        flyoutIndicator_->hide();
+    }
     if (indicator_) {
         indicator_->hide();
     }

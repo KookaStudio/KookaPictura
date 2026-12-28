@@ -504,6 +504,7 @@ private:
     // M45 W4: remove this dynamic column when no group/panel is left, through
     // the frame's one cleanup entry point.
     void maybeRemoveSelf();
+    DropTarget resolveFlyoutDrop(const QPoint& globalPos, PanelGroup* source);
     DropTarget resolveDrop(const QPoint& globalPos) const;
     DropTarget resolveLocalDrop(const QPoint& globalPos, bool dragIsPanel = false,
                                 PanelGroup* dragGroup = nullptr) const;
@@ -605,10 +606,10 @@ private:
     bool applyingGroupHeights_ = false;
 
     PanelFlyout* flyout_ = nullptr;
+    QPointer<QWidget> flyoutIndicator_;
     QBoxLayout* flyoutLayout_ = nullptr;
     PanelGroup* flyoutGroup_ = nullptr;
     QString flyoutName_;
-    int flyoutGroupIndex_ = -1;
     // Phase 7: the live float that hosted the group when its compact icon was
     // clicked, so the flyout returns it there instead of docking it.
     QPointer<PanelFloat> flyoutFloat_;
@@ -652,6 +653,7 @@ private:
     // The dragged panel's tab index in its source group, so a cancelled single
     // panel drag lands back where it was instead of in a new group.
     int dragOriginalPanelIndex_ = -1;
+    QString dragOriginalCurrentPanel_;
     PanelFloat* dragFloat_ = nullptr;
     // Phase 6: the widget currently dimmed for this drag (a docked group or a
     // float), or null. Cleared on commit and cancel.
