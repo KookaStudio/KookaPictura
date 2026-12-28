@@ -45,7 +45,8 @@ apply; deleting the filter SHALL refit the layer to the uncropped image at the
 same scale and centre. The smart filter chain SHALL NOT apply the raw develop filter a
 second time, and other smart filters SHALL apply over the developed pixels. A
 layer that carries baked pixels and no raw develop filter SHALL keep rendering
-those pixels. A payload that cannot be decoded SHALL draw nothing.
+those pixels. A payload that cannot be decoded SHALL draw nothing. A rendered
+TIFF that only carries a camera's `Make` SHALL NOT count as a raw file.
 
 #### Scenario: The render equals the plain develop [raw_so_render_matches_develop]
 
@@ -72,6 +73,11 @@ those pixels. A payload that cannot be decoded SHALL draw nothing.
 - **WHEN** a layer has a raw payload, baked colour channels and an unmarked Camera Raw filter
 - **THEN** the composite shows the baked pixels
 
+#### Scenario: A camera TIFF is not a raw file [raw_so_camera_tiff]
+
+- **WHEN** a Smart Object embeds a TIFF whose Make is Sony or Nikon and which holds no sensor image
+- **THEN** the object is not treated as a raw Smart Object
+
 ### Requirement: Editing a raw Smart Object reopens Pictura Raw
 
 Double-clicking the layer thumbnail, Edit Contents, Filter > Pictura Raw and
@@ -82,7 +88,10 @@ the settings and redevelop the layer as one "Pictura Raw" history state;
 Cancel SHALL change nothing. Editing SHALL NOT write to a sidecar, the settings
 database or any raw file. When the developed size changes, the layer SHALL
 keep its scale and centre and the canvas SHALL keep its size. A document that
-closes or changes while the dialog is open SHALL NOT be edited.
+closes or changes while the dialog is open SHALL NOT be edited. OK SHALL show
+the layer's smart filters again when the group was hidden. A layer that carries
+baked pixels and no raw develop filter SHALL NOT be edited or reset: Edit
+Contents SHALL report why and change nothing.
 
 #### Scenario: Double-click reopens the stored settings [raw_so_reopen]
 
@@ -108,6 +117,43 @@ closes or changes while the dialog is open SHALL NOT be edited.
 
 - **WHEN** a raw Smart Object scaled to half size is re-edited with a crop to half its width
 - **THEN** the layer is half as wide around the same centre and the canvas size is unchanged
+
+#### Scenario: Imported settings are not overwritten [raw_so_imported_refused]
+
+- **WHEN** a raw Smart Object with baked pixels and an unmarked Camera Raw filter is edited or reset
+- **THEN** the edit is refused, and the filter and the pixels are unchanged
+
+#### Scenario: A deleted filter can be added back [raw_so_edit_after_delete]
+
+- **WHEN** the raw develop filter is deleted, the document is saved and reopened, and the layer is edited
+- **THEN** the layer redevelops with the new settings
+
+#### Scenario: An edit shows a hidden filter group [raw_so_reedit_hidden_group]
+
+- **WHEN** the layer's smart filter group is hidden and an edit is accepted
+- **THEN** the group is shown and the layer renders the new settings
+
+### Requirement: Layer commands know the raw develop filter
+
+Deleting the raw develop filter, and clearing the smart filters of a layer that
+has one, SHALL run as a document job landing one history state. The filter's
+Edit Smart Filter Blending Options SHALL be unavailable. Reset Transform SHALL
+restore the developed size, and Convert to Layers SHALL be unavailable.
+
+#### Scenario: Removing the filter runs as a job [raw_so_filter_remove_job]
+
+- **WHEN** the raw develop filter is deleted from its row, undone, then cleared from the Layer menu
+- **THEN** each removal runs as a document job and lands one history state
+
+#### Scenario: The raw filter has no blending options [raw_so_filter_blending]
+
+- **WHEN** the raw develop filter row's menu opens
+- **THEN** Edit Smart Filter Blending Options is disabled and Edit Smart Filter is enabled
+
+#### Scenario: Reset Transform restores the developed size [raw_so_reset_transform]
+
+- **WHEN** a cropped, scaled raw Smart Object is reset
+- **THEN** the layer has the cropped develop's size at the canvas origin, and Convert to Layers is disabled
 
 ### Requirement: A raw Smart Object survives a save
 

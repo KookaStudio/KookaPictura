@@ -142,4 +142,9 @@ private:
 bool applyPicturaRaw(QWidget* parent, PictureView& view, const QString& path,
                      const QString& settings);
 
+// Delete smart filter `index` on `path`, or clear them all when it is negative.
+// Removing the filter that develops an embedded raw file runs as a document job
+// with the progress window. True when one history state landed.
+bool removeSmartFilters(QWidget* parent, PictureView& view, const QString& path, int index);
+
 } // namespace pictura

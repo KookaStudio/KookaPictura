@@ -51,8 +51,9 @@ fn develop_settings(so: &SmartObject) -> PicturaRawSettings {
 }
 
 /// Whether `layer` is an imported raw Smart Object to show as its baked
-/// pixels: its settings are not ones this engine develops with.
-pub(crate) fn keeps_baked_pixels(layer: &Layer) -> bool {
+/// pixels: its settings are not ones this engine develops with, so a redevelop
+/// would lose them.
+pub fn keeps_baked_pixels(layer: &Layer) -> bool {
     crate::channel_plane(layer, 0).is_some()
         && layer
             .smart_object()
@@ -135,13 +136,17 @@ fn warm(doc: &Document, path: &str, pixels: PixelBuffer) {
 }
 
 /// Store `settings` as the develop settings of the raw Smart Object at `path`
-/// and redevelop it. `false`, without mutating, when the layer does not embed
-/// a raw file or it does not decode.
+/// and redevelop it, showing the smart filters again if the group was hidden.
+/// `false`, without mutating, when the layer does not embed a raw file, keeps
+/// its baked pixels, or does not decode.
 pub(crate) fn edit_develop_settings(
     doc: &mut Document,
     path: &str,
     settings: &PicturaRawSettings,
 ) -> bool {
+    if resolve_path(doc, path).is_some_and(keeps_baked_pixels) {
+        return false;
+    }
     redevelop(doc, path, |layer| {
         let filter = raw_develop_filter(settings);
         let stored = layer.smart_object().and_then(|so| {
@@ -149,7 +154,7 @@ pub(crate) fn edit_develop_settings(
                 .iter()
                 .position(|f| f.filter_id == filter.filter_id)
         });
-        match stored {
+        let edited = match stored {
             // Replaced whole, not merged as an attach is, so a control that was
             // reset does not linger in a preserved descriptor.
             Some(index) => {
@@ -157,7 +162,8 @@ pub(crate) fn edit_develop_settings(
                     && pictura_codec::set_smart_filter_enabled(layer, index, true).is_ok()
             }
             None => pictura_codec::attach_smart_filter(layer, filter, None).is_ok(),
-        }
+        };
+        edited && pictura_codec::set_smart_filters_enabled(layer, true).is_ok()
     })
 }
 

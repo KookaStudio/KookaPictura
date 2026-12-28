@@ -366,3 +366,19 @@ fn arw_corpus_reads_when_present() {
     }
     assert!(seen > 0, "PICTURA_RAW_CORPUS holds no .ARW file");
 }
+
+fn embeds_raw(bytes: Vec<u8>) -> bool {
+    let mut object = pictura_core::SmartObject::default();
+    object.kind = pictura_core::SmartObjectKind::Embedded;
+    pictura_codec::is_raw_smart_object(&object.with_payload(bytes))
+}
+
+#[test]
+fn embedded_sony_tiff_is_not_a_raw() {
+    let mut spec = Arw::new(plane_14bit(), Coding::Uncompressed);
+    assert!(embeds_raw(arw(&spec)));
+    spec.photometric = 2;
+    let tiff = arw(&spec);
+    assert_eq!(sniff_raw(&tiff), Some(RawFormat::Arw));
+    assert!(!embeds_raw(tiff));
+}

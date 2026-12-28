@@ -87,9 +87,7 @@ pub fn is_raw_develop_filter(filter: &SmartFilter) -> bool {
 /// Whether `object` embeds a camera raw file.
 pub fn is_raw_smart_object(object: &SmartObject) -> bool {
     object.kind == SmartObjectKind::Embedded
-        && object
-            .payload()
-            .is_some_and(|bytes| crate::sniff_raw(bytes).is_some())
+        && object.payload().is_some_and(crate::dng::holds_raw_image)
 }
 
 fn new_filter(settings: &PicturaRawSettings) -> SmartFilter {

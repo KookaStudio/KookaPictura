@@ -21,3 +21,11 @@
 
 - [x] 4.1 Update `PARITY.md` and `ROADMAP.md`
 - [x] 4.2 Archive the change
+
+## Review follow-ups
+
+- [x] Refuse to edit or reset an imported raw object with baked pixels
+- [x] Show a hidden smart filter group when an edit is accepted
+- [x] Remove the raw develop filter in a document job
+- [x] Require a sensor image before an embedded NEF or ARW counts as raw
+- [x] Offer Reset Transform on raw objects, and no blending options on the raw filter row

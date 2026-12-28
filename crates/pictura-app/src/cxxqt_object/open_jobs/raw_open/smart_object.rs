@@ -92,6 +92,24 @@ pub(super) fn decode_embedded(
     Ok(pending)
 }
 
+/// The raw file at `path` to reopen in the dialog; refused when the layer keeps
+/// pixels another application developed, whose settings are not readable here.
+fn editable_object(view: &PictureView, path: &QString) -> Result<SmartObject, String> {
+    let doc = view.rust().session.doc.as_ref();
+    let baked = doc
+        .and_then(|doc| pictura_render::resolve_path(doc, &path.to_string()))
+        .is_some_and(pictura_render::keeps_baked_pixels);
+    if baked {
+        return Err(
+            "this raw file was developed in another application, and editing it here would lose that look"
+                .to_string(),
+        );
+    }
+    raw_object(view, path)
+        .cloned()
+        .ok_or_else(|| "the layer does not embed a raw file".to_string())
+}
+
 fn raw_object<'a>(view: &'a PictureView, path: &QString) -> Option<&'a SmartObject> {
     let doc = view.rust().session.doc.as_ref()?;
     pictura_render::resolve_path(doc, &path.to_string())
@@ -104,15 +122,13 @@ pub fn raw_smart_object_preview_start(
     origin: &PictureView,
     path: &QString,
 ) {
-    let object = raw_object(origin, path).cloned();
+    let object = editable_object(origin, path);
     view.as_mut().rust_mut().opening.set_raw(None);
     let (budget, _) = open_budget();
     let request = view.as_mut().rust_mut().begin_open_request();
     let qt_thread = view.as_ref().get_ref().qt_thread();
     std::thread::spawn(move || {
-        let decoded = object
-            .ok_or_else(|| "the layer does not embed a raw file".to_string())
-            .and_then(|object| decode_embedded(&object, &budget));
+        let decoded = object.and_then(|object| decode_embedded(&object, &budget));
         qt_thread
             .queue(move |mut view| {
                 let status = {

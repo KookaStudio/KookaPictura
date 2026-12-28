@@ -65,7 +65,7 @@ mod stroke_backdrop;
 pub use stroke_backdrop::{StrokeBackdrop, BACKDROP_BLOCK, DEFAULT_BACKDROP_BUDGET};
 pub mod raw_develop;
 mod raw_object;
-pub use raw_object::open_raw_smart_object;
+pub use raw_object::{keeps_baked_pixels, open_raw_smart_object};
 mod region_level;
 mod scheduler;
 mod smart_source;

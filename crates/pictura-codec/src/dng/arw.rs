@@ -62,6 +62,15 @@ pub(super) fn is_arw(tiff: &Tiff, first: u64) -> bool {
             .is_some_and(|m| m.to_uppercase().starts_with("SONY"))
 }
 
+/// Whether an ARW named by [`is_arw`] holds the CFA image `read_arw` needs, not
+/// a rendered picture that kept the camera's `Make`.
+pub(super) fn has_sensor_image(tiff: &Tiff, first: u64) -> bool {
+    raw_ifd(tiff, first).is_ok_and(|ifd| {
+        let tags = Tags { tiff, ifd: &ifd };
+        matches!(tags.uint(PHOTOMETRIC), Ok(Some(PHOTOMETRIC_CFA)))
+    })
+}
+
 /// The levels and white balance a Sony tag directory records: black per 2 × 2
 /// position, white, and the as-shot RGGB multipliers.
 #[derive(Default)]

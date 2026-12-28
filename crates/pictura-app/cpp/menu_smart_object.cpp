@@ -12,6 +12,7 @@
 #include "document_registry.h"
 #include "import_save_coordinator.h"
 #include "panel_host.h"
+#include "pictura_raw_dialog.h"
 #include "tools.h"
 
 #include "api/document_bridge.h"
@@ -52,7 +53,8 @@ void MenuRegistrar::wireAdvancedSmartObjectActions()
         const auto* view = activeView();
         return view && can_inspect_linked_source(*view, layerAnchor());
     });
-    // Reset Transform / Convert to Layers need an embedded PSD/PSB source.
+    // Reset Transform needs an embedded PSD/PSB or developed raw source, Convert
+    // to Layers a PSD/PSB one.
     const auto currentResettableSmartPath = [this]() -> QString {
         PictureView* view = activeView();
         const QString path = layerAnchor();
@@ -558,7 +560,7 @@ void MenuRegistrar::wireSmartFilterActions()
         if (PictureView* view = activeView()) {
             const QString path = currentSmartFilterPath();
             if (!path.isEmpty()) {
-                clear_layer_smart_filters(*view, path);
+                removeSmartFilters(dialogParent(), *view, path, -1);
             }
         }
     });

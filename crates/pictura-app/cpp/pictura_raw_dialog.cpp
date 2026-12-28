@@ -811,6 +811,20 @@ bool applyPicturaRaw(QWidget* parent, PictureView& view, const QString& path,
                             });
 }
 
+bool removeSmartFilters(QWidget* parent, PictureView& view, const QString& path, int index)
+{
+    if (!layer_smart_filter_develops_raw(view, path, index)) {
+        return index < 0 ? clear_layer_smart_filters(view, path)
+                         : delete_layer_smart_filter(view, path, index);
+    }
+    return runSourceCommand(parent, view,
+                            index < 0 ? PicturaRawDialog::tr("Clear Smart Filters")
+                                      : PicturaRawDialog::tr("Delete Smart Filter"),
+                            [&](PictureView& target) {
+                                return start_smart_filter_removal(target, path, index);
+                            });
+}
+
 } // namespace pictura
 
 #include "moc_pictura_raw_dialog.cpp"

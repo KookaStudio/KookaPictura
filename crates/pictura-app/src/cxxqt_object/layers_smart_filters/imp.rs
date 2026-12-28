@@ -5,6 +5,7 @@ use super::super::image_view::masks::positioned_coverage_thumbnail;
 use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
 use crate::cxxqt_object::edit::{structural, Edit};
 use crate::cxxqt_object::geometry::layer_has_effects;
+use crate::cxxqt_object::impl_core::Outcome;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -522,6 +523,67 @@ pub(super) fn clear_layer_smart_filters(
         });
     }
     changed
+}
+
+pub(super) fn layer_smart_filter_develops_raw(
+    view: &PictureView,
+    layer_path: &QString,
+    i: i32,
+) -> bool {
+    let path = layer_path.to_string();
+    let filters = view
+        .rust()
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| smart_object(doc, &path))
+        .map_or(&[][..], |so| so.smart_filters.as_slice());
+    match usize::try_from(i) {
+        Ok(index) => filters
+            .get(index)
+            .is_some_and(pictura_codec::is_raw_develop_filter),
+        Err(_) => filters.iter().any(pictura_codec::is_raw_develop_filter),
+    }
+}
+
+pub(super) fn start_smart_filter_removal(
+    view: Pin<&mut PictureView>,
+    layer_path: &QString,
+    i: i32,
+) -> bool {
+    let rust = view.rust();
+    if rust.session.read_only() || rust.modal_transform_blocks_edit() {
+        return false;
+    }
+    let path = base_path(&layer_path.to_string()).to_string();
+    let landed_path = path.clone();
+    let index = usize::try_from(i).ok();
+    let label = match index {
+        Some(_) => "Delete Smart Filter",
+        None => "Clear Smart Filters",
+    };
+    view.start_job(
+        label,
+        move |doc| {
+            let before = pictura_render::damage::influence(doc, &path);
+            let removed = match index {
+                Some(index) => pictura_render::delete_smart_filter(doc, &path, index),
+                None => pictura_render::clear_smart_filters(doc, &path),
+            };
+            removed.then_some(Outcome {
+                rect: before,
+                ..Outcome::default()
+            })
+        },
+        move |rust, outcome| {
+            let after = rust
+                .session
+                .doc
+                .as_ref()
+                .and_then(|doc| pictura_render::damage::influence(doc, &landed_path));
+            structural(outcome.rect, after)
+        },
+    )
 }
 
 pub(super) fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QString) -> bool {

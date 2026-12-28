@@ -12,6 +12,7 @@
 #include "frame.h"
 #include "panels/layer_row_delegate.h"
 #include "panels/layers_panel.h"
+#include "panels/layers_panel_test_access.h"
 #include "pictura_raw_dialog.h"
 
 #include "api/document_bridge.h"
@@ -77,6 +78,9 @@ private slots:
     void reeditCancelChangesNothing();
     void filterMenuEditsRaw();
     void exportWritesRawFile();
+    void rawFilterRowHasNoBlending();
+    void removingRawFilterRunsAsJob();
+    void resetTransformIsOffered();
 
 private:
     // Open `bytes` as `name` at Exposure +1 with Shift on OK.
@@ -360,6 +364,69 @@ void RawSmartObjectTest::exportWritesRawFile()
     const QString out = files_.filePath(QStringLiteral("out.orf"));
     QVERIFY(view->export_smart_object_contents(layer_, out));
     QCOMPARE(readFile(out), bytes);
+}
+
+// raw_so_filter_blending
+void RawSmartObjectTest::rawFilterRowHasNoBlending()
+{
+    PictureView* view = openObject(QStringLiteral("shot.orf"), test::rawOrf(16, 12));
+    QVERIFY(view);
+    auto* panel = window_->findChild<LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel);
+    panel->setView(view);
+    panel->refresh();
+    const QString row = layer_ + QStringLiteral("/@sf/0");
+    QVERIFY(!layersTest(*panel).smartFilterMenuEnabledForTest(
+        row, QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY(layersTest(*panel).smartFilterMenuEnabledForTest(
+        row, QStringLiteral("Edit Smart Filter…")));
+}
+
+// raw_so_filter_remove_job
+void RawSmartObjectTest::removingRawFilterRunsAsJob()
+{
+    PictureView* view = openObject(QStringLiteral("shot.orf"), test::rawOrf(16, 12));
+    QVERIFY(view);
+    auto* panel = window_->findChild<LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel);
+    panel->setView(view);
+    panel->refresh();
+    const quint32 bright = view->sample_argb(4, 6);
+    const int states = view->history_count();
+    const quint64 attempt = document_job_attempt(*view);
+    QVERIFY(layersTest(*panel).triggerSmartFilterMenuActionForTest(
+        layer_ + QStringLiteral("/@sf/0"), QStringLiteral("Delete Smart Filter")));
+    QVERIFY(document_job_attempt(*view) != attempt);
+    QCOMPARE(layer_smart_filter_count(*view, layer_), 0);
+    QCOMPARE(view->history_count(), states + 1);
+    QVERIFY(qGreen(view->sample_argb(4, 6)) < qGreen(bright));
+    QVERIFY(view->undo());
+    QCOMPARE(view->sample_argb(4, 6), bright);
+
+    const quint64 cleared = document_job_attempt(*view);
+    CommandRegistry* registry = window_->registry();
+    registry->refresh();
+    QAction* action = registry->action(QString::fromLatin1(command_ids::LayerSmartFiltersClear));
+    QVERIFY(action && action->isEnabled());
+    action->trigger();
+    QVERIFY(document_job_attempt(*view) != cleared);
+    QCOMPARE(layer_smart_filter_count(*view, layer_), 0);
+    QCOMPARE(view->history_count(), states + 1);
+}
+
+// raw_so_reset_transform
+void RawSmartObjectTest::resetTransformIsOffered()
+{
+    QVERIFY(openObject(QStringLiteral("shot.orf"), test::rawOrf(16, 12)));
+    CommandRegistry* registry = window_->registry();
+    registry->refresh();
+    QAction* reset =
+        registry->action(QString::fromLatin1(command_ids::LayerSmartObjectResetTransform));
+    QAction* convert =
+        registry->action(QString::fromLatin1(command_ids::LayerSmartObjectConvertToLayers));
+    QVERIFY(reset && convert);
+    QVERIFY(reset->isEnabled());
+    QVERIFY(!convert->isEnabled());
 }
 
 namespace picturaQtTest_RawSmartObjectTest {

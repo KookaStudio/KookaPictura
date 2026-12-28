@@ -239,11 +239,57 @@ fn imported_raw_object_keeps_its_baked_pixels() {
     let shown = composite_rgba(&doc);
     assert!(shown.data[..plane * 3].iter().all(|&v| v == 77));
 
-    // Editing it here turns it into a develop.
-    let edited = settings(5000.0, 0.0);
+    // An edit or a reset would lose settings this engine cannot read.
+    let filters = object(&doc).smart_filters.clone();
+    assert!(!apply_pictura_raw(
+        &mut doc,
+        "0",
+        &settings(5000.0, 0.0),
+        None
+    ));
+    assert!(!crate::can_reset_smart_object_transform(&doc, "0"));
+    assert_eq!(object(&doc).smart_filters, filters);
+    assert_eq!(composite_rgba(&doc).data, shown.data);
+}
+
+#[test]
+fn deleted_raw_filter_can_be_edited_again() {
+    let mut doc = open(&settings(4000.0, 1.0));
+    assert!(crate::delete_smart_filter(&mut doc, "0", 0));
+    let mut doc = reload(&doc);
+    assert_shows(&doc, &plain_develop(&PicturaRawSettings::default()));
+    let edited = settings(5000.0, 0.5);
     assert!(apply_pictura_raw(&mut doc, "0", &edited, None));
-    assert_eq!(object(&doc).smart_filters.len(), 1);
     assert_shows(&doc, &plain_develop(&edited));
+}
+
+#[test]
+fn reedit_shows_a_hidden_filter_group() {
+    let mut doc = reload(&open(&settings(4000.0, 1.0)));
+    assert!(pictura_codec::set_smart_filters_enabled(&mut doc.layers[0], false).is_ok());
+    assert_shows(&doc, &plain_develop(&PicturaRawSettings::default()));
+    let edited = settings(5000.0, 0.5);
+    assert!(apply_pictura_raw(&mut doc, "0", &edited, None));
+    assert!(object(&doc).smart_filters_enabled);
+    assert_shows(&doc, &plain_develop(&edited));
+    assert_shows(&reload(&doc), &plain_develop(&edited));
+}
+
+#[test]
+fn reset_transform_restores_the_developed_size() {
+    let mut cropped = settings(4000.0, 0.0);
+    cropped.tools.crop = Some(half_width_crop());
+    let mut doc = open(&cropped);
+    doc.layers[0].rect = PsdRect {
+        top: 2,
+        left: 1,
+        bottom: 8,
+        right: 5,
+    };
+    assert!(crate::can_reset_smart_object_transform(&doc, "0"));
+    assert!(!crate::can_convert_smart_object_to_layers(&doc, "0"));
+    assert!(crate::reset_smart_object_transform(&mut doc, "0"));
+    assert_shows(&doc, &plain_develop(&cropped));
 }
 
 #[test]

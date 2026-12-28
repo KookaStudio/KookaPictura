@@ -358,3 +358,29 @@ fn nef_corpus_reads_when_present() {
     }
     assert!(seen > 0, "PICTURA_RAW_CORPUS holds no .NEF file");
 }
+
+#[test]
+fn embedded_nikon_tiff_is_not_a_raw() {
+    let embeds_raw = |bytes: &[u8]| {
+        let mut object = pictura_core::SmartObject::default();
+        object.kind = pictura_core::SmartObjectKind::Embedded;
+        pictura_codec::is_raw_smart_object(&object.with_payload(bytes.to_vec()))
+    };
+    let mut bytes = nef(&Nef::new(
+        noise_plane(40, 16, 16383, 1),
+        14,
+        Data::Containers,
+    ));
+    assert!(embeds_raw(&bytes));
+    // PhotometricInterpretation, one SHORT: CFA (32803) becomes RGB (2).
+    let little = [6, 1, 3, 0, 1, 0, 0, 0, 0x23, 0x80];
+    let big = [1, 6, 0, 3, 0, 0, 0, 1, 0x80, 0x23];
+    let at = bytes
+        .windows(10)
+        .position(|w| w == little || w == big)
+        .expect("CFA photometric tag");
+    let rgb = if bytes[at] == 6 { [2, 0] } else { [0, 2] };
+    bytes[at + 8..at + 10].copy_from_slice(&rgb);
+    assert_eq!(sniff_raw(&bytes), Some(RawFormat::Nef));
+    assert!(!embeds_raw(&bytes));
+}

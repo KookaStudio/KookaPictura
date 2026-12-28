@@ -21,5 +21,12 @@
 | `raw_so_reedit_after_reload` | Reload, re-edit without the crop, reload | No crop | `pictura-render::reedit_after_reload_drops_the_crop` |
 | `raw_so_export` | Ask for the suffix and export | `orf`, same bytes | `tst_raw_smart_object::exportWritesRawFile` |
 | `raw_so_replace_contents` | Replace the contents with a PSD | PSD pixels, no raw filter | `pictura-render::replacing_raw_contents_drops_the_raw_filter` |
+| `raw_so_camera_tiff` | Embed a Sony and a Nikon TIFF without a sensor image | Neither is a raw object | `pictura-codec::embedded_sony_tiff_is_not_a_raw`, `pictura-codec::embedded_nikon_tiff_is_not_a_raw` |
+| `raw_so_imported_refused` | Edit and reset an object with baked pixels and a foreign filter | Refused; filter and pixels unchanged | `pictura-render::imported_raw_object_keeps_its_baked_pixels` |
+| `raw_so_edit_after_delete` | Delete the filter, reload, edit | New settings render | `pictura-render::deleted_raw_filter_can_be_edited_again` |
+| `raw_so_reedit_hidden_group` | Hide the filter group, edit | Group shown, new settings render | `pictura-render::reedit_shows_a_hidden_filter_group` |
+| `raw_so_filter_remove_job` | Delete the filter, undo, clear filters | A job and one state each | `tst_raw_smart_object::removingRawFilterRunsAsJob` |
+| `raw_so_filter_blending` | Open the filter row's menu | Blending disabled, Edit enabled | `tst_raw_smart_object::rawFilterRowHasNoBlending` |
+| `raw_so_reset_transform` | Reset a cropped, scaled object | Cropped develop's size; no Convert to Layers | `pictura-render::reset_transform_restores_the_developed_size`, `tst_raw_smart_object::resetTransformIsOffered` |
 | Camera files | Shift+open a real camera raw of 20 MP or more, re-edit, save, reopen | Matches the plain open; usable speed | manual: no camera file ships in the repository |
 | Photoshop interop | Open the saved PSD in Photoshop | Opens without an error | manual: needs a Photoshop installation |

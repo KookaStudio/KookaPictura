@@ -572,12 +572,23 @@ fn embedded_source_doc(doc: &Document, path: &str) -> Option<Document> {
     Some(source)
 }
 
-/// Whether `path` resolves to a smart-object layer whose embedded source parses
-/// as a PSD/PSB document with a positive size, so it can be reset.
-pub fn can_reset_smart_object_transform(doc: &Document, path: &str) -> bool {
-    embedded_source_object(doc, path)
-        .and_then(crate::layer_source::embedded_source_info)
+fn has_sized_document_source(object: &SmartObject) -> bool {
+    crate::layer_source::embedded_source_info(object)
         .is_some_and(|src| src.width > 0 && src.height > 0)
+}
+
+/// Whether the layer at `path` embeds a raw file it renders by developing it.
+fn develops_embedded_raw(doc: &Document, path: &str) -> bool {
+    embedded_source_object(doc, path).is_some_and(pictura_codec::is_raw_smart_object)
+        && resolve_path(doc, path).is_some_and(|layer| !crate::keeps_baked_pixels(layer))
+}
+
+/// Whether `path` resolves to a smart-object layer whose embedded source parses
+/// as a PSD/PSB document with a positive size, or is a raw file the layer
+/// develops, so it can be reset.
+pub fn can_reset_smart_object_transform(doc: &Document, path: &str) -> bool {
+    develops_embedded_raw(doc, path)
+        || embedded_source_object(doc, path).is_some_and(has_sized_document_source)
 }
 
 /// Restore the smart object at `path` to the embedded source's native transform.
@@ -586,13 +597,21 @@ pub fn can_reset_smart_object_transform(doc: &Document, path: &str) -> bool {
 /// source's own frame, the same frame a freshly placed object uses — and clears
 /// the pixel channels so the compositor re-renders the embedded source at native
 /// scale and rotation. The smart object is kept, so the action is
-/// non-destructive. Returns `false` without mutating for an ineligible target or
-/// a payload that does not parse as a PSD/PSB document.
+/// non-destructive. A raw file's native size is its developed one. Returns
+/// `false` without mutating for an ineligible target or a payload that is
+/// neither a PSD/PSB document nor a raw file that decodes.
 pub fn reset_smart_object_transform(doc: &mut Document, path: &str) -> bool {
-    let Some(src) = embedded_source_doc(doc, path) else {
+    let size = if develops_embedded_raw(doc, path) {
+        embedded_source_object(doc, path)
+            .and_then(|object| crate::layer_source::embedded_source(object, doc))
+            .map(|pixels| (pixels.width, pixels.height))
+    } else {
+        embedded_source_doc(doc, path).map(|src| (src.width, src.height))
+    };
+    let Some((width, height)) = size else {
         return false;
     };
-    if src.width == 0 || src.height == 0 {
+    if width == 0 || height == 0 {
         return false;
     }
     let Some(layer) = resolve_path_mut(doc, path) else {
@@ -601,8 +620,8 @@ pub fn reset_smart_object_transform(doc: &mut Document, path: &str) -> bool {
     layer.rect = PsdRect {
         top: 0,
         left: 0,
-        bottom: src.height as i32,
-        right: src.width as i32,
+        bottom: height as i32,
+        right: width as i32,
     };
     layer.channels_mut().clear();
     // The mapped frame is native, so the retained native/raw streams no longer
@@ -615,7 +634,7 @@ pub fn reset_smart_object_transform(doc: &mut Document, path: &str) -> bool {
 /// Whether `path` resolves to a smart-object layer whose embedded source parses
 /// as a PSD/PSB document with a positive size, so it can be unpacked.
 pub fn can_convert_smart_object_to_layers(doc: &Document, path: &str) -> bool {
-    can_reset_smart_object_transform(doc, path)
+    embedded_source_object(doc, path).is_some_and(has_sized_document_source)
 }
 
 /// Replace the smart-object layer at `path` with the layers of its embedded
