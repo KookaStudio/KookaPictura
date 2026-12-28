@@ -120,6 +120,12 @@ pub fn decode_smart_filter(filter: &SmartFilter) -> Option<SmartFilterOp> {
     }
 }
 
+/// Whether the chain runs `filter`. A raw develop filter's settings already ran
+/// in the source decode.
+pub(crate) fn in_chain(filter: &SmartFilter) -> bool {
+    filter.enabled && !pictura_codec::is_raw_develop_filter(filter)
+}
+
 /// Apply the enabled smart filters to `base`, in order, over the colour planes;
 /// alpha is preserved.
 ///
@@ -146,7 +152,7 @@ pub fn apply_smart_filter_chain_in_mode(
         return base.clone();
     }
     let mut out = base.clone();
-    for filter in filters.iter().filter(|f| f.enabled) {
+    for filter in filters.iter().filter(|f| in_chain(f)) {
         if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
             break;
         }
@@ -408,7 +414,10 @@ pub fn bake_smart_source_preview(layer: &Layer, channels: Vec<Channel>) -> Optio
     if !pictura_codec::can_bake_smart_filter_blending(object) {
         return None;
     }
-    let mut filters = object.smart_filters.iter().filter(|filter| filter.enabled);
+    let mut filters = object
+        .smart_filters
+        .iter()
+        .filter(|filter| in_chain(filter));
     if !object.smart_filters_enabled || filters.clone().next().is_none() {
         return Some(channels);
     }

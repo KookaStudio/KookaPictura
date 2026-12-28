@@ -17,6 +17,7 @@
 #include "tools.h"
 
 #include "api/document_api.h"
+#include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
@@ -271,6 +272,12 @@ void MenuRegistrar::registerImageCommands()
         PictureView* view = activeView();
         const QString path = layerAnchor();
         if (!view || path.isEmpty()) {
+            return;
+        }
+        if (!raw_smart_object_suffix(*view, path).isEmpty()) {
+            if (importSave_) {
+                importSave_->editSmartObjectContents(path);
+            }
             return;
         }
         const QString initial = view->layer_pictura_raw_settings(path);

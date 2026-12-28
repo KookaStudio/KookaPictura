@@ -112,6 +112,17 @@ pub(crate) fn warm_edited_filters(layer: &Layer, doc: &Document) {
     }
 }
 
+/// Admit a raw Smart Object's developed `pixels` as its source, unless the
+/// byte-budgeted cache cannot keep them.
+pub(crate) fn warm_raw_source(source: &SmartObject, doc: &Document, pixels: PixelBuffer) {
+    if pixels.data.len() > budget() {
+        return;
+    }
+    let _ = cached_buffer(Kind::Embedded, key::embedded_key(source, doc), || {
+        Some(crate::document_ops::source_in_document_mode(doc, pixels))
+    });
+}
+
 /// Prepare the pixels for a validated editor revision without decoding it
 /// twice. Do not build an artifact the byte-budgeted cache cannot keep.
 pub(crate) fn warm_edited_source(

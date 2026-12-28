@@ -11,7 +11,8 @@ use pictura_core::{Adjustment, FillContent, LayerContent};
 use pictura_core::{BlendMode, Layer};
 use std::sync::Arc;
 
-use crate::smart_filter::decode_smart_filter;
+use crate::raw_object;
+use crate::smart_filter::{decode_smart_filter, in_chain};
 
 pub enum ContentRoute {
     /// A group that recurses onto the running canvas (exact only at opacity
@@ -45,13 +46,13 @@ pub(crate) fn smart_filters_apply(layer: &Layer) -> bool {
         return false;
     };
     let mut enabled = 0usize;
-    for filter in so.smart_filters.iter().filter(|f| f.enabled) {
+    for filter in so.smart_filters.iter().filter(|f| in_chain(f)) {
         if decode_smart_filter(filter).is_none() {
             return false;
         }
         enabled += 1;
     }
-    enabled > 0
+    enabled > 0 && !raw_object::keeps_baked_pixels(layer)
 }
 
 /// Whether an active stack mode takes over from a raster proxy: a mode is set
@@ -90,10 +91,13 @@ pub fn content_route(layer: &Layer) -> ContentRoute {
         LayerContent::Adjustment(Some(value)) => ContentRoute::Adjustment(value.clone()),
         LayerContent::Adjustment(None) => ContentRoute::UndecodedAdjustment,
         LayerContent::Fill(value) | LayerContent::Shape(value) => ContentRoute::Fill(value.clone()),
-        LayerContent::SmartObject(_) => {
+        LayerContent::SmartObject(so) => {
             if smart_filters_apply(layer) {
                 ContentRoute::SmartFiltered
-            } else if stack_source_applies(layer) || crate::channel_plane(layer, 0).is_none() {
+            } else if stack_source_applies(layer)
+                || crate::channel_plane(layer, 0).is_none()
+                || raw_object::develop_filter(so).is_some()
+            {
                 ContentRoute::SmartSource
             } else if layer.extra_block(b"vscg").is_some() {
                 ContentRoute::UndecodedVectorFill

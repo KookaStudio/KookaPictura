@@ -26,7 +26,7 @@ use embedded::ready_source_key_allowed;
 pub use embedded::smart_object_thumbnail_source;
 pub(crate) use embedded::{
     decoded_embedded_source, embedded_source, embedded_source_if_ready, ready_edited_placement,
-    unfiltered_smart_source, warm_edited_filters, warm_edited_source,
+    unfiltered_smart_source, warm_edited_filters, warm_edited_source, warm_raw_source,
 };
 pub(crate) mod key;
 mod moved;

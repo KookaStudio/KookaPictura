@@ -175,6 +175,9 @@ bool ImportSaveCoordinator::editSmartObjectContents(const QString& layerPath)
     if (!suffix.isEmpty()) {
         return editVectorContents(*origin, layerPath, suffix);
     }
+    if (!raw_smart_object_suffix(*origin, layerPath).isEmpty()) {
+        return editRawContents(*origin, layerPath);
+    }
     const quint64 identity = embedded_source_identity(*origin, layerPath);
     if (!identity) {
         return false;

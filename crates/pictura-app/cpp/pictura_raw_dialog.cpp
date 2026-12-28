@@ -26,7 +26,9 @@
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QScreen>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
@@ -305,6 +307,9 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     connect(buttons, &QDialogButtonBox::accepted, this, &PicturaRawDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &PicturaRawDialog::reject);
     if (asShot && use == RawOpenUse::OpenDocument) {
+        openButton_ = buttons->button(QDialogButtonBox::Ok);
+        openLabel_ = openButton_->text();
+        qApp->installEventFilter(this);
         auto* saveImage = new QPushButton(tr("Save Image…"), this);
         saveImage->setObjectName(QStringLiteral("rawSaveImageButton"));
         saveImage->setEnabled(view_ != nullptr);
@@ -409,6 +414,26 @@ QSize PicturaRawDialog::initialSizeFor(const QSize& hostSize, const QRect& avail
     const int proportionalW = qRound(targetH * 1.35);
     const int targetW = qBound(qMin(640, maxW), qMin(proportionalW, qRound(refW * 0.9)), maxW);
     return QSize(targetW, targetH);
+}
+
+void PicturaRawDialog::accept()
+{
+    openAsObject_ = openButton_ && QGuiApplication::keyboardModifiers().testFlag(Qt::ShiftModifier);
+    QDialog::accept();
+}
+
+bool PicturaRawDialog::eventFilter(QObject* watched, QEvent* event)
+{
+    const auto type = event->type();
+    if (openButton_) {
+        if (type == QEvent::WindowDeactivate && watched == this) {
+            openButton_->setText(openLabel_);
+        } else if ((type == QEvent::KeyPress || type == QEvent::KeyRelease)
+                   && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Shift) {
+            openButton_->setText(type == QEvent::KeyPress ? tr("Open Object") : openLabel_);
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void PicturaRawDialog::applyInitialGeometry()

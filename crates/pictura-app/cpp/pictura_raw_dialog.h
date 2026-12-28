@@ -14,6 +14,7 @@
 #include <optional>
 
 class QLabel;
+class QPushButton;
 class QStackedWidget;
 class QTabBar;
 class QTimer;
@@ -42,7 +43,7 @@ public:
                      const QString& layerName = {});
     // A camera raw open (#400): previews `view`'s pending raw source, with an
     // absolute white balance that resets to `asShot`.
-    enum class RawOpenUse { OpenDocument, ProcessorSettings };
+    enum class RawOpenUse { OpenDocument, ProcessorSettings, SmartObject };
     PicturaRawDialog(PictureView* view, const AcrAsShot& asShot, const QString& initialSettings,
                      QWidget* parent = nullptr, const QString& documentName = {},
                      const QString& layerName = {}, RawOpenUse use = RawOpenUse::OpenDocument);
@@ -54,6 +55,10 @@ public:
     // is rejected with this set.
     bool takeSaveOnlyRequest();
     bool embedSettings();
+
+    // Whether Shift was held on a raw open's OK, which reads "Open Object"
+    // while Shift is down: open the file as a Smart Object (#1466).
+    bool openAsObject() const { return openAsObject_; }
 
     // How a raw open's Save Image (#402) runs its nested dialogs (Save
     // Options, the replace question): true when accepted. The coordinator
@@ -73,6 +78,11 @@ public:
     AcrPreviewPane* previewPaneForTest() const { return preview_; }
     AcrHistogram* histogramForTest() const { return histogram_; }
     AcrToolbar* toolbarForTest() const { return toolbar_; }
+
+    void accept() override;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     PicturaRawDialog(PictureView* view, const QString& path, std::optional<AcrAsShot> asShot,
@@ -112,6 +122,9 @@ private:
     QTimer* refreshTimer_ = nullptr;
     QLabel* toolHint_ = nullptr;
     QLabel* saveStatus_ = nullptr;
+    // A raw open's OK button; null in every other use.
+    QPushButton* openButton_ = nullptr;
+    QString openLabel_;
     QLabel* photoName_ = nullptr;
     QLabel* photoInfo_ = nullptr;
     QLabel* opcodeWarning_ = nullptr;
@@ -120,6 +133,7 @@ private:
     bool beforeCaptured_ = false;
     bool renderPending_ = false;
     bool saveOnly_ = false;
+    bool openAsObject_ = false;
 };
 
 // Apply `settings` to `path` as a document job (#1204) with the progress

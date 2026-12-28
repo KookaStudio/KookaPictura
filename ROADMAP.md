@@ -32,7 +32,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Adjustments | Shipped — the classic families, with live preview and adjustment-layer variants |
 | Filters | Shipped — 110 filters across the classic families; the roadmap names the remaining gaps |
 | Colour and painting | Shipped — ICC profiles, Assign Profile, Convert to Profile, colour settings, the brush engine |
-| Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate); smart-object open and the other vendor containers remain (#1466, #399) |
+| Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate) and opens as a document or a smart object; the other vendor containers remain (#399) |
 | Panels | 20 of 22 populated; Gradients and Patterns are placeholders |
 | Automation | The control server, Rust command catalogue, Actions engine, command bus, Batch and droplets ship; scripting and plug-ins are open |
 | HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
@@ -639,7 +639,12 @@ gaps are the CS6 Extended 3D object and camera tools.
       (approximate parity) (#400).
       `crates/pictura-codec/src/dng/develop.rs`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs`.
-- [ ] Open a raw file as a smart object (Shift+Open Image) (#1466)
+- [x] **Open a raw file as a smart object** — Shift on the Pictura Raw dialog's
+      OK embeds the raw file in an 8-bit document with its settings as a Camera
+      Raw smart filter; double-clicking the layer reopens the dialog on them
+      (approximate parity) (#1466).
+      `crates/pictura-render/src/raw_object.rs`,
+      `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open/smart_object.rs`.
 - [x] **CR2 phase on the 18 MP sensor** — a 5344 × 3516 plane (EOS 550D,
       600D, 60D, 1200D) and the EOS 7D's 5360 × 3516 plane (#1865) read GBRG
       at their corner, checked against embedded

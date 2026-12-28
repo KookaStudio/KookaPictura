@@ -405,7 +405,12 @@ pub(crate) fn render_staged_with_source(
     let route = content_route(layer);
     let filter = matches!(route, ContentRoute::SmartFiltered);
     if !filter {
-        if object.stack_mode.is_some() || object.smart_filters.iter().any(|entry| entry.enabled) {
+        if object.stack_mode.is_some()
+            || object
+                .smart_filters
+                .iter()
+                .any(crate::smart_filter::in_chain)
+        {
             return None;
         }
         if matches!(route, ContentRoute::Pixels) && !unfiltered_prefix {

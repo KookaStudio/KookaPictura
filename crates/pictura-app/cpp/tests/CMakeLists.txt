@@ -433,6 +433,7 @@ set(PICTURA_QT_TEST_DRIVER_raw
     tst_acr_settings
     tst_acr_dialog
     tst_raw_open
+    tst_raw_smart_object
 )
 
 set(PICTURA_QT_TESTS "")

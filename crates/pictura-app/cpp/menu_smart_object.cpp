@@ -327,7 +327,10 @@ bool MenuRegistrar::exportSmartObjectContents(const QString& layerPath)
     }
     QString suffix = vector_smart_object_suffix(*view, layerPath);
     QString filter = QStringLiteral("Photoshop (*.PSD)");
-    if (suffix == QStringLiteral("ai")) {
+    if (const QString raw = raw_smart_object_suffix(*view, layerPath); !raw.isEmpty()) {
+        suffix = raw;
+        filter = tr("Camera Raw (*.%1)").arg(raw);
+    } else if (suffix == QStringLiteral("ai")) {
         filter = tr("Illustrator (*.ai)");
     } else if (suffix == QStringLiteral("pdf")) {
         filter = tr("PDF (*.pdf)");

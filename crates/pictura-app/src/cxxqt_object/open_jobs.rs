@@ -33,11 +33,12 @@ pub use imp::*;
 use picture_package::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
-    open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint,
-    raw_can_export_settings, raw_dng_default_path, raw_preview, raw_preview_detail_crop,
-    raw_preview_detail_new, raw_preview_detail_prepare, raw_preview_dimensions,
-    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
-    raw_save_dng_start, raw_save_settings, raw_seed_settings, raw_sniff_path, raw_source_is_dng,
+    open_raw_develop_start, open_raw_smart_object_start, open_raw_start, raw_as_shot_temperature,
+    raw_as_shot_tint, raw_can_export_settings, raw_dng_default_path, raw_preview,
+    raw_preview_detail_crop, raw_preview_detail_new, raw_preview_detail_prepare,
+    raw_preview_dimensions, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
+    raw_save_dng_running, raw_save_dng_start, raw_save_settings, raw_seed_settings,
+    raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path, raw_source_is_dng,
     raw_start_settings_update, RawPreviewDetail,
 };
 
@@ -271,6 +272,25 @@ pub mod ffi {
         /// on a worker; `open_finished` reports `"ok"` with the document
         /// installed, or `"error:<reason>"`.
         fn open_raw_develop_start(view: Pin<&mut PictureView>, settings: &QString);
+
+        // Raw Smart Objects (#1466), `raw_open/smart_object.rs`.
+        /// Like `open_raw_develop_start`, but the document is 8-bit and its
+        /// layer a Smart Object embedding the raw file, with `settings` as its
+        /// Camera Raw smart filter.
+        fn open_raw_smart_object_start(view: Pin<&mut PictureView>, settings: &QString);
+
+        /// Start decoding the raw file embedded in `origin`'s layer at `path`
+        /// onto `view`, seeded from the layer's stored settings;
+        /// `open_finished` reports `"raw"` or `"error:<reason>"`.
+        fn raw_smart_object_preview_start(
+            view: Pin<&mut PictureView>,
+            origin: &PictureView,
+            path: &QString,
+        );
+
+        /// The extension of the raw file the layer at `path` embeds; empty
+        /// when it embeds none.
+        fn raw_smart_object_suffix(view: &PictureView, path: &QString) -> QString;
 
         /// The kept source's seed settings as Pictura Raw text; empty without
         /// one.

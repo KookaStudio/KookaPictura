@@ -79,8 +79,9 @@ Full prerequisites, test commands, and packaging notes are in
 - **Pictura Raw.** The built-in raw processor (the equivalent role to Adobe
   Camera Raw, which is an add-on in Photoshop), reached through
   `Filter > Pictura Raw…`, with nine tabs. File > Open opens DNG and CR2
-  files, seeds the processor, and opens a 16-bit RGB document; per-camera
-  matrices and smart-object open remain open (#1465, #1466).
+  files, seeds the processor, and opens a 16-bit RGB document, or an 8-bit one
+  holding the raw file as a smart object with Shift on OK; per-camera matrices
+  remain open (#1465).
   `crates/pictura-app/cpp/pictura_raw_dialog.cpp`,
   `crates/pictura-codec/src/dng/develop.rs`,
   `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs`.

@@ -107,6 +107,9 @@ pub(crate) fn stack_frame_count(so: &SmartObject) -> Option<usize> {
 /// visible frames; otherwise the ordinary merged source. The caller caches the
 /// result under a key that includes the active mode.
 pub(super) fn stack_or_merged(so: &SmartObject) -> Option<PixelBuffer> {
+    if pictura_codec::is_raw_smart_object(so) {
+        return crate::raw_object::develop_source(so);
+    }
     let embedded = decode_payload(so)?;
     stack_or_merged_document(&embedded, so.stack_mode)
 }

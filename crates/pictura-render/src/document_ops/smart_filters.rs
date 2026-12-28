@@ -51,6 +51,15 @@ pub fn add_smart_filter(
 
 /// Delete the smart filter at `index` on the layer at `path`.
 pub fn delete_smart_filter(doc: &mut Document, path: &str, index: usize) -> bool {
+    let develops_raw = resolve_path(doc, path)
+        .and_then(|layer| layer.smart_object())
+        .and_then(|so| so.smart_filters.get(index))
+        .is_some_and(pictura_codec::is_raw_develop_filter);
+    if develops_raw {
+        return crate::raw_object::redevelop(doc, path, |layer| {
+            pictura_codec::delete_smart_filter(layer, index).is_ok()
+        });
+    }
     resolve_path_mut(doc, path).is_some_and(|layer| {
         layer.smart_object().is_some() && pictura_codec::delete_smart_filter(layer, index).is_ok()
     })
@@ -66,6 +75,14 @@ pub fn reorder_smart_filters(doc: &mut Document, path: &str, from: usize, to: us
 
 /// Remove every smart filter from the layer at `path`.
 pub fn clear_smart_filters(doc: &mut Document, path: &str) -> bool {
+    let develops_raw = resolve_path(doc, path)
+        .and_then(|layer| layer.smart_object())
+        .is_some_and(|so| crate::raw_object::develop_filter(so).is_some());
+    if develops_raw {
+        return crate::raw_object::redevelop(doc, path, |layer| {
+            pictura_codec::clear_smart_filters(layer).is_ok()
+        });
+    }
     resolve_path_mut(doc, path).is_some_and(|layer| {
         layer.smart_object().is_some() && pictura_codec::clear_smart_filters(layer).is_ok()
     })

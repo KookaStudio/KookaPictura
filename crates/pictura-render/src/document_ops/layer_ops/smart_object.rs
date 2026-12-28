@@ -215,24 +215,27 @@ fn embedded_source_object<'a>(doc: &'a Document, path: &str) -> Option<&'a Smart
 }
 
 /// Whether `path` resolves to a smart-object layer whose embedded payload
-/// parses as a PSD/PSB document, i.e. it can be opened as an in-app editor.
+/// parses as a PSD/PSB document or is a camera raw file, i.e. it can be edited
+/// in the app.
 ///
 /// Pure read: never mutates the document. Requires the same eligible shape as
 /// [`can_replace_smart_object_contents`] (non-group, non-adjustment, `Embedded`,
 /// non-empty payload); a non-`Embedded` object, or a non-empty payload that is
-/// not a parseable PSD/PSB (a placed JPEG), returns `false`.
+/// neither (a placed JPEG), returns `false`.
 pub fn can_edit_smart_object_contents(doc: &Document, path: &str) -> bool {
     can_replace_smart_object_contents(doc, path)
         && resolve_path(doc, path)
             .and_then(|layer| layer.smart_object())
             .is_some_and(|object| {
-                object.payload().is_some_and(|bytes| {
-                    if object.vector_placement.is_some() {
-                        pictura_codec::sniff_vector(bytes) == Some(pictura_codec::VectorKind::Pdf)
-                    } else {
-                        crate::layer_source::embedded_source_info(object).is_some()
-                    }
-                })
+                pictura_codec::is_raw_smart_object(object)
+                    || object.payload().is_some_and(|bytes| {
+                        if object.vector_placement.is_some() {
+                            pictura_codec::sniff_vector(bytes)
+                                == Some(pictura_codec::VectorKind::Pdf)
+                        } else {
+                            crate::layer_source::embedded_source_info(object).is_some()
+                        }
+                    })
             })
 }
 
@@ -306,6 +309,8 @@ fn install_embedded_source(doc: &mut Document, path: &str, filename: &str, bytes
             so.vector_placement = None;
             so.authored_vector_placement = false;
             so.vector_transforms.clear();
+            so.smart_filters
+                .retain(|filter| !pictura_codec::is_raw_develop_filter(filter));
         });
     }
     remove_link_if_unreferenced(doc, &old_uuid);
@@ -489,8 +494,9 @@ pub fn can_materialize_smart_source(_doc: &Document, layer: &Layer) -> bool {
         && layer.smart_object().is_some_and(|source| {
             source.kind == SmartObjectKind::Embedded
                 && source.nesting < crate::layer_source::MAX_EMBED_NESTING
-                && crate::layer_source::embedded_source_info(source)
-                    .is_some_and(|info| info.width > 0 && info.height > 0)
+                && (pictura_codec::is_raw_smart_object(source)
+                    || crate::layer_source::embedded_source_info(source)
+                        .is_some_and(|info| info.width > 0 && info.height > 0))
         })
 }
 
