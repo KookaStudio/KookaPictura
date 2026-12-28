@@ -381,6 +381,24 @@ impl ActionsEngine {
         }
     }
 
+    /// Replace the library with a droplet's embedded actions and return its
+    /// options. A refused droplet leaves the library unchanged and names the
+    /// problem in `last_error`.
+    pub fn load_droplet(&mut self, text: &str) -> Option<crate::batch::BatchOptions> {
+        self.end_sessions();
+        self.last_error.clear();
+        match crate::droplet::DropletSpec::from_json(text).and_then(|spec| spec.into_library()) {
+            Ok((library, options)) => {
+                self.library = library;
+                Some(options)
+            }
+            Err(err) => {
+                self.last_error = err.to_string();
+                None
+            }
+        }
+    }
+
     pub fn load_palette_bytes(&mut self, bytes: &[u8], source: &str, replace: bool) -> bool {
         self.end_sessions();
         self.last_error.clear();

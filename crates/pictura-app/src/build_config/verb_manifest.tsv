@@ -213,6 +213,7 @@ free	batch_naming_has_unique_field	batch_naming_has_unique_field	api/engine_brid
 free	batch_override_save_path	batch_override_save_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	batch_render_name	batch_render_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	batch_resolve_folder	batch_resolve_folder	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+free	batch_resolve_inputs	batch_resolve_inputs	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	batch_token_labels	batch_token_labels	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	black_point_compensation	black_point_compensation	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	blend_mode_rows	blend_mode_rows	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
@@ -262,6 +263,7 @@ free	diagnostics_qt	diagnostics_qt	api/engine_bridge.h	pictura_app/src/app_runti
 free	diagnostics_start	diagnostics_start	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	diagnostics_stop	diagnostics_stop	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	document_profile_name	document_profile_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	droplet_desktop_entry	droplet_desktop_entry	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	edition_is_extended	edition_is_extended	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	eps_import_open	eps_import_open	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	eps_import_probe	eps_import_probe	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
@@ -448,6 +450,9 @@ qinvokable	create_set	create_set	api/engine_bridge.h	pictura_app/src/cxxqt_objec
 qinvokable	delete_action	delete_action	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	delete_set	delete_set	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	delete_step	delete_step	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+qinvokable	droplet_load	droplet_load	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+qinvokable	droplet_text	droplet_text	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+qinvokable	droplet_validate	droplet_validate	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	duplicate_action	duplicate_action	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	duplicate_set	duplicate_set	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	duplicate_step	duplicate_step	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h

@@ -338,6 +338,10 @@ default) and CI sets to every CPU; plain `ctest` runs serially unless given
 implies `--self-test` when no document is given, so it never blocks. The first
 check asserts the platform is `offscreen`.
 
+`--headless --droplet <file.opd> <paths…>` runs a droplet instead and exits: 0
+done, 1 an input failed, 2 the droplet could not start. Without `--headless` it
+shows a progress window. Either way the profile is read-only.
+
 The C++ self-test is a hand-rolled sequential oracle in
 `crates/pictura-app/cpp/selftest*.cpp`. It emits one
 `pictura self-test: PASS|SKIP|FAIL <suite> <name>` token to stderr per check,

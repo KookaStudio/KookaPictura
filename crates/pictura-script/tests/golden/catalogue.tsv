@@ -24,7 +24,7 @@ file.export.paths.to.illustrator	File/Export/Paths to Illustrator…	Paths to Il
 file.automate.batch	File/Automate/Batch…	Batch…		1	0
 file.automate.conditional.mode.change	File/Automate/Conditional Mode Change…	Conditional Mode Change…		1	0
 file.automate.contact.sheet.ii	File/Automate/Contact Sheet II	Contact Sheet II		1	0
-file.automate.create.droplet	File/Automate/Create Droplet…	Create Droplet…		0	0
+file.automate.create.droplet	File/Automate/Create Droplet…	Create Droplet…		1	0
 file.automate.crop.and.straighten.photos	File/Automate/Crop And Straighten Photos	Crop And Straighten Photos		1	0
 file.automate.merge.to.hdr.pro	File/Automate/Merge To HDR Pro…	Merge To HDR Pro…		1	0
 file.automate.pdf.presentation	File/Automate/PDF Presentation	PDF Presentation		1	0

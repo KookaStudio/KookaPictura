@@ -1093,6 +1093,9 @@ bool ActionsEngineBridge::saveLibrary()
     if (!engine_) {
         return false;
     }
+    if (profileReadOnly()) {
+        return true;
+    }
     const QString path = palettePath();
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
         return false;

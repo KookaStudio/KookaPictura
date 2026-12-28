@@ -52,6 +52,7 @@
 #include "dialogs.h"
 #include "fonts.h"
 #include "frame.h"
+#include "frame_droplet.h"
 #include "gpu_probe.h"
 #include "icons.h"
 #include "visual_assets.h"
@@ -230,8 +231,18 @@ int main(int argc, char* argv[])
     QString controlApproval;
     QStringList controlRoots;
     QString stateHome;
+    // `--droplet <file.opd> <paths…>`: the paths may start with a dash after `--`.
+    std::optional<QString> dropletFile;
+    QStringList dropletPaths;
+    bool pathsOnly = false;
     for (int i = 1; i < args.size(); ++i) {
-        if (args.at(i) == QStringLiteral("--self-test")) {
+        if (pathsOnly) {
+            dropletPaths.append(QFileInfo(args.at(i)).absoluteFilePath());
+        } else if (args.at(i) == QStringLiteral("--droplet")) {
+            dropletFile = args.value(++i);
+        } else if (dropletFile && args.at(i) == QStringLiteral("--")) {
+            pathsOnly = true;
+        } else if (args.at(i) == QStringLiteral("--self-test")) {
             selfTest = true;
         } else if (args.at(i) == QStringLiteral("--interop-probe")) {
             interopProbe = true;
@@ -253,6 +264,8 @@ int main(int argc, char* argv[])
             controlApproval = args.at(++i);
         } else if (args.at(i) == QStringLiteral("--state-home") && i + 1 < args.size()) {
             stateHome = args.at(++i);
+        } else if (dropletFile && !args.at(i).startsWith(QLatin1Char('-'))) {
+            dropletPaths.append(QFileInfo(args.at(i)).absoluteFilePath());
         } else if (!args.at(i).startsWith(QLatin1Char('-'))) {
             psdPath = args.at(i);
         }
@@ -260,7 +273,7 @@ int main(int argc, char* argv[])
 
     // A headless, self-test, or theme-dump run must not touch the network; the
     // frame's update checker reads this before it starts.
-    if (selfTest || headless || dumpTheme) {
+    if (selfTest || headless || dumpTheme || dropletFile) {
         qputenv("PICTURA_DISABLE_UPDATE_CHECK", "1");
     }
 
@@ -311,7 +324,7 @@ int main(int argc, char* argv[])
     // A bare --headless run has nothing to show and no way to quit; run the
     // bridge self-test instead of blocking in the event loop. Control mode keeps
     // its own event loop, so it must not be turned into a self-test.
-    if (headless && !selfTest && !control && psdPath.isEmpty()) {
+    if (headless && !selfTest && !control && !dropletFile && psdPath.isEmpty()) {
         selfTest = true;
     }
 
@@ -358,7 +371,8 @@ int main(int argc, char* argv[])
         return 0;
     }
 
-    const bool interactiveProfile = !selfTest && !headless && !control;
+    const bool interactiveProfile = !selfTest && !headless && !control && !dropletFile;
+    pictura::setProfileReadOnly(dropletFile && !selfTest);
     QString profileWarning;
     auto profile = pictura::prepareProfile(args, interactiveProfile, &profileWarning);
     if (!profile) {
@@ -395,7 +409,7 @@ int main(int argc, char* argv[])
     // the workspaces, or the Actions palette. A corrupt file is quarantined by
     // the store and the launch continues with the existing settings.
     QString settingsImportError;
-    if (!pictura::applyPendingSettingsImport(&settingsImportError)) {
+    if (!dropletFile && !pictura::applyPendingSettingsImport(&settingsImportError)) {
         qWarning().noquote() << "pictura: settings import was not applied:"
                              << settingsImportError;
     }
@@ -405,11 +419,12 @@ int main(int argc, char* argv[])
     }
     const QString startupUiLanguage = selfTest ? QStringLiteral("en") : pictura::loadPreferences().uiLanguage;
     auto translator = pictura::installStartupUiTranslation(startupUiLanguage, selfTest);
-    pictura::PicturaMainWindow frame(nullptr, !selfTest && !headless, startupUiLanguage);
+    pictura::PicturaMainWindow frame(nullptr, !selfTest && !headless && !dropletFile,
+                                     startupUiLanguage);
     // Crash recovery runs only for an interactive launch: the self-test, a
     // headless run, and control mode must neither write snapshots nor raise the
     // recovery prompt.
-    const bool recovery = !selfTest && !headless && !control;
+    const bool recovery = interactiveProfile;
     if (recovery) {
         frame.enableRecovery();
     }
@@ -422,7 +437,7 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QApplication::aboutToQuit, &frame,
                      &pictura::PicturaMainWindow::saveSession);
     pictura::history_log_start();
-    QObject::connect(&app, &QApplication::aboutToQuit, &frame, [&frame] {
+    const auto closeHistoryLog = [&frame] {
         for (int i = 0; i < frame.documentCount(); ++i) {
             if (const auto* view = frame.viewAt(i); view && view->has_document()) {
                 pictura::history_log_close(frame.documentName(i));
@@ -430,7 +445,15 @@ int main(int argc, char* argv[])
         }
         pictura::history_log_quit();
         pictura::history_log_shutdown();
-    });
+    };
+    QObject::connect(&app, &QApplication::aboutToQuit, &frame, closeHistoryLog);
+
+    if (dropletFile && !selfTest) {
+        const int status = pictura::runDroplet(frame, *dropletFile, dropletPaths, headless);
+        // No event loop ran to quit, so `aboutToQuit` is never emitted.
+        closeHistoryLog();
+        return status;
+    }
 
     bool documentMode = false;
     if (!selfTest && !psdPath.isEmpty()) {

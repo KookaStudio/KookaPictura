@@ -38,7 +38,7 @@ pub enum ErrorPolicy {
     Log,
 }
 
-/// Everything the Batch dialog (and later Create Droplet) configures.
+/// Everything the Batch and Create Droplet dialogs configure.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct BatchOptions {
@@ -83,17 +83,28 @@ pub enum BatchError {
 
 /// Refuse a batch whose options cannot run.
 pub fn validate(options: &BatchOptions, library: &ActionLibrary) -> Result<(), BatchError> {
-    let Some((set, action)) = find_action(library, &options.set, &options.action) else {
-        return Err(BatchError::MissingAction {
-            set: options.set.clone(),
-            action: options.action.clone(),
-        });
-    };
+    require_action(options, library)?;
     if options.source == BatchSource::Folder && !is_dir(&options.source_folder) {
         return Err(BatchError::MissingSourceFolder(
             options.source_folder.clone(),
         ));
     }
+    validate_outputs(options, library)
+}
+
+fn require_action(
+    options: &BatchOptions,
+    library: &ActionLibrary,
+) -> Result<(usize, usize), BatchError> {
+    find_action(library, &options.set, &options.action).ok_or_else(|| BatchError::MissingAction {
+        set: options.set.clone(),
+        action: options.action.clone(),
+    })
+}
+
+/// Every rule but the source's, for runs whose inputs are given at run time.
+pub fn validate_outputs(options: &BatchOptions, library: &ActionLibrary) -> Result<(), BatchError> {
+    let (set, action) = require_action(options, library)?;
     if options.destination == BatchDestination::Folder {
         if !is_dir(&options.destination_folder) {
             return Err(BatchError::MissingDestinationFolder(

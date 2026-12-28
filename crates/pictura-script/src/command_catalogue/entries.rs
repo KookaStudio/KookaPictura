@@ -29,7 +29,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "file.automate.batch", path: &["File", "Automate", "Batch…"], label: "Batch…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.automate.conditional.mode.change", path: &["File", "Automate", "Conditional Mode Change…"], label: "Conditional Mode Change…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.automate.contact.sheet.ii", path: &["File", "Automate", "Contact Sheet II"], label: "Contact Sheet II", shortcut: "", implemented: true, checkable: false },
-    CommandSpec { id: "file.automate.create.droplet", path: &["File", "Automate", "Create Droplet…"], label: "Create Droplet…", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "file.automate.create.droplet", path: &["File", "Automate", "Create Droplet…"], label: "Create Droplet…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.automate.crop.and.straighten.photos", path: &["File", "Automate", "Crop And Straighten Photos"], label: "Crop And Straighten Photos", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.automate.merge.to.hdr.pro", path: &["File", "Automate", "Merge To HDR Pro…"], label: "Merge To HDR Pro…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "file.automate.pdf.presentation", path: &["File", "Automate", "PDF Presentation"], label: "PDF Presentation", shortcut: "", implemented: true, checkable: false },

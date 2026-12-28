@@ -13,6 +13,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/actions_dialogs.cpp
     crates/pictura-app/cpp/panels/actions_dialogs.h
     crates/pictura-app/cpp/panels/actions_engine_bridge.cpp
+    crates/pictura-app/cpp/panels/actions_engine_droplet.cpp
     crates/pictura-app/cpp/panels/actions_engine_bridge.h
     crates/pictura-app/cpp/panels/actions_panel.cpp
     crates/pictura-app/cpp/panels/actions_panel.h

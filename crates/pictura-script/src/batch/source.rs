@@ -16,6 +16,30 @@ pub fn resolve_folder(root: &Path, recurse: bool, extensions: &[String]) -> Vec<
     found.into_iter().map(|(_, path)| path).collect()
 }
 
+/// The inputs a list of dropped files and folders names, in order and each
+/// once. A missing path and a folder holding nothing openable stay in the list
+/// as themselves, so the run reports them under its error policy.
+pub fn resolve_inputs(paths: &[PathBuf], recurse: bool, extensions: &[String]) -> Vec<PathBuf> {
+    let mut seen = HashSet::new();
+    let mut inputs = Vec::new();
+    for path in paths {
+        let mut files = if path.is_dir() {
+            resolve_folder(path, recurse, extensions)
+        } else {
+            Vec::new()
+        };
+        if files.is_empty() {
+            files.push(path.clone());
+        }
+        for file in files {
+            if seen.insert(fs::canonicalize(&file).unwrap_or_else(|_| file.clone())) {
+                inputs.push(file);
+            }
+        }
+    }
+    inputs
+}
+
 fn walk(
     dir: &Path,
     prefix: &str,

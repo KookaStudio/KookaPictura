@@ -185,8 +185,23 @@ fn replace_json_spans(text: &str, mut replacements: Vec<JsonReplacement>) -> Opt
 }
 
 /// The recorded dialog-options byte (0–4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
 pub struct DialogOptions(u8);
+
+impl TryFrom<u8> for DialogOptions {
+    type Error = ActionError;
+
+    fn try_from(raw: u8) -> Result<Self, ActionError> {
+        Self::from_raw(raw)
+    }
+}
+
+impl From<DialogOptions> for u8 {
+    fn from(value: DialogOptions) -> Self {
+        value.0
+    }
+}
 
 impl DialogOptions {
     pub const OPTIONAL: Self = Self(0);
@@ -273,7 +288,8 @@ impl ModalState {
 }
 
 /// The per-step flags carried by every step kind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StepFlags {
     pub expanded: bool,
     pub enabled: bool,
@@ -359,7 +375,7 @@ pub enum Platform {
 
 /// A button color: 0 none, 1 red, 2 orange, 3 yellow, 4 green, 5 blue,
 /// 6 violet, 7 gray.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionColor(pub u16);
 
 impl ActionColor {
@@ -388,7 +404,8 @@ impl ActionColor {
 }
 
 /// An imported event id, preserving code vs byte-string form.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum EventKey {
     Text(Vec<u8>),
     Code([u8; 4]),
@@ -485,7 +502,12 @@ pub struct DocumentFacts {
 }
 
 /// One step's executable payload.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum StepKind {
     Command {
         command: CommandId,
@@ -533,13 +555,15 @@ pub struct ImportedStepForm {
 }
 
 /// A single action step.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActionStep {
     pub flags: StepFlags,
     pub dialog_options: DialogOptions,
     pub display_name: String,
     kind: StepKind,
     /// The form read from disk, invalidated when a payload edit cannot preserve it.
+    #[serde(skip)]
     imported: Option<ImportedStepForm>,
 }
 
@@ -879,14 +903,17 @@ impl ActionStep {
 }
 
 /// One action: a named, colored, optionally keyed ordered list of steps.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Action {
     pub name: String,
+    #[serde(skip)]
     pub function_key: FunctionKey,
     pub color: ActionColor,
     pub expanded: bool,
     pub steps: Vec<ActionStep>,
     /// The imported UTF-16 name units, re-emitted while `name` is unchanged.
+    #[serde(skip)]
     pub raw_name: Option<Vec<u16>>,
 }
 
@@ -929,13 +956,16 @@ impl Action {
 }
 
 /// One action set. `trailing` preserves bytes after a single-set `.atn`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActionSet {
     pub name: String,
     pub expanded: bool,
     pub actions: Vec<Action>,
+    #[serde(skip)]
     pub trailing: Vec<u8>,
     /// The imported UTF-16 name units, re-emitted while `name` is unchanged.
+    #[serde(skip)]
     pub raw_name: Option<Vec<u16>>,
 }
 

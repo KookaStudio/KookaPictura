@@ -408,7 +408,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-08 | Picture Package | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/picture_package.cpp | none | Pictura layouts and PNG/JPEG files; Adobe presets, active document and Bridge sources remain | #619 |
 | P-AUT-09 | Photomerge | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/photomerge_dialog.cpp | none | Approximate projections, overlap alignment and layered masks for PNG/JPEG; Adobe algorithm parity unverified | #619 |
 | P-AUT-10 | Web Photo Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/web_photo_gallery.cpp | none | Original Grid and List styles, local HTML and JPEG outputs; Adobe templates and full metadata preservation remain | #619 |
-| P-AUT-11 | Create Droplet | Y | Y | Y | Missing | in-scope | — | none | No droplet format or launcher | #617 |
+| P-AUT-11 | Create Droplet | Y | Y | Y | Complete | in-scope | crates/pictura-script/src/droplet.rs; crates/pictura-app/cpp/frame_droplet.cpp | automated:tst_droplet_run::headlessRunWritesTheDestination | Portable `.opd` JSON droplets, a `--droplet` command line and an optional Linux launcher replace the CS6 executable; Adobe droplet programs are not read or written | — |
 | P-AUT-12 | Scripting host and DOM | Y | Y | Y | Partial | in-scope | crates/pictura-script/src/script_host.rs; crates/pictura-app/cpp/script_host.cpp | manual:portable helper and DOM smoke | Isolated QuickJS for Browse and installed scripts, active-layer DOM edits, Hide Action Manager operation, and approved Open/New notifiers; broader API and JSX compatibility remain | #620 |
 | P-AUT-13 | Script console, sandbox, and security prompt | Y | Y | Y | Missing | in-scope | — | none | No script console | #621 |
 | P-AUT-14 | ExtendScript and JSX compatibility | Y | Y | Y | Missing | non-goal | — | none | Adobe-specific object model | non-goal:feasibility:79 |
@@ -510,7 +510,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 ## Largest remaining gaps
 
 - **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Unconfirmed and native precision limits remain recorded in the OpenSpec availability audit.
-- **Automation (AUTO-4, #619; AUTO-5, #620):** Broader source, action and interoperability coverage for the Automate commands remains, along with droplets and the scripting host; P-AUT-04 through P-AUT-13 and P-AUT-24.
+- **Automation (AUTO-4, #619; AUTO-5, #620):** Broader source, action and interoperability coverage for the Automate commands remains, along with the scripting host; P-AUT-04 through P-AUT-10, P-AUT-12, P-AUT-13 and P-AUT-24.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.
 - **Extended-only (non-goal:feasibility:72):** 3D layers, the 3D panel, 3D file import, and the ten 3D tools are missing; P-LAY-40, P-PAN-26, and the P-TOOL 3D rows.
 

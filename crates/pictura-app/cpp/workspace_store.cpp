@@ -129,6 +129,9 @@ bool loadWorkspaceStore(WorkspaceStore* out)
 
 bool saveWorkspaceStore(const WorkspaceStore& store)
 {
+    if (profileReadOnly()) {
+        return true;
+    }
     const QString dir = workspaceStoreDir();
     if (!QDir().mkpath(dir)) {
         return false;

@@ -22,9 +22,15 @@ pub(super) fn prefs_load(
     systems: &str,
     legacy: &str,
     defer_legacy_write: bool,
+    read_only: bool,
 ) -> PreferencesReply {
     let legacy = serde_json::from_str(legacy).unwrap_or_default();
-    let snapshot = store(root, systems).load(&legacy, defer_legacy_write);
+    let store = store(root, systems);
+    let snapshot = if read_only {
+        store.load_read_only(&legacy)
+    } else {
+        store.load(&legacy, defer_legacy_write)
+    };
     PreferencesReply {
         values: Value::Object(snapshot.values).to_string(),
         notice: snapshot.notice.unwrap_or_default(),

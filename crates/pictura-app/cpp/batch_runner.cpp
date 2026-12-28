@@ -1,5 +1,6 @@
 #include "batch_runner.h"
 
+#include "control_scope.h"
 #include "localization.h"
 
 #include "frame.h"
@@ -30,6 +31,31 @@ BatchRunner::~BatchRunner()
     delete progress_.data();
 }
 
+void BatchRunner::setDroplet(const QStringList& paths, bool headless)
+{
+    droplet_ = true;
+    headless_ = headless;
+    dropletPaths_ = paths;
+    if (headless) {
+        options_.suppressOpen = true;
+        options_.suppressProfile = true;
+    }
+}
+
+QString BatchRunner::title() const
+{
+    return droplet_ ? tr("Droplet") : tr("Batch");
+}
+
+QString BatchRunner::cancelledDialogError() const
+{
+    if (!dialogGuard_ || !dialogGuard_->cancelledAny()) {
+        return {};
+    }
+    return tr("The action opened the dialog “%1”, which a headless run cannot answer.")
+        .arg(dialogGuard_->cancelled());
+}
+
 QStringList BatchRunner::inputs() const
 {
     QStringList out;
@@ -46,7 +72,11 @@ bool BatchRunner::start()
         startError_ = tr("The Actions panel is not available.");
         return false;
     }
-    if (options_.source == BatchOptions::Source::Folder) {
+    if (droplet_) {
+        for (const QString& path : batchResolveInputs(dropletPaths_, options_.includeSubfolders)) {
+            inputs_ << Input{path, nullptr, QFileInfo(path).fileName()};
+        }
+    } else if (options_.source == BatchOptions::Source::Folder) {
         for (const QString& path : batchResolveFolder(options_.sourceFolder,
                                                       options_.includeSubfolders)) {
             inputs_ << Input{path, nullptr, QFileInfo(path).fileName()};
@@ -86,15 +116,17 @@ bool BatchRunner::start()
     connections_ << connect(panel, &ActionsPanel::playbackFinished, this,
                             &BatchRunner::onPlaybackFinished);
 
-    progress_ = new QProgressDialog(tr("Batch"), tr("Cancel"), 0, int(inputs_.size()), &frame_);
-    progress_->setObjectName(QStringLiteral("batchProgress"));
-    progress_->setWindowTitle(tr("Batch"));
-    progress_->setWindowModality(Qt::WindowModal);
-    progress_->setAutoClose(false);
-    progress_->setAutoReset(false);
-    progress_->setMinimumDuration(0);
-    connect(progress_, &QProgressDialog::canceled, this, &BatchRunner::cancel);
-    progress_->show();
+    if (!headless_) {
+        progress_ = new QProgressDialog(title(), tr("Cancel"), 0, int(inputs_.size()), &frame_);
+        progress_->setObjectName(QStringLiteral("batchProgress"));
+        progress_->setWindowTitle(title());
+        progress_->setWindowModality(Qt::WindowModal);
+        progress_->setAutoClose(false);
+        progress_->setAutoReset(false);
+        progress_->setMinimumDuration(0);
+        connect(progress_, &QProgressDialog::canceled, this, &BatchRunner::cancel);
+        progress_->show();
+    }
 
     QTimer::singleShot(0, this, &BatchRunner::next);
     return true;
@@ -156,6 +188,14 @@ void BatchRunner::next()
         play();
         return;
     }
+    if (headless_) {
+        dialogGuard_.reset();
+        dialogGuard_ = std::make_unique<ControlScope>();
+    }
+    if (droplet_ && QFileInfo(input.path).isDir()) {
+        failInput(tr("The folder contains no files that can be opened."));
+        return;
+    }
     phase_ = Phase::Opening;
     openToken_ = 0;
     earlyOpens_.clear();
@@ -176,6 +216,13 @@ void BatchRunner::next()
 
 void BatchRunner::advance()
 {
+    if (droplet_) {
+        // The process has no other documents: whatever the action left open
+        // must not reach the next input.
+        for (int i = frame_.documentCount(); i > 0; --i) {
+            frame_.closeDocument(0, false);
+        }
+    }
     ++index_;
     QTimer::singleShot(0, this, &BatchRunner::next);
 }
@@ -226,6 +273,9 @@ void BatchRunner::play()
     phase_ = Phase::Playing;
     ActionsPanel::BatchPlayback playback;
     playback.overrideOpen = options_.overrideOpen;
+    if (headless_) {
+        playback.stopReason = [this] { return cancelledDialogError(); };
+    }
     if (!panel || !panel->playActionForBatch(options_.set, options_.action, playback)) {
         phase_ = Phase::Idle;
         failInput(panel ? panel->lastError() : tr("The Actions panel is not available."));
@@ -243,8 +293,10 @@ void BatchRunner::onPlaybackFinished(bool ok, const QString& error)
         finish();
         return;
     }
-    if (!ok) {
-        failInput(error.isEmpty() ? tr("The action failed.") : error);
+    const QString dialogError = cancelledDialogError();
+    if (!ok || !dialogError.isEmpty()) {
+        failInput(!dialogError.isEmpty() ? dialogError
+                                         : error.isEmpty() ? tr("The action failed.") : error);
         return;
     }
     QString destinationDisplayError;
@@ -340,6 +392,7 @@ void BatchRunner::finish()
         disconnect(connection);
     }
     connections_.clear();
+    dialogGuard_.reset();
     frame_.setSuppressProfileWarnings(false);
     if (progress_) {
         progress_->setValue(progress_->maximum());
@@ -411,13 +464,22 @@ QString BatchRunner::saveAsRedirect(const QString& format)
     return path;
 }
 
+QString BatchRunner::besideRecordedPath(const QString& recorded) const
+{
+    const QFileInfo target(recorded);
+    const QString name = QFileInfo(inputLabel()).completeBaseName();
+    return target.dir().filePath(target.suffix().isEmpty()
+                                     ? name
+                                     : name + QLatin1Char('.') + target.suffix());
+}
+
 void BatchRunner::report(const QString& text)
 {
     if (messageHandler_) {
-        messageHandler_(tr("Batch"), text);
+        messageHandler_(title(), text);
         return;
     }
-    QMessageBox::information(&frame_, tr("Batch"), text);
+    QMessageBox::information(&frame_, title(), text);
 }
 
 } // namespace pictura

@@ -82,6 +82,9 @@ public:
     void setPlaybackOptions(int mode, double pauseSeconds) override;
     void setWindowsPlatform(bool windows) override;
     QString validateBatch(const QString& optionsJson) const override;
+    QString validateDroplet(const QString& optionsJson) const override;
+    QString dropletText(const QString& name, const QString& optionsJson) const override;
+    QString loadDroplet(const QString& text) override;
     QString validateImageProcessor(const QString& settings) const;
     QStringList imageProcessorRawPaths(const QString& source, QString* error);
     QString addImageProcessorOpenSource(const PictureView& view, const QString& name);

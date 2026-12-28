@@ -3,6 +3,7 @@
 #include "dialogs.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QEvent>
 #include <QtCore/QFileInfo>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -161,10 +162,14 @@ void FileNamingWidget::updateExample()
     example_->setText(tr("Example: %1").arg(name));
 }
 
-BatchOptionsWidget::BatchOptionsWidget(QWidget* parent)
+BatchOptionsWidget::BatchOptionsWidget(QWidget* parent, Mode mode)
     : QWidget(parent)
 {
     auto* layout = new QVBoxLayout(this);
+    if (mode == Mode::Droplet) {
+        // Line the groups up with the dialog's own location group.
+        layout->setContentsMargins(0, 0, 0, 0);
+    }
 
     auto* play = new QGroupBox(tr("Play"), this);
     auto* playForm = new QFormLayout(play);
@@ -175,6 +180,7 @@ BatchOptionsWidget::BatchOptionsWidget(QWidget* parent)
     playForm->addRow(tr("Set:"), set_);
     playForm->addRow(tr("Action:"), action_);
     connect(set_, &QComboBox::currentIndexChanged, this, [this] { fillActions(); });
+    connect(action_, &QComboBox::currentTextChanged, this, &BatchOptionsWidget::actionChanged);
     layout->addWidget(play);
 
     auto* source = new QGroupBox(tr("Source"), this);
@@ -197,7 +203,14 @@ BatchOptionsWidget::BatchOptionsWidget(QWidget* parent)
     suppressProfile_ = checkBox(tr("Suppress Color Profile Warnings"), "batchSuppressProfile",
                                 source);
     for (QCheckBox* box : {overrideOpen_, includeSubfolders_, suppressOpen_, suppressProfile_}) {
-        sourceLayout->addWidget(box);
+        if (mode == Mode::Droplet) {
+            playForm->addRow(box);
+        } else {
+            sourceLayout->addWidget(box);
+        }
+    }
+    if (mode == Mode::Droplet) {
+        source->hide();
     }
     layout->addWidget(source);
 
@@ -378,13 +391,14 @@ void BatchOptionsWidget::chooseErrorLog()
     }
 }
 
-BatchDialog::BatchDialog(QWidget* parent)
+BatchDialog::BatchDialog(QWidget* parent, BatchOptionsWidget::Mode mode)
     : QDialog(parent)
+    , mode_(mode)
 {
     setObjectName(QStringLiteral("batchDialog"));
     setWindowTitle(tr("Batch"));
     auto* layout = new QVBoxLayout(this);
-    options_ = new BatchOptionsWidget(this);
+    options_ = new BatchOptionsWidget(this, mode);
     layout->addWidget(options_);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &BatchDialog::accept);
@@ -392,9 +406,36 @@ BatchDialog::BatchDialog(QWidget* parent)
     layout->addWidget(buttons);
 }
 
+bool BatchDialog::event(QEvent* event)
+{
+    const bool handled = QDialog::event(event);
+    if (event->type() == QEvent::LayoutRequest && isVisible()) {
+        // Qt does not grow a window when a wrapped path takes more lines; the
+        // rows below would overlap.
+        const int needed = layout()->totalHeightForWidth(width());
+        if (needed > height()) {
+            resize(width(), needed);
+        }
+    }
+    return handled;
+}
+
 BatchOptions BatchDialog::options() const
 {
     return options_->options();
+}
+
+bool BatchDialog::confirm(const QString& text)
+{
+    return confirmHandler_
+        ? confirmHandler_(text)
+        : QMessageBox::warning(this, windowTitle(), text, QMessageBox::Ok | QMessageBox::Cancel)
+            == QMessageBox::Ok;
+}
+
+bool BatchDialog::confirmAccept(const BatchOptions&)
+{
+    return true;
 }
 
 void BatchDialog::accept()
@@ -410,18 +451,19 @@ void BatchDialog::accept()
         return;
     }
     if (!chosen.overrideOpen && openProbe_ && openProbe_(chosen)) {
-        const QString warning =
-            tr("The action contains an Open command and Override Action “Open” "
-               "Commands is off. The batch will open the action's recorded file instead of "
-               "processing the selected files. Continue?");
-        const bool proceed = confirmHandler_
-            ? confirmHandler_(warning)
-            : QMessageBox::warning(this, windowTitle(), warning,
-                                   QMessageBox::Ok | QMessageBox::Cancel)
-                == QMessageBox::Ok;
-        if (!proceed) {
+        const QString warning = mode_ == BatchOptionsWidget::Mode::Droplet
+            ? tr("The action contains an Open command and Override Action “Open” "
+                 "Commands is off. The droplet will open the action's recorded file instead of "
+                 "processing the dropped files. Continue?")
+            : tr("The action contains an Open command and Override Action “Open” "
+                 "Commands is off. The batch will open the action's recorded file instead of "
+                 "processing the selected files. Continue?");
+        if (!confirm(warning)) {
             return;
         }
+    }
+    if (!confirmAccept(chosen)) {
+        return;
     }
     QDialog::accept();
 }

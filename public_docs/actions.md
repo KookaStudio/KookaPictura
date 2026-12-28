@@ -219,6 +219,40 @@ key or deleting the action restores the command's shortcut.
 
 On Windows, `F1`, `Ctrl+F4` and `Ctrl+F6` are reserved and cannot be assigned.
 
+## Droplets
+
+A **droplet** is a file that runs one action on the images and folders you give
+it, without opening the main window. It holds its own copy of the action, so
+later edits to the action do not change it. Create the droplet again to update
+it.
+
+1. Select the action and choose **File ▸ Automate ▸ Create Droplet…**.
+2. Under **Save Droplet In**, click **Choose…** to pick the `.opd` file.
+3. Set the same options as in **Batch**: overrides, destination, file naming and
+   error handling. With the destination **None**, the action must contain a Save
+   or Save As step. Save writes over the file being processed. Save As writes to
+   the folder and format you recorded, under each file's own name.
+4. On Linux, tick **Also create desktop launcher** to get a `.desktop` file next
+   to the droplet. Flatpak and Snap versions do not offer it.
+5. Click OK.
+
+**Save and Close** replaces your original files. Choose **Folder** to keep them.
+
+To run a droplet, drop files or folders on its launcher. Some file managers ask
+you to allow the launcher first, and some do not accept drops on launchers. You
+can always use a terminal:
+
+```bash
+pictura --droplet "Resize.opd" photo.jpg holiday-photos/
+```
+
+A progress window appears while the files are processed. Add `--headless` to run
+without any window, for example in a script. The exit status is 0 when every file
+was processed, 1 when a file failed or you cancelled, and 2 when the droplet
+could not start.
+
+The launcher stops working if you move the droplet or Kooka Pictura.
+
 ## Saving, loading and resetting sets
 
 - **Save Actions…** saves the selected set as a `.atn` file (one set per file).

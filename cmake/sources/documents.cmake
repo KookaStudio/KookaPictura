@@ -9,6 +9,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/batch_options.h
     crates/pictura-app/cpp/batch_runner.cpp
     crates/pictura-app/cpp/batch_runner.h
+    crates/pictura-app/cpp/droplet_dialog.cpp
+    crates/pictura-app/cpp/droplet_dialog.h
     crates/pictura-app/cpp/bmp_advanced_modes_dialog.cpp
     crates/pictura-app/cpp/bmp_advanced_modes_dialog.h
     crates/pictura-app/cpp/avif_options_dialog.cpp

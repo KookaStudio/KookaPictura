@@ -124,6 +124,8 @@ public:
     // without opening their recorded file. `playbackFinished` reports the end.
     struct BatchPlayback {
         bool overrideOpen = false;
+        // Asked before each step: a reason ends playback with that error.
+        std::function<QString()> stopReason;
     };
     bool playActionForBatch(const QString& setName, const QString& actionName,
                             const BatchPlayback& batch);
@@ -136,6 +138,11 @@ public:
     // The selected set and action names (the action empty for a set row).
     QPair<QString, QString> selectedActionNames() const;
     QString validateBatch(const QJsonObject& options) const;
+    QString validateDroplet(const QJsonObject& options) const;
+    QString dropletText(const QString& name, const QJsonObject& options) const;
+    // Replace the library with a droplet's actions; its options JSON on success,
+    // else empty with the reason in `error`.
+    QJsonObject loadDroplet(const QString& text, QString* error);
     bool actionReachesCommand(const QString& set, const QString& action,
                               const QString& command) const;
     QString lastError() const { return lastError_; }

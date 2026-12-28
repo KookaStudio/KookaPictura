@@ -99,6 +99,25 @@ impl Store {
         table
     }
 
+    /// The preferences a launch would load, without migrating, creating, or
+    /// repairing any file.
+    pub(crate) fn load_read_only(&self, legacy: &Map<String, Json>) -> Load {
+        let table = match read_document(&self.path()) {
+            Local::Current(doc) => doc.table,
+            Local::Future(table) => table,
+            Local::Missing => {
+                let mut table = schema::new_document();
+                let values = schema::legacy_values(legacy);
+                match schema::apply(&mut table, &values, &Map::new(), false) {
+                    Ok(()) => table,
+                    Err(_) => schema::new_document(),
+                }
+            }
+            Local::Invalid(_) | Local::Inaccessible(_) => self.backup_for_recovery(),
+        };
+        self.loaded(&table, false, None)
+    }
+
     pub(crate) fn load(&self, legacy: &Map<String, Json>, defer_legacy_write: bool) -> Load {
         let path = self.path();
         if let Local::Current(doc) = read_document(&path) {

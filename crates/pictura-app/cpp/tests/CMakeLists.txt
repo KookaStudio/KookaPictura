@@ -150,6 +150,8 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_conditional_mode_change
     tst_crop_straighten_photos
     tst_batch_run
+    tst_droplet_dialog
+    tst_droplet_run
     tst_save_format_dialogs
     tst_save_gif_copy
     tst_print
@@ -658,6 +660,8 @@ set_source_files_properties(tst_structured_logging.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_LOGGING_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_ui_localization.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_APP=\"$<TARGET_FILE:pictura>\"")
+set_source_files_properties(tst_droplet_run.cpp PROPERTIES
+    COMPILE_DEFINITIONS "PICTURA_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_image_import.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_preferences_store.cpp PROPERTIES

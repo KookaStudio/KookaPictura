@@ -43,6 +43,37 @@ fn fields(value: &serde_json::Value) -> &Map<String, serde_json::Value> {
 }
 
 #[test]
+fn read_only_load_writes_nothing() {
+    let names = |root: &Path| {
+        let mut names: Vec<_> = fs::read_dir(root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    // Legacy values are used without creating the preferences file.
+    let missing = Fixture::new();
+    let loaded = missing
+        .store
+        .load_read_only(fields(&json!({"historyLogEnabled": true})));
+    assert_eq!(loaded.values["historyLogEnabled"], json!(true));
+    assert!(!loaded.can_clean_legacy);
+    assert!(names(&missing.root).is_empty());
+
+    // A damaged file is neither repaired nor quarantined.
+    let damaged = Fixture::new();
+    damaged.write("not = [toml");
+    let before = names(&damaged.root);
+    damaged.store.load_read_only(&Map::new());
+    assert_eq!(names(&damaged.root), before);
+    assert_eq!(
+        fs::read_to_string(damaged.store.path()).unwrap(),
+        "not = [toml"
+    );
+}
+
+#[test]
 fn migration_guard_checks_under_preference_lock() {
     let fixture = Fixture::new();
     let patch = fields(&json!({"gpuCompute": false})).clone();

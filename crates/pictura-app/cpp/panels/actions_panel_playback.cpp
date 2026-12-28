@@ -180,6 +180,13 @@ void ActionsPanel::advancePlayback()
     }
     advancingPlayback_ = true;
     const auto done = qScopeGuard([this] { advancingPlayback_ = false; });
+    if (batchPlayback_ && batch_.stopReason) {
+        if (const QString reason = batch_.stopReason(); !reason.isEmpty()) {
+            reportError(reason);
+            finishPlayback();
+            return;
+        }
+    }
     updateDocumentFacts();
     const ActionNodeRow step = engine_->playbackNext();
     if (step.stepKind == QLatin1String("finished")
@@ -371,6 +378,37 @@ QString ActionsPanel::validateBatch(const QJsonObject& options) const
     }
     return engine_->validateBatch(
         QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact)));
+}
+
+QString ActionsPanel::validateDroplet(const QJsonObject& options) const
+{
+    if (!engine_) {
+        return tr("The action engine is not available.");
+    }
+    return engine_->validateDroplet(
+        QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact)));
+}
+
+QString ActionsPanel::dropletText(const QString& name, const QJsonObject& options) const
+{
+    return engine_ ? engine_->dropletText(name, QString::fromUtf8(QJsonDocument(options).toJson(
+                                                    QJsonDocument::Compact)))
+                   : QString();
+}
+
+QJsonObject ActionsPanel::loadDroplet(const QString& text, QString* error)
+{
+    if (!engine_) {
+        *error = tr("The action engine is not available.");
+        return {};
+    }
+    const QString options = engine_->loadDroplet(text);
+    if (options.isEmpty()) {
+        *error = engine_->lastError();
+        return {};
+    }
+    refresh();
+    return QJsonDocument::fromJson(options.toUtf8()).object();
 }
 
 bool ActionsPanel::actionReachesCommand(const QString& set, const QString& action,

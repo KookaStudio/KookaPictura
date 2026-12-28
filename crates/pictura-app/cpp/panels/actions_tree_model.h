@@ -147,6 +147,26 @@ public:
         Q_UNUSED(optionsJson)
         return {};
     }
+    // File > Automate > Create Droplet: as validateBatch, for droplet options.
+    virtual QString validateDroplet(const QString& optionsJson) const
+    {
+        Q_UNUSED(optionsJson)
+        return {};
+    }
+    // The `.opd` text, or empty when the options are invalid.
+    virtual QString dropletText(const QString& name, const QString& optionsJson) const
+    {
+        Q_UNUSED(name)
+        Q_UNUSED(optionsJson)
+        return {};
+    }
+    // Replace the library with a droplet's actions and return its options JSON,
+    // or empty with the reason in lastError().
+    virtual QString loadDroplet(const QString& text)
+    {
+        Q_UNUSED(text)
+        return {};
+    }
     // Whether the named action, or one it plays, has an enabled `command` step.
     virtual bool actionReachesCommand(const QString& set, const QString& action,
                                       const QString& command) const

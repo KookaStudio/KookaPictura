@@ -1,13 +1,15 @@
-//! Batch questions answered from the live library.
+//! Batch and droplet questions answered from the live library.
 
-use std::path::Path;
+use core::pin::Pin;
+use std::path::{Path, PathBuf};
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QList, QString, QStringList};
 use pictura_script::batch::{
-    self, error_log_line, override_save_path, resolve_folder, BatchDate, BatchOptions, FileNaming,
-    TOKEN_LABELS,
+    self, error_log_line, override_save_path, resolve_folder, resolve_inputs, BatchDate,
+    BatchOptions, FileNaming, TOKEN_LABELS,
 };
+use pictura_script::droplet::{self, DropletSpec};
 
 impl super::ffi::ActionsEngine {
     pub fn batch_validate(&self, options_json: &QString) -> QString {
@@ -19,6 +21,36 @@ impl super::ffi::ActionsEngine {
             Ok(()) => QString::default(),
             Err(err) => QString::from(err.to_string().as_str()),
         }
+    }
+
+    pub fn droplet_validate(&self, options_json: &QString) -> QString {
+        let options = match serde_json::from_str::<BatchOptions>(&options_json.to_string()) {
+            Ok(options) => options,
+            Err(err) => return QString::from(format!("Invalid droplet options: {err}").as_str()),
+        };
+        match droplet::validate(&options, self.rust().engine.library()) {
+            Ok(()) => QString::default(),
+            Err(err) => QString::from(err.to_string().as_str()),
+        }
+    }
+
+    pub fn droplet_text(&self, name: &QString, options_json: &QString) -> QString {
+        serde_json::from_str::<BatchOptions>(&options_json.to_string())
+            .ok()
+            .and_then(|options| {
+                DropletSpec::create(&name.to_string(), &options, self.rust().engine.library()).ok()
+            })
+            .map(|spec| QString::from(spec.to_json().as_str()))
+            .unwrap_or_default()
+    }
+
+    pub fn droplet_load(mut self: Pin<&mut Self>, text: &QString) -> QString {
+        let options = self.as_mut().engine_mut().load_droplet(&text.to_string());
+        self.as_mut().changed();
+        options
+            .and_then(|options| serde_json::to_string(&options).ok())
+            .map(|json| QString::from(json.as_str()))
+            .unwrap_or_default()
     }
 
     pub fn action_reaches_command(
@@ -56,17 +88,53 @@ fn naming(json: &QString) -> FileNaming {
     serde_json::from_str(&json.to_string()).unwrap_or_default()
 }
 
+fn suffixes(extensions: &QStringList) -> Vec<String> {
+    extensions
+        .iter()
+        .map(|ext| ext.to_string().trim_start_matches('.').to_lowercase())
+        .collect()
+}
+
+fn path_list(paths: &[PathBuf]) -> QStringList {
+    to_qstringlist(paths.iter().map(|path| path.to_string_lossy().into_owned()))
+}
+
 pub(super) fn batch_resolve_folder(
     root: &QString,
     recurse: bool,
     extensions: &QStringList,
 ) -> QStringList {
-    let extensions: Vec<String> = extensions
+    path_list(&resolve_folder(
+        Path::new(&root.to_string()),
+        recurse,
+        &suffixes(extensions),
+    ))
+}
+
+pub(super) fn batch_resolve_inputs(
+    paths: &QStringList,
+    recurse: bool,
+    extensions: &QStringList,
+) -> QStringList {
+    let paths: Vec<PathBuf> = paths
         .iter()
-        .map(|ext| ext.to_string().trim_start_matches('.').to_lowercase())
+        .map(|path| PathBuf::from(path.to_string()))
         .collect();
-    let paths = resolve_folder(Path::new(&root.to_string()), recurse, &extensions);
-    to_qstringlist(paths.iter().map(|path| path.to_string_lossy().into_owned()))
+    path_list(&resolve_inputs(&paths, recurse, &suffixes(extensions)))
+}
+
+pub(super) fn droplet_desktop_entry(
+    name: &QString,
+    program: &QString,
+    droplet_path: &QString,
+) -> QString {
+    droplet::desktop_entry(
+        &name.to_string(),
+        &program.to_string(),
+        &droplet_path.to_string(),
+    )
+    .map(|entry| QString::from(entry.as_str()))
+    .unwrap_or_default()
 }
 
 pub(super) fn batch_token_labels() -> QStringList {
