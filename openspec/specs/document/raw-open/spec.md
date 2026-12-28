@@ -43,11 +43,12 @@ it is routed by the signature alone.
 ### Requirement: An interactive raw open shows Pictura Raw before the document
 
 An interactive raw open SHALL decode the file off the GUI thread, then show the
-Pictura Raw dialog on the decoded image before any document opens. OK SHALL
-develop the image at full size with the dialog's settings and open a new
-16-bit RGB document named after the file, with one opaque Background-style
-layer and one "Open" history state. Cancel SHALL open no document and report
-the open as cancelled.
+Pictura Raw dialog on the decoded image before any document opens. OK without
+Shift SHALL develop the image at full size with the dialog's settings and open
+a new 16-bit RGB document named after the file, with one opaque
+Background-style layer and one "Open" history state. OK with Shift SHALL open
+the file as a Smart Object (`document/raw-smart-object`). Cancel SHALL open no
+document and report the open as cancelled.
 
 #### Scenario: OK opens a 16-bit document [raw_open_dialog_ok]
 

@@ -68,7 +68,8 @@ pub use linear::{is_linear_dng, is_linear_raw, read_linear_dng, read_linear_raw,
 pub use opcodes::DngOpcodes;
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{
-    raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix, RawFormat,
+    holds_raw_image, raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0,
+    sniff_raw_prefix, RawFormat,
 };
 pub use write::{
     dng_preview_update_edge, read_original_raw, rewrite_dng, write_dng, DngCompatibility,

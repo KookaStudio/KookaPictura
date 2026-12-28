@@ -13,6 +13,7 @@
 #include "layers_panel_model.h"
 #include "layers_tree_view.h"
 #include "layers_row_actions.h"
+#include "pictura_raw_dialog.h"
 #include "smart_filter_blending_dialog.h"
 
 #include "api/layers_bridge.h"
@@ -21,6 +22,7 @@
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QModelIndex>
 #include <QtCore/QPoint>
+#include <QtCore/QPointer>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
@@ -341,7 +343,8 @@ void LayersPanel::populateSmartFiltersGroupMenu(QMenu& menu, const QString& path
     QAction* clear = menu.addAction(tr("Clear Smart Filters"));
     clear->setEnabled(view_ != nullptr);
     connect(clear, &QAction::triggered, this, [this, base] {
-        if (view_ && clear_layer_smart_filters(*view_, base)) {
+        const QPointer<LayersPanel> self(this);
+        if (view_ && removeSmartFilters(this, *view_, base, -1) && self) {
             refresh();
         }
     });
@@ -353,7 +356,8 @@ void LayersPanel::populateSmartFilterMenu(QMenu& menu, const QString& path)
     const int index = smartFilterIndex(path);
 
     QAction* blend = menu.addAction(tr("Edit Smart Filter Blending Options…"));
-    blend->setEnabled(view_ && index >= 0 && index < layer_smart_filter_count(*view_, base));
+    blend->setEnabled(view_ && index >= 0 && index < layer_smart_filter_count(*view_, base)
+                      && !layer_smart_filter_develops_raw(*view_, base, index));
     connect(blend, &QAction::triggered, this, [this, base, index] {
         if (!view_) {
             return;
@@ -384,7 +388,8 @@ void LayersPanel::populateSmartFilterMenu(QMenu& menu, const QString& path)
 
     QAction* remove = menu.addAction(tr("Delete Smart Filter"));
     connect(remove, &QAction::triggered, this, [this, base, index] {
-        if (view_ && delete_layer_smart_filter(*view_, base, index)) {
+        const QPointer<LayersPanel> self(this);
+        if (view_ && removeSmartFilters(this, *view_, base, index) && self) {
             refresh();
         }
     });

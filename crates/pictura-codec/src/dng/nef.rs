@@ -48,6 +48,13 @@ pub(super) fn is_nef(tiff: &Tiff, first: u64) -> bool {
             .is_some_and(|m| m.to_uppercase().starts_with("NIKON"))
 }
 
+/// Whether a NEF named by [`is_nef`] holds the CFA image `read_nef` needs, not
+/// a rendered picture that kept the camera's `Make`.
+pub(super) fn has_sensor_image(tiff: &Tiff, first: u64) -> bool {
+    tiff.ifd(first)
+        .is_ok_and(|ifd| sensor_ifd(&Tags { tiff, ifd: &ifd }).is_ok())
+}
+
 /// The Nikon maker note: `Nikon\0`, a version, two pad bytes, then a TIFF
 /// whose offsets are relative to its own header at byte 10. A maker note
 /// without the `Nikon\0` prefix counts as none; a prefixed one whose TIFF

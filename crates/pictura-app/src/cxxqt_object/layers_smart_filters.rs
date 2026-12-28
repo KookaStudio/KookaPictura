@@ -120,6 +120,24 @@ pub mod ffi {
         /// filters.
         fn clear_layer_smart_filters(view: Pin<&mut PictureView>, layer_path: &QString) -> bool;
 
+        /// Whether filter `i` on `layer_path`, or any of them when `i` is
+        /// negative, develops the layer's embedded raw file instead of running
+        /// in the filter chain. Its blend mode and opacity have no effect.
+        fn layer_smart_filter_develops_raw(
+            view: &PictureView,
+            layer_path: &QString,
+            i: i32,
+        ) -> bool;
+
+        /// `delete_layer_smart_filter`, or `clear_layer_smart_filters` when `i`
+        /// is negative, as a document job: removing a raw develop filter
+        /// develops the whole file again. False when nothing started.
+        fn start_smart_filter_removal(
+            view: Pin<&mut PictureView>,
+            layer_path: &QString,
+            i: i32,
+        ) -> bool;
+
         /// Whether the smart-object layer at `layer_path` carries a filter mask.
         fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QString) -> bool;
 

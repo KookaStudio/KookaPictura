@@ -15,8 +15,11 @@
 //! `FXid`/`FEid`/`FMsk` render caches are not authored (the baked proxy carries
 //! the pixels).
 
-use pictura_core::{FilterMask, Layer, PicturaRawSettings, SmartFilter};
+use pictura_core::{
+    FilterMask, Layer, PicturaRawSettings, SmartFilter, SmartObject, SmartObjectKind,
+};
 
+use crate::descriptor::{get_object_item, set_object_item, DescValue};
 use crate::error::PsdError;
 
 mod codec;
@@ -52,6 +55,39 @@ pub fn attach_pictura_raw_filter(
     selection: Option<FilterMask>,
 ) -> Result<(), PsdError> {
     crate::smart_filter::attach_smart_filter(layer, new_filter(settings), selection)
+}
+
+/// Pictura's private `Fltr` key: the settings develop the object's embedded raw
+/// file, with an absolute white balance, instead of filtering its pixels.
+const RAW_DEVELOP_KEY: &[u8] = b"PkRw";
+
+/// The camera-raw filter record that develops an embedded raw file with
+/// `settings` (#1466).
+pub fn raw_develop_filter(settings: &PicturaRawSettings) -> SmartFilter {
+    let mut fltr = encode_pictura_raw_fltr(settings);
+    if let DescValue::Object { items, .. } = &mut fltr {
+        set_object_item(items, RAW_DEVELOP_KEY, DescValue::Bool(true));
+    }
+    SmartFilter {
+        options: crate::descriptor::write_descriptor(&fltr).into(),
+        ..new_filter(settings)
+    }
+}
+
+/// Whether `filter` is a [`raw_develop_filter`] record.
+pub fn is_raw_develop_filter(filter: &SmartFilter) -> bool {
+    filter.filter_id == CAMERA_RAW_FILTER_ID
+        && matches!(
+            crate::camera_raw_options(&filter.options),
+            Ok(DescValue::Object { items, .. })
+                if matches!(get_object_item(&items, RAW_DEVELOP_KEY), Some(DescValue::Bool(true)))
+        )
+}
+
+/// Whether `object` embeds a camera raw file.
+pub fn is_raw_smart_object(object: &SmartObject) -> bool {
+    object.kind == SmartObjectKind::Embedded
+        && object.payload().is_some_and(crate::dng::holds_raw_image)
 }
 
 fn new_filter(settings: &PicturaRawSettings) -> SmartFilter {

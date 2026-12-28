@@ -34,6 +34,15 @@ fn apply_raw(
     }
 }
 
+/// Whether the edit at `path` appends a smart filter, whose mask takes the
+/// selection; redeveloping an embedded raw file does not (#1466).
+fn takes_selection(doc: &Document, path: &str) -> bool {
+    pictura_render::can_replace_smart_object_contents(doc, path)
+        && !pictura_render::resolve_path(doc, path)
+            .and_then(|layer| layer.smart_object())
+            .is_some_and(pictura_codec::is_raw_smart_object)
+}
+
 /// Start `Filter > Pictura Raw…` on `path` as a busy-bar document job: the
 /// filter runs on a worker over a snapshot and lands as one "Pictura Raw"
 /// state, damaging the layer's reach before and after. False (nothing started)
@@ -57,7 +66,7 @@ pub(in crate::cxxqt_object) fn start_pictura_raw_job(
         .session
         .doc
         .as_ref()
-        .is_some_and(|doc| pictura_render::can_replace_smart_object_contents(doc, &path));
+        .is_some_and(|doc| takes_selection(doc, &path));
     let landed_path = path.clone();
     let selection = super::filter_tools::smart_apply::selection_mask(rust);
     // ponytail: the engine has no cancel checkpoints; a cancelled job's worker
@@ -147,7 +156,7 @@ impl qobject::PictureView {
             .session
             .doc
             .as_ref()
-            .is_some_and(|doc| pictura_render::can_replace_smart_object_contents(doc, &path));
+            .is_some_and(|doc| takes_selection(doc, &path));
         let applied = {
             let mut rust = self.as_mut().rust_mut();
             let mask = super::filter_tools::smart_apply::selection_mask(&rust);

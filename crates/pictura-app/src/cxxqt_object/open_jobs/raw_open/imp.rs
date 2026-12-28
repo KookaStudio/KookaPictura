@@ -14,6 +14,7 @@ use pictura_codec::{
 use pictura_core::{
     BitDepth, Document, PicturaRawSettings, PsdRect, Samples, SourceChannels, SourcePlanes,
 };
+pub(super) use pictura_render::raw_develop::{develop_pixels, developed_size, to8};
 use pictura_render::DocumentComposite;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -26,9 +27,6 @@ const IFD0_BEFORE: u64 = 64 * 1024;
 const IFD0_AFTER: u64 = 64 * 1024;
 /// The long side of the preview copy kept beside the full source.
 const PREVIEW_EDGE: usize = 1024;
-const MIN_TEMPERATURE: f64 = 2000.0;
-const MAX_TEMPERATURE: f64 = 50000.0;
-const TINT_REACH: f64 = 150.0;
 
 /// The camera metadata the dialog shows beside the histogram and in its status
 /// bar, captured while the raw bytes are already in hand.
@@ -88,29 +86,6 @@ pub(in crate::cxxqt_object) struct PendingRaw {
         pictura_core::memory::Reservation<'static>,
         pictura_core::memory::Reservation<'static>,
     )>,
-}
-
-/// The size the develop produces: the default crop, turned by the
-/// orientation.
-pub(super) fn developed_size(look: &RawLook, camera: &CameraRgb) -> (usize, usize) {
-    let whole = |value: f64| {
-        if value.is_finite() {
-            value.round().max(0.0) as usize
-        } else {
-            0
-        }
-    };
-    let x = whole(look.crop.x).min(camera.width.saturating_sub(1));
-    let y = whole(look.crop.y).min(camera.height.saturating_sub(1));
-    let (w, h) = (
-        whole(look.crop.width).clamp(1, camera.width.saturating_sub(x).max(1)),
-        whole(look.crop.height).clamp(1, camera.height.saturating_sub(y).max(1)),
-    );
-    if (5..=8).contains(&look.orientation) {
-        (h, w)
-    } else {
-        (w, h)
-    }
 }
 
 fn raw_photo_info(path: &str, bytes: &[u8], width: usize, height: usize) -> RawPhotoInfo {
@@ -185,6 +160,27 @@ pub(super) fn decode_pending_from_bytes(
     stores: &RawStores,
     progress: &dyn Fn(u8, &str),
 ) -> Result<PendingRaw, String> {
+    let file = Path::new(path);
+    decode_with_record(path, bytes, budget, progress, |key, is_dng| {
+        if is_dng && stores.ignore_dng_sidecar {
+            pictura_codec::raw_xmp(bytes)
+                .filter(|packet| pictura_codec::raw_xmp_has_settings(packet))
+                .or_else(|| store::read_database(file, key, stores))
+        } else {
+            store::read_record(file, key, stores).or_else(|| pictura_codec::raw_xmp(bytes))
+        }
+    })
+}
+
+/// Decode `bytes`, seeding from the settings record `record` finds for the
+/// file's settings key and whether it is a DNG.
+pub(super) fn decode_with_record(
+    path: &str,
+    bytes: &[u8],
+    budget: &ImageBudget,
+    progress: &dyn Fn(u8, &str),
+    record: impl FnOnce(&str, bool) -> Option<Vec<u8>>,
+) -> Result<PendingRaw, String> {
     progress(25, "Decoding raw data");
     let source = pictura_codec::decode_raw_source(bytes, budget).map_err(reason)?;
     progress(85, "Preparing preview");
@@ -192,13 +188,7 @@ pub(super) fn decode_pending_from_bytes(
     let preview_look = scaled_look(&source.look, &source.camera, &preview);
     let key = pictura_codec::raw_settings_key(bytes);
     let is_dng = pictura_codec::sniff_raw(bytes) == Some(pictura_codec::RawFormat::Dng);
-    let record = if is_dng && stores.ignore_dng_sidecar {
-        pictura_codec::raw_xmp(bytes)
-            .filter(|packet| pictura_codec::raw_xmp_has_settings(packet))
-            .or_else(|| store::read_database(Path::new(path), &key, stores))
-    } else {
-        store::read_record(Path::new(path), &key, stores).or_else(|| pictura_codec::raw_xmp(bytes))
-    };
+    let record = record(&key, is_dng);
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);
     let info = RawPhotoInfo {
@@ -230,9 +220,17 @@ pub(super) fn scaled_look(look: &RawLook, full: &CameraRgb, copy: &CameraRgb) ->
 /// Every control `record` sets, over Temperature and Tint at the rounded
 /// as-shot white balance; a record labelled As Shot keeps the as-shot values.
 pub(super) fn seed_settings(record: Option<&[u8]>, as_shot: WhiteBalance) -> PicturaRawSettings {
-    let mut seed = record
+    let seed = record
         .map(pictura_codec::pictura_raw_from_xmp)
         .unwrap_or_default();
+    with_as_shot(seed, as_shot)
+}
+
+/// `seed` with the rounded as-shot white balance where it names none.
+pub(super) fn with_as_shot(
+    mut seed: PicturaRawSettings,
+    as_shot: WhiteBalance,
+) -> PicturaRawSettings {
     let keep_as_shot = seed.mode.white_balance == Some(*b"AsSh");
     let basic = &mut seed.basic;
     if keep_as_shot || basic.temperature.is_none() {
@@ -259,70 +257,6 @@ pub(super) fn save_settings(
         &labelled,
         stores,
     )
-}
-
-/// Split the absolute white balance out of `settings` for the colour stage;
-/// what remains runs in the relative develop stages.
-pub(super) fn split_white_balance(
-    settings: &PicturaRawSettings,
-    as_shot: WhiteBalance,
-) -> (WhiteBalance, PicturaRawSettings) {
-    let white_balance = WhiteBalance {
-        temperature: settings
-            .basic
-            .temperature
-            .unwrap_or(as_shot.temperature)
-            .clamp(MIN_TEMPERATURE, MAX_TEMPERATURE),
-        tint: settings
-            .basic
-            .tint
-            .unwrap_or(as_shot.tint)
-            .clamp(-TINT_REACH, TINT_REACH),
-    };
-    let mut rest = settings.clone();
-    rest.basic.temperature = None;
-    rest.basic.tint = None;
-    (white_balance, rest)
-}
-
-/// Develop `camera` with `settings`: the colour stage at the settings' white
-/// balance, the Exposure joining `BaselineExposure` in linear light so a
-/// negative one recovers what the baseline would clip (#1648), then the
-/// other Pictura Raw controls at 16 bits.
-pub(super) fn develop_pixels(
-    camera: CameraRgb,
-    look: &RawLook,
-    as_shot: WhiteBalance,
-    settings: &PicturaRawSettings,
-) -> Result<DevelopedRgb, String> {
-    let (white_balance, mut rest) = split_white_balance(settings, as_shot);
-    let exposure = rest.basic.exposure.take().filter(|v| v.is_finite());
-    let exposed;
-    let look = match exposure {
-        Some(stops) if stops != 0.0 => {
-            let mut l = look.clone();
-            l.color.baseline_exposure += stops;
-            exposed = l;
-            &exposed
-        }
-        _ => look,
-    };
-    let mut developed = pictura_codec::develop_raw(camera, look, white_balance).map_err(reason)?;
-    let (width, height, rgb) = pictura_render::render_pictura_raw_rgb16_sized(
-        developed.width,
-        developed.height,
-        &developed.rgb,
-        &rest,
-    )
-    .map_err(|error| error.to_string())?;
-    developed.width = width;
-    developed.height = height;
-    developed.rgb = rgb;
-    Ok(developed)
-}
-
-pub(super) fn to8(v: u16) -> u8 {
-    ((v as u32 + 128) / 257) as u8
 }
 
 /// The preview copy developed with `settings`, as RGBA8, its long side at
@@ -389,7 +323,7 @@ pub(super) fn raw_document(name: &str, developed: &DevelopedRgb, gpu: bool) -> O
     Some(doc)
 }
 
-fn document_name(path: &str) -> String {
+pub(super) fn document_name(path: &str) -> String {
     Path::new(path)
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())

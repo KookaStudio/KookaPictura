@@ -8,6 +8,7 @@ mod processor;
 mod save_dng;
 #[cfg(test)]
 mod save_dng_tests;
+mod smart_object;
 mod store;
 #[cfg(test)]
 mod store_tests;
@@ -34,5 +35,7 @@ pub use save_dng::{
     raw_dng_default_path, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
     raw_save_dng_running, raw_save_dng_start,
 };
-
+pub use smart_object::{
+    open_raw_smart_object_start, raw_smart_object_preview_start, raw_smart_object_suffix,
+};
 pub use update::{raw_can_export_settings, raw_source_is_dng, raw_start_settings_update};

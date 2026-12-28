@@ -189,6 +189,10 @@ pub(super) fn embedded_key_for_host(so: &SmartObject, host: Option<u64>) -> u64 
     host.hash(&mut hasher);
     so.nesting.hash(&mut hasher);
     so.stack_mode.hash(&mut hasher);
+    if let Some(filter) = crate::raw_object::develop_filter(so) {
+        filter.options.ident().hash(&mut hasher);
+        crate::raw_object::develop_enabled(so, filter).hash(&mut hasher);
+    }
     text_state_hash().hash(&mut hasher);
     hasher.finish()
 }

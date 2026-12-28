@@ -22,13 +22,20 @@ use super::layer_ops::{resolve_path, resolve_path_mut};
 /// group, an adjustment layer, a non-embedded object, an empty/undecodable
 /// payload, or an unrenderable rect. On success the layer's color channels hold
 /// the filtered source at the layer rect, alpha is preserved, and the settings
-/// are attached to the camera-raw smart filter.
+/// are attached to the camera-raw smart filter. An object that embeds a camera
+/// raw file is redeveloped with the settings instead (#1466).
 pub fn apply_pictura_raw(
     doc: &mut Document,
     path: &str,
     settings: &PicturaRawSettings,
     selection: Option<FilterMask>,
 ) -> bool {
+    let embeds_raw = resolve_path(doc, path)
+        .and_then(|layer| layer.smart_object())
+        .is_some_and(pictura_codec::is_raw_smart_object);
+    if embeds_raw {
+        return crate::raw_object::edit_develop_settings(doc, path, settings);
+    }
     apply_with_raw_geometry(doc, path, settings, selection, apply_smart_pixels)
 }
 

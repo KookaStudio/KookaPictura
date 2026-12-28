@@ -59,6 +59,20 @@ pub fn sniff_raw(bytes: &[u8]) -> Option<RawFormat> {
         .or_else(|| arw::is_arw(&tiff, first).then_some(RawFormat::Arw))
 }
 
+/// Whether an embedded file is a camera raw. [`sniff_raw`] names a NEF or an
+/// ARW by its `Make`, which an exported TIFF keeps too, so those must also hold
+/// a sensor image.
+pub fn holds_raw_image(bytes: &[u8]) -> bool {
+    let holds = |check: fn(&Tiff, u64) -> bool| {
+        Tiff::parse(bytes).is_ok_and(|(tiff, first)| check(&tiff, first))
+    };
+    match sniff_raw(bytes) {
+        Some(RawFormat::Nef) => holds(nef::has_sensor_image),
+        Some(RawFormat::Arw) => holds(arw::has_sensor_image),
+        found => found.is_some(),
+    }
+}
+
 /// Whether `prefix`, the start of a file, is a supported raw container. Only
 /// IFD0's entry table (and, for a NEF or an ARW, its `Make` value) is read, so the
 /// prefix need not hold the other values.

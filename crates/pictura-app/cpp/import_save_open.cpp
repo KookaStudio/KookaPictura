@@ -608,6 +608,7 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
         return;
     }
     QString settings = raw_seed_settings(*view);
+    bool asObject = false;
     if (interactive) {
         const QString name = documents_.docAt(index)->displayName;
         const quint64 token = documents_.docAt(index)->token;
@@ -636,10 +637,15 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
                 return;
             }
             settings = dialog.settingsText();
+            asObject = dialog.openAsObject();
             break;
         }
     }
-    open_raw_develop_start(*view, settings);
+    if (asObject) {
+        open_raw_smart_object_start(*view, settings);
+    } else {
+        open_raw_develop_start(*view, settings);
+    }
 }
 
 void ImportSaveCoordinator::saveRawSettings(PictureView* view, quint64 token, const QString& name,

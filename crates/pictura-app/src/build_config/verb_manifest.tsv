@@ -121,6 +121,7 @@ free	open_pdf_page_start	open_pdf_page_start	api/document_bridge.h	pictura_app/s
 free	open_pdf_start	open_pdf_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_psd_start	open_psd_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_raw_develop_start	open_raw_develop_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	open_raw_smart_object_start	open_raw_smart_object_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_raw_start	open_raw_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_set_delay	open_set_delay	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	open_smart_object_start	open_smart_object_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
@@ -163,6 +164,8 @@ free	raw_save_dng_running	raw_save_dng_running	api/document_bridge.h	pictura_app
 free	raw_save_dng_start	raw_save_dng_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_settings	raw_save_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_seed_settings	raw_seed_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_smart_object_preview_start	raw_smart_object_preview_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_smart_object_suffix	raw_smart_object_suffix	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_sniff_path	raw_sniff_path	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_source_is_dng	raw_source_is_dng	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_start_settings_update	raw_start_settings_update	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
@@ -1007,6 +1010,7 @@ free	layer_remove_white_matte	layer_remove_white_matte	api/layers_bridge.h	pictu
 free	layer_selection_anchor	layer_selection_anchor	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	layer_smart_filter_blend_mode	layer_smart_filter_blend_mode	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_count	layer_smart_filter_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
+free	layer_smart_filter_develops_raw	layer_smart_filter_develops_raw	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_edit_kind	layer_smart_filter_edit_kind	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_kinds	layer_smart_filter_kinds	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_mask_disabled	layer_smart_filter_mask_disabled	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
@@ -1250,6 +1254,7 @@ free	solo_restore	solo_restore	api/layers_bridge.h	pictura_app/src/cxxqt_object/
 free	solo_set	solo_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	stamp_selected_run	stamp_selected_run	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
 free	stamp_visible_run	stamp_visible_run	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
+free	start_smart_filter_removal	start_smart_filter_removal	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	style_builtin_count	style_builtin_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	style_builtin_name	style_builtin_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	style_builtin_preset	style_builtin_preset	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h

@@ -312,6 +312,9 @@ private:
     // fallback, a failure, or (for Done) the save in the status bar.
     void saveRawSettings(PictureView* view, quint64 token, const QString& name,
                          const QString& settings, bool saveOnly);
+    // Reopen the raw dialog on the raw file a Smart Object embeds (#1466).
+    // True when OK redeveloped the layer.
+    bool editRawContents(PictureView& origin, const QString& layerPath);
     void handlePdfProbeFinished(PictureView* view, const PdfProbe& probe,
                                 const QString& status, const QStringList& warnings);
     void startPdfProbe(const QString& path, bool interactive, const QString& password,
