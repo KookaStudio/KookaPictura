@@ -10,5 +10,7 @@ Tab navigation takes precedence over the panel visibility shortcut when enabled,
 
 The artwork check composites each SVG onto real theme surfaces and requires 3:1 contrast for at least 20% of the alpha-weighted painted area and a minimum of four pixels at 32 px. Internal detail, anti-aliasing and the perceived weight of each stroke require visual review using the inventory in surfaces.md.
 
+Light icons retain the Sol geometry. At native tool and panel sizes, use opaque ink for contours and pale paper for selected interior faces. Keep semantic gradients, accent colours and transparent openings. Check the original [CS6 workspace study](https://www.photoshopessentials.com/basics/interface-cs6/) and [middle light interface](https://www.photoshopforphotographers.com/pscs6/downloads/Photoshop-interface.pdf) for visual weight only. No reference artwork enters the build.
+
 ## Risks
 Offscreen tests cannot exercise a desktop AT-SPI bus or verify human perception of every small glyph. Inspect both on a Linux desktop. Custom artwork roots may lack variants and need legacy rendering.

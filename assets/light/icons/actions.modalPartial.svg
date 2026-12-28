@@ -2,6 +2,6 @@
   <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
     <rect x="2" y="3" width="12" height="10" rx="1" />
     <path d="M2 6h12" />
-    <path d="M8 6h5v6H8z" fill="currentColor" stroke="none" fill-opacity="0.584" />
+    <path d="M8 6h5v6H8z" fill="currentColor" stroke="none" fill-opacity="0.35" />
   </g>
 </svg>

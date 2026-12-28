@@ -1,5 +1,5 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <path d="M3 18V5h15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
   <path d="M2 3h4v4H2Z M16 3h4v4h-4Z M2 16h4v4H2Z M9 9h5v5H9Z M16 16h5v5h-5Z" fill="currentColor" fill-rule="evenodd" opacity="1" />
-  <path d="M16 9h5v5h-5Z M9 16h5v5H9Z" fill="currentColor" fill-rule="evenodd" opacity="0.648" />
+  <path d="M16 9h5v5h-5Z M9 16h5v5H9Z" fill="currentColor" fill-rule="evenodd" opacity=".45" />
 </svg>

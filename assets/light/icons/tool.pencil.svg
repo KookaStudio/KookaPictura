@@ -1,8 +1,8 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
   <defs>
     <linearGradient x2="0" y2="1" id="shade">
-      <stop offset="0" stop-color="currentColor" stop-opacity="0.885" />
-      <stop offset="1" stop-color="currentColor" stop-opacity="0.491" />
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.853" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.347" />
     </linearGradient>
   </defs>
   <g transform="translate(-0.3263433814 -1.8158584535) scale(0.996068152)">

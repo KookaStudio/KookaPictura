@@ -1,8 +1,8 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
   <defs>
     <linearGradient id="ruler" x2="0%" y2="100%">
-      <stop stop-color="currentColor" stop-opacity="0.532" />
-      <stop offset="1" stop-color="currentColor" stop-opacity="0.321" />
+      <stop stop-color="currentColor" stop-opacity="0.4" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.13" />
     </linearGradient>
   </defs>
   <rect x="3.35" y="7.65" width="17.3" height="8.7" rx=".45" fill="url(#ruler)" />

@@ -1,8 +1,8 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
   <defs>
     <linearGradient id="sun" x2="45%" y2="100%">
-      <stop stop-color="currentColor" stop-opacity="0.875" />
-      <stop offset="1" stop-color="currentColor" stop-opacity="0.470" />
+      <stop stop-color="currentColor" stop-opacity="0.84" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.32" />
     </linearGradient>
   </defs>
   <circle cx="10.4" cy="10.4" r="3.55" fill="url(#sun)" />

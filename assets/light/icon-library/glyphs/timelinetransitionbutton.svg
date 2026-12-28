@@ -2,8 +2,8 @@
   <g fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round">
     <defs>
       <linearGradient id="fade" x1="100%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="currentColor" stop-opacity="0.704" />
-        <stop offset="100%" stop-color="currentColor" stop-opacity="0.353" />
+        <stop offset="0%" stop-color="currentColor" stop-opacity=".62" />
+        <stop offset="100%" stop-color="currentColor" stop-opacity=".17" />
       </linearGradient>
     </defs>
     <path d="M4.5 19.5l15-15v15Z" fill="url(#fade)" stroke="none" />

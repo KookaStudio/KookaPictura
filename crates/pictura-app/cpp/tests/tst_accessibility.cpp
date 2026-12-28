@@ -64,6 +64,7 @@ private slots:
     void modes();
     void selectedLayerContrast();
     void lightArtwork();
+    void lightIconDetails();
 };
 
 void AccessibilityTest::controls()
@@ -453,6 +454,55 @@ void AccessibilityTest::selectedLayerContrast()
                         QVERIFY(painted > 5);
                     }
                 }
+            }
+        }
+    }
+}
+
+void AccessibilityTest::lightIconDetails()
+{
+    using Family = Theme::ThemeFamily;
+    const auto previous = Theme::currentFamily();
+    const int level = Theme::currentLevel();
+    const auto restore = qScopeGuard([&] { Theme::apply(previous, level); });
+    const QSize tool = Toolbox::iconSizeForDpi(96);
+    struct Sample {
+        const char* id;
+        QSize size;
+        int paperPixels;
+    };
+    const Sample samples[] = {
+        {"tool.hand", tool, 40},
+        {"tool.rotateview", tool, 15},
+        {"tool.blur", tool, 40},
+        {"tool.pen", tool, 20},
+        {"tool.eraser", tool, 12},
+        {"adjustments.vibrance", {24, 24}, 4},
+        {"adjustments.selective-color", {24, 24}, 60},
+        {"adjustments.photo-filter", {24, 24}, 8},
+        {"adjustments.channel-mixer", {24, 24}, 8},
+        {"layers.kindShape", {16, 16}, 20},
+        {"layers.lockAlpha", {16, 16}, 20},
+    };
+    for (Family family : {Family::Light, Family::Sand, Family::Flamingo}) {
+        Theme::apply(family, Theme::kDefaultLevel);
+        for (const auto& sample : samples) {
+            const auto glyph = icon(QString::fromLatin1(sample.id));
+            for (int scale : {1, 2}) {
+                const auto image = glyph.pixmap(sample.size, qreal(scale)).toImage();
+                QCOMPARE(image.size(), sample.size * scale);
+                int paper = 0;
+                int ink = 0;
+                for (int y = 0; y < image.height(); ++y) {
+                    for (int x = 0; x < image.width(); ++x) {
+                        const QColor pixel = image.pixelColor(x, y);
+                        if (pixel.alpha() < 200) continue;
+                        paper += pixel.lightness() > 235;
+                        ink += pixel.lightness() < 100;
+                    }
+                }
+                QVERIFY2(paper >= sample.paperPixels * scale * scale, sample.id);
+                QVERIFY2(ink >= 8 * scale * scale, sample.id);
             }
         }
     }

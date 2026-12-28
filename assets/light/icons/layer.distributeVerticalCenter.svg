@@ -1,7 +1,7 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <path fill="currentColor" opacity="0.891" d="M 2.949,7.135 V 8.305 H 8.5 V 7.135 Z m 12.551,0 v 1.17 h 5.551 V 7.135 Z M 2.949,15.445 v 1.17 h 2.852 v -1.17 z m 15.25,0 v 1.17 h 2.852 v -1.17 z" />
-  <path d="M8.5 5.18h7v5.08h-7Z" fill="currentColor" opacity="0.910" />
-  <path d="M8.5 5.18h7v1.11h-7Z" fill="currentColor" opacity="0.738" />
-  <rect x="5.93" y="13.47" width="12.14" height="5.12" fill="currentColor" fill-opacity="0.437" />
+  <path fill="currentColor" opacity=".83" d="M 2.949,7.135 V 8.305 H 8.5 V 7.135 Z m 12.551,0 v 1.17 h 5.551 V 7.135 Z M 2.949,15.445 v 1.17 h 2.852 v -1.17 z m 15.25,0 v 1.17 h 2.852 v -1.17 z" />
+  <path d="M8.5 5.18h7v5.08h-7Z" fill="currentColor" opacity=".86" />
+  <path d="M8.5 5.18h7v1.11h-7Z" fill="currentColor" opacity=".59" />
+  <rect x="5.93" y="13.47" width="12.14" height="5.12" fill="currentColor" fill-opacity="0.12" />
   <path fill="currentColor" d="m 5.34,12.881 v 6.299 H 18.66 v -6.299 z m 1.18,1.18 H 17.48 V 18 H 6.52 Z" />
 </svg>

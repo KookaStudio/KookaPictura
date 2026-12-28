@@ -1,8 +1,8 @@
 <svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <defs>
     <linearGradient id="mask-shading" x2="0%" y2="100%">
-      <stop stop-color="currentColor" stop-opacity="0.649" />
-      <stop offset="1" stop-color="currentColor" stop-opacity="0.314" />
+      <stop stop-color="currentColor" stop-opacity=".55" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".12" />
     </linearGradient>
   </defs>
   <g transform="scale(1.5)" stroke="currentColor" stroke-linejoin="round">

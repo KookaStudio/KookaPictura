@@ -1,12 +1,11 @@
-<svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+<svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <defs>
-    <radialGradient cx="50%" cy="38%" r="66%" id="shade">
-      <stop offset="0" stop-color="currentColor" stop-opacity="0.601" />
-      <stop offset=".28" stop-color="currentColor" stop-opacity="0.633" />
-      <stop offset=".61" stop-color="currentColor" stop-opacity="0.797" />
-      <stop offset="1" stop-color="currentColor" stop-opacity="0.933" />
+    <radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="12" cy="10" r="6.5">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset=".25" stop-color="#fff" />
+      <stop offset=".55" stop-color="#bcbcbc" />
+      <stop offset=".92" stop-color="currentColor" />
     </radialGradient>
   </defs>
-  <path d="M3.25 4.55h17.5L12 21Z" fill="url(#shade)" />
-  <path fill="currentColor" opacity="0.880" d="M 3.25,4.16 A 0.39,0.39 0 0 0 2.906,4.732 l 8.75,16.451 a 0.39,0.39 0 0 0 0.688,0 l 8.75,-16.451 A 0.39,0.39 0 0 0 20.75,4.16 Z M 3.898,4.939 H 20.102 L 12,20.17 Z" />
+  <path d="M3.25 4.55h17.5L12 21Z" fill="url(#shade)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
 </svg>
