@@ -76,7 +76,7 @@ void stylePage(QWidget* page)
 {
     page->setAutoFillBackground(true);
     QPalette palette = page->palette();
-    palette.setColor(QPalette::Window, Theme::panelColor());
+    palette.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-panel")));
     page->setPalette(palette);
 }
 } // namespace

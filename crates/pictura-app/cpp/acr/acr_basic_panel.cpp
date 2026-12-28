@@ -60,6 +60,7 @@ AcrBasicPanel::AcrBasicPanel(AcrSettings* settings, QWidget* parent,
     defaultButton->setFlat(true);
     links->addWidget(autoButton);
     links->addWidget(defaultButton);
+    links->addStretch(1);
     column->addLayout(links);
     connect(autoButton, &QPushButton::clicked, this, &AcrBasicPanel::resetBasic);
     connect(defaultButton, &QPushButton::clicked, this, &AcrBasicPanel::resetBasic);

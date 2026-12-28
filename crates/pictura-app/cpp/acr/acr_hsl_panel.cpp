@@ -93,7 +93,7 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
         }
         emit changed();
     });
-    column->addWidget(defaultButton);
+    column->addWidget(defaultButton, 0, Qt::AlignHCenter);
 
     column->addStretch(1);
 }

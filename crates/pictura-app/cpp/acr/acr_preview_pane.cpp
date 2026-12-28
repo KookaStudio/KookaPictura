@@ -1,5 +1,6 @@
 #include "acr_preview_pane.h"
 
+#include "acr_controls.h"
 #include "api/document_bridge.h"
 #include "api/view_bridge.h"
 
@@ -89,6 +90,7 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     zoomEdit_->setObjectName(QStringLiteral("acrZoomEdit"));
     zoomEdit_->setFixedWidth(58);
     zoomEdit_->setAlignment(Qt::AlignCenter);
+    acrSelectValueOnClick(zoomEdit_);
     row->addWidget(zoomOut_);
     row->addWidget(zoomIn_);
     row->addWidget(zoomEdit_);
