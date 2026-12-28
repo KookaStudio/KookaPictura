@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // ImageView overlay for the Type tools: the text being typed and its caret,
 // or for the Type Mask tools the red quick-mask tint with the letters cut out.
 // The caret blinks on a 1.5 s cycle; point type marks its placement point and
@@ -29,7 +30,7 @@ void ImageView::setTypeOverlay(const TypeOverlay& overlay)
     }
     // An edit shows the caret at once, so it never vanishes under a keystroke.
     typeCaretShown_ = true;
-    typeCaretBlink_->start();
+    if (!accessibility::reduceMotion()) typeCaretBlink_->start();
     update();
 }
 

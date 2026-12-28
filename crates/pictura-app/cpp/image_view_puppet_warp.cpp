@@ -10,6 +10,7 @@ namespace pictura {
 void ImageView::setPuppetWarpPreview(QList<QPair<QRect, QImage>> patches, QImage maskOverlay)
 {
     puppetWarpPreview_ = std::move(patches);
+    patternedMaskOverlay_ = {};
     puppetWarpMaskOverlay_ = std::move(maskOverlay);
     update();
 }
@@ -23,6 +24,7 @@ void ImageView::setPuppetWarpOverlay(PuppetWarpOverlay overlay)
 void ImageView::clearPuppetWarpPresentation()
 {
     puppetWarpPreview_.clear();
+    patternedMaskOverlay_ = {};
     puppetWarpMaskOverlay_ = {};
     puppetWarpOverlay_ = {};
     update();

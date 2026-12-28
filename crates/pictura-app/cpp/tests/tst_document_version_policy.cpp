@@ -446,7 +446,7 @@ void DocumentVersionPolicyTest::gamutWarningSkipsCompatibilityPreview()
     QVERIFY(view && pictura::compatibility_preview_available(*view));
     const QImage before = view->canvas_display_image(0, 0, 0, 4, 4);
     QCOMPARE(before.pixelColor(1, 1), QColor(Qt::green));
-    pictura::set_gamut_warning(*view, true, 0x808080, 100);
+    pictura::set_gamut_warning(*view, true, 0x808080, 100, false);
     QCOMPARE(view->canvas_display_image(0, 0, 0, 4, 4), before);
 }
 

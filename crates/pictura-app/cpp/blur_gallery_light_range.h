@@ -1,10 +1,12 @@
 #pragma once
 
+#include "accessibility.h"
 #include "icons.h"
 
 // The Blur Gallery Bokeh tab's Light Range control.
 
 #include <QtCore/QRectF>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -24,7 +26,11 @@ public:
     explicit LightRangeSlider(QWidget* parent = nullptr) : QWidget(parent)
     {
         setObjectName(QStringLiteral("bokehRange"));
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Slider);
+        setAccessibleName(tr("Light Range"));
         setMinimumHeight(20);
+        setRange(low_, high_);
         setCursor(pictura::cursor(Qt::PointingHandCursor));
     }
 
@@ -38,6 +44,7 @@ public:
         if (low_ > high_) {
             std::swap(low_, high_);
         }
+        setAccessibleDescription(tr("%1 to %2. Use Shift for the upper limit.").arg(low_).arg(high_));
         update();
     }
 
@@ -46,6 +53,18 @@ public:
     QSize sizeHint() const override { return {200, 20}; }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (event->key() != Qt::Key_Left && event->key() != Qt::Key_Right)
+            return QWidget::keyPressEvent(event);
+        const int step = event->key() == Qt::Key_Left ? -1 : 1;
+        if (event->modifiers().testFlag(Qt::ShiftModifier))
+            setRange(low_, qMax(low_, high_ + step));
+        else
+            setRange(qMin(high_, low_ + step), high_);
+        if (changed) changed(low_, high_);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
@@ -93,7 +112,7 @@ protected:
         } else {
             high_ = std::max(value, low_);
         }
-        update();
+        setRange(low_, high_);
         if (changed) {
             changed(low_, high_);
         }

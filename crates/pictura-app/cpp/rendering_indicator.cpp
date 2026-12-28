@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "rendering_indicator.h"
 
 #include <QtCore/QEvent>
@@ -38,6 +39,7 @@ RenderingIndicator::RenderingIndicator(QWidget* canvas)
     });
     connect(animation_, &QTimer::timeout, this, &RenderingIndicator::tick);
     const QString label = tr("Rendering…");
+    setAccessibleName(label);
     const QFontMetrics metrics(font());
     resize(kPadding * 3 + kSpinner + metrics.horizontalAdvance(label),
            std::max(kSpinner, metrics.height()) + kPadding * 2);
@@ -129,6 +131,7 @@ void RenderingIndicator::tick()
         stop();
         return;
     }
+    if (accessibility::reduceMotion()) return;
     angle_ = (angle_ + 30) % 360;
     update();
 }

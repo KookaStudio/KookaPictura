@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "layer_row_delegate.h"
 
 #include "icons.h"
@@ -158,25 +159,21 @@ QPixmap LayerRowDelegate::linkPixmap(bool linked, int side)
 void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                              const QModelIndex& index) const
 {
-    // Paint the surfaces ourselves rather than through the style: the list
-    // is a flat base and every row sits one shade step lighter, so the rows
-    // read as a distinct surface. A selected row takes the neutral
-    // list-selection grey (the same value the stylesheet uses) instead of
-    // the palette's blue Highlight, and the eye gutter is refilled with the
-    // row surface so it matches an unselected row.
     const QRect rect = option.rect;
     const int height = qMax(1, rect.height());
     const bool selected = option.state & QStyle::State_Selected;
-    // The item surface matches the widget surface; the gutter and a selected
-    // row step off it so the row still reads. Never the palette blue.
     const QColor rowSurface = Theme::contrastShade(option.palette.color(QPalette::Window), 1);
-    const bool quickMask=parent()->property("quickMaskActivePath").toString()==index.data(PathRole).toString()
-        && !index.data(PathRole).toString().isEmpty();
-    const bool classic = Theme::isClassicFamily(Theme::currentFamily());
-    const QColor selectionSurface = quickMask?Theme::tokenColor(QStringLiteral("quick-mask-active"))
+    const QString path = index.data(PathRole).toString();
+    const bool quickMask = !path.isEmpty() && parent()
+        && parent()->property("quickMaskActivePath").toString() == path;
+    // The classic light selection is neutral grey. HighlightedText belongs
+    // to the blue highlight and the dark Quick Mask surface.
+    const auto family = Theme::currentFamily();
+    const bool classic = Theme::isClassicFamily(family) && !accessibility::highContrast();
+    const QColor selectionSurface = quickMask ? Theme::tokenColor(QStringLiteral("quick-mask-active"))
         : classic ? Theme::contrastShade(option.palette.color(QPalette::Window), 3)
                   : Theme::tokenColor(QStringLiteral("layer-selected"));
-    const QColor selectedText = quickMask || classic
+    const QColor selectedText = quickMask || (classic && family == Theme::ThemeFamily::Dark)
         ? option.palette.color(QPalette::HighlightedText)
         : Theme::tokenColor(QStringLiteral("content-layer-selected"));
     const QColor gutterSurface = selected
@@ -197,7 +194,16 @@ void LayerRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // eye glyph. Paint it before the bottom rule so the rule stays visible.
     const QColor label = layerLabelColor(index.data(ColorRole).toInt());
     if (label.isValid()) {
-        painter->fillRect(QRect(rect.left(), rect.top(), kEyeColumn, height), label);
+        const QRect gutter(rect.left(), rect.top(), kEyeColumn, height);
+        painter->fillRect(gutter, label);
+        if (accessibility::colourBlindSafe()) {
+            constexpr Qt::BrushStyle patterns[] = {
+                Qt::HorPattern, Qt::VerPattern, Qt::CrossPattern, Qt::BDiagPattern,
+                Qt::FDiagPattern, Qt::DiagCrossPattern, Qt::Dense5Pattern,
+            };
+            const int id = qBound(1, index.data(ColorRole).toInt(), 7);
+            painter->fillRect(gutter, QBrush(labelGlyphTint(label), patterns[id - 1]));
+        }
     }
     // A 1 px bottom rule closes a block; an open list's rows continue it.
     if (!continuesBlock(index, option.widget)) {

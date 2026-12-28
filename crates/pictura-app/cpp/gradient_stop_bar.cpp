@@ -101,6 +101,16 @@ GradientStopBar::GradientStopBar(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("gradientStopBar"));
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Gradient stops"));
+    connect(this, &GradientStopBar::selectionChanged, this, [this](int index) {
+        if (index >= 0 && index < stops_.size())
+            setAccessibleDescription(tr("Color stop %1, %2").arg(index + 1).arg(stops_[index].color.name()));
+    });
+    connect(this, &GradientStopBar::opacitySelectionChanged, this, [this](int index) {
+        if (index >= 0 && index < opacityStops_.size())
+            setAccessibleDescription(tr("Opacity stop %1, %2%").arg(index + 1).arg(opacityStops_[index].opacity));
+    });
     setMinimumHeight(kStopHeight * 2 + 28);
 }
 

@@ -238,7 +238,9 @@ void ChannelsPanel::addRow(const QString& name, const QString& shortcut, int alp
     auto* rowLayout = new QHBoxLayout(rowWidget);
     rowLayout->setContentsMargins(0, 2, 6, 2);
     rowLayout->setSpacing(4);
+    rowWidget->setAccessibleName(name);
     auto* eye = new QToolButton(rowWidget);
+    eye->setAccessibleName(tr("Show %1 channel").arg(name));
     eye->setFixedWidth(30);
     eye->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     eye->setIconSize(QSize(16, 16));
@@ -273,6 +275,7 @@ void ChannelsPanel::addRow(const QString& name, const QString& shortcut, int alp
         toggle(index);
     });
     auto* item = new QListWidgetItem(list_);
+    item->setData(Qt::AccessibleTextRole, name);
     item->setSizeHint(QSize(0, kThumbnailSize + 4));
     list_->setItemWidget(item, rowWidget);
     rows_.append(Row{name, shortcut, alpha>=0?RowKind::Alpha:(alpha==kMaskChannel?RowKind::LayerMask:kind), alpha, eye, thumb, rowWidget});

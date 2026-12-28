@@ -102,7 +102,12 @@ impl PictureViewRust {
             let gamut_mask = self.canvas_gamut_mask(&data);
             self.proof_rgba(&mut data);
             if let Some(mask) = gamut_mask {
-                self.proofing.warning().apply(&mut data, &mask);
+                self.proofing.warning().apply(
+                    &mut data,
+                    &mask,
+                    crop.width() as usize,
+                    (rect.left, rect.top),
+                );
             }
         }
         (

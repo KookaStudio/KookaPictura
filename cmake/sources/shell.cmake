@@ -65,6 +65,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tab_spinner.cpp
     crates/pictura-app/cpp/tab_spinner.h
     crates/pictura-app/cpp/text_input.h
+    crates/pictura-app/cpp/accessibility.cpp
+    crates/pictura-app/cpp/accessibility_controls.cpp
     crates/pictura-app/cpp/theme.cpp
     crates/pictura-app/cpp/theme.h
     crates/pictura-app/cpp/tool_clone_overlay.cpp

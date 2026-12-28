@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "image_view.h"
 #include "image_view_compare.h"
 
@@ -148,7 +149,7 @@ void ImageView::setFlickPanning(FlickPanningMode mode, bool gpuAvailable)
 
 bool ImageView::flickAllowed() const
 {
-    return flickGpu_ && (flickMode_ == FlickPanningMode::On
+    return !accessibility::motionDisabledByUser() && flickGpu_ && (flickMode_ == FlickPanningMode::On
         || (flickMode_ == FlickPanningMode::Automatic
             && style()->styleHint(QStyle::SH_Widget_Animation_Duration, nullptr, this) > 0));
 }

@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // View > Proof Setup and Proof Colors (`color/proof-setup`): application view
 // state, pushed to every open view and persisted in the session.
 
@@ -71,7 +72,8 @@ void PicturaMainWindow::applyProofState(PictureView* view)
     pictura::set_proof_setup(*view, proofDevice_, proofIntent_, proofBpc_,
                              proofSimulatePaper_, proofSimulateBlack_);
     pictura::set_proof_colors(*view, proofColors_);
-    pictura::set_gamut_warning(*view, gamutWarning_, gamutWarningRgb_, gamutWarningOpacity_);
+    pictura::set_gamut_warning(*view, gamutWarning_, gamutWarningRgb_, gamutWarningOpacity_,
+                               accessibility::colourBlindSafe());
 }
 
 void PicturaMainWindow::showProofSetupCustom()

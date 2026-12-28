@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "filter_param_controls.h"
 #include "icons.h"
 #include "color_picker_dialog.h"
@@ -51,6 +53,9 @@ class BlurCenterWidget : public QWidget {
 public:
     explicit BlurCenterWidget(QWidget* parent = nullptr) : QWidget(parent)
     {
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Graphic);
+        setAccessibleName(tr("Blur center"));
         setMinimumSize(120, 120);
         setCursor(pictura::cursor(Qt::CrossCursor));
     }
@@ -100,6 +105,14 @@ protected:
                          QPointF(center.x(), center.y() + 6));
     }
 
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const auto delta = accessibility::arrowDelta(event);
+        if (delta.isNull())
+            return QWidget::keyPressEvent(event);
+        moveTo(QPointF((nx_ + delta.x()) * width(), (ny_ + delta.y()) * height()));
+    }
+
     void mousePressEvent(QMouseEvent* event) override { moveTo(event->position()); }
 
     void mouseMoveEvent(QMouseEvent* event) override
@@ -115,6 +128,7 @@ private:
         nx_ = width() > 0 ? qBound(0.0, pos.x() / width(), 1.0) : 0.5;
         ny_ = height() > 0 ? qBound(0.0, pos.y() / height(), 1.0) : 0.5;
         update();
+        setAccessibleDescription(tr("X %1%, Y %2%").arg(qRound(nx_ * 100)).arg(qRound(ny_ * 100)));
         if (moved) {
             moved(nx_, ny_);
         }
@@ -131,6 +145,9 @@ class PlacementPad : public QWidget {
 public:
     explicit PlacementPad(QWidget* parent = nullptr) : QWidget(parent)
     {
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Graphic);
+        setAccessibleName(tr("Filter position"));
         setMinimumSize(120, 120);
         setCursor(pictura::cursor(Qt::CrossCursor));
     }
@@ -168,6 +185,14 @@ protected:
         painter.drawLine(QPointF(p.x(), p.y() - 7), QPointF(p.x(), p.y() + 7));
     }
 
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const auto delta = accessibility::arrowDelta(event);
+        if (delta.isNull())
+            return QWidget::keyPressEvent(event);
+        moveTo(QPointF((x_ + delta.x()) * width(), (y_ + delta.y()) * height()));
+    }
+
     void mousePressEvent(QMouseEvent* event) override { moveTo(event->position()); }
 
     void mouseMoveEvent(QMouseEvent* event) override
@@ -183,6 +208,7 @@ private:
         x_ = qBound(0.0, pos.x() / width(), 1.0);
         y_ = qBound(0.0, pos.y() / height(), 1.0);
         update();
+        setAccessibleDescription(tr("X %1%, Y %2%").arg(qRound(x_ * 100)).arg(qRound(y_ * 100)));
         if (moved) {
             moved(x_, y_);
         }
@@ -224,6 +250,9 @@ public:
     explicit ShearCurveWidget(QWidget* parent) : QWidget(parent)
     {
         setObjectName(QStringLiteral("shearCurveWidget"));
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Chart);
+        setAccessibleName(tr("Shear curve"));
         setFixedSize(kShearCurveBoxSize, kShearCurveBoxSize);
         setCursor(pictura::cursor(Qt::CrossCursor));
         setToolTip(QStringLiteral("Drag the line to bend the image; click it to add a point, "
@@ -277,12 +306,47 @@ protected:
         painter.setPen(Qt::NoPen);
         for (int i = 0; i < points_.size(); ++i) {
             const QPointF p = at(i);
+            if (hasFocus() && selected_ == i)
+                painter.drawEllipse(p, 5, 5);
             painter.drawRect(QRectF(p.x() - 2.5, p.y() - 2.5, 5, 5));
         }
 
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(QColor(0x50, 0x50, 0x50), 1));
         painter.drawRect(rect().adjusted(0, 0, -1, -1));
+    }
+
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const int last = int(points_.size()) - 1;
+        selected_ = qBound(0, selected_, last);
+        bool edit = false;
+        if (event->key() == Qt::Key_PageDown || event->key() == Qt::Key_PageUp) {
+            selected_ = qBound(0, selected_ + (event->key() == Qt::Key_PageUp ? -1 : 1), last);
+        } else if (event->key() == Qt::Key_Insert && points_.size() < kShearMaxPoints) {
+            selected_ = qMin(selected_, last - 1);
+            const double y = (points_[selected_].y() + points_[selected_ + 1].y()) / 2;
+            points_.insert(++selected_, QPointF(offsetAt(y), y));
+            edit = true;
+        } else if (event->key() == Qt::Key_Delete && selected_ > 0 && selected_ < last) {
+            points_.removeAt(selected_);
+            edit = true;
+        } else {
+            const auto delta = accessibility::arrowDelta(event);
+            if (delta.isNull())
+                return QWidget::keyPressEvent(event);
+            auto& point = points_[selected_];
+            point.setX(qBound(-1.0, point.x() + delta.x(), 1.0));
+            if (selected_ > 0 && selected_ < last)
+                point.setY(qBound(points_[selected_ - 1].y(), point.y() + delta.y(), points_[selected_ + 1].y()));
+            edit = true;
+        }
+        const auto point = points_[selected_];
+        setAccessibleDescription(tr("Point %1, offset %2, height %3%")
+            .arg(selected_ + 1).arg(point.x()).arg(qRound(100 * point.y())));
+        update();
+        if (edit && changedLive) changedLive();
+        if (edit && changed) changed();
     }
 
     void mousePressEvent(QMouseEvent* event) override
@@ -415,6 +479,7 @@ private:
             + (-2.0 * t3 + 3.0 * t2) * o2 + (t3 - t2) * span * slope2;
     }
 
+    int selected_ = 0;
     QList<QPointF> points_{{0.0, 0.0}, {0.0, 1.0}};
     int dragging_ = -1;
     bool dirty_ = false;

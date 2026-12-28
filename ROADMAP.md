@@ -1045,7 +1045,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       History & Cache presets, the fixed tile size, the Scratch Disks list and
       the graphics processor, plus the Scratch Sizes and Efficiency status-bar
       readouts (#636). `crates/pictura-app/cpp/preferences_performance.cpp`.
-- [ ] AT-SPI2 and `QAccessible`, high contrast, colour-blind and reduced-motion
+- [x] Accessible canvas and native control labels, Interface contrast, patterns and reduced motion, plus light SVG artwork (#507).
+- [ ] Verify desktop screen-reader navigation and finish custom control keyboard
       support (#507)
 - [x] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)

@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "tab_spinner.h"
 
 #include "icons.h"
@@ -21,12 +22,14 @@ TabSpinner::TabSpinner(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("tabSpinner"));
+    setFocusPolicy(Qt::TabFocus);
     setFixedSize(kSpinnerSize, kSpinnerSize);
     setCursor(pictura::cursor(Qt::ArrowCursor));
     setAttribute(Qt::WA_Hover, true);
     timer_ = new QTimer(this);
     timer_->setInterval(kSpinIntervalMs);
     connect(timer_, &QTimer::timeout, this, [this] {
+        if (accessibility::reduceMotion()) return;
         angle_ = (angle_ + kSpinStep) % 360;
         update();
     });

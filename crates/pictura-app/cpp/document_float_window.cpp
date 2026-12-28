@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "document_float_window.h"
 #include "document_window.h"
 #include "icons.h"
@@ -182,12 +183,29 @@ public:
     explicit DocumentFloatHeader(DocumentFloatWindow* floating)
         : QWidget(floating), floating_(floating)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::TitleBar);
+        setAccessibleName(tr("Floating document"));
+        setAccessibleDescription(tr("Space activates, arrows move and Return docks."));
         setObjectName(QStringLiteral("documentFloatHeader"));
         setAttribute(Qt::WA_StyledBackground, true);
         setFixedHeight(DocumentFloatWindow::kHeaderHeight);
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const auto delta = accessibility::arrowDelta(event);
+        if (event->key() == Qt::Key_Return && floating_->onDockRequested)
+            floating_->onDockRequested();
+        else if (event->key() == Qt::Key_Space && floating_->onActivated)
+            floating_->onActivated();
+        else if (!delta.isNull())
+            floating_->setGlobalGeometry(floating_->globalGeometry().translated((delta * 100).toPoint()));
+        else
+            QWidget::keyPressEvent(event);
+    }
+
     void mousePressEvent(QMouseEvent* event) override
     {
         if (floating_->onActivated) {
@@ -265,12 +283,21 @@ public:
     explicit DocumentFloatGrip(DocumentFloatWindow* floating)
         : QWidget(floating), floating_(floating)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::Grip);
+        setAccessibleName(tr("Resize floating document"));
         setObjectName(QStringLiteral("documentFloatSizeGrip"));
         setCursor(pictura::cursor(Qt::SizeFDiagCursor));
         setFixedSize(kGripSize, kGripSize);
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (!accessibility::resizeGrip(this, event))
+            QWidget::keyPressEvent(event);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);

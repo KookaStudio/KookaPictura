@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "panel_column.h"
 
 #include "panel_column_internal.h"
@@ -53,6 +55,9 @@ public:
     explicit PanelResizeGrip(PanelFloat* overlay)
         : QWidget(overlay), overlay_(overlay)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::Grip);
+        setAccessibleName(tr("Resize floating panel"));
         setObjectName(QStringLiteral("panelFloatSizeGrip"));
         setAttribute(Qt::WA_StyledBackground, true);
         setCursor(pictura::cursor(Qt::SizeFDiagCursor));
@@ -62,6 +67,12 @@ public:
     QSize sizeHint() const override { return QSize(14, 14); }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (!accessibility::resizeGrip(this, event))
+            QWidget::keyPressEvent(event);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         // The classic diagonal grip lines, mirroring the native QSizeGrip.
@@ -108,6 +119,9 @@ public:
     explicit PanelEdgeGrip(PanelFlyout* flyout)
         : QWidget(flyout), flyout_(flyout)
     {
+        setFocusPolicy(Qt::TabFocus);
+        accessibility::setPaintedRole(this, QAccessible::Grip);
+        setAccessibleName(tr("Resize panel edge"));
         setAttribute(Qt::WA_NoSystemBackground, true);
     }
     void setEdges(Qt::Edges edges)
@@ -120,6 +134,12 @@ public:
     }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (!accessibility::resizeGrip(this, event))
+            QWidget::keyPressEvent(event);
+    }
+
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;

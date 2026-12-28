@@ -65,6 +65,9 @@ AnchorSelector::AnchorSelector(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("canvasSizeAnchor"));
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Canvas anchor"));
+    setAccessibleDescription(anchorName());
     setCursor(pictura::cursor(Qt::PointingHandCursor));
     setFixedSize(sizeHint());
 }
@@ -78,6 +81,7 @@ void AnchorSelector::setAnchor(int x, int y)
 {
     x_ = qBound(0, x, 2);
     y_ = qBound(0, y, 2);
+    setAccessibleDescription(anchorName());
     update();
 }
 

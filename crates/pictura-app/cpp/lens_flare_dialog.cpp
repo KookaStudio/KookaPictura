@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "lens_flare_dialog.h"
 #include "icons.h"
 #include <QtCore/QCoreApplication>
@@ -40,6 +42,9 @@ public:
     explicit FlareCenterPad(QWidget* parent) : QWidget(parent)
     {
         setObjectName(QStringLiteral("lensFlarePad"));
+        setFocusPolicy(Qt::StrongFocus);
+        accessibility::setPaintedRole(this, QAccessible::Graphic);
+        setAccessibleName(tr("Flare center"));
         setFixedSize(kPadSize, kPadSize);
         setCursor(pictura::cursor(Qt::CrossCursor));
         setToolTip(QStringLiteral("Click or drag to move the centre of the flare"));
@@ -52,6 +57,7 @@ public:
     void setCenter(const QPointF& center)
     {
         center_ = QPointF(qBound(0.0, center.x(), 1.0), qBound(0.0, center.y(), 1.0));
+        setAccessibleDescription(tr("X %1%, Y %2%").arg(qRound(center_.x() * 100)).arg(qRound(center_.y() * 100)));
         update();
     }
 
@@ -78,6 +84,15 @@ public:
     void setAspect(const QSize& aspect) { aspect_ = aspect; }
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        const auto delta = accessibility::arrowDelta(event);
+        if (delta.isNull())
+            return QWidget::keyPressEvent(event);
+        setCenter(center_ + delta);
+        if (moved) moved();
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);

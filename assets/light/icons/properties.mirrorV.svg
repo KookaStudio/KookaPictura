@@ -1,0 +1,7 @@
+<svg color="#2b2b2b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="rotate(90 12 12)">
+    <path d="M12 3v2m0 4v2m0 4v2m0 3v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M3 5v14l6-7Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M21 5v14l-6-7Z" fill="currentColor" fill-rule="evenodd" opacity="1" />
+  </g>
+</svg>

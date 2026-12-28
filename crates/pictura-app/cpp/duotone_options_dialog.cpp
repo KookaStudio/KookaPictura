@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "duotone_options_dialog.h"
 
 #include "api/document_bridge.h"
@@ -84,11 +85,17 @@ QString adoFilter()
 
 class CurvePlot final : public QWidget {
 public:
-    explicit CurvePlot(QWidget* parent) : QWidget(parent) { setMinimumSize(220, 180); }
+    explicit CurvePlot(QWidget* parent) : QWidget(parent)
+    {
+        setMinimumSize(220, 180);
+        accessibility::setPaintedRole(this, QAccessible::Chart);
+        setAccessibleName(tr("Ink density curve"));
+    }
 
     void setCurve(const QJsonArray& points)
     {
         points_ = points;
+        setAccessibleDescription(tr("%1 values. Edit density in the numeric fields.").arg(points.size()));
         update();
     }
 

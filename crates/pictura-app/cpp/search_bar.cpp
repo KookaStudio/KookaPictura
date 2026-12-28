@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "search_bar.h"
 
 #include <QtCore/QTimer>
@@ -290,6 +291,10 @@ void flashWidget(QWidget* target)
         QRect(target->mapTo(window, QPoint(0, 0)), target->size()).adjusted(-2, -2, 2, 2));
     flash->show();
     flash->raise();
+    if (accessibility::reduceMotion()) {
+        QTimer::singleShot(900, flash, &QObject::deleteLater);
+        return;
+    }
     auto* timer = new QTimer(flash);
     timer->setInterval(kFlashIntervalMs);
     QObject::connect(timer, &QTimer::timeout, flash, [flash, pulses = 0]() mutable {

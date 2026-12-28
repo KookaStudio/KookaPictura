@@ -42,6 +42,7 @@ public:
     explicit TipShapeView(QWidget* parent)
         : QWidget(parent)
     {
+        setAccessibleName(tr("Brush tip"));
         setFixedSize(72, 72);
     }
 
@@ -49,6 +50,7 @@ public:
     {
         angle_ = angle;
         roundness_ = roundness;
+        setAccessibleDescription(tr("Angle %1 degrees, roundness %2%").arg(angle).arg(roundness));
         update();
     }
 

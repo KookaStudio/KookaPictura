@@ -356,6 +356,8 @@ GradientSpec parseGradientSpec(const QString& text)
 GradientSwatch::GradientSwatch(QWidget* parent)
     : QWidget(parent)
 {
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Edit gradient"));
     setCursor(pictura::cursor(Qt::PointingHandCursor));
     setMinimumHeight(24);
 }

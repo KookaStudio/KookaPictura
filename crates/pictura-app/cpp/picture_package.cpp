@@ -1,3 +1,5 @@
+#include "accessibility.h"
+#include <QtGui/QKeyEvent>
 #include "picture_package.h"
 
 #include "frame.h"
@@ -62,12 +64,15 @@ public:
     explicit Preview(QWidget* parent) : QWidget(parent)
     {
         setMinimumSize(250, 300);
+        accessibility::setPaintedRole(this, QAccessible::Graphic);
+        setAccessibleName(tr("Photo layout"));
         setObjectName(QStringLiteral("packagePreview"));
     }
 
     void updateLayout(const PackageLayoutInfo& layout)
     {
         page_ = QSizeF(layout.width, layout.height);
+        selected_ = 0;
         regions_.clear();
         for (size_t i = 0; i + 3 < layout.regions.size(); i += 4) {
             regions_.append(QRectF(layout.regions[i], layout.regions[i + 1],
@@ -83,7 +88,11 @@ public:
         update();
     }
 
-    void allowAssignments(bool allow) { setAcceptDrops(allow); }
+    void allowAssignments(bool allow)
+    {
+        setAcceptDrops(allow);
+        setFocusPolicy(allow ? Qt::StrongFocus : Qt::NoFocus);
+    }
     std::function<void(int)> edit;
     std::function<void(int, const QString&)> assign;
 
@@ -102,6 +111,8 @@ protected:
             painter.fillRect(region, QColor(236, 240, 233));
             painter.setPen(QColor(80, 103, 87));
             painter.drawRect(region);
+            if (hasFocus() && selected_ == i)
+                painter.drawRect(region.adjusted(3, 3, -3, -3));
             const QString assigned = assigned_.value(i);
             const QString name = QFileInfo(assigned.isEmpty() ? base_ : assigned).fileName();
             const QString label = name.isEmpty() ? QString::number(i + 1) : name;
@@ -110,6 +121,21 @@ protected:
             painter.drawText(region.adjusted(3, 3, -3, -3), Qt::AlignCenter | Qt::TextWordWrap, label);
             painter.restore();
         }
+    }
+
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (regions_.isEmpty() || !acceptDrops())
+            return QWidget::keyPressEvent(event);
+        const int count = int(regions_.size());
+        switch (event->key()) {
+        case Qt::Key_Left: selected_ = (selected_ + count - 1) % count; break;
+        case Qt::Key_Right: selected_ = (selected_ + 1) % count; break;
+        case Qt::Key_Space: if (edit) edit(selected_); return;
+        default: return QWidget::keyPressEvent(event);
+        }
+        setAccessibleDescription(tr("Photo %1 of %2").arg(selected_ + 1).arg(count));
+        update();
     }
 
     void mousePressEvent(QMouseEvent* event) override
@@ -133,6 +159,8 @@ protected:
     }
 
 private:
+    int selected_ = 0;
+
     static bool onePhoto(const QMimeData* data)
     {
         const auto urls = data->urls();

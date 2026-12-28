@@ -1,6 +1,7 @@
 #include "histogram_view.h"
 
 #include "theme.h"
+#include "accessibility.h"
 
 #include <QtCore/QRectF>
 #include <QtGui/QMouseEvent>
@@ -13,11 +14,13 @@ namespace pictura {
 HistogramView::HistogramView(QWidget* parent)
     : QWidget(parent)
 {
+    setAccessibleName(tr("Histogram"));
 }
 
 void HistogramView::setSeries(const QVector<Series>& series, bool additive)
 {
     series_ = series;
+    setAccessibleDescription(tr("%1 series, levels 0 to 255").arg(series_.size()));
     additive_ = additive;
     update();
 }
@@ -25,6 +28,7 @@ void HistogramView::setSeries(const QVector<Series>& series, bool additive)
 void HistogramView::clear()
 {
     series_.clear();
+    setAccessibleDescription(tr("Empty histogram"));
     resetPointer();
     update();
 }
@@ -39,6 +43,7 @@ void HistogramView::resetPointer()
 void HistogramView::setInteractive(bool interactive)
 {
     interactive_ = interactive;
+    setFocusPolicy(interactive ? Qt::TabFocus : Qt::NoFocus);
     setMouseTracking(interactive);
 }
 
@@ -61,6 +66,9 @@ void HistogramView::point(int first, int last)
     first_ = first;
     last_ = last;
     update();
+    if (first >= 0 && !series_.isEmpty())
+        setAccessibleDescription(tr("Levels %1 to %2, count at %2 is %3")
+            .arg(first).arg(last).arg(series_.first().bins.value(last)));
     emit pointerChanged(first, last);
 }
 
@@ -150,7 +158,13 @@ void HistogramView::paintEvent(QPaintEvent*)
             return;
         }
         const double barWidth = double(area.width()) / series.bins.size();
-        painter.setBrush(series.color);
+        if (accessibility::colourBlindSafe() && series_.size() > 1) {
+            constexpr Qt::BrushStyle styles[] = {Qt::HorPattern, Qt::BDiagPattern, Qt::FDiagPattern,
+                                                  Qt::CrossPattern};
+            painter.setBrush(QBrush(series.color, styles[(&series - series_.constData()) % 4]));
+        } else {
+            painter.setBrush(series.color);
+        }
         for (int i = 0; i < series.bins.size(); ++i) {
             const double barHeight = double(series.bins[i]) / peak * area.height();
             painter.drawRect(QRectF(area.x() + i * barWidth, area.bottom() + 1 - barHeight,

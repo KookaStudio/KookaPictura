@@ -85,6 +85,8 @@ void PicturaMainWindow::showPreferences(const QString& page)
 {
     if (!preferencesDialog_) {
         preferencesDialog_ = new PreferencesDialog(this);
+        connect(preferencesDialog_, &PreferencesDialog::colourCuesChanged, this,
+                &PicturaMainWindow::refreshProofState);
         connect(preferencesDialog_, &PreferencesDialog::gamutWarningAppearanceChanged, this,
                 [this](int rgb, int opacity) {
                     const auto before = loadPreferences();

@@ -15,6 +15,7 @@ void ColorSwatchWidget::setColor(const QColor& color)
 {
     color_ = color.isValid() ? color.toRgb() : QColor();
     setProperty("color", color_);
+    setAccessibleDescription(color_.isValid() ? color_.name(QColor::HexArgb) : tr("No color"));
     update();
 }
 

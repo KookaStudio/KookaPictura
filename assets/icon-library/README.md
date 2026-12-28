@@ -29,3 +29,17 @@ refresh the tracked review and catalog. For the untracked Photoshop
 reference comparison, pass `--local /path/to/png-matches.json` and
 `--photoshop-output reference-fixtures/icon-photoshop.html` with the local
 mapping for your copy of the PNGs.
+
+## Light edition
+
+Every glyph path and binding asset in the map has a companion at the same
+path below `assets/light/`. The master and companion share the map entry's
+author, source and license, including the CC0 marks. Run
+`python3 scripts/light_icons.py` after editing the masters, followed by
+`python3 scripts/icon-comparison.py`. The light edition has its own ink,
+opacity curves, signal palette, warning keylines and selection pointers.
+The channel discs and lookup grid use purpose-drawn geometry. For studies
+with unsupported SVG clipping, the generator reuses the flattened paths
+from the corresponding desktop binding, under the same license.
+The checked indicator sits on a saturated highlight and keeps its white tick.
+The provenance guard compares the complete generated tree and installed files.

@@ -67,6 +67,10 @@ class ImageView : public QWidget {
 public:
     QuickCompare* quickCompare() const { return quickCompare_; }
     explicit ImageView(QWidget* parent = nullptr);
+    void setAccessibleContext(std::function<QString()> context) { accessibleContext_ = std::move(context); }
+    QString canvasDescription() const;
+    void notifyAccessibleContext();
+    void refreshAccessibility();
 
     // Replace the image and reset the view: fit-and-centre when the image is
     // larger than the viewport, otherwise 100% centred.
@@ -885,6 +889,7 @@ private:
     bool filterPreviewReplacesComposite_ = false;
     void paintMaskOverlay(QPainter& painter);
     QImage maskOverlay_;
+    QImage patternedMaskOverlay_;
     QRect maskOverlayArea_;
     bool maskOverlayFromAlphaChannels_ = false;
     void paintRefinePreview(QPainter& painter);
@@ -1099,6 +1104,7 @@ private:
     bool selectionEdgesVisible_ = true;
     int antsPhase_ = 0;
     int antsTicks_ = 0;
+    std::function<QString()> accessibleContext_;
     QTimer* antsTimer_ = nullptr;
 
     PresentCache presentCache_;

@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "frame_quick_compare.h"
 #include "script_host.h"
 #include "frame_includes.h"
@@ -396,6 +397,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     // they are built under it instead of re-polished by a later application.
     // Its style sheet reads the scale and the application font set above.
     brightnessLevel_ = Theme::clampLevel(prefs.brightnessLevel);
+    accessibility::configure(prefs);
     Theme::apply(Theme::familyFromIndex(themeFamily_), brightnessLevel_);
     applyTabBarFont(documents_->tabBar());
     const auto [gpuAvailable, gpuCandidatesAvailable] = probeFrameGpuAvailability();

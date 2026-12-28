@@ -1,6 +1,7 @@
 #pragma once
 
 #include "theme.h"
+#include "accessibility.h"
 
 #include <QtGui/QColor>
 
@@ -192,7 +193,7 @@ const Ramp kLight1Ramp = {
     QColor(0xe4, 0xe4, 0xe4), // surfacePanel
     QColor(),                 // surfaceColorFooter (the surface; see rampFor)
     QColor(),                 // layerSelected (derived from surfaceRecessed)
-    QColor(),                 // contentLayerSelected (falls back to contentOnSelection)
+    QColor(25, 25, 25),       // contentLayerSelected (neutral grey down to level 0)
     QColor(0xc0, 0xc0, 0xc0), // borderSubtle
     QColor(),                 // borderHeader (derived from surfaceHeader)
     QColor(),                 // borderColumn (falls back to borderSubtle)
@@ -480,6 +481,24 @@ inline Ramp rampFor(Theme::ThemeFamily family, int level)
     const int hoverDirection = Theme::isLightFamily(family) ? -1 : 1;
     ramp.surfaceHover = Theme::shade(ramp.surface, hoverDirection);
     ramp.surfaceControlHover = ramp.surfaceHover;
+    if (accessibility::highContrast()) {
+        for (auto* surface : surfaces)
+            *surface = Qt::black;
+        ramp.surfaceColorFooterField = ramp.surfaceTooltip = Qt::black;
+        ramp.surfaceControl = ramp.surfaceControlHover = ramp.surfaceHover = QColor(32, 32, 32);
+        ramp.surfaceControlActive = ramp.surfaceControlPressed = QColor(52, 52, 52);
+        ramp.content = ramp.contentBody = ramp.contentControl = ramp.contentTooltip = Qt::white;
+        ramp.icon = ramp.graphAxis = Qt::white;
+        ramp.graphFill = ramp.contentDisabled = QColor(195, 195, 195);
+        ramp.borderHeader = ramp.borderTab = ramp.borderColumn = ramp.borderSubtle = Qt::white;
+        ramp.borderControl = ramp.borderInput = ramp.borderOptionsBar = ramp.border = Qt::white;
+        ramp.borderDisabled = ramp.contentDisabled;
+        ramp.selection = ramp.layerSelected = QColor(0, 64, 144);
+        ramp.contentLayerSelected = ramp.contentOnSelection = Qt::white;
+        ramp.borderControlHover = ramp.accent = Qt::yellow;
+        ramp.contentLink = Qt::cyan;
+        ramp.tabBorderWidth = ramp.inputBorderWidth = 1;
+    }
     return ramp;
 }
 

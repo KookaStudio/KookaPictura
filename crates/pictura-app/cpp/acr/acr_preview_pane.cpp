@@ -4,6 +4,7 @@
 #include "api/view_bridge.h"
 
 #include "theme.h"
+#include "accessibility.h"
 
 #include <QtCore/QRect>
 #include <QtCore/QSize>
@@ -67,6 +68,9 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     : QWidget(parent), view_(view), path_(path)
 {
     setMinimumSize(240, 200);
+    setFocusPolicy(Qt::TabFocus);
+    setAccessibleName(tr("Camera Raw preview"));
+    setAccessibleDescription(tr("Use arrows to position the pointer and Space to start or finish a gesture."));
     setMouseTracking(true);
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -334,6 +338,7 @@ QImage AcrPreviewPane::applyClipping(const QImage& image, bool shadow, bool high
     if (image.isNull() || (!shadow && !highlight)) {
         return image;
     }
+    const bool patterns = accessibility::colourBlindSafe();
     QImage out = image.convertToFormat(QImage::Format_ARGB32);
     for (int y = 0; y < out.height(); ++y) {
         auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
@@ -343,9 +348,9 @@ QImage AcrPreviewPane::applyClipping(const QImage& image, bool shadow, bool high
             const int g = qGreen(pixel);
             const int b = qBlue(pixel);
             if (shadow && r <= 2 && g <= 2 && b <= 2) {
-                line[x] = qRgb(0, 0, 255);
+                line[x] = patterns && (x + y) % 6 < 2 ? qRgb(255, 255, 255) : qRgb(0, 0, 255);
             } else if (highlight && r >= 253 && g >= 253 && b >= 253) {
-                line[x] = qRgb(255, 0, 0);
+                line[x] = patterns && (x + 5 * y) % 6 < 2 ? qRgb(0, 0, 0) : qRgb(255, 0, 0);
             }
         }
     }
@@ -680,6 +685,12 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
                                                 visible.width() * sx, visible.height() * sy));
     }
     drawRawDetail(painter, area);
+    if (hasFocus() && keyboardPoint_) {
+        painter.setPen(QPen(Qt::black, 3));
+        painter.drawEllipse(*keyboardPoint_, 5, 5);
+        painter.setPen(Qt::white);
+        painter.drawEllipse(*keyboardPoint_, 5, 5);
+    }
 
     if (gestureActive_ && !target.isEmpty()) {
         painter.setRenderHint(QPainter::Antialiasing, true);

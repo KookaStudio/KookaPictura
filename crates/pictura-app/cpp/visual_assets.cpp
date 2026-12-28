@@ -117,16 +117,20 @@ void load()
     (void)cursorBindings();
 }
 
-QString iconPath(const QString& id)
+QString iconPath(const QString& id, bool light)
 {
     const QString path = iconBindings().value(id).toObject()
         .value(QStringLiteral("asset")).toString();
-    return path.endsWith(QStringLiteral(".svg")) ? assetPath(path) : QString();
+    if (!path.endsWith(QStringLiteral(".svg")))
+        return {};
+    return assetPath(light ? QStringLiteral("light/") + path : path);
 }
 
-QString quotedStylesheetPath(const QString& id)
+QString quotedStylesheetPath(const QString& id, bool light)
 {
-    QString path = iconPath(id);
+    QString path = iconPath(id, light);
+    if (light && path.isEmpty())
+        path = iconPath(id);
     path.replace(QLatin1Char('"'), QString(QLatin1Char('\\')) + QLatin1Char('"'));
     return QLatin1Char('"') + path + QLatin1Char('"');
 }

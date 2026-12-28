@@ -52,6 +52,7 @@ public:
     QPointF mapFromImage(const QPointF& imagePoint) const;
 
 protected:
+    void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;

@@ -12,7 +12,7 @@ namespace pictura {
 class SvgIconEngine : public QIconEngine
 {
 public:
-    explicit SvgIconEngine(QString svgPath, const QColor& color = QColor());
+    explicit SvgIconEngine(QString svgPath, QString lightPath, const QColor& color = QColor());
 
     void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode,
                QIcon::State state) override;
@@ -28,6 +28,7 @@ private:
     QColor colorFor(QIcon::Mode mode) const;
 
     QString svgPath_;
+    QString lightPath_;
     QColor color_;
 };
 

@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 file(GLOB_RECURSE artwork
     RELATIVE "${source}/assets"
     "${source}/assets/icons/*.svg"
+    "${source}/assets/light/*.svg"
     "${source}/assets/icon-library/glyphs/*.svg"
     "${source}/assets/cursors/glyphs/*.svg"
     "${source}/assets/ui/*.svg")

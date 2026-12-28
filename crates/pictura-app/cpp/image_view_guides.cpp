@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // ImageView guides: the document's guides and the one a ruler drag is placing.
 
 #include "image_view.h"
@@ -61,7 +62,7 @@ void ImageView::paintGuides(QPainter& painter)
     painter.setTransform(viewRotation());
     painter.setClipping(false);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    QPen pen(guideColor_, 0, guidesDashed_ ? Qt::DashLine : Qt::SolidLine);
+    QPen pen(guideColor_, 0, accessibility::colourBlindSafe() ? Qt::DashDotLine : guidesDashed_ ? Qt::DashLine : Qt::SolidLine);
     painter.setPen(pen);
     const QRectF frame = viewRect();
     const auto draw = [&](const GuideLine& guide) {

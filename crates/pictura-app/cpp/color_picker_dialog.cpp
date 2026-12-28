@@ -9,6 +9,7 @@
 #include "panels/swatches_panel.h"
 #include "tools.h"
 
+#include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QRegularExpressionValidator>
@@ -239,6 +240,8 @@ ColorPlane::ColorPlane(QWidget* parent)
     setCursor(fieldCursor.pixmap().isNull() ? pictura::cursor(Qt::CrossCursor) : fieldCursor);
     // Flexible so the inline picker in the Color panel can shrink to the dock;
     // the dialog gives it its 256px sizeHint.
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Color field"));
     setMinimumSize(120, 120);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
@@ -262,6 +265,7 @@ void ColorPlane::setHsv(int hue, int sat, int val)
     m_hue = hue;
     m_sat = sat;
     m_val = val;
+    setAccessibleDescription(QColor::fromHsv(hue, sat, val).name());
     update();
 }
 
@@ -323,6 +327,21 @@ void ColorPlane::paintEvent(QPaintEvent*)
     p.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
+void ColorPlane::keyPressEvent(QKeyEvent* event)
+{
+    const QPointF pos = planePosFor(m_axis, m_hue, m_sat, m_val);
+    QPoint point(qRound(pos.x() * (width() - 1)), qRound(pos.y() * (height() - 1)));
+    const int step = event->modifiers().testFlag(Qt::ShiftModifier) ? 10 : 1;
+    switch (event->key()) {
+    case Qt::Key_Left: point.rx() -= step; break;
+    case Qt::Key_Right: point.rx() += step; break;
+    case Qt::Key_Up: point.ry() -= step; break;
+    case Qt::Key_Down: point.ry() += step; break;
+    default: return QWidget::keyPressEvent(event);
+    }
+    pickAt(point);
+}
+
 void ColorPlane::pickAt(const QPoint& pos)
 {
     const double xn = width() > 1 ? qBound(0.0, pos.x() / double(width() - 1), 1.0) : 0.0;
@@ -365,6 +384,8 @@ ColorRamp::ColorRamp(QWidget* parent)
     : QWidget(parent)
 {
     setCursor(pictura::cursor(Qt::SizeVerCursor));
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Color ramp"));
     setMinimumWidth(kRampWidth + kRampGutter * 2);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 }
@@ -393,6 +414,7 @@ void ColorRamp::setHsv(int hue, int sat, int val)
     m_hue = hue;
     m_sat = sat;
     m_val = val;
+    setAccessibleDescription(QColor::fromHsv(hue, sat, val).name());
     update();
 }
 
@@ -474,6 +496,16 @@ void ColorRamp::paintEvent(QPaintEvent*)
     p.drawPolygon(right, 3);
 }
 
+void ColorRamp::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() != Qt::Key_Up && event->key() != Qt::Key_Down)
+        return QWidget::keyPressEvent(event);
+    const double value = rampPosFor(m_axis, m_hue, m_sat, m_val);
+    const int step = event->modifiers().testFlag(Qt::ShiftModifier) ? 10 : 1;
+    pickAt(QPoint(0, qRound((1.0 - value) * (height() - 1))
+                     + (event->key() == Qt::Key_Up ? -step : step)));
+}
+
 void ColorRamp::pickAt(const QPoint& pos)
 {
     const QRect strip = stripRect();
@@ -511,53 +543,6 @@ void ColorRamp::mouseMoveEvent(QMouseEvent* event)
 void ColorRamp::resizeEvent(QResizeEvent*)
 {
     m_cache = QImage();
-}
-
-// ===========================================================================
-// ColorCompare
-// ===========================================================================
-
-ColorCompare::ColorCompare(QWidget* parent)
-    : QWidget(parent)
-{
-    setFixedSize(60, 52);
-    setToolTip(tr("Click the lower swatch to restore the original color"));
-}
-
-QSize ColorCompare::sizeHint() const
-{
-    return QSize(60, 52);
-}
-
-void ColorCompare::setCurrentColor(const QColor& color)
-{
-    m_current = color;
-    update();
-}
-
-void ColorCompare::setOriginalColor(const QColor& color)
-{
-    m_original = color;
-    update();
-}
-
-void ColorCompare::paintEvent(QPaintEvent*)
-{
-    QPainter p(this);
-    const int half = height() / 2;
-    p.fillRect(QRect(0, 0, width(), half), m_current);
-    p.fillRect(QRect(0, half, width(), height() - half), m_original);
-
-    p.setPen(QColor(0x2a, 0x2a, 0x2a));
-    p.setBrush(Qt::NoBrush);
-    p.drawRect(rect().adjusted(0, 0, -1, -1));
-}
-
-void ColorCompare::mousePressEvent(QMouseEvent* event)
-{
-    if (event->pos().y() >= height() / 2) {
-        emit originalClicked();
-    }
 }
 
 // ===========================================================================

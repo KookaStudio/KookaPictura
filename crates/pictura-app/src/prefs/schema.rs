@@ -48,6 +48,10 @@ macro_rules! fields {
 fields! {
     "interface" / "brightnessLevel": i32 = 1;
     "interface" / "themeFamily": i32 = 0;
+    "interface" / "highContrast": bool = false;
+    "interface" / "colourBlindSafe": bool = false;
+    "interface" / "reduceMotion": bool = false;
+    "interface" / "tabNavigation": bool = false;
     "interface" / "uiScalePercent": i32 = 100;
     "interface" / "uiLanguage": String = "system".into();
     "interface" / "openDocumentsAsTabs": bool = true;

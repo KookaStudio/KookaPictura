@@ -1,3 +1,4 @@
+#include "accessibility.h"
 #include "preferences_dialog.h"
 #include "guide_colors.h"
 #include "localization.h"
@@ -230,6 +231,28 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     auto* interfacePage = new QWidget(this);
     interfacePage->setObjectName(QStringLiteral("preferencesInterfacePage"));
     auto* interfaceLayout = new QVBoxLayout(interfacePage);
+    const auto settings = loadPreferences();
+    const auto option = [this, interfacePage, &settings](const QString& key, const QString& label,
+                                                      bool Preferences::*field) {
+        auto* box = makeCheckbox(key, label, interfacePage);
+        box->setChecked(settings.*field);
+        connect(box, &QCheckBox::toggled, this, [this, box, field](bool enabled) {
+            const auto before = loadPreferences();
+            auto after = before;
+            after.*field = enabled;
+            if (!savePreferences(before, after)) {
+                const QSignalBlocker block(box);
+                box->setChecked(before.*field);
+                return;
+            }
+            accessibility::apply(after);
+            if (field == &Preferences::colourBlindSafe) emit colourCuesChanged();
+        });
+    };
+    option(QStringLiteral("tabNavigation"), tr("Use Tab to navigate panels"), &Preferences::tabNavigation);
+    option(QStringLiteral("highContrast"), tr("High contrast"), &Preferences::highContrast);
+    option(QStringLiteral("colourBlindSafe"), tr("Colour-blind safe patterns"), &Preferences::colourBlindSafe);
+    option(QStringLiteral("reduceMotion"), tr("Reduce motion"), &Preferences::reduceMotion);
     makeCheckbox(QStringLiteral("useShiftKeyForToolSwitch"),
                  tr("Use Shift Key For Tool Switch"), interfacePage);
     makeCheckbox(QStringLiteral("autoCollapseIconic"), tr("Auto-Collapse Iconic Panels"),

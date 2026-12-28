@@ -16,6 +16,9 @@ namespace pictura {
 AngleDial::AngleDial(QWidget* parent)
     : QWidget(parent)
 {
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Angle"));
+    setAccessibleDescription(tr("0 degrees"));
     setFixedSize(34, 34);
     setCursor(pictura::cursor(Qt::CrossCursor));
 }
@@ -27,6 +30,7 @@ void AngleDial::setAngle(double degrees)
         return;
     }
     angle_ = wrapped;
+    setAccessibleDescription(tr("%1 degrees").arg(angle_));
     update();
 }
 

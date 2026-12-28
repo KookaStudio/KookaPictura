@@ -1,3 +1,4 @@
+#include "accessibility.h"
 // ImageView's crop, slice and selection preview overlays.
 // Ported from photorust's CanvasView::paintCropQuad / paintSlices.
 
@@ -574,7 +575,7 @@ void ImageView::updateAntsTimer()
 {
     const bool run = (!selectionContours_.isEmpty() && selectionEdgesVisible_)
                      || selectionPreviewVisible() || !moveOutline_.isEmpty();
-    const bool active = run && isVisible();
+    const bool active = run && isVisible() && !accessibility::reduceMotion();
     if (active && !antsTimer_->isActive()) {
         antsTimer_->start();
     } else if (!active && antsTimer_->isActive()) {

@@ -275,6 +275,22 @@ public:
         }
         const LayerRowNode& row = node->row;
         switch (role) {
+        case Qt::AccessibleTextRole:
+            return row.name;
+        case Qt::AccessibleDescriptionRole: {
+            QStringList details = {row.kind, row.visible ? tr("Visible") : tr("Hidden"),
+                                   tr("Opacity %1%").arg(qRound(row.opacity * 100.0 / 255))};
+            if (row.lockBits || row.kind == QStringLiteral("background"))
+                details.append(tr("Locked"));
+            if (row.hasMask)
+                details.append(row.maskDisabled ? tr("Mask disabled") : tr("Mask enabled"));
+            if (row.color > 0 && row.color <= 7) {
+                const QStringList labels = {tr("Red"), tr("Orange"), tr("Yellow"), tr("Green"),
+                                            tr("Blue"), tr("Violet"), tr("Gray")};
+                details.append(tr("%1 label").arg(labels.at(row.color - 1)));
+            }
+            return details.join(QStringLiteral(", "));
+        }
         case Qt::DisplayRole:
         case Qt::EditRole:
             return row.name;
@@ -461,7 +477,7 @@ public:
         node->row.visible = visible;
         const QModelIndex idx = indexForPath(path);
         if (idx.isValid()) {
-            emit dataChanged(idx, idx, {VisibleRole});
+            emit dataChanged(idx, idx, {VisibleRole, Qt::AccessibleDescriptionRole});
         }
     }
 
