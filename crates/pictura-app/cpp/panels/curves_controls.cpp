@@ -1,4 +1,5 @@
 #include "curves_controls.h"
+#include "jump_slider.h"
 
 #include "api/document_api.h"
 #include "api/document_bridge.h"
@@ -23,7 +24,6 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
@@ -182,8 +182,8 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
         graph_->setMinimumSize(graph_->sizeHint() + QSize(32, 32));
         plotColumn->addWidget(graph_, 1);
         auto* endpoints = new QGridLayout;
-        black_ = new QSlider(Qt::Horizontal, this);
-        white_ = new QSlider(Qt::Horizontal, this);
+        black_ = new JumpSlider(Qt::Horizontal, this);
+        white_ = new JumpSlider(Qt::Horizontal, this);
         black_->setObjectName(QStringLiteral("curvesBlackSlider"));
         white_->setObjectName(QStringLiteral("curvesWhiteSlider"));
         for (auto* slider : {black_, white_}) {

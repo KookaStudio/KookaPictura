@@ -1,4 +1,5 @@
 #include "design_system_dialog.h"
+#include "panels/jump_slider.h"
 #include <QtCore/QCoreApplication>
 
 #include "icons.h"
@@ -27,7 +28,6 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QScrollArea>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QStatusBar>
@@ -695,16 +695,16 @@ QWidget* radioButtonPage()
 
 QWidget* sliderPage()
 {
-    auto* horizontal = new QSlider(Qt::Horizontal);
+    auto* horizontal = new JumpSlider(Qt::Horizontal);
     horizontal->setRange(0, 100);
     horizontal->setValue(60);
     horizontal->setFixedWidth(220);
-    auto* disabled = new QSlider(Qt::Horizontal);
+    auto* disabled = new JumpSlider(Qt::Horizontal);
     disabled->setRange(0, 100);
     disabled->setValue(40);
     disabled->setEnabled(false);
     disabled->setFixedWidth(220);
-    auto* vertical = new QSlider(Qt::Vertical);
+    auto* vertical = new JumpSlider(Qt::Vertical);
     vertical->setRange(0, 100);
     vertical->setValue(70);
     vertical->setFixedHeight(80);

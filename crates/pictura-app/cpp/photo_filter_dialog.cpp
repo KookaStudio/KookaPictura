@@ -1,4 +1,5 @@
 #include "photo_filter_dialog.h"
+#include "panels/jump_slider.h"
 #include <QtCore/QCoreApplication>
 
 #include "adjustment_presets.h"
@@ -12,7 +13,6 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QRadioButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
@@ -100,7 +100,7 @@ PhotoFilterDialog::PhotoFilterDialog(PictureView* view, const QByteArray& block,
     densityRow->addWidget(density);
     densityRow->addStretch(1);
     left->addLayout(densityRow);
-    auto* slider = new QSlider(Qt::Horizontal, this);
+    auto* slider = new JumpSlider(Qt::Horizontal, this);
     densitySlider_ = slider;
     slider->setObjectName(QStringLiteral("densitySlider"));
     slider->setRange(density->minimum(), density->maximum());

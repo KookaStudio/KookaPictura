@@ -1,4 +1,5 @@
 #include "jpeg_options_dialog.h"
+#include "panels/jump_slider.h"
 
 #include "api/engine_bridge.h"
 
@@ -14,7 +15,6 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QRadioButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -93,7 +93,7 @@ JpegOptionsDialog::JpegOptionsDialog(const SaveFormatOptions& initial, PictureVi
     qualityRow->addWidget(preset_);
     qualityRow->addStretch(1);
     imageLayout->addLayout(qualityRow);
-    slider_ = new QSlider(Qt::Horizontal, imageBox);
+    slider_ = new JumpSlider(Qt::Horizontal, imageBox);
     slider_->setObjectName(QStringLiteral("jpegOptionsQualitySlider"));
     slider_->setRange(0, 12);
     slider_->setValue(initial.jpegQuality);

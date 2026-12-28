@@ -778,6 +778,7 @@ free	liquify_set_mask_overlay	liquify_set_mask_overlay	api/filters_bridge.h	pict
 free	liquify_stroke_begin	liquify_stroke_begin	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/liquify.cxxqt.h
 free	liquify_stroke_to	liquify_stroke_to	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/liquify.cxxqt.h
 free	liquify_undo	liquify_undo	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/liquify.cxxqt.h
+free	match_color_layer_thumbnail	match_color_layer_thumbnail	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_match_color.cxxqt.h
 free	match_color_source_stats	match_color_source_stats	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_match_color.cxxqt.h
 free	match_color_target_stats	match_color_target_stats	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_match_color.cxxqt.h
 free	photo_info	photo_info	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h

@@ -1,11 +1,11 @@
 #include "avif_options_dialog.h"
+#include "panels/jump_slider.h"
 
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QFormLayout>
 #include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -20,7 +20,7 @@ AvifOptionsDialog::AvifOptionsDialog(const SaveFormatOptions& initial, QWidget* 
     auto* form = new QFormLayout;
 
     auto* qualityRow = new QHBoxLayout;
-    qualitySlider_ = new QSlider(Qt::Horizontal, this);
+    qualitySlider_ = new JumpSlider(Qt::Horizontal, this);
     qualitySlider_->setObjectName(QStringLiteral("avifOptionsQualitySlider"));
     qualitySlider_->setRange(0, 100);
     quality_ = new QSpinBox(this);
@@ -33,7 +33,7 @@ AvifOptionsDialog::AvifOptionsDialog(const SaveFormatOptions& initial, QWidget* 
     qualityRow->addWidget(quality_);
     form->addRow(tr("Quality:"), qualityRow);
 
-    speed_ = new QSlider(Qt::Horizontal, this);
+    speed_ = new JumpSlider(Qt::Horizontal, this);
     speed_->setObjectName(QStringLiteral("avifOptionsSpeed"));
     speed_->setRange(0, 10);
     speed_->setTickPosition(QSlider::TicksBelow);

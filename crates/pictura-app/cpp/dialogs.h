@@ -38,7 +38,7 @@ int runDialog(QDialog& dialog, QWidget* parent);
 void setDialogNavigationKeys(std::function<bool(QKeyEvent*)> handler);
 
 // While a dialog runs under runDialog and `active` returns true, left-button
-// input over a canvas reaches it, so a dialog's eyedropper (an armed canvas
+// input over the active canvas reaches it, so a dialog's eyedropper (an armed canvas
 // sampler) can take a colour from the image. The frame installs its tool
 // controller's sampler state here.
 void setDialogCanvasSampling(std::function<bool()> active);

@@ -1,4 +1,5 @@
 #include "variations_dialog.h"
+#include "panels/jump_slider.h"
 #include "frame.h"
 
 #include "image_view.h"
@@ -16,7 +17,6 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QRadioButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
@@ -189,7 +189,7 @@ void VariationsDialog::buildUi()
 
     auto* fineRow = new QHBoxLayout;
     fineRow->addWidget(new QLabel(tr("Fine"), this));
-    fineCoarse_ = new QSlider(Qt::Horizontal, this);
+    fineCoarse_ = new JumpSlider(Qt::Horizontal, this);
     fineCoarse_->setObjectName(QStringLiteral("variationFineCoarse"));
     fineCoarse_->setRange(1, 10);
     fineCoarse_->setValue(5);

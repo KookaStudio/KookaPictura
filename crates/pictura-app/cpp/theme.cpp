@@ -219,6 +219,8 @@ QWidget#panelWidgetCorner QToolButton:pressed { background: ${surface-pressed}; 
    surface so the panel matches the other tabs (Styles is the reference). */
 QScrollArea#adjustmentsScroll { background: ${surface-panel}; border: 0; }
 QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface-panel}; }
+QScrollArea#infoScroll { background: ${surface-panel}; border: 0; }
+QWidget#infoViewport, QWidget#infoContent { background: ${surface-panel}; }
 QScrollArea#cloneSourceScroll { background: ${surface}; border: 0; }
 QWidget#cloneSourceViewport, QWidget#cloneSourceContent { background: ${surface}; }
 QListWidget#stylesList { background: ${surface-panel}; border: 0; }
@@ -412,6 +414,10 @@ QWidget#layersFilterBar QToolButton:checked { background: ${surface-control-acti
 QWidget#layersFilterBar QToolButton#layersFilterToggle:checked { background: ${selection}; color: ${content-on-selection}; }
 
 QPushButton { background: ${surface-control}; color: ${content-control}; border: 1px solid ${border-control}; border-radius: 3px; padding: 4px 10px; }
+QDialog#matchColorDialog QDialogButtonBox QPushButton { min-width: 46px; padding: 3px 5px; border-radius: 11px; }
+QDialog#matchColorDialog QSlider::handle:horizontal { width: 12px; margin: -8px 0; }
+QDialog#matchColorDialog QGroupBox { border-radius: 0; }
+QDialog#matchColorDialog QGroupBox::title { left: 15px; font-weight: 400; }
 QPushButton:hover { background: ${surface-control}; border-color: ${border-control}; }
 QPushButton:pressed { background: ${surface-control-pressed}; }
 QPushButton:checked { background: ${surface-control-pressed}; border-color: ${border-input}; }

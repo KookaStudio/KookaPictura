@@ -61,11 +61,13 @@ InfoPanel::InfoPanel(QWidget* parent)
     outer->setSpacing(0);
     auto* scroll = new InfoScrollArea(this);
     scroll->setObjectName(QStringLiteral("infoScroll"));
+    scroll->viewport()->setObjectName(QStringLiteral("infoViewport"));
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     outer->addWidget(scroll);
     contentWidget_ = new QWidget(scroll);
+    contentWidget_->setObjectName(QStringLiteral("infoContent"));
     auto* content = new QVBoxLayout(contentWidget_);
     content->setContentsMargins(0, 0, 0, 0);
     content->setSpacing(4);
@@ -677,6 +679,10 @@ void InfoPanel::refresh(bool full)
     const bool inside = x >= 0 && y >= 0 && x < width && y < height;
     if (inside) {
         ColorSample sample;
+        if (previewArea_.contains(x, y)) {
+            const QColor preview = colorPreview_.pixelColor(x - previewArea_.x(), y - previewArea_.y());
+            if (preview.isValid()) sample.colors.append(preview);
+        }
         showColor(topLeft_, x, y, sample);
         if (!measureShown_) {
             showColor(topRight_, x, y, sample);

@@ -216,6 +216,7 @@ private:
     QPointer<ColorRangeDialog> colorRangeDialog_;
     QMetaObject::Connection colorRangeCommit_;
     QPointer<ReplaceColorDialog> replaceColorDialog_;
+    QPointer<QDialog> matchColorDialog_;
     QList<QAction*> recentActions_;
     QList<QAction*> windowDocumentActions_;
     bool clipboardMirrored_ = false;

@@ -833,3 +833,63 @@ The Image menu SHALL expose a destructive adjustment for supported pixel layers.
 
 - **WHEN** the active document uses 32 bits per channel
 - **THEN** the command is disabled and applying an expanded block through the engine is refused
+
+### Requirement: Match Color canvas feedback
+
+The Match Color command SHALL temporarily use the Eyedropper cursor on the target canvas, display the sampled composite in Info using the existing readout settings, and release the sampler when the dialog finishes. Sampling SHALL leave the active tool and document history unchanged.
+
+#### Scenario: Inspect a target pixel
+
+- **WHEN** the user moves over or clicks the target image during Match Color
+- **THEN** the canvas shows the Eyedropper and Info follows the sampled pixel without editing the image
+
+#### Scenario: Adjust a sampled pixel
+
+- **WHEN** the user changes Neutralize or toggles Preview after sampling
+- **THEN** Info reflects the visible result at that pixel without another canvas move
+
+#### Scenario: Finish sampling
+
+- **WHEN** the user cancels or accepts Match Color
+- **THEN** the active tool resumes ordinary canvas handling and Info reflects the restored or committed image
+
+#### Scenario: Preserve an open color dialog
+
+- **WHEN** Replace Color or Color Range is open
+- **THEN** Match Color SHALL remain unavailable until the other dialog closes, preserving its pending edits and canvas sampling
+
+### Requirement: Match Color layout and source feedback
+
+Match Color SHALL identify its destination, nest Image Options inside Destination Image, place Image Statistics below it and put OK, Cancel and Preview on the right. It SHALL show the image supplying statistics and enable selection controls only when applicable.
+
+#### Scenario: Inspect and resize Match Color
+- **WHEN** a user opens Match Color and enlarges the dialog
+- **THEN** the target shows document, layer, mode and depth, each numeric field stays above its slider and the action column stays to the right
+
+#### Scenario: Switch statistics sources
+- **WHEN** a user switches from None to another document, chooses a layer and returns to None
+- **THEN** the thumbnail follows the source, Layer shows the disabled target layer for None and selection controls follow the available selections
+
+### Requirement: Match Color sampling with tiled documents
+
+Match Color SHALL keep the target active when the user clicks a different tiled canvas while sampling.
+
+#### Scenario: Click the tiled source before accepting
+- **WHEN** a user selects another tiled document as Source, clicks its canvas and accepts Match Color
+- **THEN** the original target stays active and receives one adjustment while the source stays unchanged
+
+### Requirement: Modeless Match Color
+
+Match Color SHALL allow normal application and Info interaction, isolate its preview from document edits and list the current document alongside None and other sources.
+
+#### Scenario: Interact with Info during Match Color
+- **WHEN** a user opens Match Color, scrolls Info and chooses a readout
+- **THEN** the panel responds and shows sampled preview values while the dialog remains open
+
+#### Scenario: Match layers within one document
+- **WHEN** the current document is selected by name as Source
+- **THEN** Merged and individual layers supply the original pixels even after a preview
+
+#### Scenario: Invalidate a modeless target
+- **WHEN** the target is edited, replaced, closed or switched away
+- **THEN** the stale dialog releases its preview and sampler without rolling back edits or committing to a different target

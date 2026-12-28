@@ -1,4 +1,5 @@
 #include "jpeg2000_options_dialog.h"
+#include "panels/jump_slider.h"
 #include "icons.h"
 
 #include "api/document_bridge.h"
@@ -27,7 +28,6 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QScrollArea>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -365,7 +365,7 @@ Jpeg2000OptionsDialog::Jpeg2000OptionsDialog(PictureView* view, bool jp2, bool e
     auto* qualityBox = new QWidget(compression);
     auto* qualityRow = new QHBoxLayout(qualityBox);
     qualityRow->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal, qualityBox);
+    auto* slider = new JumpSlider(Qt::Horizontal, qualityBox);
     slider->setRange(0, 100);
     slider->setAccessibleName(tr("Quality"));
     auto* quality = new QSpinBox(qualityBox);

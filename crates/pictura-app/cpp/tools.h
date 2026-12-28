@@ -308,6 +308,7 @@ public:
     // Eyedropper in the toolbox and options bar.
     void setCanvasSampler(std::function<void(const QPointF&, Qt::KeyboardModifiers)> sampler,
                           bool continuous = true, bool showEyedropper = false);
+    bool handPanEnabled() const;
     bool canvasSamplerActive() const { return bool(canvasSampler_); }
 
     // While set, hover and left-button canvas input goes to a dialog's
@@ -642,6 +643,7 @@ public:
 signals:
     void activeToolChanged(ToolId id);
     void samplerToolPresentationChanged();
+    void canvasSamplerChanging();
     void brushSizeChanged(int size);
     void magneticWidthChanged(int width);
     void foregroundSampled(const QColor& color);
