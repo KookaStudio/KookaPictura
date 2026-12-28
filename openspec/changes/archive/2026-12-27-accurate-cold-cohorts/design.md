@@ -1,8 +1,8 @@
 ## Decisions
 
-Choose the topmost eligible translucent root before considering opaque roots. Never probe by editing. Read the production picture inside the edit interval because a layered RGB8 edit can invalidate tiles without producing a stored frame. Verify visibility after the measurements through undo, avoiding a pre-edit render that would warm the caches. Keep saved samples in tests on synthetic documents only.
+Choose the topmost eligible translucent root before considering opaque roots. Never probe by editing. Read the production picture inside the edit interval because a layered RGB8 edit can invalidate tiles without producing a stored frame. Include the production region read after each timed refresh since the full read leaves display tiles invalid. Verify visibility after the measurements through undo, avoiding a pre-edit render that would warm the caches. Keep saved samples in tests on synthetic documents only.
 
-Fingerprint input bytes outside the timers with SHA-256. Testkit uses the already locked sha2 0.10 crate to stream large inputs without allocating a second copy. Use Git porcelain status and HEAD at build time with explicit unknown on missing repository metadata. Cargo PROFILE collapses custom profiles, so capture the output directory profile component, optimization and debug settings. The testkit carries provenance for both test binaries.
+Fingerprint input bytes outside the timers with SHA-256. Testkit uses the already locked sha2 0.10 crate to stream large inputs without allocating a second copy. Read Git porcelain status and HEAD from the source checkout during profile collection, outside timing. Compare each child observation with the parent snapshot. Run from a freshly built checkout since this describes the checkout at collection time. Missing repository metadata yields unknown. Watch only build.rs for static build settings to avoid recompiling downstream tests on unrelated edits. Cargo PROFILE collapses custom profiles, so capture the output directory profile component, optimization and debug settings. The testkit carries provenance for both test binaries.
 
 ## Sources
 

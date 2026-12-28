@@ -170,6 +170,24 @@ fn edit(view: &mut PictureViewRust, index: usize, opacity: u8, metrics_on: bool)
     }
 }
 
+fn warm_region(view: &mut PictureViewRust, index: usize) -> u64 {
+    let doc = view.session.doc.as_ref().unwrap();
+    let region = doc
+        .layers
+        .get(index)
+        .unwrap()
+        .rect
+        .intersect(full(doc.width, doc.height))
+        .expect("profile region outside canvas");
+    let started = Instant::now();
+    view.refresh_regions(&[region]);
+    // An invalid tile only records damage until a consumer asks for pixels.
+    let pixels = picture::picture_region(view.session.doc.as_ref().unwrap(), view, region);
+    let elapsed = started.elapsed().as_nanos() as u64;
+    assert!(!pixels.data.is_empty());
+    elapsed
+}
+
 fn undo(view: &mut PictureViewRust, index: usize, original: u8) {
     let PictureViewRust {
         session,
@@ -348,6 +366,9 @@ fn opaque_local_profile_is_reversible() {
     assert!(matches!(frame.backend, Backend::Cpu));
     assert!(frame.composite.is_none());
     assert!(frame.pixels.data != original.data);
+    let previous = picture::composites_so_far();
+    warm_region(&mut view, index);
+    assert_eq!(picture::composites_so_far() - previous, 1);
     undo(&mut view, index, 255);
     assert!(picture::picture(view.session.doc.as_ref().unwrap(), &view).data == original.data);
     check_save(&dir, &input);
@@ -400,6 +421,7 @@ fn first_full_edit_profile() {
         write_input(&generated, 1200, 800);
     }
     let reference = std::env::var_os("PICTURA_PROFILE_CPU_REFERENCE").map(PathBuf::from);
+    let revision = pictura_testkit::cold_revision();
     let mut first = None;
     for metrics_on in [false, true] {
         for sample in 0..SAMPLES {
@@ -422,7 +444,10 @@ fn first_full_edit_profile() {
                 metrics_on
             );
             assert!(parsed.metrics[PRIMARY] > 0);
-            assert_eq!(parsed.revision, pictura_testkit::COLD_REVISION);
+            assert_eq!(
+                parsed.revision, revision,
+                "checkout changed during profiling"
+            );
             let mut identity = parsed.cohort.clone();
             identity.metrics.clear();
             let current = (identity, parsed.digests.clone());
@@ -480,21 +505,7 @@ fn first_full_edit_child() {
         repeated.push(next.elapsed);
     }
 
-    let region = view
-        .session
-        .doc
-        .as_ref()
-        .unwrap()
-        .layers
-        .get(index)
-        .unwrap()
-        .rect;
-    let mut regions = Vec::new();
-    for _ in 0..3 {
-        let started = Instant::now();
-        view.refresh_regions(&[region]);
-        regions.push(started.elapsed().as_nanos() as u64);
-    }
+    let regions = [(); 3].map(|()| warm_region(&mut view, index));
 
     if let Some(reference) = std::env::var_os("PICTURA_PROFILE_CPU_REFERENCE") {
         assert!(!gpu, "CPU reference requires forced CPU");
@@ -516,7 +527,7 @@ fn first_full_edit_child() {
         first.backend,
         metrics_on,
     ));
-    report.revision = pictura_testkit::COLD_REVISION.into();
+    report.revision = pictura_testkit::cold_revision();
     report.set_metric(PRIMARY, opening.saturating_add(first.elapsed));
     report.set_metric("opening", opening);
     report.set_metric("first_edit", first.elapsed);

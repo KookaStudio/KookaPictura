@@ -87,9 +87,10 @@ Read-only documents, absent targets and edits without visible effect
 MUST fail without trial edits, source changes or disclosure.
 
 The application SHALL time through the production picture read when full
-rendering is deferred. It MUST verify a visible change against the restored
+rendering is deferred. Each warm region interval SHALL include the refresh
+and the production read of the affected pixels. It MUST verify a visible change against the restored
 state outside timing and preserve undo and save semantics. Both harnesses
-SHALL emit version 2 reports with explicit revision and clean, dirty or
+SHALL emit version 2 reports with explicit checkout revision at collection and clean, dirty or
 unknown state, actual Cargo configuration, pool size, backend observation,
 metrics mode, stable content identity and edit direction where applicable.
 Unlike inputs or builds, incomplete cohort fields, mixed revisions within one

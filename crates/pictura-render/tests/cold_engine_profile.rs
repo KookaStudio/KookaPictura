@@ -187,6 +187,7 @@ fn cold_engine_profile() {
     let input = dir.join("input.psd");
     write_input(&input);
 
+    let revision = pictura_testkit::cold_revision();
     let mut first = None;
     for metrics in [false, true] {
         for sample in 0..SAMPLES {
@@ -197,7 +198,10 @@ fn cold_engine_profile() {
             assert_eq!(parsed.cohort.metrics, if metrics { "on" } else { "off" });
             assert_eq!(!parsed.phases.is_empty(), metrics);
             assert!(parsed.metrics[PRIMARY] > 0);
-            assert_eq!(parsed.revision, pictura_testkit::COLD_REVISION);
+            assert_eq!(
+                parsed.revision, revision,
+                "checkout changed during profiling"
+            );
             let mut identity = parsed.cohort.clone();
             identity.metrics.clear();
             let current = (identity, parsed.digests.clone());
@@ -259,7 +263,7 @@ fn cold_engine_child() {
         executed,
         pictura_render::metrics::enabled(),
     ));
-    report.revision = pictura_testkit::COLD_REVISION.into();
+    report.revision = pictura_testkit::cold_revision();
     report.set_metric(PRIMARY, decode.saturating_add(first_full));
     report.set_metric("decode", decode);
     report.set_metric("first_full", first_full);

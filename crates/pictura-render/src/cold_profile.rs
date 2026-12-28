@@ -701,7 +701,7 @@ mod tests {
     fn cold_profile_rejects_unlike_inputs_and_builds() {
         let sample = |input: &[u8], build: &str| {
             let mut r = report(100, 50, 20);
-            r.revision = pictura_testkit::COLD_REVISION.into();
+            r.revision = "fixture-clean".into();
             r.cohort = Cohort::observed(
                 "application",
                 pictura_testkit::cold_input_id("local", input),
