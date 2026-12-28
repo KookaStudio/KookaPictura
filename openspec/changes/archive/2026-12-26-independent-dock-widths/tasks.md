@@ -9,3 +9,4 @@
 
 - [x] 2.1 Give each edge a single owner and exchange width with the document.
 - [x] 2.2 Preserve normal and iconic preferences across layout and workspace changes.
+- [x] 2.3 Scale iconic widths with UI size and cover workspace restore in tst_ui_scale.

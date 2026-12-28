@@ -259,7 +259,7 @@ public:
     bool autoShowHidden() const { return autoShowHidden_; }
     void setPreferredWidth(int width);
     // Re-apply the theme scale to the column chrome and its groups.
-    void applyUiScale();
+    void applyUiScale(double ratio);
     void configureFooter();
     bool isFooter() const { return Column::footer; }
     // A migrated v6 per-column entry carries no width; use this until one is set.

@@ -813,7 +813,7 @@ void PanelColumn::setAutoShowHidden(bool on)
     emit stateChanged();
 }
 
-void PanelColumn::applyUiScale()
+void PanelColumn::applyUiScale(double ratio)
 {
     if (QLayout* columnLayout = layout()) {
         const int border = Theme::scaled(Theme::kPanelBorderWidth);
@@ -849,6 +849,14 @@ void PanelColumn::applyUiScale()
     updateColumnToggle();
     updateMinimumWidth();
     updateResizeGrip();
+    // Theme already uses the new scale. Reading preferredDockWidth() here
+    // would apply the new minimum before scaling a narrow strip.
+    if (normalWidth > 0) {
+        setRestoredWidth(qRound(normalWidth * ratio));
+    }
+    if (Column::iconic && stripWidth > 0) {
+        setPreferredWidth(qRound(stripWidth * ratio));
+    }
     // The tool grid changed size with the scale: re-fit its floating overlay
     // or docked pane, or the old width leaves an empty, draggable strip
     // beside the grid, or clips it (#1784).

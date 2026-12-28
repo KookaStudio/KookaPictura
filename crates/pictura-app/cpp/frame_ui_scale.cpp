@@ -75,17 +75,8 @@ void PicturaMainWindow::applyUiScaleToChrome(int oldPercent, int newPercent)
         toolbox_->applyUiScale();
     }
     for (PanelColumn* column : allPanelColumns()) {
-        if (!column) {
-            continue;
-        }
-        if (column == panels_->toolsColumn() || column->isFooter()) {
-            column->applyUiScale();
-            continue;
-        }
-        const int width = column->persistedWidth();
-        column->applyUiScale();
-        if (width > 0) {
-            column->setRestoredWidth(qRound(width * ratio));
+        if (column) {
+            column->applyUiScale(ratio);
         }
     }
     panels_->refreshSharedFloor();

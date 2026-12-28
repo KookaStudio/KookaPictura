@@ -27,3 +27,8 @@ Each column SHALL retain its chosen normal width and a docked rail SHALL save it
 
 - **WHEN** the window shrinks below the preferred layout, the workspace is saved and restored and the window grows again
 - **THEN** normal columns and the rail regain their chosen widths and expanding the rail restores its separate normal width
+
+#### Scenario: Scale an iconic dock [dock_width_scale]
+
+- **WHEN** UI size changes with a collapsed or manually widened rail and the workspace is saved and restored
+- **THEN** the strip and its separate expanded width SHALL scale proportionally and the rail SHALL retain its label visibility
