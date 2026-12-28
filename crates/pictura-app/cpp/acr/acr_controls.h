@@ -45,8 +45,8 @@ protected:
     QString textFromValue(double value) const override;
 };
 
-// The ACR slider: a name and a value on one line over a track. The track fills
-// from its neutral value to the pointer and may carry a colour ramp; the
+// The ACR slider: a name and a value on one line over a track. The track may
+// carry a colour ramp, and fills from its neutral value to the pointer; the
 // pointer is house-shaped. A click or drag on the track jumps to that value,
 // and dragging the name scrubs the value. Either
 // one also focuses the field with its value selected.
@@ -61,6 +61,10 @@ public:
     void setValue(double value);
     void setRamp(const QList<QColor>& stops);
     QList<QColor> rampForTest() const { return ramp_; }
+    // Draw black and white dashes over the right half, fading in from the middle.
+    void setDashedEnd(bool dashed);
+    // Whether the accent colour fills from the neutral value to the pointer.
+    void setValueFill(bool fill);
     // Place the handle linearly in 1/value (mired for a colour temperature),
     // so a wide kelvin range keeps daylight off the end of the track. Needs a
     // positive minimum.
@@ -101,6 +105,8 @@ private:
     bool scrubbing_ = false;
     bool updating_ = false;
     bool reciprocal_ = false;
+    bool dashedEnd_ = false;
+    bool valueFill_ = true;
     int scrubStartX_ = 0;
     double scrubStartValue_ = 0.0;
     QLabel* label_ = nullptr;
