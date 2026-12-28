@@ -40,6 +40,7 @@
 #include "qt_test_support.h"
 
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QToolButton>
 #include <QtGui/QScreen>
@@ -88,7 +89,7 @@ private slots:
     void applyAcrossTabsRecordsOneState();
     void cancelAppliesNothing();
     void wheelStepsPreviewZoom();
-    void tabStripIsEvenIconStrip();
+    void tabStripFitsIcons();
     void controlsClearPreview();
     void panelContentIsInset();
     void hslPanelColorsMatchRanges();
@@ -106,6 +107,13 @@ private slots:
     void secondCropUsesVisibleFrame();
     void transformAndBeforeAfterControls();
     void toolStateRoundTripsPkOp();
+    void settingsPanelUsesWorkspaceColours();
+    void autoAndDefaultAreCentred();
+    void settingsColumnWidth();
+    void clickSelectsNumericValue();
+    void signedFieldsShowPlus();
+    void sliderTrackAndPointerGeometry();
+    void sliderDragActivatesField();
     void zoomHandSamplerAndWhiteBalanceToolsActOnPreview();
     void presetsApplyAndSnapshotsRestore();
 
@@ -451,7 +459,7 @@ void AcrDialogTest::wheelStepsPreviewZoom()
     QCOMPARE(viaButtons.previewPaneForTest()->zoomEditForTest()->text(), first);
 }
 
-void AcrDialogTest::tabStripIsEvenIconStrip()
+void AcrDialogTest::tabStripFitsIcons()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
@@ -459,9 +467,25 @@ void AcrDialogTest::tabStripIsEvenIconStrip()
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
     QVERIFY(!tabs->drawBase());
-    QVERIFY(tabs->expanding());
     QCOMPARE(tabs->iconSize(), QSize(16, 16));
     QCOMPARE(tabs->count(), 11);
+
+    dialog.resize(1100, 700);
+    dialog.show();
+    QCoreApplication::processEvents();
+    const int tabWidth = tabs->tabRect(0).width();
+    QVERIFY2(tabWidth > 16 && tabWidth <= 32, qPrintable(QString::number(tabWidth)));
+    tabs->resize(tabs->width() + 100, tabs->height());
+    for (int i = 0; i < tabs->count(); ++i) {
+        QCOMPARE(tabs->tabRect(i).width(), tabWidth);
+    }
+    QVERIFY(tabs->tabRect(10).right() < tabs->width() - 100);
+
+    const QImage strip = tabs->grab().toImage();
+    const QColor group = Theme::tokenColor(QStringLiteral("surface-header"));
+    const QRect inactive = tabs->tabRect(3);
+    QCOMPARE(strip.pixelColor(inactive.left() + 2, inactive.center().y()), group);
+    QCOMPARE(strip.pixelColor(tabs->width() - 3, inactive.center().y()), group);
 }
 
 void AcrDialogTest::controlsClearPreview()
@@ -774,7 +798,7 @@ void AcrDialogTest::toolbarExposesAllCameraRawTools()
 
 namespace {
 
-void dragRawPreview(AcrPreviewPane* pane, const QPoint& from, const QPoint& to)
+void dragRawPreview(QWidget* pane, const QPoint& from, const QPoint& to)
 {
     QMouseEvent press(QEvent::MouseButtonPress, QPointF(from), QPointF(pane->mapToGlobal(from)),
                       Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
@@ -1109,6 +1133,229 @@ void AcrDialogTest::toolStateRoundTripsPkOp()
     QCOMPARE(again.locals.at(0).points.size(), 2);
     QCOMPARE(again.locals.at(0).effects.exposure, 0.5);
     QCOMPARE(AcrToolState::decode(QByteArray()).isEmpty(), true);
+}
+
+void AcrDialogTest::settingsPanelUsesWorkspaceColours()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(1100, 700);
+    dialog.show();
+    QCoreApplication::processEvents();
+    auto* basic = dialog.findChild<AcrBasicPanel*>();
+    QVERIFY(basic);
+    const QImage image = dialog.grab().toImage();
+    const QColor panel = Theme::tokenColor(QStringLiteral("surface-panel"));
+    const QColor rule = Theme::tokenColor(QStringLiteral("border-panel"));
+    QVERIFY(rule.lightness() < panel.lightness());
+    const auto separators = basic->findChildren<QFrame*>(QStringLiteral("acrSeparator"));
+    QCOMPARE(separators.size(), 2);
+    QCOMPARE(separators.first()->height(), 1);
+    const QPoint line = separators.first()->mapTo(&dialog, QPoint(20, 0));
+    QCOMPARE(image.pixelColor(line), rule);
+    QCOMPARE(image.pixelColor(line - QPoint(0, 2)), panel);
+    QCOMPARE(image.pixelColor(basic->mapTo(&dialog, QPoint(4, 60))), panel);
+}
+
+void AcrDialogTest::autoAndDefaultAreCentred()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(1100, 700);
+    dialog.show();
+    const QList<QPair<int, int>> tabsAndButtons = {{0, 2}, {3, 1}};
+    for (const auto& [tab, expected] : tabsAndButtons) {
+        dialog.tabBarForTest()->setCurrentIndex(tab);
+        QCoreApplication::processEvents();
+        QWidget* panel =
+            dialog.findChild<QStackedWidget*>(QStringLiteral("acrPanelStack"))->currentWidget();
+        const auto buttons = panel->findChildren<QPushButton*>(Qt::FindDirectChildrenOnly);
+        QCOMPARE(buttons.size(), expected);
+        QRect all;
+        for (const QPushButton* button : buttons) {
+            all |= button->geometry();
+        }
+        QVERIFY(all.width() < panel->width() * 3 / 4);
+        const QRect content = panel->rect().marginsRemoved(panel->layout()->contentsMargins());
+        const int offset = all.center().x() - content.center().x();
+        QVERIFY2(qAbs(offset) <= 1, qPrintable(QStringLiteral("tab %1: %2").arg(tab).arg(offset)));
+    }
+}
+
+void AcrDialogTest::settingsColumnWidth()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog filter(window_->activeView(), path, QString(), nullptr);
+    PicturaRawDialog raw(nullptr, AcrAsShot{5500, 10}, QString(), nullptr,
+                         QStringLiteral("IMG_6328.DNG"), QStringLiteral("Background"));
+    for (PicturaRawDialog* dialog : {&filter, &raw}) {
+        dialog->resize(1100, 700);
+        dialog->show();
+        QCoreApplication::processEvents();
+        auto* column = dialog->findChild<QWidget*>(QStringLiteral("acrSettingsColumn"));
+        QVERIFY(column);
+        QVERIFY2(column->width() >= 310 && column->width() <= 340,
+                 qPrintable(QString::number(column->width())));
+        auto* scroll = dialog->findChild<QScrollArea*>(QStringLiteral("acrPanelScroll"));
+        auto* stack = dialog->findChild<QStackedWidget*>(QStringLiteral("acrPanelStack"));
+        for (int tab = 0; tab < 11; ++tab) {
+            dialog->tabBarForTest()->setCurrentIndex(tab);
+            QCoreApplication::processEvents();
+            const int needed = stack->currentWidget()->minimumSizeHint().width();
+            QVERIFY2(needed <= scroll->viewport()->width(),
+                     qPrintable(QStringLiteral("tab %1: %2 > %3")
+                                    .arg(tab)
+                                    .arg(needed)
+                                    .arg(scroll->viewport()->width())));
+        }
+        dialog->hide();
+    }
+}
+
+void AcrDialogTest::clickSelectsNumericValue()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(1100, 700);
+    dialog.show();
+    QCoreApplication::processEvents();
+
+    auto* contrast = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Contrast));
+    QVERIFY(contrast);
+    contrast->setValue(100.0);
+    auto* field = contrast->findChild<QDoubleSpinBox*>();
+    auto* edit = field->findChild<QLineEdit*>();
+    QVERIFY(edit);
+    dragRawPreview(edit, QPoint(edit->width() - 2, edit->height() / 2),
+                   QPoint(edit->width() - 12, edit->height() / 2));
+    QVERIFY(edit->hasSelectedText());
+    QVERIFY2(edit->selectedText().size() < edit->text().size(), qPrintable(edit->selectedText()));
+
+    QTest::mouseClick(edit, Qt::LeftButton);
+    QCOMPARE(edit->selectedText(), QStringLiteral("+100"));
+    QTest::mouseClick(edit, Qt::LeftButton);
+    QCOMPARE(edit->selectedText(), QStringLiteral("+100"));
+    QTest::keyClicks(edit, QStringLiteral("7"));
+    QCOMPARE(contrast->value(), 7.0);
+
+    QTest::mouseClick(dialog.toolbarForTest()->buttonForTest(AcrTool::AdjustmentBrush),
+                      Qt::LeftButton);
+    auto* exposure = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("acrLocalExposure"));
+    QVERIFY(exposure);
+    exposure->setValue(1.0);
+    edit = exposure->findChild<QLineEdit*>();
+    QTest::mouseClick(edit, Qt::LeftButton);
+    QCOMPARE(edit->selectedText(), QStringLiteral("+1.00"));
+
+    auto* zoom = dialog.findChild<QLineEdit*>(QStringLiteral("acrZoomEdit"));
+    QVERIFY(zoom);
+    QTest::mouseClick(zoom, Qt::LeftButton);
+    QVERIFY(!zoom->text().isEmpty());
+    QCOMPARE(zoom->selectedText(), zoom->text());
+}
+
+void AcrDialogTest::signedFieldsShowPlus()
+{
+    AcrSlider contrast(QStringLiteral("Contrast"), -100.0, 100.0, 0.0);
+    auto* field = contrast.findChild<QDoubleSpinBox*>();
+    QVERIFY(field);
+    QCOMPARE(field->text(), QStringLiteral("0"));
+    contrast.setValue(12.0);
+    QCOMPARE(field->text(), QStringLiteral("+12"));
+    contrast.setValue(-12.0);
+    QCOMPARE(field->text(), QStringLiteral("-12"));
+
+    for (const auto& [typed, value] : {std::pair{"12", 12.0}, std::pair{"+7", 7.0}}) {
+        field->selectAll();
+        QTest::keyClicks(field, QString::fromLatin1(typed));
+        QCOMPARE(contrast.value(), value);
+        field->interpretText();
+        QCOMPARE(field->text(), QStringLiteral("+%1").arg(value));
+    }
+
+    AcrSlider exposure(QStringLiteral("Exposure"), -5.0, 5.0, 0.5, 2);
+    QCOMPARE(exposure.findChild<QDoubleSpinBox*>()->text(), QStringLiteral("+0.50"));
+    AcrSlider amount(QStringLiteral("Amount"), 0.0, 150.0, 25.0);
+    QCOMPARE(amount.findChild<QDoubleSpinBox*>()->text(), QStringLiteral("25"));
+}
+
+void AcrDialogTest::sliderTrackAndPointerGeometry()
+{
+    const QColor red(255, 0, 0);
+    AcrSlider slider(QStringLiteral("One"), -100.0, 100.0, 0.0);
+    slider.setRamp({red, red});
+    AcrRangeSlider range(QStringLiteral("Two"), 0.0, 100.0, 25.0, 75.0);
+    range.setRamp({red, red});
+    const QList<QPair<QWidget*, QList<int>>> cases = {{&slider, {100}}, {&range, {53, 147}}};
+    for (const auto& [widget, pointers] : cases) {
+        widget->resize(200, 40);
+        const QImage image = widget->grab().toImage();
+        const QColor background = image.pixelColor(1, 38);
+        int top = -1;
+        int painted = 0;
+        int interior = 0;
+        for (int y = 20; y < image.height(); ++y) {
+            const QColor pixel = image.pixelColor(30, y);
+            if (pixel == background) {
+                continue;
+            }
+            top = top < 0 ? y : top;
+            ++painted;
+            interior += pixel == red ? 1 : 0;
+        }
+        QCOMPARE(painted, 6);
+        QCOMPARE(interior, 4);
+        for (int x : pointers) {
+            for (int y = 20; y < top; ++y) {
+                for (int dx = -7; dx <= 7; ++dx) {
+                    QCOMPARE(image.pixelColor(x + dx, y), background);
+                }
+            }
+            QVERIFY(image.pixelColor(x, top) != image.pixelColor(30, top));
+            QCOMPARE(image.pixelColor(x, top + 8),
+                     Theme::tokenColor(QStringLiteral("content-control")));
+            QCOMPARE(image.pixelColor(x, top + 13), background);
+        }
+    }
+}
+
+void AcrDialogTest::sliderDragActivatesField()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(1100, 700);
+    dialog.show();
+    QCoreApplication::processEvents();
+    auto* contrast = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Contrast));
+    QVERIFY(contrast);
+    auto* field = contrast->findChild<QDoubleSpinBox*>();
+    auto* edit = field->findChild<QLineEdit*>();
+    const QPoint pointer(contrast->width() / 2, contrast->height() - 10);
+    const QPoint target(contrast->width() * 3 / 4, pointer.y());
+
+    QTest::mousePress(contrast, Qt::LeftButton, Qt::NoModifier, pointer);
+    QCOMPARE(dialog.focusWidget(), field);
+    QCOMPARE(edit->selectedText(), edit->text());
+    QMouseEvent move(QEvent::MouseMove, QPointF(target), QPointF(contrast->mapToGlobal(target)),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(contrast, &move);
+    QVERIFY(contrast->value() > 40.0);
+    QCOMPARE(edit->text(), QStringLiteral("+%1").arg(contrast->value()));
+    QCOMPARE(edit->selectedText(), edit->text());
+    QTest::mouseRelease(contrast, Qt::LeftButton, Qt::NoModifier, target);
+    QCOMPARE(dialog.focusWidget(), field);
+    QCOMPARE(edit->selectedText(), edit->text());
+
+    QTest::keyClicks(field, QStringLiteral("8"));
+    QCOMPARE(contrast->value(), 8.0);
+    QVERIFY2(dialog.settingsText().contains(QString::fromLatin1(acr::Contrast)
+                                            + QStringLiteral("=8")),
+             qPrintable(dialog.settingsText()));
 }
 
 PICTURA_QT_TEST_MAIN(AcrDialogTest)

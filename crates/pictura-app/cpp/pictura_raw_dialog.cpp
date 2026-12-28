@@ -13,6 +13,7 @@
 #include "document_command.h"
 #include "icons.h"
 #include "raw_save_options_dialog.h"
+#include "theme.h"
 
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
@@ -48,6 +49,25 @@
 #include <cmath>
 
 namespace pictura {
+
+namespace {
+
+// About 320 px wide; the layout still widens it to its contents' minimum.
+class SettingsColumn : public QWidget {
+public:
+    explicit SettingsColumn(QWidget* parent) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("acrSettingsColumn"));
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(Theme::scaled(320), QWidget::sizeHint().height());
+    }
+};
+
+} // namespace
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                    const QString& initialSettings, QWidget* parent,
@@ -133,7 +153,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     preview_->setActiveTool(toolbar_->activeTool());
     toolOptions_->setActiveTool(toolbar_->activeTool());
 
-    auto* right = new QVBoxLayout;
+    auto* settingsColumn = new SettingsColumn(this);
+    auto* right = new QVBoxLayout(settingsColumn);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(6);
     histogram_ = new AcrHistogram(this);
@@ -264,10 +285,11 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     tabs_ = new QTabBar(this);
     tabs_->setObjectName(QStringLiteral("acrTabBar"));
     tabs_->setDrawBase(false);
-    tabs_->setExpanding(true);
+    tabs_->setExpanding(false);
     tabs_->setUsesScrollButtons(false);
     tabs_->setIconSize(QSize(16, 16));
     stack_ = new QStackedWidget(this);
+    stack_->setObjectName(QStringLiteral("acrPanelStack"));
 
     struct Tab {
         QString title;
@@ -354,7 +376,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     }
     right->addWidget(buttons);
 
-    outer->addLayout(right);
+    outer->addWidget(settingsColumn);
     root->addLayout(outer, 1);
 
     auto* status = new QHBoxLayout;
