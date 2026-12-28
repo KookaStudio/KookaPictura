@@ -752,6 +752,8 @@ void PanelColumn::cancelDrag()
             source->insertPanel(panel, title, iconValue,
                                 qBound(0, dragOriginalPanelIndex_, int(source->order.size())));
             source->setCurrentPanel(dragOriginalCurrentPanel_);
+            // Closing an emptied flyout hid its group in the splitter.
+            source->setVisible(!source->visibleTitles().isEmpty());
         }
         wired_.remove(dragGroup_);
         destroyFloat(dragFloat_);

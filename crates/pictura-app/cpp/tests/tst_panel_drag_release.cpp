@@ -20,6 +20,8 @@ class PanelDragReleaseTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void cancelFlyoutTearOff_data();
+    void cancelFlyoutTearOff();
     void flyoutDrop_data();
     void flyoutDrop();
     void releaseElsewhereEndsTheDrag();
@@ -111,6 +113,57 @@ void PanelDragReleaseTest::flyoutEmptyDynamicColumnLeavesNoDanglingGroup()
     QVERIFY(guard.isNull());
     QVERIFY(!primary->groups().contains(group));
     QVERIFY(window->columnForPanel(QStringLiteral("layersPanel")));
+}
+
+void PanelDragReleaseTest::cancelFlyoutTearOff_data()
+{
+    QTest::addColumn<bool>("rail");
+    QTest::newRow("column-rail") << true;
+    QTest::newRow("compact-group") << false;
+}
+
+void PanelDragReleaseTest::cancelFlyoutTearOff()
+{
+    QFETCH(bool, rail);
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    window->resize(1400, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+
+    const QString panel = QStringLiteral("stylesPanel");
+    QVERIFY(window->newColumnDropForTest(panel, QStringLiteral("left")));
+    QPointer<PanelColumn> column = window->columnForPanel(panel);
+    QVERIFY(column);
+    QPointer<PanelGroup> source = column->groupForPanel(panel);
+    QVERIFY(source);
+    QCOMPARE(source->visiblePanels().size(), 1);
+    if (rail) {
+        column->setRailMode(true);
+    } else {
+        source->setCollapsedToIcons(true);
+    }
+    QCoreApplication::processEvents();
+    QVERIFY(column->openIconFlyoutForTest(panel));
+    QVERIFY(column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->iconFlyoutGroupForTest(), source.data());
+    QVERIFY(column->beginTabDragForTest(panel));
+    column->dragToForTest(window->mapToGlobal(window->rect().center()));
+    QVERIFY(!column->iconFlyoutVisibleForTest());
+    QCOMPARE(column->floatCountForTest(), 1);
+
+    QTest::keyClick(window.get(), Qt::Key_Escape);
+    QVERIFY(column && source);
+    QVERIFY(!column->dragActiveForTest());
+    QCOMPARE(column->floatCountForTest(), 0);
+    QCOMPARE(column->groupForPanel(panel), source.data());
+    if (rail) {
+        column->setRailMode(false);
+    }
+    QTRY_VERIFY(source && source->isVisible());
+    QCOMPARE(source->isCollapsedToIcons(), !rail);
+    QCOMPARE(source->currentPanelName(), panel);
 }
 
 void PanelDragReleaseTest::flyoutDrop_data()

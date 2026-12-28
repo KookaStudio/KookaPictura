@@ -30,3 +30,7 @@ An open icon flyout SHALL accept a tab or another group on its tab bar or body, 
 - **WHEN** a docked column's only tab crosses the canvas and lands in the flyout
 - **THEN** the empty dynamic column disappears and the same flyout remains attached to the active icon
 - **AND** cancelling before release instead preserves the source column and the original flyout selection
+
+#### Scenario: Cancel a tear-off of the last visible tab
+- **WHEN** Escape cancels a drag of the only visible tab from a flyout over the canvas
+- **THEN** the original group owns the tab again and is visible on rail expansion or immediately as an icon row in an expanded column
