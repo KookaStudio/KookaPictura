@@ -107,6 +107,7 @@ private slots:
     void secondCropUsesVisibleFrame();
     void transformAndBeforeAfterControls();
     void toolStateRoundTripsPkOp();
+    void selectedTabStandsOutInEveryTheme();
     void settingsPanelUsesWorkspaceColours();
     void autoAndDefaultAreCentred();
     void settingsColumnWidth();
@@ -1133,6 +1134,28 @@ void AcrDialogTest::toolStateRoundTripsPkOp()
     QCOMPARE(again.locals.at(0).points.size(), 2);
     QCOMPARE(again.locals.at(0).effects.exposure, 0.5);
     QCOMPARE(AcrToolState::decode(QByteArray()).isEmpty(), true);
+}
+
+void AcrDialogTest::selectedTabStandsOutInEveryTheme()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    const int original = window_->themeFamily();
+    const auto restore = qScopeGuard([&] { window_->setThemeFamily(original); });
+    for (int family = 0; family < Theme::kFamilyCount; ++family) {
+        window_->setThemeFamily(family);
+        PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+        dialog.show();
+        QCoreApplication::processEvents();
+        QTabBar* tabs = dialog.tabBarForTest();
+        const QImage strip = tabs->grab().toImage();
+        const QRect selected = tabs->tabRect(0);
+        const QRect inactive = tabs->tabRect(3);
+        const QColor on = strip.pixelColor(selected.left() + 2, selected.center().y());
+        const QColor off = strip.pixelColor(inactive.left() + 2, inactive.center().y());
+        QCOMPARE(on, Theme::tokenColor(QStringLiteral("surface-tab-active")));
+        QVERIFY2(on != off, qPrintable(Theme::familyName(Theme::familyFromIndex(family))));
+    }
 }
 
 void AcrDialogTest::settingsPanelUsesWorkspaceColours()

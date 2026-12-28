@@ -4,7 +4,8 @@
 
 Each tab in the Pictura Raw tab strip SHALL be as wide as its icon and padding
 rather than stretching across the column. The strip and its inactive tabs SHALL
-use the dock widget group's strip colour.
+use the dock widget group's strip colour. The selected tab SHALL use the
+theme's active-tab colour, which differs from the strip in every theme.
 
 #### Scenario: Tabs keep their own width [raw_dialog_tabs_fit_icons]
 
@@ -15,6 +16,11 @@ use the dock widget group's strip colour.
 
 - **WHEN** the dialog is shown
 - **THEN** an inactive tab and the empty part of the strip have the theme's `surface-header` colour
+
+#### Scenario: The selected tab is visible in every theme [raw_dialog_selected_tab]
+
+- **WHEN** the dialog is shown in each theme family
+- **THEN** the selected tab has the `surface-tab-active` colour and differs from the inactive tabs
 
 ### Requirement: The Raw settings column follows the workspace panels
 

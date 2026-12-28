@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `raw_dialog_tabs_fit_icons` | Open the dialog, then widen the tab strip | Tab widths do not change and space remains after the last tab | `tst_acr_dialog::tabStripFitsIcons` |
 | `raw_dialog_tab_colours` | Open the dialog and look at an inactive tab and the end of the strip | Both have the dock group strip colour | `tst_acr_dialog::tabStripFitsIcons` |
+| `raw_dialog_selected_tab` | Open the dialog in each theme | The selected tab stands out from the strip | `tst_acr_dialog::selectedTabStandsOutInEveryTheme` |
 | `raw_dialog_panel_colours` | Open the Basic tab | Panel gray background, separators one shade darker | `tst_acr_dialog::settingsPanelUsesWorkspaceColours` |
 | `raw_dialog_buttons_centred` | Open the Basic tab, then HSL / Grayscale | Auto and Default are centred | `tst_acr_dialog::autoAndDefaultAreCentred` |
 | `raw_dialog_column_width` | Open the dialog from the filter and for a raw file, and visit every tab | The column is about 320 px and nothing is clipped | `tst_acr_dialog::settingsColumnWidth` |

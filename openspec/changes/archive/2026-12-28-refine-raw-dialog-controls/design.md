@@ -4,7 +4,7 @@ The dialog has its own slider widgets (`AcrSlider`, `AcrRangeSlider`) and styles
 
 ## Decisions
 
-- **Colours come from theme tokens**, so every family and brightness level follows. The strip and inactive tabs use `surface-header` (the dock group strip), the panel uses `surface-panel` (Properties and Adjustments), and separators use `border-panel`, which is that surface one shade darker. The issue's "workspace gray" was confirmed as the panel gray, not the empty canvas colour.
+- **Colours come from theme tokens**, so every family and brightness level follows. The strip and inactive tabs use `surface-header` (the dock group strip), the selected tab uses `surface-tab-active`, the panel uses `surface-panel` (Properties and Adjustments), and separators use `border-panel`, which is that surface one shade darker. The issue's "workspace gray" was confirmed as the panel gray, not the empty canvas colour.
 - **The `+` depends on the field's range.** A field whose minimum is below zero shows it. Temperature in kelvin, Sharpening Amount, Hue and Scale cannot be negative and stay unsigned. This was confirmed for the issue.
 - **One field class.** `AcrValueField` is a `QDoubleSpinBox` that adds the sign and the selection on click. Sliders and the tool options use it. The preview's zoom box is a line edit and shares only the click behaviour.
 - **A click selects on release, unless the press dragged out a selection**, so part of a value can still be selected with the mouse.
