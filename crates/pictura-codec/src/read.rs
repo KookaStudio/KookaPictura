@@ -153,6 +153,7 @@ pub(crate) fn resolve_document_resources(doc: &mut Document) -> Result<(), PsdEr
         crate::path_resources::resolve_paths as fn(&mut Document),
         crate::guide_resources::resolve_guides,
         crate::color_sampler_resources::resolve,
+        crate::notes::resolve,
         crate::slice_resources::resolve,
         crate::variable_resources::resolve,
         crate::layer_comps::resolve,

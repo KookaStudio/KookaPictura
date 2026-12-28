@@ -484,7 +484,12 @@ pub(super) fn write_to(
     // PSD layer records are big-endian. A little-endian TIFF would need a
     // full layer-section byte swap; until that exists, a layered TIFF is MM
     // so its tag 37724 blocks and the container agree.
-    let order = if layered || options.tiff_byte_order_mac {
+    let with_source = layered
+        || !doc
+            .annotations
+            .markers(pictura_core::MarkerKind::Note)
+            .is_empty();
+    let order = if with_source || options.tiff_byte_order_mac {
         Order::Big
     } else {
         Order::Little
@@ -574,7 +579,7 @@ pub(super) fn write_to(
         px.palette(),
         order,
     );
-    if layered {
+    if with_source {
         // The data streams in after the table; its count is patched.
         entries.push(entry(TAG_LAYERS, 7, 0, vec![0; 5]));
     }
@@ -585,18 +590,25 @@ pub(super) fn write_to(
     let ifd_at = u32::try_from(ifd_offset)
         .map_err(|_| PsdError::Unsupported("TIFF larger than 4 GB".into()))?;
     let mut ifd = build_ifd(&entries, ifd_at, order);
-    if layered {
+    if with_source {
         // The layer entry sorts last, so its data ends the IFD block.
         ifd.truncate(ifd.len() - 6);
         sink.put(&ifd)?;
         let start = sink.pos();
-        let mut clone = doc.clone();
-        clone.layer_compression = if options.tiff_layer_compression == 1 {
-            PsdCompression::Zip
+        if layered {
+            let mut clone = doc.clone();
+            clone.layer_compression = if options.tiff_layer_compression == 1 {
+                PsdCompression::Zip
+            } else {
+                PsdCompression::Rle
+            };
+            crate::write::write_layer_mask_tiff_tag(sink, &clone, None)?;
         } else {
-            PsdCompression::Rle
-        };
-        crate::write::write_layer_mask_tiff_tag(sink, &clone, None)?;
+            sink.put(b"Adobe Photoshop Document Data Block\0")?;
+            let mut extra = Vec::new();
+            crate::notes::update(&mut extra, doc, false);
+            sink.put(&extra)?;
+        }
         let len = sink.pos() - start;
         if !len.is_multiple_of(2) {
             sink.put(&[0])?;

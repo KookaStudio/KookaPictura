@@ -32,9 +32,19 @@ pub(crate) struct Listed {
     pub sources: Vec<ImageSource>,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Inherited<'a> {
+    resources: Option<&'a Object>,
+    media: Option<super::PdfRect>,
+    rotate: u16,
+}
+
 pub(crate) struct PageEntry {
+    pub(crate) media: Option<super::PdfRect>,
+    pub(crate) rotate: u16,
     pub(crate) resources: Option<Object>,
     pub(crate) contents: Option<Object>,
+    pub(crate) annots: Option<Object>,
 }
 
 /// The distinct images of every page, in page order: XObjects (including those
@@ -53,7 +63,7 @@ pub(crate) fn list_images(file: &PdfObjects) -> Option<Listed> {
     collect_pages(
         file,
         catalog.get("Pages")?,
-        None,
+        Default::default(),
         &mut pages,
         &mut HashSet::new(),
         0,
@@ -104,12 +114,35 @@ pub(crate) fn list_images(file: &PdfObjects) -> Option<Listed> {
     Some(listed)
 }
 
+pub(super) fn number(file: &PdfObjects, value: &Object) -> Option<f64> {
+    match file.resolve(value) {
+        Object::Int(n) => Some(*n as f64),
+        Object::Real(n) if n.is_finite() => Some(*n),
+        _ => None,
+    }
+}
+
+pub(super) fn page_rect(file: &PdfObjects, value: &Object) -> Option<super::PdfRect> {
+    let Object::Array(rect) = file.resolve(value) else {
+        return None;
+    };
+    let [a, b, c, d] = rect.as_slice() else {
+        return None;
+    };
+    Some(super::PdfRect::new(
+        number(file, a)?,
+        number(file, b)?,
+        number(file, c)?,
+        number(file, d)?,
+    ))
+}
+
 /// Each leaf page's effective `/Resources` and `/Contents` (resources are
 /// inherited from its ancestors).
-pub(crate) fn collect_pages(
-    file: &PdfObjects,
-    node: &Object,
-    inherited: Option<&Object>,
+pub(crate) fn collect_pages<'a>(
+    file: &'a PdfObjects,
+    node: &'a Object,
+    mut inherited: Inherited<'a>,
     pages: &mut Vec<PageEntry>,
     visited: &mut HashSet<u32>,
     depth: u32,
@@ -125,16 +158,25 @@ pub(crate) fn collect_pages(
     let Some(dict) = file.resolve(node).dict() else {
         return;
     };
-    let resources = dict.get("Resources").or(inherited);
+    inherited.resources = dict.get("Resources").or(inherited.resources);
+    if let Some(Object::Int(rotation)) = dict.get("Rotate").map(|v| file.resolve(v)) {
+        inherited.rotate = rotation.rem_euclid(360) as u16;
+    }
+    if let Some(rect) = dict.get("MediaBox").and_then(|v| page_rect(file, v)) {
+        inherited.media = Some(rect);
+    }
     match dict.get("Kids").map(|k| file.resolve(k)) {
         Some(Object::Array(kids)) => {
             for kid in kids {
-                collect_pages(file, kid, resources, pages, visited, depth + 1);
+                collect_pages(file, kid, inherited, pages, visited, depth + 1);
             }
         }
         _ => pages.push(PageEntry {
-            resources: resources.cloned(),
+            resources: inherited.resources.cloned(),
+            media: inherited.media,
+            rotate: inherited.rotate,
             contents: dict.get("Contents").cloned(),
+            annots: dict.get("Annots").cloned(),
         }),
     }
 }

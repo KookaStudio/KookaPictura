@@ -169,6 +169,18 @@ struct EyedropperOptions {
     bool ring = false;
 };
 
+struct NoteOptions {
+    QString author;
+    QColor color{0xe8, 0xc0, 0x3a};
+};
+
+inline NoteOptions clampOptions(NoteOptions options)
+{
+    if (!options.color.isValid()) options.color = NoteOptions{}.color;
+    options.color.setAlpha(255);
+    return options;
+}
+
 // The Gradient options bar: `preset` indexes the built-in gradients
 // (gradient_preset_name), Style 0 Linear / 1 Radial / 2 Angle / 3 Reflected /
 // 4 Diamond, Mode a Brush mode, Opacity 0-100 %.
@@ -562,6 +574,7 @@ using HealingGroup = ToolOption<HealingOptions>;
 using PatchGroup = ToolOption<PatchOptions>;
 using ContentAwareMoveGroup = ToolOption<ContentAwareMoveOptions>;
 using RedEyeGroup = ToolOption<RedEyeOptions>;
+using NoteGroup = ToolOption<NoteOptions>;
 using EyedropperGroup = ToolOption<EyedropperOptions>;
 using GradientGroup = ToolOption<GradientOptions>;
 using BucketGroup = ToolOption<BucketOptions>;

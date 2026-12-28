@@ -2,6 +2,7 @@
 // Sampling Ring. Part of OptionsBar.
 
 #include "options_bar.h"
+#include "color_picker_dialog.h"
 #include <QtCore/QCoreApplication>
 
 #include "api/engine_bridge.h"
@@ -11,10 +12,13 @@
 #include "tools.h"
 
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QIcon>
+#include <QtGui/QPixmap>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
 
@@ -123,13 +127,88 @@ void OptionsBar::refreshRulerReadout()
     if (rulerStraighten_) rulerStraighten_->setEnabled(values.size() >= 6 && values[5] > 0.0);
 }
 
-// ponytail: no Sample Size for samplers or Author and Color for notes yet.
+// ponytail: no Sample Size for samplers yet.
 QWidget* OptionsBar::buildAnnotationPage(ToolId id)
 {
     auto* page = new QWidget(stack_);
     auto* layout = new QHBoxLayout(page);
     layout->setContentsMargins(4, 2, 4, 2);
     layout->addWidget(toolButton(id, page));
+
+    if (id == ToolId::Note && controller_) {
+        auto* defaults = controller_->optionsFor<NoteGroup>(id);
+        struct AuthorField : QLineEdit {
+            using QLineEdit::QLineEdit;
+            QPointer<PictureView> target;
+            int index = -1;
+        };
+        auto* author = new AuthorField(page);
+        author->setObjectName(QStringLiteral("optionsNoteAuthor"));
+        auto* color = new QToolButton(page);
+        color->setObjectName(QStringLiteral("optionsNoteColor"));
+        color->setToolTip(tr("Note Color"));
+        layout->addWidget(new QLabel(tr("Author:"), page));
+        layout->addWidget(author);
+        layout->addWidget(new QLabel(tr("Color:"), page));
+        layout->addWidget(color);
+
+        // A panel navigation button can change the selection before focus leaves
+        // this field. Commit against the note displayed when typing began.
+        const auto commit = [author, defaults]() {
+            if (!author->isModified()) return;
+            author->setModified(false);
+            if (!author->target) return;
+            const int index = author->index;
+            const auto rgb = index < 0 ? defaults->get().color.rgb()
+                                       : note_color(*author->target, index);
+            const QString text = author->text();
+            if (index < 0 || set_note_options(*author->target, index, text, rgb)) {
+                defaults->set({text, QColor::fromRgb(rgb)});
+            }
+        };
+        const auto refresh = [this, author, color, defaults, commit]() {
+            PictureView* view = controller_->view();
+            const int index = controller_->currentNote();
+            if (view != author->target || index != author->index) commit();
+            author->target = view;
+            author->index = index;
+            if (!author->isModified()) {
+                author->setText(view && index >= 0 ? note_author(*view, index)
+                                                   : defaults->get().author);
+            }
+            QPixmap swatch(26, 16);
+            swatch.fill(view && index >= 0 ? QColor::fromRgb(note_color(*view, index))
+                                           : defaults->get().color);
+            color->setIcon(QIcon(swatch));
+            color->setIconSize(swatch.size());
+            author->setEnabled(view != nullptr);
+            color->setEnabled(view != nullptr);
+        };
+        connect(controller_, &ToolController::annotationsChanged, page, refresh);
+        connect(controller_, &ToolController::noteActivated, page, refresh);
+        connect(author, &QLineEdit::editingFinished, page, [commit, refresh]() {
+            commit();
+            refresh();
+        });
+        connect(color, &QToolButton::clicked, page, [this, defaults, commit, refresh]() {
+            commit();
+            QPointer<PictureView> view = controller_->view();
+            if (!view) return;
+            const int index = controller_->currentNote();
+            const QColor current = index < 0 ? defaults->get().color
+                                             : QColor::fromRgb(note_color(*view, index));
+            const QColor picked = ColorPickerDialog::getColor(current, this, tr("Note Color"));
+            if (picked.isValid() && view && view == controller_->view()
+                && index == controller_->currentNote()) {
+                const QString name = index < 0 ? defaults->get().author : note_author(*view, index);
+                if (index < 0 || set_note_options(*view, index, name, picked.rgb())) {
+                    defaults->set({name, picked});
+                }
+            }
+            refresh();
+        });
+        refresh();
+    }
 
     if (id == ToolId::Ruler) {
         rulerStraighten_ = new QToolButton(page);

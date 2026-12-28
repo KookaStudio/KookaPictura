@@ -230,6 +230,7 @@ fn import_render_matches_sync() {
         ppi: 300.0,
         per_cm: false,
         name: "page.png".to_string(),
+        notes: Vec::new(),
     };
     let opened = imported_document(&raster, &spec, false, &|_, _| {}).expect("import");
     assert_eq!(opened.doc.width, 2);

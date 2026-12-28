@@ -163,13 +163,13 @@ pub fn pdf_import_open_page(
     area: &QString,
     target: &ImportTarget,
 ) -> QString {
-    let spec = super::super::super::open_jobs::ImportSpec::from_target(target);
+    let mut spec = super::super::super::open_jobs::ImportSpec::from_target(target);
     let rendered = super::super::super::open_jobs::render_pdf_page(
         &path.to_string(),
         &password_text.to_string(),
         page,
         &area.to_string(),
-        &spec,
+        &mut spec,
     );
     finish_rendered(view, rendered, &spec)
 }

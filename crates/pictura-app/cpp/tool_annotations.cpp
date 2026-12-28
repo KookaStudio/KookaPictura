@@ -25,6 +25,7 @@ public:
     explicit MarkerToolHandler(int kind)
         : kind_(kind)
     {
+        if (kind == kNote) addOptions(&notes_);
     }
 
     void onActivate(ToolServices& ctx) override { ctx_ = &ctx; }
@@ -54,7 +55,11 @@ public:
         if (hit >= 0) {
             dragged_ = hit;
         } else if (!alt) {
-            dragged_ = add_marker(*v, kind_, qRound(imagePos.x()), qRound(imagePos.y()));
+            const auto& defaults = notes_.get();
+            dragged_ = kind_ == kNote
+                ? add_note(*v, qRound(imagePos.x()), qRound(imagePos.y()),
+                           defaults.author, defaults.color.rgb())
+                : add_marker(*v, kind_, qRound(imagePos.x()), qRound(imagePos.y()));
             if (dragged_ < 0) {
                 ctx.refused(QObject::tr("Color Sampler: all four samplers are placed."));
                 return true;
@@ -115,6 +120,7 @@ public:
 
 private:
     const int kind_;
+    NoteGroup notes_;
     int dragged_ = -1;
     QPoint start_;
     ToolServices* ctx_ = nullptr;
@@ -141,12 +147,14 @@ void ToolController::refreshAnnotations()
     }
     PictureView* v = view();
     QList<QPointF> lists[2];
+    QList<QColor> colors;
     for (int kind = 0; kind < 2; ++kind) {
         const int count = v && v->has_document() ? marker_count(*v, kind) : 0;
         for (int i = 0; i < count; ++i) {
             const ::rust::Vec<std::int32_t> p = marker_at(*v, kind, i);
             if (p.size() == 2) {
                 lists[kind].append(QPointF(p[0], p[1]));
+                if (kind == kNote) colors.append(QColor::fromRgb(note_color(*v, i)));
             }
         }
     }
@@ -154,7 +162,7 @@ void ToolController::refreshAnnotations()
     if (currentNote_ >= lists[1].size()) {
         setCurrentNote(-1);
     }
-    canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_);
+    canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_, colors);
     emit annotationsChanged();
 
     // Count marks, flattened from the visible groups.

@@ -6,6 +6,8 @@ mod artwork_paths;
 #[cfg(test)]
 mod hostile_tests;
 mod images;
+mod notes;
+pub use notes::page_notes;
 pub mod native;
 pub(crate) mod objects;
 #[cfg(test)]
@@ -36,6 +38,16 @@ pub struct PdfRect {
 }
 
 impl PdfRect {
+    fn view_point(self, rotate: u16, x: f64, y: f64) -> (f64, f64) {
+        let (x, y) = (x - self.x0, y - self.y0);
+        match rotate {
+            90 => (y, self.width() - x),
+            180 => (self.width() - x, self.height() - y),
+            270 => (self.height() - y, x),
+            _ => (x, y),
+        }
+    }
+
     pub fn new(x0: f64, y0: f64, x1: f64, y1: f64) -> PdfRect {
         PdfRect {
             x0: x0.min(x1),
@@ -134,18 +146,8 @@ impl PageInfo {
     }
 
     fn to_view(&self, r: &PdfRect) -> PdfRect {
-        let (w, h) = (self.media.width(), self.media.height());
-        let point = |x: f64, y: f64| {
-            let (x, y) = (x - self.media.x0, y - self.media.y0);
-            match self.rotate {
-                90 => (y, w - x),
-                180 => (w - x, h - y),
-                270 => (h - y, x),
-                _ => (x, y),
-            }
-        };
-        let (ax, ay) = point(r.x0, r.y0);
-        let (bx, by) = point(r.x1, r.y1);
+        let (ax, ay) = self.media.view_point(self.rotate, r.x0, r.y0);
+        let (bx, by) = self.media.view_point(self.rotate, r.x1, r.y1);
         PdfRect::new(ax, ay, bx, by)
     }
 }

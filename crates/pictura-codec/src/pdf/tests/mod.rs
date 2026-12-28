@@ -910,6 +910,37 @@ fn encrypted_pdf_without_editing_data_is_absent_once_open() {
 }
 
 #[test]
+fn pdf_notes_round_trip() {
+    let mut doc = rgb_doc(100, 100, 72.0, None);
+    let i = doc.annotations.add(MarkerKind::Note, 13, 17).unwrap();
+    doc.annotations.set_note_text(i, "文\nDraft");
+    doc.annotations
+        .set_note_options(i, "Zoë".into(), [1, 199, 31]);
+    for preserve_editing in [false, true] {
+        let pdf = write(
+            &doc,
+            &PdfOptions {
+                preserve_editing,
+                ..options()
+            },
+        );
+        let area = import::PdfRect::new(0.0, 0.0, 100.0, 100.0);
+        let notes = import::page_notes(&pdf, "", 1, area, (100, 100));
+        assert_eq!(notes, doc.annotations.markers(MarkerKind::Note));
+        let crop = import::PdfRect::new(10.0, 40.0, 60.0, 90.0);
+        let cropped = import::page_notes(&pdf, "", 1, crop, (100, 150));
+        assert_eq!((cropped[0].x, cropped[0].y), (6, 21));
+        assert!(text(&pdf).contains("/F 24"));
+        if preserve_editing {
+            let EditingPsd::Psd(psd) = editing_psd(&pdf, "") else {
+                panic!("missing PSD")
+            };
+            assert_eq!(crate::read_psd(&psd).unwrap().annotations, doc.annotations);
+        }
+    }
+}
+
+#[test]
 fn pdf_notes_become_text_annotations() {
     let mut doc = rgb_doc(100, 100, 72.0, None);
     let index = doc.annotations.add(MarkerKind::Note, 10, 20).unwrap();

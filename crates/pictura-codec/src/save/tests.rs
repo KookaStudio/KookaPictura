@@ -1,3 +1,5 @@
+mod notes;
+
 use super::*;
 use pictura_core::path::{NamedPath, PathPoint, Subpath, VectorPath};
 use pictura_core::{BitDepth, ColorMode, Document, Samples, SourcePlanes};

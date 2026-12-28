@@ -80,6 +80,17 @@ pub mod ffi {
         /// Delete every marker of `kind` and record one "Clear Color Samplers" / "Delete All Notes" state; false (no state) when there were none.
         fn clear_markers(view: Pin<&mut PictureView>, kind: i32) -> bool;
 
+        fn add_note(view: Pin<&mut PictureView>, x: i32, y: i32, author: &QString, rgb: u32)
+            -> i32;
+        fn note_author(view: &PictureView, index: i32) -> QString;
+        fn note_color(view: &PictureView, index: i32) -> u32;
+        fn set_note_options(
+            view: Pin<&mut PictureView>,
+            index: i32,
+            author: &QString,
+            rgb: u32,
+        ) -> bool;
+
         /// Note `index`'s text; empty when out of range.
         fn note_text(view: &PictureView, index: i32) -> QString;
 

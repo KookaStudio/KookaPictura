@@ -69,6 +69,7 @@ pub(in crate::cxxqt_object) struct ImportSpec {
     ppi: f64,
     per_cm: bool,
     name: String,
+    notes: Vec<pictura_core::Marker>,
 }
 
 impl ImportSpec {
@@ -82,6 +83,7 @@ impl ImportSpec {
             ppi: target.ppi,
             per_cm: target.per_cm,
             name: target.name.to_string(),
+            notes: Vec::new(),
         }
     }
 
@@ -376,6 +378,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         doc
     };
     progress(70, "Compositing");
+    doc.annotations.set_notes(pictura_codec::tiff_notes(&bytes));
     if let Some(section) = pictura_codec::raster_image_resources(&bytes) {
         doc.image_resources = section.into();
         pictura_codec::resolve_paths(&mut doc);
@@ -532,7 +535,7 @@ pub(in crate::cxxqt_object) fn render_pdf_page(
     password: &str,
     page: i32,
     area: &str,
-    spec: &ImportSpec,
+    spec: &mut ImportSpec,
 ) -> Result<Imported, RasterError> {
     let numbers: Vec<f64> = area
         .split_whitespace()
@@ -544,6 +547,18 @@ pub(in crate::cxxqt_object) fn render_pdf_page(
     Ghostscript::locate().and_then(|gs| {
         let password = (!password.is_empty()).then_some(password);
         let size = (spec.width.max(1) as u32, spec.height.max(1) as u32);
+        if let Some(bytes) = super::super::helpers::safe_io::read_capped(
+            path,
+            super::super::helpers::safe_io::import_file_limit(),
+        ) {
+            spec.notes = pdf_import::page_notes(
+                &bytes,
+                password.unwrap_or_default(),
+                page.max(1) as u32,
+                PdfRect::new(x0, y0, x1, y1),
+                size,
+            );
+        }
         if spec.wants_native() {
             pdf_import::native::render_native_area(
                 &gs,
@@ -666,6 +681,7 @@ pub(in crate::cxxqt_object) fn imported_document(
     store_opened_composite(&mut doc, gpu);
     progress(95, "Preparing layers");
     let target = LayerTarget::for_opened(&doc, Some("0".to_string()));
+    doc.annotations.set_notes(spec.notes.clone());
     let history = history_for(&mut doc, &target, "Open");
     Some(OpenedDocument {
         preview: None,
@@ -765,6 +781,7 @@ pub(in crate::cxxqt_object) fn imported_native_document(
     let _ = DocumentComposite::new(&mut doc).refresh(pictura_render::CompositeScope::Full, gpu);
     progress(95, "Preparing layers");
     let target = LayerTarget::for_opened(&doc, Some("0".to_string()));
+    doc.annotations.set_notes(spec.notes.clone());
     let history = history_for(&mut doc, &target, "Open");
     Some(OpenedDocument {
         preview: None,
@@ -1074,11 +1091,11 @@ pub fn open_pdf_page_start(
     let path = path.to_string();
     let password = password.to_string();
     let area = area.to_string();
-    let spec = ImportSpec::from_target(target);
+    let mut spec = ImportSpec::from_target(target);
     let gpu = view.rust().gpu_compute;
     start(&mut view, move |progress| {
         progress(10, "Rendering page");
-        match render_pdf_page(&path, &password, page, &area, &spec) {
+        match render_pdf_page(&path, &password, page, &area, &mut spec) {
             Ok(rendered) => finish_import(rendered, &spec, gpu, progress),
             Err(error) => (None, error_status(&error), Vec::new()),
         }

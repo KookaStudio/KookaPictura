@@ -62,11 +62,45 @@ pub(super) fn marker_near(view: &PictureView, kind: i32, x: f64, y: f64, radius:
         .map_or(-1, |i| i as i32)
 }
 
-pub(super) fn add_marker(mut view: Pin<&mut PictureView>, kind: i32, x: i32, y: i32) -> i32 {
+pub(super) fn add_marker(view: Pin<&mut PictureView>, kind: i32, x: i32, y: i32) -> i32 {
     let Some(kind) = MarkerKind::from_i32(kind) else {
         return -1;
     };
-    let Some(index) = edit(view.as_mut(), |a| a.add(kind, x, y)).flatten() else {
+    place_marker(view, kind, x, y, None)
+}
+
+pub(super) fn add_note(
+    view: Pin<&mut PictureView>,
+    x: i32,
+    y: i32,
+    author: &QString,
+    rgb: u32,
+) -> i32 {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    place_marker(
+        view,
+        MarkerKind::Note,
+        x,
+        y,
+        Some((author.to_string(), [r, g, b])),
+    )
+}
+
+fn place_marker(
+    mut view: Pin<&mut PictureView>,
+    kind: MarkerKind,
+    x: i32,
+    y: i32,
+    defaults: Option<(String, [u8; 3])>,
+) -> i32 {
+    let Some(index) = edit(view.as_mut(), |a| {
+        let index = a.add(kind, x, y)?;
+        if let Some((author, color)) = defaults {
+            a.set_note_options(index, author, color);
+        }
+        Some(index)
+    })
+    .flatten() else {
         return -1;
     };
     commit(view, label(kind, "Color Sampler", "New Note"));
@@ -141,6 +175,41 @@ pub(super) fn set_sampler_readout(
     edit(view, |a| {
         a.set_sampler_readout(index, SamplerReadout { space, depth })
     }) == Some(true)
+}
+
+fn note_options(view: &PictureView, index: i32) -> (&str, [u8; 3]) {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| annotations(view)?.marker(MarkerKind::Note, i))
+        .map_or(("", [0xe8, 0xc0, 0x3a]), |m| (m.author.as_str(), m.color))
+}
+
+pub(super) fn note_author(view: &PictureView, index: i32) -> QString {
+    QString::from(note_options(view, index).0)
+}
+
+pub(super) fn note_color(view: &PictureView, index: i32) -> u32 {
+    let [r, g, b] = note_options(view, index).1;
+    u32::from_be_bytes([255, r, g, b])
+}
+
+pub(super) fn set_note_options(
+    mut view: Pin<&mut PictureView>,
+    index: i32,
+    author: &QString,
+    rgb: u32,
+) -> bool {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    let color = [r, g, b];
+    let author = author.to_string();
+    let Ok(i) = usize::try_from(index) else {
+        return false;
+    };
+    if edit(view.as_mut(), |a| a.set_note_options(i, author, color)) != Some(true) {
+        return false;
+    }
+    commit(view, "Edit Note");
+    true
 }
 
 pub(super) fn note_text(view: &PictureView, index: i32) -> QString {

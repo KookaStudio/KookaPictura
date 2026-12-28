@@ -10,13 +10,15 @@
 namespace pictura {
 
 void ImageView::setAnnotationOverlay(const QList<QPointF>& samplers, const QList<QPointF>& notes,
-                                     int currentNote)
+                                     int currentNote, const QList<QColor>& colors)
 {
-    if (samplers == samplerOverlay_ && notes == noteOverlay_ && currentNote == currentNote_) {
+    if (samplers == samplerOverlay_ && notes == noteOverlay_ && currentNote == currentNote_
+        && colors == noteColors_) {
         return;
     }
     samplerOverlay_ = samplers;
     noteOverlay_ = notes;
+    noteColors_ = colors;
     currentNote_ = currentNote;
     update();
 }
@@ -108,7 +110,7 @@ void ImageView::paintAnnotations(QPainter& painter)
         const QPointF p = toWidget(noteOverlay_.at(i));
         const QRectF page(p.x() - 5, p.y() - 6, 10, 12);
         painter.setPen(QPen(Qt::black, i == currentNote_ ? 2 : 1));
-        painter.setBrush(noteColor);
+        painter.setBrush(noteColors_.value(i, noteColor));
         painter.drawRect(page);
         painter.setPen(QPen(QColor(0x40, 0x35, 0x10), 1));
         for (int line = 0; line < 3; ++line) {

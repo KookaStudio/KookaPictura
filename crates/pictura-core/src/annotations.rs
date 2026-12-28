@@ -8,8 +8,7 @@
 //!   document, so it is view state and lives outside [`Annotations`].
 //!
 //! Samplers round-trip through the PSD color-samplers resources (1073, 1038)
-//! in `pictura-codec`. ponytail: notes are not yet read from or written to the
-//! PSD `Anno` annotations block, which stays preserved verbatim.
+//! and notes through the PSD `Anno` block in `pictura-codec`.
 //!
 //! Ported from photorust's `core/src/annotation.rs`
 //! (<https://github.com/perfecto25/photorust>).
@@ -80,14 +79,30 @@ impl Default for SamplerReadout {
 }
 
 /// A point marker in document pixels.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Eq)]
 pub struct Marker {
     pub x: i32,
     pub y: i32,
     /// Note text; empty for a color sampler.
     pub text: String,
+    pub author: String,
+    pub color: [u8; 3],
     /// The Info readout of a color sampler; unused by notes and Count marks.
     pub readout: SamplerReadout,
+    /// Opaque source record follows the note through deletion of peers and undo.
+    pub source_note: Option<std::sync::Arc<[u8]>>,
+}
+
+// Source bytes are provenance, independent of the editable marker state.
+impl PartialEq for Marker {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x
+            && self.y == other.y
+            && self.text == other.text
+            && self.author == other.author
+            && self.color == other.color
+            && self.readout == other.readout
+    }
 }
 
 /// CS6's default Count mark colour (a light blue).
@@ -241,6 +256,11 @@ impl Annotations {
         }
         let list = self.list_mut(kind);
         list.push(Marker {
+            color: if kind == MarkerKind::Note {
+                [0xe8, 0xc0, 0x3a]
+            } else {
+                [0; 3]
+            },
             x,
             y,
             ..Marker::default()
@@ -279,6 +299,22 @@ impl Annotations {
     /// file read installs the samplers it found.
     pub fn set_samplers(&mut self, samplers: impl IntoIterator<Item = Marker>) {
         self.samplers = samplers.into_iter().take(MAX_COLOR_SAMPLERS).collect();
+    }
+
+    pub fn set_notes(&mut self, notes: Vec<Marker>) {
+        self.notes = notes;
+    }
+
+    pub fn set_note_options(&mut self, index: usize, author: String, color: [u8; 3]) -> bool {
+        let Some(note) = self.notes.get_mut(index) else {
+            return false;
+        };
+        if note.author == author && note.color == color {
+            return false;
+        }
+        note.author = author;
+        note.color = color;
+        true
     }
 
     /// Replace note `index`'s text; false for an out-of-range index.
