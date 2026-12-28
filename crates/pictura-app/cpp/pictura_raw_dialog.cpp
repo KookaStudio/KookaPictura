@@ -37,6 +37,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
@@ -64,6 +65,33 @@ public:
     QSize sizeHint() const override
     {
         return QSize(Theme::scaled(320), QWidget::sizeHint().height());
+    }
+};
+
+// A scroll area hides its contents' minimum width. This one reports it, so the
+// column widens instead of clipping a panel (there is no horizontal bar).
+class PanelScroll : public QScrollArea {
+public:
+    using QScrollArea::QScrollArea;
+
+    QSize minimumSizeHint() const override
+    {
+        const QSize base = QScrollArea::minimumSizeHint();
+        if (!widget()) {
+            return base;
+        }
+        return base.expandedTo(QSize(
+            widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(), 0));
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        const bool handled = QScrollArea::eventFilter(watched, event);
+        if (watched == widget() && event->type() == QEvent::LayoutRequest) {
+            updateGeometry();
+        }
+        return handled;
     }
 };
 
@@ -287,7 +315,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     tabs_->setDrawBase(false);
     tabs_->setExpanding(false);
     tabs_->setUsesScrollButtons(false);
-    tabs_->setIconSize(QSize(16, 16));
+    tabs_->setIconSize(QSize(Theme::scaled(16), Theme::scaled(16)));
     stack_ = new QStackedWidget(this);
     stack_->setObjectName(QStringLiteral("acrPanelStack"));
 
@@ -317,7 +345,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     buildControlPanels();
 
     right->addWidget(tabs_);
-    auto* panelScroll = new QScrollArea(this);
+    auto* panelScroll = new PanelScroll(this);
     panelScroll->setObjectName(QStringLiteral("acrPanelScroll"));
     panelScroll->setWidgetResizable(true);
     panelScroll->setFrameShape(QFrame::NoFrame);

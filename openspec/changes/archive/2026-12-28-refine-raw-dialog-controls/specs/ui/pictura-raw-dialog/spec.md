@@ -12,6 +12,11 @@ theme's active-tab colour, which differs from the strip in every theme.
 - **WHEN** the dialog is shown and then widened
 - **THEN** every tab keeps the same icon-sized width and the strip has empty space after the last tab
 
+#### Scenario: Tabs follow the UI scale [raw_dialog_tabs_ui_scale]
+
+- **WHEN** the dialog opens at 75%, 100% and 150% UI scale
+- **THEN** the icons scale with the tabs and have equal padding on both sides
+
 #### Scenario: Inactive tabs use the group strip colour [raw_dialog_tab_colours]
 
 - **WHEN** the dialog is shown
@@ -44,6 +49,11 @@ and SHALL grow when its contents need more room.
 - **WHEN** the dialog opens for a filter or for a raw file at 100% UI scale
 - **THEN** the settings column is about 320 px wide and no panel is wider than the space it has
 
+#### Scenario: The column grows for wide contents [raw_dialog_column_grows]
+
+- **WHEN** a panel needs more than the default width
+- **THEN** the column widens so the whole panel is visible, and returns to its default width when the need goes away
+
 ### Requirement: Raw numeric inputs are quick to overwrite
 
 Clicking a numeric input in the dialog SHALL select its entire value, while
@@ -65,7 +75,7 @@ that cannot be negative SHALL stay unsigned.
 
 The slider track SHALL be drawn 6 px high including a 1 px outline. The pointer's
 tip SHALL align with the top of the track and nothing SHALL be drawn above it.
-Pressing or dragging a slider that has a numeric field SHALL focus that field and
+Pressing or dragging a slider that has a numeric field, or dragging its name, SHALL focus that field and
 select its entire updated value.
 
 #### Scenario: Track and pointer geometry [raw_dialog_slider_geometry]
@@ -77,3 +87,8 @@ select its entire updated value.
 
 - **WHEN** the user presses a slider's pointer, drags it, releases it and types a number
 - **THEN** the field has focus with the updated value selected throughout, and the typed number replaces it
+
+#### Scenario: Dragging a slider's name activates its field [raw_dialog_name_scrub_activates_field]
+
+- **WHEN** one slider's field has focus and the user drags another slider's name, then types a number
+- **THEN** the number replaces the dragged slider's value and the first slider is unchanged

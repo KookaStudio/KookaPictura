@@ -318,6 +318,7 @@ bool AcrSlider::eventFilter(QObject* watched, QEvent* event)
         const double span = max_ - min_;
         const double next = qBound(min_, scrubStartValue_ + dx * span / 200.0, max_);
         setValue(next);
+        activateField();
         emit valueChanged();
         return true;
     } else if (event->type() == QEvent::MouseButtonRelease) {

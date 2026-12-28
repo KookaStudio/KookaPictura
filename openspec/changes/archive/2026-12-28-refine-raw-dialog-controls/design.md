@@ -9,7 +9,7 @@ The dialog has its own slider widgets (`AcrSlider`, `AcrRangeSlider`) and styles
 - **One field class.** `AcrValueField` is a `QDoubleSpinBox` that adds the sign and the selection on click. Sliders and the tool options use it. The preview's zoom box is a line edit and shares only the click behaviour.
 - **A click selects on release, unless the press dragged out a selection**, so part of a value can still be selected with the mouse.
 - **The track outline sits on whole pixels.** It was a 1 px pen centred on the pixel edge, which antialiased across 2 px. Insetting it by half a pixel gives a 1 px line and takes 2 px off the drawn height, from 8 to 6.
-- **The column width is a size hint, not a fixed width.** It is 320 px at 100% UI scale and grows if the contents need more, so long translations are not clipped.
+- **The column width is a size hint, not a fixed width.** It is 320 px at 100% UI scale and grows if the contents need more, so long translations are not clipped. The scroll area reports its panel's minimum width for this, which Qt's own does not.
 
 ## Risks / Trade-offs
 

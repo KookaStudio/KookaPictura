@@ -48,8 +48,8 @@ protected:
 // The ACR slider: a name and a value on one line over a track. The track fills
 // from its neutral value to the pointer and may carry a colour ramp; the
 // pointer is house-shaped. A click or drag on the track jumps to that value,
-// and dragging the name scrubs the value. A press on the track also focuses the
-// field with its value selected.
+// and dragging the name scrubs the value. Either
+// one also focuses the field with its value selected.
 class AcrSlider : public QWidget {
     Q_OBJECT
 
