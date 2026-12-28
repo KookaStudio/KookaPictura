@@ -14,9 +14,19 @@ struct BasicKey {
     bool isDouble;
 };
 
-const QList<QColor> kTemperatureRamp = {QColor(0x2b5d8a), QColor(0xf2d06b)};
-const QList<QColor> kTintRamp = {QColor(0x3fae4a), QColor(0xd83f9e)};
-const QList<QColor> kToneRamp = {QColor(0x33, 0x33, 0x33), QColor(0xdd, 0xdd, 0xdd)};
+const QColor kMidGray(0x80, 0x80, 0x80);
+const QColor kDarkGray(0x20, 0x20, 0x20);
+
+const QList<QColor> kTemperatureRamp = {QColor(0x0f, 0x3d, 0x8c), QColor(0xf2, 0xd0, 0x6b)};
+const QList<QColor> kTintRamp = {QColor(0x00, 0xc0, 0x30), QColor(0xff, 0x1f, 0xb0)};
+const QList<QColor> kToneRamp = {Qt::black, Qt::white};
+const QList<QColor> kBrightRamp = {kMidGray, Qt::white};
+const QList<QColor> kContrastRamp = {kDarkGray, kDarkGray};
+
+// Ramp stops are evenly spaced, so eight grays then seven hues put the last
+// gray at the middle of the track.
+const QList<QColor> kSpectrumRamp = QList<QColor>(8, kMidGray)
+    + QList<QColor>{Qt::red, Qt::yellow, Qt::green, Qt::cyan, Qt::blue, Qt::magenta, Qt::red};
 } // namespace
 
 AcrBasicPanel::AcrBasicPanel(AcrSettings* settings, QWidget* parent,
@@ -66,17 +76,22 @@ AcrBasicPanel::AcrBasicPanel(AcrSettings* settings, QWidget* parent,
     connect(defaultButton, &QPushButton::clicked, this, &AcrBasicPanel::resetBasic);
 
     addSlider(column, acr::Exposure, tr("Exposure"), -5.0, 5.0, 2, 0, kToneRamp);
-    addSlider(column, acr::Contrast, tr("Contrast"), -100.0, 100.0, 0);
-    addSlider(column, acr::Highlights, tr("Highlights"), -100.0, 100.0, 0);
-    addSlider(column, acr::Shadows, tr("Shadows"), -100.0, 100.0, 0);
-    addSlider(column, acr::Whites, tr("Whites"), -100.0, 100.0, 0);
-    addSlider(column, acr::Blacks, tr("Blacks"), -100.0, 100.0, 0);
+    addSlider(column, acr::Contrast, tr("Contrast"), -100.0, 100.0, 0, 0, kContrastRamp)
+        ->setDashedEnd(true);
+    addSlider(column, acr::Highlights, tr("Highlights"), -100.0, 100.0, 0, 0, kBrightRamp);
+    addSlider(column, acr::Shadows, tr("Shadows"), -100.0, 100.0, 0, 0, kToneRamp);
+    addSlider(column, acr::Whites, tr("Whites"), -100.0, 100.0, 0, 0, kBrightRamp);
+    addSlider(column, acr::Blacks, tr("Blacks"), -100.0, 100.0, 0, 0, kToneRamp);
 
     addSeparator(column);
 
-    addSlider(column, acr::Clarity, tr("Clarity"), -100.0, 100.0, 0);
-    addSlider(column, acr::Vibrance, tr("Vibrance"), -100.0, 100.0, 0);
-    addSlider(column, acr::Saturation, tr("Saturation"), -100.0, 100.0, 0);
+    addSlider(column, acr::Clarity, tr("Clarity"), -100.0, 100.0, 0, 0, kContrastRamp)
+        ->setDashedEnd(true);
+    addSlider(column, acr::Vibrance, tr("Vibrance"), -100.0, 100.0, 0, 0, kSpectrumRamp);
+    addSlider(column, acr::Saturation, tr("Saturation"), -100.0, 100.0, 0, 0, kSpectrumRamp);
+    for (AcrSlider* slider : findChildren<AcrSlider*>()) {
+        slider->setValueFill(false);
+    }
     column->addStretch(1);
 }
 

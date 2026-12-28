@@ -1,5 +1,5 @@
-// The Pictura Raw dialog's look and numeric controls (#1988): tab and panel
-// colours, the settings column, value fields and sliders.
+// The Pictura Raw dialog's look and numeric controls (#1988, #1987): tab and
+// panel colours, the settings column, value fields, sliders and track colours.
 
 #include <QtTest/QtTest>
 
@@ -48,6 +48,48 @@ void dragOn(QWidget* widget, const QPoint& from, const QPoint& to)
     QApplication::sendEvent(widget, &release);
 }
 
+// The middle row of a slider's track, with the pointer parked at one end. The
+// first pixel is the track's left edge.
+QList<QColor> trackRow(AcrSlider* slider, bool pointerAtEnd)
+{
+    slider->setValue(pointerAtEnd ? slider->maximum() : slider->minimum());
+    const QImage image = slider->grab().toImage();
+    QList<QColor> row;
+    for (int x = 6; x < image.width() - 6; ++x) {
+        row.append(image.pixelColor(x, 27));
+    }
+    return row;
+}
+
+QColor trackStart(AcrSlider* slider)
+{
+    return trackRow(slider, true).at(3);
+}
+
+QColor trackEnd(AcrSlider* slider)
+{
+    const QList<QColor> row = trackRow(slider, false);
+    return row.at(row.size() - 4);
+}
+
+int channelDistance(const QColor& a, const QColor& b)
+{
+    return qMax(qAbs(a.red() - b.red()),
+                qMax(qAbs(a.green() - b.green()), qAbs(a.blue() - b.blue())));
+}
+
+AcrSlider* sliderFor(const QWidget& panel, const QByteArray& key)
+{
+    return panel.findChild<AcrSlider*>(QString::fromLatin1(key));
+}
+
+void showPanel(QWidget& panel)
+{
+    panel.resize(320, 700);
+    panel.show();
+    QCoreApplication::processEvents();
+}
+
 } // namespace
 
 class AcrControlsTest : public QObject {
@@ -67,6 +109,10 @@ private slots:
     void columnGrowsForWidePanels();
     void nameScrubActivatesField();
     void tabIconsFollowUiScale();
+    void basicTrackColours();
+    void contrastTracksEndInDashes();
+    void saturationTracksEndInSpectrum();
+    void basicTracksIgnoreValue();
 
 private:
     QString makeRasterLayer();
@@ -126,7 +172,19 @@ void AcrControlsTest::selectedTabStandsOutInEveryTheme()
         const QColor on = strip.pixelColor(selected.left() + 2, selected.center().y());
         const QColor off = strip.pixelColor(inactive.left() + 2, inactive.center().y());
         QCOMPARE(on, Theme::tokenColor(QStringLiteral("surface-tab-active")));
-        QVERIFY2(on != off, qPrintable(Theme::familyName(Theme::familyFromIndex(family))));
+        const QString name = Theme::familyName(Theme::familyFromIndex(family));
+        QVERIFY2(on != off, qPrintable(name));
+
+        auto* basic = dialog.findChild<AcrBasicPanel*>();
+        QVERIFY(basic);
+        const QColor background = Theme::tokenColor(QStringLiteral("surface-panel"));
+        const auto sliders = basic->findChildren<AcrSlider*>();
+        QCOMPARE(sliders.size(), 11);
+        for (AcrSlider* slider : sliders) {
+            const QString track = name + QLatin1Char(' ') + slider->objectName();
+            QVERIFY2(channelDistance(trackStart(slider), background) >= 16, qPrintable(track));
+            QVERIFY2(channelDistance(trackEnd(slider), background) >= 16, qPrintable(track));
+        }
     }
 }
 
@@ -422,6 +480,111 @@ void AcrControlsTest::tabIconsFollowUiScale()
         QCOMPARE(tabs->iconSize(), QSize(icon, icon));
         QCOMPARE(tabs->tabRect(0).width(), icon + 2 * (Theme::scaled(5) + Theme::scaled(1)));
     }
+}
+
+void AcrControlsTest::basicTrackColours()
+{
+    AcrSettings settings = AcrSettings::decode(QString());
+    AcrBasicPanel filter(&settings);
+    AcrBasicPanel raw(&settings, nullptr, AcrAsShot{5500, 10});
+    const QColor gray(0x80, 0x80, 0x80);
+    for (AcrBasicPanel* panel : {&filter, &raw}) {
+        showPanel(*panel);
+        const auto near = [panel](const QByteArray& key, const QColor& start, const QColor& end) {
+            AcrSlider* slider = sliderFor(*panel, key);
+            return slider && channelDistance(trackStart(slider), start) <= 8
+                && channelDistance(trackEnd(slider), end) <= 8;
+        };
+        QVERIFY(near(acr::Temp, QColor(0x0f, 0x3d, 0x8c), QColor(0xf2, 0xd0, 0x6b)));
+        QVERIFY(near(acr::Tint, QColor(0x00, 0xc0, 0x30), QColor(0xff, 0x1f, 0xb0)));
+        for (const QByteArray& key : {acr::Exposure, acr::Shadows, acr::Blacks}) {
+            QVERIFY2(near(key, Qt::black, Qt::white), key.constData());
+        }
+        for (const QByteArray& key : {acr::Highlights, acr::Whites}) {
+            QVERIFY2(near(key, gray, Qt::white), key.constData());
+        }
+    }
+}
+
+void AcrControlsTest::contrastTracksEndInDashes()
+{
+    AcrSettings settings = AcrSettings::decode(QString());
+    AcrBasicPanel panel(&settings);
+    showPanel(panel);
+    for (const QByteArray& key : {acr::Contrast, acr::Clarity}) {
+        AcrSlider* slider = sliderFor(panel, key);
+        QVERIFY(slider);
+        const QList<QColor> left = trackRow(slider, true);
+        for (int x = 3; x < left.size() / 2 - 1; ++x) {
+            QCOMPARE(left.at(x), QColor(0x20, 0x20, 0x20));
+        }
+        const QList<QColor> right = trackRow(slider, false);
+        const auto range = [&right](int from, int to) {
+            int low = 255;
+            int high = 0;
+            for (int x = from; x < to; ++x) {
+                low = qMin(low, right.at(x).lightness());
+                high = qMax(high, right.at(x).lightness());
+            }
+            return std::pair{low, high};
+        };
+        const int size = int(right.size());
+        const auto [faintLow, faintHigh] = range(size / 2, size / 2 + 12);
+        const auto [fullLow, fullHigh] = range(size - 16, size - 3);
+        QVERIFY2(fullLow <= 8 && fullHigh >= 235,
+                 qPrintable(QStringLiteral("%1..%2").arg(fullLow).arg(fullHigh)));
+        QVERIFY(faintHigh > faintLow);
+        QVERIFY(faintHigh - faintLow < (fullHigh - fullLow) / 2);
+        int edges = 0;
+        for (int x = size - 24; x < size - 3; ++x) {
+            edges += qAbs(right.at(x).lightness() - right.at(x - 1).lightness()) > 128 ? 1 : 0;
+        }
+        QVERIFY2(edges >= 6, qPrintable(QString::number(edges)));
+    }
+}
+
+void AcrControlsTest::saturationTracksEndInSpectrum()
+{
+    AcrSettings settings = AcrSettings::decode(QString());
+    AcrBasicPanel panel(&settings);
+    showPanel(panel);
+    for (const QByteArray& key : {acr::Vibrance, acr::Saturation}) {
+        AcrSlider* slider = sliderFor(panel, key);
+        QVERIFY(slider);
+        const QList<QColor> left = trackRow(slider, true);
+        for (int x = 3; x < left.size() / 2 - 1; ++x) {
+            QVERIFY(channelDistance(left.at(x), QColor(0x80, 0x80, 0x80)) <= 2);
+        }
+        const QList<QColor> right = trackRow(slider, false);
+        qsizetype from = right.size() / 2;
+        for (const QColor& hue : {QColor(Qt::red), QColor(Qt::yellow), QColor(Qt::green),
+                                  QColor(Qt::cyan), QColor(Qt::blue), QColor(Qt::magenta)}) {
+            while (from < right.size() && channelDistance(right.at(from), hue) > 24) {
+                ++from;
+            }
+            QVERIFY2(from < right.size(), qPrintable(hue.name()));
+        }
+    }
+}
+
+void AcrControlsTest::basicTracksIgnoreValue()
+{
+    AcrSettings settings = AcrSettings::decode(QString());
+    AcrBasicPanel panel(&settings);
+    showPanel(panel);
+    const auto unchanged = [](AcrSlider* slider) {
+        const QList<QColor> low = trackRow(slider, false);
+        const QList<QColor> high = trackRow(slider, true);
+        return low.mid(10, low.size() - 20) == high.mid(10, high.size() - 20);
+    };
+    const auto sliders = panel.findChildren<AcrSlider*>();
+    QCOMPARE(sliders.size(), 11);
+    for (AcrSlider* slider : sliders) {
+        QVERIFY2(unchanged(slider), qPrintable(slider->objectName()));
+    }
+    AcrSlider other(QStringLiteral("Other"), -100.0, 100.0, 0.0);
+    other.resize(300, 40);
+    QVERIFY(!unchanged(&other));
 }
 
 PICTURA_QT_TEST_MAIN(AcrControlsTest)

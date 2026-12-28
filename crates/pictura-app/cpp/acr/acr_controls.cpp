@@ -30,6 +30,7 @@ constexpr int kHandleHalf = 6;
 constexpr int kFieldWidth = 54;
 constexpr int kTrackTop = kRowHeight + 4;
 constexpr int kTrackHeight = 6;
+constexpr int kDashWidth = 3;
 
 class ClickSelector : public QObject {
 public:
@@ -85,6 +86,18 @@ void fillGroove(QPainter& painter, const QRect& groove, const QList<QColor>& ram
         gradient.setColorAt(double(i) / double(stops.size() - 1), stops.at(i));
     }
     painter.fillRect(groove, gradient);
+}
+
+void fillDashedEnd(QPainter& painter, const QRect& groove)
+{
+    const int start = groove.left() + groove.width() / 2;
+    const int span = groove.left() + groove.width() - start;
+    const int count = qMax(1, (span + kDashWidth - 1) / kDashWidth);
+    for (int i = 0; i < count; ++i) {
+        QColor dash = i % 2 == 0 ? Qt::black : Qt::white;
+        dash.setAlphaF(float(i + 1) / float(count));
+        painter.fillRect(start + i * kDashWidth, groove.top(), kDashWidth, groove.height(), dash);
+    }
 }
 
 // The outline runs through pixel centres, so it covers exactly one pixel.
@@ -163,6 +176,18 @@ void AcrSlider::setValue(double value)
 void AcrSlider::setRamp(const QList<QColor>& stops)
 {
     ramp_ = stops;
+    update();
+}
+
+void AcrSlider::setDashedEnd(bool dashed)
+{
+    dashedEnd_ = dashed;
+    update();
+}
+
+void AcrSlider::setValueFill(bool fill)
+{
+    valueFill_ = fill;
     update();
 }
 
@@ -253,13 +278,18 @@ void AcrSlider::paintEvent(QPaintEvent*)
     painter.save();
     painter.setClipPath(clip);
     fillGroove(painter, groove, ramp_);
-    const int originX = kHandleHalf + qRound(originFraction() * qMax(1, width() - 2 * kHandleHalf));
+    if (dashedEnd_) {
+        fillDashedEnd(painter, groove);
+    }
     const int handleX = xForValue(value_);
-    QColor fill = palette().color(QPalette::Highlight);
-    fill.setAlpha(90);
-    painter.fillRect(QRect(qMin(originX, handleX), groove.top(), qAbs(handleX - originX),
-                           groove.height()),
-                     fill);
+    if (valueFill_) {
+        const int originX = kHandleHalf + qRound(originFraction() * groove.width());
+        QColor fill = palette().color(QPalette::Highlight);
+        fill.setAlpha(90);
+        painter.fillRect(QRect(qMin(originX, handleX), groove.top(), qAbs(handleX - originX),
+                               groove.height()),
+                         fill);
+    }
     painter.restore();
 
     drawGrooveOutline(painter, groove);
