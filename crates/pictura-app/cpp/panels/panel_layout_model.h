@@ -48,6 +48,7 @@ public:
         PanelSide logicalSide = PanelSide::Right;
         bool iconic = false;
         int normalWidth = 0;
+        int stripWidth = 0;
         bool tools = false;
         bool footer = false;
         bool detached = false;
@@ -125,6 +126,8 @@ public:
                                QPoint point, bool panel);
     static DropTarget hitGroup(int row, int tab, int count, bool panel,
                                bool same, bool inBody, bool below);
+    static QList<int> resizeDock(QList<int> sizes, int document, int owner, int growth,
+                                 int minimum, int maximum, int documentMinimum);
     static int edgeIndex(PanelSide side, bool rtl, int anchor, int count);
     void insert(int index, Column* column, PanelSide side);
     void remove(Column* column);

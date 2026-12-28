@@ -259,7 +259,7 @@ public:
     bool autoShowHidden() const { return autoShowHidden_; }
     void setPreferredWidth(int width);
     // Re-apply the theme scale to the column chrome and its groups.
-    void applyUiScale();
+    void applyUiScale(double ratio);
     void configureFooter();
     bool isFooter() const { return Column::footer; }
     // A migrated v6 per-column entry carries no width; use this until one is set.
@@ -271,22 +271,13 @@ public:
     static int defaultNormalWidth() { return Theme::scaled(kDefaultNormalWidth); }
     static int minNormalWidth() { return Theme::scaled(kMinNormalWidth); }
     static int maxNormalWidth() { return Theme::scaled(kMaxNormalWidth); }
-    // Width to persist for this column: its own width in normal mode, or the
-    // remembered normal width while iconic, clamped to the range above. During an
-    // iconic->normal flip the widening may still be pending, so the remembered
-    // width is written instead of the transient icon-strip width (0 when neither
-    // is known yet).
+    // Geometry can be temporarily squeezed or can describe an iconic strip.
     int persistedWidth() const
     {
-        // The tools column is not governed by the widget-column width range; it
-        // records its live content width so a 1/2 column flip round-trips.
         if (toolsContent_) {
-            return qMax(0, width());
+            return width();
         }
-        const int width = Column::iconic || (widthFlipPending_ && normalWidth > 0)
-            ? normalWidth
-            : this->width();
-        return width <= 0 ? 0 : qBound(minNormalWidth(), width, maxNormalWidth());
+        return normalWidth > 0 ? normalWidth : defaultNormalWidth();
     }
     // Apply a width loaded from the session. An iconic column records it as the
     // normal width to restore on the next toggle instead of resizing the strip.
@@ -607,13 +598,11 @@ private:
     // has no splitter parent, so `side()` falls back to this instead of a
     // hardcoded right, keeping its compact flyout on the correct side.
     mutable PanelSide lastSide_ = PanelSide::Right;
-    int pendingWidth_ = 0;
+    int preferredDockWidth() const;
+    void rememberDockWidth(int width);
     // True while applying restored group heights, so the splitter's own
     // move signal does not turn a restore into a user save.
     bool applyingGroupHeights_ = false;
-    // Set while an iconic->normal flip waits for the widening to be laid out, so
-    // `persistedWidth` does not write the icon-strip width in the meantime.
-    bool widthFlipPending_ = false;
 
     PanelFlyout* flyout_ = nullptr;
     QBoxLayout* flyoutLayout_ = nullptr;

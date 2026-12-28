@@ -408,9 +408,13 @@ void PanelHost::applyLayout(const QList<PanelLayoutModel::Snapshot>& entries, bo
             built.append({column, group, spec});
         }
         column->setRailMode(entry.iconic);
-        const int width = entry.normalWidth;
-        if (width > 0 && !column->isFooter()) {
-            column->setRestoredWidth(width);
+        if (!column->isFooter()) {
+            column->setRestoredWidth(entry.normalWidth > 0 ? entry.normalWidth
+                                                           : PanelColumn::defaultNormalWidth());
+            if (entry.iconic) {
+                column->setPreferredWidth(entry.stripWidth > 0 ? entry.stripWidth
+                                                                : column->minimumWidth());
+            }
         }
     };
 

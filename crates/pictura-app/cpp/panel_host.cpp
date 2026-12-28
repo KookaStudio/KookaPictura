@@ -123,8 +123,7 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
         pane->setMinimumWidth(kWorkspaceMinWidth);
     }
     insertColumn(centerSplitter_->count(), panelColumn_);
-    centerSplitter_->setStretchFactor(0, 1);
-    centerSplitter_->setStretchFactor(1, 0);
+    reapplyColumnStretch();
     centerSplitter_->setChildrenCollapsible(false);
     if (auto* window = qobject_cast<QMainWindow*>(shell_)) {
         window->setCentralWidget(centerSplitter_);
@@ -146,8 +145,6 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
     sessionSaveTimer_->setSingleShot(true);
     sessionSaveTimer_->setInterval(400);
     connect(sessionSaveTimer_, &QTimer::timeout, this, [this]() { requestSessionSave(); });
-    connect(centerSplitter_, &QSplitter::splitterMoved, this,
-            [this](int pos, int index) { onCenterSplitterMoved(pos, index); });
 
     if (documents_) {
         connect(documents_, &DocumentRegistry::aboutToRemoveDocument, this, [this](int index) {
@@ -166,6 +163,13 @@ PanelHost::~PanelHost() = default;
 
 bool PanelHost::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == centerSplitter_ && event->type() == QEvent::Resize
+        && static_cast<QResizeEvent*>(event)->oldSize().width() != centerSplitter_->width()) {
+        // A drag in a cramped window used live widths for the other panes.
+        // Return to their requested widths when the available space changes.
+        endWidgetColumnResize();
+        applyPreferredWidths();
+    }
     // An already-selected tab and controls inside a panel can both receive
     // input without changing the tab index. Hiding a tab can change it silently.
     if (event->type() == QEvent::MouseButtonPress
@@ -363,12 +367,13 @@ void PanelHost::reapplyColumnStretch()
     // The visible width drags come from the widget columns' own 4 px grips on
     // their workspace-facing edge; the splitter's handles are kept inert so a
     // column edge exposes exactly one resize affordance.
-    for (int i = 0; i + 1 < centerSplitter_->count(); ++i) {
+    for (int i = 1; i < centerSplitter_->count(); ++i) {
         if (QSplitterHandle* handle = centerSplitter_->handle(i)) {
             handle->setCursor(pictura::cursor(Qt::ArrowCursor));
             handle->setAttribute(Qt::WA_TransparentForMouseEvents, true);
         }
     }
+    applyPreferredWidths();
     for (int i = 0; i < centerSplitter_->count(); ++i) {
         if (auto* column = qobject_cast<PanelColumn*>(centerSplitter_->widget(i))) {
             column->updateResizeGrip();
@@ -376,88 +381,57 @@ void PanelHost::reapplyColumnStretch()
     }
 }
 
-void PanelHost::onCenterSplitterMoved(int, int)
+void PanelHost::applyPreferredWidths()
 {
-    // A divider between two widget columns resizes only the outer column;
-    // restore the workspace-side column and let the workspace absorb the change.
-    if (!adjustingColumns_ && resizeAnchorColumn_ && resizeAnchorWidth_ > 0
-        && centerSplitter_ && documentPane()) {
-        const int ai = centerSplitter_->indexOf(resizeAnchorColumn_);
-        const int ti = centerSplitter_->indexOf(documentPane());
-        if (ai >= 0 && ti >= 0 && ai != ti) {
-            QList<int> sizes = centerSplitter_->sizes();
-            if (ai < sizes.size() && ti < sizes.size()) {
-                adjustingColumns_ = true;
-                const int delta = sizes.at(ai) - resizeAnchorWidth_;
-                sizes[ai] = resizeAnchorWidth_;
-                sizes[ti] += delta;
-                centerSplitter_->setSizes(sizes);
-                adjustingColumns_ = false;
-            }
-        }
+    // Only the document stretches. Give Qt every requested size together so
+    // changing one column cannot make a temporary clamp permanent on another.
+    QList<int> sizes;
+    for (int i = 0; i < centerSplitter_->count(); ++i) {
+        auto* column = qobject_cast<PanelColumn*>(centerSplitter_->widget(i));
+        sizes.append(column ? column->preferredDockWidth() : kWorkspaceMinWidth);
     }
-    sessionSaveTimer_->start();
+    centerSplitter_->setSizes(sizes);
 }
 
 void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
 {
-    resizeHandleIndex_ = -1;
-    resizeAnchorColumn_ = nullptr;
-    resizeAnchorWidth_ = -1;
-    if (!centerSplitter_ || !documentPane() || !column) {
+    endWidgetColumnResize();
+    if (!column || column->isToolsColumn() || column->isFooter() || !documentPane()
+        || centerSplitter_->indexOf(column) < 0) {
         return;
     }
-    const int k = centerSplitter_->indexOf(column);
-    const int areaIndex = centerSplitter_->indexOf(documentPane());
-    if (k < 0 || areaIndex < 0) {
-        return;
-    }
-    // Splitter handles are indexed in logical order even when their visual order reverses.
-    const int handleIndex = k < areaIndex ? k : k - 1;
-    if (handleIndex < 0 || handleIndex + 1 >= centerSplitter_->count()) {
-        return;
-    }
-    QSplitterHandle* handle = centerSplitter_->handle(handleIndex);
-    if (!handle) {
-        return;
-    }
-    resizeHandleIndex_ = handleIndex;
+    resizeOwner_ = column;
     resizeStartGlobalX_ = globalX;
     resizeStartSizes_ = centerSplitter_->sizes();
-    auto* left = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex));
-    auto* right = qobject_cast<PanelColumn*>(centerSplitter_->widget(handleIndex + 1));
-    if (left && right) {
-        PanelColumn* anchor = handleIndex < areaIndex ? right : left;
-        resizeAnchorColumn_ = anchor;
-        resizeAnchorWidth_ = anchor->width();
-    }
 }
 
 void PanelHost::updateWidgetColumnResize(int globalX)
 {
-    if (resizeHandleIndex_ < 0 || !centerSplitter_) {
+    if (!resizeOwner_ || centerSplitter_->count() != resizeStartSizes_.size()) {
         return;
     }
-    const int handle = resizeHandleIndex_;
-    if (handle + 1 >= resizeStartSizes_.size()) {
+    const int owner = centerSplitter_->indexOf(resizeOwner_);
+    const int document = centerSplitter_->indexOf(documentPane());
+    if (owner < 0 || document < 0) {
         return;
     }
-    // moveSplitter is protected, so move the handle by trading width between the
-    // two panes it separates, from the press-time sizes.
-    const int delta = (globalX - resizeStartGlobalX_)
-        * (centerSplitter_->layoutDirection() == Qt::RightToLeft ? -1 : 1);
-    QList<int> sizes = resizeStartSizes_;
-    sizes[handle] += delta;
-    sizes[handle + 1] -= delta;
+    const int growth = (globalX - resizeStartGlobalX_)
+        * (resizeOwner_->side() == PanelSide::Left ? 1 : -1);
+    const auto sizes = PanelLayoutModel::resizeDock(
+        resizeStartSizes_, document, owner, growth, resizeOwner_->minimumWidth(),
+        PanelColumn::maxNormalWidth(), documentPane()->minimumWidth());
+    if (sizes[owner] == resizeOwner_->width()) {
+        return;
+    }
+    resizeOwner_->rememberDockWidth(sizes[owner]);
     centerSplitter_->setSizes(sizes);
+    scheduleSessionSave();
 }
 
 void PanelHost::endWidgetColumnResize()
 {
-    resizeHandleIndex_ = -1;
+    resizeOwner_.clear();
     resizeStartSizes_.clear();
-    resizeAnchorColumn_ = nullptr;
-    resizeAnchorWidth_ = -1;
 }
 
 void PanelHost::handleShellResize()

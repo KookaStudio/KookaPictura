@@ -43,6 +43,7 @@ private slots:
     void themeScaleContract();
     void fontAndStyleSheetFollowScale();
     void frameChromeFollowsScale();
+    void iconicDockFollowsScale();
     void statusBarTextFollowsScale();
     void canvasUnaffectedByScale();
     void sessionPersistsScale();
@@ -142,6 +143,38 @@ void UiScaleTest::frameChromeFollowsScale()
     QCOMPARE(pictura::PanelColumn::minNormalWidth(), Theme::scaled(300));
     QCOMPARE(pictura::PanelColumn::maxNormalWidth(), Theme::scaled(400));
     QVERIFY(window_->panelColumn()->minimumWidth() >= baseFloor);
+}
+
+void UiScaleTest::iconicDockFollowsScale()
+{
+    window_->resize(2200, 1000);
+    window_->show();
+    window_->setUiScalePercent(200);
+    auto* column = window_->panelColumn();
+    QVERIFY(column);
+    column->setRestoredWidth(720);
+    column->setRailMode(true);
+    QTRY_COMPARE(column->width(), 80);
+    window_->setUiScalePercent(100);
+    QTRY_COMPARE(column->width(), 40);
+    QTRY_VERIFY(!column->iconLabelsShownForTest());
+    QCOMPARE(column->persistedWidth(), 360);
+
+    column->setPreferredWidth(90);
+    QTRY_VERIFY(column->iconLabelsShownForTest());
+    window_->setUiScalePercent(200);
+    QTRY_COMPARE(column->width(), 180);
+    QTRY_VERIFY(column->iconLabelsShownForTest());
+
+    const auto saved = window_->workspaceLayoutForTest();
+    column->setRailMode(false);
+    window_->applyWorkspaceLayoutForTest(saved);
+    column = window_->panelColumn();
+    QVERIFY(column && column->railMode());
+    QTRY_COMPARE(column->width(), 180);
+    QTRY_VERIFY(column->iconLabelsShownForTest());
+    column->setRailMode(false);
+    QCOMPARE(column->persistedWidth(), 720);
 }
 
 void UiScaleTest::statusBarTextFollowsScale()

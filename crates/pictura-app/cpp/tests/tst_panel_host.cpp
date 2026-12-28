@@ -8,6 +8,8 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QScopeGuard>
 #include <QtGui/QScreen>
+#include <QtGui/QWindow>
+#include <QtWidgets/QSplitter>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QTabBar>
@@ -17,6 +19,7 @@
 #include <memory>
 
 #include "commands.h"
+#include "icons.h"
 #include "document_registry.h"
 #include "panel_host.h"
 #include "panels/color_panel.h"
@@ -67,6 +70,50 @@ QJsonObject panelGroup(const QStringList& panels)
     return group;
 }
 
+struct DockWindow {
+    QMainWindow shell;
+    pictura::DocumentRegistry documents{stubDocumentHooks(&shell), &shell};
+    pictura::CommandRegistry commands{&shell};
+    pictura::ColorState colors;
+    pictura::PanelHost host;
+
+    static pictura::PanelHost::Hooks hooks()
+    {
+        pictura::PanelHost::Hooks result;
+        result.saveSession = []() {};
+        result.activeView = []() -> pictura::PictureView* { return nullptr; };
+        result.activeCanvas = []() -> pictura::ImageView* { return nullptr; };
+        return result;
+    }
+
+    explicit DockWindow(bool left, bool rtl = false)
+        : host(&shell, &documents, &commands, &colors, nullptr, hooks())
+    {
+        shell.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+        pictura::SessionState state;
+        host.applyFreshSessionDefault(state, host.buildPanels(state, pictura::loadPreferences()));
+        const auto column = [left = left != rtl](int index, int width, QJsonArray groups) {
+            return QJsonObject{{"side", left ? "left" : "right"},
+                               {"order", left ? 2 - index : index}, {"width", width},
+                               {"railMode", index == 1 ? "iconic" : "normal"},
+                               {"stripWidth", 42}, {"groups", groups}};
+        };
+        host.applyWorkspaceLayout({
+            column(0, 300, {panelGroup({"layersPanel"})}),
+            column(1, 360, {panelGroup({"historyPanel"})}),
+            column(2, 320, {panelGroup({"colorPanel"}), panelGroup({"propertiesPanel"})})});
+        shell.resize(1400, 900);
+        shell.show();
+        QApplication::processEvents();
+    }
+
+    QList<pictura::PanelColumn*> columns() const
+    {
+        return {host.columnForPanel("layersPanel"), host.columnForPanel("historyPanel"),
+                host.columnForPanel("colorPanel")};
+    }
+};
+
 } // namespace
 
 class PanelHostTest : public QObject {
@@ -80,6 +127,9 @@ private slots:
     void restorePlacement_data();
     void restorePlacement();
     void workspacePlacement();
+    void dividerDrag_data();
+    void dividerDrag();
+    void preferredWidths();
     void railFlyoutTracksColumn_data();
     void railFlyoutTracksColumn();
 
@@ -523,6 +573,118 @@ void PanelHostTest::workspacePlacement()
     QVERIFY(host.isPanelVisible(history));
 }
 
+void PanelHostTest::dividerDrag_data()
+{
+    QTest::addColumn<bool>("left");
+    QTest::addColumn<bool>("rtl");
+    QTest::addColumn<QString>("panel");
+    for (bool left : {false, true}) {
+        for (const QString& name : {QStringLiteral("colorPanel"), QStringLiteral("propertiesPanel")}) {
+            const auto row = (left ? "left-" : "right-") + name;
+            QTest::newRow(qPrintable(row)) << left << false << name;
+            QTest::newRow(qPrintable(row + "-rtl")) << left << true << name;
+        }
+    }
+}
+
+void PanelHostTest::dividerDrag()
+{
+    QFETCH(bool, left);
+    QFETCH(bool, rtl);
+    QFETCH(QString, panel);
+    DockWindow window(left, rtl);
+    auto& shell = window.shell;
+    auto* splitter = window.host.centerSplitter();
+    const auto columns = window.columns();
+    QVERIFY(!columns.contains(nullptr));
+    auto* group = columns.last()->groupForPanel(panel);
+    QVERIFY(group && group->isVisible());
+    const int y = group->mapTo(&shell, group->rect().center()).y();
+    const QList<int> growth{100, 48, 80};
+    for (int i = 0; i < columns.size(); ++i) {
+        auto* owner = columns[i];
+        auto* grip = owner->findChild<QWidget*>("panelResizeGrip");
+        QVERIFY(grip && grip->isVisible());
+        QCOMPARE(grip->height(), owner->height());
+        const int edge = left ? owner->width() - 1 : 0;
+        const QPoint start(owner->mapTo(&shell, QPoint(edge, 0)).x(), y);
+        QTest::mouseMove(shell.windowHandle(), start);
+        QCOMPARE(shell.childAt(start), grip);
+        QVERIFY(grip->cursor() == pictura::cursor(Qt::SizeHorCursor));
+        const auto before = splitter->sizes();
+        QList<int> positions;
+        for (auto* column : columns) {
+            positions.append(column->x());
+        }
+        const int delta = qMin(growth[i], pictura::PanelColumn::maxNormalWidth() - owner->width());
+        QVERIFY(delta > 0);
+        const QPoint move(left ? delta : -delta, 0);
+        QTest::mousePress(shell.windowHandle(), Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(shell.windowHandle(), start + move / 2);
+        QTest::mouseMove(shell.windowHandle(), start + move);
+        QTest::mouseRelease(shell.windowHandle(), Qt::LeftButton, Qt::NoModifier, start + move);
+        QApplication::processEvents();
+        QCOMPARE(shell.childAt(start + move), grip);
+        const auto after = splitter->sizes();
+        for (int k = 0; k < splitter->count(); ++k) {
+            auto* pane = splitter->widget(k);
+            const int change = pane == owner ? delta
+                : qobject_cast<pictura::PanelColumn*>(pane) ? 0 : -delta;
+            QCOMPARE(after[k], before[k] + change);
+        }
+        for (int k = 0; k < columns.size(); ++k) {
+            const bool moves = k < i || (k == i && !left);
+            QCOMPARE(columns[k]->x(), positions[k] + (moves ? move.x() : 0));
+        }
+        QCOMPARE(columns[1]->iconLabelsShownForTest(), i == 1);
+        owner->setPreferredWidth(before[splitter->indexOf(owner)]);
+        QApplication::processEvents();
+    }
+}
+
+void PanelHostTest::preferredWidths()
+{
+    DockWindow window(false);
+    auto columns = window.columns();
+    QVERIFY(!columns.contains(nullptr));
+    columns[0]->setPreferredWidth(1);
+    QCOMPARE(columns[0]->persistedWidth(), columns[0]->minimumWidth());
+    columns[0]->setPreferredWidth(390);
+    columns[2]->setPreferredWidth(380);
+    auto* grip = columns[1]->findChild<QWidget*>("panelResizeGrip");
+    QVERIFY(grip);
+    const QPoint start = grip->mapTo(&window.shell, grip->rect().center());
+    auto* handle = window.shell.windowHandle();
+    QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, start);
+    QTest::mouseMove(handle, start - QPoint(48, 0));
+    QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, start - QPoint(48, 0));
+    QCOMPARE(columns[1]->width(), 90);
+    window.shell.resize(1250, 900);
+    QCOMPARE(columns[0]->width(), 390);
+    QCOMPARE(columns[2]->width(), 380);
+    window.shell.resize(900, 900);
+    QApplication::processEvents();
+    QVERIFY(columns[0]->width() + columns[1]->width() + columns[2]->width() < 860);
+    for (auto* column : columns) {
+        QVERIFY(column->width() >= column->minimumWidth());
+    }
+    const auto saved = window.host.workspaceLayout();
+    window.shell.resize(1400, 900);
+    QTRY_COMPARE(columns[0]->width(), 390);
+    QCOMPARE(columns[1]->width(), 90);
+    QCOMPARE(columns[2]->width(), 380);
+    window.shell.resize(900, 900);
+    window.host.applyWorkspaceLayout(saved);
+    columns = window.columns();
+    QVERIFY(!columns.contains(nullptr));
+    window.shell.resize(1400, 900);
+    QTRY_COMPARE(columns[0]->width(), 390);
+    QCOMPARE(columns[1]->width(), 90);
+    QCOMPARE(columns[2]->width(), 380);
+    columns[1]->setRailMode(false);
+    QTRY_COMPARE(columns[1]->width(), 360);
+}
+
 void PanelHostTest::railFlyoutTracksColumn_data()
 {
     QTest::addColumn<bool>("left");
@@ -597,10 +759,24 @@ void PanelHostTest::railFlyoutTracksColumn()
         const int x = button->mapToGlobal(QPoint()).x();
         return left ? flyout.left() - x - button->width() : x - flyout.right() - 1;
     };
+    auto* grip = outer->findChild<QWidget*>("panelResizeGrip");
+    QVERIFY(grip);
+    const int stripWidth = rail->width();
+    const bool labels = rail->iconLabelsShownForTest();
+    const QPoint start = grip->mapTo(&shell, grip->rect().center());
+    const QPoint move(left ? 20 : -20, 0);
+    QTest::mousePress(shell.windowHandle(), Qt::LeftButton, Qt::NoModifier, start);
+    QTest::mouseMove(shell.windowHandle(), start + move);
+    QTest::mouseRelease(shell.windowHandle(), Qt::LeftButton, Qt::NoModifier, start + move);
+    QTRY_COMPARE(rail->mapToGlobal(QPoint()).x(), initialX + move.x());
+    QCOMPARE(rail->width(), stripWidth);
+    QCOMPARE(rail->iconLabelsShownForTest(), labels);
+    QTRY_COMPARE(gap(), 0);
+    const int resizedX = rail->mapToGlobal(QPoint()).x();
     auto* closing = outer->groupForPanel(layers);
     QVERIFY(closing);
     outer->closeGroup(closing);
-    QTRY_VERIFY(rail->mapToGlobal(QPoint()).x() != initialX);
+    QTRY_VERIFY(rail->mapToGlobal(QPoint()).x() != resizedX);
     QTRY_COMPARE(gap(), 0);
     QCOMPARE(rail->iconFlyoutGroupForTest(), group);
     const QPoint delta(left ? 18 : -18, 0);

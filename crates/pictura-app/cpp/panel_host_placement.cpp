@@ -64,6 +64,9 @@ void PanelHost::rememberRemovedColumn(PanelColumn* column)
                 {QStringLiteral("offset"), index < document ? -distance : distance},
                 {QStringLiteral("rail"), column->railMode()},
                 {QStringLiteral("width"), column->persistedWidth()}};
+            if (column->railMode()) {
+                location.insert(QStringLiteral("stripWidth"), column->preferredDockWidth());
+            }
         }
         group->placement.removedColumn = location;
     }
@@ -102,6 +105,9 @@ void PanelHost::restoreRemovedColumn(PanelColumn* owner, PanelGroup* group)
     target->setAutoCollapseIconic(owner->autoCollapseIconic());
     target->setRailMode(location.value(QStringLiteral("rail")).toBool());
     target->setRestoredWidth(location.value(QStringLiteral("width")).toInt());
+    if (target->railMode()) {
+        target->setPreferredWidth(location.value(QStringLiteral("stripWidth")).toInt());
+    }
     reapplyColumnStretch();
 }
 

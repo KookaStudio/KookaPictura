@@ -44,9 +44,6 @@ namespace pictura {
 
 bool PanelColumn::eventFilter(QObject* watched, QEvent* event)
 {
-    // A widget column's invisible grip drives the adjacent splitter handle; the
-    // frame keeps the workspace-side column fixed through the same anchor path a
-    // handle press used to seed.
     if (watched == resizeGrip_) {
         const QEvent::Type type = event->type();
         if (type == QEvent::MouseButtonPress) {
@@ -65,8 +62,10 @@ bool PanelColumn::eventFilter(QObject* watched, QEvent* event)
             }
             return true;
         } else if (type == QEvent::MouseButtonRelease) {
-            if (PanelHost* host = owningHost()) {
-                host->endWidgetColumnResize();
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::LeftButton && owningHost()) {
+                owningHost()->updateWidgetColumnResize(mouse->globalPosition().toPoint().x());
+                owningHost()->endWidgetColumnResize();
             }
             return true;
         }
