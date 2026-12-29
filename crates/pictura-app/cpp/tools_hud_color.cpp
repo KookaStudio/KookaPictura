@@ -1,6 +1,7 @@
 #include "tools.h"
 
 #include "api/paint_bridge.h"
+#include "brush_pointer_wayland.h"
 #include "hud_color_picker.h"
 #include "image_view.h"
 #include "image_view_compare.h"
@@ -44,9 +45,15 @@ private:
     void finish(Qt::KeyboardModifiers mods)
     {
         qApp->removeEventFilter(&altRelease_);
+        const bool restore = recenter_;
+        recenter_ = false;
+        if (restore && QCursor::pos() != anchor_) QCursor::setPos(anchor_);
+#ifdef PICTURA_BRUSH_WAYLAND
+        wayland_.release();
+#endif
         hide();
-        tools_.outlinePointerWidgetPos_ = point_;
-        tools_.outlinePointerInside_ = canvas_.rect().contains(point_.toPoint());
+        tools_.outlinePointerWidgetPos_ = origin_;
+        tools_.outlinePointerInside_ = canvas_.rect().contains(origin_.toPoint());
         tools_.outlineModifiers_ = mods;
         tools_.refreshCursor(mods);
         tools_.refreshBrushOutline();
@@ -99,7 +106,22 @@ private:
             tools_.outlinePointerInside_ = false;
             canvas_.clearBrushOutline();
             setGeometry(canvas_.rect());
-            preview(origin_);
+            offset_ = {};
+            anchor_ = mouse.globalPosition().toPoint();
+            const auto platform = QGuiApplication::platformName();
+            recenter_ = mouse.spontaneous() && (platform == QStringLiteral("xcb")
+                || platform == QStringLiteral("windows") || platform == QStringLiteral("cocoa"));
+#ifdef PICTURA_BRUSH_WAYLAND
+            if (mouse.spontaneous() && platform.startsWith(QStringLiteral("wayland"))) {
+                auto* window = canvas_.window();
+                wayland_.begin(window->windowHandle(), canvas_.mapTo(window, origin_),
+                               [this](QPointF step) {
+                                   offset_ += step;
+                                   preview();
+                               });
+            }
+#endif
+            preview();
             qApp->installEventFilter(&altRelease_);
             show();
             raise();
@@ -112,14 +134,14 @@ private:
                 cancel();
                 return false;
             }
-            preview(static_cast<QMouseEvent*>(event)->position());
+            movePointer(*static_cast<QMouseEvent*>(event));
             return true;
         case QEvent::MouseButtonRelease: {
             const auto& mouse = *static_cast<QMouseEvent*>(event);
             // A cancelled drag still owns its release until the next right press.
             if (isHidden()) return suppressMenu_ && mouse.button() == Qt::RightButton;
             if (mouse.button() != Qt::RightButton) return true;
-            preview(mouse.position());
+            movePointer(mouse);
             tools_.paint_->setSize(diameter_);
             if (adjustable_) tools_.paint_->setHardness(hardness_);
             finish(mouse.modifiers());
@@ -154,10 +176,27 @@ private:
         return false;
     }
 
-    void preview(QPointF point)
+    void movePointer(const QMouseEvent& mouse)
     {
-        point_ = point;
-        const QPoint delta = (point - origin_).toPoint();
+#ifdef PICTURA_BRUSH_WAYLAND
+        if (wayland_.locked()) return;
+#endif
+        if (recenter_) {
+            // Queued mouse events can predate our last warp. Read the actual
+            // displacement once and ignore the warp's own zero-motion event.
+            const QPoint step = QCursor::pos() - anchor_;
+            if (step.isNull()) return;
+            offset_ += step;
+            QCursor::setPos(anchor_);
+        } else {
+            offset_ = mouse.position() - origin_;
+        }
+        preview();
+    }
+
+    void preview()
+    {
+        const QPoint delta = offset_.toPoint();
         diameter_ = std::clamp(startSize_ + delta.x(), 1, 5000);
         hardness_ = adjustable_ ? std::clamp(startHardness_ + delta.y(), 0, 100) : startHardness_;
         updateReadout();
@@ -223,7 +262,12 @@ private:
     QLabel readout_{this};
     ImageView& canvas_;
     ToolController& tools_;
-    QPointF origin_, point_;
+    QPointF origin_, offset_;
+    QPoint anchor_;
+    bool recenter_ = false;
+#ifdef PICTURA_BRUSH_WAYLAND
+    BrushPointerWayland wayland_;
+#endif
     int startSize_ = 0, startHardness_ = 0;
     int diameter_ = 0, hardness_ = 0;
     bool adjustable_ = false;

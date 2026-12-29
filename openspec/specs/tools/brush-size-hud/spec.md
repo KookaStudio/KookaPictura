@@ -31,3 +31,8 @@ The canvas SHALL preview Alt + right drags without painting and apply the draft 
 - **WHEN** a user releases Alt during a right drag and continues moving
 - **THEN** the system pointer and eyedropper stay hidden and the draft remains active without changing settings until right release
 - **AND** a compact dark tooltip beside the press stays within the canvas and displays draft Diameter in px, Hardness in percent (unchanged for fixed tips) and current Opacity in percent
+
+#### Scenario: Lock the pointer during brush adjustment [hud_lock]
+- **WHEN** a user makes a long Alt + right drag and releases the right button or cancels
+- **THEN** the canvas SHALL accumulate relative movement and keep the system pointer at the press through completion where the platform permits pointer locking
+- **AND** the normal brush outline resumes at the press and cancellation discards the draft

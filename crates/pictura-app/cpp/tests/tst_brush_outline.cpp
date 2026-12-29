@@ -149,6 +149,7 @@ private slots:
     void pickerPreviewClearsOnClose();
     void hudPreviewAndRelease();
     void hudAltRelease();
+    void hudPointerLock();
     void hudTransformedTip();
     void hudFixedTips();
     void hudRouting();
@@ -688,6 +689,36 @@ void BrushOutlineTest::hudAltRelease()
     QCOMPARE(paint->opacity(), 73);
     QVERIFY(f.canvas->hasBrushOutline());
     paint->setOpacity(100);
+}
+
+void BrushOutlineTest::hudPointerLock()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_pointer_lock"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QVERIFY(showWindow(*window_));
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    paint->setSize(25);
+    const QPoint start = f.canvas->rect().center();
+    const QPointF anchor = f.canvas->widgetToImage(start);
+    const QPoint end = start + QPoint(f.canvas->width(), 0);
+    const auto drag = [&] {
+        mouse(f.canvas, QEvent::MouseButtonPress, start);
+        mouse(f.canvas, QEvent::MouseMove, start + QPoint(40, 0));
+        mouse(f.canvas, QEvent::MouseMove, end, Qt::NoModifier);
+    };
+    drag();
+    mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
+    QVERIFY(f.canvas->hasBrushOutline());
+    QCOMPARE(f.canvas->brushOutlineImagePos(), anchor);
+    const int size = std::min(5000, 25 + f.canvas->width());
+    QCOMPARE(paint->size(), size);
+    drag();
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
+    QCOMPARE(paint->size(), size);
+    QVERIFY(f.canvas->hasBrushOutline());
+    QCOMPARE(f.canvas->brushOutlineImagePos(), anchor);
 }
 
 void BrushOutlineTest::hudTransformedTip()
