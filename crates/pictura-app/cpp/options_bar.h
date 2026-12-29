@@ -75,6 +75,8 @@ public:
     void setTrailingWidget(QWidget* widget);
 
 signals:
+    // The Type unit or the document resolution its fields convert at changed.
+    void typeUnitChanged();
     // A panel toggle (Toggle the Brush panel, Toggle the Clone Source panel)
     // asks the frame to show or hide the panel with this object name.
     void panelToggleRequested(const QString& panel);
@@ -250,6 +252,9 @@ private:
     ColorReplaceGroup* colorReplace_ = nullptr;
     QComboBox* colorReplaceMode_ = nullptr;
     int colorReplaceDepth_ = 0;
+    double typePixelsPerUnit() const;
+    double shownTypePixelsPerUnit_ = 1.0;
+    QString shownTypeUnit_ = QStringLiteral("px");
     MixerGroup* mixer_ = nullptr;
     StampGroup* stamp_ = nullptr;
     EraserGroup* eraser_ = nullptr;

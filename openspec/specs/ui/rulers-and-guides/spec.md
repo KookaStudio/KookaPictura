@@ -46,7 +46,7 @@ whose Point/Pica Size (PostScript 72 or Traditional 72.27 points per inch)
 sets the points and picas rulers; both SHALL be persisted. A double-click on a
 ruler SHALL open the page. Column Size width and gutter SHALL be editable and
 persisted for use by Image Size. Type and New Document Preset Resolutions SHALL
-show CS6's defaults disabled.
+be editable and persisted; `ui/preference-panes` states what they change.
 
 #### Scenario: Pick a unit and point size on the page
 
@@ -56,7 +56,7 @@ show CS6's defaults disabled.
 #### Scenario: Edit and persist column dimensions [column_preferences]
 
 - **WHEN** the user edits Column Size width and gutter in Units & Rulers, saves the preferences, reopens the page, and uses Columns in Image Size
-- **THEN** the saved values are shown and determine the Image Size width, while Type and New Document Preset Resolutions remain disabled
+- **THEN** the saved values are shown and determine the Image Size width, and Type and New Document Preset Resolutions are enabled
 
 ### Requirement: Drag a guide from a ruler
 

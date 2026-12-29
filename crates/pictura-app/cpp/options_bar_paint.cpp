@@ -8,6 +8,7 @@
 
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
+#include "canvas_preferences.h"
 #include "color_picker_dialog.h"
 #include "dialogs.h"
 #include "icons.h"
@@ -262,6 +263,11 @@ QWidget* OptionsBar::buildColorReplacementPage(ToolId id)
 void OptionsBar::refreshDocumentFacts()
 {
     refreshSliceAvailability();
+    if (typePixelsPerUnit() != shownTypePixelsPerUnit_ || typeUnitSuffix() != shownTypeUnit_) {
+        shownTypePixelsPerUnit_ = typePixelsPerUnit();
+        shownTypeUnit_ = typeUnitSuffix();
+        emit typeUnitChanged();
+    }
     PictureView* view = controller_ ? controller_->view() : nullptr;
     const int depth = view && view->has_document() ? image_depth_bits(*view) : 8;
     if (depth == colorReplaceDepth_) {

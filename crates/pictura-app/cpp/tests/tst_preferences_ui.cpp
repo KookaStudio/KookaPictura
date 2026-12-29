@@ -1,4 +1,4 @@
-// Preferences layout controls: the General Brightness spin box, the Edit >
+// Preferences layout controls: the Interface Brightness spin box, the Edit >
 // Preferences menu entry, and the Transparency & Gamut warning appearance
 // controls.
 
@@ -60,7 +60,7 @@ void PreferencesUiTest::cleanup()
 
 void PreferencesUiTest::brightnessSpinBoxStepsAndAligns()
 {
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* field = dialog->findChild<QSpinBox*>(QStringLiteral("preferencesBrightness"));
@@ -105,7 +105,7 @@ void PreferencesUiTest::brightnessShortcutStepsLevel()
 void PreferencesUiTest::themeComboOffersMidnight()
 {
     window_->setThemeFamily(0);
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* theme = dialog->findChild<QComboBox*>(QStringLiteral("preferencesThemeFamily"));
@@ -133,7 +133,7 @@ void PreferencesUiTest::themeComboOffersMidnight()
 void PreferencesUiTest::themeComboOffersSand()
 {
     window_->setThemeFamily(0);
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* theme = dialog->findChild<QComboBox*>(QStringLiteral("preferencesThemeFamily"));
@@ -157,7 +157,7 @@ void PreferencesUiTest::themeComboOffersSand()
 void PreferencesUiTest::themeComboOffersBusinessClass()
 {
     window_->setThemeFamily(0);
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* theme = dialog->findChild<QComboBox*>(QStringLiteral("preferencesThemeFamily"));
@@ -181,7 +181,7 @@ void PreferencesUiTest::themeComboOffersBusinessClass()
 void PreferencesUiTest::themeComboOffersFlamingo()
 {
     window_->setThemeFamily(0);
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* theme = dialog->findChild<QComboBox*>(QStringLiteral("preferencesThemeFamily"));
@@ -205,7 +205,7 @@ void PreferencesUiTest::themeComboOffersFlamingo()
 void PreferencesUiTest::themeComboOffersCorrosion()
 {
     window_->setThemeFamily(0);
-    window_->showPreferences(pictura::PreferencesDialog::kGeneral);
+    window_->showPreferences(pictura::PreferencesDialog::kInterface);
     auto* dialog = window_->preferencesDialog();
     QVERIFY(dialog);
     auto* theme = dialog->findChild<QComboBox*>(QStringLiteral("preferencesThemeFamily"));

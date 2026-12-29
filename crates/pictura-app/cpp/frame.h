@@ -653,6 +653,8 @@ private:
     bool updateChecksEnabled_ = true;
     ScreenMode screenMode_ = ScreenMode::Standard;
     int canvasColorIndex_ = 0;
+    // The preferred canvas colour per ScreenMode; invalid for the automatic one.
+    std::array<QColor, 3> screenModeColors_;
     // Tab reveals the columns and menu bar temporarily in Full Screen Mode.
     bool fullScreenChromeShown_ = false;
     void connectRecoveryPreferences(PreferencesDialog* dialog);
@@ -671,6 +673,8 @@ private:
     QString proofSetupName() const;
     void loadGuideSession(const SessionState& state, const Preferences& prefs);
     void loadTypePreferences(const Preferences& prefs);
+    // Apply the settings the Preferences dialog stores by itself.
+    void applyPaneSettings();
     void prepareCanvasGuides(const DocWindow& window);
     // Share guides across the document's windows while tools use the active canvas.
     void syncSiblingGuides();

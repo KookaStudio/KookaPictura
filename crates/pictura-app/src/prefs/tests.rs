@@ -285,3 +285,20 @@ fn plugin_preferences_round_trip() {
         json!(["org.example.one", "org.example.two"])
     );
 }
+
+#[test]
+fn pane_settings_are_normalized() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "schema_version = 1\n\
+         [interface]\ntransformationValues = 9\n\
+         [fileHandling]\nrecentFileCount = 5000\n\
+         [unitsAndGuides]\ntypeUnit = -1\npresetPrintPpi = 0.0\npresetScreenPpi = 90000.0\n",
+    );
+    let values = fixture.load().values;
+    assert_eq!(values["transformationValues"], json!(4));
+    assert_eq!(values["recentFileCount"], json!(100));
+    assert_eq!(values["typeUnit"], json!(0));
+    assert_eq!(values["presetPrintPpi"], json!(300.0));
+    assert_eq!(values["presetScreenPpi"], json!(10_000.0));
+}

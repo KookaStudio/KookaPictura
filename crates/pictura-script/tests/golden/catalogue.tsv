@@ -105,7 +105,7 @@ edit.keyboardShortcuts	Edit/Keyboard Shortcuts…	Keyboard Shortcuts…	Alt+Shif
 edit.menus	Edit/Menus…	Menus…	Alt+Shift+Ctrl+M	1	0
 edit.preferences.general	Edit/Preferences/General	General	Ctrl+K	1	0
 edit.preferences.interface	Edit/Preferences/Interface	Interface		1	0
-edit.preferences.file.handling	Edit/Preferences/File Handling	File Handling		0	0
+edit.preferences.file.handling	Edit/Preferences/File Handling	File Handling		1	0
 edit.preferences.performance	Edit/Preferences/Performance	Performance		1	0
 edit.preferences.cursors	Edit/Preferences/Cursors	Cursors		0	0
 edit.preferences.transparency..gamut	Edit/Preferences/Transparency & Gamut	Transparency & Gamut		1	0

@@ -1024,8 +1024,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       the remaining File-menu leaves are tracked by #617/#619/#620/#630 (#504)
 - [x] The Plug-ins preferences page (#623); the Cursors and 3D panes remain
       (#505)
-- [ ] The sparse existing panes: General, Interface, File Handling, Performance,
-      Units and Guides (#506)
+- [x] The sparse existing panes: General, Interface, File Handling, Units and
+      Guides gain the settings whose behaviour already existed (#506)
+- [ ] The CS6 preference settings that need new behaviour, such as Auto-Update
+      Open Documents, Beep When Done and Image Previews (#2054)
 - [x] **Memory governor** — one process-wide ceiling (Memory Usage % of RAM,
       default 60 %, capped by the cgroup's `memory.max` and `memory.high`),
       memory-pressure tracking, and fallible reservations. New Document, Add

@@ -6,6 +6,7 @@
 #include "color_picker_dialog.h"
 #include "dialogs.h"
 #include "panels/color_swatch_widget.h"
+#include "preferences.h"
 
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
@@ -37,7 +38,6 @@ struct SizePreset {
     double width;
     double height;
     int unit;
-    int ppi;
 };
 
 // CS6's Document Type menu and the sizes each offers, all kept in the units
@@ -50,46 +50,46 @@ struct DocumentType {
 const DocumentType kTypes[] = {
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Custom"), {}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Clipboard"), {}},
-    {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Default Photoshop Size"), {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Default Photoshop Size"), 1280, 800, Pixels, 72}}},
+    {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Default Photoshop Size"), {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Default Photoshop Size"), 1280, 800, Pixels}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "U.S. Paper"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Letter"), 8.5, 11, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Legal"), 8.5, 14, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Tabloid"), 11, 17, Inches, 300}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Letter"), 8.5, 11, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Legal"), 8.5, 14, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Tabloid"), 11, 17, Inches}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "International Paper"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A4"), 210, 297, Millimeters, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A3"), 297, 420, Millimeters, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A5"), 148, 210, Millimeters, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "B5"), 176, 250, Millimeters, 300}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A4"), 210, 297, Millimeters},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A3"), 297, 420, Millimeters},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "A5"), 148, 210, Millimeters},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "B5"), 176, 250, Millimeters}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Photo"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 2 x 3"), 2, 3, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 4 x 6"), 4, 6, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 5 x 7"), 5, 7, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 8 x 10"), 8, 10, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 3 x 2"), 3, 2, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 6 x 4"), 6, 4, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 7 x 5"), 7, 5, Inches, 300},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 10 x 8"), 10, 8, Inches, 300}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 2 x 3"), 2, 3, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 4 x 6"), 4, 6, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 5 x 7"), 5, 7, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Portrait, 8 x 10"), 8, 10, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 3 x 2"), 3, 2, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 6 x 4"), 6, 4, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 7 x 5"), 7, 5, Inches},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Landscape, 10 x 8"), 10, 8, Inches}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Web"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 480"), 640, 480, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "800 x 600"), 800, 600, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1024 x 768"), 1024, 768, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1152 x 864"), 1152, 864, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1280 x 1024"), 1280, 1024, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1366 x 768"), 1366, 768, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1440 x 900"), 1440, 900, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1600 x 1200"), 1600, 1200, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1920 x 1080"), 1920, 1080, Pixels, 72}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 480"), 640, 480, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "800 x 600"), 800, 600, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1024 x 768"), 1024, 768, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1152 x 864"), 1152, 864, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1280 x 1024"), 1280, 1024, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1366 x 768"), 1366, 768, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1440 x 900"), 1440, 900, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1600 x 1200"), 1600, 1200, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1920 x 1080"), 1920, 1080, Pixels}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Mobile & Devices"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "320 x 480"), 320, 480, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 960"), 640, 960, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 1136"), 640, 1136, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "768 x 1024"), 768, 1024, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1536 x 2048"), 1536, 2048, Pixels, 72}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "320 x 480"), 320, 480, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 960"), 640, 960, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "640 x 1136"), 640, 1136, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "768 x 1024"), 768, 1024, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "1536 x 2048"), 1536, 2048, Pixels}}},
     {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "Film & Video"),
-     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "HDTV 1080p/29.97"), 1920, 1080, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "HDV/HDTV 720p/29.97"), 1280, 720, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "NTSC DV"), 720, 480, Pixels, 72},
-      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "PAL D1/DV"), 720, 576, Pixels, 72}}},
+     {{QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "HDTV 1080p/29.97"), 1920, 1080, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "HDV/HDTV 720p/29.97"), 1280, 720, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "NTSC DV"), 720, 480, Pixels},
+      {QT_TRANSLATE_NOOP("pictura::NewDocumentDialog", "PAL D1/DV"), 720, 576, Pixels}}},
 };
 constexpr int kCustomType = 0;
 constexpr int kClipboardType = 1;
@@ -415,7 +415,9 @@ void NewDocumentDialog::sizeChosen(int index)
     const SizePreset& preset = kTypes[type].sizes[std::size_t(index)];
     updating_ = true;
     resolutionUnit_->setCurrentIndex(0);
-    resolution_->setValue(preset.ppi);
+    // Screen sizes are given in pixels, print sizes in physical units.
+    const Preferences prefs = loadPreferences();
+    resolution_->setValue(preset.unit == Pixels ? prefs.presetScreenPpi : prefs.presetPrintPpi);
     updating_ = false;
     setPixels(preset.width, preset.height, preset.unit);
 }

@@ -66,6 +66,7 @@ inline constexpr char EditKeyboardShortcuts[] = "edit.keyboardShortcuts";
 inline constexpr char EditMenus[] = "edit.menus";
 inline constexpr char EditPreferencesGeneral[] = "edit.preferences.general";
 inline constexpr char EditPreferencesInterface[] = "edit.preferences.interface";
+inline constexpr char EditPreferencesFileHandling[] = "edit.preferences.file.handling";
 inline constexpr char EditPreferencesPerformance[] = "edit.preferences.performance";
 inline constexpr char EditPreferencesUnits[] = "edit.preferences.unitsRulers";
 inline constexpr char EditPreferencesGuides[] = "edit.preferences.guidesGridSlices";

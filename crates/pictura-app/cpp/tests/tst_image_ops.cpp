@@ -722,7 +722,7 @@ void ImageOpsTest::imageSizePicasAndColumns()
         prefs->findChild<QGroupBox*>(QStringLiteral("preferencesNewDocumentPresetResolutions"));
     QVERIFY(size && gutter && type && presets);
     QVERIFY(size->isEnabled() && gutter->isEnabled());
-    QVERIFY(!type->isEnabled() && !presets->isEnabled());
+    QVERIFY(type->isEnabled() && presets->isEnabled());
     const auto old = pictura::loadPreferences();
     const auto restore = qScopeGuard([&] {
         size->setValue(old.columnWidthInches * 72.0);

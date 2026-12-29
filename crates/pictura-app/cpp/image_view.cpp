@@ -1,6 +1,7 @@
 #include "accessibility.h"
 #include "image_view.h"
 #include "image_view_compare.h"
+#include "canvas_preferences.h"
 
 #include "api/selection_api.h"
 #include "icons.h"
@@ -21,7 +22,6 @@
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
 #include <QtGui/QTabletEvent>
-#include <QtGui/QWheelEvent>
 #include <QtWidgets/QApplication>
 
 #include <algorithm>
@@ -800,7 +800,8 @@ void ImageView::paintEvent(QPaintEvent* event)
         paintCompass(painter);
     }
 
-    if (dragSizeActive_ && !dragSizeText_.isEmpty()) {
+    const TransformationValues valuesSide = canvasPreferences().transformationValues;
+    if (dragSizeActive_ && !dragSizeText_.isEmpty() && valuesSide != TransformationValues::Never) {
         painter.save();
         painter.resetTransform();
         painter.setClipping(false);
@@ -810,9 +811,10 @@ void ImageView::paintEvent(QPaintEvent* event)
         painter.setFont(font);
         const QFontMetrics fm(painter.font());
         // Multi-line readouts (the Move tool's ΔX over ΔY) size to every line.
-        QRectF boxRect(widgetPos + QPointF(14, 14),
-                       fm.boundingRect(QRect(0, 0, 4000, 4000), Qt::AlignLeft, dragSizeText_).size()
-                           + QSize(10, 10));
+        const QSizeF boxSize =
+            fm.boundingRect(QRect(0, 0, 4000, 4000), Qt::AlignLeft, dragSizeText_).size()
+            + QSize(10, 10);
+        QRectF boxRect(transformationValuesOrigin(valuesSide, widgetPos, boxSize), boxSize);
         if (boxRect.right() > rect().right()) {
             boxRect.moveRight(rect().right());
         }
@@ -848,28 +850,6 @@ void ImageView::paintEvent(QPaintEvent* event)
             }
         }
     }
-}
-
-void ImageView::wheelEvent(QWheelEvent* event)
-{
-    const FrameViewportTiming timing(*this);
-    const QPoint delta = event->angleDelta();
-    const Qt::KeyboardModifiers mods = event->modifiers();
-    // Shared wheel precedence: a horizontal side-wheel pans horizontally;
-    // Ctrl+Alt pans vertically; Alt (without Ctrl) pans horizontally; otherwise
-    // the vertical wheel zooms at the cursor, with Shift doubling the step.
-    if (delta.x() != 0) {
-        panBy(QPointF(delta.x(), 0.0));
-    } else if (mods.testFlag(Qt::ControlModifier) && mods.testFlag(Qt::AltModifier)) {
-        panBy(QPointF(0.0, delta.y()));
-    } else if (mods.testFlag(Qt::AltModifier)) {
-        panBy(QPointF(delta.y(), 0.0));
-    } else {
-        const int step = (delta.y() != 0 && mods.testFlag(Qt::ShiftModifier)) ? delta.y() * 2
-                                                                              : delta.y();
-        zoomAt(viewRotation().inverted().map(event->position()), step);
-    }
-    event->accept();
 }
 
 void ImageView::mousePressEvent(QMouseEvent* event)

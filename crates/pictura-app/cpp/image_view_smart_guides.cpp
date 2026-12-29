@@ -3,6 +3,7 @@
 
 #include "image_view.h"
 
+#include "canvas_preferences.h"
 #include "canvas_ruler.h"
 
 #include <QtGui/QFont>
@@ -76,7 +77,7 @@ void ImageView::paintSmartGuides(QPainter& painter)
     painter.setTransform(viewRotation());
     painter.setClipping(false);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    painter.setPen(QPen(QColor(255, 74, 255), 0, Qt::SolidLine));
+    painter.setPen(QPen(canvasPreferences().smartGuideColor, 0, Qt::SolidLine));
     const QRectF frame = viewRect();
     for (const SmartGuideLine& line : smartGuideLines_) {
         if (line.vertical) {
