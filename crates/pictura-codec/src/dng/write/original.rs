@@ -5,9 +5,7 @@
 //! the fork's start, then `n` zlib streams of 64 KiB input each; then a zero
 //! length for the (Mac OS) resource fork and zero file type and creator words.
 
-use std::io::Write;
-
-use flate2::write::ZlibEncoder;
+use crate::deflate::ZlibEncoder;
 use flate2::Compression;
 use rayon::prelude::*;
 

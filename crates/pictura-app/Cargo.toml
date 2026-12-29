@@ -12,6 +12,8 @@ doctest = false
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+# Embedded manifest validation only. Keep HTTP clients and file sidecars disabled.
+c2pa = { version = "0.92.10", default-features = false, features = ["openssl"] }
 pictura-core = { path = "../pictura-core" }
 pictura-codec = { path = "../pictura-codec" }
 pictura-error = { path = "../pictura-error" }
@@ -59,6 +61,8 @@ ash = "0.38"
 # The counting allocator the memory guards install in the unit-test binary
 # (#1210); a workspace crate, no new dependency.
 [dev-dependencies]
+# Generate a temporary CA and signer for strict X.509 chain verification in tests.
+openssl = "0.10"
 # Cargo unifies this with the dependency above, so test builds keep the GPU
 # stack without this line naming it; the `view_oracle` guard pins this line to
 # the oracle feature alone.

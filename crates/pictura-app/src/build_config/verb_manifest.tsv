@@ -26,6 +26,7 @@ free	contact_sheet_page_count	contact_sheet_page_count	api/document_bridge.h	pic
 free	contact_sheet_progress	contact_sheet_progress	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	contact_sheet_running	contact_sheet_running	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	contact_sheet_start	contact_sheet_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	content_credentials_at_risk	content_credentials_at_risk	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	convert_image_depth	convert_image_depth	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	convert_image_mode	convert_image_mode	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	convert_to_bitmap	convert_to_bitmap	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h

@@ -30,6 +30,7 @@ enum class CropDecision;
 // Returns the dialog's result code. With no parent (tests) this is a plain
 // exec(). Every app dialog that used to call `dialog.exec()` should use this.
 int runDialog(QDialog& dialog, QWidget* parent);
+bool confirmCredentialLoss(QWidget* parent, const PictureView& view, bool currentPath = false);
 
 // While a dialog runs under runDialog, a key press the dialog leaves unused (no
 // QShortcut of its own took it) is offered to `handler`, which returns true

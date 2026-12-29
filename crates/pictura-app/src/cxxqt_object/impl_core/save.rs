@@ -200,6 +200,7 @@ impl qobject::PictureView {
                     let mut rust = self.as_mut().rust_mut();
                     rust.path = Some(path_string);
                     rust.source_format = "gif".to_string();
+                    rust.session.compatibility.saved_unsigned = true;
                     rust.session.mark_saved();
                 }
                 written
@@ -274,6 +275,10 @@ impl qobject::PictureView {
             } else {
                 (None, false)
             };
+            session
+                .compatibility
+                .credentials
+                .clean_output_xmp(&mut metadata.xmp);
             metadata.vanishing_point = store_planes(session.vanishing_planes.as_deref(), doc);
             if keeps_working && embed {
                 metadata.icc = Some(if doc.source.mode() == Some(ColorMode::Cmyk) {
@@ -312,6 +317,7 @@ impl qobject::PictureView {
         if commit {
             acknowledge_raster_history(&mut view, history, path_string);
             view.path = Some(path_string.to_string());
+            view.session.compatibility.saved_unsigned = true;
             view.session.mark_saved();
         }
         true
@@ -378,6 +384,10 @@ impl qobject::PictureView {
         } else {
             (None, false)
         };
+        rust.session
+            .compatibility
+            .credentials
+            .clean_output_document(&mut doc);
         if crate::history::unreadable_tiles(&doc) > 0 {
             super::super::helpers::memory_gate::refuse_for_scratch();
             return false;
@@ -501,6 +511,7 @@ impl qobject::PictureView {
                     .map(|e| e.to_string_lossy().to_ascii_lowercase())
                     .unwrap_or_else(|| "psd".to_string())
             };
+            rust.session.compatibility.saved_unsigned = true;
             rust.session.mark_saved();
         }
         true

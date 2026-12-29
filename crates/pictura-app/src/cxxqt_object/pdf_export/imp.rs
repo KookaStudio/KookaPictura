@@ -50,6 +50,7 @@ pub(super) fn save_view(
     let proof_intent = crate::cxxqt_object::proofing::proof_intent_from_code(proof_state.intent);
     let bytes = {
         let mut rust = view.as_mut().rust_mut();
+        let credentials = rust.session.compatibility.credentials;
         let doc = rust
             .session
             .doc
@@ -65,7 +66,10 @@ pub(super) fn save_view(
                 fonts: live.fonts,
                 texts: live.texts,
             });
-        let save_doc = pictura_render::save_view(doc);
+        let mut save_doc = pictura_render::save_view(doc);
+        if credentials.at_risk() {
+            credentials.clean_output_document(save_doc.to_mut());
+        }
         let jpeg = |request: &JpegRequest| {
             let bytes = ffi::encode_jpeg(
                 request.samples,
@@ -124,6 +128,7 @@ fn pdf_save_impl(
     let mut rust = view.rust_mut();
     if !copy {
         rust.path = Some(path);
+        rust.session.compatibility.saved_unsigned = true;
         rust.session.mark_saved();
     }
     rust.session.pdf_options = Some(pdf::write_joboptions(&options, false));

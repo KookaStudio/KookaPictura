@@ -3,9 +3,7 @@
 //! whole-image form wrote: lengths and checksums that precede their data are
 //! patched once it is written.
 
-use std::io::Write;
-
-use flate2::write::ZlibEncoder;
+use crate::deflate::ZlibEncoder;
 use flate2::Compression;
 use pictura_core::ColorMode;
 

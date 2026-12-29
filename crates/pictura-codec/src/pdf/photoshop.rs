@@ -4,7 +4,6 @@
 //! [`super::read::photoshop_psd`]; the layout is read from Photoshop-saved PDFs.
 
 use std::borrow::Cow;
-use std::io::Write as _;
 
 use pictura_core::LayerStack;
 
@@ -347,7 +346,7 @@ impl EditingData<'_> {
         let (width, bytes) = (self.width as usize, self.bytes());
         let mut out = vec![0u8; width * self.colors * bytes];
         let mut plane = vec![0u8; self.row_bytes()];
-        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut z = crate::deflate::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
         for y in 0..self.height as usize {
             self.row(y, &mut out, &mut plane)?;
             predict_row(&mut out, self.colors, bytes);
@@ -360,7 +359,7 @@ impl EditingData<'_> {
     fn plane_stream(&self, c: usize) -> Option<Vec<u8>> {
         let mut plane = vec![0u8; self.row_bytes()];
         let mut row = Vec::with_capacity(plane.len());
-        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut z = crate::deflate::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
         for y in 0..self.height as usize {
             row.clear();
             row.extend_from_slice(self.plane_row(c, y, &mut plane)?);
@@ -389,7 +388,7 @@ impl EditingData<'_> {
 
     /// The layer data's inflated length and its Flate stream.
     fn blocks_stream(&self) -> Option<(usize, Vec<u8>)> {
-        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut z = crate::deflate::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
         let mut len = 0;
         for piece in &self.blocks {
             z.write_all(piece).ok()?;

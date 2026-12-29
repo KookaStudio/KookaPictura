@@ -29,6 +29,7 @@ mod color_sampler_resources;
 mod common;
 mod compatibility;
 mod crs_xmp;
+mod deflate;
 mod depth;
 mod descriptor;
 mod dng;

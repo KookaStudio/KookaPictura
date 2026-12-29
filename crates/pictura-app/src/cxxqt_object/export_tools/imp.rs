@@ -383,6 +383,10 @@ pub fn export_layer_file(
         return false;
     };
     let mut scratch = scratch_document(doc, layer, rust.gpu_compute);
+    rust.session
+        .compatibility
+        .credentials
+        .clean_output_document(&mut scratch);
     delay();
     write_document_file(
         &mut scratch,

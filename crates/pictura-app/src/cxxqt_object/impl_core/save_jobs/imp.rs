@@ -134,6 +134,10 @@ fn save_start_with_compatibility(
         Ok(history) => (history, false),
         Err(()) => (None, true),
     };
+    session
+        .compatibility
+        .credentials
+        .clean_output_document(&mut doc);
     let print_resources = session.print_resources.clone();
     let delay = rust.injection.save_delay();
     let sync_failure = rust.injection.save_sync_failure();
@@ -426,6 +430,7 @@ fn finish(rust: &mut PictureViewRust) -> NativeSaveResult {
     }
     session.history_log.set_filename(&job.path);
     rust.path = Some(job.path);
+    session.compatibility.saved_unsigned = true;
     session.saved_id = job.start_history;
     session.saved_metadata_revision = job.start_metadata;
     session.saved_print_revision = job.print_revision;

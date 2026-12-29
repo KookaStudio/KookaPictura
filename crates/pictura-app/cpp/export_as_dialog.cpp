@@ -699,7 +699,8 @@ void ExportAsDialog::refreshPreview()
 
 bool exportAsFromView(QWidget* parent, PictureView* view)
 {
-    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
+    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()
+        || !confirmCredentialLoss(parent, *view)) {
         return false;
     }
     const int width = view->document_width();
@@ -831,7 +832,8 @@ bool exportAsFromView(QWidget* parent, PictureView* view)
 
 bool quickExportPngFromView(QWidget* parent, PictureView* view)
 {
-    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
+    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()
+        || !confirmCredentialLoss(parent, *view)) {
         return false;
     }
     const QString source = document_api::filePath(*view);

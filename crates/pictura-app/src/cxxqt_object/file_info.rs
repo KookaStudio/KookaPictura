@@ -93,6 +93,10 @@ impl qobject::PictureView {
             return QStringList::default();
         };
         let mut rows: Vec<String> = Vec::new();
+        rows.push(format!(
+            "Photoshop\tContent Credentials at open\t{}",
+            self.rust().session.compatibility.credentials.description()
+        ));
         for (label, value) in pictura_codec::photoshop_rows(doc) {
             rows.push(format!("Photoshop\t{label}\t{value}"));
         }

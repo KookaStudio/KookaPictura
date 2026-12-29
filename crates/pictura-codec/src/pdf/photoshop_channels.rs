@@ -3,8 +3,6 @@
 //! D7): an `Alph` block after `FMsk` describes every extra channel and holds
 //! the alpha pixels, and `/SpotChannels` holds each spot plane as an image.
 
-use std::io::Write as _;
-
 use crate::image_resources::{
     channel_names_from_resources, decode_alpha_identifiers, decode_display_info, decode_section,
     encode_display_info, encode_image_resources, encode_pascal_names, encode_unicode_names,
@@ -156,7 +154,7 @@ pub(super) fn alph_block(
                 data.extend_from_slice(&v.to_be_bytes());
             }
             data.extend_from_slice(&3u16.to_be_bytes());
-            let mut z = flate2::write::ZlibEncoder::new(data, flate2::Compression::default());
+            let mut z = crate::deflate::ZlibEncoder::new(data, flate2::Compression::default());
             for y in 0..height {
                 plane(i, y, &mut row)?;
                 for x in (1..width).rev() {
