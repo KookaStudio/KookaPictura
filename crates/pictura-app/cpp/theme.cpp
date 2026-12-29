@@ -43,6 +43,10 @@ bool paintsInPanel(const QPainter* painter)
         if (qobject_cast<const PanelGroup*>(widget)) {
             return true;
         }
+        // A dialog or menu opened from a panel is not part of it.
+        if (widget->isWindow()) {
+            return false;
+        }
     }
     return false;
 }

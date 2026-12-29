@@ -296,13 +296,24 @@ void ColorPlane::pickAt(const QPoint& pos)
 
 void ColorPlane::mousePressEvent(QMouseEvent* event)
 {
-    emit dragging(true);
+    if (event->button() == Qt::LeftButton) {
+        emit dragging(true);
+    }
     pickAt(event->pos());
 }
 
-void ColorPlane::mouseReleaseEvent(QMouseEvent*)
+void ColorPlane::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton) {
+        emit dragging(false);
+    }
+}
+
+// A hidden widget may never see the release.
+void ColorPlane::hideEvent(QHideEvent* event)
 {
     emit dragging(false);
+    QWidget::hideEvent(event);
 }
 
 void ColorPlane::mouseMoveEvent(QMouseEvent* event)
@@ -480,13 +491,24 @@ void ColorRamp::pickAt(const QPoint& pos)
 
 void ColorRamp::mousePressEvent(QMouseEvent* event)
 {
-    emit dragging(true);
+    if (event->button() == Qt::LeftButton) {
+        emit dragging(true);
+    }
     pickAt(event->pos());
 }
 
-void ColorRamp::mouseReleaseEvent(QMouseEvent*)
+void ColorRamp::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton) {
+        emit dragging(false);
+    }
+}
+
+// A hidden widget may never see the release.
+void ColorRamp::hideEvent(QHideEvent* event)
 {
     emit dragging(false);
+    QWidget::hideEvent(event);
 }
 
 void ColorRamp::mouseMoveEvent(QMouseEvent* event)

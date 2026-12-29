@@ -151,10 +151,13 @@ QString pathForSaveFilter(const QString& path, int chosenFilter, int fallbackFil
 
 // Qt (non-native) save/open dialogs whose "File type" combo is non-editable and
 // supports rolling prefix type-ahead. Return the chosen path (empty = cancel)
-// and set `selectedFilter` to the chosen filter.
+// and set `selectedFilter` to the chosen filter. Save As and Save a Copy pass the
+// `fallbackFilter` of pathForSaveFilter as `documentFallback`; the dialog then
+// shows, asks about and returns the path that rule gives.
 QString getSaveFileName(QWidget* parent, const QString& caption, const QString& dir,
                         const QStringList& filters, QString* selectedFilter,
-                        bool confirmOverwrite = true, const QString& defaultSuffix = {});
+                        bool confirmOverwrite = true, const QString& defaultSuffix = {},
+                        int documentFallback = -1);
 // Test seam: answer the save path dialog without showing it; empty = cancel.
 using SaveFileNameProvider =
     std::function<QString(QWidget*, const QString&, const QString&, const QStringList&, QString*)>;

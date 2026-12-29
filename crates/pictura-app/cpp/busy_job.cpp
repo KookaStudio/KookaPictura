@@ -170,7 +170,7 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
     poll.stop();
     if (parent && !owner) return false;
     if (dialog) dialog->hide();
-    if (!stopped) scheduleDoneBeep(qMax(owed, elapsed.elapsed()));
+    scheduleDoneBeep(stopped ? owed : qMax(owed, elapsed.elapsed()));
     return finish();
 }
 

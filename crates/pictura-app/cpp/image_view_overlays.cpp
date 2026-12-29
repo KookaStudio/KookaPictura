@@ -744,15 +744,16 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
             const QString label = QStringLiteral("%1").arg(slice.number, 2, 10, QLatin1Char('0'));
             const QRectF badge(box.left() + 1, box.top() + 1,
                                metrics.horizontalAdvance(label) + 6, 12);
-            if (canvasPreferences().showSliceNumbers && box.width() >= badge.width() + 2
-                && box.height() >= badge.height() + 2) {
+            const bool numbered = canvasPreferences().showSliceNumbers
+                && box.width() >= badge.width() + 2 && box.height() >= badge.height() + 2;
+            if (numbered) {
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(color);
                 painter.drawRect(badge);
                 painter.setPen(Qt::white);
                 painter.drawText(badge, Qt::AlignCenter, label);
             }
-            const QRectF content(badge.right() + 1, badge.top(), 14, badge.height());
+            const QRectF content(numbered ? badge.right() + 1 : badge.left(), badge.top(), 14, badge.height());
             if (canvasPreferences().showSliceBadges && box.right() >= content.right() + 1
                 && box.height() >= content.height() + 2) {
                 paintSliceBadge(painter, content, color, slice.noImage);

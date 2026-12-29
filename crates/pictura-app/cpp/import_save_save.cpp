@@ -752,16 +752,17 @@ bool ImportSaveCoordinator::saveCopyWithDialog()
             return false;
         }
         const QString title = tr("Save a Copy");
-        const QStringList filters = {tr("PNG (*.PNG)")};
+        const int png = saveFormatFilterIndexForId(saveFormatIdForSourceName(QStringLiteral("png")));
+        const QStringList filters = {saveFileFilters().at(png)};
         QString selected = filters.front();
         QString path = getSaveFileName(dialogParent_, title,
                                        saveAsStartPath(documents_.activeFilePath()),
-                                       filters, &selected);
+                                       filters, &selected, true, {}, png);
         if (path.isEmpty()) {
             return false;
         }
         if (QFileInfo(path).suffix().isEmpty()) {
-            path += QStringLiteral(".png");
+            path = pathForSaveFilter(path, png, png);
         }
         const QString text = tr("Save the original merged image as a PNG? The copy will have no "
                                 "editable layers or document features.");
@@ -782,7 +783,8 @@ bool ImportSaveCoordinator::saveCopyWithDialog()
     const int sourceIndex = defaultSaveFilterIndex(view);
     QString selected = filters.at(sourceIndex);
     QString path = getSaveFileName(dialogParent_, tr("Save a Copy"),
-                                   saveAsStartPath(documents_.activeFilePath()), filters, &selected);
+                                   saveAsStartPath(documents_.activeFilePath()), filters, &selected,
+                                   true, {}, sourceIndex);
     if (path.isEmpty()) {
         return false;
     }
@@ -961,7 +963,7 @@ bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed, int preferr
     QString selected = filters.at(initialIndex);
     QString path = getSaveFileName(dialogParent_, QCoreApplication::translate("PicturaFiles", "Save As"),
                                    saveAsStartPath(documents_.activeFilePath()),
-                                   filters, &selected);
+                                   filters, &selected, true, {}, sourceIndex);
     if (path.isEmpty()) {
         return false;
     }

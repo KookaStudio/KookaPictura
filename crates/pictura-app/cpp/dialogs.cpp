@@ -1057,9 +1057,8 @@ private:
 };
 
 QString getDocumentSaveName(QWidget* parent, const QString& caption, const QString& dir,
-                            const QStringList& filters, QString* selectedFilter)
+                            const QStringList& filters, QString* selectedFilter, int fallback)
 {
-    const int fallback = selectedFilter ? qMax(0, int(filters.indexOf(*selectedFilter))) : 0;
     DocumentSaveDialog dialog(parent, caption, dir.isEmpty() ? defaultFileDialogDirectory() : dir,
                               fallback);
     dialog.setAcceptMode(QFileDialog::AcceptSave);
@@ -1086,13 +1085,13 @@ QString getDocumentSaveName(QWidget* parent, const QString& caption, const QStri
 
 QString getSaveFileName(QWidget* parent, const QString& caption, const QString& dir,
                         const QStringList& filters, QString* selectedFilter,
-                        bool confirmOverwrite, const QString& defaultSuffix)
+                        bool confirmOverwrite, const QString& defaultSuffix, int documentFallback)
 {
     if (g_saveFileNameForTest) {
         return g_saveFileNameForTest(parent, caption, dir, filters, selectedFilter);
     }
-    if (confirmOverwrite && filters == saveFileFilters()) {
-        return getDocumentSaveName(parent, caption, dir, filters, selectedFilter);
+    if (documentFallback >= 0) {
+        return getDocumentSaveName(parent, caption, dir, filters, selectedFilter, documentFallback);
     }
     QFileDialog dialog(parent, caption,
                        dir.isEmpty() ? defaultFileDialogDirectory() : dir);

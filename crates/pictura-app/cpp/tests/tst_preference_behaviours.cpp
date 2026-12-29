@@ -10,6 +10,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QScreen>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QLabel>
@@ -95,6 +96,7 @@ private slots:
     void saveAsUsesTheChosenExtensionCase();
     void theSaveDialogShowsTheNameItWrites();
     void theOverwriteQuestionNamesTheFileWritten();
+    void allFormatsAppendsTheFallbackExtension();
     void badgesTellTheSliceContent();
 
 private:
@@ -180,26 +182,35 @@ void PreferenceBehavioursTest::longJobsBeepWhenDone()
     QVERIFY(beepScheduled());
     QTRY_VERIFY(!beepScheduled());
 
-    QElapsedTimer clock;
-    bool cancelled = false;
-    pictura::runCancellableJob(
-        window_.get(), QStringLiteral("Job"), QStringLiteral("Working"),
-        [&clock] {
-            clock.start();
-            return true;
-        },
-        [&] {
-            if (clock.elapsed() >= 300 && !cancelled) {
-                auto* progress = window_->findChild<QDialog*>(QStringLiteral("jobProgress"));
-                if (progress && progress->isVisible()) {
-                    progress->reject();
+    const auto cancelJob = [this] {
+        QElapsedTimer clock;
+        bool cancelled = false;
+        pictura::runCancellableJob(
+            window_.get(), QStringLiteral("Job"), QStringLiteral("Working"),
+            [&clock] {
+                clock.start();
+                return true;
+            },
+            [&] {
+                if (clock.elapsed() >= 300 && !cancelled) {
+                    auto* progress = window_->findChild<QDialog*>(QStringLiteral("jobProgress"));
+                    if (progress && progress->isVisible()) {
+                        progress->reject();
+                    }
                 }
-            }
-            return !cancelled && clock.elapsed() < 5000;
-        },
-        [] { return 0; }, [&cancelled] { cancelled = true; }, [] { return false; });
-    QVERIFY(cancelled);
+                return !cancelled && clock.elapsed() < 5000;
+            },
+            [] { return 0; }, [&cancelled] { cancelled = true; }, [] { return false; });
+        return cancelled;
+    };
+    QVERIFY(cancelJob());
     QVERIFY(!beepScheduled());
+    // A cancelled job keeps the beep the job before it earned.
+    runJob(300);
+    QVERIFY(beepScheduled());
+    QVERIFY(cancelJob());
+    QVERIFY(beepScheduled());
+    QTRY_VERIFY(!beepScheduled());
 }
 
 void PreferenceBehavioursTest::slidersFreezeDuringADrag()
@@ -233,8 +244,17 @@ void PreferenceBehavioursTest::slidersFreezeDuringADrag()
     QTest::mousePress(ramp, Qt::LeftButton, {}, rampAt(0.2));
     QVERIFY(state.foreground() != before);
     QCOMPARE(fieldColor(), live);
+    QTest::mouseClick(ramp, Qt::RightButton, {}, rampAt(0.2));
+    QCOMPARE(fieldColor(), live);
     QTest::mouseRelease(ramp, Qt::LeftButton, {}, rampAt(0.2));
-    QVERIFY(fieldColor() != live);
+    const QColor released = fieldColor();
+    QVERIFY(released != live);
+
+    // A drag that ends because the panel hides does not leave it frozen.
+    QTest::mousePress(ramp, Qt::LeftButton, {}, rampAt(0.7));
+    QCOMPARE(fieldColor(), released);
+    panel.hide();
+    QVERIFY(fieldColor() != released);
 }
 
 void PreferenceBehavioursTest::panelLabelsGainAWhiteEdge()
@@ -250,18 +270,24 @@ void PreferenceBehavioursTest::panelLabelsGainAWhiteEdge()
     QLabel outside(QStringLiteral("Opacity Fill Lock"));
     outside.resize(260, 40);
     outside.show();
+    QLabel opened(QStringLiteral("Opacity Fill Lock"), panel, Qt::Dialog);
+    opened.resize(260, 40);
+    opened.show();
     QVERIFY(QTest::qWaitForWindowExposed(&group));
     QVERIFY(QTest::qWaitForWindowExposed(&outside));
+    QVERIFY(QTest::qWaitForWindowExposed(&opened));
 
     auto* prefs = dialog(PreferencesDialog::kInterface);
     const QImage plain = shown(&group);
     const QImage plainOutside = shown(&outside);
+    const QImage plainOpened = shown(&opened);
     QVERIFY(!plain.isNull());
     prefs->setCheckboxForTest(QStringLiteral("textDropShadows"), true);
     const auto off = qScopeGuard(
         [prefs] { prefs->setCheckboxForTest(QStringLiteral("textDropShadows"), false); });
     QVERIFY(brightness(shown(&group)) > brightness(plain));
     QCOMPARE(shown(&outside), plainOutside);
+    QCOMPARE(shown(&opened), plainOpened);
     prefs->setCheckboxForTest(QStringLiteral("textDropShadows"), false);
     QCOMPARE(shown(&group), plain);
 }
@@ -382,6 +408,36 @@ void PreferenceBehavioursTest::theOverwriteQuestionNamesTheFileWritten()
     QVERIFY(question(QStringLiteral("asked.png")).startsWith(QStringLiteral("asked.PNG ")));
 }
 
+void PreferenceBehavioursTest::allFormatsAppendsTheFallbackExtension()
+{
+    const QStringList& filters = pictura::saveFileFilters();
+    const int png = filters.indexOf(QStringLiteral("PNG (*.PNG)"));
+    QVERIFY(png > 0);
+    const auto chosen = [&](const QStringList& types, const QString& type) {
+        QTimer::singleShot(0, window_.get(), [&] {
+            for (QWidget* widget : QApplication::topLevelWidgets()) {
+                auto* files = qobject_cast<QFileDialog*>(widget);
+                if (files && files->isVisible()) {
+                    files->selectNameFilter(type);
+                    files->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))
+                        ->setText(QStringLiteral("plain"));
+                    QMetaObject::invokeMethod(files, "accept");
+                }
+            }
+        });
+        QString selected = types.front();
+        return QFileInfo(pictura::getSaveFileName(window_.get(), QStringLiteral("Save As"),
+                                                  files_.path(), types, &selected, true, {}, png))
+            .fileName();
+    };
+    QCOMPARE(chosen(filters, filters.back()), QStringLiteral("plain.png"));
+    dialog(PreferencesDialog::kFileHandling)
+        ->findChild<QComboBox*>(QStringLiteral("preferencesFileExtension"))
+        ->setCurrentIndex(1);
+    // The flattened copy of a read-only document offers PNG alone.
+    QCOMPARE(chosen({filters.at(png)}, filters.at(png)), QStringLiteral("plain.PNG"));
+}
+
 void PreferenceBehavioursTest::badgesTellTheSliceContent()
 {
     Fixture f(*window_, seed(), QStringLiteral("slice_badges"));
@@ -402,6 +458,12 @@ void PreferenceBehavioursTest::badgesTellTheSliceContent()
         }
     }
     QVERIFY2(differing >= 18, qPrintable(QString::number(differing)));
+
+    // Without the number the badge takes the corner.
+    const QPoint corner = f.canvas->imageToWidget(QPointF(40, 40)).toPoint() + QPoint(2, 2);
+    prefs->setCheckboxForTest(QStringLiteral("showSliceNumbers"), false);
+    QCOMPARE(drawn(false).pixelColor(corner), QColor(74, 113, 255));
+    prefs->setCheckboxForTest(QStringLiteral("showSliceNumbers"), true);
 
     prefs->setCheckboxForTest(QStringLiteral("showSliceBadges"), false);
     const QImage bare = drawn(false);
