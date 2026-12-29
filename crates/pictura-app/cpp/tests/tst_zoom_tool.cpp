@@ -3,9 +3,11 @@
 // canvas centre while zoom-in stays cursor-anchored.
 
 #include <QtTest/QtTest>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
 #include <QtGui/QWheelEvent>
 #include <cmath>
+#include "canvas_preferences.h"
 #include "preferences.h"
 #include "preferences_dialog.h"
 #include <QtWidgets/QCheckBox>
@@ -48,6 +50,8 @@ private slots:
     void animatedInterrupt();
     void animatedDrag();
     void rotatedAnchor();
+    void clickedPointMovesToCentre();
+    void wheelScrollsWhenZoomIsOff();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -248,6 +252,50 @@ void ZoomToolTest::retainedWheel()
     checkPan(QPoint(0, 120), Qt::AltModifier, true);
     checkPan(QPoint(0, 120), Qt::AltModifier | Qt::ControlModifier, false);
     checkPan(QPoint(120, 0), Qt::NoModifier, true);
+}
+
+void ZoomToolTest::clickedPointMovesToCentre()
+{
+    QImage seed(2000, 2000, QImage::Format_RGB32); seed.fill(Qt::blue);
+    Fixture f(*window_, seed, QStringLiteral("zoom_click_centre")); QVERIFY(f.ok());
+    window_->show(); QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    window_->setActiveTool(pictura::ToolId::Zoom);
+    auto prefs = pictura::loadPreferences();
+    prefs.zoomClickedPointToCenter = true;
+    pictura::configureCanvasPreferences(prefs);
+    const auto restore =
+        qScopeGuard([] { pictura::configureCanvasPreferences(pictura::loadPreferences()); });
+    f.canvas->setZoom(1.0, viewportCentre(*f.canvas));
+    f.canvas->setOffset(QPointF(-500, -500));
+    const QPointF click(f.canvas->width() * 0.7, f.canvas->height() * 0.4);
+    const QPointF point = f.canvas->widgetToImage(click);
+    f.canvas->mousePressed(point, Qt::LeftButton, 0);
+    f.canvas->mouseReleased(point);
+    QVERIFY(qAbs(f.canvas->zoom() - 1.2) < 1e-6);
+    QVERIFY2(distance(f.canvas->imageToWidget(point), viewportCentre(*f.canvas)) < 1.5,
+             "the clicked point lies at the viewport centre");
+}
+
+void ZoomToolTest::wheelScrollsWhenZoomIsOff()
+{
+    QImage seed(2000, 2000, QImage::Format_RGB32); seed.fill(Qt::blue);
+    Fixture f(*window_, seed, QStringLiteral("zoom_wheel_off")); QVERIFY(f.ok());
+    window_->show(); QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto prefs = pictura::loadPreferences();
+    prefs.zoomWithScrollWheel = false;
+    pictura::configureCanvasPreferences(prefs);
+    const auto restore =
+        qScopeGuard([] { pictura::configureCanvasPreferences(pictura::loadPreferences()); });
+    f.canvas->setZoom(1.0, viewportCentre(*f.canvas));
+    f.canvas->setOffset(QPointF(-500, -500));
+    wheel(f.canvas, QPoint(0, 120), Qt::NoModifier);
+    QCOMPARE(f.canvas->zoom(), 1.0);
+    QCOMPARE(f.canvas->offset(), QPointF(-500, -380));
+    wheel(f.canvas, QPoint(0, 120), Qt::ControlModifier);
+    QCOMPARE(f.canvas->zoom(), 1.0);
+    QCOMPARE(f.canvas->offset(), QPointF(-380, -380));
+    wheel(f.canvas, QPoint(0, 120), Qt::AltModifier);
+    QVERIFY(f.canvas->zoom() > 1.0);
 }
 
 void ZoomToolTest::retainedClamp()

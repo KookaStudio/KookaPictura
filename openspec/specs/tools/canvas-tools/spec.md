@@ -132,7 +132,8 @@ canvas remains visible on each axis whenever the document is larger than that
 axis. The clamp SHALL slide each axis by the minimum needed rather than
 recentering, and the canvas SHALL remain the single source of the offset.
 **Zoom-in SHALL target the pointer: the Zoom tool's zoom-in click SHALL anchor
-the zoom at the clicked image point, and a wheel zoom-in SHALL keep the point
+the zoom at the clicked image point (and, while Zoom Clicked Point To Center is
+on, SHALL bring that point to the viewport centre), and a wheel zoom-in SHALL keep the point
 under the cursor fixed. Zoom-out SHALL anchor at the canvas centre so the image
 does not drift off the pointer: a wheel zoom-out, an `Alt`/`Option` (modified)
 Zoom-tool click, and `View > Zoom Out` SHALL all step about the viewport centre.
@@ -145,7 +146,9 @@ point on the proxy. The wheel SHALL apply one shared modifier precedence: a
 horizontal side-wheel (`angleDelta().x() != 0`) SHALL pan horizontally; a
 `Ctrl+Alt` vertical wheel SHALL pan vertically; an `Alt` (without `Ctrl`)
 vertical wheel SHALL pan horizontally; otherwise the vertical wheel SHALL zoom,
-with `Shift` doubling the wheel zoom step.**
+with `Shift` doubling the wheel zoom step. While Zoom With Scroll Wheel is off,
+the vertical wheel SHALL instead scroll vertically, with `Ctrl` scroll
+horizontally, and with `Alt` zoom; a side-wheel SHALL still pan horizontally.**
 
 #### Scenario: Zoom in by click
 
@@ -219,6 +222,16 @@ with `Shift` doubling the wheel zoom step.**
 - **WHEN** Fit on Screen or centre is applied
 - **THEN** the resulting offset is inside the shared range and the canvas is not
   pushed off-screen
+
+#### Scenario: Zoom Clicked Point To Center centres the click [zoom_click_centres]
+
+- **WHEN** the preference is on and the Zoom tool clicks a point away from the canvas centre
+- **THEN** the canvas zooms in one step and that image point lies at the viewport centre
+
+#### Scenario: The wheel scrolls when wheel zoom is off [zoom_wheel_off]
+
+- **WHEN** Zoom With Scroll Wheel is off and the vertical wheel is turned plainly, with Ctrl, and with Alt
+- **THEN** the canvas scrolls vertically, scrolls horizontally, and zooms
 
 ### Requirement: Space temporarily activates Hand panning
 

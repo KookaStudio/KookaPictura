@@ -182,6 +182,9 @@ QString dialogDirectoryFromStored(const QString& stored);
 // Folder holding a document's file, for the "start in the current document's
 // folder" tier. Empty document path yields empty so the caller can fall back.
 QString documentDirectory(const QString& documentPath);
+// Where Save As starts: the document's own path, or its name in the last used
+// folder while Save As To Original Folder is off.
+QString saveAsStartPath(const QString& documentPath);
 
 // The raster and PSD/PSB formats the image-stack dialogs accept, and their
 // file-dialog filters.

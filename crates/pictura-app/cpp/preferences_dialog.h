@@ -8,6 +8,8 @@
 
 #include "preferences.h"
 
+#include <functional>
+
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
@@ -21,6 +23,7 @@ class QPushButton;
 class QListWidget;
 class QSlider;
 class QStackedWidget;
+class QVBoxLayout;
 
 namespace pictura {
 
@@ -126,6 +129,8 @@ public:
     bool checkboxForTest(const QString& key) const;
 
 signals:
+    // A setting the dialog stored by itself changed; read it from the store.
+    void paneSettingsChanged();
     void historyLogChanged(const HistoryLogSettings& settings);
     void exportSettingsRequested();
     void importSettingsRequested();
@@ -191,6 +196,22 @@ private:
     void showScratchVolumes();
     void moveScratchVolume(int delta);
     QWidget* buildTypePage();
+    static ColorSwatchWidget* swatch(const QColor& color, QWidget* parent);
+    void storePaneSetting(const std::function<void(Preferences&)>& edit);
+    QCheckBox* addPaneCheckbox(const QString& key, const QString& label, QWidget* page,
+                               bool Preferences::*field);
+    void addGeneralCheckboxes(QWidget* page);
+    static bool warningsSuppressed(const Preferences& prefs);
+    void addWarningReset(QFormLayout* form, QWidget* page);
+    void addCanvasColor(QFormLayout* form, const QString& label, const QString& name,
+                        QString Preferences::*field);
+    void addInterfaceControls(QFormLayout* form, QWidget* page);
+    void addFileHandlingControls(QVBoxLayout* layout, QWidget* page);
+    void addPresetResolution(QFormLayout* form, const QString& label, const QString& name,
+                             double ppi, double Preferences::*field);
+    QComboBox* overlayColorCombo(const QString& name, const QString& title, QWidget* parent,
+                                 ColorSwatchWidget* swatch, QString Preferences::*field);
+    QPushButton* resetWarnings_ = nullptr;
     QWidget* buildUnitsPage();
     void syncColumnSizeFields();
     QWidget* buildGuidesPage();

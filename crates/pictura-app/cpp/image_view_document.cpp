@@ -6,11 +6,13 @@
 
 #include "image_view.h"
 
+#include "canvas_preferences.h"
 #include "canvas_range.h"
 #include "pictura_debug_timing.h"
 
 #include <QtGui/QPainter>
 #include <QtGui/QScreen>
+#include <QtGui/QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
@@ -490,6 +492,32 @@ void ImageView::zoomAt(const QPointF& cursor, int angleDelta)
     // canvas centre so the image does not drift toward (and off) the pointer.
     const QPointF anchor = angleDelta < 0 ? QPointF(width() / 2.0, height() / 2.0) : cursor;
     setZoom(zoom_ * factor, anchor);
+}
+
+void ImageView::wheelEvent(QWheelEvent* event)
+{
+    const FrameViewportTiming timing(*this);
+    const QPoint delta = event->angleDelta();
+    const Qt::KeyboardModifiers mods = event->modifiers();
+    // Shared wheel precedence: a horizontal side-wheel pans horizontally;
+    // Ctrl+Alt pans vertically; Alt (without Ctrl) pans horizontally; otherwise
+    // the vertical wheel zooms at the cursor, with Shift doubling the step.
+    if (delta.x() != 0) {
+        panBy(QPointF(delta.x(), 0.0));
+    } else if (!canvasPreferences().zoomWithScrollWheel && !mods.testFlag(Qt::AltModifier)) {
+        // Zoom With Scroll Wheel off: the wheel scrolls, Ctrl sideways; Alt zooms.
+        panBy(mods.testFlag(Qt::ControlModifier) ? QPointF(delta.y(), 0.0)
+                                                 : QPointF(0.0, delta.y()));
+    } else if (mods.testFlag(Qt::ControlModifier) && mods.testFlag(Qt::AltModifier)) {
+        panBy(QPointF(0.0, delta.y()));
+    } else if (mods.testFlag(Qt::AltModifier) && canvasPreferences().zoomWithScrollWheel) {
+        panBy(QPointF(delta.y(), 0.0));
+    } else {
+        const int step = (delta.y() != 0 && mods.testFlag(Qt::ShiftModifier)) ? delta.y() * 2
+                                                                              : delta.y();
+        zoomAt(viewRotation().inverted().map(event->position()), step);
+    }
+    event->accept();
 }
 
 void ImageView::panBy(const QPointF& delta)

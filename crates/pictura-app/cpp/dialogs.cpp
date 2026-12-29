@@ -6,6 +6,7 @@
 #include "api/document_api.h"
 #include "image_view.h"
 #include "native_window_macos.h"
+#include "preferences.h"
 #include "tools.h"
 
 #include "api/engine_bridge.h"
@@ -927,6 +928,14 @@ QString defaultFileDialogDirectory()
     const QString remembered = rememberedFileDialogDirectory();
     // First run, or the remembered folder was moved/deleted: start at home.
     return remembered.isEmpty() ? QDir::homePath() : remembered;
+}
+
+QString saveAsStartPath(const QString& documentPath)
+{
+    if (documentPath.isEmpty() || loadPreferences().saveAsToOriginalFolder) {
+        return documentPath;
+    }
+    return QDir(defaultFileDialogDirectory()).filePath(QFileInfo(documentPath).fileName());
 }
 
 namespace {

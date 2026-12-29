@@ -276,6 +276,7 @@ void PicturaMainWindow::connectGuidePreferences(PreferencesDialog* dialog)
         traditionalPoints_ = on;
         applyGuideViewState();
         saveSession();
+        applyPaneSettings();
     });
     dialog->setGuideAppearance(guideColor_, guideDashed_);
     connect(dialog, &PreferencesDialog::guideAppearanceChanged, this,

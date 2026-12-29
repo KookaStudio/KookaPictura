@@ -749,7 +749,8 @@ bool ImportSaveCoordinator::saveCopyWithDialog()
         const QString title = tr("Save a Copy");
         const QStringList filters = {tr("PNG (*.PNG)")};
         QString selected = filters.front();
-        QString path = getSaveFileName(dialogParent_, title, documents_.activeFilePath(),
+        QString path = getSaveFileName(dialogParent_, title,
+                                       saveAsStartPath(documents_.activeFilePath()),
                                        filters, &selected);
         if (path.isEmpty()) {
             return false;
@@ -776,7 +777,7 @@ bool ImportSaveCoordinator::saveCopyWithDialog()
     const int sourceIndex = defaultSaveFilterIndex(view);
     QString selected = filters.at(sourceIndex);
     QString path = getSaveFileName(dialogParent_, tr("Save a Copy"),
-                                   documents_.activeFilePath(), filters, &selected);
+                                   saveAsStartPath(documents_.activeFilePath()), filters, &selected);
     if (path.isEmpty()) {
         return false;
     }
@@ -954,7 +955,7 @@ bool ImportSaveCoordinator::saveAsWithDialog(bool backgroundAllowed, int preferr
         preferredFilter >= 0 && preferredFilter < filters.size() ? preferredFilter : sourceIndex;
     QString selected = filters.at(initialIndex);
     QString path = getSaveFileName(dialogParent_, QCoreApplication::translate("PicturaFiles", "Save As"),
-                                   documents_.activeFilePath(),
+                                   saveAsStartPath(documents_.activeFilePath()),
                                    filters, &selected);
     if (path.isEmpty()) {
         return false;

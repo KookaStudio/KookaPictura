@@ -1,4 +1,5 @@
 #include "accessibility.h"
+#include "canvas_preferences.h"
 #include "frame_quick_compare.h"
 #include "script_host.h"
 #include "frame_includes.h"
@@ -367,6 +368,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     pickerChoice_ = prefs.pickerChoice;
     ColorPickerDialog::setPickerPreference(pickerChoice_);
     loadTypePreferences(prefs);
+    configureCanvasPreferences(prefs);
+    loadCanvasColors(prefs);
     useShiftKeyForToolSwitch_ = prefs.useShiftKeyForToolSwitch;
     openDocumentsAsTabs_ = prefs.openDocumentsAsTabs;
     floatingDocumentDocking_ = prefs.enableFloatingDocumentDocking;
@@ -873,7 +876,7 @@ void PicturaMainWindow::setScreenMode(ScreenMode mode)
         // CS6 keeps the Tools panel, Options bar, and panels in this mode; only
         // the document-window chrome (tab, scroll bars, status bar) goes away.
         panels_->setPanelColumnsVisible(!panels_->panelsHidden());
-        setCanvasColor(QColor(128, 128, 128));
+        setCanvasColor(canvasColorForIndex(0));
         break;
     case ScreenMode::Full:
         if (previous != ScreenMode::Full) {
@@ -883,7 +886,7 @@ void PicturaMainWindow::setScreenMode(ScreenMode mode)
         menuBar()->setVisible(fullScreenChromeShown_);
         statusBar()->setVisible(false);
         panels_->setPanelColumnsVisible(fullScreenChromeShown_);
-        setCanvasColor(Qt::black);
+        setCanvasColor(canvasColorForIndex(0));
         break;
     }
     syncScreenModeWindows();

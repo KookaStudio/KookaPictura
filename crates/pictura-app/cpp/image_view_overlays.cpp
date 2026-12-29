@@ -4,6 +4,7 @@
 
 #include "image_view.h"
 
+#include "canvas_preferences.h"
 #include "crop_grip.h"
 #include "api/transform_bridge.h"
 #include "selection_geometry.h"
@@ -699,9 +700,9 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
     painter.setClipping(false);
 
     if (slicesVisible_ && (!sliceOverlay_.isEmpty() || !sliceDrag_.isNull())) {
-        // CS6 colours: user slices saturated blue and solid, auto slices grey
-        // and dotted.
-        const QColor userColor(0x2c, 0x6f, 0xd6);
+        // User slices take the preferred line colour and are solid; auto slices
+        // are grey and dotted.
+        const QColor userColor = canvasPreferences().sliceColor;
         const QColor autoColor(0x8a, 0x8a, 0x8a);
         QFont badgeFont = painter.font();
         badgeFont.setPixelSize(9);
@@ -719,7 +720,8 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
             const QString label = QStringLiteral("%1").arg(slice.number, 2, 10, QLatin1Char('0'));
             const QRectF badge(box.left() + 1, box.top() + 1,
                                metrics.horizontalAdvance(label) + 6, 12);
-            if (box.width() >= badge.width() + 2 && box.height() >= badge.height() + 2) {
+            if (canvasPreferences().showSliceNumbers && box.width() >= badge.width() + 2
+                && box.height() >= badge.height() + 2) {
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(color);
                 painter.drawRect(badge);

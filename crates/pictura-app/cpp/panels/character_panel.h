@@ -83,6 +83,8 @@ private:
     // picked text into a character set (false rejects it); `show` writes one as
     // text; `scrubFrom` is the value a drag starts at; `scrubTo` stores a
     // scrubbed value.
+    // The unit the size and leading presets are labelled with.
+    QString presetUnit_ = QStringLiteral("px");
     struct ComboField {
         QLabel* icon = nullptr;
         QComboBox* combo = nullptr;
@@ -100,6 +102,9 @@ private:
                          const QStringList& presets);
     void commitCombo(ComboField& field);
     void syncCombos();
+    // The document's resolution, and a pixel length in the Type unit.
+    double ppi() const;
+    QString lengthText(double pixels) const;
     void updateIcons();
     // Make `edit` to the open session's selected text, or to every run of the
     // selected layer; `preview` shows a layer's change without a history state.

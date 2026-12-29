@@ -3,6 +3,8 @@
 list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/canvas_frame_metrics.cpp
     crates/pictura-app/cpp/canvas_frame_metrics.h
+    crates/pictura-app/cpp/canvas_preferences.cpp
+    crates/pictura-app/cpp/canvas_preferences.h
     crates/pictura-app/cpp/canvas_range.h
     crates/pictura-app/cpp/canvas_ruler.cpp
     crates/pictura-app/cpp/canvas_ruler.h
