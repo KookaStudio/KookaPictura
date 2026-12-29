@@ -35,6 +35,7 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QFileDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 
@@ -966,7 +967,7 @@ QString saveAsStartPath(const QString& documentPath)
     const Preferences prefs = loadPreferences();
     // The dialog asks about overwriting the name it shows, so propose the name
     // that will be written.
-    const QString path = prefs.upperCaseExtension ? casedImageSuffix(documentPath) : documentPath;
+    const QString path = casedImageSuffix(documentPath);
     if (prefs.saveAsToOriginalFolder) {
         return path;
     }
@@ -990,12 +991,108 @@ void setOpenFileNameProviderForTest(OpenFileNameProvider provider)
     g_openFileNameForTest = std::move(provider);
 }
 
+namespace {
+
+bool confirmReplace(QWidget* parent, const QString& caption, const QString& path)
+{
+    QMessageBox prompt(QMessageBox::Question, caption,
+        QObject::tr("%1 already exists. Do you want to replace it?").arg(QFileInfo(path).fileName()),
+        QMessageBox::Yes | QMessageBox::No, parent);
+    prompt.setTextFormat(Qt::PlainText);
+    prompt.setDefaultButton(QMessageBox::No);
+    return prompt.exec() == QMessageBox::Yes;
+}
+
+// Save As and Save a Copy change the extension after the dialog. Qt would ask
+// about the name in the dialog, so this one asks about the path written.
+class DocumentSaveDialog : public QFileDialog {
+public:
+    DocumentSaveDialog(QWidget* parent, const QString& caption, const QString& dir, int fallback)
+        : QFileDialog(parent, caption, dir)
+        , fallback_(fallback)
+    {
+    }
+
+    QString writtenPath() const
+    {
+        const QString path = selectedFiles().value(0);
+        return path.isEmpty() ? path
+                              : pathForSaveFilter(path, saveFileFilters().indexOf(selectedNameFilter()),
+                                                  fallback_);
+    }
+
+    // Show the written name: selecting a type makes Qt copy the upper-case
+    // suffix of its pattern into the field.
+    void followWrittenName()
+    {
+        auto* name = findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+        if (!name) {
+            return;
+        }
+        const auto recase = [name] {
+            const QString cased = casedImageSuffix(name->text());
+            if (cased != name->text()) {
+                name->setText(cased);
+            }
+        };
+        recase();
+        connect(this, &QFileDialog::filterSelected, name, recase, Qt::QueuedConnection);
+    }
+
+protected:
+    void accept() override
+    {
+        // The platform chooser has closed by now; getSaveFileName asks for it.
+        const QString path = writtenPath();
+        if (testOption(QFileDialog::DontUseNativeDialog) && !path.isEmpty()
+            && !QFileInfo(selectedFiles().value(0)).isDir() && QFileInfo(path).isFile()
+            && !confirmReplace(this, windowTitle(), path)) {
+            return;
+        }
+        QFileDialog::accept();
+    }
+
+private:
+    int fallback_;
+};
+
+QString getDocumentSaveName(QWidget* parent, const QString& caption, const QString& dir,
+                            const QStringList& filters, QString* selectedFilter)
+{
+    const int fallback = selectedFilter ? qMax(0, int(filters.indexOf(*selectedFilter))) : 0;
+    DocumentSaveDialog dialog(parent, caption, dir.isEmpty() ? defaultFileDialogDirectory() : dir,
+                              fallback);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setFileMode(QFileDialog::AnyFile);
+    const bool portal = usesPortalFileDialog();
+    dialog.setOption(QFileDialog::DontConfirmOverwrite, !portal);
+    configureFileDialog(dialog, filters, selectedFilter);
+    dialog.followWrittenName();
+    if (runFileDialog(dialog, parent) != QDialog::Accepted) {
+        return {};
+    }
+    if (selectedFilter) {
+        *selectedFilter = dialog.selectedNameFilter();
+    }
+    const QString path = dialog.writtenPath();
+    if (portal && path != dialog.selectedFiles().value(0) && QFileInfo(path).isFile()
+        && !confirmReplace(parent, caption, path)) {
+        return {};
+    }
+    return path;
+}
+
+} // namespace
+
 QString getSaveFileName(QWidget* parent, const QString& caption, const QString& dir,
                         const QStringList& filters, QString* selectedFilter,
                         bool confirmOverwrite, const QString& defaultSuffix)
 {
     if (g_saveFileNameForTest) {
         return g_saveFileNameForTest(parent, caption, dir, filters, selectedFilter);
+    }
+    if (confirmOverwrite && filters == saveFileFilters()) {
+        return getDocumentSaveName(parent, caption, dir, filters, selectedFilter);
     }
     QFileDialog dialog(parent, caption,
                        dir.isEmpty() ? defaultFileDialogDirectory() : dir);
@@ -1017,16 +1114,8 @@ QString getSaveFileName(QWidget* parent, const QString& caption, const QString& 
     // A portal may check the raw name before Qt appends a native-dialog suffix.
     if (resolvePortalSuffix && !path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
         path += QLatin1Char('.') + defaultSuffix;
-        const QFileInfo target(path);
-        if (confirmOverwrite && target.exists()) {
-            QMessageBox prompt(QMessageBox::Question, caption,
-                QObject::tr("%1 already exists. Do you want to replace it?").arg(target.fileName()),
-                QMessageBox::Yes | QMessageBox::No, parent);
-            prompt.setTextFormat(Qt::PlainText);
-            prompt.setDefaultButton(QMessageBox::No);
-            if (prompt.exec() != QMessageBox::Yes) {
-                return {};
-            }
+        if (confirmOverwrite && QFileInfo::exists(path) && !confirmReplace(parent, caption, path)) {
+            return {};
         }
     }
     return path;

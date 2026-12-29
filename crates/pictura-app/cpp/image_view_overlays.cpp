@@ -691,7 +691,7 @@ void ImageView::paintBrushOutline(QPainter& painter)
 
 namespace {
 
-// The content badge: a picture for an Image slice, a crossed frame for No Image.
+// The content badge: a solid hill for an Image slice, a crossed frame for No Image.
 void paintSliceBadge(QPainter& painter, const QRectF& badge, const QColor& color, bool noImage)
 {
     painter.fillRect(badge, color);
@@ -703,9 +703,10 @@ void paintSliceBadge(QPainter& painter, const QRectF& badge, const QColor& color
         painter.drawLine(frame.topLeft(), frame.bottomRight());
         painter.drawLine(frame.bottomLeft(), frame.topRight());
     } else {
-        const QPointF peak(frame.center().x(), frame.top() + 2);
-        painter.drawLine(frame.bottomLeft(), peak);
-        painter.drawLine(peak, frame.bottomRight());
+        painter.setBrush(Qt::white);
+        painter.drawPolygon(QPolygonF({frame.bottomLeft(),
+                                       QPointF(frame.center().x(), frame.top() + 2),
+                                       frame.bottomRight()}));
     }
 }
 

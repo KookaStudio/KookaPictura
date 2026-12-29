@@ -11,7 +11,10 @@
 #include <QtCore/QTimer>
 #include <QtGui/QScreen>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QVBoxLayout>
 
 #include "busy_job.h"
@@ -90,6 +93,8 @@ private slots:
     void slidersFreezeDuringADrag();
     void panelLabelsGainAWhiteEdge();
     void saveAsUsesTheChosenExtensionCase();
+    void theSaveDialogShowsTheNameItWrites();
+    void theOverwriteQuestionNamesTheFileWritten();
     void badgesTellTheSliceContent();
 
 private:
@@ -291,10 +296,90 @@ void PreferenceBehavioursTest::saveAsUsesTheChosenExtensionCase()
              files_.filePath(QStringLiteral("notes.v2")));
     QVERIFY(window_->saveActiveAs(upper));
     QVERIFY(QDir(files_.path()).entryList(QDir::Files).contains(QStringLiteral("shot.PNG")));
-    // Save keeps the path, whatever the setting says.
     extension->setCurrentIndex(0);
-    QCOMPARE(propose(), upper);
+    QCOMPARE(window_->activeFilePath(), upper);
+    QCOMPARE(propose(), path);
     QCOMPARE(pictura::pathForSaveFilter(upper, png, 0), path);
+}
+
+void PreferenceBehavioursTest::theSaveDialogShowsTheNameItWrites()
+{
+    const QString path = files_.filePath(QStringLiteral("shown.png"));
+    QVERIFY(seed().save(path, "PNG") && window_->openDocumentAtPath(path));
+    // The names Qt's own dialog shows at first and after the type changes.
+    const auto shownNames = [this] {
+        QStringList names;
+        QTimer::singleShot(0, window_.get(), [&names] {
+            for (QWidget* widget : QApplication::topLevelWidgets()) {
+                auto* files = qobject_cast<QFileDialog*>(widget);
+                if (!files || !files->isVisible()) {
+                    continue;
+                }
+                auto* name = files->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+                auto* types = files->findChild<QComboBox*>(QStringLiteral("fileTypeCombo"));
+                if (name && types) {
+                    names << name->text();
+                    types->setFocus();
+                    QTest::keyClick(types, Qt::Key_Down);
+                    QTest::keyClick(types, Qt::Key_Up);
+                    QTest::qWait(0);
+                    names << name->text();
+                }
+                files->reject();
+            }
+        });
+        window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FileSaveAs));
+        return names;
+    };
+    QCOMPARE(shownNames(), QStringList({QStringLiteral("shown.png"), QStringLiteral("shown.png")}));
+    dialog(PreferencesDialog::kFileHandling)
+        ->findChild<QComboBox*>(QStringLiteral("preferencesFileExtension"))
+        ->setCurrentIndex(1);
+    QCOMPARE(shownNames(), QStringList({QStringLiteral("shown.PNG"), QStringLiteral("shown.PNG")}));
+}
+
+void PreferenceBehavioursTest::theOverwriteQuestionNamesTheFileWritten()
+{
+    const QString lower = files_.filePath(QStringLiteral("asked.png"));
+    const QString upper = files_.filePath(QStringLiteral("asked.PNG"));
+    QVERIFY(seed().save(lower, "PNG") && seed().save(upper, "PNG"));
+    if (QDir(files_.path()).entryList({QStringLiteral("asked.*")}, QDir::Files).size() != 2) {
+        QSKIP("the file system ignores case");
+    }
+    QVERIFY(window_->openDocumentAtPath(lower));
+    // Type a name, press Save and refuse to replace; the dialog stays open.
+    const auto question = [this](const QString& typed) {
+        QString asked;
+        bool open = false;
+        QTimer::singleShot(0, window_.get(), [&] {
+            for (QWidget* widget : QApplication::topLevelWidgets()) {
+                auto* files = qobject_cast<QFileDialog*>(widget);
+                if (!files || !files->isVisible()) {
+                    continue;
+                }
+                files->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))->setText(typed);
+                QTimer::singleShot(0, files, [&asked, files] {
+                    if (auto* box = files->findChild<QMessageBox*>()) {
+                        asked = box->text();
+                        box->button(QMessageBox::No)->click();
+                    }
+                });
+                QMetaObject::invokeMethod(files, "accept");
+                open = files->isVisible();
+                files->reject();
+            }
+        });
+        window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FileSaveAs));
+        return open ? asked : QStringLiteral("closed");
+    };
+    for (const char* typed : {"asked.png", "asked.PNG", "asked"}) {
+        QVERIFY2(question(QString::fromLatin1(typed)).startsWith(QStringLiteral("asked.png ")),
+                 typed);
+    }
+    dialog(PreferencesDialog::kFileHandling)
+        ->findChild<QComboBox*>(QStringLiteral("preferencesFileExtension"))
+        ->setCurrentIndex(1);
+    QVERIFY(question(QStringLiteral("asked.png")).startsWith(QStringLiteral("asked.PNG ")));
 }
 
 void PreferenceBehavioursTest::badgesTellTheSliceContent()
@@ -309,7 +394,14 @@ void PreferenceBehavioursTest::badgesTellTheSliceContent()
     };
     const QImage image = drawn(false);
     const QImage noImage = drawn(true);
-    QVERIFY(image != noImage);
+    // Told apart at 100%: a solid shape against thin lines.
+    int differing = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            differing += image.pixel(x, y) != noImage.pixel(x, y) ? 1 : 0;
+        }
+    }
+    QVERIFY2(differing >= 18, qPrintable(QString::number(differing)));
 
     prefs->setCheckboxForTest(QStringLiteral("showSliceBadges"), false);
     const QImage bare = drawn(false);

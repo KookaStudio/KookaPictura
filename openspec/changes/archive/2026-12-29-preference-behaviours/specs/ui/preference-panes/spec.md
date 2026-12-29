@@ -50,7 +50,7 @@ The Interface pane SHALL offer a canvas colour for Standard Screen Mode, Full Sc
 
 ### Requirement: File Handling pane options
 
-The File Handling pane SHALL offer `Save As To Original Folder` (on by default), `File Extension` with Use Lower Case (the default) and Use Upper Case, and `Recent File List Contains` with 0 to 100 files (20 by default). Save As and Save a Copy SHALL open in the document's own folder while the first is on, and in the last used folder with the document's name while it is off. Save As and Save a Copy SHALL write a known image extension in the chosen case, and Save SHALL keep the document's path. The last used folder SHALL be the one an accepted open or save dialog chose; a cancelled dialog SHALL leave it unchanged. File > Open Recent SHALL list at most the chosen number of files, and lowering the number SHALL shorten the list at once.
+The File Handling pane SHALL offer `Save As To Original Folder` (on by default), `File Extension` with Use Lower Case (the default) and Use Upper Case, and `Recent File List Contains` with 0 to 100 files (20 by default). Save As and Save a Copy SHALL open in the document's own folder while the first is on, and in the last used folder with the document's name while it is off. Save As and Save a Copy SHALL write a known image extension in the chosen case and SHALL propose the document's name with that extension, the question about replacing a file SHALL name the file that will be written, and Save SHALL keep the document's path. The last used folder SHALL be the one an accepted open or save dialog chose; a cancelled dialog SHALL leave it unchanged. File > Open Recent SHALL list at most the chosen number of files, and lowering the number SHALL shorten the list at once.
 
 #### Scenario: Save As follows the folder setting [pane_save_as_folder]
 
@@ -70,7 +70,7 @@ The File Handling pane SHALL offer `Save As To Original Folder` (on by default),
 #### Scenario: Save As writes the extension in the chosen case [pane_extension_case]
 
 - **WHEN** a document is saved with Save As as `shot.png` with Use Upper Case, and again with Use Lower Case
-- **THEN** the first file is `shot.PNG` and the second is `shot.png`
+- **THEN** the dialog proposes and writes `shot.PNG` the first time and `shot.png` the second
 
 ### Requirement: Guides, Grid and Slices pane options
 
