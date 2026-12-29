@@ -20,11 +20,14 @@
 #include <QtWidgets/QToolButton>
 
 #include "acr/acr_controls.h"
+#include "acr/acr_histogram.h"
 #include "acr/acr_panels.h"
 #include "acr/acr_settings.h"
 #include "acr/acr_toolbar.h"
 #include "api/view_bridge.h"
+#include "color_contrast.h"
 #include "frame.h"
+#include "panels/histogram_view.h"
 #include "pictura_raw_dialog.h"
 #include "theme.h"
 
@@ -99,6 +102,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void selectedTabStandsOutInEveryTheme();
+    void histogramStandsOutInEveryTheme();
     void settingsPanelUsesWorkspaceColours();
     void autoAndDefaultAreCentred();
     void settingsColumnWidth();
@@ -184,6 +188,42 @@ void AcrControlsTest::selectedTabStandsOutInEveryTheme()
             const QString track = name + QLatin1Char(' ') + slider->objectName();
             QVERIFY2(channelDistance(trackStart(slider), background) >= 16, qPrintable(track));
             QVERIFY2(channelDistance(trackEnd(slider), background) >= 16, qPrintable(track));
+        }
+    }
+}
+
+void AcrControlsTest::histogramStandsOutInEveryTheme()
+{
+    const int original = window_->themeFamily();
+    const auto restore = qScopeGuard([&] { window_->setThemeFamily(original); });
+    QImage image(8, 8, QImage::Format_RGB32);
+    for (int family = 0; family < Theme::kFamilyCount; ++family) {
+        window_->setThemeFamily(family);
+        const QString name = Theme::familyName(Theme::familyFromIndex(family));
+        const QColor background = Theme::tokenColor(QStringLiteral("surface-input"));
+        AcrHistogram histogram;
+        histogram.resize(258, 160);
+        auto* plot = histogram.findChild<HistogramView*>();
+        QVERIFY(plot);
+        // 256 levels across a 258-pixel plot (one-pixel frame): x = level + 1.
+        const auto bar = [&](int level) {
+            const QImage image = plot->grab().toImage();
+            return image.pixelColor(level + 1, image.height() - 5);
+        };
+
+        image.fill(qRgb(100, 100, 100));
+        histogram.setImage(image);
+        const double overlap = relativeLuminance(bar(100));
+
+        image.fill(qRgb(64, 128, 192));
+        histogram.setImage(image);
+        QCOMPARE(plot->width(), 258);
+        const bool light = background.lightness() > 127;
+        for (int level : {64, 128, 192}) {
+            const QColor channel = bar(level);
+            QVERIFY2(contrastRatio(channel, background) >= 3.0, qPrintable(name));
+            const double single = relativeLuminance(channel);
+            QVERIFY2(light ? overlap < single : overlap > single, qPrintable(name));
         }
     }
 }
