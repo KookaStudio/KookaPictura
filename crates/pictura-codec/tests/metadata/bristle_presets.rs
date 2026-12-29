@@ -7,14 +7,14 @@ use pictura_codec::preset_library::{
     bristle_settings, decode, encode_native, BristleSettings, Format, Import, Kind, Payload,
 };
 
-fn key(name: &str) -> ActionKey {
+pub(super) fn key(name: &str) -> ActionKey {
     match <[u8; 4]>::try_from(name.as_bytes()) {
         Ok(code) => ActionKey::Code(code),
         Err(_) => ActionKey::String(name.as_bytes().to_vec()),
     }
 }
 
-fn object(class: &str, items: Vec<(&str, ActionValue)>) -> ActionDescriptor {
+pub(super) fn object(class: &str, items: Vec<(&str, ActionValue)>) -> ActionDescriptor {
     ActionDescriptor {
         name: String::new(),
         class: ActionClass {
@@ -25,7 +25,7 @@ fn object(class: &str, items: Vec<(&str, ActionValue)>) -> ActionDescriptor {
     }
 }
 
-fn preset(name: &str, tip: ActionDescriptor) -> ActionDescriptor {
+pub(super) fn preset(name: &str, tip: ActionDescriptor) -> ActionDescriptor {
     object(
         "brushPreset",
         vec![

@@ -5,14 +5,22 @@ use crate::read::decode_packbits;
 
 use super::adobe::{descriptor, item, key_bytes, list, named, object, push, section};
 use super::{
-    error, expect, finish, BristleSettings, Brush, Diagnostic, Import, Kind, Payload, Reader,
+    error, finish, BristleSettings, Brush, Diagnostic, Import, Kind, Payload, Reader,
     MAX_LIBRARY_BYTES,
 };
 
 const MAX_SAMPLE_PIXELS: usize = 25_000_000;
 
 pub(super) fn decode_abr(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> {
-    expect(reader, &[0, 10, 0, 1], "unsupported ABR version")?;
+    let version = (reader.u16()?, reader.u16()?);
+    // The bytes between a sample's identifier and its bounds.
+    let preamble = match version {
+        (6 | 7 | 9 | 10, 1) => 10,
+        (6 | 7 | 9 | 10, 2) => 264,
+        (major, minor) => {
+            return Err(error(0, format!("unsupported ABR version {major}.{minor}")));
+        }
+    };
     let mut report = Import::new(Kind::Brushes);
     let mut samples = BTreeMap::new();
     let mut description = None;
@@ -20,8 +28,10 @@ pub(super) fn decode_abr(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
         let offset = reader.pos;
         let (key, bytes) = section(reader)?;
         match key {
-            b"samp" => read_samples(bytes, offset + 12, &mut samples, &mut report)?,
+            b"samp" => read_samples(bytes, offset + 12, preamble, &mut samples, &mut report)?,
             b"desc" if description.is_none() => description = Some((offset + 12, bytes)),
+            // Photoshop writes an empty `patt` section when no brush has a texture.
+            _ if bytes.is_empty() => {}
             _ => report
                 .diagnostics
                 .push(error(offset, "ABR section is not applied")),
@@ -62,7 +72,7 @@ pub(super) fn decode_abr(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
                 .push(error(offset, format!("no supported sampled tip in {name}")));
             continue;
         };
-        let Some((width, height, mask)) = samples.get(id) else {
+        let Some((width, height, mask)) = samples.get(id.trim_end_matches('\0')) else {
             report.diagnostics.push(error(
                 offset,
                 format!("cannot resolve sampled tip for {name}"),
@@ -163,6 +173,7 @@ type SampleMap = BTreeMap<String, (u32, u32, Vec<u8>)>;
 fn read_samples(
     bytes: &[u8],
     base: usize,
+    preamble: usize,
     samples: &mut SampleMap,
     report: &mut Import,
 ) -> Result<(), Diagnostic> {
@@ -173,7 +184,7 @@ fn read_samples(
         let length = reader.u32()? as usize;
         let mut entry = Reader::new(reader.take(length)?);
         reader.skip((4 - length % 4) % 4)?;
-        let result = read_sample(&mut entry);
+        let result = read_sample(&mut entry, preamble);
         match result {
             Ok((id, width, height, coverage)) => {
                 decoded += coverage.len();
@@ -190,12 +201,15 @@ fn read_samples(
     Ok(())
 }
 
-fn read_sample(reader: &mut Reader<'_>) -> Result<(String, u32, u32, Vec<u8>), Diagnostic> {
+fn read_sample(
+    reader: &mut Reader<'_>,
+    preamble: usize,
+) -> Result<(String, u32, u32, Vec<u8>), Diagnostic> {
     let id_len = reader.u8()? as usize;
     let id = std::str::from_utf8(reader.take(id_len)?)
         .map_err(|_| error(reader.pos, "invalid ABR sample identifier"))?
         .to_owned();
-    reader.skip(10)?;
+    reader.skip(preamble)?;
     let (top, left, bottom, right) = (reader.i32()?, reader.i32()?, reader.i32()?, reader.i32()?);
     let extent = |end: i32, start: i32| {
         end.checked_sub(start)

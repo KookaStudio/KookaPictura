@@ -13,7 +13,7 @@ The codec SHALL decode at least one evidenced Photoshop-compatible variant of ea
 | Format | Required usable payload |
 |---|---|
 | `.aco` and `.ase` | Named swatches with source color model and components for supported RGB, CMYK, Lab, and Gray encodings |
-| `.abr` | CS6 v10 sampled brush tips with their linked names and supported tip settings |
+| `.abr` | Sampled brush tips from versions 6, 7, 9 and 10, subversions 1 and 2, with their linked names and supported tip settings |
 | `.grd` | Named solid gradients with color and opacity stops, locations and midpoints, including supported foreground/background references |
 | `.asl` | Named layer styles with supported effects and their values |
 | `.pat` | Named RGB and Grayscale tiles with a pattern identifier, dimensions and pixels |
@@ -35,6 +35,11 @@ The codec SHALL decode at least one evidenced Photoshop-compatible variant of ea
 
 - **WHEN** a probe or import encounters a wrong type, unknown version, invalid length or count, excessive nesting, or a truncated payload
 - **THEN** it returns a diagnostic and does not read past a record boundary, panic, or allocate in proportion to an unchecked value
+
+#### Scenario: Every modern brush file version decodes its sampled tips [preset_codec_abr_versions]
+
+- **WHEN** a sampled brush library of version 6, 7, 9 or 10 and subversion 1 or 2 is decoded
+- **THEN** each brush keeps its name and its own tip pixels, an empty section is not reported, and any other version is rejected with its number
 
 ### Requirement: Native sets and swatch interchange export
 
@@ -222,3 +227,20 @@ documented by Adobe, so the evidence SHALL be recorded beside the codec.
 
 - **WHEN** a bristle brush saved from Photoshop CS6 is imported
 - **THEN** its shape and settings match what CS6 shows
+
+### Requirement: Native sets compress sampled brush tips
+
+A native brush set SHALL store sampled tip pixels losslessly compressed. It SHALL
+still read sets that hold raw tip pixels. Reading and writing SHALL limit the
+total uncompressed tip pixels of a set, and reading SHALL check that limit before
+it allocates.
+
+#### Scenario: Compressed and raw tips read back equal [preset_codec_tip_compressed]
+
+- **WHEN** a sampled brush is saved to a native set and read back, and a set with raw tip pixels is read
+- **THEN** both yield the original pixels and settings, and the saved set is smaller than the raw pixels
+
+#### Scenario: Bad compressed tips are rejected [preset_codec_tip_bounds]
+
+- **WHEN** a set declares a tip whose data is invalid, does not match its size, or exceeds the limit
+- **THEN** reading fails with a diagnostic and does not allocate the declared size
