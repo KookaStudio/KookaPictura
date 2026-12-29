@@ -1,8 +1,7 @@
 name: macos
 
-# Builds the Apple Silicon DMG for a release tag and attaches it to that
-# release. A native Intel leg builds and checks the x86_64 DMG on every run but
-# keeps it as a workflow artifact only; publishing it is #705. Same shape as
+# Builds the Apple Silicon and Intel DMGs for a release tag and attaches them to
+# that release, each built and checked on its own architecture. Same shape as
 # appimage.yml: release-please.yml calls it after it cuts a release (a release
 # created with GITHUB_TOKEN cannot trigger a `release:` workflow). Run it by
 # hand to rebuild or re-upload the asset for an existing tag. The release-please
@@ -159,9 +158,10 @@ jobs:
   upload:
     runs-on: ubuntu-24.04
     needs: macos
-    # Not success(): the Intel leg is not published, so its failure must not hold
-    # back the arm64 asset. A failed arm64 leg leaves no `macos` artifact, and
-    # the download fails.
+    # Not success(): an Intel failure must not hold back the arm64 asset. A
+    # failed arm64 leg leaves no `macos` artifact, and its download fails. A
+    # failed Intel leg leaves no `macos-x86_64` artifact, which is tolerated;
+    # the run still reports the failed leg.
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     permissions:
       contents: write
@@ -172,8 +172,13 @@ jobs:
         with:
           name: macos
 
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        continue-on-error: true
+        with:
+          name: macos-x86_64
+
       - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$RELEASE_TAG" KookaPictura-*-macOS.dmg --clobber
+        run: gh release upload "$RELEASE_TAG" KookaPictura-*-macOS*.dmg --clobber
