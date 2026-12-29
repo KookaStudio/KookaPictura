@@ -9,6 +9,8 @@
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QLabel>
 
 #include <algorithm>
 
@@ -22,12 +24,56 @@ public:
         setObjectName(QStringLiteral("brushSizeHud"));
         setAttribute(Qt::WA_TransparentForMouseEvents);
         hide();
+        readout_.setObjectName(QStringLiteral("brushSizeReadout"));
+        readout_.setTextFormat(Qt::RichText);
+        readout_.setStyleSheet(QStringLiteral(
+            "background: rgba(20,20,20,220); color: white; border-radius: 4px;"
+            "padding: 4px 8px; font-size: 11px;"));
+        connect(&tools_, &ToolController::paintSettingsChanged, this, [this] {
+            if (!isHidden()) updateReadout();
+        });
         canvas.installEventFilter(this);
     }
 
-    void cancel() { hide(); }
+    void cancel()
+    {
+        if (!isHidden()) finish(QGuiApplication::queryKeyboardModifiers());
+    }
 
 private:
+    void finish(Qt::KeyboardModifiers mods)
+    {
+        qApp->removeEventFilter(&altRelease_);
+        hide();
+        tools_.outlinePointerWidgetPos_ = point_;
+        tools_.outlinePointerInside_ = canvas_.rect().contains(point_.toPoint());
+        tools_.outlineModifiers_ = mods;
+        tools_.refreshCursor(mods);
+        tools_.refreshBrushOutline();
+    }
+
+    // Alt release can reach the frame or activate the menu bar and steal focus.
+    // Intercept it for this window only while the canvas owns the drag.
+    class AltReleaseFilter final : public QObject {
+    public:
+        explicit AltReleaseFilter(BrushSizeHud& hud) : hud_(hud) {}
+
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (event->type() != QEvent::KeyRelease) return false;
+            const auto* key = static_cast<QKeyEvent*>(event);
+            if (key->key() != Qt::Key_Alt) return false;
+            const auto* target = qobject_cast<QWidget*>(watched);
+            if (!target || target->window() != hud_.canvas_.window()) return false;
+            hud_.tools_.handleModifiers(int(key->modifiers()) & ~int(Qt::AltModifier));
+            event->accept();
+            return true;
+        }
+
+    private:
+        BrushSizeHud& hud_;
+    } altRelease_{*this};
+
     bool eventFilter(QObject*, QEvent* event) override
     {
         switch (event->type()) {
@@ -54,8 +100,10 @@ private:
             canvas_.clearBrushOutline();
             setGeometry(canvas_.rect());
             preview(origin_);
+            qApp->installEventFilter(&altRelease_);
             show();
             raise();
+            tools_.refreshCursor(mouse.modifiers());
             return true;
         }
         case QEvent::MouseMove:
@@ -72,14 +120,9 @@ private:
             if (isHidden()) return suppressMenu_ && mouse.button() == Qt::RightButton;
             if (mouse.button() != Qt::RightButton) return true;
             preview(mouse.position());
-            hide();
-            tools_.outlinePointerWidgetPos_ = point_;
-            tools_.outlinePointerInside_ = canvas_.rect().contains(point_.toPoint());
-            tools_.outlineModifiers_ = mouse.modifiers();
             tools_.paint_->setSize(diameter_);
             if (adjustable_) tools_.paint_->setHardness(hardness_);
-            tools_.refreshCursor(mouse.modifiers());
-            tools_.refreshBrushOutline();
+            finish(mouse.modifiers());
             return true;
         }
         case QEvent::ContextMenu:
@@ -116,7 +159,8 @@ private:
         point_ = point;
         const QPoint delta = (point - origin_).toPoint();
         diameter_ = std::clamp(startSize_ + delta.x(), 1, 5000);
-        hardness_ = std::clamp(startHardness_ + delta.y(), 0, 100);
+        hardness_ = adjustable_ ? std::clamp(startHardness_ + delta.y(), 0, 100) : startHardness_;
+        updateReadout();
         update();
     }
 
@@ -135,7 +179,7 @@ private:
             tip.setColorAt(1, red);
         }
         painter.save();
-        painter.translate(point_);
+        painter.translate(origin_);
         painter.rotate(canvas_.rotation());
         painter.scale(canvas_.pixelAspectScale(), 1);
         painter.rotate(tools_.paint_->angle());
@@ -146,20 +190,37 @@ private:
         painter.setPen(QPen(Qt::white, 0));
         painter.drawEllipse(QPointF(), 1, 1);
         painter.restore();
-
-        QString label = tr("%1 px").arg(diameter_);
-        if (adjustable_) label += tr("   %1%").arg(hardness_);
-        QRect box = painter.fontMetrics().boundingRect(label).adjusted(-8, -5, 8, 5);
-        box.moveTopLeft(point_.toPoint() + QPoint(16, 16));
-        if (box.right() >= width()) box.moveRight(qRound(point_.x()) - 16);
-        if (box.bottom() >= height()) box.moveBottom(qRound(point_.y()) - 16);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(30, 30, 30, 225));
-        painter.drawRoundedRect(box, 4, 4);
-        painter.setPen(Qt::white);
-        painter.drawText(box, Qt::AlignCenter, label);
     }
 
+    void updateReadout()
+    {
+        readout_.setText(QStringLiteral(
+            "<table cellspacing='0' cellpadding='0'>"
+            "<tr><td>%1&nbsp;&nbsp;</td><td align='right'>%2 px</td></tr>"
+            "<tr><td>%3</td><td align='right'>%4%</td></tr>"
+            "<tr><td>%5</td><td align='right'>%6%</td></tr></table>")
+            .arg(tr("Diameter:")).arg(diameter_).arg(tr("Hardness:")).arg(hardness_)
+            .arg(tr("Opacity:")).arg(tools_.paint_->opacity()));
+        readout_.adjustSize();
+        placeReadout();
+    }
+
+    void resizeEvent(QResizeEvent*) override { placeReadout(); }
+
+    void placeReadout()
+    {
+        const QPoint anchor = origin_.toPoint();
+        const int right = width() - readout_.width();
+        const int bottom = height() - readout_.height();
+        int x = anchor.x() + 16;
+        int y = anchor.y() - 16 - readout_.height();
+        if (x > right) x = anchor.x() - 16 - readout_.width();
+        if (y < 0) y = anchor.y() + 16;
+        readout_.move(std::clamp(x, 0, std::max(0, right)),
+                      std::clamp(y, 0, std::max(0, bottom)));
+    }
+
+    QLabel readout_{this};
     ImageView& canvas_;
     ToolController& tools_;
     QPointF origin_, point_;
@@ -192,6 +253,11 @@ void ToolController::cancelCanvasHuds()
     if (hudColorPicker_) {
         hudColorPicker_->cancel();
     }
+}
+
+bool ToolController::brushSizeHudActive() const
+{
+    return brushSizeHud_ && !brushSizeHud_->isHidden();
 }
 
 bool ToolController::canvasHudAvailable() const

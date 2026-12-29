@@ -58,6 +58,9 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
     if (!canvasSampler_) {
         native_window::resetCursor();
     }
+    if (brushSizeHudActive()) {
+        return canvas_->setCursor(Qt::BlankCursor);
+    }
     // A held Space owns the cursor: the transient hand override must win over
     // every tool, hover, and sampler update until it is released.
     if (canvas_->spacePanForTest()) {

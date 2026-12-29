@@ -813,6 +813,7 @@ private:
     void bindCanvasHuds();
     void unbindCanvasHuds();
     void cancelCanvasHuds();
+    bool brushSizeHudActive() const;
     bool canvasHudAvailable() const;
     QColor sampleHudColor(const QPointF& point) const;
     QPointer<HudColorPicker> hudColorPicker_;

@@ -13,6 +13,7 @@
 #include <QtGui/QImage>
 #include <QtGui/QMouseEvent>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QSpinBox>
 
 #include "image_view.h"
@@ -147,6 +148,7 @@ private slots:
     void pickerPreviewSurvivesPointerLeavingCanvas();
     void pickerPreviewClearsOnClose();
     void hudPreviewAndRelease();
+    void hudAltRelease();
     void hudTransformedTip();
     void hudFixedTips();
     void hudRouting();
@@ -618,8 +620,9 @@ void BrushOutlineTest::hudPreviewAndRelease()
     QVERIFY(redAt(start));
     QVERIFY(!redAt(start - QPoint(9, 0)));
     mouse(f.canvas, QEvent::MouseMove, end);
-    QVERIFY(redAt(end - QPoint(9, 0)));
-    QVERIFY(!redAt(start));
+    QVERIFY(redAt(start - QPoint(9, 0)));
+    QVERIFY(redAt(start));
+    QVERIFY(!redAt(end));
     QCOMPARE(size->value(), 10);
     QCOMPARE(hardness->value(), 60);
     mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
@@ -635,6 +638,56 @@ void BrushOutlineTest::hudPreviewAndRelease()
             QCOMPARE(f.view->sample_argb(x, y), qRgb(255, 255, 255));
         }
     }
+}
+
+void BrushOutlineTest::hudAltRelease()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("hud_alt_release"));
+    QVERIFY(f.ok());
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QVERIFY(showWindow(*window_));
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    paint->setSize(80);
+    paint->setHardness(65);
+    paint->setOpacity(73);
+    const QPoint start = f.canvas->rect().bottomRight() - QPoint(4, 4);
+    QTest::keyPress(f.canvas, Qt::Key_Alt);
+    QVERIFY(f.canvas->cursor().shape() != Qt::BlankCursor);
+    mouse(f.canvas, QEvent::MouseButtonPress, start);
+    QCOMPARE(f.canvas->cursor().shape(), Qt::BlankCursor);
+    mouse(f.canvas, QEvent::MouseMove, start - QPoint(10, 5));
+    auto* label = f.canvas->findChild<QLabel*>(QStringLiteral("brushSizeReadout"));
+    QVERIFY(label && label->isVisible());
+    QVERIFY(f.canvas->rect().contains(label->geometry()));
+    QVERIFY(label->text().contains(QStringLiteral("Diameter:")));
+    QVERIFY(label->text().contains(QStringLiteral("70 px")));
+    QVERIFY(label->text().contains(QStringLiteral("Hardness:")));
+    QVERIFY(label->text().contains(QStringLiteral("60%")));
+    QVERIFY(label->text().contains(QStringLiteral("Opacity:")));
+    QVERIFY(label->text().contains(QStringLiteral("73%")));
+    f.tools->refreshModifierCursor(Qt::AltModifier);
+    QCOMPARE(f.canvas->cursor().shape(), Qt::BlankCursor);
+    QSignalSpy modifiers(f.tools, &pictura::ToolController::modifiersChanged);
+    QTest::keyRelease(window_.get(), Qt::Key_Alt);
+    QCOMPARE(modifiers.count(), 1);
+    QCOMPARE(modifiers.first().first().toInt(), int(Qt::NoModifier));
+    QCoreApplication::processEvents();
+    QVERIFY(label->isVisible());
+    QCOMPARE(paint->size(), 80);
+    QCOMPARE(paint->hardness(), 65);
+    const QPoint end = start - QPoint(15, 20);
+    mouse(f.canvas, QEvent::MouseMove, end, Qt::NoModifier);
+    QVERIFY(label->text().contains(QStringLiteral("65 px")));
+    QVERIFY(label->text().contains(QStringLiteral("45%")));
+    QCOMPARE(f.canvas->cursor().shape(), Qt::BlankCursor);
+    QVERIFY(!f.canvas->hasBrushOutline());
+    mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
+    QVERIFY(!label->isVisible());
+    QCOMPARE(paint->size(), 65);
+    QCOMPARE(paint->hardness(), 45);
+    QCOMPARE(paint->opacity(), 73);
+    QVERIFY(f.canvas->hasBrushOutline());
+    paint->setOpacity(100);
 }
 
 void BrushOutlineTest::hudTransformedTip()
@@ -654,14 +707,15 @@ void BrushOutlineTest::hudTransformedTip()
     const QPoint start = f.canvas->rect().center();
     const QPoint end = start + QPoint(0, 20);
     mouse(f.canvas, QEvent::MouseButtonPress, start);
+    QTest::keyRelease(f.canvas, Qt::Key_Alt);
     mouse(f.canvas, QEvent::MouseMove, end, Qt::NoModifier);
     const auto shot = f.canvas->grab().toImage();
     const auto redAt = [&](QPoint p) {
         const auto color = shot.pixelColor(p * shot.devicePixelRatio());
         return color.red() > color.green() + 40;
     };
-    QVERIFY(redAt(end - QPoint(0, 32)));
-    QVERIFY(!redAt(end - QPoint(32, 0)));
+    QVERIFY(redAt(start - QPoint(0, 32)));
+    QVERIFY(!redAt(start - QPoint(32, 0)));
     QCOMPARE(paint->hardness(), 90);
     mouse(f.canvas, QEvent::MouseButtonRelease, end, Qt::NoModifier);
     QCOMPARE(paint->hardness(), 100);
@@ -683,7 +737,13 @@ void BrushOutlineTest::hudFixedTips()
     paint->setSize(8);
     const QPoint start = f.canvas->rect().center();
     mouse(f.canvas, QEvent::MouseButtonPress, start);
+    mouse(f.canvas, QEvent::MouseMove, start - QPoint(20, 15));
+    auto* label = f.canvas->findChild<QLabel*>(QStringLiteral("brushSizeReadout"));
+    QVERIFY(label && label->isVisible());
+    QVERIFY(label->text().contains(QStringLiteral("1 px")));
+    QVERIFY(label->text().contains(QStringLiteral("36%")));
     mouse(f.canvas, QEvent::MouseButtonRelease, start - QPoint(20, 15));
+    QVERIFY(f.canvas->cursor().shape() != Qt::BlankCursor);
     QCOMPARE(paint->size(), 1);
     QCOMPARE(paint->hardness(), 36);
 

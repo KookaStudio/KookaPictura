@@ -4,7 +4,7 @@ Brush and Pencil users currently have to leave the canvas or take discrete short
 
 ## What Changes
 
-Add an Alt + right drag preview to the document canvas. Apply size and supported hardness settings on release. Keep ordinary sampling and preset selection intact.
+Add an Alt + right drag preview with an anchored footprint and a diameter, hardness and opacity readout to the document canvas. Apply size and supported hardness settings on release. Keep ordinary sampling and preset selection intact.
 
 ## Capabilities
 

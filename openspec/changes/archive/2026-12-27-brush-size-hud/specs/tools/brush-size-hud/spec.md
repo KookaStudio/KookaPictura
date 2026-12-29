@@ -6,7 +6,7 @@ The canvas SHALL preview Alt + right drags without painting and apply the draft 
 
 #### Scenario: Preview and commit a round Brush [hud_round]
 - **WHEN** a Brush user holds Alt and drags the right button right and down
-- **THEN** a live footprint follows the pointer and the controls receive the larger size and hardness only on release
+- **THEN** a live footprint stays centered on the press and the controls receive the larger size and hardness only on release
 - **AND** pixels and history stay unchanged
 
 #### Scenario: Respect fixed tips and bounds [hud_fixed]
@@ -20,3 +20,8 @@ The canvas SHALL preview Alt + right drags without painting and apply the draft 
 #### Scenario: Preview a transformed tip [hud_transform]
 - **WHEN** a user starts Alt + right drag on a rotated, zoomed canvas with pixel aspect correction and releases Alt before moving vertically
 - **THEN** the footprint reflects the canvas transform and the drag adjusts only hardness within 0 to 100 percent until right release
+
+#### Scenario: Keep the preview active after Alt release [hud_latch]
+- **WHEN** a user releases Alt during a right drag and continues moving
+- **THEN** the system pointer and eyedropper stay hidden and the draft remains active without changing settings until right release
+- **AND** a compact dark tooltip beside the press stays within the canvas and displays draft Diameter in px, Hardness in percent (unchanged for fixed tips) and current Opacity in percent
