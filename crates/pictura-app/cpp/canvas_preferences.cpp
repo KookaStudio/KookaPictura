@@ -55,6 +55,13 @@ void configureCanvasPreferences(const Preferences& preferences)
     g_traditionalPoints = preferences.traditionalPoints;
 }
 
+std::array<QColor, 3> preferredCanvasColors(const Preferences& preferences)
+{
+    return {QColor(preferences.canvasColorStandard),
+            QColor(preferences.canvasColorFullScreenMenus),
+            QColor(preferences.canvasColorFullScreen)};
+}
+
 QPointF transformationValuesOrigin(TransformationValues side, const QPointF& pointer,
                                    const QSizeF& size)
 {

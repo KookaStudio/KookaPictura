@@ -5,6 +5,8 @@
 #include <QtCore/QString>
 #include <QtGui/QColor>
 
+#include <array>
+
 namespace pictura {
 
 struct Preferences;
@@ -27,6 +29,10 @@ const CanvasPreferences& canvasPreferences();
 
 // Take the canvas settings and the Type unit from `preferences`.
 void configureCanvasPreferences(const Preferences& preferences);
+
+// The canvas colour chosen for each screen mode, in ScreenMode order; invalid
+// for the automatic one.
+std::array<QColor, 3> preferredCanvasColors(const Preferences& preferences);
 
 // The top-left corner of a value box of `size` beside `pointer`.
 QPointF transformationValuesOrigin(TransformationValues side, const QPointF& pointer,

@@ -369,7 +369,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     ColorPickerDialog::setPickerPreference(pickerChoice_);
     loadTypePreferences(prefs);
     configureCanvasPreferences(prefs);
-    loadCanvasColors(prefs);
+    screenModeColors_ = preferredCanvasColors(prefs);
     useShiftKeyForToolSwitch_ = prefs.useShiftKeyForToolSwitch;
     openDocumentsAsTabs_ = prefs.openDocumentsAsTabs;
     floatingDocumentDocking_ = prefs.enableFloatingDocumentDocking;

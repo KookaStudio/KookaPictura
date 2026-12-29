@@ -675,7 +675,6 @@ private:
     void loadTypePreferences(const Preferences& prefs);
     // Apply the settings the Preferences dialog stores by itself.
     void applyPaneSettings();
-    void loadCanvasColors(const Preferences& prefs);
     void prepareCanvasGuides(const DocWindow& window);
     // Share guides across the document's windows while tools use the active canvas.
     void syncSiblingGuides();

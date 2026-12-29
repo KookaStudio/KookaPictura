@@ -420,7 +420,7 @@ void PicturaMainWindow::applyPaneSettings()
     accessibility::configure(prefs);
     configureCanvasPreferences(prefs);
     const auto before = screenModeColors_;
-    loadCanvasColors(prefs);
+    screenModeColors_ = preferredCanvasColors(prefs);
     if (screenModeColors_ != before) {
         canvasColorIndex_ = 0;
     }

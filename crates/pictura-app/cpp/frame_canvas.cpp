@@ -387,13 +387,6 @@ QColor PicturaMainWindow::canvasColorForIndex(int index) const
     return Theme::workspaceColor();
 }
 
-void PicturaMainWindow::loadCanvasColors(const Preferences& prefs)
-{
-    screenModeColors_ = {QColor(prefs.canvasColorStandard),
-                         QColor(prefs.canvasColorFullScreenMenus),
-                         QColor(prefs.canvasColorFullScreen)};
-}
-
 void PicturaMainWindow::cycleCanvasColor(bool forward)
 {
     canvasColorIndex_ =
