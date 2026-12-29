@@ -249,7 +249,11 @@ QString recentBrushSection() { return label("Recent Brushes"); }
 QString brushSectionName(const PresetRow& row)
 {
     const QString group = row.values.value(brushGroupKey).toString();
-    return group.isEmpty() ? defaultSection(row) : group;
+    if (group.isEmpty()) {
+        return defaultSection(row);
+    }
+    // An imported file may carry the name of the recent section.
+    return group == recentBrushSection() ? label("%1 2").arg(group) : group;
 }
 
 QList<BrushSection> brushSections(const QList<PresetRow>& rows, const QList<int>& recent,
@@ -324,29 +328,26 @@ QStringList brushGroupTargets(const PresetRows& rows)
 
 std::optional<PresetRows> moveBrushes(PresetRows rows, const QList<int>& moved, const QString& group)
 {
+    QStringList names = brushGroupNames(rows);
+    if (!names.contains(group)) {
+        names.push_back(group);
+    }
     PresetRows kept;
     PresetRows arrivals;
-    qsizetype end = -1;
     for (int i = 0; i < rows.size(); ++i) {
         PresetRow& row = rows[i];
-        const bool member = brushSectionName(row) == group;
-        if (!member && moved.contains(i)) {
-            if (!setBrushGroup(row, defaultSection(row) == group ? QString() : group)) {
-                return std::nullopt;
-            }
-            arrivals.push_back(std::move(row));
+        if (!moved.contains(i) || brushSectionName(row) == group) {
+            kept.push_back(std::move(row));
             continue;
         }
-        kept.push_back(std::move(row));
-        if (member) {
-            end = kept.size();
+        if (!setBrushGroup(row, defaultSection(row) == group ? QString() : group)) {
+            return std::nullopt;
         }
+        arrivals.push_back(std::move(row));
     }
-    end = end < 0 ? kept.size() : end;
-    for (qsizetype i = 0; i < arrivals.size(); ++i) {
-        kept.insert(end + i, std::move(arrivals[i]));
-    }
-    return kept;
+    // A group shows where its first brush is, so taking that brush away would
+    // move the group; sort the library by the order from before the move.
+    return arrange(kept + arrivals, names);
 }
 
 std::optional<PresetRows> renameGroup(PresetRows rows, const QString& group, const QString& name)

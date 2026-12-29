@@ -234,7 +234,8 @@ constexpr int kDualSizeRole = Qt::UserRole + 3;
 
 bool isSampledBrushRow(const PresetRow& row)
 {
-    return !row.native.isEmpty() && row.values.value(QStringLiteral("index")).toInt(-1) < 0;
+    return !row.native.isEmpty() && row.values.value(QStringLiteral("index")).toInt(-1) < 0
+        && !row.values.contains(QStringLiteral("bristle"));
 }
 
 // Fill the Dual Brush tip list with the round tips and the library's sampled

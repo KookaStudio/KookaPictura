@@ -214,6 +214,8 @@ private slots:
     void renamedGroupKeepsItsPlace();
     void takenGroupNameIsRefused();
     void brushesMoveBetweenGroups();
+    void movingAGroupsFirstBrushKeepsTheOrder();
+    void aFileNamedLikeTheRecentSectionIsAGroup();
     void groupsMove();
     void dropsMoveBrushesAndGroups();
     void appendedDefaultsKeepTheGroupOrder();
@@ -401,6 +403,67 @@ void BrushPickerSectionsTest::brushesMoveBetweenGroups()
     QCOMPARE(p.brushesIn(kFamilies[1]).last(), name);
     QCOMPARE(p.brushesIn(kFamilies[1]).size(), dry.size());
     QCOMPARE(p.headers(), kFamilies);
+}
+
+void BrushPickerSectionsTest::movingAGroupsFirstBrushKeepsTheOrder()
+{
+    const auto row = [](const QString& name, const QString& group) {
+        auto made = pictura::readPresetLibrary(PresetType::Brushes, QStringLiteral("abr"),
+                                               QByteArray::fromBase64(kLibrary)).rows.first();
+        made.name = name;
+        return pictura::setBrushGroup(made, group) ? made : pictura::PresetRow{};
+    };
+    const auto namesOf = [](const pictura::PresetRows& rows) {
+        QStringList names;
+        for (const auto& entry : rows) {
+            names.push_back(entry.name);
+        }
+        return names;
+    };
+    const QString mine = QStringLiteral("My Brushes");
+    const QString other = QStringLiteral("X");
+    // Groups may be interleaved in the library.
+    const auto moved = pictura::moveBrushes(
+        {row(QStringLiteral("mine 1"), {}), row(QStringLiteral("x1"), other), row(QStringLiteral("mine 2"), {})},
+        {0}, other);
+    QVERIFY(moved);
+    QCOMPARE(pictura::brushGroupNames(*moved), (QStringList{mine, other}));
+    QCOMPARE(namesOf(*moved), (QStringList{"mine 2", "x1", "mine 1"}));
+
+    // A family keeps its place when only other brushes are left in it.
+    auto rows = PresetStore::current().rows(PresetType::Brushes);
+    rows.push_back(row(QStringLiteral("guest"), kFamilies[0]));
+    QList<int> builtIns;
+    for (int i = 0; i + 1 < rows.size(); ++i) {
+        if (pictura::brushSectionName(rows.at(i)) == kFamilies[0]) {
+            builtIns.push_back(i);
+        }
+    }
+    const auto emptied = pictura::moveBrushes(rows, builtIns, other);
+    QVERIFY(emptied);
+    QCOMPARE(pictura::brushGroupNames(*emptied), kFamilies + QStringList{other});
+}
+
+void BrushPickerSectionsTest::aFileNamedLikeTheRecentSectionIsAGroup()
+{
+    QTemporaryDir folder;
+    const QString path = folder.filePath(QStringLiteral("Recent Brushes.abr"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QByteArray::fromBase64(kLibrary));
+    file.close();
+    const auto imported = pictura::readPresetFile(path, PresetType::Brushes);
+    QVERIFY(imported.ok);
+    QVERIFY(PresetStore::current().append(PresetType::Brushes, imported.rows));
+    Picker p;
+    p.picker.show();
+    QCoreApplication::processEvents();
+    const QString group = QStringLiteral("Recent Brushes 2");
+    QCOMPARE(p.headers(), kFamilies + QStringList{group});
+    answerGroupName(&p.picker, QStringLiteral("Fans"));
+    QVERIFY(p.choose(p.header(group), QStringLiteral("Rename Group\u2026")));
+    QCOMPARE(p.headers(), kFamilies + QStringList{QStringLiteral("Fans")});
+    QCOMPARE(p.brushesIn(QStringLiteral("Fans")).size(), 2);
 }
 
 void BrushPickerSectionsTest::groupsMove()

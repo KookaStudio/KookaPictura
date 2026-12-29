@@ -201,31 +201,12 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
                 "angle": number(tip, b"Angl").unwrap_or(0.0),
                 "roundness": number(tip, b"Rndn").unwrap_or(100.0),
             });
-            if matches!(
-                item(&brush.settings, b"PszK"),
-                Some(ActionValue::Boolean(true))
-            ) {
-                values["keepSize"] = json!(true);
-            }
-            if let Some(options) = item(&brush.settings, b"POpt").and_then(object) {
-                let mode = match item(options, b"Md  ") {
-                    Some(ActionValue::Text(mode)) => Some(mode),
-                    _ => None,
-                };
-                values["toolSettings"] = json!({
-                    "opacity": number(options, b"Opct"),
-                    "flow": number(options, b"Flw "),
-                    "mode": mode,
-                });
-            }
-            if let Some(ActionValue::Text(color)) = item(&brush.settings, b"Clr ") {
-                values["fgColor"] = json!(color);
-            }
+            add_brush_options(&brush.settings, &mut values);
             values
         }
         Payload::Bristle(brush) => bristle_tip(brush).map_or(Value::Null, |(bristle, values)| {
             let tip = item(brush, b"Brsh").and_then(object).unwrap_or(brush);
-            json!({
+            let mut values = json!({
                 "size": number(tip, b"Dmtr").unwrap_or(25.0),
                 "spacing": number(tip, b"Spcn").unwrap_or(25.0),
                 "angle": number(tip, b"Angl").unwrap_or(0.0),
@@ -237,7 +218,9 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
                     "thickness": values.thickness.round(),
                     "stiffness": values.stiffness.round(),
                 },
-            })
+            });
+            add_brush_options(brush, &mut values);
+            values
         }),
         Payload::Gradient(values) => {
             let colors = list(values, b"Clrs").into_iter().flatten().filter_map(|stop| {
@@ -273,6 +256,28 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
         }
     }
     QString::from(values.to_string().as_str())
+}
+
+/// The choices the New Brush dialog stored with a brush.
+fn add_brush_options(settings: &ActionDescriptor, values: &mut Value) {
+    use pictura_codec::preset_library::{item, number, object};
+    if matches!(item(settings, b"PszK"), Some(ActionValue::Boolean(true))) {
+        values["keepSize"] = json!(true);
+    }
+    if let Some(options) = item(settings, b"POpt").and_then(object) {
+        let mode = match item(options, b"Md  ") {
+            Some(ActionValue::Text(mode)) => Some(mode),
+            _ => None,
+        };
+        values["toolSettings"] = json!({
+            "opacity": number(options, b"Opct"),
+            "flow": number(options, b"Flw "),
+            "mode": mode,
+        });
+    }
+    if let Some(ActionValue::Text(color)) = item(settings, b"Clr ") {
+        values["fgColor"] = json!(color);
+    }
 }
 
 /// A Bristle row's tip as the paint engine takes it, with the decoded values.
