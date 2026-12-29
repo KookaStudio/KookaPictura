@@ -302,6 +302,10 @@ public:
         }
     }
 
+    bool supportsHardness() const
+    {
+        return sampledSize_ == 0 && !bristleEnabled_ && media_.kind != 1;
+    }
     int hardness() const { return hardness_; }
     void setHardness(int hardness)
     {

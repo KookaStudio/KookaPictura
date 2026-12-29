@@ -128,7 +128,7 @@ void HudColorPicker::cancel()
 
 bool HudColorPicker::start(const QMouseEvent& event)
 {
-    if (!tools_.hudColorPickerAvailable()) {
+    if (!tools_.canvasHudAvailable()) {
         return false;
     }
     const QSize size = QSize(pickerWidth, pickerHeight).boundedTo(canvas_.size());

@@ -317,7 +317,7 @@ void ToolController::setActiveTool(ToolId id)
         emit activeToolChanged(active_);
         return;
     }
-    cancelHudColorPicker();
+    cancelCanvasHuds();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
     registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
@@ -445,7 +445,7 @@ void ToolController::onRegionPresented()
 
 void ToolController::resetToolSession(bool historyRestored)
 {
-    cancelHudColorPicker();
+    cancelCanvasHuds();
     discardPuppetWarp();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
@@ -612,7 +612,7 @@ void ToolController::setGestureReadout(const GestureReadout& readout)
 void ToolController::unbindCanvas()
 {
     const QScopedValueRollback<bool> unbinding(unbinding_, true);
-    unbindHudColorPicker();
+    unbindCanvasHuds();
     outlinePointerInside_ = false;
     lastHoverValid_ = false;
     if (!canvas_) {

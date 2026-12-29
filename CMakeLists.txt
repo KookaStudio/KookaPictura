@@ -453,6 +453,35 @@ if(UNIX AND NOT APPLE)
     endif()
 endif()
 
+# Native Wayland disallows QCursor warps. Build the two optional protocols
+# separately so generated C sources do not inherit the shell's C++ PCH.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Qt6_VERSION VERSION_GREATER_EQUAL 6.11)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+        pkg_get_variable(WAYLAND_PROTOCOLS wayland-protocols pkgdatadir)
+        find_program(WAYLAND_SCANNER wayland-scanner)
+    endif()
+    if(WAYLAND_CLIENT_FOUND AND WAYLAND_PROTOCOLS AND WAYLAND_SCANNER)
+        enable_language(C)
+        add_library(pictura_pointer_protocols STATIC)
+        set_target_properties(pictura_pointer_protocols PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        foreach(protocol IN ITEMS pointer-constraints relative-pointer)
+            set(xml "${WAYLAND_PROTOCOLS}/unstable/${protocol}/${protocol}-unstable-v1.xml")
+            set(prefix "${CMAKE_CURRENT_BINARY_DIR}/${protocol}")
+            add_custom_command(OUTPUT "${prefix}.h" "${prefix}.c"
+                COMMAND "${WAYLAND_SCANNER}" client-header "${xml}" "${prefix}.h"
+                COMMAND "${WAYLAND_SCANNER}" private-code "${xml}" "${prefix}.c"
+                DEPENDS "${xml}" VERBATIM)
+            target_sources(pictura_pointer_protocols PRIVATE "${prefix}.c" "${prefix}.h")
+        endforeach()
+        target_link_libraries(pictura_pointer_protocols PUBLIC PkgConfig::WAYLAND_CLIENT)
+        target_include_directories(pictura_pointer_protocols PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(pictura_shell PRIVATE pictura_pointer_protocols)
+        target_compile_definitions(pictura_shell PRIVATE PICTURA_POINTER_PROTOCOLS=1)
+    endif()
+endif()
+
 # The shell is a library so the Qt Test suites under cpp/tests can link the
 # UI without a second main. Only main.cpp and the self-test sources stay here.
 include(cmake/sources/selftest.cmake)
