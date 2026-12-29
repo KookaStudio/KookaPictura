@@ -1,6 +1,7 @@
 #include "theme.h"
 
 #include "fonts.h"
+#include "panels/panel_group.h"
 #include "theme_ramps.h"
 
 #include "visual_assets.h"
@@ -29,6 +30,23 @@ namespace pictura {
 
 namespace {
 
+bool g_textDropShadows = false;
+
+bool paintsInPanel(const QPainter* painter)
+{
+    const QPaintDevice* device = painter->device();
+    if (!device || device->devType() != QInternal::Widget) {
+        return false;
+    }
+    for (auto* widget = static_cast<const QWidget*>(device); widget;
+         widget = widget->parentWidget()) {
+        if (qobject_cast<const PanelGroup*>(widget)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Fusion under the app stylesheet draws a spin box's up/down buttons as dark
 // outlines with no visible arrows. Paint the button cells and draw the arrow as
 // a small bundled chevron in the widget's foreground colour, tinted at render
@@ -55,6 +73,20 @@ public:
         if (qobject_cast<QMenu*>(widget) != nullptr) {
             widget->setAttribute(Qt::WA_TranslucentBackground, true);
         }
+    }
+
+    void drawItemText(QPainter* painter, const QRect& rect, int flags, const QPalette& pal,
+                      bool enabled, const QString& text,
+                      QPalette::ColorRole textRole) const override
+    {
+        if (g_textDropShadows && paintsInPanel(painter)) {
+            const QPen pen = painter->pen();
+            painter->setPen(QColor(255, 255, 255, 90));
+            QProxyStyle::drawItemText(painter, rect.translated(0, 1), flags, pal, true, text,
+                                      QPalette::NoRole);
+            painter->setPen(pen);
+        }
+        QProxyStyle::drawItemText(painter, rect, flags, pal, enabled, text, textRole);
     }
 
     void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
@@ -865,6 +897,19 @@ quint64 Theme::paletteGeneration()
 int Theme::currentLevel()
 {
     return g_level;
+}
+
+void Theme::setTextDropShadows(bool on)
+{
+    if (g_textDropShadows == on) {
+        return;
+    }
+    g_textDropShadows = on;
+    for (QWidget* widget : QApplication::allWidgets()) {
+        if (widget->isVisible()) {
+            widget->update();
+        }
+    }
 }
 
 Theme::ThemeFamily Theme::currentFamily()

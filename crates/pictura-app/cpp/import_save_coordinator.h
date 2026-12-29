@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
@@ -377,6 +378,7 @@ private:
         QString path;
         QString destination;
         quint64 recordingToken = 0;
+        QElapsedTimer elapsed;
     };
     bool canStartNativeSave(PictureView* view, const QString& destination);
     bool startBackgroundSave(PictureView* view, const QString& path,

@@ -165,6 +165,9 @@ pub mod ffi {
         /// Number of user slices (the auto slices are derived and are not counted).
         fn user_slice_count(view: &PictureView) -> i32;
 
+        /// Whether user slice `index` is a No Image slice; false when out of range.
+        fn user_slice_no_image(view: &PictureView, index: i32) -> bool;
+
         /// Remove every user slice and record one "Clear Slices" state; false when there was none.
         fn clear_user_slices(view: Pin<&mut PictureView>) -> bool;
         fn slice_guides_available(view: &PictureView) -> bool;

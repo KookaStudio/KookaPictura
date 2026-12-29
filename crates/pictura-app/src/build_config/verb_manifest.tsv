@@ -1676,6 +1676,7 @@ free	transform_warp_v_distort	transform_warp_v_distort	api/transform_bridge.h	pi
 free	transform_warp_vertical	transform_warp_vertical	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/warp.cxxqt.h
 free	transform_width_pct	transform_width_pct	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	user_slice_count	user_slice_count	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
+free	user_slice_no_image	user_slice_no_image	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	type_document_has_type	type_document_has_type	api/type_api.cpp	pictura_app/src/cxxqt_object/type_tools/fonts.cxxqt.h
 free	type_layers_editable	type_layers_editable	api/type_api.cpp	pictura_app/src/cxxqt_object/type_tools/fonts.cxxqt.h
 free	type_missing_glyph_protection	type_missing_glyph_protection	api/type_api.cpp	pictura_app/src/cxxqt_object/type_tools/fonts.cxxqt.h

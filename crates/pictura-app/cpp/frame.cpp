@@ -401,6 +401,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     // Its style sheet reads the scale and the application font set above.
     brightnessLevel_ = Theme::clampLevel(prefs.brightnessLevel);
     accessibility::configure(prefs);
+    Theme::setTextDropShadows(prefs.textDropShadows);
     Theme::apply(Theme::familyFromIndex(themeFamily_), brightnessLevel_);
     applyTabBarFont(documents_->tabBar());
     const auto [gpuAvailable, gpuCandidatesAvailable] = probeFrameGpuAvailability();

@@ -25,4 +25,9 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
                        const std::function<int()>& progress, const std::function<void()>& cancel,
                        const std::function<bool()>& finish);
 
+// Preferences > General > Beep When Done: schedule one beep for an operation
+// that ran for `elapsedMs`, if that was long enough to show its window. A job
+// that starts before the beep sounds takes it over.
+void scheduleDoneBeep(qint64 elapsedMs);
+
 } // namespace pictura

@@ -313,6 +313,8 @@ QWidget* PreferencesDialog::buildGuidesPage()
                                            &Preferences::sliceColor));
     addPaneCheckbox(QStringLiteral("showSliceNumbers"), tr("Show Slice Numbers"), slices,
                     &Preferences::showSliceNumbers);
+    addPaneCheckbox(QStringLiteral("showSliceBadges"), tr("Show Slice Badges"), slices,
+                    &Preferences::showSliceBadges);
     slicesRow->addStretch(1);
     slicesRow->addWidget(sliceSwatch);
     layout->addWidget(slices);

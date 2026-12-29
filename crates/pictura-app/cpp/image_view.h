@@ -465,7 +465,7 @@ public:
         QRectF rect;
         int number = 0;
         bool user = false;
-        bool selected = false;
+        bool selected = false, noImage = false;
     };
     void setSliceOverlay(const QList<SliceOverlay>& slices, const QRectF& dragging = QRectF());
     void setDocumentSliceOverlay(const PictureView& view, int selected = -1,

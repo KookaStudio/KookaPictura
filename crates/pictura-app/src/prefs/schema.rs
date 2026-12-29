@@ -50,6 +50,7 @@ fields! {
     "interface" / "themeFamily": i32 = 0;
     "interface" / "highContrast": bool = false;
     "interface" / "showToolTips": bool = true;
+    "interface" / "textDropShadows": bool = false;
     "interface" / "transformationValues": i32 = 4;
     "interface" / "canvasColorStandard": String = String::new();
     "interface" / "canvasColorFullScreenMenus": String = String::new();
@@ -100,6 +101,8 @@ fields! {
     "general" / "zoomWithScrollWheel": bool = true;
     "general" / "zoomClickedPointToCenter": bool = false;
     "general" / "exportClipboard": bool = true;
+    "general" / "beepWhenDone": bool = false;
+    "general" / "dynamicColorSliders": bool = true;
     "general" / "flickPanning": i32 = 0;
     "general" / "historyLogEnabled": bool = false;
     "general" / "historyLogDestination": i32 = 0;
@@ -123,6 +126,7 @@ fields! {
     "fileHandling" / "autoSaveRecovery": bool = true;
     "fileHandling" / "autoSaveMinutes": i32 = 10;
     "fileHandling" / "saveAsToOriginalFolder": bool = true;
+    "fileHandling" / "upperCaseExtension": bool = false;
     "fileHandling" / "recentFileCount": i32 = 20;
     "fileHandling" / "nativeSaveCompatibility": i32 = 0;
     "fileHandling" / "rawSettingsStore": i32 = 0;
@@ -144,6 +148,7 @@ fields! {
     "unitsAndGuides" / "smartGuideColor": String = "#ff4aff".into();
     "unitsAndGuides" / "sliceColor": String = "#4a71ff".into();
     "unitsAndGuides" / "showSliceNumbers": bool = true;
+    "unitsAndGuides" / "showSliceBadges": bool = true;
     "keyboard" / "shortcuts": BTreeMap<String, Vec<String>> = BTreeMap::new();
     "keyboard" / "toolShortcuts": BTreeMap<String, String> = BTreeMap::new();
     "keyboard" / "shortcutSet": String = String::new();

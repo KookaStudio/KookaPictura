@@ -479,7 +479,8 @@ void ImageView::setDocumentSliceOverlay(const PictureView& view, int selected,
         const bool isSelected = isUser && fields[i + 5] == selected;
         const QRectF rect(fields[i], fields[i + 1], fields[i + 2], fields[i + 3]);
         overlay.append({isSelected && !preview.isEmpty() ? preview : rect,
-                        fields[i + 4], isUser, isSelected});
+                        fields[i + 4], isUser, isSelected,
+                        isUser && user_slice_no_image(view, fields[i + 5])});
     }
     setSliceOverlay(overlay, dragging);
 }
@@ -592,7 +593,7 @@ void ImageView::setSliceOverlay(const QList<SliceOverlay>& slices, const QRectF&
         const SliceOverlay& a = sliceOverlay_.at(i);
         const SliceOverlay& b = slices.at(i);
         same = a.rect == b.rect && a.number == b.number && a.user == b.user
-            && a.selected == b.selected;
+            && a.selected == b.selected && a.noImage == b.noImage;
     }
     if (same) {
         return;
@@ -688,6 +689,28 @@ void ImageView::paintBrushOutline(QPainter& painter)
     painter.restore();
 }
 
+namespace {
+
+// The content badge: a picture for an Image slice, a crossed frame for No Image.
+void paintSliceBadge(QPainter& painter, const QRectF& badge, const QColor& color, bool noImage)
+{
+    painter.fillRect(badge, color);
+    painter.setPen(Qt::white);
+    painter.setBrush(Qt::NoBrush);
+    const QRectF frame = badge.adjusted(2, 2, -3, -3);
+    painter.drawRect(frame);
+    if (noImage) {
+        painter.drawLine(frame.topLeft(), frame.bottomRight());
+        painter.drawLine(frame.bottomLeft(), frame.topRight());
+    } else {
+        const QPointF peak(frame.center().x(), frame.top() + 2);
+        painter.drawLine(frame.bottomLeft(), peak);
+        painter.drawLine(peak, frame.bottomRight());
+    }
+}
+
+} // namespace
+
 void ImageView::paintCropGroupOverlays(QPainter& painter)
 {
     if (perspectiveQuad_.isEmpty() && sliceOverlay_.isEmpty() && sliceDrag_.isNull()
@@ -727,6 +750,11 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
                 painter.drawRect(badge);
                 painter.setPen(Qt::white);
                 painter.drawText(badge, Qt::AlignCenter, label);
+            }
+            const QRectF content(badge.right() + 1, badge.top(), 14, badge.height());
+            if (canvasPreferences().showSliceBadges && box.right() >= content.right() + 1
+                && box.height() >= content.height() + 2) {
+                paintSliceBadge(painter, content, color, slice.noImage);
             }
             if (slice.selected) {
                 // CS6 marks the selected slice with orange handles.

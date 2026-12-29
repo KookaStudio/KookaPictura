@@ -378,7 +378,9 @@ bool ImportSaveCoordinator::startBackgroundSave(PictureView* view, const QString
     const auto id = fromSave ? command_ids::FileSave : command_ids::FileSaveAs;
     const quint64 token = hooks_.reserveRecording
         ? hooks_.reserveRecording(QString::fromLatin1(id), saveParameters(path, fromSave)) : 0;
-    backgroundSaves_.insert(view, PendingSave{path, destination, token});
+    PendingSave pending{path, destination, token, {}};
+    pending.elapsed.start();
+    backgroundSaves_.insert(view, pending);
     if (!saveTimer_) {
         saveTimer_ = new QTimer(this);
         saveTimer_->setInterval(16);
@@ -420,6 +422,9 @@ void ImportSaveCoordinator::pollBackgroundSaves()
 bool ImportSaveCoordinator::finishBackgroundSave(PictureView* view)
 {
     const PendingSave job = backgroundSaves_.take(view);
+    if (job.elapsed.isValid()) {
+        scheduleDoneBeep(job.elapsed.elapsed());
+    }
     if (backgroundSaves_.isEmpty()) {
         saveTimer_->stop();
     }

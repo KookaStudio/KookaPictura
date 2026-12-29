@@ -376,12 +376,27 @@ QString lowercasedImageSuffix(const QString& path)
     return base + suffix.toLower();
 }
 
+namespace {
+
+// A known image extension in the case chosen in Preferences > File Handling.
+QString casedImageSuffix(const QString& path)
+{
+    const QString lower = lowercasedImageSuffix(path);
+    const QString suffix = QFileInfo(lower).suffix();
+    if (!loadPreferences().upperCaseExtension || !isKnownImageSuffix(suffix)) {
+        return lower;
+    }
+    return lower.chopped(suffix.size()) + suffix.toUpper();
+}
+
+} // namespace
+
 QString pathForSaveFilter(const QString& path, int chosenFilter, int fallbackFilter)
 {
     const QStringList& filters = saveFileFilters();
     const int allFormats = filters.size() - 1;
     if (chosenFilter == allFormats && !QFileInfo(path).suffix().isEmpty()) {
-        return lowercasedImageSuffix(path);
+        return casedImageSuffix(path);
     }
     const int effective =
         chosenFilter >= 0 && chosenFilter < filters.size() ? chosenFilter : fallbackFilter;
@@ -392,7 +407,7 @@ QString pathForSaveFilter(const QString& path, int chosenFilter, int fallbackFil
     const QString name = info.suffix().isEmpty() ? info.fileName() : info.completeBaseName();
     const QString dir = info.path() == QStringLiteral(".") ? QString() : info.path();
     const QString joined = dir.isEmpty() ? name : dir + QLatin1Char('/') + name;
-    return lowercasedImageSuffix(joined + suffix);
+    return casedImageSuffix(joined + suffix);
 }
 
 namespace {
@@ -945,10 +960,17 @@ QString defaultFileDialogDirectory()
 
 QString saveAsStartPath(const QString& documentPath)
 {
-    if (documentPath.isEmpty() || loadPreferences().saveAsToOriginalFolder) {
+    if (documentPath.isEmpty()) {
         return documentPath;
     }
-    return QDir(defaultFileDialogDirectory()).filePath(QFileInfo(documentPath).fileName());
+    const Preferences prefs = loadPreferences();
+    // The dialog asks about overwriting the name it shows, so propose the name
+    // that will be written.
+    const QString path = prefs.upperCaseExtension ? casedImageSuffix(documentPath) : documentPath;
+    if (prefs.saveAsToOriginalFolder) {
+        return path;
+    }
+    return QDir(defaultFileDialogDirectory()).filePath(QFileInfo(path).fileName());
 }
 
 namespace {

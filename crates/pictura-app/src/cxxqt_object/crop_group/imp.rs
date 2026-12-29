@@ -419,6 +419,21 @@ pub(super) fn user_slice_count(view: &PictureView) -> i32 {
         .map_or(0, |doc| doc.slices.len() as i32)
 }
 
+pub(super) fn user_slice_no_image(view: &PictureView, index: i32) -> bool {
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .is_some_and(|doc| no_image_slice(doc, index))
+}
+
+fn no_image_slice(doc: &Document, index: i32) -> bool {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| doc.slices.get(i))
+        .is_some_and(|slice| slice.no_image)
+}
+
 fn interior_guide(doc: &Document, vertical: bool, position: f64) -> Option<i32> {
     let edge = position.round();
     let limit = if vertical { doc.width } else { doc.height };
@@ -728,8 +743,8 @@ pub(super) fn scan_photos_install(
 
 #[cfg(test)]
 mod tests {
-    use super::apply_crop;
-    use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
+    use super::{apply_crop, no_image_slice};
+    use pictura_core::{BitDepth, ColorMode, Document, DocumentSlice, LayerStack, PsdRect};
 
     fn background_doc() -> Document {
         let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
@@ -737,6 +752,23 @@ mod tests {
         layer.background = true;
         doc.layers = LayerStack::from_layers(vec![layer]);
         doc
+    }
+
+    #[test]
+    fn only_a_no_image_slice_reports_no_image() {
+        let mut doc = background_doc();
+        doc.slices = vec![
+            DocumentSlice::default(),
+            DocumentSlice {
+                no_image: true,
+                ..DocumentSlice::default()
+            },
+        ];
+        let reported: Vec<bool> = [-1, 0, 1, 2]
+            .into_iter()
+            .map(|index| no_image_slice(&doc, index))
+            .collect();
+        assert_eq!(reported, [false, false, true, false]);
     }
 
     #[test]

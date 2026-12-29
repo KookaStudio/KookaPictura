@@ -145,7 +145,8 @@ QString lowercasedImageSuffix(const QString& path);
 // Save As: a single-format filter owns the extension, so a typed suffix that
 // disagrees is replaced with `defaultSuffixForFilter(chosenFilter)`. The All
 // Formats entry keeps a typed suffix and appends `defaultSuffixForFilter(
-// fallbackFilter)` only when the name has none.
+// fallbackFilter)` only when the name has none. The extension takes the case
+// chosen in Preferences > File Handling.
 QString pathForSaveFilter(const QString& path, int chosenFilter, int fallbackFilter);
 
 // Qt (non-native) save/open dialogs whose "File type" combo is non-editable and

@@ -32,6 +32,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/color_library_dialog.h
     crates/pictura-app/cpp/hdr_color_picker.cpp
     crates/pictura-app/cpp/color_picker_dialog.cpp
+    crates/pictura-app/cpp/color_picker_fields.cpp
     crates/pictura-app/cpp/color_picker_dialog.h
     crates/pictura-app/cpp/color_picker_math.cpp
     crates/pictura-app/cpp/color_range_dialog.cpp

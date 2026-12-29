@@ -48,6 +48,10 @@ void PreferencesDialog::addGeneralCheckboxes(QWidget* page)
                     &Preferences::zoomClickedPointToCenter);
     addPaneCheckbox(QStringLiteral("exportClipboard"), tr("Export Clipboard"), page,
                     &Preferences::exportClipboard);
+    addPaneCheckbox(QStringLiteral("beepWhenDone"), tr("Beep When Done"), page,
+                    &Preferences::beepWhenDone);
+    addPaneCheckbox(QStringLiteral("dynamicColorSliders"), tr("Dynamic Color Sliders"), page,
+                    &Preferences::dynamicColorSliders);
 }
 
 bool PreferencesDialog::warningsSuppressed(const Preferences& prefs)
@@ -129,12 +133,28 @@ void PreferencesDialog::addInterfaceControls(QFormLayout* form, QWidget* page)
     });
     addPaneCheckbox(QStringLiteral("showToolTips"), tr("Show Tool Tips"), page,
                     &Preferences::showToolTips);
+    addPaneCheckbox(QStringLiteral("textDropShadows"), tr("Enable Text Drop Shadows"), page,
+                    &Preferences::textDropShadows);
 }
 
 void PreferencesDialog::addFileHandlingControls(QVBoxLayout* layout, QWidget* page)
 {
     addPaneCheckbox(QStringLiteral("saveAsToOriginalFolder"), tr("Save As To Original Folder"),
                     page, &Preferences::saveAsToOriginalFolder);
+    auto* caseRow = new QHBoxLayout;
+    auto* caseLabel = new QLabel(tr("File Extension:"), page);
+    auto* extension = new QComboBox(page);
+    extension->setObjectName(QStringLiteral("preferencesFileExtension"));
+    extension->addItems({tr("Use Lower Case"), tr("Use Upper Case")});
+    extension->setCurrentIndex(loadPreferences().upperCaseExtension ? 1 : 0);
+    caseLabel->setBuddy(extension);
+    caseRow->addWidget(caseLabel);
+    caseRow->addWidget(extension);
+    caseRow->addStretch();
+    layout->addLayout(caseRow);
+    connect(extension, &QComboBox::currentIndexChanged, this, [this](int index) {
+        storePaneSetting([index](Preferences& prefs) { prefs.upperCaseExtension = index == 1; });
+    });
     auto* row = new QHBoxLayout;
     auto* label = new QLabel(tr("Recent File List Contains:"), page);
     auto* count = new QSpinBox(page);
