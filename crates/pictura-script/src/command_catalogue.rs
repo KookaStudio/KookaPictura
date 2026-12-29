@@ -135,6 +135,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "edit.colorSettings",
         "edit.preferences.general",
         "edit.preferences.interface",
+        "edit.preferences.file.handling",
         "edit.preferences.performance",
         "edit.preferences.transparency..gamut",
         "edit.preferences.unitsRulers",

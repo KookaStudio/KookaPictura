@@ -66,6 +66,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("EditMenus", "edit.menus"),
     ("EditPreferencesGeneral", "edit.preferences.general"),
     ("EditPreferencesInterface", "edit.preferences.interface"),
+    ("EditPreferencesFileHandling", "edit.preferences.file.handling"),
     ("EditPreferencesPerformance", "edit.preferences.performance"),
     ("EditPreferencesUnits", "edit.preferences.unitsRulers"),
     ("EditPreferencesGuides", "edit.preferences.guidesGridSlices"),

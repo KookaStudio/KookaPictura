@@ -800,10 +800,23 @@ private:
 
 int runFileDialog(QFileDialog& dialog, QWidget* parent)
 {
-    if (usesPortalFileDialog()) {
-        return dialog.exec();
-    }
-    return runDialog(dialog, parent);
+    const QString before = rememberedFileDialogDirectory();
+    const int result = usesPortalFileDialog() ? dialog.exec() : runDialog(dialog, parent);
+    const QString chosen = result == QDialog::Accepted
+        ? documentDirectory(dialog.selectedFiles().value(0)) : QString();
+    // Qt's destructor stores the folder the dialog started in, so record the
+    // folder the user chose after it; a cancelled dialog keeps the previous one.
+    QObject::connect(&dialog, &QObject::destroyed, qApp,
+                     [directory = chosen.isEmpty() ? before : chosen] {
+                         QSettings settings(QSettings::UserScope, QStringLiteral("QtProject"));
+                         const QString key = QStringLiteral("FileDialog/lastVisited");
+                         if (directory.isEmpty()) {
+                             settings.remove(key);
+                         } else {
+                             settings.setValue(key, QUrl::fromLocalFile(directory).toString());
+                         }
+                     });
+    return result;
 }
 
 } // namespace

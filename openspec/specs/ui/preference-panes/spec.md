@@ -19,6 +19,15 @@ Every setting in this capability SHALL be stored in the preferences store, SHALL
 - **WHEN** the preferences file holds an out-of-range recent-file count, type unit, transformation-values position or preset resolution
 - **THEN** each reads back as a valid value
 
+### Requirement: The menu opens every filled pane
+
+`Edit > Preferences` SHALL offer General, Interface, File Handling, Units & Rulers and Guides, Grid & Slices as enabled commands, and each SHALL open the Preferences dialog on its pane.
+
+#### Scenario: Open each pane from the menu [pane_menu_entries]
+
+- **WHEN** the user picks each of the five commands from `Edit > Preferences`
+- **THEN** the command is enabled and the dialog shows the pane it names
+
 ### Requirement: General pane options
 
 The General pane SHALL offer `Export Clipboard` (on by default), `Zoom With Scroll Wheel` (on by default), `Zoom Clicked Point To Center` (off by default) and a `Reset All Warning Dialogs` button. While Export Clipboard is off, Copy, Cut and Copy Merged SHALL leave the system clipboard unchanged and a following paste SHALL use the copied pixels. The button SHALL bring back every message suppressed with "Don't show again", and SHALL be enabled only while one is suppressed.
@@ -54,12 +63,17 @@ The Interface pane SHALL offer a canvas colour for Standard Screen Mode, Full Sc
 
 ### Requirement: File Handling pane options
 
-The File Handling pane SHALL offer `Save As To Original Folder` (on by default) and `Recent File List Contains` with 0 to 100 files (20 by default). Save As and Save a Copy SHALL open in the document's own folder while the first is on, and in the last used folder with the document's name while it is off. File > Open Recent SHALL list at most the chosen number of files, and lowering the number SHALL shorten the list at once.
+The File Handling pane SHALL offer `Save As To Original Folder` (on by default) and `Recent File List Contains` with 0 to 100 files (20 by default). Save As and Save a Copy SHALL open in the document's own folder while the first is on, and in the last used folder with the document's name while it is off. The last used folder SHALL be the one an accepted open or save dialog chose; a cancelled dialog SHALL leave it unchanged. File > Open Recent SHALL list at most the chosen number of files, and lowering the number SHALL shorten the list at once.
 
 #### Scenario: Save As follows the folder setting [pane_save_as_folder]
 
 - **WHEN** Save As is opened for a saved document with the setting on, then off
 - **THEN** it starts at the document's path, then at the last used folder with the same file name
+
+#### Scenario: Accepted dialogs set the last used folder [pane_last_used_folder]
+
+- **WHEN** a file dialog moves to another folder and is cancelled, then does so again and is accepted
+- **THEN** the last used folder stays the same, then becomes the chosen folder, where the next Save As starts
 
 #### Scenario: The recent list honours its length [pane_recent_count]
 

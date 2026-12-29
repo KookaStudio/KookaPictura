@@ -3,6 +3,7 @@
 | Scenario | Steps | Expected result | Coverage |
 | --- | --- | --- | --- |
 | `pane_settings_persist` | Change every added setting in the dialog, close the window and open a new one on the same profile. | The store and the new dialog hold the changed values. | `tst_preference_panes::settingsSurviveARestart` |
+| `pane_menu_entries` | Trigger the five Edit > Preferences commands. | Each is enabled and opens its pane. | `tst_preference_panes::menuOpensEveryFilledPane` |
 | `pane_settings_normalize` | Load a preferences file with out-of-range pane values. | Each value is clamped or replaced by its default. | `pictura-app::pane_settings_are_normalized` |
 | `pane_export_clipboard` | Put another image on the system clipboard, turn Export Clipboard off, copy a selection and paste in place. Turn it on and copy again. | The other image stays and the paste adds the copied pixels. With the setting on, the copy reaches the system clipboard. | `tst_preference_panes::exportClipboardOffKeepsTheSystemClipboard` |
 | `pane_reset_warnings` | Suppress the four messages, open General and click the button. | All four are enabled in the store and the button is disabled. | `tst_preference_panes::resetWarningsRestoresEveryMessage` |
@@ -10,6 +11,7 @@
 | `pane_tool_tips` | Request a tool tip with the setting off, then on. | None appears, then one does. | `tst_preference_panes::toolTipsFollowTheSetting` |
 | `pane_transformation_values` | Show a drag value for each position and for Never. | Only the chosen quadrant beside the pointer changes; Never draws nothing. | `tst_preference_panes::transformationValuesFollowTheSide` |
 | `pane_save_as_folder` | Open Save As for a saved document with the setting on, then off. | It starts at the document path, then at the last used folder with the same name. | `tst_preference_panes::saveAsFollowsTheFolderSetting` |
+| `pane_last_used_folder` | Move a save dialog to another folder and cancel it, then repeat and accept. | The last used folder is unchanged, then is the chosen one. | `tst_preference_panes::acceptedDialogsSetTheLastUsedFolder` |
 | `pane_recent_count` | List five files, set the length to three, then zero, then open a file. | Three remain, then none, and the opened file is not added. | `tst_preference_panes::recentListHonoursItsLength` |
 | `pane_type_unit` | Commit 36 px type in a 144 ppi document, switch to Points, leave the fields untouched, then type 24, 30 px and, in the options bar, 20. | Both fields show 18 and the layer does not change; the typed sizes store 48, 30 and 40 px. | `tst_preference_panes::typeFieldsUseTheTypeUnit` |
 | `pane_preset_resolutions` | Set print 150 and screen 96, open New and choose U.S. Paper, then Web. | Letter opens at 150 ppi and 640 x 480 at 96 ppi. | `tst_preference_panes::presetsUseThePresetResolutions` |

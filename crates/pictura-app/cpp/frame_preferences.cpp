@@ -62,6 +62,8 @@ void PicturaMainWindow::registerPreferenceHandlers()
                           [this]() { showPreferences(PreferencesDialog::kGeneral); });
     commandRegistry()->setHandler(command_ids::EditPreferencesInterface,
                           [this]() { showPreferences(PreferencesDialog::kInterface); });
+    commandRegistry()->setHandler(command_ids::EditPreferencesFileHandling,
+                          [this]() { showPreferences(PreferencesDialog::kFileHandling); });
     commandRegistry()->setHandler(command_ids::EditPreferencesPerformance,
                           [this]() { showPreferences(PreferencesDialog::kPerformance); });
     commandRegistry()->setHandler(command_ids::EditPreferencesTransparencyGamut,

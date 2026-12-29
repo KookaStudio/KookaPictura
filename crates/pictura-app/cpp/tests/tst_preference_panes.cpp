@@ -14,6 +14,7 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
@@ -100,6 +101,7 @@ private slots:
     void init();
     void cleanup();
     void controlsSitOnTheirPanes();
+    void menuOpensEveryFilledPane();
     void settingsSurviveARestart();
     void exportClipboardOffKeepsTheSystemClipboard();
     void resetWarningsRestoresEveryMessage();
@@ -107,6 +109,7 @@ private slots:
     void toolTipsFollowTheSetting();
     void transformationValuesFollowTheSide();
     void saveAsFollowsTheFolderSetting();
+    void acceptedDialogsSetTheLastUsedFolder();
     void recentListHonoursItsLength();
     void typeFieldsUseTheTypeUnit();
     void presetsUseThePresetResolutions();
@@ -179,6 +182,27 @@ void PreferencePanesTest::controlsSitOnTheirPanes()
         }
     }
     QCOMPARE(disabled, QStringList({QStringLiteral("Cursors"), QStringLiteral("3D")}));
+}
+
+void PreferencePanesTest::menuOpensEveryFilledPane()
+{
+    const struct {
+        const char* command;
+        QString page;
+    } panes[] = {
+        {pictura::command_ids::EditPreferencesGeneral, PreferencesDialog::kGeneral},
+        {pictura::command_ids::EditPreferencesInterface, PreferencesDialog::kInterface},
+        {pictura::command_ids::EditPreferencesFileHandling, PreferencesDialog::kFileHandling},
+        {pictura::command_ids::EditPreferencesUnits, PreferencesDialog::kUnits},
+        {pictura::command_ids::EditPreferencesGuides, PreferencesDialog::kGuides},
+    };
+    for (const auto& pane : panes) {
+        QAction* action = window_->registry()->action(QString::fromLatin1(pane.command));
+        QVERIFY2(action && action->isEnabled(), pane.command);
+        action->trigger();
+        QVERIFY2(window_->preferencesDialog(), pane.command);
+        QCOMPARE(window_->preferencesDialog()->currentPageForTest(), pane.page);
+    }
 }
 
 void PreferencePanesTest::settingsSurviveARestart()
@@ -398,6 +422,41 @@ void PreferencePanesTest::saveAsFollowsTheFolderSetting()
                                  .filePath(QFileInfo(path).fileName());
     QVERIFY(lastUsed != path);
     QCOMPARE(start, lastUsed);
+}
+
+void PreferencePanesTest::acceptedDialogsSetTheLastUsedFolder()
+{
+    const QString document = files_.filePath(QStringLiteral("document.png"));
+    QVERIFY(QDir(files_.path()).mkpath(QStringLiteral("chosen")));
+    const QString chosen = QDir(files_.path()).absoluteFilePath(QStringLiteral("chosen"));
+    dialog(PreferencesDialog::kFileHandling)
+        ->setCheckboxForTest(QStringLiteral("saveAsToOriginalFolder"), false);
+    const auto answer = [&](bool accept) {
+        QTimer::singleShot(0, window_.get(), [&chosen, accept] {
+            for (QWidget* widget : QApplication::topLevelWidgets()) {
+                auto* files = qobject_cast<QFileDialog*>(widget);
+                if (!files || !files->isVisible()) {
+                    continue;
+                }
+                files->setDirectory(chosen);
+                files->selectFile(QStringLiteral("saved.png"));
+                if (accept) {
+                    static_cast<QDialog*>(files)->accept();
+                } else {
+                    files->reject();
+                }
+            }
+        });
+        return pictura::getSaveFileName(window_.get(), QStringLiteral("Save As"), document,
+                                        {QStringLiteral("PNG (*.png)")}, nullptr);
+    };
+    const QString before = pictura::defaultFileDialogDirectory();
+    QVERIFY(before != chosen);
+    QVERIFY(answer(false).isEmpty());
+    QCOMPARE(pictura::defaultFileDialogDirectory(), before);
+    QCOMPARE(answer(true), QDir(chosen).filePath(QStringLiteral("saved.png")));
+    QCOMPARE(pictura::saveAsStartPath(document),
+             QDir(chosen).filePath(QStringLiteral("document.png")));
 }
 
 void PreferencePanesTest::recentListHonoursItsLength()
