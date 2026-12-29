@@ -4,7 +4,9 @@
 
 #include <QtTest/QtTest>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QItemSelectionModel>
@@ -396,18 +398,24 @@ void FilesPanelTest::rapidFolderSwitchDropsStaleResults()
     openWindow();
     FilesModel* model = panel_->modelForTest();
     QTRY_COMPARE(model->rowCount(), 2);
-    model->setJobDelayForTest(80);
     panel_->navigateTo(first);
-    QTRY_COMPARE(model->rowCount(), 1);
+    // Deliver the scan alone so even a fast thumbnail cannot land before navigation.
+    QVERIFY(model->pool_.waitForDone(5000));
+    QCoreApplication::sendPostedEvents(model, QEvent::MetaCall);
+    QCOMPARE(model->rowCount(), 1);
     QCOMPARE(model->index(0, 0).data(FilesModel::NameRole).toString(),
              QStringLiteral("a.png"));
     triggerThumbnail(a);
+    QVERIFY(model->pendingThumbnailsForTest());
     panel_->navigateTo(second);
     QTRY_COMPARE(model->rowCount(), 1);
     QTRY_COMPARE(model->index(0, 0).data(FilesModel::NameRole).toString(),
                  QStringLiteral("b.png"));
-    // Let the delayed thumbnail job from folder A finish and be dropped.
-    QTest::qWait(150);
+    triggerThumbnail(b);
+    // Both workers must have posted their results before checking the cache.
+    QVERIFY(model->pool_.waitForDone(5000));
+    QCoreApplication::sendPostedEvents(model, QEvent::MetaCall);
+    QVERIFY(!model->cachedThumbnailForTest(b).isNull());
     QCOMPARE(model->rowCount(), 1);
     QCOMPARE(model->index(0, 0).data(FilesModel::NameRole).toString(),
              QStringLiteral("b.png"));
