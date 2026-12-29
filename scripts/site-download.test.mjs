@@ -72,7 +72,7 @@ test("omits a format missing from the release", () => {
 
 test("returns nothing for an empty asset list", () => {
   const p = pickAssets([]);
-  assert.deepEqual(p, { linux: [], macos: null, windows: null, windowsPortable: null });
+  assert.deepEqual(p, { linux: [], macos: null, macosIntel: null, windows: null, windowsPortable: null });
 });
 
 test("offers the Windows portable archive beside the installer", () => {
@@ -84,4 +84,11 @@ test("offers the Windows portable archive beside the installer", () => {
 test("formats the release date in UTC and skips a missing one", () => {
   assert.equal(releaseDate("2026-12-12T05:22:29Z"), "December 12, 2026");
   assert.equal(releaseDate(undefined), "");
+});
+
+test("picks each Mac's DMG, whatever order the assets are listed in", () => {
+  const name = "KookaPictura-0.2.0-macOS-x86_64.dmg";
+  const p = pickAssets([{ name, browser_download_url: base + name }, ...assets]);
+  assert.equal(p.macos.name, "KookaPictura-0.2.0-macOS.dmg");
+  assert.equal(p.macosIntel.name, name);
 });

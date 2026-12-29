@@ -31,8 +31,17 @@ release and run the same command.
 
 ## macOS
 
-Download the `.dmg`, open it and drag the app to Applications. The app is not
-signed or notarized, so macOS blocks it the first time:
+Download the `.dmg` for your Mac. To check which you have, open the Apple menu
+and choose **About This Mac**.
+
+| Mac | File |
+|---|---|
+| Apple Silicon (M1 or later) | `KookaPictura-<version>-macOS.dmg` |
+| Intel | `KookaPictura-<version>-macOS-x86_64.dmg`, from version 0.6.0 |
+
+Both need macOS 13 or later. Open the file and drag the app to Applications. The
+app is not signed or
+notarized, so macOS blocks it the first time:
 
 1. Open **System Settings**.
 2. Click **Privacy & Security**, scroll down and click **Open Anyway**.

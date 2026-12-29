@@ -36,7 +36,8 @@
     });
     return {
       linux: linux,
-      macos: item("dmg", find(assets, /\.dmg$/i)),
+      macos: item("dmg", find(assets, /-macOS\.dmg$/i)),
+      macosIntel: item("dmg", find(assets, /-macOS-x86_64\.dmg$/i)),
       windows: item("exe", find(assets, /-setup\.exe$/i)),
       windowsPortable: item("zip", find(assets, /-portable\.zip$/i))
     };
@@ -99,7 +100,13 @@
       if (old) old.replaceWith(linuxList(picked.linux));
     }
     var mac = card("macos");
-    if (mac) aim(mac.querySelector("[data-primary]"), picked.macos);
+    if (mac) {
+      aim(mac.querySelector("[data-primary]"), picked.macos);
+      // Hidden until a release actually carries the Intel DMG.
+      var intel = mac.querySelector("[data-secondary]");
+      intel.hidden = !picked.macosIntel;
+      aim(intel, picked.macosIntel);
+    }
     var win = card("windows");
     if (win) {
       aim(win.querySelector("[data-primary]"), picked.windows);
