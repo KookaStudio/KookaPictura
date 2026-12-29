@@ -604,7 +604,11 @@ int pictura::runBrushPresetPickerChecks(pictura::PicturaMainWindow& frame)
         tip->click();
         pictura::BrushPresetPicker* picker = bar->brushPicker();
         auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
-        opened = picker->isVisible() && grid && grid->count() == picker->presetCount()
+        int listed = 0;
+        for (int i = 0; grid && i < grid->count(); ++i) {
+            listed += grid->item(i)->data(Qt::UserRole).toInt() >= 0;
+        }
+        opened = picker->isVisible() && grid && listed == picker->presetCount()
             && picker->presetCount() >= 40;
         auto* sizeSlider = picker->findChild<QSlider*>(QStringLiteral("brushPickerSizeSlider"));
         if (sizeSlider) {

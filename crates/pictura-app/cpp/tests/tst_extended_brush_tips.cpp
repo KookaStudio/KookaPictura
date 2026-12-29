@@ -481,7 +481,7 @@ void ExtendedBrushTipsTest::standardPresetsStillPaint()
     fixture.controller->setForeground(Qt::black);
     const int hardRound9 = gridRowForName(picker, QStringLiteral("Hard Round 9"));
     QVERIFY(hardRound9 >= 0);
-    picker->choosePresetForTest(hardRound9);
+    picker->choosePresetForTest(grid->item(hardRound9)->data(Qt::UserRole).toInt());
     auto* view = fixture.window->activeView();
     const QImage beforeHard = view->image();
     fixture.draw(true);
@@ -489,7 +489,7 @@ void ExtendedBrushTipsTest::standardPresetsStillPaint()
     QVERIFY(view->image() != beforeHard);
     const int softRound21 = gridRowForName(picker, QStringLiteral("Soft Round 21"));
     QVERIFY(softRound21 >= 0);
-    picker->choosePresetForTest(softRound21);
+    picker->choosePresetForTest(grid->item(softRound21)->data(Qt::UserRole).toInt());
     const QImage beforeSoft = view->image();
     fixture.draw(true);
     QCoreApplication::processEvents();
@@ -693,12 +693,11 @@ void ExtendedBrushTipsTest::pickerRenameDeleteAndSearch()
     QVERIFY(menu);
     auto* searchAction = menu->findChild<QAction*>(QStringLiteral("brushPickerActionSearch"));
     QVERIFY(searchAction);
-    searchAction->trigger();
     auto* search = picker->findChild<QLineEdit*>(QStringLiteral("brushPickerSearch"));
     QVERIFY(search && !search->isHidden());
     search->setText(QStringLiteral("Renamed"));
-    QCOMPARE(grid->count(), 1);
-    QCOMPARE(grid->item(0)->toolTip(), QStringLiteral("Renamed Brush"));
+    QCOMPARE(grid->count(), 2);
+    QCOMPARE(grid->item(1)->toolTip(), QStringLiteral("Renamed Brush"));
     search->clear();
     searchAction->trigger();
     QVERIFY(search->isHidden());

@@ -1,4 +1,5 @@
 #include "brush_preset_picker.h"
+#include "brush_picker_sections.h"
 
 #include <QtCore/QEvent>
 #include <QtGui/QHideEvent>

@@ -206,6 +206,7 @@ set(PICTURA_QT_TEST_DRIVER_paint
     tst_brush_texture_dual
     tst_bristle_brushes
     tst_extended_brush_tips
+    tst_brush_picker_sections
     tst_pen_tools
     tst_pen_drawing_options
     tst_pointer_pressure

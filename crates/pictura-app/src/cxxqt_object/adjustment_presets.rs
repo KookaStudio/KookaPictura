@@ -24,6 +24,7 @@ pub mod ffi {
         type ReadPresetSet;
 
         fn preset_read_set(kind: i32, extension: &QString, bytes: &[u8]) -> Box<ReadPresetSet>;
+        fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString);
         fn preset_set_error(set: &ReadPresetSet) -> QString;
         fn preset_set_warnings(set: &ReadPresetSet) -> QString;
         fn preset_set_size(set: &ReadPresetSet) -> i32;

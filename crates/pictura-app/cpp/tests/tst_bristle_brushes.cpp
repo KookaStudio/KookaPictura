@@ -82,7 +82,7 @@ bool choosePreset(pictura::BrushPresetPicker* picker, const QString& name)
     }
     for (int i = 0; i < grid->count(); ++i) {
         if (grid->item(i)->toolTip() == name) {
-            picker->choosePresetForTest(i);
+            picker->choosePresetForTest(grid->item(i)->data(Qt::UserRole).toInt());
             return true;
         }
     }

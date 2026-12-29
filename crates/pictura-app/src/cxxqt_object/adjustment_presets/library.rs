@@ -64,6 +64,17 @@ pub(super) fn preset_read_set(code: i32, extension: &QString, bytes: &[u8]) -> B
     })
 }
 
+/// Record the section every brush of `set` is listed under in its opaque data,
+/// which native sets keep.
+pub(super) fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString) {
+    let opaque = json!({ "group": group.to_string() }).to_string();
+    for entry in set.library.iter_mut().flat_map(|l| &mut l.entries) {
+        if matches!(entry.payload, Payload::Brush(_) | Payload::Bristle(_)) {
+            entry.opaque = opaque.clone().into_bytes();
+        }
+    }
+}
+
 pub(super) fn preset_set_error(set: &ReadPresetSet) -> QString {
     QString::from(set.error.as_str())
 }
@@ -129,7 +140,7 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
     let Some(row) = row(set, index) else {
         return QString::default();
     };
-    let values = match &row.payload {
+    let mut values = match &row.payload {
         Payload::BuiltIn(index) => json!({ "index": index }),
         Payload::Contour(values) => {
             let pairs = values
@@ -227,6 +238,13 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
         }
         _ => Value::Null,
     };
+    if matches!(row.payload, Payload::Brush(_) | Payload::Bristle(_)) && values.is_object() {
+        if let Ok(Value::Object(mut opaque)) = serde_json::from_slice::<Value>(&row.opaque) {
+            if let Some(group @ Value::String(_)) = opaque.remove("group") {
+                values["group"] = group;
+            }
+        }
+    }
     QString::from(values.to_string().as_str())
 }
 

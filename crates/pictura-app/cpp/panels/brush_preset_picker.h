@@ -4,6 +4,7 @@
 #include <QtCore/QStringList>
 
 #include <QtCore/QPoint>
+#include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QWidget>
@@ -15,7 +16,6 @@ class QLabel;
 class QComboBox;
 class QHideEvent;
 class QLineEdit;
-class QListWidget;
 class QMenu;
 class QShowEvent;
 class QSlider;
@@ -25,6 +25,7 @@ class QToolButton;
 
 namespace pictura {
 
+class BrushSectionGrid;
 class ToolController;
 struct PaintTip;
 
@@ -46,7 +47,7 @@ int positionOf(int size);
 // drift from what the brush lays down.
 // The cog menu offers New/Rename/Delete, display toggles, defaults, and
 // library import/export; the + button opens CS6's New Brush dialog.
-// ponytail: brush groups and the sampled-image approximations (chalk,
+// ponytail: user-made brush groups and the sampled-image approximations (chalk,
 // charcoal, spatter, grass are scatter/jitter presets) stay approximated.
 class BrushPresetPicker : public QWidget {
     Q_OBJECT
@@ -92,6 +93,7 @@ private:
     void buildGrid();
     void applyLibraryRow(int index);
     void selectItemForIndex(int index);
+    void toggleSection(const QString& name);
     int selectedRowIndex() const;
     void newBrushPreset();
     void renameBrush();
@@ -127,7 +129,7 @@ private:
     QComboBox* pressureControl_ = nullptr;
     QLabel* pressureWarning_ = nullptr;
     QLabel* current_ = nullptr;
-    QListWidget* grid_ = nullptr;
+    BrushSectionGrid* grid_ = nullptr;
     QLineEdit* search_ = nullptr;
     QToolButton* menuButton_ = nullptr;
     QToolButton* addButton_ = nullptr;
@@ -137,6 +139,9 @@ private:
     bool showTip_ = true;
     bool showAdditionalInfo_ = false;
     bool showRecent_ = false;
+    bool showSearch_ = true;
+    // ponytail: collapsed sections last for the session only.
+    QSet<QString> collapsedSections_;
     int currentIndex_ = -1;
     QList<int> recentRows_;
 };
