@@ -1211,7 +1211,9 @@ void ToolOptionsPersistenceTest::outOfRangeEntriesClamp_data()
     add(QStringLiteral("brush"), QStringLiteral("roundness"), 999, 100);
     add(QStringLiteral("brush"), QStringLiteral("spacing"), 0, 1);
     add(QStringLiteral("brush"), QStringLiteral("tipAngle"), 999, 180);
-    add(QStringLiteral("brush"), QStringLiteral("bristleShape"), 9, 5);
+    add(QStringLiteral("brush"), QStringLiteral("bristleShape"), 99, 9);
+    add(QStringLiteral("brush"), QStringLiteral("bristleLength"), 999, 500);
+    add(QStringLiteral("brush"), QStringLiteral("bristleThickness"), 999, 200);
     add(QStringLiteral("brush"), QStringLiteral("mediaTip"), 9, 2);
     add(QStringLiteral("brush"), QStringLiteral("erodibleShape"), 9, 2);
     add(QStringLiteral("brush"), QStringLiteral("erodibleSoftness"), -1, 0);

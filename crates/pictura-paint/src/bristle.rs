@@ -5,8 +5,9 @@
 //! bends inward as Stiffness falls. Track randomness is seeded from the stroke
 //! seed and the dab index, so a replayed stroke paints the same pixels.
 
-/// The documented round/flat × plain/fan/curve families. The exact CS6
-/// enumeration is unpublished; the order is this project's choice.
+/// Photoshop's ten bristle shapes. The stored index is this project's own:
+/// 0-5 predate the full list and stay put, so saved brushes keep their shape.
+/// [`BristleShape::from_abr_code`] maps Photoshop's order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BristleShape {
     #[default]
@@ -16,64 +17,96 @@ pub enum BristleShape {
     Flat,
     FlatFan,
     FlatCurve,
+    RoundBlunt,
+    RoundAngle,
+    FlatPoint,
+    FlatAngle,
 }
 
 impl BristleShape {
-    pub const ALL: [BristleShape; 6] = [
+    pub const ALL: [BristleShape; 10] = [
         BristleShape::Round,
         BristleShape::RoundFan,
         BristleShape::RoundCurve,
         BristleShape::Flat,
         BristleShape::FlatFan,
         BristleShape::FlatCurve,
+        BristleShape::RoundBlunt,
+        BristleShape::RoundAngle,
+        BristleShape::FlatPoint,
+        BristleShape::FlatAngle,
     ];
 
+    /// The shape under Photoshop's `Shp ` code: Point, Blunt, Curve, Angle and
+    /// Fan, the round five before the flat five.
+    pub fn from_abr_code(code: i32) -> Option<Self> {
+        const ORDER: [BristleShape; 10] = [
+            BristleShape::Round,
+            BristleShape::RoundBlunt,
+            BristleShape::RoundCurve,
+            BristleShape::RoundAngle,
+            BristleShape::RoundFan,
+            BristleShape::FlatPoint,
+            BristleShape::Flat,
+            BristleShape::FlatCurve,
+            BristleShape::FlatAngle,
+            BristleShape::FlatFan,
+        ];
+        ORDER.get(usize::try_from(code).ok()?).copied()
+    }
+
     pub fn from_index(index: i32) -> Self {
-        match index {
-            1 => BristleShape::RoundFan,
-            2 => BristleShape::RoundCurve,
-            3 => BristleShape::Flat,
-            4 => BristleShape::FlatFan,
-            5 => BristleShape::FlatCurve,
-            _ => BristleShape::Round,
-        }
+        usize::try_from(index)
+            .ok()
+            .and_then(|index| Self::ALL.get(index))
+            .copied()
+            .unwrap_or_default()
     }
 
     pub fn to_index(self) -> i32 {
-        match self {
-            BristleShape::Round => 0,
-            BristleShape::RoundFan => 1,
-            BristleShape::RoundCurve => 2,
-            BristleShape::Flat => 3,
-            BristleShape::FlatFan => 4,
-            BristleShape::FlatCurve => 5,
-        }
+        self as i32
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            BristleShape::Round => "Round",
+            BristleShape::Round => "Round Point",
             BristleShape::RoundFan => "Round Fan",
             BristleShape::RoundCurve => "Round Curve",
-            BristleShape::Flat => "Flat",
+            BristleShape::Flat => "Flat Blunt",
             BristleShape::FlatFan => "Flat Fan",
             BristleShape::FlatCurve => "Flat Curve",
+            BristleShape::RoundBlunt => "Round Blunt",
+            BristleShape::RoundAngle => "Round Angle",
+            BristleShape::FlatPoint => "Flat Point",
+            BristleShape::FlatAngle => "Flat Angle",
         }
     }
 
-    fn is_flat(self) -> bool {
+    pub(crate) fn is_flat(self) -> bool {
         matches!(
             self,
-            BristleShape::Flat | BristleShape::FlatFan | BristleShape::FlatCurve
+            BristleShape::Flat
+                | BristleShape::FlatFan
+                | BristleShape::FlatCurve
+                | BristleShape::FlatPoint
+                | BristleShape::FlatAngle
         )
     }
 
-    fn is_fan(self) -> bool {
+    pub(crate) fn is_fan(self) -> bool {
         matches!(self, BristleShape::RoundFan | BristleShape::FlatFan)
     }
 
-    fn is_curve(self) -> bool {
+    pub(crate) fn is_curve(self) -> bool {
         matches!(self, BristleShape::RoundCurve | BristleShape::FlatCurve)
+    }
+
+    pub(crate) fn is_angle(self) -> bool {
+        matches!(self, BristleShape::RoundAngle | BristleShape::FlatAngle)
+    }
+
+    pub(crate) fn is_point(self) -> bool {
+        matches!(self, BristleShape::Round | BristleShape::FlatPoint)
     }
 
     /// `(lateral, axial, fan angle in radians)` for profile position
@@ -86,7 +119,11 @@ impl BristleShape {
         };
         let axial = if self.is_curve() {
             (t * t - 0.5) * 0.5
-        } else if self.is_flat() {
+        } else if self.is_angle() {
+            t * 0.35
+        } else if self == BristleShape::FlatPoint {
+            t.abs() * -0.5
+        } else if self.is_flat() || self == BristleShape::RoundBlunt {
             0.0
         } else {
             (1.0 - t * t) * 0.35 - 0.35
@@ -96,13 +133,18 @@ impl BristleShape {
     }
 }
 
-/// A bristle tip's parameters, all percentages in `0..=100`.
+/// The longest Length and widest Thickness, in percent: Photoshop's ranges.
+pub const MAX_LENGTH: u16 = 500;
+pub const MAX_THICKNESS: u16 = 200;
+
+/// A bristle tip's parameters in percent: Bristles and Stiffness in
+/// `0..=100`, Length in `0..=500`, Thickness in `0..=200`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BristleTip {
     pub shape: BristleShape,
     pub bristles: u8,
-    pub length: u8,
-    pub thickness: u8,
+    pub length: u16,
+    pub thickness: u16,
     pub stiffness: u8,
 }
 
@@ -123,8 +165,8 @@ impl BristleTip {
         BristleTip {
             shape: self.shape,
             bristles: self.bristles.min(100),
-            length: self.length.min(100),
-            thickness: self.thickness.min(100),
+            length: self.length.min(MAX_LENGTH),
+            thickness: self.thickness.min(MAX_THICKNESS),
             stiffness: self.stiffness.min(100),
         }
     }
@@ -135,11 +177,11 @@ impl BristleTip {
     }
 
     pub fn track_length(self, radius: f32) -> f32 {
-        radius * (0.6 + self.length.min(100) as f32 / 100.0 * 1.4)
+        radius * (0.6 + self.length.min(MAX_LENGTH) as f32 / 100.0 * 1.4)
     }
 
     pub fn track_half_width(self, radius: f32) -> f32 {
-        (radius * (0.02 + self.thickness.min(100) as f32 / 100.0 * 0.08)).max(0.35)
+        (radius * (0.02 + self.thickness.min(MAX_THICKNESS) as f32 / 100.0 * 0.08)).max(0.35)
     }
 
     /// The farthest any track reaches from the dab centre.
@@ -148,21 +190,43 @@ impl BristleTip {
         radius + self.track_length(radius)
     }
 
+    /// [`BristleTip::reach`] for a dab leaned by `lean` (see
+    /// [`BristleTip::tracks`]): longer tracks, plus room for the length jitter
+    /// and the bend, which no longer stay behind the roots.
+    pub fn leaned_reach(self, diameter: f32, lean: [f32; 2]) -> f32 {
+        let amount = lean_amount(lean);
+        if amount <= 0.0 {
+            return self.reach(diameter);
+        }
+        let radius = diameter.max(1.0) * 0.5;
+        radius * 1.5 + self.track_length(radius) * 1.15 * (1.0 + amount)
+    }
+
+    /// The dab's tracks. `lean` is the projected pen tilt: its direction is
+    /// where the pen leans on the canvas and its length (0..=1) how far. A
+    /// lean turns the fan toward that direction and lengthens it.
     pub fn tracks(
         self,
         diameter: f32,
         tangent_deg: f32,
         pressure: f32,
+        lean: [f32; 2],
         seed: u64,
     ) -> Vec<BristleTrack> {
         let radius = diameter.max(1.0) * 0.5;
         let count = self.count();
-        let length = self.track_length(radius);
+        let lean_by = lean_amount(lean);
+        let length = self.track_length(radius) * (1.0 + lean_by);
         let half_width = self.track_half_width(radius);
         let stiffness = self.stiffness.min(100) as f32 / 100.0;
         let bend = (1.0 - stiffness) * (0.35 + 0.65 * pressure.clamp(0.0, 1.0));
         let direction = tangent_deg.to_radians();
         let (sin, cos) = direction.sin_cos();
+        let heading = if lean_by > 0.0 {
+            leaned_heading(direction, lean, lean_by)
+        } else {
+            direction
+        };
         let mut tracks = Vec::with_capacity(count);
         for i in 0..count {
             let t = if count <= 1 {
@@ -180,7 +244,7 @@ impl BristleTip {
                 -sin * root_lateral + cos * root_axial,
                 cos * root_lateral + sin * root_axial,
             ];
-            let track_angle = direction + fan + wobble * 0.2;
+            let track_angle = heading + fan + wobble * 0.2;
             let (track_sin, track_cos) = track_angle.sin_cos();
             let tip = [
                 root[0] + track_cos * length * length_jitter,
@@ -201,6 +265,18 @@ impl BristleTip {
         }
         tracks
     }
+}
+
+fn lean_amount(lean: [f32; 2]) -> f32 {
+    lean[0].hypot(lean[1]).min(1.0)
+}
+
+/// The stroke direction turned toward the lean, all the way at a full lean.
+fn leaned_heading(direction: f32, lean: [f32; 2], amount: f32) -> f32 {
+    let toward = lean[1].atan2(lean[0]);
+    let turn = (toward - direction + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    direction + turn * amount
 }
 
 /// One tapered bristle track in dab-local coordinates.
@@ -239,9 +315,21 @@ pub struct BristleDab {
 
 impl BristleDab {
     pub fn new(tip: BristleTip, diameter: f32, tangent_deg: f32, pressure: f32, seed: u64) -> Self {
-        let reach = tip.reach(diameter);
+        Self::leaned(tip, diameter, tangent_deg, pressure, [0.0; 2], seed)
+    }
+
+    /// A dab of a tilted pen; see [`BristleTip::tracks`] for `lean`.
+    pub fn leaned(
+        tip: BristleTip,
+        diameter: f32,
+        tangent_deg: f32,
+        pressure: f32,
+        lean: [f32; 2],
+        seed: u64,
+    ) -> Self {
+        let reach = tip.leaned_reach(diameter, lean);
         BristleDab {
-            tracks: tip.tracks(diameter, tangent_deg, pressure, seed),
+            tracks: tip.tracks(diameter, tangent_deg, pressure, lean, seed),
             reach,
         }
     }
@@ -283,14 +371,14 @@ fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn hash(mut x: u64) -> u64 {
+pub(crate) fn hash(mut x: u64) -> u64 {
     x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     x ^ (x >> 31)
 }
 
-fn unit(x: u64) -> f32 {
+pub(crate) fn unit(x: u64) -> f32 {
     (hash(x) >> 40) as f32 / 16_777_216.0
 }
 
@@ -353,18 +441,182 @@ mod tests {
     }
 
     #[test]
+    fn abr_codes_map_every_shape_once() {
+        let names: Vec<&str> = (0..10)
+            .filter_map(BristleShape::from_abr_code)
+            .map(BristleShape::name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Round Point",
+                "Round Blunt",
+                "Round Curve",
+                "Round Angle",
+                "Round Fan",
+                "Flat Point",
+                "Flat Blunt",
+                "Flat Curve",
+                "Flat Angle",
+                "Flat Fan",
+            ]
+        );
+        assert!(BristleShape::from_abr_code(10).is_none());
+        assert!(BristleShape::from_abr_code(-1).is_none());
+    }
+
+    #[test]
+    fn every_shape_has_its_own_root_line() {
+        let roots = |shape: BristleShape| {
+            BristleTip { shape, ..tip() }
+                .tracks(60.0, 0.0, 1.0, [0.0; 2], 9)
+                .iter()
+                .map(|t| (t.root, t.tip))
+                .collect::<Vec<_>>()
+        };
+        for (i, a) in BristleShape::ALL.iter().enumerate() {
+            for b in &BristleShape::ALL[i + 1..] {
+                assert_ne!(roots(*a), roots(*b), "{} matches {}", a.name(), b.name());
+            }
+        }
+    }
+
+    fn projected(brush_projection: bool) -> crate::StrokeConfig {
+        let mut cfg = crate::StrokeConfig {
+            diameter: 20,
+            spacing: crate::spacing::SpacingMode::Fixed(100),
+            bristle: Some(tip()),
+            ..crate::StrokeConfig::default()
+        };
+        cfg.dynamics.shape.enabled = true;
+        cfg.dynamics.shape.brush_projection = brush_projection;
+        cfg
+    }
+
+    fn one_dab(cfg: crate::StrokeConfig, tilt: (f32, f32)) -> Vec<u8> {
+        let mut doc = transparent_doc(120, 120);
+        let mut stroke = crate::Stroke::begin_at(&doc, "0", cfg).unwrap();
+        stroke.sample_with(
+            &mut doc,
+            crate::StrokeSample {
+                x: 60.0,
+                y: 60.0,
+                pressure: 1.0,
+            },
+            crate::dynamics::DynamicsInput {
+                tilt_x: tilt.0,
+                tilt_y: tilt.1,
+                ..Default::default()
+            },
+        );
+        alpha_plane(&doc)
+    }
+
+    /// The painted box as `(left, top, right, bottom)`.
+    fn painted_box(alpha: &[u8]) -> (usize, usize, usize, usize) {
+        let on = |i: &usize| alpha[*i] > 0;
+        let xs = || (0..alpha.len()).filter(on).map(|i| i % 120);
+        let ys = || (0..alpha.len()).filter(on).map(|i| i / 120);
+        (
+            xs().min().unwrap(),
+            ys().min().unwrap(),
+            xs().max().unwrap(),
+            ys().max().unwrap(),
+        )
+    }
+
+    #[test]
+    fn projected_tilt_lengthens_and_turns_the_fan() {
+        let flat = painted_box(&one_dab(projected(true), (0.0, 0.0)));
+        let right = painted_box(&one_dab(projected(true), (60.0, 0.0)));
+        let down = painted_box(&one_dab(projected(true), (0.0, 80.0)));
+        let up = painted_box(&one_dab(projected(true), (0.0, -80.0)));
+        assert!(right.2 > flat.2 + 3, "{right:?} against {flat:?}");
+        assert!(down.3 > flat.3 + 3, "{down:?} against {flat:?}");
+        assert!(up.1 + 3 < flat.1, "{up:?} against {flat:?}");
+    }
+
+    #[test]
+    fn tilt_needs_brush_projection() {
+        let upright = one_dab(projected(false), (0.0, 0.0));
+        assert_eq!(one_dab(projected(false), (60.0, 30.0)), upright);
+        assert_eq!(one_dab(projected(true), (0.0, 0.0)), upright);
+    }
+
+    #[test]
+    fn projected_tilt_leans_a_bristle_mixer_dab() {
+        let bottom = |tilt_y: f32| {
+            let mut doc = transparent_doc(120, 120);
+            let options = crate::mixer::MixerOptions {
+                wet: 0.0,
+                load: 1.0,
+                mix: 0.0,
+                flow: 1.0,
+            };
+            let red = crate::Rgba {
+                r: 220,
+                g: 20,
+                b: 20,
+                a: 255,
+            };
+            let mut stroke =
+                crate::Stroke::begin_mixer(&doc, "0", projected(true), options, red, None).unwrap();
+            stroke.sample_with(
+                &mut doc,
+                crate::StrokeSample {
+                    x: 60.0,
+                    y: 60.0,
+                    pressure: 1.0,
+                },
+                crate::dynamics::DynamicsInput {
+                    tilt_y,
+                    ..Default::default()
+                },
+            );
+            painted_box(&alpha_plane(&doc)).3
+        };
+        assert!(bottom(80.0) > bottom(0.0) + 3);
+    }
+
+    #[test]
+    fn tilt_scale_zero_keeps_the_fan() {
+        let mut cfg = projected(true);
+        cfg.dynamics.shape.tilt_scale = 0;
+        assert_eq!(one_dab(cfg, (60.0, 30.0)), one_dab(cfg, (0.0, 0.0)));
+    }
+
+    #[test]
+    fn leaned_tracks_stay_inside_the_reach() {
+        for shape in BristleShape::ALL {
+            for lean in [[1.0, 0.0], [-0.7, 0.7], [0.1, -0.4]] {
+                let t = BristleTip {
+                    shape,
+                    stiffness: 0,
+                    length: MAX_LENGTH,
+                    ..tip()
+                };
+                let reach = t.leaned_reach(40.0, lean);
+                for track in t.tracks(40.0, 30.0, 1.0, lean, 11) {
+                    let far = track.tip[0].hypot(track.tip[1]) + track.half_width;
+                    assert!(far <= reach, "{} reaches {far} of {reach}", shape.name());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn bristle_tip_sanitizes() {
         let t = BristleTip {
             bristles: 200,
-            length: 200,
-            thickness: 200,
+            length: 900,
+            thickness: 900,
             stiffness: 200,
             ..BristleTip::default()
         }
         .sanitized();
         assert_eq!(
             (t.bristles, t.length, t.thickness, t.stiffness),
-            (100, 100, 100, 100)
+            (100, 500, 200, 100)
         );
     }
 

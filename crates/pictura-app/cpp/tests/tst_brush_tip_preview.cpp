@@ -60,7 +60,7 @@ bool choosePreset(pictura::BrushPresetPicker* picker, const QString& name)
     }
     for (int i = 0; i < grid->count(); ++i) {
         if (grid->item(i)->toolTip() == name) {
-            picker->choosePresetForTest(i);
+            picker->choosePresetForTest(grid->item(i)->data(Qt::UserRole).toInt());
             return true;
         }
     }
@@ -154,7 +154,13 @@ void BrushTipPreviewTest::fourAdditionalPresets()
     auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
     QVERIFY(grid);
     QCOMPARE(picker->presetCount(), 50);
-    QCOMPARE(grid->count(), 50);
+    QStringList listed;
+    for (int i = 0; i < grid->count(); ++i) {
+        if (grid->item(i)->data(Qt::UserRole).toInt() >= 0) {
+            listed.push_back(grid->item(i)->toolTip());
+        }
+    }
+    QCOMPARE(listed.size(), 50);
 
     const QStringList names{
         QStringLiteral("2B Pencil"),
@@ -162,9 +168,8 @@ void BrushTipPreviewTest::fourAdditionalPresets()
         QStringLiteral("Non-Photo Blue Pencil"),
         QStringLiteral("Paintbrush Oval 45 pixels Multiply"),
     };
-    const int first = picker->presetCount() - int(names.size());
-    for (int i = 0; i < names.size(); ++i) {
-        QCOMPARE(grid->item(first + i)->toolTip(), names.at(i));
+    for (const QString& name : names) {
+        QCOMPARE(listed.count(name), 1);
     }
 }
 

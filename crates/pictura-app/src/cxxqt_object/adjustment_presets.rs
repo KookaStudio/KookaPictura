@@ -24,6 +24,10 @@ pub mod ffi {
         type ReadPresetSet;
 
         fn preset_read_set(kind: i32, extension: &QString, bytes: &[u8]) -> Box<ReadPresetSet>;
+        fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString);
+        /// One brush record listed under `group`, or under no group when it is
+        /// empty. Empty when `native` is not a brush set.
+        fn preset_brush_with_group(native: &[u8], group: &QString) -> Vec<u8>;
         fn preset_set_error(set: &ReadPresetSet) -> QString;
         fn preset_set_warnings(set: &ReadPresetSet) -> QString;
         fn preset_set_size(set: &ReadPresetSet) -> i32;

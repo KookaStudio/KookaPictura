@@ -13,7 +13,7 @@ The codec SHALL decode at least one evidenced Photoshop-compatible variant of ea
 | Format | Required usable payload |
 |---|---|
 | `.aco` and `.ase` | Named swatches with source color model and components for supported RGB, CMYK, Lab, and Gray encodings |
-| `.abr` | CS6 v10 sampled brush tips with their linked names and supported tip settings |
+| `.abr` | Sampled brush tips from versions 6, 7, 9 and 10, subversions 1 and 2, with their linked names and supported tip settings |
 | `.grd` | Named solid gradients with color and opacity stops, locations and midpoints, including supported foreground/background references |
 | `.asl` | Named layer styles with supported effects and their values |
 | `.pat` | Named RGB and Grayscale tiles with a pattern identifier, dimensions and pixels |
@@ -35,6 +35,11 @@ The codec SHALL decode at least one evidenced Photoshop-compatible variant of ea
 
 - **WHEN** a probe or import encounters a wrong type, unknown version, invalid length or count, excessive nesting, or a truncated payload
 - **THEN** it returns a diagnostic and does not read past a record boundary, panic, or allocate in proportion to an unchecked value
+
+#### Scenario: Every modern brush file version decodes its sampled tips [preset_codec_abr_versions]
+
+- **WHEN** a sampled brush library of version 6, 7, 9 or 10 and subversion 1 or 2 is decoded
+- **THEN** each brush keeps its name and its own tip pixels, an empty section is not reported, and any other version is rejected with its number
 
 ### Requirement: Native sets and swatch interchange export
 
@@ -192,3 +197,50 @@ effects-only native style descriptors.
 
 - **WHEN** a native style preset with effects and `blendOptions` is encoded and decoded
 - **THEN** both descriptors are equal, and a legacy effects-only native style payload still decodes with no Blending Options
+
+### Requirement: ABR bristle tips
+
+The `.abr` decoder SHALL read bristle (`dBrush`) tips into presets that keep the
+whole descriptor and expose the shape code, Bristles, Length, Thickness, and
+Stiffness as percentages clamped to Photoshop's ranges. It SHALL accept percent
+units and bare fractions. A tip with an unknown shape or a missing setting SHALL
+be skipped and reported, and a kept setting that is not applied SHALL be
+reported. A native set SHALL round-trip these presets. The key names are not
+documented by Adobe, so the evidence SHALL be recorded beside the codec.
+
+#### Scenario: Bristle presets decode [preset_codec_bristle]
+
+- **WHEN** a library holds one bristle brush in percent units and one in bare fractions
+- **THEN** both decode in order to the same percentages, and a native set preserves them
+
+#### Scenario: Bristle values clamp [preset_codec_bristle_clamp]
+
+- **WHEN** a bristle tip stores values far above Photoshop's ranges
+- **THEN** they read as the range maxima
+
+#### Scenario: Unusable bristle tips are reported [preset_codec_bristle_partial]
+
+- **WHEN** a library holds an unknown shape, a missing setting, an erodible tip, and a bristle tip with clumping
+- **THEN** only the last is imported and each of the four is named in the report
+
+#### Scenario: Photoshop CS6 bristle files import [preset_codec_bristle_cs6]
+
+- **WHEN** a bristle brush saved from Photoshop CS6 is imported
+- **THEN** its shape and settings match what CS6 shows
+
+### Requirement: Native sets compress sampled brush tips
+
+A native brush set SHALL store sampled tip pixels losslessly compressed. It SHALL
+still read sets that hold raw tip pixels. Reading and writing SHALL limit the
+total uncompressed tip pixels of a set, and reading SHALL check that limit before
+it allocates.
+
+#### Scenario: Compressed and raw tips read back equal [preset_codec_tip_compressed]
+
+- **WHEN** a sampled brush is saved to a native set and read back, and a set with raw tip pixels is read
+- **THEN** both yield the original pixels and settings, and the saved set is smaller than the raw pixels
+
+#### Scenario: Bad compressed tips are rejected [preset_codec_tip_bounds]
+
+- **WHEN** a set declares a tip whose data is invalid, does not match its size, or exceeds the limit
+- **THEN** reading fails with a diagnostic and does not allocate the declared size

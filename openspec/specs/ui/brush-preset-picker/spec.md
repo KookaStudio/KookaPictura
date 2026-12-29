@@ -258,7 +258,7 @@ paint; cancelling SHALL leave the library unchanged.
 #### Scenario: Unsupported library entries are not enabled no-ops
 
 - **WHEN** the cog menu is opened
-- **THEN** entries the app does not support (New Brush Group…, Get More Brushes…, Converted Legacy Tool Presets, Legacy Brushes) are present and disabled
+- **THEN** entries the app does not support (Get More Brushes…, Converted Legacy Tool Presets, Legacy Brushes) are present and disabled
 
 ### Requirement: New Brush preset applies saved options
 
@@ -306,3 +306,132 @@ The Brush Preset picker SHALL present a compact variant for the Mixer Brush with
 #### Scenario: Compact Mixer picker pressure warning [bpp_mixer_warning]
 - **WHEN** a pressure-based Size Control is chosen without tablet pressure
 - **THEN** the warning icon appears beside the Size Control and disappears when pressure is available or Off is chosen
+
+### Requirement: Imported bristle presets apply
+
+Choosing an imported bristle preset SHALL turn the bristle toggle on, set its
+Shape, Bristles, Length, Thickness, and Stiffness, set the size, angle, and
+spacing, and leave no sampled tip selected. The preset SHALL have a thumbnail.
+
+#### Scenario: An imported bristle brush is chosen [bpp_imported_bristle]
+
+- **WHEN** an `.abr` file with one bristle brush is imported and that brush is chosen
+- **THEN** the controller reports a bristle tip with the file's shape, settings, size, and spacing
+
+### Requirement: Brush sections and search
+
+The Brush Preset picker SHALL list brushes under section headers. Built-in
+brushes SHALL be grouped as General, Dry Media, Wet Media, and Special Effects
+Brushes. Brushes imported from a `.abr` file SHALL be grouped under its file name,
+and that name SHALL survive saving the library. Other brushes SHALL be under My
+Brushes. A group the user chose SHALL take the place of these sections. Clicking a header SHALL collapse or expand its section.
+
+The Search Brushes field SHALL be visible by default whenever the grid is. It
+SHALL keep the brushes whose own name or section name contains the text, ignoring
+case, including those in collapsed sections. Show Search Bar SHALL hide it.
+
+#### Scenario: Built-in brushes are listed in families [bpp_sections]
+
+- **WHEN** the picker opens with the default library
+- **THEN** every brush is under one of the four families and each header takes a full row
+
+#### Scenario: An imported file is a section [bpp_section_import]
+
+- **WHEN** a `.abr` file is imported and the library is saved and read back
+- **THEN** its brushes are listed under the file name both times
+
+#### Scenario: A header collapses its section [bpp_section_collapse]
+
+- **WHEN** a header is clicked, a brush in it is searched for, and the header is clicked again
+- **THEN** the brushes hide, the search still finds the brush, and all of them return without changing the current brush
+
+#### Scenario: Search is ready when the picker opens [bpp_search_default]
+
+- **WHEN** the picker opens and part of a brush or section name is typed
+- **THEN** the search field is already visible and only matching brushes and their headers remain
+
+### Requirement: Brush groups
+
+The user SHALL be able to edit the picker's sections as groups. New Brush Group…
+SHALL ask for a name and move the selected brushes into the new group. Ctrl or
+Shift with a click SHALL extend the selection without changing the current brush.
+A header's context menu SHALL offer Rename Group…, Move Group Up, and Move Group
+Down. A brush's context menu SHALL offer Move to Group with every group and
+default section. Dragging the selected brushes onto a section SHALL move them
+there, and dragging a header onto a section SHALL give the group that place.
+
+Moved brushes SHALL be listed last in their group. A name another group has,
+ignoring case, SHALL be refused. A group without brushes SHALL NOT be listed.
+Groups, their order, and their brushes SHALL survive saving the library, and a
+group edit SHALL keep the current brush. The picker SHALL stay open while its
+menus and dialogs are used.
+
+#### Scenario: A group is created from the selection [bpg_create]
+
+- **WHEN** two brushes are selected and New Brush Group… is given a name
+- **THEN** a last section with that name holds both, also after a save, and the current brush is the same
+
+#### Scenario: A group is renamed [bpg_rename]
+
+- **WHEN** a collapsed group is renamed
+- **THEN** it keeps its place, its brushes, and its collapsed state under the new name
+
+#### Scenario: A taken name is refused [bpg_taken]
+
+- **WHEN** a group is given another group's name in different case
+- **THEN** a warning is shown and the groups do not change
+
+#### Scenario: A brush moves to another group [bpg_move_brush]
+
+- **WHEN** a brush is moved to another group and back
+- **THEN** it is last in each group in turn, and the group order does not change
+
+#### Scenario: A group moves [bpg_move_group]
+
+- **WHEN** the first group is moved down
+- **THEN** it is second, also after a save, and it cannot have been moved up before
+
+#### Scenario: Dragging moves brushes and groups [bpg_drag]
+
+- **WHEN** two brushes are dropped on a section and a header is dropped on another section
+- **THEN** the brushes are in that section and the group is at the other's place
+
+#### Scenario: Appended defaults keep the order [bpg_append]
+
+- **WHEN** a group is moved and the default brushes are appended
+- **THEN** the group order does not change
+
+### Requirement: New Brush keeps a bristle tip
+
+New Brush Preset SHALL save a bristle tip as a bristle preset with its Shape,
+Bristles, Length, Thickness, Stiffness, angle, and spacing. Capture Brush Size in
+Preset, Include Tool Settings, and Include Color SHALL apply to it as to other
+presets. The Dual Brush tip list SHALL NOT offer it. Tip previews SHALL show the
+whole of a bristle tip's tracks.
+
+#### Scenario: A bristle tip is saved as a preset [bpb_author]
+
+- **WHEN** bristle presets with and without size and tool settings are created, saved, read back, and chosen
+- **THEN** both restore the bristle settings, only the first restores size and opacity, and neither is a Dual Brush tip
+
+#### Scenario: Long bristles fit the preview [bpb_preview]
+
+- **WHEN** a 200 px bristle tip at 500 % Length is drawn as an icon in each shape
+- **THEN** no track touches the icon's edge
+
+### Requirement: Group order and reserved names
+
+Moving a brush SHALL NOT change the order of the remaining groups, also when the
+library interleaves them or the brush was the first of its group. A stored group
+with the name of the recent section SHALL be listed as an ordinary group under a
+different name.
+
+#### Scenario: A group's first brush moves away [bpg_order]
+
+- **WHEN** the first brush of a group, or every built-in brush of a family that holds other brushes, is moved to another group
+- **THEN** the groups keep their order
+
+#### Scenario: A file is named like the recent section [bpg_reserved]
+
+- **WHEN** `Recent Brushes.abr` is imported and its group is renamed
+- **THEN** the group is listed as `Recent Brushes 2` and then under its new name

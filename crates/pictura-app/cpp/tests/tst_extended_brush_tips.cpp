@@ -22,6 +22,7 @@
 #include "commands.h"
 #include "new_brush_dialog.h"
 #include "options_bar.h"
+#include "paint_tip.h"
 #include "panels/brush_panel.h"
 #include "panels/brush_preset_picker.h"
 #include "panels/numeric_field.h"
@@ -277,6 +278,8 @@ private slots:
     void pickerMenuAndNewBrushDialog();
     void newBrushKeepsDabGeometry();
     void newBrushOptionsRoundTrip();
+    void newBristleBrushKeepsItsSettings();
+    void bristlePreviewsFitTheirIcon();
     void pickerRenameDeleteAndSearch();
     void erodiblePreviewFollowsWearAndSharpen();
     void cancelledStrokeRestoresTipWear();
@@ -481,7 +484,7 @@ void ExtendedBrushTipsTest::standardPresetsStillPaint()
     fixture.controller->setForeground(Qt::black);
     const int hardRound9 = gridRowForName(picker, QStringLiteral("Hard Round 9"));
     QVERIFY(hardRound9 >= 0);
-    picker->choosePresetForTest(hardRound9);
+    picker->choosePresetForTest(grid->item(hardRound9)->data(Qt::UserRole).toInt());
     auto* view = fixture.window->activeView();
     const QImage beforeHard = view->image();
     fixture.draw(true);
@@ -489,7 +492,7 @@ void ExtendedBrushTipsTest::standardPresetsStillPaint()
     QVERIFY(view->image() != beforeHard);
     const int softRound21 = gridRowForName(picker, QStringLiteral("Soft Round 21"));
     QVERIFY(softRound21 >= 0);
-    picker->choosePresetForTest(softRound21);
+    picker->choosePresetForTest(grid->item(softRound21)->data(Qt::UserRole).toInt());
     const QImage beforeSoft = view->image();
     fixture.draw(true);
     QCoreApplication::processEvents();
@@ -541,7 +544,7 @@ void ExtendedBrushTipsTest::pickerMenuAndNewBrushDialog()
     auto* getMore = menu->findChild<QAction*>(QStringLiteral("brushPickerActionGetMore"));
     QVERIFY(getMore && !getMore->isEnabled());
     auto* group = menu->findChild<QAction*>(QStringLiteral("brushPickerActionNewGroup"));
-    QVERIFY(group && !group->isEnabled());
+    QVERIFY(group && group->isEnabled());
 
     auto& store = PresetStore::current();
     const int count = store.rows(PresetType::Brushes).size();
@@ -670,6 +673,94 @@ void ExtendedBrushTipsTest::newBrushOptionsRoundTrip()
     QCOMPARE(fixture.paint->mode(), QStringLiteral("multiply"));
 }
 
+void ExtendedBrushTipsTest::newBristleBrushKeepsItsSettings()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto* paint = fixture.paint;
+    auto& store = PresetStore::current();
+    const int first = store.rows(PresetType::Brushes).size();
+    paint->setBristleEnabled(true);
+    paint->setBristleShape(7);
+    paint->setBristleDensity(41);
+    paint->setBristleLength(430);
+    paint->setBristleThickness(160);
+    paint->setBristleStiffness(23);
+    paint->setTipAngle(35);
+    paint->setSpacing(12);
+    paint->setSize(64);
+    paint->setOpacity(54);
+    paint->setFlow(100);
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Bristle Sized"), true));
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Bristle Tip Only"), true, false, false));
+
+    QTemporaryDir directory;
+    const QString file = directory.filePath(QStringLiteral("brushes.kpset"));
+    const auto rows = store.rows(PresetType::Brushes);
+    QCOMPARE(rows.size(), first + 2);
+    QVERIFY(savePresetFile(file, PresetType::Brushes, {rows.at(first), rows.at(first + 1)}));
+    const auto loaded = readPresetFile(file, PresetType::Brushes);
+    QVERIFY2(loaded.ok, qPrintable(loaded.diagnostics));
+    QVERIFY(hasInk(loaded.rows.first().preview));
+    QVERIFY(store.replace(PresetType::Brushes, loaded.rows));
+
+    // A bristle tip cannot be a Dual Brush tip.
+    auto* dual = fixture.window->findChild<QComboBox*>(QStringLiteral("dynDualTip"));
+    QVERIFY(dual && dual->count() > 0);
+    QCOMPARE(dual->findText(QStringLiteral("Bristle Sized")), -1);
+
+    for (const int index : {0, 1}) {
+        paint->setBristleEnabled(false);
+        paint->setBristleShape(0);
+        paint->setBristleDensity(50);
+        paint->setBristleLength(50);
+        paint->setBristleThickness(50);
+        paint->setBristleStiffness(50);
+        paint->setTipAngle(0);
+        paint->setSpacing(25);
+        paint->setSize(20);
+        paint->setOpacity(93);
+        picker->choosePresetForTest(index);
+        QVERIFY(paint->bristleEnabled());
+        QCOMPARE(paint->sampledSize(), 0);
+        QCOMPARE(paint->bristleShape(), 7);
+        QCOMPARE(paint->bristleDensity(), 41);
+        QCOMPARE(paint->bristleLength(), 430);
+        QCOMPARE(paint->bristleThickness(), 160);
+        QCOMPARE(paint->bristleStiffness(), 23);
+        QCOMPARE(paint->tipAngle(), 35);
+        QCOMPARE(paint->spacing(), 12);
+        QCOMPARE(paint->size(), index == 0 ? 64 : 20);
+        QCOMPARE(paint->opacity(), index == 0 ? 54 : 93);
+    }
+    QVERIFY(store.reset(PresetType::Brushes, false));
+}
+
+void ExtendedBrushTipsTest::bristlePreviewsFitTheirIcon()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* paint = fixture.paint;
+    paint->setBristleEnabled(true);
+    paint->setBristleLength(500);
+    paint->setBristleThickness(200);
+    paint->setSize(200);
+    for (int shape = 0; shape < pictura::PaintOptions::kBristleShapeCount; ++shape) {
+        paint->setBristleShape(shape);
+        const QImage icon =
+            BrushPresetPicker::tipIcon(pictura::paintTip(*paint), 64).toImage();
+        QVERIFY(hasInk(icon));
+        for (int i = 0; i < 64; ++i) {
+            QCOMPARE(icon.pixelColor(i, 0).alpha(), 0);
+            QCOMPARE(icon.pixelColor(i, 63).alpha(), 0);
+            QCOMPARE(icon.pixelColor(0, i).alpha(), 0);
+            QCOMPARE(icon.pixelColor(63, i).alpha(), 0);
+        }
+    }
+}
+
 void ExtendedBrushTipsTest::pickerRenameDeleteAndSearch()
 {
     Fixture fixture;
@@ -693,12 +784,11 @@ void ExtendedBrushTipsTest::pickerRenameDeleteAndSearch()
     QVERIFY(menu);
     auto* searchAction = menu->findChild<QAction*>(QStringLiteral("brushPickerActionSearch"));
     QVERIFY(searchAction);
-    searchAction->trigger();
     auto* search = picker->findChild<QLineEdit*>(QStringLiteral("brushPickerSearch"));
     QVERIFY(search && !search->isHidden());
     search->setText(QStringLiteral("Renamed"));
-    QCOMPARE(grid->count(), 1);
-    QCOMPARE(grid->item(0)->toolTip(), QStringLiteral("Renamed Brush"));
+    QCOMPARE(grid->count(), 2);
+    QCOMPARE(grid->item(1)->toolTip(), QStringLiteral("Renamed Brush"));
     search->clear();
     searchAction->trigger();
     QVERIFY(search->isHidden());

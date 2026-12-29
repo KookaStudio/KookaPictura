@@ -544,11 +544,13 @@ pub(super) fn wide(reader: &mut Reader<'_>) -> Result<String, Diagnostic> {
     utf16(reader, size)
 }
 
+/// A preset's display name, without the NUL that ends Photoshop's strings.
 pub(super) fn named(desc: &ActionDescriptor) -> String {
-    match item(desc, b"Nm  ") {
-        Some(ActionValue::Text(name)) => name.clone(),
-        _ => desc.name.clone(),
-    }
+    let name = match item(desc, b"Nm  ") {
+        Some(ActionValue::Text(name)) => name,
+        _ => &desc.name,
+    };
+    name.trim_end_matches('\0').to_owned()
 }
 
 pub(super) fn push(report: &mut Import, name: String, payload: Payload) {

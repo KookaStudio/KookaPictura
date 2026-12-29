@@ -2,9 +2,11 @@ use crate::cxxqt_object::shapes::custom_shape_metadata;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
-    decode, encode_asl, encode_grouped_ase, encode_native, encode_pat, encode_swatches,
-    AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Swatch, SwatchRole,
+    bristle_settings, decode, encode_asl, encode_grouped_ase, encode_native, encode_pat,
+    encode_swatches, AseLayoutItem, BristleSettings, Color, Format, Kind, Library, Payload, Preset,
+    Swatch, SwatchRole,
 };
+use pictura_paint::{BristleDab, BristleShape, BristleTip};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -60,6 +62,39 @@ pub(super) fn preset_read_set(code: i32, extension: &QString, bytes: &[u8]) -> B
             warnings: String::new(),
         },
     })
+}
+
+/// Record the section every brush of `set` is listed under in its opaque data,
+/// which native sets keep.
+pub(super) fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString) {
+    let opaque = json!({ "group": group.to_string() }).to_string();
+    for entry in set.library.iter_mut().flat_map(|l| &mut l.entries) {
+        if matches!(entry.payload, Payload::Brush(_) | Payload::Bristle(_)) {
+            entry.opaque = opaque.clone().into_bytes();
+        }
+    }
+}
+
+pub(super) fn preset_brush_with_group(native: &[u8], group: &QString) -> Vec<u8> {
+    let Ok(import) = decode(Kind::Brushes, Format::Native, native) else {
+        return Vec::new();
+    };
+    let mut library = import.library;
+    for entry in &mut library.entries {
+        let mut data = serde_json::from_slice::<serde_json::Map<String, Value>>(&entry.opaque)
+            .unwrap_or_default();
+        if group.is_empty() {
+            data.remove("group");
+        } else {
+            data.insert("group".into(), json!(group.to_string()));
+        }
+        entry.opaque = if data.is_empty() {
+            Vec::new()
+        } else {
+            Value::Object(data).to_string().into_bytes()
+        };
+    }
+    encode_native(&library).unwrap_or_default()
 }
 
 pub(super) fn preset_set_error(set: &ReadPresetSet) -> QString {
@@ -127,7 +162,7 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
     let Some(row) = row(set, index) else {
         return QString::default();
     };
-    let values = match &row.payload {
+    let mut values = match &row.payload {
         Payload::BuiltIn(index) => json!({ "index": index }),
         Payload::Contour(values) => {
             let pairs = values
@@ -166,28 +201,27 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
                 "angle": number(tip, b"Angl").unwrap_or(0.0),
                 "roundness": number(tip, b"Rndn").unwrap_or(100.0),
             });
-            if matches!(
-                item(&brush.settings, b"PszK"),
-                Some(ActionValue::Boolean(true))
-            ) {
-                values["keepSize"] = json!(true);
-            }
-            if let Some(options) = item(&brush.settings, b"POpt").and_then(object) {
-                let mode = match item(options, b"Md  ") {
-                    Some(ActionValue::Text(mode)) => Some(mode),
-                    _ => None,
-                };
-                values["toolSettings"] = json!({
-                    "opacity": number(options, b"Opct"),
-                    "flow": number(options, b"Flw "),
-                    "mode": mode,
-                });
-            }
-            if let Some(ActionValue::Text(color)) = item(&brush.settings, b"Clr ") {
-                values["fgColor"] = json!(color);
-            }
+            add_brush_options(&brush.settings, &mut values);
             values
         }
+        Payload::Bristle(brush) => bristle_tip(brush).map_or(Value::Null, |(bristle, values)| {
+            let tip = item(brush, b"Brsh").and_then(object).unwrap_or(brush);
+            let mut values = json!({
+                "size": number(tip, b"Dmtr").unwrap_or(25.0),
+                "spacing": number(tip, b"Spcn").unwrap_or(25.0),
+                "angle": number(tip, b"Angl").unwrap_or(0.0),
+                "roundness": 100,
+                "bristle": {
+                    "shape": bristle.shape.to_index(),
+                    "density": values.density.round(),
+                    "length": values.length.round(),
+                    "thickness": values.thickness.round(),
+                    "stiffness": values.stiffness.round(),
+                },
+            });
+            add_brush_options(brush, &mut values);
+            values
+        }),
         Payload::Gradient(values) => {
             let colors = list(values, b"Clrs").into_iter().flatten().filter_map(|stop| {
                 let stop = object(stop)?;
@@ -209,7 +243,69 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
         }
         _ => Value::Null,
     };
+    if set
+        .library
+        .as_ref()
+        .is_some_and(|l| l.kind == Kind::Brushes)
+        && values.is_object()
+    {
+        if let Ok(Value::Object(mut opaque)) = serde_json::from_slice::<Value>(&row.opaque) {
+            if let Some(group @ Value::String(_)) = opaque.remove("group") {
+                values["group"] = group;
+            }
+        }
+    }
     QString::from(values.to_string().as_str())
+}
+
+/// The choices the New Brush dialog stored with a brush.
+fn add_brush_options(settings: &ActionDescriptor, values: &mut Value) {
+    use pictura_codec::preset_library::{item, number, object};
+    if matches!(item(settings, b"PszK"), Some(ActionValue::Boolean(true))) {
+        values["keepSize"] = json!(true);
+    }
+    if let Some(options) = item(settings, b"POpt").and_then(object) {
+        let mode = match item(options, b"Md  ") {
+            Some(ActionValue::Text(mode)) => Some(mode),
+            _ => None,
+        };
+        values["toolSettings"] = json!({
+            "opacity": number(options, b"Opct"),
+            "flow": number(options, b"Flw "),
+            "mode": mode,
+        });
+    }
+    if let Some(ActionValue::Text(color)) = item(settings, b"Clr ") {
+        values["fgColor"] = json!(color);
+    }
+}
+
+/// A Bristle row's tip as the paint engine takes it, with the decoded values.
+fn bristle_tip(brush: &ActionDescriptor) -> Option<(BristleTip, BristleSettings)> {
+    let values = bristle_settings(brush)?;
+    let tip = BristleTip {
+        shape: BristleShape::from_abr_code(i32::from(values.shape))?,
+        bristles: values.density.round() as u8,
+        length: values.length.round() as u16,
+        thickness: values.thickness.round() as u16,
+        stiffness: values.stiffness.round() as u8,
+    };
+    Some((tip, values))
+}
+
+/// One dab of `tip`, scaled so its longest track fits the thumbnail.
+fn bristle_thumbnail(tip: BristleTip, edge: u32) -> QImage {
+    let centre = edge as f32 / 2.0;
+    let diameter = 2.0 * centre / (tip.reach(2.0));
+    let dab = BristleDab::new(tip, diameter.max(1.0), -90.0, 1.0, 0);
+    let rgba = (0..edge * edge)
+        .flat_map(|i| {
+            let (x, y) = ((i % edge) as f32 + 0.5, (i / edge) as f32 + 0.5);
+            let coverage = dab.coverage(x - centre, y - centre);
+            [110, 110, 110, (coverage * 255.0).round() as u8]
+        })
+        .collect();
+    super::super::image_view::rgba_image(rgba, edge as i32, edge as i32)
 }
 
 pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
@@ -239,6 +335,12 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
             .flat_map(|alpha| [0, 0, 0, alpha])
             .collect();
         return super::super::image_view::rgba_image(rgba, EDGE as i32, EDGE as i32);
+    }
+    if let Payload::Bristle(brush) = &row.payload {
+        let Some((tip, _)) = bristle_tip(brush) else {
+            return QImage::default();
+        };
+        return bristle_thumbnail(tip, EDGE);
     }
     let (width, height) = match &row.payload {
         Payload::Brush(brush) => (brush.width, brush.height),

@@ -348,11 +348,12 @@ impl MixerBrush {
             ^ (cx.to_bits() as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9)
             ^ (cy.to_bits() as u64);
         self.bristle_dab_index = self.bristle_dab_index.wrapping_add(1);
-        let dab = BristleDab::new(
+        let dab = BristleDab::leaned(
             tip,
             cfg.diameter as f32,
             tangent + cfg.angle_deg as f32,
             1.0,
+            cfg.bristle_lean,
             seed,
         );
         let count = dab.track_count();

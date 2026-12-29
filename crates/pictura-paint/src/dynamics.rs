@@ -491,6 +491,16 @@ impl Dynamics {
         Rgba { r, g, b, a: out.a }
     }
 
+    /// Brush Projection for a bristle tip: the tilt as a canvas vector whose
+    /// length is 1 at 90°, scaled by Tilt Scale. Zero while projection is off.
+    pub fn bristle_lean(&self, input: DynamicsInput) -> [f32; 2] {
+        if !self.shape.enabled || !self.shape.brush_projection {
+            return [0.0; 2];
+        }
+        let scale = self.shape.tilt_scale as f32 / 100.0 / 90.0;
+        [input.tilt_x, input.tilt_y].map(|tilt| tilt.clamp(-90.0, 90.0) * scale)
+    }
+
     /// Brush Projection: tilt turns and flattens the tip.
     pub fn projected_tip(&self, angle: i32, roundness: u8, input: DynamicsInput) -> (i32, u8) {
         if !self.shape.enabled || !self.shape.brush_projection {

@@ -37,6 +37,8 @@ struct SwatchGroup {
 };
 
 using SwatchGroups = QList<SwatchGroup>;
+// The group a brush is listed under; absent for a brush in its default section.
+inline const QString brushGroupKey = QStringLiteral("group");
 inline const QString swatchGroupKey = QStringLiteral("swatchGroup");
 
 struct PresetImport {
@@ -53,8 +55,11 @@ QString presetTypeName(PresetType type);
 QString presetFileFilter(PresetType type, bool save);
 QString presetLibraryFolder(PresetType type);
 QStringList discoveredPresetFiles(PresetType type);
-PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes);
+PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes,
+                               const QString& brushGroup = {});
 PresetImport readPresetFile(const QString& path, PresetType type);
+// List `row` under `group`, or under its default section when it is empty.
+bool setBrushGroup(PresetRow& row, const QString& group);
 bool savePresetFile(const QString& path, PresetType type, const PresetRows& rows, QString* error = nullptr);
 
 struct SwatchExport {

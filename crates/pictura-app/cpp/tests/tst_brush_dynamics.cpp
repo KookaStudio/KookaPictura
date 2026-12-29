@@ -393,11 +393,11 @@ void BrushDynamicsTest::brushTipPreviewsFollowLightFamily()
         return inkOf(pictura::BrushPresetPicker::tipIcon(pictura::paintTip(*paint), 32).toImage());
     };
     const auto gridInk = [grid, &inkOf]() {
-        return inkOf(grid->item(0)->icon().pixmap(32, 32).toImage());
+        return inkOf(grid->item(1)->icon().pixmap(32, 32).toImage());
     };
     // The tip icon stops above the bottom 8 px, where the size label sits.
     const auto labelInk = [grid, &inkOf]() {
-        return inkOf(grid->item(0)->icon().pixmap(32, 32).toImage(), 24);
+        return inkOf(grid->item(1)->icon().pixmap(32, 32).toImage(), 24);
     };
     QVERIFY2(panelInk().lightness() > 200, "the dark family paints a light panel preview");
     QVERIFY2(buttonInk().lightness() > 200, "the dark family paints a light tip button");

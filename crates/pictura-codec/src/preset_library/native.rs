@@ -1,9 +1,16 @@
+use std::io::{Read, Write};
+
+use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
+
 use super::{
     count, error, expect, finish, push_len, Brush, Color, Contour, ContourPoint, Diagnostic,
     Import, Kind, Library, PatternPixels, Payload, Preset, Reader, Shape, Swatch, SwatchRole,
     MAX_ENTRIES, MAX_LIBRARY_BYTES, MAX_NAME_UNITS,
 };
 use crate::action_descriptor::{read_action_descriptor, write_action_descriptor, ActionDescriptor};
+
+/// The tip pixels one library may hold once inflated.
+const MAX_TIP_BYTES: usize = 512 * 1024 * 1024;
 
 const MAGIC: &[u8] = b"KPPRESET\0\x01";
 
@@ -18,6 +25,7 @@ pub(super) fn decode_native(kind: Kind, reader: &mut Reader<'_>) -> Result<Impor
     let entries = reader.u32()?;
     let entries = count(reader, entries, 13)?;
     let mut result = Import::new(kind);
+    let mut tip_budget = MAX_TIP_BYTES;
     for _ in 0..entries {
         let length = reader.u32()? as usize;
         let mut record = Reader::new(reader.take(length)?);
@@ -33,7 +41,7 @@ pub(super) fn decode_native(kind: Kind, reader: &mut Reader<'_>) -> Result<Impor
             .to_string();
         let opaque_length = record.u32()? as usize;
         let opaque = record.take(opaque_length)?.to_vec();
-        let payload = read_payload(kind, &mut record)?;
+        let payload = read_payload(kind, &mut record, &mut tip_budget)?;
         finish(&record)?;
         result.library.entries.push(Preset {
             name,
@@ -48,6 +56,17 @@ pub(super) fn decode_native(kind: Kind, reader: &mut Reader<'_>) -> Result<Impor
 pub fn encode_native(library: &Library) -> Result<Vec<u8>, Diagnostic> {
     if library.entries.len() > MAX_ENTRIES {
         return Err(error(0, "too many presets"));
+    }
+    let tip_bytes: usize = library
+        .entries
+        .iter()
+        .map(|entry| match &entry.payload {
+            Payload::Brush(brush) => brush.coverage.len(),
+            _ => 0,
+        })
+        .sum();
+    if tip_bytes > MAX_TIP_BYTES {
+        return Err(error(0, "brush tips exceed the library's pixel limit"));
     }
     let mut out = MAGIC.to_vec();
     out.push(library.kind as u8);
@@ -72,7 +91,11 @@ pub fn encode_native(library: &Library) -> Result<Vec<u8>, Diagnostic> {
     Ok(out)
 }
 
-fn read_payload(kind: Kind, reader: &mut Reader<'_>) -> Result<Payload, Diagnostic> {
+fn read_payload(
+    kind: Kind,
+    reader: &mut Reader<'_>,
+    tip_budget: &mut usize,
+) -> Result<Payload, Diagnostic> {
     Ok(match (kind, reader.u8()?) {
         (kind, 0) if kind != Kind::Swatches => Payload::BuiltIn(reader.u16()?),
         (Kind::Swatches, 1) => {
@@ -159,6 +182,24 @@ fn read_payload(kind: Kind, reader: &mut Reader<'_>) -> Result<Payload, Diagnost
                 settings: read_descriptor(reader)?,
             })
         }
+        (Kind::Brushes, 10) => {
+            let width = reader.u32()?;
+            let height = reader.u32()?;
+            let packed = blob(reader)?;
+            Payload::Brush(Brush {
+                width,
+                height,
+                coverage: inflate_tip(width, height, packed, tip_budget)?,
+                settings: read_descriptor(reader)?,
+            })
+        }
+        (Kind::Brushes, 9) => {
+            let settings = read_descriptor(reader)?;
+            if super::bristle_settings(&settings).is_none() {
+                return Err(error(reader.pos, "invalid native bristle brush"));
+            }
+            Payload::Bristle(settings)
+        }
         _ => {
             return Err(error(
                 reader.pos,
@@ -223,11 +264,17 @@ fn write_payload(kind: Kind, payload: &Payload, out: &mut Vec<u8>) -> Result<(),
         (Kind::Tools, Payload::Tool(desc)) => write_descriptor(out, 7, desc)?,
         (Kind::Brushes, Payload::Brush(brush)) => {
             check_raster(brush.width, brush.height, 1, brush.coverage.len())?;
-            out.push(8);
+            out.push(10);
             out.extend_from_slice(&brush.width.to_be_bytes());
             out.extend_from_slice(&brush.height.to_be_bytes());
-            write_blob(out, &brush.coverage)?;
+            write_blob(out, &deflate_tip(&brush.coverage)?)?;
             write_blob(out, &write_action_descriptor(&brush.settings, false))?;
+        }
+        (Kind::Brushes, Payload::Bristle(settings)) => {
+            if super::bristle_settings(settings).is_none() {
+                return Err(error(out.len(), "invalid native bristle brush"));
+            }
+            write_descriptor(out, 9, settings)?;
         }
         _ => {
             return Err(error(
@@ -251,6 +298,38 @@ fn write_blob(out: &mut Vec<u8>, blob: &[u8]) -> Result<(), Diagnostic> {
     push_len(out, blob.len())?;
     out.extend_from_slice(blob);
     Ok(())
+}
+
+fn deflate_tip(coverage: &[u8]) -> Result<Vec<u8>, Diagnostic> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+    encoder
+        .write_all(coverage)
+        .and_then(|()| encoder.finish())
+        .map_err(|e| error(0, format!("cannot compress brush tip: {e}")))
+}
+
+/// Inflate a tip of exactly `width` × `height` bytes, taking them from `budget`
+/// before allocating so a crafted set cannot expand without bound.
+fn inflate_tip(
+    width: u32,
+    height: u32,
+    packed: &[u8],
+    budget: &mut usize,
+) -> Result<Vec<u8>, Diagnostic> {
+    let length = (width as usize)
+        .checked_mul(height as usize)
+        .filter(|length| *length > 0)
+        .ok_or_else(|| error(0, "invalid native preset raster size"))?;
+    *budget = budget
+        .checked_sub(length)
+        .ok_or_else(|| error(0, "brush tips exceed the library's pixel limit"))?;
+    let mut coverage = Vec::new();
+    ZlibDecoder::new(packed)
+        .take(length as u64 + 1)
+        .read_to_end(&mut coverage)
+        .map_err(|_| error(0, "invalid native brush tip data"))?;
+    check_raster(width, height, 1, coverage.len())?;
+    Ok(coverage)
 }
 
 fn check_raster(width: u32, height: u32, channels: usize, length: usize) -> Result<(), Diagnostic> {

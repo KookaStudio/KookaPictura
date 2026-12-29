@@ -130,8 +130,13 @@ bool encodeRows(const PresetRows& rows, QByteArray* input, QString* error)
 {
     for (const auto& row : rows) {
         const auto name = row.name.toUtf8();
-        if (input->size() + name.size() + row.native.size() + 8 > maxPresetBytes || row.native.isEmpty()) {
+        if (row.native.isEmpty()) {
             return fail(error, QObject::tr("Cannot encode preset %1.").arg(row.name));
+        }
+        if (input->size() + name.size() + row.native.size() + 8 > maxPresetBytes) {
+            return fail(error, QObject::tr("The preset library is full: %1 does not fit within %2 MB. "
+                                           "Delete some presets and try again.")
+                                   .arg(row.name).arg(maxPresetBytes / (1024 * 1024)));
         }
         for (const auto* field : {&name, &row.native}) {
             const auto length = qToBigEndian(quint32(field->size()));
@@ -376,7 +381,23 @@ QStringList discoveredPresetFiles(PresetType type)
     return files;
 }
 
-PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes)
+bool setBrushGroup(PresetRow& row, const QString& group)
+{
+    auto native = asBytes(preset_brush_with_group(slice(row.native), group));
+    if (native.isEmpty()) {
+        return false;
+    }
+    row.native = std::move(native);
+    if (group.isEmpty()) {
+        row.values.remove(brushGroupKey);
+    } else {
+        row.values.insert(brushGroupKey, group);
+    }
+    return true;
+}
+
+PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes,
+                               const QString& brushGroup)
 {
     if (type == PresetType::Swatches && extension.compare(QStringLiteral("kpset"), Qt::CaseInsensitive) == 0
         && bytes.startsWith(groupedSwatchMagic)) {
@@ -407,7 +428,10 @@ PresetImport readPresetLibrary(PresetType type, const QString& extension, const 
         if (!validateGroups(report.swatchGroups, report.rows)) return invalid();
         return report;
     }
-    const auto read = preset_read_set(int(type), extension, slice(bytes));
+    auto read = preset_read_set(int(type), extension, slice(bytes));
+    if (!brushGroup.isEmpty()) {
+        preset_set_brush_group(*read, brushGroup);
+    }
     const auto error = preset_set_error(*read);
     if (!error.isEmpty()) {
         return {false, false, {}, error};
@@ -459,7 +483,11 @@ PresetImport readPresetFile(const QString& path, PresetType type)
     if (!readFile(path, &bytes, &error)) {
         return {false, false, {}, error};
     }
-    return readPresetLibrary(type, QFileInfo(path).suffix(), bytes);
+    const QFileInfo file(path);
+    const bool photoshopBrushes = type == PresetType::Brushes
+        && file.suffix().compare(QLatin1String("abr"), Qt::CaseInsensitive) == 0;
+    return readPresetLibrary(type, file.suffix(), bytes,
+                             photoshopBrushes ? file.completeBaseName().trimmed() : QString());
 }
 
 namespace {

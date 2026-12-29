@@ -6,9 +6,11 @@ use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey,
 use pictura_codec::preset_library::{
     decode, encode_native, Brush, Format, Kind, Library, Payload, Preset,
 };
+use pictura_paint::bristle_preview::PreviewPose;
 use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::stroke::SampledTip;
 use pictura_paint::Stroke;
+use pictura_paint::{BristleShape, BristleTip};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::ffi::{BrushPresetOptions, PaintTip};
@@ -52,7 +54,8 @@ pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
 
 /// Native Brushes library bytes for a new preset from the current tip. A
 /// sampled selection reuses its stored coverage. A generated tip is rendered
-/// before angle and roundness so those settings can be applied on selection.
+/// before angle and roundness so those settings can be applied on selection. A
+/// bristle tip keeps its settings instead of a picture of one dab.
 pub(super) fn brush_preset_from_tip(
     name: &QString,
     tip: &PaintTip,
@@ -102,15 +105,10 @@ pub(super) fn brush_preset_from_tip(
             _ => return Vec::new(),
         }
     };
-    let (width, height, coverage) = match sampled_tip {
-        Some((width, height, coverage)) if coverage.iter().any(|&value| value != 0) => {
-            (width, height, coverage)
-        }
-        _ => render_tip(),
-    };
-    if coverage.iter().all(|&value| value == 0) {
-        return Vec::new();
-    }
+    let sampled_tip = sampled_tip.filter(|(_, _, mask)| mask.iter().any(|&value| value != 0));
+    let bristle = super::imp::tip_config(tip)
+        .bristle
+        .filter(|_| sampled_tip.is_none());
     let mut tip_items = vec![
         (ActionKey::Code(*b"Spcn"), ActionValue::Integer(tip.spacing)),
         (ActionKey::Code(*b"Angl"), ActionValue::Integer(tip.angle)),
@@ -119,6 +117,11 @@ pub(super) fn brush_preset_from_tip(
             ActionValue::Integer(tip.roundness),
         ),
     ];
+    let mut tip_class = ActionKey::Code(*b"Brsh");
+    if let Some(bristle) = bristle {
+        tip_class = ActionKey::String(b"dBrush".to_vec());
+        tip_items.extend(bristle_items(bristle));
+    }
     if options.capture_size {
         tip_items.push((ActionKey::Code(*b"Dmtr"), ActionValue::Integer(size)));
     }
@@ -128,7 +131,7 @@ pub(super) fn brush_preset_from_tip(
             name: String::new(),
             class: ActionClass {
                 name: String::new(),
-                id: ActionKey::Code(*b"Brsh"),
+                id: tip_class,
             },
             items: tip_items,
         })),
@@ -168,28 +171,96 @@ pub(super) fn brush_preset_from_tip(
     if !color.is_empty() {
         settings_items.push((ActionKey::Code(*b"Clr "), ActionValue::Text(color)));
     }
-    let brush = Brush {
-        width,
-        height,
-        coverage,
-        settings: ActionDescriptor {
+    let settings = ActionDescriptor {
+        name: String::new(),
+        class: ActionClass {
             name: String::new(),
-            class: ActionClass {
-                name: String::new(),
-                id: ActionKey::Code(*b"Brsh"),
-            },
-            items: settings_items,
+            id: ActionKey::Code(*b"Brsh"),
         },
+        items: settings_items,
+    };
+    let payload = if bristle.is_some() {
+        Payload::Bristle(settings)
+    } else {
+        let (width, height, coverage) = sampled_tip.unwrap_or_else(render_tip);
+        if coverage.iter().all(|&value| value == 0) {
+            return Vec::new();
+        }
+        Payload::Brush(Brush {
+            width,
+            height,
+            coverage,
+            settings,
+        })
     };
     encode_native(&Library {
         kind: Kind::Brushes,
         entries: vec![Preset {
             name: name.to_owned(),
-            payload: Payload::Brush(brush),
+            payload,
             opaque: Vec::new(),
         }],
     })
     .unwrap_or_default()
+}
+
+/// The tip descriptor entries `bristle_settings` reads back.
+fn bristle_items(tip: BristleTip) -> [(ActionKey, ActionValue); 5] {
+    let code = (0..)
+        .take_while(|&code| BristleShape::from_abr_code(code).is_some())
+        .find(|&code| BristleShape::from_abr_code(code) == Some(tip.shape))
+        .unwrap_or_default();
+    let text = |key: &str| ActionKey::String(key.as_bytes().to_vec());
+    [
+        (ActionKey::Code(*b"Shp "), ActionValue::Integer(code)),
+        (
+            ActionKey::Code(*b"Dnst"),
+            ActionValue::Integer(tip.bristles.into()),
+        ),
+        (
+            ActionKey::Code(*b"Lngt"),
+            ActionValue::Integer(tip.length.into()),
+        ),
+        (
+            text("thickness"),
+            ActionValue::Integer(tip.thickness.into()),
+        ),
+        (
+            text("stiffness"),
+            ActionValue::Integer(tip.stiffness.into()),
+        ),
+    ]
+}
+
+pub(super) fn bristle_preview(tip: &PaintTip, yaw: f64, pitch: f64) -> Vec<f32> {
+    let cfg = super::imp::tip_config(tip);
+    let Some(bristle) = cfg.bristle else {
+        return Vec::new();
+    };
+    let input = cfg.dynamics.effective_input(Default::default());
+    let pose = PreviewPose {
+        yaw: yaw as f32,
+        pitch: pitch as f32,
+        angle: cfg.angle_deg as f32,
+        pressure: input.pressure,
+        lean: cfg.dynamics.bristle_lean(input),
+    };
+    bristle
+        .preview_strands(pose)
+        .iter()
+        .flat_map(|s| {
+            [
+                s.root[0],
+                s.root[1],
+                s.control[0],
+                s.control[1],
+                s.tip[0],
+                s.tip[1],
+                s.half_width,
+                s.nearness,
+            ]
+        })
+        .collect()
 }
 
 /// The sampled tip of one native Brushes library row, or `None` when the row

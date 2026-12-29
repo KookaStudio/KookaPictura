@@ -15,7 +15,7 @@ use cxx_qt_lib::QString;
 use ffi::{PaintDynamics, PaintTip};
 use pictura_core::{BitDepth, Channel, ColorMode, Document, PsdRect};
 use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
-use pictura_paint::bristle::{BristleShape, BristleTip};
+use pictura_paint::bristle::{BristleShape, BristleTip, MAX_LENGTH, MAX_THICKNESS};
 use pictura_paint::bucket::{self, BucketSource};
 use pictura_paint::dynamics::{
     BlendMode, ColorDynamics, Control, DualBrushDynamics, Dynamics, PoseDynamics, ScatterDynamics,
@@ -156,8 +156,8 @@ pub(super) fn tip_config(tip: &PaintTip) -> StrokeConfig {
         bristle: tip.bristle_enabled.then(|| BristleTip {
             shape: BristleShape::from_index(tip.bristle_shape),
             bristles: tip.bristle_density.clamp(0, 100) as u8,
-            length: tip.bristle_length.clamp(0, 100) as u8,
-            thickness: tip.bristle_thickness.clamp(0, 100) as u8,
+            length: tip.bristle_length.clamp(0, i32::from(MAX_LENGTH)) as u16,
+            thickness: tip.bristle_thickness.clamp(0, i32::from(MAX_THICKNESS)) as u16,
             stiffness: tip.bristle_stiffness.clamp(0, 100) as u8,
         }),
         ..StrokeConfig::default()
@@ -946,10 +946,24 @@ pub(super) fn brush_dab_preview(tip: &PaintTip, edge: i32) -> Vec<u8> {
     let mut cfg = tip_config(tip);
     cfg.media_tip = media_config(tip);
     // The whole cluster (the tip plus its scatter either side) fits the square.
-    let span = cfg.diameter as f32 * (1.0 + 2.0 * cfg.scatter as f32 / 100.0);
-    let fit = (edge as f32 - 2.0) / span;
+    let diameter = cfg.diameter as f32;
+    let scatter = diameter * 2.0 * cfg.scatter as f32 / 100.0;
+    let tracks = cfg.bristle.map(|bristle| {
+        let lean = cfg
+            .dynamics
+            .bristle_lean(cfg.dynamics.effective_input(Default::default()));
+        2.0 * bristle.leaned_reach(diameter, lean)
+    });
+    let fit = (edge as f32 - 2.0) / (tracks.unwrap_or(diameter) + scatter);
     if fit < 1.0 {
-        cfg.diameter = ((cfg.diameter as f32 * fit).round() as u32).max(1);
+        let fitted = diameter * fit;
+        // Rounding up a bristle tip would push its long tracks past the edge.
+        let fitted = if tracks.is_some() {
+            fitted.floor()
+        } else {
+            fitted.round()
+        };
+        cfg.diameter = (fitted as u32).max(1);
     }
     let centre = StrokeSample {
         x: edge as f32 / 2.0,

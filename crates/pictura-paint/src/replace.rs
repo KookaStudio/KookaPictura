@@ -475,7 +475,7 @@ pub(crate) fn reachable(
 
 pub(crate) fn dab_bounds(img: &RgbaImage, cfg: &StrokeConfig, cx: f32, cy: f32) -> Option<PsdRect> {
     let radius = cfg.bristle.map_or(cfg.diameter as f32 * 0.5, |tip| {
-        tip.reach(cfg.diameter as f32)
+        tip.leaned_reach(cfg.diameter as f32, cfg.bristle_lean)
     });
     let region = PsdRect {
         top: ((cy - radius).floor() as i32).max(0),

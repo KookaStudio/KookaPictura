@@ -12,7 +12,7 @@ Brush Tip Shape page edits the brush shared by every painting tool: Size
 (1–5000 px), Flip X, Flip Y, Angle (−180–180°), Roundness (1–100 %),
 Hardness (0–100 %), and Spacing (1–1000 % of the size), plus a row of round
 tip presets that set Size and Hardness. The page SHALL also offer a Bristle Tip
-toggle with Shape, Bristles (0–100 %), Length (0–100 %), Thickness (0–100 %),
+toggle with Shape, Bristles (0–100 %), Length (0–500 %), Thickness (0–200 %),
 and Stiffness (0–100 %); while the toggle is on, Hardness and Roundness SHALL
 be disabled because a bristle tip has neither. The page SHALL show a tip-shape
 indicator and a stroke preview painted by the engine with the current tip, and
@@ -133,6 +133,11 @@ Brush Preset picker anchored below the button.
 - **WHEN** the chosen sampled tip's row is removed from the Brushes library
 - **THEN** the tip list still shows it selected under its saved name
 
+#### Scenario: Shapes list in Photoshop's order [bp_bristle_shapes]
+
+- **WHEN** the bristle Shape list is opened
+- **THEN** it reads Round Point, Blunt, Curve, Angle, Fan and then the same five Flat shapes, and each choice is stored and shown again
+
 ### Requirement: Shared brush tip
 
 The Brush, Pencil, Color Replacement, Mixer Brush, Clone Stamp, Pattern Stamp,
@@ -171,3 +176,27 @@ when the palette or style changes, so a live family switch follows.
 - **WHEN** the light family is applied to an open Brush panel
 - **THEN** the stroke preview's painted pixels repaint in dark icon ink and
   contrast with the light panel surface
+
+### Requirement: Turnable bristle preview
+
+While the Bristle Tip toggle is on, the Brush Tip Shape page SHALL show the
+bristle head. A drag or the arrow keys SHALL turn it around its handle and
+toward the viewer, and a double-click or Home SHALL restore the opening view.
+The view SHALL follow the bristle settings, the angle, and the Brush Pose
+overrides, with the tilt shown only when Brush Projection is on. It SHALL work
+without a GPU.
+
+#### Scenario: The preview follows the toggle [bp_preview_toggle]
+
+- **WHEN** the Bristle Tip toggle is turned on and then off
+- **THEN** the bristle preview is shown and then hidden
+
+#### Scenario: Drag and keys turn the preview [bp_preview_turns]
+
+- **WHEN** the preview is dragged, double-clicked, and turned with the arrow keys and Home
+- **THEN** the drawing turns with the drag and the keys, pitch stops at 90 degrees, and double-click and Home restore the opening view
+
+#### Scenario: The preview follows the settings [bp_preview_settings]
+
+- **WHEN** the Shape, Length, angle, or a projected Brush Pose tilt changes
+- **THEN** the drawing changes, and a Brush Pose tilt without Brush Projection leaves it alone

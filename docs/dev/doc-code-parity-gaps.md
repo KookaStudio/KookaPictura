@@ -225,7 +225,7 @@ Embed/Read Watermark (`#350`/`#351`) shipped as an in-tree approximation
 | CLR-7 | `color-models.md` | Out-of-gamut triangle, 16/32-bit picker fields (CMYK now goes through the working profile in `pictura_color::model`) | PARTIAL | `color_picker_dialog.cpp:714` | #604 |
 | CLR-8 | `swatches-and-libraries.md` | `.aco`/`.ase` libraries, rename, display modes | MISSING | `swatches_panel.h:74` | #605 |
 | CLR-9 | `pattern-presets.md` | Snap To Origin on Pattern Overlay and Bevel Texture, plus the Satin and Glow Texture sub-options; Bevel Texture relief itself ships | PARTIAL | `crates/pictura-app/cpp/layer_style_pages.cpp:321-345`, `:528-576`; no Snap To Origin control | #606 |
-| CLR-10 | `bristle-brushes.md` | Bristle tip engine, tracks, rasterizer, per-bristle Mixer reservoir, Brush panel controls, and presets ship; OpenGL rotatable preview, `.abr` bristle keys, and tilt-driven projection remain | PARTIAL | `crates/pictura-paint/src/bristle.rs`; `panels/brush_panel.cpp` | #607, #1520 |
+| CLR-10 | `bristle-brushes.md` | Bristle engine with ten shapes, tilt projection, Mixer reservoir, Brush panel controls, presets, turnable preview, and `.abr` bristle keys ship. The preview is CPU-drawn instead of OpenGL and does not follow the live pen; the `.abr` keys are not confirmed with a CS6 file | DONE | `crates/pictura-paint/src/bristle.rs`; `crates/pictura-paint/src/bristle_preview.rs`; `panels/bristle_preview.cpp`; `crates/pictura-codec/src/preset_library/brush.rs` | #607, #1520 |
 | CLR-11 | `brush-presets.md` | `.abr` libraries, Brush Presets panel, ABR v10 read | MISSING | `brush_panel.cpp:137-139` | #608 |
 
 ### 08-selection

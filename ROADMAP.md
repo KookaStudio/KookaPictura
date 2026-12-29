@@ -299,7 +299,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Mixer Brush Load Solid Colors Only and keyboard shortcuts (#540)
 - [x] Mixer Brush Brush Settings toggle, separate reservoir colour picker and
       load menu, Airbrush build-up, and pressure-size override (#540)
-- [ ] Bristle brush preview, tilt projection, and preset keys (#1520)
+- [x] Bristle brush preview, tilt projection, and preset keys (#1520)
 - [x] Type on path and area type (#683)
 - [x] Warp text (#684)
 - [x] Gamma blend and missing-font handling (#685)
@@ -553,7 +553,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Layer Style dialog control bar: the fx menu list commands, the icon bar, and Make Default / Reset to Default (#694)
 - [ ] Pattern Overlay Snap To Origin (#606)
 - [x] Bristle brushes (#607)
-- [ ] `.abr` libraries, the Brush Presets panel, and ABR v10 reading (#608)
+- [x] Sampled and bristle tips from `.abr` versions 6, 7, 9 and 10, with searchable picker sections (#1520)
+- [ ] The Brush Presets panel, `.abr` export, and the remaining `.abr` content (#608)
 - [x] Brush dynamics: the Control model, Shape Dynamics, Scattering,
       Texture, Dual Brush, Color Dynamics, Transfer, Brush Pose, per-set
       padlocks, Noise, Wet Edges, Smoothing, and Protect Texture (#492, #1734)

@@ -1,4 +1,5 @@
 #include "brush_preset_picker.h"
+#include "brush_picker_sections.h"
 #include "preset_store.h"
 
 #include "../dialogs.h"
@@ -30,6 +31,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
@@ -381,7 +383,6 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     search_->setObjectName(QStringLiteral("brushPickerSearch"));
     search_->setPlaceholderText(tr("Search Brushes"));
     search_->setClearButtonEnabled(true);
-    search_->hide();
     outer->addWidget(search_);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString&) { buildGrid(); });
 
@@ -395,15 +396,17 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
         return action;
     };
     addMenuAction(tr("New Brush Preset\u2026"), "brushPickerActionNew", [this] { newBrushPreset(); });
-    auto* newGroup = addMenuAction(tr("New Brush Group\u2026"), "brushPickerActionNewGroup", std::function<void()>{});
-    newGroup->setEnabled(false);
+    auto* newGroup = addMenuAction(tr("New Brush Group\u2026"), "brushPickerActionNewGroup",
+                                   [this] { newBrushGroup(); });
     menu_->addSeparator();
     auto* rename = addMenuAction(tr("Rename Brush\u2026"), "brushPickerActionRename",
                                  [this] { renameBrush(); });
     auto* remove = addMenuAction(tr("Delete Brush\u2026"), "brushPickerActionDelete",
                                  [this] { deleteBrush(); });
-    connect(menu_, &QMenu::aboutToShow, this, [this, rename, remove] {
-        const bool selected = selectedRowIndex() >= 0;
+    connect(menu_, &QMenu::aboutToShow, this, [this, newGroup, rename, remove] {
+        const auto count = grid_->selectedRows().size();
+        newGroup->setEnabled(count > 0);
+        const bool selected = count == 1;
         rename->setEnabled(selected);
         remove->setEnabled(selected);
     });
@@ -439,8 +442,9 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     });
     auto* searchAction = addMenuAction(tr("Show Search Bar"), "brushPickerActionSearch", std::function<void()>{});
     searchAction->setCheckable(true);
-    searchAction->setChecked(false);
+    searchAction->setChecked(showSearch_);
     connect(searchAction, &QAction::triggered, this, [this](bool on) {
+        showSearch_ = on;
         search_->setVisible(on);
         if (on) {
             search_->setFocus();
@@ -582,18 +586,14 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     current_->setProperty("picturaUserLabel", true);
     outer->addWidget(current_);
 
-    grid_ = new QListWidget(this);
+    grid_ = new BrushSectionGrid(this);
     grid_->setObjectName(QStringLiteral("brushPickerGrid"));
-    grid_->setViewMode(QListView::IconMode);
-    grid_->setMovement(QListView::Static);
-    grid_->setResizeMode(QListView::Adjust);
-    grid_->setUniformItemSizes(true);
     grid_->setIconSize(QSize(kCell, kCell));
-    grid_->setGridSize(QSize(kCell + 6, kCell + 6));
     grid_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     grid_->setFixedHeight(8 * (kCell + 6) + 8);
     grid_->setMinimumWidth(7 * (kCell + 6) + 24);
     buildGrid();
+    buildGroupEditing();
     outer->addWidget(grid_);
 
     const auto setSize = [this](int size) {
@@ -612,7 +612,18 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     connect(hardness_, &QSpinBox::valueChanged, this, setHardness);
     connect(hardnessSlider_, &QSlider::valueChanged, this, setHardness);
     connect(grid_, &QListWidget::itemClicked, this,
-            [this](QListWidgetItem* item) { applyLibraryRow(item->data(Qt::UserRole).toInt()); });
+            [this](QListWidgetItem* item) {
+                const QString section = item->data(BrushSectionGrid::kSectionRole).toString();
+                if (section.isEmpty()) {
+                    // A modified click extends the selection.
+                    if (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) {
+                        return;
+                    }
+                    applyLibraryRow(item->data(Qt::UserRole).toInt());
+                } else {
+                    toggleSection(section);
+                }
+            });
     connect(&PresetStore::current(), &PresetStore::changed, this, [this](int type) {
         if (type == int(PresetType::Brushes)) { buildGrid(); }
     });
@@ -680,29 +691,9 @@ void BrushPresetPicker::buildGrid()
     grid_->clear();
     const auto& rows = PresetStore::current().rows(PresetType::Brushes);
     const QString needle = search_ ? search_->text().trimmed() : QString();
-    QList<int> order;
-    if (showRecent_ && needle.isEmpty()) {
-        for (const int index : recentRows_) {
-            if (index >= 0 && index < rows.size() && !order.contains(index)) {
-                order.push_back(index);
-            }
-        }
-        for (int i = 0; i < rows.size(); ++i) {
-            if (!order.contains(i)) {
-                order.push_back(i);
-            }
-        }
-    } else {
-        for (int i = 0; i < rows.size(); ++i) {
-            order.push_back(i);
-        }
-    }
     const QColor ink = pickerInk(*this);
-    for (const int i : order) {
+    const auto addBrush = [&](int i) {
         const auto& row = rows.at(i);
-        if (!needle.isEmpty() && !row.name.contains(needle, Qt::CaseInsensitive)) {
-            continue;
-        }
         const int index = row.values.value(QStringLiteral("index")).toInt(-1);
         QPixmap cell(kCell, kCell);
         cell.fill(Qt::transparent);
@@ -750,8 +741,32 @@ void BrushPresetPicker::buildGrid()
                                    qRound(row.values.value(QStringLiteral("size")).toDouble(25)))
                              : row.name);
         item->setSizeHint(QSize(kCell + 6, kCell + 6));
+    };
+    const bool recent = showRecent_ && needle.isEmpty();
+    for (const auto& section : brushSections(rows, recent ? recentRows_ : QList<int>{}, needle)) {
+        // A search opens every section it finds something in.
+        const bool collapsed = needle.isEmpty() && collapsedSections_.contains(section.name);
+        grid_->addHeader(section.name, collapsed);
+        if (!collapsed) {
+            std::for_each(section.rows.cbegin(), section.rows.cend(), addBrush);
+        }
     }
     selectItemForIndex(currentIndex_);
+}
+
+void BrushPresetPicker::toggleSection(const QString& name)
+{
+    if (search_ && !search_->text().trimmed().isEmpty()) {
+        return;
+    }
+    if (!collapsedSections_.remove(name)) {
+        collapsedSections_.insert(name);
+    }
+    // Selecting the current brush scrolls to it; stay at the clicked header.
+    const int scroll = grid_->verticalScrollBar()->value();
+    buildGrid();
+    grid_->doItemsLayout();
+    grid_->verticalScrollBar()->setValue(scroll);
 }
 
 void BrushPresetPicker::selectItemForIndex(int index)
@@ -769,14 +784,8 @@ void BrushPresetPicker::selectItemForIndex(int index)
 
 int BrushPresetPicker::selectedRowIndex() const
 {
-    if (!grid_) {
-        return -1;
-    }
-    QListWidgetItem* item = grid_->currentItem();
-    if (!item && !grid_->selectedItems().isEmpty()) {
-        item = grid_->selectedItems().first();
-    }
-    return item ? item->data(Qt::UserRole).toInt() : -1;
+    const auto rows = grid_->selectedRows();
+    return rows.size() == 1 ? rows.first() : -1;
 }
 
 void BrushPresetPicker::applyLibraryRow(int index)
@@ -809,13 +818,27 @@ void BrushPresetPicker::applyLibraryRow(int index)
         paint_->setAliased(false);
         paint_->setBristleEnabled(false);
         applyPresetDynamics(*paint_, 0, 1, 0, 0, 0);
+        const auto bristle = values.value(QStringLiteral("bristle")).toObject();
         const QColor fg(values.value(QStringLiteral("fgColor")).toString());
         if (controller_ && fg.isValid()) {
             controller_->setForeground(fg);
         }
-        paint_->setSampledPreset(row.native,
-                                 qRound(numberValue("sampleSize", paint_->size())),
-                                 row.preview);
+        if (bristle.isEmpty()) {
+            paint_->setSampledPreset(row.native,
+                                     qRound(numberValue("sampleSize", paint_->size())),
+                                     row.preview);
+        } else {
+            const auto setting = [&bristle](const char* key) {
+                return bristle.value(QLatin1String(key)).toInt();
+            };
+            paint_->setBristleShape(setting("shape"));
+            paint_->setBristleDensity(setting("density"));
+            paint_->setBristleLength(setting("length"));
+            paint_->setBristleThickness(setting("thickness"));
+            paint_->setBristleStiffness(setting("stiffness"));
+            // Turning the bristle tip on drops any sampled or media tip.
+            paint_->setBristleEnabled(true);
+        }
         const auto toolSettings = values.value(QStringLiteral("toolSettings")).toObject();
         paint_->setOpacity(toolSettings.value(QStringLiteral("opacity")).toInt(paint_->opacity()));
         paint_->setFlow(toolSettings.value(QStringLiteral("flow")).toInt(paint_->flow()));
@@ -876,7 +899,11 @@ void BrushPresetPicker::applyPreset(int index)
         paint_->setFlow(p.flow);
     }
     current_->setText(QString::fromLatin1(p.name));
-    grid_->setCurrentRow(index);
+    const auto& rows = PresetStore::current().rows(PresetType::Brushes);
+    const auto row = std::find_if(rows.cbegin(), rows.cend(), [index](const PresetRow& candidate) {
+        return candidate.values.value(QStringLiteral("index")).toInt(-1) == index;
+    });
+    selectItemForIndex(row == rows.cend() ? -1 : int(row - rows.cbegin()));
 }
 
 void BrushPresetPicker::newBrushPreset()
@@ -1014,6 +1041,7 @@ void BrushPresetPicker::sync()
     toleranceControl_->setVisible(eraser);
     current_->setVisible(!mixer && !healing);
     grid_->setVisible(!mixer && !healing);
+    search_->setVisible(showSearch_ && !mixer && !healing);
     grid_->setFixedHeight((eraser ? 3 : 8) * (kCell + 6) + 8);
     if (eraser || mixer || healing) {
         spacing_->setValue(paint_->spacing());
