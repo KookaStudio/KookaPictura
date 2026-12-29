@@ -8,7 +8,7 @@ impl Stroke {
         dabs: &[(f32, f32)],
         tangent: f32,
     ) -> bool {
-        let cfg = self.cfg;
+        let mut cfg = self.cfg;
         // The composite engines keep their own alpha, but a layer without an
         // alpha plane cannot store Clear: match the regular raster's no-op.
         if cfg.mode == PaintMode::Clear && self.ch[3].is_none() {
@@ -17,6 +17,10 @@ impl Stroke {
         let Some(per) = self.per_dab.as_mut() else {
             return false;
         };
+        if cfg.bristle.is_some() && matches!(per.engine, DabEngine::Mixer(_)) {
+            let input = cfg.dynamics.effective_input(self.last_input);
+            cfg.bristle_lean = cfg.dynamics.bristle_lean(input);
+        }
         let clip = self.coverage_clip.as_ref();
         let native = matches!(per.engine, DabEngine::ToneNative(_));
         let premultiplied = matches!(&per.engine, DabEngine::BackgroundErase(_));

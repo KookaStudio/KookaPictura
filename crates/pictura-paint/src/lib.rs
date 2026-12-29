@@ -2,6 +2,7 @@
 
 pub mod art_history;
 pub mod bristle;
+pub mod bristle_preview;
 pub mod bucket;
 pub mod dynamics;
 pub mod eraser;
@@ -104,6 +105,9 @@ pub struct StrokeConfig {
     /// A bristle tip: the dab is the union of individual bristle tracks instead
     /// of one smooth profile. `None` is the smooth tip every other brush uses.
     pub bristle: Option<bristle::BristleTip>,
+    /// The projected pen tilt a bristle dab leans by. The stroke sets it per
+    /// dab from Brush Projection; see [`bristle::BristleTip::tracks`].
+    pub bristle_lean: [f32; 2],
     pub media_tip: Option<media_tip::MediaTip>,
 }
 
@@ -195,6 +199,7 @@ impl Default for StrokeConfig {
             pressure_opacity: false,
             dynamics: dynamics::Dynamics::default(),
             bristle: None,
+            bristle_lean: [0.0; 2],
             media_tip: None,
         }
     }

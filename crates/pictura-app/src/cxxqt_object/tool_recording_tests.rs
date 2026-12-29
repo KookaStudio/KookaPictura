@@ -496,6 +496,29 @@ fn a_bad_payload_or_version_is_refused_with_a_named_error() {
     reset();
 }
 
+#[test]
+fn a_recorded_bristle_tip_keeps_its_wide_ranges() {
+    let tip = pictura_paint::BristleTip {
+        shape: pictura_paint::BristleShape::FlatAngle,
+        length: 420,
+        thickness: 180,
+        ..Default::default()
+    };
+    let step = ToolStrokeStep {
+        version: TOOL_STROKE_FORMAT_VERSION,
+        tool: "Brush".into(),
+        kind: ToolStrokeKind::Paint,
+        settings: pictura_paint::StrokeConfig {
+            bristle: Some(tip),
+            ..brush_config()
+        },
+        extra: Default::default(),
+        samples: samples(),
+    };
+    let replayed = ToolStrokeStep::from_engine_stroke(&step.to_engine_stroke()).unwrap();
+    assert_eq!(replayed.settings.bristle, Some(tip));
+}
+
 struct EngineSink {
     recorder: pictura_script::Recorder,
     library: pictura_script::ActionLibrary,

@@ -29,6 +29,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/adjustments_panel.cpp
     crates/pictura-app/cpp/panels/angle_dial.cpp
     crates/pictura-app/cpp/panels/angle_dial.h
+    crates/pictura-app/cpp/panels/bristle_preview.cpp
+    crates/pictura-app/cpp/panels/bristle_preview.h
     crates/pictura-app/cpp/panels/brush_panel.cpp
     crates/pictura-app/cpp/panels/brush_panel_media.cpp
     crates/pictura-app/cpp/panels/brush_preset_picker.cpp

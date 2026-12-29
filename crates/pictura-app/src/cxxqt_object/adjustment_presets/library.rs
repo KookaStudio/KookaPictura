@@ -2,9 +2,11 @@ use crate::cxxqt_object::shapes::custom_shape_metadata;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
-    decode, encode_asl, encode_grouped_ase, encode_native, encode_pat, encode_swatches,
-    AseLayoutItem, Color, Format, Kind, Library, Payload, Preset, Swatch, SwatchRole,
+    bristle_settings, decode, encode_asl, encode_grouped_ase, encode_native, encode_pat,
+    encode_swatches, AseLayoutItem, BristleSettings, Color, Format, Kind, Library, Payload, Preset,
+    Swatch, SwatchRole,
 };
+use pictura_paint::{BristleDab, BristleShape, BristleTip};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -188,6 +190,22 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
             }
             values
         }
+        Payload::Bristle(brush) => bristle_tip(brush).map_or(Value::Null, |(bristle, values)| {
+            let tip = item(brush, b"Brsh").and_then(object).unwrap_or(brush);
+            json!({
+                "size": number(tip, b"Dmtr").unwrap_or(25.0),
+                "spacing": number(tip, b"Spcn").unwrap_or(25.0),
+                "angle": number(tip, b"Angl").unwrap_or(0.0),
+                "roundness": 100,
+                "bristle": {
+                    "shape": bristle.shape.to_index(),
+                    "density": values.density.round(),
+                    "length": values.length.round(),
+                    "thickness": values.thickness.round(),
+                    "stiffness": values.stiffness.round(),
+                },
+            })
+        }),
         Payload::Gradient(values) => {
             let colors = list(values, b"Clrs").into_iter().flatten().filter_map(|stop| {
                 let stop = object(stop)?;
@@ -210,6 +228,34 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
         _ => Value::Null,
     };
     QString::from(values.to_string().as_str())
+}
+
+/// A Bristle row's tip as the paint engine takes it, with the decoded values.
+fn bristle_tip(brush: &ActionDescriptor) -> Option<(BristleTip, BristleSettings)> {
+    let values = bristle_settings(brush)?;
+    let tip = BristleTip {
+        shape: BristleShape::from_abr_code(i32::from(values.shape))?,
+        bristles: values.density.round() as u8,
+        length: values.length.round() as u16,
+        thickness: values.thickness.round() as u16,
+        stiffness: values.stiffness.round() as u8,
+    };
+    Some((tip, values))
+}
+
+/// One dab of `tip`, scaled so its longest track fits the thumbnail.
+fn bristle_thumbnail(tip: BristleTip, edge: u32) -> QImage {
+    let centre = edge as f32 / 2.0;
+    let diameter = 2.0 * centre / (tip.reach(2.0));
+    let dab = BristleDab::new(tip, diameter.max(1.0), -90.0, 1.0, 0);
+    let rgba = (0..edge * edge)
+        .flat_map(|i| {
+            let (x, y) = ((i % edge) as f32 + 0.5, (i / edge) as f32 + 0.5);
+            let coverage = dab.coverage(x - centre, y - centre);
+            [110, 110, 110, (coverage * 255.0).round() as u8]
+        })
+        .collect();
+    super::super::image_view::rgba_image(rgba, edge as i32, edge as i32)
 }
 
 pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
@@ -239,6 +285,12 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
             .flat_map(|alpha| [0, 0, 0, alpha])
             .collect();
         return super::super::image_view::rgba_image(rgba, EDGE as i32, EDGE as i32);
+    }
+    if let Payload::Bristle(brush) = &row.payload {
+        let Some((tip, _)) = bristle_tip(brush) else {
+            return QImage::default();
+        };
+        return bristle_thumbnail(tip, EDGE);
     }
     let (width, height) = match &row.payload {
         Payload::Brush(brush) => (brush.width, brush.height),

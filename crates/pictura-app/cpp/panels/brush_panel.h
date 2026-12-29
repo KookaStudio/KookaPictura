@@ -22,6 +22,7 @@ class QToolButton;
 
 namespace pictura {
 
+class BristlePreview;
 class NumericField;
 class ToolController;
 class TipShapeView;
@@ -87,6 +88,7 @@ private:
     NumericField* bristleLength_ = nullptr;
     NumericField* bristleThickness_ = nullptr;
     NumericField* bristleStiffness_ = nullptr;
+    BristlePreview* bristlePreview_ = nullptr;
     QWidget* mediaControls_ = nullptr;
     QWidget* erodibleControls_ = nullptr;
     QWidget* sprayControls_ = nullptr;

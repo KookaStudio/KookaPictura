@@ -1,4 +1,5 @@
 mod action_file;
+mod bristle_presets;
 mod color_settings_file;
 mod icc_embed;
 mod icc_oracle;

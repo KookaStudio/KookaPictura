@@ -6,6 +6,7 @@ use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey,
 use pictura_codec::preset_library::{
     decode, encode_native, Brush, Format, Kind, Library, Payload, Preset,
 };
+use pictura_paint::bristle_preview::PreviewPose;
 use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::stroke::SampledTip;
 use pictura_paint::Stroke;
@@ -190,6 +191,37 @@ pub(super) fn brush_preset_from_tip(
         }],
     })
     .unwrap_or_default()
+}
+
+pub(super) fn bristle_preview(tip: &PaintTip, yaw: f64, pitch: f64) -> Vec<f32> {
+    let cfg = super::imp::tip_config(tip);
+    let Some(bristle) = cfg.bristle else {
+        return Vec::new();
+    };
+    let input = cfg.dynamics.effective_input(Default::default());
+    let pose = PreviewPose {
+        yaw: yaw as f32,
+        pitch: pitch as f32,
+        angle: cfg.angle_deg as f32,
+        pressure: input.pressure,
+        lean: cfg.dynamics.bristle_lean(input),
+    };
+    bristle
+        .preview_strands(pose)
+        .iter()
+        .flat_map(|s| {
+            [
+                s.root[0],
+                s.root[1],
+                s.control[0],
+                s.control[1],
+                s.tip[0],
+                s.tip[1],
+                s.half_width,
+                s.nearness,
+            ]
+        })
+        .collect()
 }
 
 /// The sampled tip of one native Brushes library row, or `None` when the row

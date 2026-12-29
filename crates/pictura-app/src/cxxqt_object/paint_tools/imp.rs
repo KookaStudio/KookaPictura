@@ -15,7 +15,7 @@ use cxx_qt_lib::QString;
 use ffi::{PaintDynamics, PaintTip};
 use pictura_core::{BitDepth, Channel, ColorMode, Document, PsdRect};
 use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
-use pictura_paint::bristle::{BristleShape, BristleTip};
+use pictura_paint::bristle::{BristleShape, BristleTip, MAX_LENGTH, MAX_THICKNESS};
 use pictura_paint::bucket::{self, BucketSource};
 use pictura_paint::dynamics::{
     BlendMode, ColorDynamics, Control, DualBrushDynamics, Dynamics, PoseDynamics, ScatterDynamics,
@@ -156,8 +156,8 @@ pub(super) fn tip_config(tip: &PaintTip) -> StrokeConfig {
         bristle: tip.bristle_enabled.then(|| BristleTip {
             shape: BristleShape::from_index(tip.bristle_shape),
             bristles: tip.bristle_density.clamp(0, 100) as u8,
-            length: tip.bristle_length.clamp(0, 100) as u8,
-            thickness: tip.bristle_thickness.clamp(0, 100) as u8,
+            length: tip.bristle_length.clamp(0, i32::from(MAX_LENGTH)) as u16,
+            thickness: tip.bristle_thickness.clamp(0, i32::from(MAX_THICKNESS)) as u16,
             stiffness: tip.bristle_stiffness.clamp(0, 100) as u8,
         }),
         ..StrokeConfig::default()

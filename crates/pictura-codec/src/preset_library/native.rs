@@ -159,6 +159,13 @@ fn read_payload(kind: Kind, reader: &mut Reader<'_>) -> Result<Payload, Diagnost
                 settings: read_descriptor(reader)?,
             })
         }
+        (Kind::Brushes, 9) => {
+            let settings = read_descriptor(reader)?;
+            if super::bristle_settings(&settings).is_none() {
+                return Err(error(reader.pos, "invalid native bristle brush"));
+            }
+            Payload::Bristle(settings)
+        }
         _ => {
             return Err(error(
                 reader.pos,
@@ -228,6 +235,12 @@ fn write_payload(kind: Kind, payload: &Payload, out: &mut Vec<u8>) -> Result<(),
             out.extend_from_slice(&brush.height.to_be_bytes());
             write_blob(out, &brush.coverage)?;
             write_blob(out, &write_action_descriptor(&brush.settings, false))?;
+        }
+        (Kind::Brushes, Payload::Bristle(settings)) => {
+            if super::bristle_settings(settings).is_none() {
+                return Err(error(out.len(), "invalid native bristle brush"));
+            }
+            write_descriptor(out, 9, settings)?;
         }
         _ => {
             return Err(error(

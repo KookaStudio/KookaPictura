@@ -528,8 +528,13 @@ public:
     }
 
     // Bristle Tip: a bundle of individual bristle tracks instead of one smooth
-    // profile. Shape 0 Round / 1 Round Fan / 2 Round Curve / 3 Flat /
-    // 4 Flat Fan / 5 Flat Curve; the rest are 0-100 %.
+    // profile. Shape is pictura_paint's BristleShape index: 0 Round Point /
+    // 1 Round Fan / 2 Round Curve / 3 Flat Blunt / 4 Flat Fan / 5 Flat Curve /
+    // 6 Round Blunt / 7 Round Angle / 8 Flat Point / 9 Flat Angle. Bristles and
+    // Stiffness are 0-100 %, Length 0-500 %, Thickness 0-200 %.
+    static constexpr int kBristleShapeCount = 10;
+    static constexpr int kMaxBristleLength = 500;
+    static constexpr int kMaxBristleThickness = 200;
     bool bristleEnabled() const { return bristleEnabled_; }
     void setBristleEnabled(bool on)
     {
@@ -551,7 +556,7 @@ public:
     int bristleShape() const { return bristleShape_; }
     void setBristleShape(int shape)
     {
-        const int clamped = std::clamp(shape, 0, 5);
+        const int clamped = std::clamp(shape, 0, kBristleShapeCount - 1);
         if (clamped != bristleShape_) {
             bristleShape_ = clamped;
             if (tipChanged) {
@@ -575,7 +580,7 @@ public:
     int bristleLength() const { return bristleLength_; }
     void setBristleLength(int length)
     {
-        const int clamped = std::clamp(length, 0, 100);
+        const int clamped = std::clamp(length, 0, kMaxBristleLength);
         if (clamped != bristleLength_) {
             bristleLength_ = clamped;
             if (tipChanged) {
@@ -587,7 +592,7 @@ public:
     int bristleThickness() const { return bristleThickness_; }
     void setBristleThickness(int thickness)
     {
-        const int clamped = std::clamp(thickness, 0, 100);
+        const int clamped = std::clamp(thickness, 0, kMaxBristleThickness);
         if (clamped != bristleThickness_) {
             bristleThickness_ = clamped;
             if (tipChanged) {
@@ -634,10 +639,10 @@ public:
         flipY_ = other.flipY_;
         dynamics_ = other.dynamics_.clamped();
         bristleEnabled_ = other.bristleEnabled_;
-        bristleShape_ = std::clamp(other.bristleShape_, 0, 5);
+        bristleShape_ = std::clamp(other.bristleShape_, 0, kBristleShapeCount - 1);
         bristleDensity_ = std::clamp(other.bristleDensity_, 0, 100);
-        bristleLength_ = std::clamp(other.bristleLength_, 0, 100);
-        bristleThickness_ = std::clamp(other.bristleThickness_, 0, 100);
+        bristleLength_ = std::clamp(other.bristleLength_, 0, kMaxBristleLength);
+        bristleThickness_ = std::clamp(other.bristleThickness_, 0, kMaxBristleThickness);
         bristleStiffness_ = std::clamp(other.bristleStiffness_, 0, 100);
         media_ = other.media_;
         sampledPreset_ = other.sampledPreset_;

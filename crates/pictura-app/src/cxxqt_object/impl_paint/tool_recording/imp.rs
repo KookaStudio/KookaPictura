@@ -121,10 +121,11 @@ impl ToolStrokeStep {
                 .then(|| BristleTip {
                     shape: BristleShape::from_index(integer("bristle_shape").unwrap_or(0) as i32),
                     bristles: byte("bristle_density").unwrap_or(50),
-                    length: byte("bristle_length").unwrap_or(50),
-                    thickness: byte("bristle_thickness").unwrap_or(50),
+                    length: wide("bristle_length").unwrap_or(50),
+                    thickness: wide("bristle_thickness").unwrap_or(50),
                     stiffness: byte("bristle_stiffness").unwrap_or(50),
                 }),
+            bristle_lean: default.bristle_lean,
             media_tip: None,
         }
         .sanitized();

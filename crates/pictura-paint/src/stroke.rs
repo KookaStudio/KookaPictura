@@ -659,11 +659,12 @@ impl Stroke {
                     1.0
                 };
             let bristle_dab = eff_cfg.bristle.map(|tip| {
-                BristleDab::new(
+                BristleDab::leaned(
                     tip,
                     eff_cfg.diameter as f32,
                     tangent + eff_cfg.angle_deg as f32,
                     dab.pressure,
+                    eff_cfg.bristle_lean,
                     dab.bristle_seed,
                 )
             });
@@ -1068,7 +1069,7 @@ impl Stroke {
 /// beyond the nominal diameter.
 fn dab_reach(cfg: &StrokeConfig) -> f32 {
     match cfg.bristle {
-        Some(tip) => tip.reach(cfg.diameter as f32),
+        Some(tip) => tip.leaned_reach(cfg.diameter as f32, cfg.bristle_lean),
         None => cfg.diameter as f32 * 0.5,
     }
 }

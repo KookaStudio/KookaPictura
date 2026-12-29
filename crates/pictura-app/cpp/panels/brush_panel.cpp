@@ -1,5 +1,7 @@
 #include "brush_panel.h"
 
+#include "bristle_preview.h"
+
 #include "numeric_field.h"
 
 #include "paint_tip.h"
@@ -457,8 +459,15 @@ BrushPanel::BrushPanel(QWidget* parent)
     bristleShapeRow->addWidget(new QLabel(tr("Shape:"), page));
     bristleShape_ = new QComboBox(page);
     bristleShape_->setObjectName(QStringLiteral("brushBristleShape"));
-    bristleShape_->addItems({tr("Round"), tr("Round Fan"), tr("Round Curve"), tr("Flat"),
-                             tr("Flat Fan"), tr("Flat Curve")});
+    // Photoshop's order; the item data is the stored shape index.
+    const std::pair<QString, int> shapes[] = {
+        {tr("Round Point"), 0}, {tr("Round Blunt"), 6}, {tr("Round Curve"), 2},
+        {tr("Round Angle"), 7}, {tr("Round Fan"), 1},   {tr("Flat Point"), 8},
+        {tr("Flat Blunt"), 3},  {tr("Flat Curve"), 5},  {tr("Flat Angle"), 9},
+        {tr("Flat Fan"), 4}};
+    for (const auto& [name, index] : shapes) {
+        bristleShape_->addItem(name, index);
+    }
     bristleShapeRow->addWidget(bristleShape_, 1);
     pageLayout->addLayout(bristleShapeRow);
 
@@ -467,17 +476,22 @@ BrushPanel::BrushPanel(QWidget* parent)
         page);
     pageLayout->addWidget(bristleDensity_);
     bristleLength_ = new NumericField(
-        tr("Length"), field(0, 100, QStringLiteral("%"), QStringLiteral("brushBristleLength")),
+        tr("Length"), field(0, PaintOptions::kMaxBristleLength, QStringLiteral("%"),
+                            QStringLiteral("brushBristleLength")),
         page);
     pageLayout->addWidget(bristleLength_);
     bristleThickness_ = new NumericField(
         tr("Thickness"),
-        field(0, 100, QStringLiteral("%"), QStringLiteral("brushBristleThickness")), page);
+        field(0, PaintOptions::kMaxBristleThickness, QStringLiteral("%"),
+              QStringLiteral("brushBristleThickness")), page);
     pageLayout->addWidget(bristleThickness_);
     bristleStiffness_ = new NumericField(
         tr("Stiffness"),
         field(0, 100, QStringLiteral("%"), QStringLiteral("brushBristleStiffness")), page);
     pageLayout->addWidget(bristleStiffness_);
+    bristlePreview_ = new BristlePreview(page);
+    bristlePreview_->hide();
+    pageLayout->addWidget(bristlePreview_);
 
     auto* spacingRow = new QHBoxLayout();
     auto* spacingOn = new QCheckBox(tr("Spacing"), page);
@@ -541,7 +555,7 @@ BrushPanel::BrushPanel(QWidget* parent)
     connect(bristleShape_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this](int index) {
                 if (paint_) {
-                    paint_->setBristleShape(index);
+                    paint_->setBristleShape(bristleShape_->itemData(index).toInt());
                 }
             });
     connect(bristleDensity_, &NumericField::valueChanged, this, [this](double v) {
@@ -1016,7 +1030,7 @@ void BrushPanel::refresh()
         const QSignalBlocker bt(bristleThickness_);
         const QSignalBlocker bk(bristleStiffness_);
         bristleEnabled_->setChecked(paint_->bristleEnabled());
-        bristleShape_->setCurrentIndex(paint_->bristleShape());
+        bristleShape_->setCurrentIndex(bristleShape_->findData(paint_->bristleShape()));
         bristleDensity_->setValue(paint_->bristleDensity());
         bristleLength_->setValue(paint_->bristleLength());
         bristleThickness_->setValue(paint_->bristleThickness());
@@ -1046,6 +1060,8 @@ void BrushPanel::refreshPreview()
     if (!paint_ || !preview_) {
         return;
     }
+    bristlePreview_->setVisible(paint_->bristleEnabled());
+    bristlePreview_->setTip(paintTip(*paint_));
     // The preview paints the tip through the engine, capped so a huge brush
     // still fits the strip, then takes the active theme's ink.
     PaintTip tip = paintTip(*paint_);

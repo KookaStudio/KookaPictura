@@ -1303,6 +1303,7 @@ free	begin_pattern_stamp	begin_pattern_stamp	api/paint_bridge.h	pictura_app/src/
 free	begin_sampled_brush	begin_sampled_brush	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_smudge	begin_smudge	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_tone	begin_tone	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
+free	bristle_preview	bristle_preview	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	brush_dab_preview	brush_dab_preview	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	brush_erodible_wear	brush_erodible_wear	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	brush_preset_from_tip	brush_preset_from_tip	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h

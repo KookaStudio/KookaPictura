@@ -15,6 +15,7 @@ use crate::{PatternPixels, PsdError};
 
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use asl::encode_asl;
+pub use brush::bristle_settings;
 pub use native::encode_native;
 pub use shape::ShapeMetadata;
 pub use style::{Style, StyleBlendOptions};
@@ -120,6 +121,9 @@ pub enum Payload {
     Style(Style),
     Tool(ActionDescriptor),
     Brush(Brush),
+    /// A bristle brush: its whole preset descriptor, tip included. Read the
+    /// tip with [`bristle_settings`].
+    Bristle(ActionDescriptor),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -146,6 +150,18 @@ pub struct Brush {
     pub height: u32,
     pub coverage: Vec<u8>,
     pub settings: ActionDescriptor,
+}
+
+/// A bristle tip's settings, in percent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BristleSettings {
+    /// Photoshop's shape code, `0..=9`: Point, Blunt, Curve, Angle, and Fan,
+    /// round before flat.
+    pub shape: u8,
+    pub density: f64,
+    pub length: f64,
+    pub thickness: f64,
+    pub stiffness: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

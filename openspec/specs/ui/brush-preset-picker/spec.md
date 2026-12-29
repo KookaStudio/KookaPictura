@@ -306,3 +306,14 @@ The Brush Preset picker SHALL present a compact variant for the Mixer Brush with
 #### Scenario: Compact Mixer picker pressure warning [bpp_mixer_warning]
 - **WHEN** a pressure-based Size Control is chosen without tablet pressure
 - **THEN** the warning icon appears beside the Size Control and disappears when pressure is available or Off is chosen
+
+### Requirement: Imported bristle presets apply
+
+Choosing an imported bristle preset SHALL turn the bristle toggle on, set its
+Shape, Bristles, Length, Thickness, and Stiffness, set the size, angle, and
+spacing, and leave no sampled tip selected. The preset SHALL have a thumbnail.
+
+#### Scenario: An imported bristle brush is chosen [bpp_imported_bristle]
+
+- **WHEN** an `.abr` file with one bristle brush is imported and that brush is chosen
+- **THEN** the controller reports a bristle tip with the file's shape, settings, size, and spacing

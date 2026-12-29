@@ -57,16 +57,32 @@ impl Stroke {
             initial,
             &mut self.rng,
         );
-        let (angle, projected_round) = dynamics.projected_tip(angle, tip_round, input);
-        tip_round = projected_round;
+        // A bristle tip projects by leaning its tracks, not by turning a disc.
+        let lean = if cfg.bristle.is_some() {
+            dynamics.bristle_lean(input)
+        } else {
+            [0.0; 2]
+        };
+        let angle = if cfg.bristle.is_some() {
+            angle
+        } else {
+            let (angle, projected_round) = dynamics.projected_tip(angle, tip_round, input);
+            tip_round = projected_round;
+            angle
+        };
 
         let diameter = ((cfg.diameter as f32 * size).round() as u32).max(1);
         let mut tip = None;
-        if diameter != cfg.diameter || angle != cfg.angle_deg || tip_round != cfg.roundness {
+        if diameter != cfg.diameter
+            || angle != cfg.angle_deg
+            || tip_round != cfg.roundness
+            || lean != cfg.bristle_lean
+        {
             let mut changed = cfg;
             changed.diameter = diameter;
             changed.angle_deg = angle;
             changed.roundness = tip_round;
+            changed.bristle_lean = lean;
             tip = Some(changed);
         }
 

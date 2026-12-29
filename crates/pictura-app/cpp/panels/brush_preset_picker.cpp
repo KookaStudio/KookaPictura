@@ -809,13 +809,27 @@ void BrushPresetPicker::applyLibraryRow(int index)
         paint_->setAliased(false);
         paint_->setBristleEnabled(false);
         applyPresetDynamics(*paint_, 0, 1, 0, 0, 0);
+        const auto bristle = values.value(QStringLiteral("bristle")).toObject();
         const QColor fg(values.value(QStringLiteral("fgColor")).toString());
         if (controller_ && fg.isValid()) {
             controller_->setForeground(fg);
         }
-        paint_->setSampledPreset(row.native,
-                                 qRound(numberValue("sampleSize", paint_->size())),
-                                 row.preview);
+        if (bristle.isEmpty()) {
+            paint_->setSampledPreset(row.native,
+                                     qRound(numberValue("sampleSize", paint_->size())),
+                                     row.preview);
+        } else {
+            const auto setting = [&bristle](const char* key) {
+                return bristle.value(QLatin1String(key)).toInt();
+            };
+            paint_->setBristleShape(setting("shape"));
+            paint_->setBristleDensity(setting("density"));
+            paint_->setBristleLength(setting("length"));
+            paint_->setBristleThickness(setting("thickness"));
+            paint_->setBristleStiffness(setting("stiffness"));
+            // Turning the bristle tip on drops any sampled or media tip.
+            paint_->setBristleEnabled(true);
+        }
         const auto toolSettings = values.value(QStringLiteral("toolSettings")).toObject();
         paint_->setOpacity(toolSettings.value(QStringLiteral("opacity")).toInt(paint_->opacity()));
         paint_->setFlow(toolSettings.value(QStringLiteral("flow")).toInt(paint_->flow()));

@@ -24,7 +24,7 @@ mod replay;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
-use brush_tip::{brush_erodible_wear, brush_preset_from_tip, intern_brush_tip};
+use brush_tip::{bristle_preview, brush_erodible_wear, brush_preset_from_tip, intern_brush_tip};
 use clone_overlay::*;
 use imp::*;
 use mixer::*;
@@ -530,6 +530,13 @@ pub mod ffi {
         fn brush_erodible_wear(view: &PictureView) -> f64;
 
         fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8>;
+
+        /// The Brush panel's rotatable bristle head for `tip`, turned by `yaw`
+        /// and `pitch` degrees: back to front, eight floats per strand (root
+        /// x, y, control x, y, tip x, y, half width, nearness 0-1) in a
+        /// -1..1 square. Brush Pose overrides and Brush Projection apply.
+        /// Empty when `tip` is not a bristle tip.
+        fn bristle_preview(tip: &PaintTip, yaw: f64, pitch: f64) -> Vec<f32>;
 
         /// The Dual Brush key of native Brushes library row `preset`'s
         /// sampled tip, decoded once per distinct row, with the sample's longer
