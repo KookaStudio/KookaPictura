@@ -75,6 +75,28 @@ pub(super) fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString) {
     }
 }
 
+pub(super) fn preset_brush_with_group(native: &[u8], group: &QString) -> Vec<u8> {
+    let Ok(import) = decode(Kind::Brushes, Format::Native, native) else {
+        return Vec::new();
+    };
+    let mut library = import.library;
+    for entry in &mut library.entries {
+        let mut data = serde_json::from_slice::<serde_json::Map<String, Value>>(&entry.opaque)
+            .unwrap_or_default();
+        if group.is_empty() {
+            data.remove("group");
+        } else {
+            data.insert("group".into(), json!(group.to_string()));
+        }
+        entry.opaque = if data.is_empty() {
+            Vec::new()
+        } else {
+            Value::Object(data).to_string().into_bytes()
+        };
+    }
+    encode_native(&library).unwrap_or_default()
+}
+
 pub(super) fn preset_set_error(set: &ReadPresetSet) -> QString {
     QString::from(set.error.as_str())
 }
@@ -238,7 +260,12 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
         }
         _ => Value::Null,
     };
-    if matches!(row.payload, Payload::Brush(_) | Payload::Bristle(_)) && values.is_object() {
+    if set
+        .library
+        .as_ref()
+        .is_some_and(|l| l.kind == Kind::Brushes)
+        && values.is_object()
+    {
         if let Ok(Value::Object(mut opaque)) = serde_json::from_slice::<Value>(&row.opaque) {
             if let Some(group @ Value::String(_)) = opaque.remove("group") {
                 values["group"] = group;

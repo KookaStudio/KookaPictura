@@ -396,15 +396,17 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
         return action;
     };
     addMenuAction(tr("New Brush Preset\u2026"), "brushPickerActionNew", [this] { newBrushPreset(); });
-    auto* newGroup = addMenuAction(tr("New Brush Group\u2026"), "brushPickerActionNewGroup", std::function<void()>{});
-    newGroup->setEnabled(false);
+    auto* newGroup = addMenuAction(tr("New Brush Group\u2026"), "brushPickerActionNewGroup",
+                                   [this] { newBrushGroup(); });
     menu_->addSeparator();
     auto* rename = addMenuAction(tr("Rename Brush\u2026"), "brushPickerActionRename",
                                  [this] { renameBrush(); });
     auto* remove = addMenuAction(tr("Delete Brush\u2026"), "brushPickerActionDelete",
                                  [this] { deleteBrush(); });
-    connect(menu_, &QMenu::aboutToShow, this, [this, rename, remove] {
-        const bool selected = selectedRowIndex() >= 0;
+    connect(menu_, &QMenu::aboutToShow, this, [this, newGroup, rename, remove] {
+        const auto count = grid_->selectedRows().size();
+        newGroup->setEnabled(count > 0);
+        const bool selected = count == 1;
         rename->setEnabled(selected);
         remove->setEnabled(selected);
     });
@@ -586,14 +588,12 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
 
     grid_ = new BrushSectionGrid(this);
     grid_->setObjectName(QStringLiteral("brushPickerGrid"));
-    grid_->setViewMode(QListView::IconMode);
-    grid_->setMovement(QListView::Static);
-    grid_->setResizeMode(QListView::Adjust);
     grid_->setIconSize(QSize(kCell, kCell));
     grid_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     grid_->setFixedHeight(8 * (kCell + 6) + 8);
     grid_->setMinimumWidth(7 * (kCell + 6) + 24);
     buildGrid();
+    buildGroupEditing();
     outer->addWidget(grid_);
 
     const auto setSize = [this](int size) {
@@ -615,6 +615,10 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
             [this](QListWidgetItem* item) {
                 const QString section = item->data(BrushSectionGrid::kSectionRole).toString();
                 if (section.isEmpty()) {
+                    // A modified click extends the selection.
+                    if (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) {
+                        return;
+                    }
                     applyLibraryRow(item->data(Qt::UserRole).toInt());
                 } else {
                     toggleSection(section);
@@ -780,14 +784,8 @@ void BrushPresetPicker::selectItemForIndex(int index)
 
 int BrushPresetPicker::selectedRowIndex() const
 {
-    if (!grid_) {
-        return -1;
-    }
-    QListWidgetItem* item = grid_->currentItem();
-    if (!item && !grid_->selectedItems().isEmpty()) {
-        item = grid_->selectedItems().first();
-    }
-    return item ? item->data(Qt::UserRole).toInt() : -1;
+    const auto rows = grid_->selectedRows();
+    return rows.size() == 1 ? rows.first() : -1;
 }
 
 void BrushPresetPicker::applyLibraryRow(int index)

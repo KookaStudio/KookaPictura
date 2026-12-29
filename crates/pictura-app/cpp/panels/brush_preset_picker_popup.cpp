@@ -6,6 +6,8 @@
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QShowEvent>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QDialog>
 
 #include <algorithm>
 
@@ -75,12 +77,17 @@ bool BrushPresetPicker::eventFilter(QObject* watched, QEvent* event)
     if (!isVisible()) {
         return QWidget::eventFilter(watched, event);
     }
+    // A menu or dialog the picker opened takes its own clicks and Escape.
+    if (QApplication::activePopupWidget()) {
+        return QWidget::eventFilter(watched, event);
+    }
     switch (event->type()) {
     case QEvent::MouseButtonPress:
     case QEvent::NonClientAreaMouseButtonPress: {
         const auto* mouse = static_cast<QMouseEvent*>(event);
         const QRect frame(mapToGlobal(QPoint(0, 0)), size());
-        if (!frame.contains(mouse->globalPosition().toPoint())) {
+        const QPoint where = mouse->globalPosition().toPoint();
+        if (!frame.contains(where) && !qobject_cast<QDialog*>(QApplication::topLevelAt(where))) {
             // Hide without consuming: the press reaches the widget under the
             // pointer, so a press on the canvas starts the stroke.
             hide();
@@ -88,7 +95,8 @@ bool BrushPresetPicker::eventFilter(QObject* watched, QEvent* event)
         break;
     }
     case QEvent::KeyPress:
-        if (static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        if (static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape
+            && !qobject_cast<QDialog*>(QApplication::activeWindow())) {
             hide();
             return true;
         }

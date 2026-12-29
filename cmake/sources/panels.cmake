@@ -36,6 +36,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/brush_picker_sections.cpp
     crates/pictura-app/cpp/panels/brush_picker_sections.h
     crates/pictura-app/cpp/panels/brush_preset_picker.cpp
+    crates/pictura-app/cpp/panels/brush_preset_picker_groups.cpp
     crates/pictura-app/cpp/panels/brush_preset_picker_popup.cpp
     crates/pictura-app/cpp/panels/brush_preset_picker_input.cpp
     crates/pictura-app/cpp/panels/channels_panel.cpp

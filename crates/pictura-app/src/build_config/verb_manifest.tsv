@@ -1172,6 +1172,7 @@ free	paths_stroke_runs	paths_stroke_runs	api/layers_bridge.h	pictura_app/src/cxx
 free	paths_vector_mask_name	paths_vector_mask_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	pattern_thumbnail	pattern_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	patterns_available	patterns_available	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
+free	preset_brush_with_group	preset_brush_with_group	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_encode_grouped_swatches	preset_encode_grouped_swatches	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_encode_set	preset_encode_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h
 free	preset_make_builtin	preset_make_builtin	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_presets.cxxqt.h

@@ -541,7 +541,7 @@ void ExtendedBrushTipsTest::pickerMenuAndNewBrushDialog()
     auto* getMore = menu->findChild<QAction*>(QStringLiteral("brushPickerActionGetMore"));
     QVERIFY(getMore && !getMore->isEnabled());
     auto* group = menu->findChild<QAction*>(QStringLiteral("brushPickerActionNewGroup"));
-    QVERIFY(group && !group->isEnabled());
+    QVERIFY(group && group->isEnabled());
 
     auto& store = PresetStore::current();
     const int count = store.rows(PresetType::Brushes).size();

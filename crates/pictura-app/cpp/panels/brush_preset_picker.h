@@ -9,6 +9,8 @@
 #include <QtGui/QPixmap>
 #include <QtWidgets/QWidget>
 
+#include <optional>
+
 #include "tool_options.h"
 
 class QGridLayout;
@@ -26,6 +28,7 @@ class QToolButton;
 namespace pictura {
 
 class BrushSectionGrid;
+struct PresetRow;
 class ToolController;
 struct PaintTip;
 
@@ -46,9 +49,10 @@ int positionOf(int size);
 // Thumbnails are painted by the engine (`brush_dab_preview`), so they cannot
 // drift from what the brush lays down.
 // The cog menu offers New/Rename/Delete, display toggles, defaults, and
-// library import/export; the + button opens CS6's New Brush dialog.
-// ponytail: user-made brush groups and the sampled-image approximations (chalk,
-// charcoal, spatter, grass are scatter/jitter presets) stay approximated.
+// library import/export; the + button opens CS6's New Brush dialog. Brushes are
+// listed in groups, edited from the grid's context menu or by dragging.
+// ponytail: the sampled-image tips (chalk, charcoal, spatter, grass) are
+// scatter/jitter presets.
 class BrushPresetPicker : public QWidget {
     Q_OBJECT
 
@@ -95,6 +99,16 @@ private:
     void selectItemForIndex(int index);
     void toggleSection(const QString& name);
     int selectedRowIndex() const;
+    void buildGroupEditing();
+    void showGridMenu(const QPoint& pos);
+    // Ask for a group name no other group has; empty when cancelled or refused.
+    QString askGroupName(const QString& title, const QString& current);
+    void newBrushGroup();
+    void renameBrushGroup(const QString& group);
+    void moveSelectedBrushes(const QList<int>& rows, const QString& group);
+    void moveBrushGroup(const QString& group, const QString& onto);
+    // Save the outcome of a group edit, keeping the current brush and the scroll.
+    bool commitGroups(std::optional<QList<PresetRow>> rows);
     void newBrushPreset();
     void renameBrush();
     void deleteBrush();

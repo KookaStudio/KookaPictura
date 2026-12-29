@@ -381,6 +381,21 @@ QStringList discoveredPresetFiles(PresetType type)
     return files;
 }
 
+bool setBrushGroup(PresetRow& row, const QString& group)
+{
+    auto native = asBytes(preset_brush_with_group(slice(row.native), group));
+    if (native.isEmpty()) {
+        return false;
+    }
+    row.native = std::move(native);
+    if (group.isEmpty()) {
+        row.values.remove(brushGroupKey);
+    } else {
+        row.values.insert(brushGroupKey, group);
+    }
+    return true;
+}
+
 PresetImport readPresetLibrary(PresetType type, const QString& extension, const QByteArray& bytes,
                                const QString& brushGroup)
 {
