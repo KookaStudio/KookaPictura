@@ -234,7 +234,10 @@ bool packageMethodUsesPackageManager(PackageMethod method)
 QString packageAssetSuffix(PackageMethod method, const QString& architecture)
 {
     if (method == PackageMethod::MacDmg) {
-        return QStringLiteral("-macOS.dmg");
+        if (isAarch64(architecture)) {
+            return QStringLiteral("-macOS.dmg");
+        }
+        return isX86_64(architecture) ? QStringLiteral("-macOS-x86_64.dmg") : QString();
     }
     if (method == PackageMethod::WindowsSetup || method == PackageMethod::WindowsPortable) {
         if (!isX86_64(architecture)) {

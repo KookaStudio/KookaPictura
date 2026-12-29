@@ -146,9 +146,14 @@ unrelated file.
 
 #### Scenario: A macOS asset is selected [au_select_macos]
 
-- **WHEN** the method is macOS app and the release contains
-  `KookaPictura-0.4.0-macOS.dmg`
-- **THEN** the selector returns that asset
+- **WHEN** the method is macOS app on arm64 and the release contains
+  `KookaPictura-0.4.0-macOS.dmg` and `KookaPictura-0.4.0-macOS-x86_64.dmg`
+- **THEN** the selector returns `KookaPictura-0.4.0-macOS.dmg`
+
+#### Scenario: An Intel macOS asset is selected [au_select_macos_intel]
+
+- **WHEN** the method is macOS app on x86_64 and the release contains both DMGs
+- **THEN** the selector returns `KookaPictura-0.4.0-macOS-x86_64.dmg`
 
 #### Scenario: No matching asset exists [au_select_missing]
 

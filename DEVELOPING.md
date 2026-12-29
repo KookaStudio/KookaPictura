@@ -1093,9 +1093,10 @@ marker is present.
 `.github/workflows/macos.yml` builds the Apple Silicon DMG on a `macos-15`
 runner: `KookaPictura-X.Y.Z-macOS.dmg`. A second matrix leg builds the same
 bundle natively on `macos-26-intel` as `KookaPictura-X.Y.Z-macOS-x86_64.dmg`.
-It runs on every trigger and keeps the DMG as the `macos-x86_64` workflow
-artifact, but does not publish it (#705), and its failure does not block the
-Apple Silicon upload. The bundle targets macOS 13 or later
+Both are attached to the release, and the in-app updater picks the one matching
+its architecture. An Intel failure does not block the Apple Silicon upload;
+re-run the workflow for the tag to add the missing Intel DMG. The bundle targets
+macOS 13 or later
 (Qt 6.11's floor) and is **unsigned** — there is no Apple Developer account, so
 it is not notarized either. Gatekeeper blocks the first launch; macOS 15 removed
 the old right-click → Open shortcut. The user has to open the app once, then go
@@ -1123,7 +1124,7 @@ dylibs.
   assets. As for the other workflows, `--ref <branch>` runs the branch's
   workflow file against the tag's tree.
 - **Dry run** — the release-please Release PR runs the same build and keeps the
-  DMG as a workflow artifact instead of uploading it; feature PRs never run it.
+  DMGs as workflow artifacts instead of uploading them; feature PRs never run it.
 - **The macOS build cannot run on Linux.** Apple clang, `macdeployqt`, and
   `create-dmg` are macOS-only, so this job always runs on a macOS runner.
 

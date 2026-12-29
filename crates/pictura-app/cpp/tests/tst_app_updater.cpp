@@ -68,6 +68,10 @@ QByteArray releaseFixture()
                                QStringLiteral("https://example.test/KookaPictura-0.4.0-macOS.dmg"),
                                38878237, 'c'));
     assets.append(releaseAsset(
+        QStringLiteral("KookaPictura-0.4.0-macOS-x86_64.dmg"),
+        QStringLiteral("https://example.test/KookaPictura-0.4.0-macOS-x86_64.dmg"), 41943040,
+        '6'));
+    assets.append(releaseAsset(
         QStringLiteral("KookaPictura-0.4.0-windows-x64-portable.zip"),
         QStringLiteral("https://example.test/KookaPictura-0.4.0-windows-x64-portable.zip"),
         73384386, 'd'));
@@ -485,7 +489,7 @@ void AppUpdaterTest::parsesReleaseFixture()
     QCOMPARE(release->htmlUrl,
              QStringLiteral("https://github.com/KookaStudio/KookaPictura/releases/tag/v0.4.0"));
     QVERIFY(release->body.contains(QStringLiteral("Faster update checks")));
-    QCOMPARE(int(release->assets.size()), 11);
+    QCOMPARE(int(release->assets.size()), 12);
     QCOMPARE(int(release->assets.first().sha256.size()), 64);
 }
 
@@ -579,6 +583,10 @@ void AppUpdaterTest::selectsMacDmgAsset()
                                                    QStringLiteral("arm64"));
     QVERIFY(asset.has_value());
     QCOMPARE(asset->name, QStringLiteral("KookaPictura-0.4.0-macOS.dmg"));
+    const auto intel = pictura::selectReleaseAsset(*release, PackageMethod::MacDmg,
+                                                   QStringLiteral("x86_64"));
+    QVERIFY(intel.has_value());
+    QCOMPARE(intel->name, QStringLiteral("KookaPictura-0.4.0-macOS-x86_64.dmg"));
 }
 
 void AppUpdaterTest::missingAssetFallsBackToReleasePage()

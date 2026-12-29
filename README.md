@@ -27,7 +27,8 @@ clone of every corner of Photoshop. For what is in and out of scope, see
 
 Prebuilt artifacts are published on the GitHub Releases page: AppImage and
 `.deb`/`.rpm` (x86_64 and ARM64), snap, Flatpak, Windows portable archive and
-installer, and an Apple Silicon DMG. The macOS DMG is **unsigned and not notarized**; on first
+installer, and macOS DMGs for Apple Silicon (`-macOS.dmg`) and Intel
+(`-macOS-x86_64.dmg`). The DMGs are **unsigned and not notarized**; on first
 launch allow it in **System Settings → Privacy & Security → Open Anyway**. The
 snap is **unsigned** too; install it with
 `sudo snap install --dangerous ./kooka-pictura_<version>_amd64.snap`.
