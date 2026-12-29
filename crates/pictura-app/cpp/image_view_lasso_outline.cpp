@@ -4,6 +4,8 @@
 
 #include "image_view.h"
 
+#include "color_contrast.h"
+
 #include <QtCore/QPair>
 #include <QtGui/QColor>
 #include <QtGui/QPainter>
@@ -17,25 +19,6 @@
 namespace pictura {
 
 namespace {
-
-double linearChannel(double value)
-{
-    value /= 255.0;
-    return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-}
-
-double relativeLuminance(const QColor& color)
-{
-    return 0.2126 * linearChannel(color.red()) + 0.7152 * linearChannel(color.green())
-        + 0.0722 * linearChannel(color.blue());
-}
-
-double contrastRatio(const QColor& a, const QColor& b)
-{
-    const double la = relativeLuminance(a);
-    const double lb = relativeLuminance(b);
-    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
-}
 
 QColor neutralContrast(const QColor& against)
 {

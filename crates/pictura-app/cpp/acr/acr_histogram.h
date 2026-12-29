@@ -1,6 +1,6 @@
 #pragma once
 
-// The ACR histogram: the RGB channels of the previewed image over a dark plot,
+// The ACR histogram: the RGB channels of the previewed image over a themed plot,
 // with a per-channel readout beneath.
 
 #include <QtCore/QString>
