@@ -19,6 +19,7 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QHideEvent>
+#include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPalette>
 #include <QtGui/QScreen>
@@ -254,11 +255,16 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
     PanelFloat* overlay = nullptr;
     if (host) {
         for (auto* column : host->allPanelColumns()) {
+            if (auto hit = column->resolveFlyoutDrop(globalPos, dragSourceGroup_); hit.valid) {
+                return hit;
+            }
+            if (overlay) {
+                continue;
+            }
             auto* candidate = column->groupFloatAtGlobal(globalPos);
             if (candidate && candidate != dragFloat_ && candidate->group() != dragSourceGroup_) {
                 overlayOwner = column;
                 overlay = candidate;
-                break;
             }
         }
     }
@@ -443,11 +449,10 @@ void PanelColumn::setDragDimTarget(QWidget* target)
 
 namespace {
 
-// An application-wide filter that only observes; the column's own filter
-// serves its widgets and must not see every event twice.
+// A separate application-wide filter keeps the column's widget filter local.
 class DragReleaseWatcher : public QObject {
 public:
-    DragReleaseWatcher(QObject* parent, std::function<void(QEvent*)> onEvent)
+    DragReleaseWatcher(QObject* parent, std::function<bool(QEvent*)> onEvent)
         : QObject(parent)
         , onEvent_(std::move(onEvent))
     {
@@ -456,12 +461,11 @@ public:
 protected:
     bool eventFilter(QObject*, QEvent* event) override
     {
-        onEvent_(event);
-        return false;
+        return onEvent_(event);
     }
 
 private:
-    std::function<void(QEvent*)> onEvent_;
+    std::function<bool(QEvent*)> onEvent_;
 };
 
 } // namespace
@@ -469,8 +473,18 @@ private:
 void PanelColumn::watchDragRelease(bool on)
 {
     if (!releaseWatcher_) {
-        releaseWatcher_ = new DragReleaseWatcher(
-            this, [this](QEvent* event) { finishDragOnLostRelease(event); });
+        releaseWatcher_ = new DragReleaseWatcher(this, [this](QEvent* event) {
+            if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+                && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+                event->accept();
+                if (event->type() == QEvent::KeyPress) {
+                    cancelDrag();
+                }
+                return true;
+            }
+            finishDragOnLostRelease(event);
+            return false;
+        });
     }
     if (on) {
         qApp->installEventFilter(releaseWatcher_);
@@ -531,6 +545,7 @@ void PanelColumn::beginPanelDrag(PanelGroup* group, const QString& objectName,
     dragPanel_ = objectName;
     dragOriginalIndex_ = groups().indexOf(group);
     dragOriginalPanelIndex_ = group->indexOfPanel(objectName);
+    dragOriginalCurrentPanel_ = group->currentPanelName();
     // M43: a panel drag never reuses the source float. Leaving the column
     // builds a fresh one-panel float (createFloat), so clipping one tab out of
     // a float moves only that panel.
@@ -673,6 +688,10 @@ bool PanelColumn::commitDrop()
         if (dragFloat_) {
             destroyFloat(dragFloat_);
         }
+        if (ok && target.owner && target.group && target.group == target.owner->flyoutGroup_) {
+            target.group->setCurrentPanel(movedPanel);
+            target.owner->revealPanelContent(movedPanel);
+        }
         if (ok && target.owner && target.owner != this && target.owner->railMode()) {
             target.owner->buildIconStrip();
         }
@@ -693,6 +712,7 @@ bool PanelColumn::commitDrop()
     dragGrabOffset_ = QPoint();
     dragOriginalIndex_ = -1;
     dragOriginalPanelIndex_ = -1;
+    dragOriginalCurrentPanel_.clear();
     dragFloat_ = nullptr;
     dropTarget_ = {};
     watchDragRelease(false);
@@ -731,7 +751,11 @@ void PanelColumn::cancelDrag()
         if (QWidget* panel = dragGroup_->takePanel(dragPanel_, &title, &iconValue, &from)) {
             source->insertPanel(panel, title, iconValue,
                                 qBound(0, dragOriginalPanelIndex_, int(source->order.size())));
+            source->setCurrentPanel(dragOriginalCurrentPanel_);
+            // Closing an emptied flyout hid its group in the splitter.
+            source->setVisible(!source->visibleTitles().isEmpty());
         }
+        wired_.remove(dragGroup_);
         destroyFloat(dragFloat_);
     } else if (dragFloat_ && dragGroup_ && dragOriginalIndex_ >= 0) {
         insertGroupAt(dragGroup_, qBound(0, dragOriginalIndex_, groups().size()));
@@ -749,6 +773,7 @@ void PanelColumn::cancelDrag()
     dragGrabOffset_ = QPoint();
     dragOriginalIndex_ = -1;
     dragOriginalPanelIndex_ = -1;
+    dragOriginalCurrentPanel_.clear();
     dragFloat_ = nullptr;
     dropTarget_ = {};
     if (Column::iconic) {

@@ -6,6 +6,7 @@
 #include "api/document_api.h"
 #include "image_view.h"
 #include "native_window_macos.h"
+#include "preferences.h"
 #include "tools.h"
 
 #include "api/engine_bridge.h"
@@ -747,7 +748,9 @@ private:
         const bool left = event->type() == QEvent::MouseMove
                               ? !(mouse->buttons() & ~Qt::LeftButton)
                               : mouse->button() == Qt::LeftButton;
-        return left && overCanvas(widget);
+        // A press on another tile would activate it before the sampler runs.
+        auto* canvas = dialogCanvasView();
+        return left && canvas && (widget == canvas || canvas->isAncestorOf(widget));
     }
 
     static ImageView* canvasOf(QWidget* widget)
@@ -797,10 +800,23 @@ private:
 
 int runFileDialog(QFileDialog& dialog, QWidget* parent)
 {
-    if (usesPortalFileDialog()) {
-        return dialog.exec();
-    }
-    return runDialog(dialog, parent);
+    const QString before = rememberedFileDialogDirectory();
+    const int result = usesPortalFileDialog() ? dialog.exec() : runDialog(dialog, parent);
+    const QString chosen = result == QDialog::Accepted
+        ? documentDirectory(dialog.selectedFiles().value(0)) : QString();
+    // Qt's destructor stores the folder the dialog started in, so record the
+    // folder the user chose after it; a cancelled dialog keeps the previous one.
+    QObject::connect(&dialog, &QObject::destroyed, qApp,
+                     [directory = chosen.isEmpty() ? before : chosen] {
+                         QSettings settings(QSettings::UserScope, QStringLiteral("QtProject"));
+                         const QString key = QStringLiteral("FileDialog/lastVisited");
+                         if (directory.isEmpty()) {
+                             settings.remove(key);
+                         } else {
+                             settings.setValue(key, QUrl::fromLocalFile(directory).toString());
+                         }
+                     });
+    return result;
 }
 
 } // namespace
@@ -925,6 +941,14 @@ QString defaultFileDialogDirectory()
     const QString remembered = rememberedFileDialogDirectory();
     // First run, or the remembered folder was moved/deleted: start at home.
     return remembered.isEmpty() ? QDir::homePath() : remembered;
+}
+
+QString saveAsStartPath(const QString& documentPath)
+{
+    if (documentPath.isEmpty() || loadPreferences().saveAsToOriginalFolder) {
+        return documentPath;
+    }
+    return QDir(defaultFileDialogDirectory()).filePath(QFileInfo(documentPath).fileName());
 }
 
 namespace {

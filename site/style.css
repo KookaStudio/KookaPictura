@@ -121,6 +121,7 @@ code {
 .btn svg { width: 1rem; height: 1rem; flex: none; }
 .btn-sm { padding: 0.65rem 1rem; }
 .btn-block { width: 100%; }
+.btn[hidden] { display: none; }
 
 .btn-dark { background: var(--navy); color: var(--cream); box-shadow: 0 4px 10px rgba(20, 28, 40, 0.12); }
 .btn-dark:hover { background: var(--navy-light); color: var(--cream); box-shadow: 0 8px 20px rgba(20, 28, 40, 0.18); }

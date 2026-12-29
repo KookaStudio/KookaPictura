@@ -1,4 +1,5 @@
 #include "smart_filter_blending_dialog.h"
+#include "panels/jump_slider.h"
 
 #include "blend_modes.h"
 
@@ -9,7 +10,6 @@
 #include <QtWidgets/QFormLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
@@ -50,7 +50,7 @@ SmartFilterBlendingDialog::SmartFilterBlendingDialog(PictureView& view, const QS
     auto* opacityRow = new QWidget(this);
     auto* opacityLayout = new QHBoxLayout(opacityRow);
     opacityLayout->setContentsMargins(0, 0, 0, 0);
-    opacitySlider_ = new QSlider(Qt::Horizontal, opacityRow);
+    opacitySlider_ = new JumpSlider(Qt::Horizontal, opacityRow);
     opacitySlider_->setObjectName(QStringLiteral("smartFilterBlendOpacitySlider"));
     opacitySlider_->setRange(0, 100);
     opacityLayout->addWidget(opacitySlider_, 1);

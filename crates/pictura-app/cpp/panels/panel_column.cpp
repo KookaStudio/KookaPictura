@@ -634,6 +634,11 @@ void PanelColumn::closeGroup(PanelGroup* group)
 
 void PanelColumn::maybeRemoveSelf()
 {
+    // A transient float can disappear before its empty source group is
+    // removed. Commit and cancel both retry after restoring a stable layout.
+    if (dragActive_) {
+        return;
+    }
     // M45 W4: the host owns the "is this dynamic column empty" test; every
     // path that can empty this column funnels through here.
     if (PanelHost* host = owningHost()) {

@@ -1,4 +1,5 @@
 #include "frame_includes.h"
+#include "panels/jump_slider.h"
 
 #include "api/engine_bridge.h"
 
@@ -11,13 +12,12 @@
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFormLayout>
-#include <QtWidgets/QSlider>
 
 namespace pictura {
 namespace {
-class ExposureSlider final : public QSlider {
+class ExposureSlider final : public JumpSlider {
 public:
-    explicit ExposureSlider(QWidget* parent) : QSlider(Qt::Horizontal, parent) {}
+    explicit ExposureSlider(QWidget* parent) : JumpSlider(Qt::Horizontal, parent) {}
 
 protected:
     void mouseDoubleClickEvent(QMouseEvent* event) override

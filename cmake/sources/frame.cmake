@@ -73,6 +73,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/menu_define_custom_shape.cpp
     crates/pictura-app/cpp/menu_document_menus.cpp
     crates/pictura-app/cpp/menu_edit.cpp
+    crates/pictura-app/cpp/menu_edit_clipboard.cpp
     crates/pictura-app/cpp/menu_filter.cpp
     crates/pictura-app/cpp/menu_image.cpp
     crates/pictura-app/cpp/menu_variables.cpp

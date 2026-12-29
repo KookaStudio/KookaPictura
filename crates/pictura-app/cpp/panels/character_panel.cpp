@@ -2,6 +2,7 @@
 #include "icons.h"
 
 #include "character_panel_icons.h"
+#include "canvas_preferences.h"
 #include "color_picker_dialog.h"
 #include "font_combo.h"
 #include "numeric_field.h"
@@ -9,6 +10,7 @@
 #include "type_fonts.h"
 #include "type_style_runs.h"
 
+#include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 
 #include "api/type_api.h"
@@ -268,15 +270,19 @@ CharacterPanel::CharacterPanel(QWidget* parent)
     size_ = {nullptr, nullptr, 1.0, 1.0, 1296.0,
              [this](const QString& text, CharacterSetting& c) {
                  double v = 0.0;
-                 if (!parseNumber(text, v) || v < 1.0 || v > 1296.0) {
+                 if (!parseTypeLength(text, ppi(), v) || v < 1.0 || v > 1296.0) {
                      return false;
                  }
                  c.size = v / scale_;
                  return true;
              },
-             [this](const CharacterSetting& c) { return QStringLiteral("%1 px").arg(number(c.size * scale_)); },
-             [this](const CharacterSetting& c) { return c.size * scale_; },
-             [this](double v, CharacterSetting& c) { c.size = v / scale_; }};
+             [this](const CharacterSetting& c) { return lengthText(c.size * scale_); },
+             [this](const CharacterSetting& c) {
+                 return c.size * scale_ / pixelsPerTypeUnit(ppi());
+             },
+             [this](double v, CharacterSetting& c) {
+                 c.size = std::clamp(v * pixelsPerTypeUnit(ppi()), 1.0, 1296.0) / scale_;
+             }};
     leading_ = {nullptr, nullptr, 1.0, 0.0, 5000.0,
                 [this](const QString& text, CharacterSetting& c) {
                     if (text.trimmed().remove(u'(').startsWith(QStringLiteral("auto"),
@@ -285,7 +291,7 @@ CharacterPanel::CharacterPanel(QWidget* parent)
                         return true;
                     }
                     double v = 0.0;
-                    if (!parseNumber(text, v) || v < 0.0 || v > 5000.0) {
+                    if (!parseTypeLength(text, ppi(), v) || v < 0.0 || v > 5000.0) {
                         return false;
                     }
                     c.leading_mode = 1;
@@ -294,17 +300,18 @@ CharacterPanel::CharacterPanel(QWidget* parent)
                 },
                 [this](const CharacterSetting& c) {
                     return c.leading_mode == 1
-                        ? QStringLiteral("%1 px").arg(number(c.leading_value * scale_))
+                        ? lengthText(c.leading_value * scale_)
                         : tr("(Auto)");
                 },
                 // Auto leading is CS6's 120% of the size (the renderer's rule).
                 [this](const CharacterSetting& c) {
-                    return scale_
-                        * (c.leading_mode == 1 ? c.leading_value : c.size * 1.2);
+                    return scale_ * (c.leading_mode == 1 ? c.leading_value : c.size * 1.2)
+                        / pixelsPerTypeUnit(ppi());
                 },
                 [this](double v, CharacterSetting& c) {
                     c.leading_mode = 1;
-                    c.leading_value = v / scale_;
+                    c.leading_value =
+                        std::min(v * pixelsPerTypeUnit(ppi()), 5000.0) / scale_;
                 }};
     kerning_ = {nullptr, nullptr, 1.0, -1000.0, 10000.0,
                 [this](const QString& text, CharacterSetting& c) {
@@ -784,8 +791,36 @@ QSize CharacterPanel::minimumSizeHint() const
 
 void CharacterPanel::updateColorIcon() { colorButton_->setIcon(swatchIcon(color_)); }
 
+double CharacterPanel::ppi() const
+{
+    return view_ && view_->has_document() ? document_ppi(*view_) : 72.0;
+}
+
+QString CharacterPanel::lengthText(double pixels) const
+{
+    const QString suffix = typeUnitSuffix();
+    const double value = pixels / pixelsPerTypeUnit(ppi());
+    // Physical units rarely divide a pixel size evenly.
+    return QStringLiteral("%1 %2").arg(
+        number(suffix == QLatin1String("px") ? value : std::round(value * 100.0) / 100.0), suffix);
+}
+
 void CharacterPanel::syncCombos()
 {
+    const QString suffix = typeUnitSuffix();
+    if (suffix != presetUnit_) {
+        for (QComboBox* combo : {size_.combo, leading_.combo}) {
+            const QSignalBlocker block(combo);
+            for (int i = 0; i < combo->count(); ++i) {
+                QString text = combo->itemText(i);
+                if (text.endsWith(presetUnit_)) {
+                    text.chop(presetUnit_.size());
+                    combo->setItemText(i, text + suffix);
+                }
+            }
+        }
+        presetUnit_ = suffix;
+    }
     for (ComboField* field : {&size_, &leading_, &kerning_, &tracking_}) {
         const QSignalBlocker block(field->combo);
         field->combo->setEditText(comboText(*field));

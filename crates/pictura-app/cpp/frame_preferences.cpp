@@ -5,7 +5,9 @@
 #include "menu_set_controller.h"
 #include "panels/character_panel.h"
 #include "panels/paragraph_panel.h"
+#include "accessibility.h"
 #include "agent_control.h"
+#include "canvas_preferences.h"
 #include "api/engine_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/type_api.h"
@@ -60,6 +62,8 @@ void PicturaMainWindow::registerPreferenceHandlers()
                           [this]() { showPreferences(PreferencesDialog::kGeneral); });
     commandRegistry()->setHandler(command_ids::EditPreferencesInterface,
                           [this]() { showPreferences(PreferencesDialog::kInterface); });
+    commandRegistry()->setHandler(command_ids::EditPreferencesFileHandling,
+                          [this]() { showPreferences(PreferencesDialog::kFileHandling); });
     commandRegistry()->setHandler(command_ids::EditPreferencesPerformance,
                           [this]() { showPreferences(PreferencesDialog::kPerformance); });
     commandRegistry()->setHandler(command_ids::EditPreferencesTransparencyGamut,
@@ -220,6 +224,8 @@ void PicturaMainWindow::showPreferences(const QString& page)
             connect(page, &PluginsPreferencesPage::manageRequested, this,
                     [this] { pluginHost_->openManagerDialog(); });
         }
+        connect(preferencesDialog_, &PreferencesDialog::paneSettingsChanged, this,
+                &PicturaMainWindow::applyPaneSettings);
         connectRecoveryPreferences(preferencesDialog_);
         connectGuidePreferences(preferencesDialog_);
         connect(preferencesDialog_, &PreferencesDialog::exportSettingsRequested, this, [this]() {
@@ -408,6 +414,34 @@ void PicturaMainWindow::showPreferences(const QString& page)
     }
     preferencesDialog_->setGamutWarningAppearance(gamutWarningRgb_, gamutWarningOpacity_);
     preferencesDialog_->openOn(page);
+}
+
+void PicturaMainWindow::applyPaneSettings()
+{
+    const Preferences prefs = loadPreferences();
+    accessibility::configure(prefs);
+    configureCanvasPreferences(prefs);
+    const auto before = screenModeColors_;
+    screenModeColors_ = preferredCanvasColors(prefs);
+    if (screenModeColors_ != before) {
+        canvasColorIndex_ = 0;
+    }
+    for (const DocWindow* window : documents_->windows()) {
+        if (window->canvas) {
+            window->canvas->setCanvasColor(
+                canvasColorForIndex(screenMode_ == ScreenMode::Standard ? canvasColorIndex_ : 0));
+            window->canvas->update();
+        }
+    }
+    if (recentFiles().size() > prefs.recentFileCount) {
+        setRecentFiles(recentFiles());
+    }
+    if (optionsBar_) {
+        optionsBar_->refreshDocumentFacts();
+    }
+    if (panels_ && panels_->characterPanel()) {
+        panels_->characterPanel()->refresh();
+    }
 }
 
 void PicturaMainWindow::wireTypeRuntime(MenuRegistrar::Runtime& runtime)

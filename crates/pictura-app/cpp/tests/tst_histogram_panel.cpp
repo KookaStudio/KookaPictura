@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QMouseEvent>
@@ -11,11 +12,13 @@
 #include <QtWidgets/QToolButton>
 
 #include "adjustment_dialog.h"
+#include "color_contrast.h"
 #include "frame.h"
 #include "localization.h"
 #include "panels/histogram_panel.h"
 #include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
+#include "theme.h"
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/layers_api.h"
@@ -23,6 +26,8 @@
 #include "api/paint_bridge.h"
 
 #include "qt_test_support.h"
+
+#include <algorithm>
 
 using Mode = pictura::HistogramPanel::ViewMode;
 using Field = pictura::HistogramStatsBlock::Field;
@@ -62,6 +67,7 @@ private slots:
     void adjustmentDialogCancelRestoresOriginal();
     void propertiesEditPreviewsBothHistograms();
     void propertiesEditCommitAndCancelEndPreview();
+    void plotsStandOutInEveryTheme();
 
 private:
     bool openDocument(int size = 16, const QString& mode = QStringLiteral("rgb"));
@@ -811,6 +817,60 @@ void HistogramPanelTest::propertiesEditCommitAndCancelEndPreview()
     QCOMPARE(panel_->seriesCountForTest(), 1);
     QCOMPARE(panel_->binForTest(0, 0), quint64(256));
     QCOMPARE(panel_->binForTest(0, 255), quint64(0));
+}
+
+namespace {
+
+// Contrast of one level's bar, sampled near its foot, against the background.
+double barContrast(pictura::HistogramView& plot, int level, const QColor& background)
+{
+    const QImage image = plot.grab().toImage();
+    const int x = 1 + level * (image.width() - 2) / 256;
+    const int y = image.height() - 5;
+    // A bar covers the pixel whose center it holds, which is this one or the next.
+    return std::max(pictura::contrastRatio(image.pixelColor(x, y), background),
+                    pictura::contrastRatio(image.pixelColor(x + 1, y), background));
+}
+
+} // namespace
+
+void HistogramPanelTest::plotsStandOutInEveryTheme()
+{
+    QVERIFY(openDocument());
+    QVERIFY(fill(qRgb(64, 128, 192)));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+    QVector<quint32> adjustedBins(256, 0);
+    QVector<quint32> originalBins(256, 0);
+    adjustedBins[64] = 1;
+    originalBins[192] = 1;
+    pictura::HistogramView preview;
+    preview.resize(258, 100);
+    preview.setSeries({{adjustedBins, QColor(220, 220, 220)},
+                       {originalBins, QColor(150, 150, 150, 140), true}});
+
+    const int original = window_->themeFamily();
+    const auto restore = qScopeGuard([&] { window_->setThemeFamily(original); });
+    for (int family = 0; family < pictura::Theme::kFamilyCount; ++family) {
+        window_->setThemeFamily(family);
+        const QByteArray name =
+            pictura::Theme::familyName(pictura::Theme::familyFromIndex(family)).toUtf8();
+        const QColor background = pictura::Theme::tokenColor(QStringLiteral("surface-input"));
+        pictura::HistogramView& plot = *panel_->histogramForTest();
+        selectChannel(QStringLiteral("Colors"));
+        QCOMPARE(panel_->seriesCountForTest(), 3);
+        for (int level : {64, 128, 192}) {
+            QVERIFY2(barContrast(plot, level, background) >= 3.0, name.constData());
+        }
+        selectChannel(QStringLiteral("Red"));
+        QCOMPARE(panel_->seriesCountForTest(), 1);
+        QVERIFY2(barContrast(plot, 64, background) >= 3.0, name.constData());
+
+        const double adjusted = barContrast(preview, 64, background);
+        const double before = barContrast(preview, 192, background);
+        QVERIFY2(before >= 1.4, name.constData());
+        QVERIFY2(before < adjusted, name.constData());
+    }
 }
 
 PICTURA_QT_TEST_MAIN(HistogramPanelTest)

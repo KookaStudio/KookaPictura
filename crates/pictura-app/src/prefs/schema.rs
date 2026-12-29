@@ -49,6 +49,11 @@ fields! {
     "interface" / "brightnessLevel": i32 = 1;
     "interface" / "themeFamily": i32 = 0;
     "interface" / "highContrast": bool = false;
+    "interface" / "showToolTips": bool = true;
+    "interface" / "transformationValues": i32 = 4;
+    "interface" / "canvasColorStandard": String = String::new();
+    "interface" / "canvasColorFullScreenMenus": String = String::new();
+    "interface" / "canvasColorFullScreen": String = String::new();
     "interface" / "colourBlindSafe": bool = false;
     "interface" / "reduceMotion": bool = false;
     "interface" / "tabNavigation": bool = false;
@@ -92,6 +97,9 @@ fields! {
     "general" / "useShiftKeyForToolSwitch": bool = true;
     "general" / "zoomResizesWindows": bool = false;
     "general" / "animatedZoom": bool = false;
+    "general" / "zoomWithScrollWheel": bool = true;
+    "general" / "zoomClickedPointToCenter": bool = false;
+    "general" / "exportClipboard": bool = true;
     "general" / "flickPanning": i32 = 0;
     "general" / "historyLogEnabled": bool = false;
     "general" / "historyLogDestination": i32 = 0;
@@ -114,6 +122,8 @@ fields! {
     "fileHandling" / "saveInBackground": bool = true;
     "fileHandling" / "autoSaveRecovery": bool = true;
     "fileHandling" / "autoSaveMinutes": i32 = 10;
+    "fileHandling" / "saveAsToOriginalFolder": bool = true;
+    "fileHandling" / "recentFileCount": i32 = 20;
     "fileHandling" / "nativeSaveCompatibility": i32 = 0;
     "fileHandling" / "rawSettingsStore": i32 = 0;
     "fileHandling" / "rawIgnoreDngSidecar": bool = false;
@@ -128,6 +138,12 @@ fields! {
     "unitsAndGuides" / "columnGutterInches": f64 = 1.0 / 6.0;
     "unitsAndGuides" / "guideColor": String = "#4affff".into();
     "unitsAndGuides" / "guideDashed": bool = false;
+    "unitsAndGuides" / "typeUnit": i32 = 0;
+    "unitsAndGuides" / "presetPrintPpi": f64 = 300.0;
+    "unitsAndGuides" / "presetScreenPpi": f64 = 72.0;
+    "unitsAndGuides" / "smartGuideColor": String = "#ff4aff".into();
+    "unitsAndGuides" / "sliceColor": String = "#4a71ff".into();
+    "unitsAndGuides" / "showSliceNumbers": bool = true;
     "keyboard" / "shortcuts": BTreeMap<String, Vec<String>> = BTreeMap::new();
     "keyboard" / "toolShortcuts": BTreeMap<String, String> = BTreeMap::new();
     "keyboard" / "shortcutSet": String = String::new();
@@ -257,6 +273,19 @@ fn normalize(key: &str, value: Json) -> Result<Json, String> {
         }
         "memoryUsagePercent" => Json::from(int().clamp(5, 100)),
         "historyStates" => Json::from(int().clamp(1, 1000)),
+        "recentFileCount" => Json::from(int().clamp(0, 100)),
+        "transformationValues" => Json::from(bounded(0..=4, 4)),
+        "typeUnit" => Json::from(bounded(0..=2, 0)),
+        "presetPrintPpi" | "presetScreenPpi" => {
+            let default = if key == "presetPrintPpi" { 300.0 } else { 72.0 };
+            Json::from(
+                value
+                    .as_f64()
+                    .filter(|v| *v > 0.0)
+                    .unwrap_or(default)
+                    .clamp(1.0, 10_000.0),
+            )
+        }
         "cacheLevels" => Json::from(int().clamp(2, 8)),
         "textGamma" => {
             let gamma = value.as_f64().ok_or("textGamma must be finite")?;

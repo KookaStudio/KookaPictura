@@ -173,12 +173,16 @@ QTabBar::tab { background: ${surface-recessed}; color: ${content}; border: ${bor
 QTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar::tab:selected { background: ${surface-tab-active}; color: ${content}; }
 QTabBar::tab:disabled { color: ${content-disabled}; }
-/* The Pictura Raw tab strip is an even icon row: no base line or tab borders,
-   and only the selected tab is filled. */
-QTabBar#acrTabBar { background: transparent; }
-QTabBar#acrTabBar::tab { background: transparent; border: ${border-width-tab}px solid transparent; border-bottom: 0; padding: 4px 6px; margin: 0; }
+/* The Pictura Raw tab strip takes the dock group's strip shade, and its
+   selected tab the active-tab shade: Flamingo's panel matches its strip and its
+   tabs have no border. The width is the icon's;
+   without it Fusion adds room for a label. */
+QTabBar#acrTabBar { background: ${surface-header}; }
+QTabBar#acrTabBar::tab { background: ${surface-header}; border: ${border-width-tab}px solid transparent; border-bottom: 0; padding: 4px 5px; margin: 0; width: 16px; }
 QTabBar#acrTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar#acrTabBar::tab:selected { background: ${surface-tab-active}; border-color: ${border}; }
+QScrollArea#acrPanelScroll, QStackedWidget#acrPanelStack, QStackedWidget#acrPanelStack QTabWidget::pane { background: ${surface-panel}; }
+QFrame#acrSeparator { background: ${border-panel}; border: 0; }
 
 /* M44: the active panel tab takes the panel surface (`${surface}`) so it reads as
    continuous with the body; inactive tabs recede to the darker `${surface-header}`.
@@ -215,6 +219,8 @@ QWidget#panelWidgetCorner QToolButton:pressed { background: ${surface-pressed}; 
    surface so the panel matches the other tabs (Styles is the reference). */
 QScrollArea#adjustmentsScroll { background: ${surface-panel}; border: 0; }
 QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface-panel}; }
+QScrollArea#infoScroll { background: ${surface-panel}; border: 0; }
+QWidget#infoViewport, QWidget#infoContent { background: ${surface-panel}; }
 QScrollArea#cloneSourceScroll { background: ${surface}; border: 0; }
 QWidget#cloneSourceViewport, QWidget#cloneSourceContent { background: ${surface}; }
 QListWidget#stylesList { background: ${surface-panel}; border: 0; }
@@ -408,6 +414,10 @@ QWidget#layersFilterBar QToolButton:checked { background: ${surface-control-acti
 QWidget#layersFilterBar QToolButton#layersFilterToggle:checked { background: ${selection}; color: ${content-on-selection}; }
 
 QPushButton { background: ${surface-control}; color: ${content-control}; border: 1px solid ${border-control}; border-radius: 3px; padding: 4px 10px; }
+QDialog#matchColorDialog QDialogButtonBox QPushButton { min-width: 46px; padding: 3px 5px; border-radius: 11px; }
+QDialog#matchColorDialog QSlider::handle:horizontal { width: 12px; margin: -8px 0; }
+QDialog#matchColorDialog QGroupBox { border-radius: 0; }
+QDialog#matchColorDialog QGroupBox::title { left: 15px; font-weight: 400; }
 QPushButton:hover { background: ${surface-control}; border-color: ${border-control}; }
 QPushButton:pressed { background: ${surface-control-pressed}; }
 QPushButton:checked { background: ${surface-control-pressed}; border-color: ${border-input}; }

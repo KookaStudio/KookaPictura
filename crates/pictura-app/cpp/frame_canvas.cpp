@@ -369,7 +369,22 @@ const char* const kCanvasColorNames[kCanvasColorCount] = {
 
 QColor PicturaMainWindow::canvasColorForIndex(int index) const
 {
-    return index <= 0 ? Theme::workspaceColor() : kCanvasColors[index];
+    if (index > 0) {
+        return kCanvasColors[index];
+    }
+    const QColor& preferred = screenModeColors_[std::size_t(screenMode_)];
+    if (preferred.isValid()) {
+        return preferred;
+    }
+    switch (screenMode_) {
+    case ScreenMode::FullWithMenuBar:
+        return QColor(128, 128, 128);
+    case ScreenMode::Full:
+        return Qt::black;
+    case ScreenMode::Standard:
+        break;
+    }
+    return Theme::workspaceColor();
 }
 
 void PicturaMainWindow::cycleCanvasColor(bool forward)

@@ -13,6 +13,7 @@
 #include "document_command.h"
 #include "icons.h"
 #include "raw_save_options_dialog.h"
+#include "theme.h"
 
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
@@ -36,6 +37,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
@@ -48,6 +50,52 @@
 #include <cmath>
 
 namespace pictura {
+
+namespace {
+
+// About 320 px wide; the layout still widens it to its contents' minimum.
+class SettingsColumn : public QWidget {
+public:
+    explicit SettingsColumn(QWidget* parent) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("acrSettingsColumn"));
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(Theme::scaled(320), QWidget::sizeHint().height());
+    }
+};
+
+// A scroll area hides its contents' minimum width. This one reports it, so the
+// column widens instead of clipping a panel (there is no horizontal bar).
+class PanelScroll : public QScrollArea {
+public:
+    using QScrollArea::QScrollArea;
+
+    QSize minimumSizeHint() const override
+    {
+        const QSize base = QScrollArea::minimumSizeHint();
+        if (!widget()) {
+            return base;
+        }
+        return base.expandedTo(QSize(
+            widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(), 0));
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        const bool handled = QScrollArea::eventFilter(watched, event);
+        if (watched == widget() && event->type() == QEvent::LayoutRequest) {
+            updateGeometry();
+        }
+        return handled;
+    }
+};
+
+} // namespace
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                    const QString& initialSettings, QWidget* parent,
@@ -133,7 +181,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     preview_->setActiveTool(toolbar_->activeTool());
     toolOptions_->setActiveTool(toolbar_->activeTool());
 
-    auto* right = new QVBoxLayout;
+    auto* settingsColumn = new SettingsColumn(this);
+    auto* right = new QVBoxLayout(settingsColumn);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(6);
     histogram_ = new AcrHistogram(this);
@@ -264,10 +313,11 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     tabs_ = new QTabBar(this);
     tabs_->setObjectName(QStringLiteral("acrTabBar"));
     tabs_->setDrawBase(false);
-    tabs_->setExpanding(true);
+    tabs_->setExpanding(false);
     tabs_->setUsesScrollButtons(false);
-    tabs_->setIconSize(QSize(16, 16));
+    tabs_->setIconSize(QSize(Theme::scaled(16), Theme::scaled(16)));
     stack_ = new QStackedWidget(this);
+    stack_->setObjectName(QStringLiteral("acrPanelStack"));
 
     struct Tab {
         QString title;
@@ -295,7 +345,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     buildControlPanels();
 
     right->addWidget(tabs_);
-    auto* panelScroll = new QScrollArea(this);
+    auto* panelScroll = new PanelScroll(this);
     panelScroll->setObjectName(QStringLiteral("acrPanelScroll"));
     panelScroll->setWidgetResizable(true);
     panelScroll->setFrameShape(QFrame::NoFrame);
@@ -354,7 +404,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     }
     right->addWidget(buttons);
 
-    outer->addLayout(right);
+    outer->addWidget(settingsColumn);
     root->addLayout(outer, 1);
 
     auto* status = new QHBoxLayout;

@@ -106,48 +106,6 @@ bool choosePdfPaste(QWidget* parent, bool editable, PdfPasteAs& choice)
 
 } // namespace
 
-// Put the bridge clipboard on the system clipboard so other applications can
-// paste it. The bridge copy keeps its document position and selection coverage,
-// which the system image cannot carry.
-void MenuRegistrar::exportClipboard()
-{
-    int width = 0;
-    int height = 0;
-    const ::rust::Vec<std::uint8_t> rgba = clipboard_export(width, height);
-    if (width <= 0 || height <= 0) {
-        return;
-    }
-    const QImage image =
-        QImage(rgba.data(), width, height, width * 4, QImage::Format_RGBA8888).copy();
-    clipboardSetting_ = true;
-    QGuiApplication::clipboard()->setImage(image);
-    clipboardSetting_ = false;
-    clipboardMirrored_ = true;
-    clipboardExported_ = true;
-}
-
-// Before a paste: when another application has taken the system clipboard since
-// our last copy, its image replaces the bridge copy (placed at the canvas
-// origin). Without an image there the bridge copy stays.
-void MenuRegistrar::importSystemClipboard()
-{
-    if (clipboardMirrored_) {
-        return;
-    }
-    const QImage image = QGuiApplication::clipboard()->image();
-    if (image.isNull()) {
-        return;
-    }
-    const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
-    const auto* bits = rgba.constBits();
-    const std::size_t size = std::size_t(rgba.width()) * rgba.height() * 4;
-    if (rgba.bytesPerLine() == rgba.width() * 4
-        && clipboard_import(rgba.width(), rgba.height(),
-                            ::rust::Slice<const std::uint8_t>(bits, size))) {
-        clipboardMirrored_ = true;
-    }
-}
-
 // Edit clipboard. Copy/Cut/Clear act on the Layers panel's current layer; a
 // paste lands above it and becomes the current layer. The clipboard is shared by
 // every open document and mirrored to the system clipboard; each mutating

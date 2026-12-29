@@ -16,6 +16,8 @@
 #include <cmath>
 #include <cstdint>
 
+Q_DECLARE_METATYPE(pictura::JumpSlider::PressMode)
+
 class SharedWidgetsTest : public QObject {
     Q_OBJECT
 
@@ -33,7 +35,10 @@ private slots:
     void curveDragMergesWithoutCurvesControls();
     void curveMergeKeepsEndpointsAndNumericClamp();
     void jumpSliderJumpsToClickAndTracks();
+    void seekWithTrackingDisabled();
+    void grooveSeekingPreservesNativeHandleDrag_data();
     void grooveSeekingPreservesNativeHandleDrag();
+    void grooveSeekingFollowsStyleDirection_data();
     void grooveSeekingFollowsStyleDirection();
 };
 
@@ -270,13 +275,31 @@ void SharedWidgetsTest::jumpSliderJumpsToClickAndTracks()
     QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(15, 12));
 }
 
+void SharedWidgetsTest::seekWithTrackingDisabled()
+{
+    pictura::JumpSlider slider(Qt::Horizontal);
+    slider.setRange(0, 100);
+    slider.resize(200, 24);
+    slider.setTracking(false);
+    QSignalSpy changes(&slider, &QSlider::valueChanged);
+    QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(190, 12));
+    QVERIFY(slider.isSliderDown());
+    QVERIFY(slider.sliderPosition() > 80);
+    QTest::mouseMove(&slider, QPoint(100, 12));
+    const int position = slider.sliderPosition();
+    QVERIFY(position > 45 && position < 55);
+    QCOMPARE(slider.value(), 0);
+    QCOMPARE(changes.size(), 0);
+    QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(100, 12));
+    QVERIFY(!slider.isSliderDown());
+    QCOMPARE(slider.value(), position);
+    QCOMPARE(changes.size(), 1);
+}
+
 namespace {
 class TestSeekSlider : public pictura::JumpSlider {
 public:
-    explicit TestSeekSlider(Qt::Orientation orientation)
-        : JumpSlider(orientation, PressMode::GrooveOnly)
-    {
-    }
+    using JumpSlider::JumpSlider;
 
     QRect controlRect(QStyle::SubControl control) const
     {
@@ -287,9 +310,17 @@ public:
 };
 } // namespace
 
+void SharedWidgetsTest::grooveSeekingPreservesNativeHandleDrag_data()
+{
+    QTest::addColumn<pictura::JumpSlider::PressMode>("mode");
+    QTest::newRow("track") << pictura::JumpSlider::PressMode::Track;
+    QTest::newRow("groove") << pictura::JumpSlider::PressMode::GrooveOnly;
+}
+
 void SharedWidgetsTest::grooveSeekingPreservesNativeHandleDrag()
 {
-    TestSeekSlider slider(Qt::Horizontal);
+    QFETCH(pictura::JumpSlider::PressMode, mode);
+    TestSeekSlider slider(Qt::Horizontal, mode);
     slider.resize(210, 24);
     slider.setRange(0, 100);
     slider.setValue(50);
@@ -317,11 +348,17 @@ void SharedWidgetsTest::grooveSeekingPreservesNativeHandleDrag()
     QVERIFY(slider.value() > expected - slider.singleStep());
 }
 
+void SharedWidgetsTest::grooveSeekingFollowsStyleDirection_data()
+{
+    grooveSeekingPreservesNativeHandleDrag_data();
+}
+
 void SharedWidgetsTest::grooveSeekingFollowsStyleDirection()
 {
+    QFETCH(pictura::JumpSlider::PressMode, mode);
     for (const auto orientation : {Qt::Horizontal, Qt::Vertical}) {
         for (const bool inverted : {false, true}) {
-            TestSeekSlider slider(orientation);
+            TestSeekSlider slider(orientation, mode);
             slider.setRange(-20, 80);
             slider.setValue(30);
             slider.setLayoutDirection(Qt::RightToLeft);

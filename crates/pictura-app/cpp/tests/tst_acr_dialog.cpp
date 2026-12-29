@@ -88,7 +88,7 @@ private slots:
     void applyAcrossTabsRecordsOneState();
     void cancelAppliesNothing();
     void wheelStepsPreviewZoom();
-    void tabStripIsEvenIconStrip();
+    void tabStripFitsIcons();
     void controlsClearPreview();
     void panelContentIsInset();
     void hslPanelColorsMatchRanges();
@@ -451,7 +451,7 @@ void AcrDialogTest::wheelStepsPreviewZoom()
     QCOMPARE(viaButtons.previewPaneForTest()->zoomEditForTest()->text(), first);
 }
 
-void AcrDialogTest::tabStripIsEvenIconStrip()
+void AcrDialogTest::tabStripFitsIcons()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
@@ -459,9 +459,25 @@ void AcrDialogTest::tabStripIsEvenIconStrip()
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
     QVERIFY(!tabs->drawBase());
-    QVERIFY(tabs->expanding());
     QCOMPARE(tabs->iconSize(), QSize(16, 16));
     QCOMPARE(tabs->count(), 11);
+
+    dialog.resize(1100, 700);
+    dialog.show();
+    QCoreApplication::processEvents();
+    const int tabWidth = tabs->tabRect(0).width();
+    QVERIFY2(tabWidth > 16 && tabWidth <= 32, qPrintable(QString::number(tabWidth)));
+    tabs->resize(tabs->width() + 100, tabs->height());
+    for (int i = 0; i < tabs->count(); ++i) {
+        QCOMPARE(tabs->tabRect(i).width(), tabWidth);
+    }
+    QVERIFY(tabs->tabRect(10).right() < tabs->width() - 100);
+
+    const QImage strip = tabs->grab().toImage();
+    const QColor group = Theme::tokenColor(QStringLiteral("surface-header"));
+    const QRect inactive = tabs->tabRect(3);
+    QCOMPARE(strip.pixelColor(inactive.left() + 2, inactive.center().y()), group);
+    QCOMPARE(strip.pixelColor(tabs->width() - 3, inactive.center().y()), group);
 }
 
 void AcrDialogTest::controlsClearPreview()

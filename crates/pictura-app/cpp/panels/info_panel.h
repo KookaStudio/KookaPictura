@@ -7,6 +7,7 @@
 #include <QtCore/QVector>
 #include <QtGui/QColor>
 #include <QtWidgets/QWidget>
+#include <QtGui/QImage>
 
 #include <array>
 
@@ -33,6 +34,12 @@ public:
     ~InfoPanel() override;
 
     void setView(PictureView* view);
+    void setColorPreview(const QImage& image, const QRect& area)
+    {
+        colorPreview_ = image;
+        previewArea_ = area;
+        refresh(false);
+    }
     void setCursorPosition(const QPointF& imagePos);
     void setZoom(double zoom);
     void setRulerCoordinates(const QPointF& origin, int unit);
@@ -151,6 +158,8 @@ private:
     QString formatChannel(int value, int bits) const;
     QString formatMeasure(double value, MeasureUnit unit, double percentBase) const;
 
+    QImage colorPreview_;
+    QRect previewArea_;
     PictureView* view_ = nullptr;
     QTimer* adjustmentTimer_ = nullptr;
     QList<QMetaObject::Connection> adjustmentLinks_;

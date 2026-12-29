@@ -97,15 +97,14 @@ public:
     void damageRegion(const QRect& docRect);
     void setHdrExposure(int offset);
     int hdrExposure() const { return hdrExposure_; }
-
     // A zoomed-out filter dialog's preview: `picture`, a reduced render of the
     // document rect `area`, drawn over the document there until cleared. The
     // document itself is untouched.
     void setFilterPreview(const QImage& picture, const QRect& area, bool replaceComposite = false);
     void clearFilterPreview();
-    bool filterPreviewShownForTest() const { return !filterPreview_.isNull(); }
+    bool hasFilterPreview() const { return !filterPreview_.isNull(); }
+    bool filterPreviewShownForTest() const { return hasFilterPreview(); }
     const QImage& filterPreviewImageForTest() const { return filterPreview_; }
-
     void setPuppetWarpPreview(QList<QPair<QRect, QImage>> patches, QImage maskOverlay = {});
     void setPuppetWarpOverlay(PuppetWarpOverlay overlay);
     void clearPuppetWarpPresentation();
@@ -752,6 +751,7 @@ signals:
     // The pan or zoom changed by any path (pan, zoom, fit, 100%, resize, the
     // Navigator proxy). The workspace scrollbars project this into their ranges.
     void viewChanged();
+    void filterPreviewChanged();
     // A Hand drag (the Hand tool or the Space form) panned the canvas by
     // `delta`, with `mods` held; the frame fans it out for Scroll All Windows.
     void handPanned(const QPointF& delta, Qt::KeyboardModifiers mods);

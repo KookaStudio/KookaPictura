@@ -13,10 +13,10 @@
 #include <QtWidgets/QAbstractSpinBox>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
-#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QVBoxLayout>
 
 #include <cmath>
@@ -28,23 +28,46 @@ namespace {
 constexpr int kRowHeight = 20;
 constexpr int kHandleHalf = 6;
 constexpr int kFieldWidth = 54;
+constexpr int kTrackTop = kRowHeight + 4;
+constexpr int kTrackHeight = 6;
+constexpr int kDashWidth = 3;
+
+class ClickSelector : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::MouseButtonRelease
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+            auto* edit = static_cast<QLineEdit*>(watched);
+            if (!edit->hasSelectedText()) {
+                edit->selectAll();
+            }
+        }
+        return false;
+    }
+};
 
 // The pointer: a small house — a roof over a square body — centred on the
-// handle x with its base on `base`.
-QPolygonF housePolygon(int cx, int base)
+// handle x with its tip at the top of the track. The half pixel keeps the
+// outline inside the track's first row.
+QPolygonF housePolygon(int cx)
 {
+    const double tip = kTrackTop + 0.5;
     QPolygonF house;
-    house << QPointF(cx, base - 15.0) << QPointF(cx + kHandleHalf, base - 9.0)
-          << QPointF(cx + kHandleHalf, base) << QPointF(cx - kHandleHalf, base)
-          << QPointF(cx - kHandleHalf, base - 9.0);
+    house << QPointF(cx, tip) << QPointF(cx + kHandleHalf, tip + 6.0)
+          << QPointF(cx + kHandleHalf, tip + 11.0) << QPointF(cx - kHandleHalf, tip + 11.0)
+          << QPointF(cx - kHandleHalf, tip + 6.0);
     return house;
 }
 
-void drawHouse(QPainter& painter, int cx, int base)
+void drawHouse(QPainter& painter, int cx)
 {
     painter.setPen(Theme::tokenColor(QStringLiteral("border")));
     painter.setBrush(Theme::tokenColor(QStringLiteral("content-control")));
-    painter.drawPolygon(housePolygon(cx, base));
+    painter.drawPolygon(housePolygon(cx));
 }
 
 QList<QColor> effectiveRamp(const QList<QColor>& ramp)
@@ -65,12 +88,49 @@ void fillGroove(QPainter& painter, const QRect& groove, const QList<QColor>& ram
     painter.fillRect(groove, gradient);
 }
 
+void fillDashedEnd(QPainter& painter, const QRect& groove)
+{
+    const int start = groove.left() + groove.width() / 2;
+    const int span = groove.left() + groove.width() - start;
+    const int count = qMax(1, (span + kDashWidth - 1) / kDashWidth);
+    for (int i = 0; i < count; ++i) {
+        QColor dash = i % 2 == 0 ? Qt::black : Qt::white;
+        dash.setAlphaF(float(i + 1) / float(count));
+        painter.fillRect(start + i * kDashWidth, groove.top(), kDashWidth, groove.height(), dash);
+    }
+}
+
+// The outline runs through pixel centres, so it covers exactly one pixel.
+void drawGrooveOutline(QPainter& painter, const QRect& groove)
+{
+    painter.setPen(QColor(0, 0, 0, 130));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(QRectF(groove).adjusted(0.5, 0.5, -0.5, -0.5), 2.5, 2.5);
+}
+
 QString formatValue(double value, int decimals)
 {
     return QString::number(value, 'f', decimals);
 }
 
 } // namespace
+
+void acrSelectValueOnClick(QLineEdit* edit)
+{
+    edit->installEventFilter(new ClickSelector(edit));
+}
+
+AcrValueField::AcrValueField(QWidget* parent)
+    : QDoubleSpinBox(parent)
+{
+    acrSelectValueOnClick(lineEdit());
+}
+
+QString AcrValueField::textFromValue(double value) const
+{
+    const QString text = QDoubleSpinBox::textFromValue(value);
+    return value > 0.0 && minimum() < 0.0 ? QLatin1Char('+') + text : text;
+}
 
 AcrSlider::AcrSlider(const QString& label, double minimum, double maximum, double value,
                      int decimals, QWidget* parent)
@@ -80,7 +140,7 @@ AcrSlider::AcrSlider(const QString& label, double minimum, double maximum, doubl
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     label_ = new QLabel(label, this);
     label_->installEventFilter(this);
-    field_ = new QDoubleSpinBox(this);
+    field_ = new AcrValueField(this);
     field_->setAccessibleName(label);
     field_->setDecimals(decimals);
     field_->setRange(minimum, maximum);
@@ -116,6 +176,18 @@ void AcrSlider::setValue(double value)
 void AcrSlider::setRamp(const QList<QColor>& stops)
 {
     ramp_ = stops;
+    update();
+}
+
+void AcrSlider::setDashedEnd(bool dashed)
+{
+    dashedEnd_ = dashed;
+    update();
+}
+
+void AcrSlider::setValueFill(bool fill)
+{
+    valueFill_ = fill;
     update();
 }
 
@@ -177,6 +249,12 @@ void AcrSlider::setFromX(int x)
     emit valueChanged();
 }
 
+void AcrSlider::activateField()
+{
+    field_->setFocus(Qt::MouseFocusReason);
+    field_->selectAll();
+}
+
 void AcrSlider::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
@@ -193,28 +271,29 @@ void AcrSlider::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    const int base = height() - 4;
-    const int cy = base - 4;
-    const QRect groove(kHandleHalf, cy - 3, qMax(1, width() - 2 * kHandleHalf), 6);
+    const QRect groove(kHandleHalf, kTrackTop, qMax(1, width() - 2 * kHandleHalf), kTrackHeight);
 
     QPainterPath clip;
     clip.addRoundedRect(groove, 3, 3);
     painter.save();
     painter.setClipPath(clip);
     fillGroove(painter, groove, ramp_);
-    const int originX = kHandleHalf + qRound(originFraction() * qMax(1, width() - 2 * kHandleHalf));
+    if (dashedEnd_) {
+        fillDashedEnd(painter, groove);
+    }
     const int handleX = xForValue(value_);
-    QColor fill = palette().color(QPalette::Highlight);
-    fill.setAlpha(90);
-    painter.fillRect(QRect(qMin(originX, handleX), groove.top(), qAbs(handleX - originX),
-                           groove.height()),
-                     fill);
+    if (valueFill_) {
+        const int originX = kHandleHalf + qRound(originFraction() * groove.width());
+        QColor fill = palette().color(QPalette::Highlight);
+        fill.setAlpha(90);
+        painter.fillRect(QRect(qMin(originX, handleX), groove.top(), qAbs(handleX - originX),
+                               groove.height()),
+                         fill);
+    }
     painter.restore();
 
-    painter.setPen(QColor(0, 0, 0, 130));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(groove, 3, 3);
-    drawHouse(painter, handleX, base);
+    drawGrooveOutline(painter, groove);
+    drawHouse(painter, handleX);
 }
 
 void AcrSlider::mousePressEvent(QMouseEvent* event)
@@ -222,6 +301,7 @@ void AcrSlider::mousePressEvent(QMouseEvent* event)
     if (event->button() == Qt::LeftButton) {
         dragging_ = true;
         setFromX(event->position().toPoint().x());
+        activateField();
         event->accept();
         return;
     }
@@ -232,6 +312,7 @@ void AcrSlider::mouseMoveEvent(QMouseEvent* event)
 {
     if (dragging_) {
         setFromX(event->position().toPoint().x());
+        activateField();
         event->accept();
         return;
     }
@@ -267,6 +348,7 @@ bool AcrSlider::eventFilter(QObject* watched, QEvent* event)
         const double span = max_ - min_;
         const double next = qBound(min_, scrubStartValue_ + dx * span / 200.0, max_);
         setValue(next);
+        activateField();
         emit valueChanged();
         return true;
     } else if (event->type() == QEvent::MouseButtonRelease) {
@@ -349,9 +431,7 @@ void AcrRangeSlider::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    const int base = height() - 4;
-    const int cy = base - 4;
-    const QRect groove(kHandleHalf, cy - 3, qMax(1, width() - 2 * kHandleHalf), 6);
+    const QRect groove(kHandleHalf, kTrackTop, qMax(1, width() - 2 * kHandleHalf), kTrackHeight);
 
     QPainterPath clip;
     clip.addRoundedRect(groove, 3, 3);
@@ -360,11 +440,9 @@ void AcrRangeSlider::paintEvent(QPaintEvent*)
     fillGroove(painter, groove, ramp_);
     painter.restore();
 
-    painter.setPen(QColor(0, 0, 0, 130));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(groove, 3, 3);
-    drawHouse(painter, xForValue(lo_), base);
-    drawHouse(painter, xForValue(hi_), base);
+    drawGrooveOutline(painter, groove);
+    drawHouse(painter, xForValue(lo_));
+    drawHouse(painter, xForValue(hi_));
 }
 
 void AcrRangeSlider::mousePressEvent(QMouseEvent* event)
@@ -601,8 +679,8 @@ void AcrPanel::addSection(QVBoxLayout* column, const QString& text)
 void AcrPanel::addSeparator(QVBoxLayout* column)
 {
     auto* line = new QFrame(this);
-    line->setFrameShape(QFrame::HLine);
-    line->setFrameShadow(QFrame::Plain);
+    line->setObjectName(QStringLiteral("acrSeparator"));
+    line->setFixedHeight(1);
     column->addWidget(line);
 }
 

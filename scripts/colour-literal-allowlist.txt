@@ -25,6 +25,7 @@ crates/pictura-app/cpp/canvas_size_dialog.cpp  QColor(128, 128, 128)  # data
 crates/pictura-app/cpp/color_balance_dialog.cpp  QColor(130, 130, 130)  # data
 crates/pictura-app/cpp/fill_dialog.cpp  QColor(128, 128, 128)  # data
 crates/pictura-app/cpp/frame_canvas.cpp  QColor(0, 0, 0)  # data
+crates/pictura-app/cpp/frame_canvas.cpp  QColor(128, 128, 128)  # data: CS6 Full Screen With Menus canvas ground
 crates/pictura-app/cpp/frame_canvas.cpp  QColor(255, 255, 255)  # data
 crates/pictura-app/cpp/frame_canvas.cpp  QColor(82, 82, 82)  # data
 crates/pictura-app/cpp/gradient_editor_dialog.cpp  QColor(204, 204, 204)  # data
@@ -63,8 +64,8 @@ crates/pictura-app/cpp/panels/histogram_panel.cpp  QColor(220, 220, 220)  # data
 crates/pictura-app/cpp/picture_frame_dialog.cpp  QColor(255, 255, 255)  # data (white ground for frame thumbnails)
 crates/pictura-app/cpp/guide_colors.cpp  QColor(0, 0, 0)  # data
 crates/pictura-app/cpp/guide_colors.cpp  QColor(192, 192, 192)  # data
-crates/pictura-app/cpp/preferences_dialog.cpp  QColor(128, 128, 128)  # data
-crates/pictura-app/cpp/preferences_dialog.cpp  QColor(192, 192, 192)  # data
+crates/pictura-app/cpp/preferences_pane_controls.cpp  QColor(128, 128, 128)  # data: starting colour of the custom canvas colour picker
+crates/pictura-app/cpp/preferences_units_guides.cpp  QColor(192, 192, 192)  # data: default grid colour
 crates/pictura-app/cpp/print_dialog.cpp  QColor(0x50, 0x50, 0x50)  # data
 crates/pictura-app/cpp/print_dialog.cpp  QColor(0x80, 0x80, 0x80)  # data
 crates/pictura-app/cpp/print_dialog.cpp  QColor(0x99, 0x99, 0x99)  # data

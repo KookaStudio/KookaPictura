@@ -425,6 +425,7 @@ set(PICTURA_QT_TEST_DRIVER_preferences
     tst_preferences_agent
     tst_performance_preferences
     tst_preferences_ui
+    tst_preference_panes
     tst_preferences_store
     tst_preferences_reset
     tst_update_preferences
@@ -432,6 +433,7 @@ set(PICTURA_QT_TEST_DRIVER_preferences
 set(PICTURA_QT_TEST_DRIVER_raw
     tst_pictura_raw
     tst_acr_settings
+    tst_acr_controls
     tst_acr_dialog
     tst_raw_open
     tst_raw_smart_object

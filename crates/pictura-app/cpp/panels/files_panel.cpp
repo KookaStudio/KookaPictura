@@ -1,4 +1,5 @@
 #include "files_panel.h"
+#include "jump_slider.h"
 
 #include "files_model.h"
 #include "preferences.h"
@@ -24,7 +25,6 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QTreeView>
@@ -176,7 +176,7 @@ void FilesPanel::buildUi()
     orderButton_->setToolTip(tr("Ascending"));
     orderButton_->setAutoRaise(true);
     controls->addWidget(orderButton_);
-    sizeSlider_ = new QSlider(Qt::Horizontal, center);
+    sizeSlider_ = new JumpSlider(Qt::Horizontal, center);
     sizeSlider_->setObjectName(QStringLiteral("filesThumbnailSize"));
     sizeSlider_->setRange(64, 512);
     sizeSlider_->setFixedWidth(90);

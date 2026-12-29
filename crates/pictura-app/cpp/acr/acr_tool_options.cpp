@@ -1,6 +1,7 @@
 #include "acr_tool_options.h"
 
-#include <QtWidgets/QDoubleSpinBox>
+#include "acr_controls.h"
+
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
@@ -14,7 +15,7 @@ QDoubleSpinBox* addSpin(QGridLayout* grid, int row, int col, const QString& labe
                         double value, QWidget* parent)
 {
     auto* caption = new QLabel(label, parent);
-    auto* spin = new QDoubleSpinBox(parent);
+    auto* spin = new AcrValueField(parent);
     spin->setObjectName(name);
     spin->setRange(min, max);
     spin->setDecimals(decimals);

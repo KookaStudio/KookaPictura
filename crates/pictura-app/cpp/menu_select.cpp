@@ -44,6 +44,7 @@ int alphaIndexByName(PictureView* view, const QString& name)
 
 void MenuRegistrar::openColorRange(bool targetMask)
 {
+    if (matchColorDialog_) return;
     PictureView* view = activeView();
     if (!view || !color_range_available(*view)) return;
     const QString path = targetMask ? mask_edit_target_get(*view) : QString();
@@ -368,7 +369,7 @@ void MenuRegistrar::registerSelectHandlers()
     commands_->setHandler(colorRange, [this] { openColorRange(false); });
     commands_->setEnabledProvider(colorRange, [this]() {
         PictureView* view = activeView();
-        return view && color_range_available(*view);
+        return !matchColorDialog_ && view && color_range_available(*view);
     });
 
     // Select > Refine Edge…: the dialog previews the refined mask; OK applies

@@ -1,4 +1,5 @@
 #include "accessibility.h"
+#include "canvas_preferences.h"
 #include "tool_handler.h"
 
 #include "image_view.h"
@@ -129,6 +130,11 @@ public:
                 applyFactor(out_ ? 1.0 / 1.2 : 1.2,
                             out_ ? QPointF(canvas->width() / 2.0, canvas->height() / 2.0)
                                  : pressWidget_);
+                if (!out_ && canvasPreferences().zoomClickedPointToCenter) {
+                    canvas->panBy(QPointF(canvas->width() / 2.0, canvas->height() / 2.0)
+                                  - canvas->viewRotation().inverted().map(
+                                      canvas->imageToWidget(anchor_)));
+                }
             } else if (!animated_ && moved_ && !zoom_->get().scrubby) {
                 const double before = canvas->zoom();
                 if (marquee_.width() > 0.0 && marquee_.height() > 0.0) {

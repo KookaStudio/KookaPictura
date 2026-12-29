@@ -38,7 +38,7 @@ int runDialog(QDialog& dialog, QWidget* parent);
 void setDialogNavigationKeys(std::function<bool(QKeyEvent*)> handler);
 
 // While a dialog runs under runDialog and `active` returns true, left-button
-// input over a canvas reaches it, so a dialog's eyedropper (an armed canvas
+// input over the active canvas reaches it, so a dialog's eyedropper (an armed canvas
 // sampler) can take a colour from the image. The frame installs its tool
 // controller's sampler state here.
 void setDialogCanvasSampling(std::function<bool()> active);
@@ -182,6 +182,9 @@ QString dialogDirectoryFromStored(const QString& stored);
 // Folder holding a document's file, for the "start in the current document's
 // folder" tier. Empty document path yields empty so the caller can fall back.
 QString documentDirectory(const QString& documentPath);
+// Where Save As starts: the document's own path, or its name in the last used
+// folder while Save As To Original Folder is off.
+QString saveAsStartPath(const QString& documentPath);
 
 // The raster and PSD/PSB formats the image-stack dialogs accept, and their
 // file-dialog filters.

@@ -4,16 +4,10 @@
 #include "import_save_coordinator.h"
 
 #include "dialogs.h"
+#include "preferences.h"
 #include "session.h"
 
 namespace pictura {
-
-namespace {
-
-// docs/02-ui-ux/preferences.md: "Recent File List Contains", default 20.
-constexpr int kRecentLimit = 20;
-
-} // namespace
 
 void ImportSaveCoordinator::rememberRecent(const QString& path)
 {
@@ -28,7 +22,7 @@ void ImportSaveCoordinator::rememberRecent(const QString& path)
 
 void ImportSaveCoordinator::setRecentFiles(const QStringList& files)
 {
-    recent_ = files.mid(0, kRecentLimit);
+    recent_ = files.mid(0, loadPreferences().recentFileCount);
     // Keep the file dialogs' Places sidebar in step with the recent list.
     setFileDialogRecentPaths(recent_);
     emit recentFilesChanged();

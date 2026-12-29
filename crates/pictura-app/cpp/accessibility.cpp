@@ -31,6 +31,7 @@ bool contrast = false;
 bool cues = false;
 bool motion = false;
 bool keyboard = false;
+bool toolTips = true;
 
 QString plain(QString text)
 {
@@ -187,6 +188,8 @@ public:
                 return true;
             }
         }
+        if (event->type() == QEvent::ToolTip && !toolTips)
+            return true;
         if (event->type() == QEvent::ToolTipChange && object->isWidgetType()
             && object->property(generatedLabel).isValid())
             describe(static_cast<QWidget*>(object));
@@ -342,6 +345,7 @@ void configure(const Preferences& preferences)
     cues = preferences.colourBlindSafe;
     motion = preferences.reduceMotion;
     keyboard = preferences.tabNavigation;
+    toolTips = preferences.showToolTips;
 }
 
 void apply(const Preferences& preferences)

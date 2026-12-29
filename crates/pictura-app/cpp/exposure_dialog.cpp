@@ -1,4 +1,5 @@
 #include "exposure_dialog.h"
+#include "panels/jump_slider.h"
 #include <QtCore/QCoreApplication>
 
 #include "adjustment_presets.h"
@@ -10,7 +11,6 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -111,7 +111,7 @@ ExposureDialog::ExposureDialog(PictureView* view, const QByteArray& block, const
         const auto toSlider = [gamma, scale](double v) {
             return gamma ? gammaToSlider(v) : qRound(v * scale);
         };
-        auto* slider = new QSlider(Qt::Horizontal, this);
+        auto* slider = new JumpSlider(Qt::Horizontal, this);
         slider->setObjectName(key + QStringLiteral("Slider"));
         if (gamma) {
             slider->setRange(0, kGammaSteps);

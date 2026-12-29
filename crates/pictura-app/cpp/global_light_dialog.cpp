@@ -1,4 +1,5 @@
 #include "global_light_dialog.h"
+#include "panels/jump_slider.h"
 
 #include "panels/angle_dial.h"
 
@@ -6,7 +7,6 @@
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QFormLayout>
 #include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -56,7 +56,7 @@ GlobalLightDialog::GlobalLightDialog(int angle, int altitude, QWidget* parent)
     auto* altitudeRow = new QWidget(this);
     auto* altitudeLayout = new QHBoxLayout(altitudeRow);
     altitudeLayout->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal, altitudeRow);
+    auto* slider = new JumpSlider(Qt::Horizontal, altitudeRow);
     slider->setObjectName(QStringLiteral("globalLight.altitude.slider"));
     slider->setRange(0, 90);
     altitude_ = new QSpinBox(altitudeRow);

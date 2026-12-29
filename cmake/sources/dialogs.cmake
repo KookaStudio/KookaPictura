@@ -87,8 +87,10 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/guide_colors.h
     crates/pictura-app/cpp/preferences_dialog.cpp
     crates/pictura-app/cpp/preferences_history_log.cpp
+    crates/pictura-app/cpp/preferences_pane_controls.cpp
     crates/pictura-app/cpp/preferences_performance.cpp
     crates/pictura-app/cpp/preferences_type_page.cpp
+    crates/pictura-app/cpp/preferences_units_guides.cpp
     crates/pictura-app/cpp/proof_setup_dialog.cpp
     crates/pictura-app/cpp/proof_setup_dialog.h
     crates/pictura-app/cpp/preferences_dialog.h

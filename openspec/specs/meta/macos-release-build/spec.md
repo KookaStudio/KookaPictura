@@ -9,21 +9,23 @@ a DMG.
 
 ### Requirement: macOS artifact is built for a release tag
 
-The repository SHALL build and attach a macOS artifact named
-`KookaPictura-<version>-macOS.dmg` to each GitHub Release, where `<version>` is
-the release tag without its leading `v`. The build SHALL start from the release
+The repository SHALL build and attach to each GitHub Release an Apple Silicon
+artifact named `KookaPictura-<version>-macOS.dmg` and an Intel artifact named
+`KookaPictura-<version>-macOS-x86_64.dmg`, where `<version>` is the release tag
+without its leading `v`. The build SHALL start from the release
 tag and SHALL NOT depend on artifacts produced by a `master` merge.
 
 #### Scenario: A release is cut
 
 - **WHEN** the release-please Release PR is merged and tag `vX.Y.Z` is created
-- **THEN** the release gains `KookaPictura-X.Y.Z-macOS.dmg` as an asset
+- **THEN** the release gains `KookaPictura-X.Y.Z-macOS.dmg` and
+  `KookaPictura-X.Y.Z-macOS-x86_64.dmg` as assets
 
 #### Scenario: The build is re-run for an existing tag
 
 - **WHEN** the macOS workflow is dispatched by hand for tag `vX.Y.Z`
-- **THEN** it rebuilds and re-uploads `KookaPictura-X.Y.Z-macOS.dmg` to the
-  `vX.Y.Z` release, replacing any existing asset of the same name
+- **THEN** it rebuilds and re-uploads both DMGs to the `vX.Y.Z` release,
+  replacing any existing asset of the same name
 
 ### Requirement: The application builds and self-tests with the Apple toolchain
 
@@ -70,11 +72,10 @@ into `Contents/Frameworks/` and `Contents/PlugIns/`.
 
 ### Requirement: Supported macOS versions and architecture
 
-The published macOS artifact SHALL target Apple Silicon (arm64) and SHALL run
-on macOS 13 or later, the floor of the bundled Qt 6.11. The bundle's
-`Info.plist` SHALL declare `LSMinimumSystemVersion` 13.0. The workflow SHALL
-also build a native Intel (x86_64) DMG with the same macOS 13 floor, but SHALL
-NOT publish it as a release asset. macOS 12 and earlier are out of scope.
+The published macOS artifacts SHALL target Apple Silicon (arm64) and Intel
+(x86_64), and SHALL run on macOS 13 or later, the floor of the bundled Qt 6.11.
+Each bundle's `Info.plist` SHALL declare `LSMinimumSystemVersion` 13.0. macOS 12
+and earlier are out of scope.
 
 #### Scenario: The bundle declares its minimum OS
 
@@ -227,7 +228,7 @@ install, and the release workflow's smoke check SHALL pass.
 - **THEN** the GPU probe reports no GPU and the self-test continues on the CPU
   path rather than aborting the process
 
-### Requirement: An Intel DMG is built and verified alongside Apple Silicon
+### Requirement: An Intel DMG is built, verified and published alongside Apple Silicon
 
 The macOS workflow SHALL build the bundle natively on an Intel (`x86_64`)
 GitHub-hosted macOS runner with the same `macos-bundle` composite action as the
@@ -236,8 +237,8 @@ Apple Silicon build. It SHALL pack the bundle as
 separate from the Apple Silicon one. From the mounted DMG, each build SHALL
 verify that the executable contains its architecture's slice and a macOS 13.0
 minimum deployment target, then pass the headless self-test with the runner's
-Qt and dynamic-library paths cleared. The release upload SHALL publish only
-the Apple Silicon DMG, and an Intel build failure SHALL NOT prevent that upload.
+Qt and dynamic-library paths cleared. The release upload SHALL publish both DMGs,
+and an Intel build failure SHALL NOT prevent the Apple Silicon upload.
 
 #### Scenario: The dry run builds both architectures [intel-dry-run-artifacts]
 
@@ -262,7 +263,13 @@ the Apple Silicon DMG, and an Intel build failure SHALL NOT prevent that upload.
 - **THEN** it prints `pictura self-test: SUMMARY passed=<n> failed=0` and its
   executable does not reference the runner's Qt
 
-#### Scenario: Only the Apple Silicon DMG is published [intel-not-published]
+#### Scenario: Both DMGs are published [intel-published]
 
-- **WHEN** the workflow runs for a release tag, including when the Intel build fails
-- **THEN** the release gains `KookaPictura-<version>-macOS.dmg` and no Intel DMG
+- **WHEN** the workflow runs for a release tag and both builds pass
+- **THEN** the release gains `KookaPictura-<version>-macOS.dmg` and
+  `KookaPictura-<version>-macOS-x86_64.dmg`
+
+#### Scenario: An Intel failure keeps the Apple Silicon asset [intel-failure-isolated]
+
+- **WHEN** the workflow runs for a release tag and the Intel build fails
+- **THEN** the release still gains `KookaPictura-<version>-macOS.dmg`

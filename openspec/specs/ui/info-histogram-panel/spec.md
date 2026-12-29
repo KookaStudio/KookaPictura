@@ -523,3 +523,11 @@ panel SHALL not crash.
 
 - **WHEN** a document opened from disk has its file removed and the pointer moves across the canvas
 - **THEN** the document and layer detail lines keep their previous text and the layer pixel line follows the cursor without reading the file again
+
+### Requirement: Info panel surface
+
+Info SHALL use the theme's panel surface throughout its scrolling area.
+
+#### Scenario: Render the Info scroll area
+- **WHEN** Info renders its viewport and content
+- **THEN** both use the panel surface

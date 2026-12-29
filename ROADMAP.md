@@ -422,7 +422,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Hue/Saturation Colorize, range-band editing, eyedroppers, and the
       on-image tool (#573)
 - [ ] Gradient Map dither, and the CS6 print-toning presets (#574)
-- [ ] The Match Color on-canvas eyedropper and live Info feedback (#575)
+- [x] Modeless Match Color with target details, source thumbnails, same-document layer matching, an on-canvas eyedropper and interactive Info readouts (#575)
 - [x] Adjustment presets for Levels, Curves, Photo Filter, Selective Color and
       Vibrance (#576)
 - [x] The Selective Color composite-channel-only gate and preset whitelist (#577)
@@ -817,6 +817,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-app/cpp/panel_host_workspaces.cpp`.
 - [x] Resize icon rail and floating row flyouts from the bottom edge or the lower corner facing the canvas (#953).
 - [x] Window and Type restore workspace tabs, groups, rails and floats, using the active group for unassigned panels (#928).
+- [x] Drop tabs and panel groups into an open icon flyout (#929).
 - [x] **The toolbox, the options bar, and the keyboard-shortcuts editor.**
       `crates/pictura-app/cpp/toolbox.cpp`.
 - [x] The Adjustments panel icon grid (#509)
@@ -1023,8 +1024,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       the remaining File-menu leaves are tracked by #617/#619/#620/#630 (#504)
 - [x] The Plug-ins preferences page (#623); the Cursors and 3D panes remain
       (#505)
-- [ ] The sparse existing panes: General, Interface, File Handling, Performance,
-      Units and Guides (#506)
+- [x] The sparse existing panes: General, Interface, File Handling, Units and
+      Guides gain the settings whose behaviour already existed (#506)
+- [ ] The CS6 preference settings that need new behaviour, such as Auto-Update
+      Open Documents, Beep When Done and Image Previews (#2054)
 - [x] **Memory governor** — one process-wide ceiling (Memory Usage % of RAM,
       default 60 %, capped by the cgroup's `memory.max` and `memory.high`),
       memory-pressure tracking, and fallible reservations. New Document, Add

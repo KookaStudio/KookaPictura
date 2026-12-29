@@ -4,6 +4,8 @@
 #include "options_bar.h"
 #include <QtCore/QCoreApplication>
 
+#include "api/document_bridge.h"
+#include "canvas_preferences.h"
 #include "color_picker_dialog.h"
 #include "commands.h"
 #include "font_combo.h"
@@ -48,16 +50,24 @@ ToolId otherOrientation(ToolId id)
     }
 }
 
-// One decimal, as the field accepts; Dynamic Text's fitted sizes would
-// otherwise overflow it.
-QString sizeText(const TypeOptions& options)
+// One decimal in pixels and two in physical units, as the field accepts;
+// Dynamic Text's fitted sizes would otherwise overflow it.
+int sizeDecimals()
+{
+    return typeUnitSuffix() == QLatin1String("px") ? 1 : 2;
+}
+
+QString sizeText(const TypeOptions& options, double pixelsPerUnit)
 {
     if (options.sizeMixed) {
         return QString();
     }
-    QString text = QString::number(options.size, 'f', 1);
-    if (text.endsWith(QLatin1String(".0"))) {
-        text.chop(2);
+    QString text = QString::number(options.size / pixelsPerUnit, 'f', sizeDecimals());
+    while (text.endsWith(QLatin1Char('0'))) {
+        text.chop(1);
+    }
+    if (text.endsWith(QLatin1Char('.'))) {
+        text.chop(1);
     }
     return text;
 }
@@ -141,7 +151,7 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
 
     auto* size = new QComboBox(page);
     size->setObjectName(QStringLiteral("optionsTypeSize"));
-    size->setToolTip(QCoreApplication::translate("PicturaUi", "Set the font size (px)"));
+    size->setToolTip(QCoreApplication::translate("pictura::CharacterPanel", "Set the font size"));
     size->setEditable(true);
     size->setInsertPolicy(QComboBox::NoInsert);
     size->setMaxVisibleItems(10);
@@ -153,7 +163,9 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         size->addItem(QString::number(px));
     }
     layout->addWidget(size);
-    layout->addWidget(new QLabel(QStringLiteral("px"), page));
+    auto* sizeUnit = new QLabel(page);
+    sizeUnit->setObjectName(QStringLiteral("optionsTypeSizeUnit"));
+    layout->addWidget(sizeUnit);
 
     auto* antialias = new QComboBox(page);
     antialias->setObjectName(QStringLiteral("optionsTypeAntialias"));
@@ -274,7 +286,10 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         } else if (family->currentText() != o.family) {
             family->setCurrentFont(QFont(o.family));
         }
-        size->setEditText(sizeText(o));
+        const double perUnit = typePixelsPerUnit();
+        sizeUnit->setText(typeUnitSuffix());
+        sizeValidator->setRange(kMinTypeSize / perUnit, kMaxTypeSize / perUnit, sizeDecimals());
+        size->setEditText(sizeText(o, perUnit));
         color->setIcon(typeSwatchIcon(o.colorMixed ? QColor() : o.color));
         antialias->setCurrentIndex(o.antialias);
         if (QAbstractButton* button = align->button(o.justification)) {
@@ -293,6 +308,7 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     };
     connect(controller_, &ToolController::activeToolChanged, page, sync);
     connect(controller_, &ToolController::typeOptionsChanged, page, sync);
+    connect(this, &OptionsBar::typeUnitChanged, page, sync);
     connect(controller_, &ToolController::textEditingChanged, page, [cancel, commit](bool on) {
         cancel->setEnabled(on);
         commit->setEnabled(on);
@@ -320,15 +336,16 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     const auto applySize = [this, size, update]() {
         // The field rounds a scaled size; leaving it untouched must not re-set
         // the text to the rounded value.
-        if (size->currentText() == sizeText(type_->get())) {
+        const double perUnit = typePixelsPerUnit();
+        if (size->currentText() == sizeText(type_->get(), perUnit)) {
             return;
         }
         bool ok = false;
         // C locale: sizeText() formats with QString::number, so the field's own
         // output must re-parse under every system locale (comma decimals).
-        const double v = QLocale::c().toDouble(size->currentText(), &ok);
+        const double v = QLocale::c().toDouble(size->currentText(), &ok) * perUnit;
         if (!ok || v < kMinTypeSize || v > kMaxTypeSize) {
-            size->setEditText(sizeText(type_->get()));
+            size->setEditText(sizeText(type_->get(), perUnit));
             return;
         }
         if (v != type_->get().size || type_->get().sizeMixed) {
@@ -371,6 +388,12 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         }
     });
     return page;
+}
+
+double OptionsBar::typePixelsPerUnit() const
+{
+    PictureView* view = controller_ ? controller_->view() : nullptr;
+    return pixelsPerTypeUnit(view && view->has_document() ? document_ppi(*view) : 72.0);
 }
 
 void OptionsBar::setDynamicTextState(bool enabled, bool onPath, bool horizontal, int shape)

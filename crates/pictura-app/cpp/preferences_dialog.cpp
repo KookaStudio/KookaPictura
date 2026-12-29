@@ -1,6 +1,6 @@
 #include "accessibility.h"
 #include "preferences_dialog.h"
-#include "guide_colors.h"
+#include "panels/jump_slider.h"
 #include "localization.h"
 
 #include <QtCore/QCoreApplication>
@@ -9,7 +9,6 @@
 #include "preferences_plugins_page.h"
 #include <QtWidgets/QMessageBox>
 
-#include "canvas_ruler.h"
 #include "color_picker_dialog.h"
 #include "panels/color_swatch_widget.h"
 #include "preferences.h"
@@ -17,20 +16,15 @@
 
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QCheckBox>
-#include <QtWidgets/QColorDialog>
 #include <QtWidgets/QDialogButtonBox>
-#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFormLayout>
-#include <QtWidgets/QGridLayout>
-#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSizePolicy>
-#include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QVBoxLayout>
@@ -69,15 +63,6 @@ const char* const kPaneNames[] = {
     QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "3D"),
 };
 
-ColorSwatchWidget* swatch(const QColor& color, QWidget* parent)
-{
-    auto* widget = new ColorSwatchWidget(parent);
-    widget->setFixedSize(40, 40);
-    widget->setFocusPolicy(Qt::NoFocus);
-    widget->setColor(color);
-    return widget;
-}
-
 void setRadioChecked(QRadioButton* button, bool on)
 {
     if (button) {
@@ -86,6 +71,15 @@ void setRadioChecked(QRadioButton* button, bool on)
 }
 
 } // namespace
+
+ColorSwatchWidget* PreferencesDialog::swatch(const QColor& color, QWidget* parent)
+{
+    auto* widget = new ColorSwatchWidget(parent);
+    widget->setFixedSize(40, 40);
+    widget->setFocusPolicy(Qt::NoFocus);
+    widget->setColor(color);
+    return widget;
+}
 
 PreferencesDialog::PreferencesDialog(QWidget* parent)
     : QDialog(parent)
@@ -107,29 +101,14 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     realPages_ = {kGeneral, kInterface, kFileHandling, kPerformance, kTransparencyGamut,
                   kUnits, kGuides, kType};
 
-    // General: the app's theme brightness and family, and Zoom Resizes Windows.
     auto* generalPage = new QWidget(this);
     generalPage->setObjectName(QStringLiteral("preferencesGeneralPage"));
     auto* generalForm = new QFormLayout(generalPage);
-    brightness_ = new QSpinBox(generalPage);
-    brightness_->setObjectName(QStringLiteral("preferencesBrightness"));
-    brightness_->setRange(0, Theme::kLevelCount - 1);
-    brightness_->setValue(Theme::kDefaultLevel);
-    brightness_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    generalForm->addRow(tr("Brightness"), brightness_);
-
-    themeFamily_ = new QComboBox(generalPage);
-    themeFamily_->setObjectName(QStringLiteral("preferencesThemeFamily"));
-    themeFamily_->addItem(tr("Dark"), 0);
-    themeFamily_->addItem(tr("Light"), 1);
-    themeFamily_->addItem(tr("Midnight"), 2);
-    themeFamily_->addItem(tr("Sand"), 3);
-    themeFamily_->addItem(tr("Business Class"), 4);
-    themeFamily_->addItem(tr("Flamingo"), 5);
-    themeFamily_->addItem(tr("Corrosion"), 6);
-    generalForm->addRow(tr("Theme"), themeFamily_);
+    makeCheckbox(QStringLiteral("useShiftKeyForToolSwitch"),
+                 tr("Use Shift Key For Tool Switch"), generalPage);
     makeCheckbox(QStringLiteral("zoomResizesWindows"), tr("Zoom Resizes Windows"),
                  generalPage);
+    addGeneralCheckboxes(generalPage);
     auto* animatedZoom = makeCheckbox(QStringLiteral("animatedZoom"), tr("Animated Zoom"),
                                       generalPage);
     animatedZoom->setChecked(loadPreferences().animatedZoom);
@@ -197,6 +176,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
         }
     });
 
+    addWarningReset(generalForm, generalPage);
     auto* settingsRow = new QWidget(generalPage);
     auto* settingsLayout = new QHBoxLayout(settingsRow);
     settingsLayout->setContentsMargins(0, 0, 0, 0);
@@ -231,6 +211,26 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     auto* interfacePage = new QWidget(this);
     interfacePage->setObjectName(QStringLiteral("preferencesInterfacePage"));
     auto* interfaceLayout = new QVBoxLayout(interfacePage);
+    auto* interfaceForm = new QFormLayout;
+    interfaceLayout->addLayout(interfaceForm);
+    brightness_ = new QSpinBox(interfacePage);
+    brightness_->setObjectName(QStringLiteral("preferencesBrightness"));
+    brightness_->setRange(0, Theme::kLevelCount - 1);
+    brightness_->setValue(Theme::kDefaultLevel);
+    brightness_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    interfaceForm->addRow(tr("Brightness"), brightness_);
+
+    themeFamily_ = new QComboBox(interfacePage);
+    themeFamily_->setObjectName(QStringLiteral("preferencesThemeFamily"));
+    themeFamily_->addItem(tr("Dark"), 0);
+    themeFamily_->addItem(tr("Light"), 1);
+    themeFamily_->addItem(tr("Midnight"), 2);
+    themeFamily_->addItem(tr("Sand"), 3);
+    themeFamily_->addItem(tr("Business Class"), 4);
+    themeFamily_->addItem(tr("Flamingo"), 5);
+    themeFamily_->addItem(tr("Corrosion"), 6);
+    interfaceForm->addRow(tr("Theme"), themeFamily_);
+    addInterfaceControls(interfaceForm, interfacePage);
     const auto settings = loadPreferences();
     const auto option = [this, interfacePage, &settings](const QString& key, const QString& label,
                                                       bool Preferences::*field) {
@@ -253,8 +253,6 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     option(QStringLiteral("highContrast"), tr("High contrast"), &Preferences::highContrast);
     option(QStringLiteral("colourBlindSafe"), tr("Colour-blind safe patterns"), &Preferences::colourBlindSafe);
     option(QStringLiteral("reduceMotion"), tr("Reduce motion"), &Preferences::reduceMotion);
-    makeCheckbox(QStringLiteral("useShiftKeyForToolSwitch"),
-                 tr("Use Shift Key For Tool Switch"), interfacePage);
     makeCheckbox(QStringLiteral("autoCollapseIconic"), tr("Auto-Collapse Iconic Panels"),
                  interfacePage);
     makeCheckbox(QStringLiteral("autoShowHidden"), tr("Auto-Show Hidden Panels"),
@@ -318,6 +316,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     auto* fileHandlingPage = new QWidget(this);
     fileHandlingPage->setObjectName(QStringLiteral("preferencesFileHandlingPage"));
     auto* fileHandlingLayout = new QVBoxLayout(fileHandlingPage);
+    addFileHandlingControls(fileHandlingLayout, fileHandlingPage);
     makeCheckbox(QStringLiteral("saveInBackground"), tr("Save in Background"), fileHandlingPage)
         ->setChecked(true);
     auto* autoSaveRow = new QWidget(fileHandlingPage);
@@ -442,7 +441,7 @@ QWidget* PreferencesDialog::buildGamutWarningPage()
     auto* opacityLayout = new QHBoxLayout(opacityRow);
     opacityLayout->setContentsMargins(0, 0, 0, 0);
     opacityLayout->addWidget(gamutOpacity_);
-    gamutOpacitySlider_ = new QSlider(Qt::Horizontal, opacityRow);
+    gamutOpacitySlider_ = new JumpSlider(Qt::Horizontal, opacityRow);
     gamutOpacitySlider_->setObjectName(QStringLiteral("preferencesGamutWarningOpacitySlider"));
     gamutOpacitySlider_->setRange(0, 100);
     gamutOpacitySlider_->setValue(savedGamutOpacity_);
@@ -826,6 +825,7 @@ void PreferencesDialog::openOn(const QString& page)
     const auto current = loadPreferences();
     imageInterpolation_->setCurrentIndex(imageInterpolation_->findData(current.imageInterpolation));
     hudColorPicker_->setCurrentIndex(current.hudColorPicker);
+    resetWarnings_->setEnabled(warningsSuppressed(current));
     showPage(page);
     show();
     raise();
@@ -872,314 +872,6 @@ bool PreferencesDialog::checkboxForTest(const QString& key) const
     }
     QCheckBox* box = checkbox(key);
     return box && box->isChecked();
-}
-
-// Units & Rulers: ruler units, Point/Pica Size, and Column Size are live.
-// Type and New Document Preset Resolutions show disabled defaults.
-QWidget* PreferencesDialog::buildUnitsPage()
-{
-    auto* page = new QWidget(this);
-    page->setObjectName(QStringLiteral("preferencesUnitsPage"));
-    auto* layout = new QGridLayout(page);
-
-    auto* units = new QGroupBox(tr("Units"), page);
-    auto* unitsForm = new QFormLayout(units);
-    rulerUnit_ = new QComboBox(units);
-    rulerUnit_->setObjectName(QStringLiteral("preferencesRulerUnits"));
-    for (int i = 0; i < kRulerUnitCount; ++i) {
-        rulerUnit_->addItem(tr(rulerUnitName(RulerUnit(i)).toUtf8().constData()));
-    }
-    rulerUnit_->setCurrentIndex(int(RulerUnit::Inches));
-    auto* typeUnit = new QComboBox(units);
-    typeUnit->setObjectName(QStringLiteral("preferencesTypeUnit"));
-    typeUnit->addItems({tr("Pixels"), tr("Points"), tr("Millimeters")});
-    typeUnit->setCurrentIndex(1);
-    typeUnit->setEnabled(false);
-    unitsForm->addRow(tr("Rulers:"), rulerUnit_);
-    unitsForm->addRow(tr("Type:"), typeUnit);
-    layout->addWidget(units, 0, 0);
-
-    const auto valueAndUnit = [](QWidget* parent, const QString& value,
-                                 const QStringList& units) {
-        auto* row = new QWidget(parent);
-        auto* rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->addWidget(new QLabel(value, row));
-        auto* unit = new QComboBox(row);
-        unit->addItems(units);
-        rowLayout->addWidget(unit);
-        return row;
-    };
-    auto* columns = new QGroupBox(tr("Column Size"), page);
-    auto* columnsForm = new QFormLayout(columns);
-    const auto columnField = [this, columns, columnsForm](
-                                 const QString& label, const QString& name, double* inches,
-                                 QDoubleSpinBox*& value, QComboBox*& unit) {
-        auto* row = new QHBoxLayout;
-        value = new QDoubleSpinBox(columns);
-        value->setObjectName(name);
-        value->setDecimals(6);
-        value->setKeyboardTracking(false);
-        unit = new QComboBox(columns);
-        unit->setObjectName(name + QStringLiteral("Unit"));
-        for (const auto choice : {RulerUnit::Points, RulerUnit::Inches, RulerUnit::Centimeters,
-                                  RulerUnit::Millimeters, RulerUnit::Picas}) {
-            unit->addItem(tr(rulerUnitName(choice).toUtf8().constData()), int(choice));
-        }
-        row->addWidget(value);
-        row->addWidget(unit);
-        columnsForm->addRow(label, row);
-        connect(unit, &QComboBox::currentIndexChanged,
-                this, &PreferencesDialog::syncColumnSizeFields);
-        connect(value, &QDoubleSpinBox::valueChanged, this, [this, inches, unit](double amount) {
-            const auto choice = RulerUnit(unit->currentData().toInt());
-            *inches = amount * pixelsPerRulerUnit(choice, 1.0, traditionalPoints_->isChecked(), 0);
-            emit columnSizeChanged(columnWidthInches_, columnGutterInches_);
-        });
-    };
-    columnField(tr("Width:"), QStringLiteral("preferencesColumnWidth"), &columnWidthInches_,
-                columnWidth_, columnWidthUnit_);
-    columnField(tr("Gutter:"), QStringLiteral("preferencesColumnGutter"), &columnGutterInches_,
-                columnGutter_, columnGutterUnit_);
-    layout->addWidget(columns, 1, 0);
-
-    const QStringList resolutionUnits = {tr("Pixels/Inch"), tr("Pixels/Centimeter")};
-    auto* resolutions = new QGroupBox(tr("New Document Preset Resolutions"), page);
-    resolutions->setObjectName(QStringLiteral("preferencesNewDocumentPresetResolutions"));
-    auto* resolutionsForm = new QFormLayout(resolutions);
-    resolutionsForm->addRow(tr("Print Resolution:"),
-                            valueAndUnit(resolutions, QStringLiteral("300"), resolutionUnits));
-    resolutionsForm->addRow(tr("Screen Resolution:"),
-                            valueAndUnit(resolutions, QStringLiteral("72"), resolutionUnits));
-    resolutions->setEnabled(false);
-    layout->addWidget(resolutions, 0, 1);
-
-    auto* pointSize = new QGroupBox(tr("Point/Pica Size"), page);
-    auto* pointLayout = new QVBoxLayout(pointSize);
-    postScriptPoints_ = new QRadioButton(tr("PostScript (72 points/inch)"), pointSize);
-    postScriptPoints_->setObjectName(QStringLiteral("preferencesPostScriptPoints"));
-    traditionalPoints_ = new QRadioButton(tr("Traditional (72.27 points/inch)"), pointSize);
-    traditionalPoints_->setObjectName(QStringLiteral("preferencesTraditionalPoints"));
-    postScriptPoints_->setChecked(true);
-    pointLayout->addWidget(postScriptPoints_);
-    pointLayout->addWidget(traditionalPoints_);
-    layout->addWidget(pointSize, 1, 1);
-    layout->setRowStretch(2, 1);
-
-    connect(rulerUnit_, &QComboBox::activated, this,
-            [this](int index) { emit rulerUnitChanged(index); });
-    connect(traditionalPoints_, &QRadioButton::toggled, this, [this](bool on) {
-        syncColumnSizeFields();
-        emit traditionalPointsChanged(on);
-    });
-    syncColumnSizeFields();
-    return page;
-}
-
-void PreferencesDialog::setRulerUnit(int unit)
-{
-    const QSignalBlocker block(rulerUnit_);
-    rulerUnit_->setCurrentIndex(unit);
-}
-
-void PreferencesDialog::setTraditionalPoints(bool on)
-{
-    const QSignalBlocker blockTraditional(traditionalPoints_);
-    const QSignalBlocker blockPostScript(postScriptPoints_);
-    (on ? traditionalPoints_ : postScriptPoints_)->setChecked(true);
-    syncColumnSizeFields();
-}
-
-void PreferencesDialog::setColumnSize(double widthInches, double gutterInches)
-{
-    columnWidthInches_ = widthInches;
-    columnGutterInches_ = gutterInches;
-    syncColumnSizeFields();
-}
-
-void PreferencesDialog::syncColumnSizeFields()
-{
-    const bool traditional = traditionalPoints_->isChecked();
-    const auto sync = [traditional](QDoubleSpinBox* field, QComboBox* unit,
-                                    double inches, double minInches) {
-        const auto choice = RulerUnit(unit->currentData().toInt());
-        const double inchesPerUnit = pixelsPerRulerUnit(choice, 1.0, traditional, 0);
-        const QSignalBlocker blocked(field);
-        field->setRange(minInches / inchesPerUnit, 100000.0 / inchesPerUnit);
-        field->setValue(inches / inchesPerUnit);
-    };
-    sync(columnWidth_, columnWidthUnit_, columnWidthInches_, 0.0001);
-    sync(columnGutter_, columnGutterUnit_, columnGutterInches_, 0.0);
-}
-
-// Guides and Grid are editable. Smart Guides and Slices show their defaults.
-QWidget* PreferencesDialog::buildGuidesPage()
-{
-    auto* page = new QWidget(this);
-    page->setObjectName(QStringLiteral("preferencesGuidesPage"));
-    auto* layout = new QVBoxLayout(page);
-
-    auto* guides = new QGroupBox(tr("Guides"), page);
-    auto* guidesGrid = new QGridLayout(guides);
-    guideColor_ = guideColorCombo(QStringLiteral("preferencesGuideColor"), guides);
-    guideStyle_ = new QComboBox(guides);
-    guideStyle_->setObjectName(QStringLiteral("preferencesGuideStyle"));
-    guideStyle_->addItems({tr("Lines"), tr("Dashed Lines")});
-    guideSwatch_ = swatch(QColor(), guides);
-    guidesGrid->addWidget(new QLabel(tr("Color:"), guides), 0, 0, Qt::AlignRight);
-    guidesGrid->addWidget(guideColor_, 0, 1);
-    guidesGrid->addWidget(new QLabel(tr("Style:"), guides), 1, 0, Qt::AlignRight);
-    guidesGrid->addWidget(guideStyle_, 1, 1);
-    guidesGrid->setColumnStretch(2, 1);
-    guidesGrid->addWidget(guideSwatch_, 0, 3, 2, 1);
-    layout->addWidget(guides);
-
-    auto* smart = new QGroupBox(tr("Smart Guides"), page);
-    auto* smartGrid = new QGridLayout(smart);
-    auto* smartColor = guideColorCombo(QStringLiteral("preferencesSmartGuideColor"), smart);
-    smartColor->setCurrentIndex(smartColor->findData(QColor(255, 74, 255)));
-    smartGrid->addWidget(new QLabel(tr("Color:"), smart), 0, 0, Qt::AlignRight);
-    smartGrid->addWidget(smartColor, 0, 1);
-    smartGrid->setColumnStretch(2, 1);
-    smartGrid->addWidget(swatch(QColor(255, 74, 255), smart), 0, 3);
-    smart->setEnabled(false);
-    layout->addWidget(smart);
-
-    auto* grid = new QGroupBox(tr("Grid"), page);
-    auto* gridGrid = new QGridLayout(grid);
-    gridColor_ = guideColorCombo(QStringLiteral("preferencesGridColor"), grid);
-    gridColor_->setCurrentIndex(7); // Light Gray
-    gridColorValue_ = gridColor_->itemData(7).value<QColor>();
-    gridStyle_ = new QComboBox(grid);
-    gridStyle_->setObjectName(QStringLiteral("preferencesGridStyle"));
-    gridStyle_->addItems({tr("Lines"), tr("Dashed Lines"), tr("Dots")});
-    gridUnit_ = new QComboBox(grid);
-    gridUnit_->setObjectName(QStringLiteral("preferencesGridUnit"));
-    gridUnit_->addItems({tr("Pixels"), tr("Inches"), tr("Centimeters"), tr("Millimeters"),
-                         tr("Points"), tr("Picas"), tr("Percent")});
-    gridUnit_->setCurrentIndex(1);
-    gridEvery_ = new QDoubleSpinBox(grid);
-    gridEvery_->setObjectName(QStringLiteral("preferencesGridEvery"));
-    gridEvery_->setRange(0.01, 10000.0);
-    gridEvery_->setDecimals(2);
-    gridEvery_->setValue(1.0);
-    gridSubdivisions_ = new QSpinBox(grid);
-    gridSubdivisions_->setObjectName(QStringLiteral("preferencesGridSubdivisions"));
-    gridSubdivisions_->setRange(1, 100);
-    gridSubdivisions_->setValue(4);
-    auto* everyRow = new QHBoxLayout;
-    everyRow->addWidget(gridEvery_);
-    everyRow->addWidget(gridUnit_);
-    gridGrid->addWidget(new QLabel(tr("Color:"), grid), 0, 0, Qt::AlignRight);
-    gridGrid->addWidget(gridColor_, 0, 1);
-    gridGrid->addWidget(new QLabel(tr("Style:"), grid), 1, 0, Qt::AlignRight);
-    gridGrid->addWidget(gridStyle_, 1, 1);
-    gridGrid->addWidget(new QLabel(tr("Gridline Every:"), grid), 2, 0, Qt::AlignRight);
-    gridGrid->addLayout(everyRow, 2, 1);
-    gridGrid->addWidget(new QLabel(tr("Subdivisions:"), grid), 3, 0, Qt::AlignRight);
-    gridGrid->addWidget(gridSubdivisions_, 3, 1);
-    gridGrid->setColumnStretch(2, 1);
-    gridSwatch_ = swatch(QColor(192, 192, 192), grid);
-    gridGrid->addWidget(gridSwatch_, 0, 3, 2, 1);
-    const auto emitGrid = [this]() {
-        if (gridSwatch_) {
-            gridSwatch_->setColor(gridColorValue_);
-        }
-        emit gridSettingsChanged(gridColorValue_, gridStyle_->currentIndex(),
-                                 gridUnit_->currentIndex(), gridEvery_->value(),
-                                 gridSubdivisions_->value());
-    };
-    connect(gridColor_, &QComboBox::activated, this, [this, emitGrid](int index) {
-        QColor color = gridColor_->itemData(index).value<QColor>();
-        if (!color.isValid()) {
-            color = QColorDialog::getColor(gridColorValue_, this, tr("Custom Grid Color"));
-            if (!color.isValid()) {
-                const int previous = gridColor_->findData(gridColorValue_);
-                gridColor_->setCurrentIndex(previous >= 0 ? previous : gridColor_->count() - 1);
-                return;
-            }
-        }
-        gridColorValue_ = color;
-        emitGrid();
-    });
-    connect(gridStyle_, &QComboBox::activated, this, [emitGrid](int) { emitGrid(); });
-    connect(gridUnit_, &QComboBox::activated, this, [emitGrid](int) { emitGrid(); });
-    connect(gridEvery_, &QDoubleSpinBox::valueChanged, this, [emitGrid](double) { emitGrid(); });
-    connect(gridSubdivisions_, &QSpinBox::valueChanged, this, [emitGrid](int) { emitGrid(); });
-    layout->addWidget(grid);
-
-    auto* slices = new QGroupBox(tr("Slices"), page);
-    auto* slicesRow = new QHBoxLayout(slices);
-    auto* sliceColor = guideColorCombo(QStringLiteral("preferencesSliceColor"), slices);
-    auto* sliceNumbers = new QCheckBox(tr("Show Slice Numbers"), slices);
-    sliceNumbers->setChecked(true);
-    slicesRow->addWidget(new QLabel(tr("Line Color:"), slices));
-    slicesRow->addWidget(sliceColor);
-    slicesRow->addWidget(sliceNumbers);
-    slicesRow->addStretch(1);
-    slices->setEnabled(false);
-    layout->addWidget(slices);
-    layout->addStretch(1);
-
-    setGuideAppearance(QColor(74, 255, 255), false);
-    connect(guideColor_, &QComboBox::activated, this, [this](int index) {
-        QColor color = guideColor_->itemData(index).value<QColor>();
-        if (!color.isValid()) {
-            color = QColorDialog::getColor(guideColorValue_, this, tr("Custom Guide Color"));
-            if (!color.isValid()) {
-                showGuideColor(guideColorValue_);
-                return;
-            }
-        }
-        showGuideColor(color);
-        emit guideAppearanceChanged(color, guideStyle_->currentIndex() == 1);
-    });
-    connect(guideStyle_, &QComboBox::activated, this, [this](int index) {
-        emit guideAppearanceChanged(guideColorValue_, index == 1);
-    });
-    return page;
-}
-
-void PreferencesDialog::showGuideColor(const QColor& color)
-{
-    guideColorValue_ = color;
-    int index = guideColor_->count() - 1;
-    for (int i = 0; i < guideColor_->count() - 1; ++i) {
-        if (guideColor_->itemData(i).value<QColor>() == color) {
-            index = i;
-            break;
-        }
-    }
-    const QSignalBlocker block(guideColor_);
-    guideColor_->setCurrentIndex(index);
-    guideSwatch_->setColor(color);
-}
-
-void PreferencesDialog::setGuideAppearance(const QColor& color, bool dashed)
-{
-    showGuideColor(color);
-    const QSignalBlocker block(guideStyle_);
-    guideStyle_->setCurrentIndex(dashed ? 1 : 0);
-}
-
-void PreferencesDialog::setGridSettings(const QColor& color, int style, int unit, double every,
-                                        int subdivisions)
-{
-    const QSignalBlocker blockColor(gridColor_);
-    const QSignalBlocker blockStyle(gridStyle_);
-    const QSignalBlocker blockUnit(gridUnit_);
-    const QSignalBlocker blockEvery(gridEvery_);
-    const QSignalBlocker blockSubs(gridSubdivisions_);
-    gridColorValue_ = color.isValid() ? color : QColor(192, 192, 192);
-    const int index = gridColor_->findData(gridColorValue_);
-    gridColor_->setCurrentIndex(index >= 0 ? index : gridColor_->count() - 1);
-    gridStyle_->setCurrentIndex(qBound(0, style, 2));
-    gridUnit_->setCurrentIndex(qBound(0, unit, 6));
-    gridEvery_->setValue(every > 0.0 ? every : 1.0);
-    gridSubdivisions_->setValue(qMax(1, subdivisions));
-    if (gridSwatch_) {
-        gridSwatch_->setColor(gridColorValue_);
-    }
 }
 
 } // namespace pictura

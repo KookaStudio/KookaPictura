@@ -1,10 +1,12 @@
 use super::*;
 
-use super::super::impl_filters::{apply_op_active_region, ActiveOp};
+use super::super::image_adjust::adjustment_permitted;
+use super::super::image_view::{layer_thumbnail_positioned, premultiplied_display_image};
+use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QString;
+use cxx_qt_lib::{QImage, QString};
 use pictura_core::{Plane, PsdRect};
 use pictura_paint::stamp::{layer_surface, surface_from_composite};
 use pictura_render::{
@@ -33,6 +35,19 @@ pub(super) fn selection_plane(view: &PictureView, use_selection: bool) -> Option
 
 pub(super) fn stats_vec(stats: MatchColorStats) -> Vec<f64> {
     stats.mean.iter().chain(stats.std.iter()).copied().collect()
+}
+
+pub(super) fn match_color_layer_thumbnail(view: &PictureView, path: &QString, size: u32) -> QImage {
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return QImage::default();
+    };
+    let Some(layer) = pictura_render::resolve_path(doc, &path.to_string()) else {
+        return QImage::default();
+    };
+    pictura_core::memory::eviction::transient(|| {
+        layer_thumbnail_positioned(layer, doc.width, doc.height, size)
+    })
+    .unwrap_or_default()
 }
 
 pub(super) fn match_color_target_stats(view: &PictureView, use_selection: bool) -> Vec<f64> {
@@ -149,44 +164,6 @@ pub(super) fn params(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn run(
-    mut view: Pin<&mut PictureView>,
-    p: MatchColorParams,
-    ignore_selection: bool,
-    preview: Option<PsdRect>,
-    label: Option<&str>,
-) -> bool {
-    if !crate::cxxqt_object::image_adjust::adjustment_permitted(view.rust(), "match-color", false) {
-        return false;
-    }
-    let commit = label.is_some();
-    let region = {
-        let mut rust = view.as_mut().rust_mut();
-        apply_op_active_region(
-            &mut rust,
-            &ActiveOp::Adjustment(Adjustment::MatchColor(p)),
-            commit,
-            preview,
-            ignore_selection,
-        )
-    };
-    let Some(region) = region else {
-        view.as_mut().restore_filter_preview();
-        return false;
-    };
-    let outcome = Edit::region_or_full(region, false);
-    match label {
-        Some(label) => {
-            view.as_mut().edit(label, |_| outcome);
-        }
-        None => {
-            view.as_mut().preview(|_| outcome);
-        }
-    }
-    true
-}
-
-#[allow(clippy::too_many_arguments)]
 pub(super) fn image_match_color_preview(
     mut view: Pin<&mut PictureView>,
     target: &QList_f64,
@@ -200,31 +177,39 @@ pub(super) fn image_match_color_preview(
     y: i32,
     w: i32,
     h: i32,
-) -> bool {
+) -> QImage {
     let target_v: Vec<f64> = target.into_iter().copied().collect();
     let source_v: Vec<f64> = source.into_iter().copied().collect();
     let (Some(target), Some(source)) = (parse_stats(&target_v), parse_stats(&source_v)) else {
-        view.as_mut()
-            .rust_mut()
-            .filters
-            .set_error(Some("the Match Color statistics are malformed".to_string()));
-        return false;
+        return QImage::default();
     };
-    // The transfer is pointwise and the statistics cover the whole layer, so
-    // restricting the preview to the visible section is exact.
-    let section = (w > 0 && h > 0).then_some(PsdRect {
+    let mut rust = view.as_mut().rust_mut();
+    if rust.session.live.kind().is_some() || !adjustment_permitted(&rust, "match-color", false) {
+        return QImage::default();
+    }
+    let rect = PsdRect {
         top: y,
         left: x,
-        bottom: y + h,
-        right: x + w,
-    });
-    run(
-        view,
-        params(target, source, neutralize, luminance, color_intensity, fade),
+        bottom: y.saturating_add(h),
+        right: x.saturating_add(w),
+    };
+    let p = params(target, source, neutralize, luminance, color_intensity, fade);
+    // No notification or event loop may expose temporary pixels to another
+    // edit, a save or the dialog's own same-document statistics.
+    let region = apply_op_active_region(
+        &mut rust,
+        &ActiveOp::Adjustment(Adjustment::MatchColor(p)),
+        false,
+        Some(rect),
         ignore_selection,
-        section,
-        None,
-    )
+    );
+    let image = region.and_then(|_| {
+        let doc = rust.session.doc.as_ref()?;
+        let pixels = super::super::tiles::display_region(doc, rect, true);
+        Some(premultiplied_display_image(&pixels))
+    });
+    let _ = cancel_filter_preview(&mut rust);
+    image.unwrap_or_default()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -247,13 +232,24 @@ pub(super) fn image_match_color_apply(
             .set_error(Some("the Match Color statistics are malformed".to_string()));
         return false;
     };
-    run(
-        view,
-        params(target, source, neutralize, luminance, color_intensity, fade),
-        ignore_selection,
+    if view.rust().session.live.kind().is_some()
+        || !adjustment_permitted(view.rust(), "match-color", false)
+    {
+        return false;
+    }
+    let p = params(target, source, neutralize, luminance, color_intensity, fade);
+    let Some(region) = apply_op_active_region(
+        &mut view.as_mut().rust_mut(),
+        &ActiveOp::Adjustment(Adjustment::MatchColor(p)),
+        true,
         None,
-        Some("Match Color"),
-    )
+        ignore_selection,
+    ) else {
+        return false;
+    };
+    view.as_mut()
+        .edit("Match Color", |_| Edit::region_or_full(region, false));
+    true
 }
 
 #[cfg(test)]

@@ -9,13 +9,14 @@
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtGui/QColor>
+#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QWidget>
 
 class QCheckBox;
 class QComboBox;
-class QDoubleSpinBox;
 class QEvent;
 class QLabel;
+class QLineEdit;
 class QMouseEvent;
 class QPaintEvent;
 class QVBoxLayout;
@@ -31,10 +32,24 @@ struct AcrEnumItem {
     QByteArray code;
 };
 
-// The ACR slider: a name and a value on one line over a track. The track fills
-// from its neutral value to the pointer and may carry a colour ramp; the
+// Select all of `edit` on a click; a drag still selects part of it.
+void acrSelectValueOnClick(QLineEdit* edit);
+
+// The dialog's numeric field: a click selects the value, and a range that
+// reaches below zero shows `+` on positive values.
+class AcrValueField : public QDoubleSpinBox {
+public:
+    explicit AcrValueField(QWidget* parent = nullptr);
+
+protected:
+    QString textFromValue(double value) const override;
+};
+
+// The ACR slider: a name and a value on one line over a track. The track may
+// carry a colour ramp, and fills from its neutral value to the pointer; the
 // pointer is house-shaped. A click or drag on the track jumps to that value,
-// and dragging the name scrubs the value.
+// and dragging the name scrubs the value. Either
+// one also focuses the field with its value selected.
 class AcrSlider : public QWidget {
     Q_OBJECT
 
@@ -46,6 +61,10 @@ public:
     void setValue(double value);
     void setRamp(const QList<QColor>& stops);
     QList<QColor> rampForTest() const { return ramp_; }
+    // Draw black and white dashes over the right half, fading in from the middle.
+    void setDashedEnd(bool dashed);
+    // Whether the accent colour fills from the neutral value to the pointer.
+    void setValueFill(bool fill);
     // Place the handle linearly in 1/value (mired for a colour temperature),
     // so a wide kelvin range keeps daylight off the end of the track. Needs a
     // positive minimum.
@@ -69,6 +88,7 @@ protected:
 
 private:
     void setFromX(int x);
+    void activateField();
     double valueForX(int x) const;
     int xForValue(double value) const;
     double originFraction() const;
@@ -85,10 +105,12 @@ private:
     bool scrubbing_ = false;
     bool updating_ = false;
     bool reciprocal_ = false;
+    bool dashedEnd_ = false;
+    bool valueFill_ = true;
     int scrubStartX_ = 0;
     double scrubStartValue_ = 0.0;
     QLabel* label_ = nullptr;
-    QDoubleSpinBox* field_ = nullptr;
+    AcrValueField* field_ = nullptr;
 };
 
 // A slider with two pointers (a hue range). The readout is a `lo / hi` label.
