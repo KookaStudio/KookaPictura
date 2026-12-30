@@ -131,6 +131,11 @@ constexpr int kSeparatorCount = int(sizeof(kSeparators) / sizeof(kSeparators[0])
 
 } // namespace
 
+QString escapeMnemonics(QString label)
+{
+    return label.replace(QLatin1Char('&'), QStringLiteral("&&"));
+}
+
 QString commandDisplayText(const QString& source)
 {
     const QString translated =
@@ -338,6 +343,13 @@ void CommandRegistry::setLabelProvider(const QString& id, std::function<QString(
     labelProviders_.insert(id, std::move(label));
 }
 
+QString CommandRegistry::menuText(const Entry& entry) const
+{
+    const auto provider = labelProviders_.constFind(entry.spec.id);
+    return escapeMnemonics(provider != labelProviders_.cend() ? provider.value()()
+                                                              : entry.displayLabel);
+}
+
 const CommandRegistry::Entry* CommandRegistry::entry(const QString& id) const
 {
     for (const Entry& entry : entries_) {
@@ -361,8 +373,7 @@ QAction* CommandRegistry::detachedAction(const QString& id, QObject* parent) con
         return nullptr;
     }
     auto* action = new QAction(parent);
-    action->setText(labelProviders_.contains(id) ? labelProviders_.value(id)()
-                                                 : found->displayLabel);
+    action->setText(menuText(*found));
     action->setEnabled(enabled(found->spec, documentState()));
     action->setCheckable(found->spec.checkable);
     if (found->spec.checkable && checkedProviders_.contains(id)) {
@@ -396,8 +407,7 @@ void CommandRegistry::applyState(QAction* action) const
     if (checkedProviders_.contains(spec.id)) {
         action->setChecked(checkedProviders_.value(spec.id)());
     }
-    action->setText(labelProviders_.contains(spec.id) ? labelProviders_.value(spec.id)()
-                                                      : found->displayLabel);
+    action->setText(menuText(*found));
 }
 
 QList<QKeySequence> CommandRegistry::shortcuts(const QString& id) const
@@ -499,7 +509,7 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
             key = (i == 0) ? path.at(0) : key + QChar(u'\x1f') + path.at(i);
             QMenu* menu = menus_.value(key);
             if (!menu) {
-                const QString title = commandDisplayText(path.at(i));
+                const QString title = escapeMnemonics(commandDisplayText(path.at(i)));
                 menu = parent ? parent->addMenu(title) : menuBar->addMenu(title);
                 // Keep the explicit menu hierarchy: Qt's macOS text heuristic
                 // would otherwise move a submenu titled Preferences into the
@@ -528,7 +538,7 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
 
 QAction* CommandRegistry::createMenuAction(Entry& entry, QMenu* menu, QAction* before)
 {
-    auto* item = new QAction(entry.displayLabel, menu);
+    auto* item = new QAction(escapeMnemonics(entry.displayLabel), menu);
     item->setData(entry.spec.id);
     item->setProperty("picturaUserLabel", !entry.translatable);
     item->setShortcuts(entry.shortcuts);
@@ -551,7 +561,7 @@ void CommandRegistry::insertAfter(const CommandSpec& spec, const QString& afterI
     const auto inserted = entries_.insert(
         entries_.begin() + static_cast<std::ptrdiff_t>(index),
         Entry{spec, nullptr, bindingList(spec.shortcut), bindingList(spec.shortcut),
-              QString(spec.label).replace(QLatin1Char('&'), QStringLiteral("&&")), false, {}});
+              spec.label, false, {}});
     Entry& entry = *inserted;
     const QStringList parentPath = spec.path.mid(0, spec.path.size() - 1);
     if (QMenu* parent = parentPath.isEmpty() ? nullptr : menu(parentPath)) {
@@ -609,10 +619,10 @@ void CommandRegistry::setLabel(const QString& id, const QString& label)
         if (!entry.spec.path.isEmpty()) {
             entry.spec.path.last() = label;
         }
-        entry.displayLabel = QString(label).replace(QLatin1Char('&'), QStringLiteral("&&"));
+        entry.displayLabel = label;
         if (entry.action) {
             entry.action->setProperty("picturaUserLabel", true);
-            entry.action->setText(entry.displayLabel);
+            entry.action->setText(escapeMnemonics(label));
         }
         return;
     }
@@ -667,9 +677,7 @@ void CommandRegistry::refresh()
             entry.action->setChecked(checked);
         }
 
-        const QString text =
-            labelProviders_.contains(spec.id) ? labelProviders_[spec.id]() : entry.displayLabel;
-        entry.action->setText(text);
+        entry.action->setText(menuText(entry));
         // Name each command whose providers cost a noticeable share of a
         // refresh, so a provider that scans the document shows up by id.
         if (paintTimingLevel() > 0) {
@@ -728,7 +736,7 @@ void CommandRegistry::retranslate()
         if (!menu || it.value().isEmpty()) {
             continue;
         }
-        menu->setTitle(commandDisplayText(it.value().last()));
+        menu->setTitle(escapeMnemonics(commandDisplayText(it.value().last())));
     }
     refresh();
 }

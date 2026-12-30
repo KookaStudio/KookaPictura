@@ -483,7 +483,7 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
             }
             if (row.submenu) {
                 submenuLabel = row.label;
-                submenu = menu->addMenu(label);
+                submenu = menu->addMenu(escapeMnemonics(label));
                 submenu->menuAction()->setEnabled(false);
                 submenu->menuAction()->setToolTip(
                     QCoreApplication::translate("PicturaUi", "%1 — not implemented yet").arg(label));
@@ -500,7 +500,7 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
                 }
             }
             if (!action) {
-                action = menu->addAction(label);
+                action = menu->addAction(escapeMnemonics(label));
                 action->setCheckable(row.checkable);
                 if (!row.action.isEmpty()) {
                     action->setData(row.action);
@@ -549,7 +549,7 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
             }
         }
         if (!action) {
-            action = submenu->addAction(label);
+            action = submenu->addAction(escapeMnemonics(label));
             action->setCheckable(row.checkable);
             if (!row.action.isEmpty()) {
                 action->setData(row.action);

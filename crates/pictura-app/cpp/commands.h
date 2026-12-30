@@ -166,7 +166,8 @@ public:
     void setDocumentStateProvider(std::function<CommandDocumentState()> provider);
     // Checked-state provider for a checkable command.
     void setCheckedProvider(const QString& id, std::function<bool()> checked);
-    // Dynamic label for `id`; overrides the static label when set.
+    // Dynamic label for `id`; overrides the static label when set. Plain text:
+    // the registry escapes '&' when it writes a label to an action.
     void setLabelProvider(const QString& id, std::function<QString()> label);
 
     QAction* action(const QString& id) const;
@@ -251,6 +252,7 @@ private:
         QPointer<QAction> separator;
     };
     const Entry* entry(const QString& id) const;
+    QString menuText(const Entry& entry) const;
     QAction* createMenuAction(Entry& entry, QMenu* menu, QAction* before);
     std::vector<Entry> entries_;
     QHash<QString, std::function<void()>> handlers_;
@@ -281,6 +283,9 @@ private:
 // separators before the command rows they precede.
 void addDefaultCommands(CommandRegistry& registry);
 QString commandDisplayText(const QString& source);
+// `label` for an action, menu or button, where Qt reads a single '&' as a
+// mnemonic marker.
+QString escapeMnemonics(QString label);
 
 // A Window > Panels (or Type > Panels) command and the panel it toggles.
 struct PanelToggle {

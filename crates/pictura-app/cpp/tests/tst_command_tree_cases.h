@@ -216,7 +216,9 @@ inline void imageAdjustmentsFollowCatalogue(pictura::PicturaMainWindow& window)
     QStringList shown;
     for (QAction* action : adjustments->actions()) {
         if (!action->isSeparator()) {
-            shown << action->text().remove(QStringLiteral("\u2026"));
+            shown << action->text()
+                         .remove(QStringLiteral("\u2026"))
+                         .replace(QStringLiteral("&&"), QStringLiteral("&"));
         }
     }
 
@@ -241,7 +243,9 @@ inline void imageAdjustmentsFollowCatalogue(pictura::PicturaMainWindow& window)
         QAction* action = registry->action(id);
         QVERIFY2(action != nullptr, qPrintable(id));
         const bool dialog = entry.image == QLatin1String("dialog");
-        QCOMPARE(action->text(), dialog ? entry.title + QStringLiteral("\u2026") : entry.title);
+        QString expected = dialog ? entry.title + QStringLiteral("\u2026") : entry.title;
+        expected.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        QCOMPARE(action->text(), expected);
         ++wired;
         if (root) {
             continue;

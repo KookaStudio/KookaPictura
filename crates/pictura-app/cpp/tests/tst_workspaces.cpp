@@ -780,6 +780,10 @@ void WorkspacesTest::optionsBarSwitcherShowsActive()
     QCOMPARE(switcher->text(), longName);
     QVERIFY(switcher->width() > narrow);
     QVERIFY(switcher->width() >= switcher->fontMetrics().horizontalAdvance(longName) + 18);
+
+    QVERIFY(window->createWorkspaceForTest(QStringLiteral("R&D")));
+    window->switchWorkspaceForTest(QStringLiteral("R&D"));
+    QCOMPARE(switcher->text(), QStringLiteral("R&&D"));
 }
 
 void WorkspacesTest::workspaceMenuSections()
@@ -1131,7 +1135,7 @@ void WorkspacesTest::menuSectionsAreExact()
     const int newAction = labels.indexOf(QStringLiteral("New Workspace…"));
     const int delAction = labels.indexOf(QStringLiteral("Delete Workspace…"));
     const int resetAction = labels.indexOf(QStringLiteral("Reset Essentials"));
-    const int shortcuts = labels.indexOf(QStringLiteral("Keyboard Shortcuts & Menus…"));
+    const int shortcuts = labels.indexOf(QStringLiteral("Keyboard Shortcuts && Menus…"));
     QVERIFY(user >= 0 && newAction >= 0 && delAction >= 0 && resetAction >= 0 && shortcuts >= 0);
     QVERIFY2(user < newAction, "user workspace precedes the actions");
     QVERIFY2(newAction < shortcuts, "the actions precede the additional items");
