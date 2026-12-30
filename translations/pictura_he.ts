@@ -637,6 +637,10 @@ GPU driver: %5</source>
             <translation>כרום</translation>
         </message>
         <message>
+            <source>Clarity and Dehaze</source>
+            <translation>צלילות והסרת אובך</translation>
+        </message>
+        <message>
             <source>Clear</source>
             <translation>ברור</translation>
         </message>

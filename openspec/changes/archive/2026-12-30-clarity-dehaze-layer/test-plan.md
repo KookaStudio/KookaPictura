@@ -8,7 +8,8 @@
 | `clarity_storage` | Round-trip good and malformed blocks in PSD and PSB | Only valid blocks decode and bytes survive | `pictura-codec::clarity_dehaze_round_trip` |
 | `adjust_catalogue_complete` | Enumerate the catalogue against `AdjustmentKind::ALL` | Every kind once; seventeen dialogs, ending with Light | `pictura-render::adjustment_catalogue_covers_every_kind_once` |
 | `adjust_catalogue_layer_rows` | List the layer entries in order | Eighteen, ending with Clarity and Dehaze; only Invert lacks an ellipsis | `pictura-render::adjustment_catalogue_layer_entries` |
-| `adjust_catalogue_commands` | Resolve every Image and layer path | Every path, including the Clarity and Dehaze layer path, resolves | `pictura-app::adjustment_catalogue_rows_resolve_commands` |
+| `adjust_catalogue_commands` | Resolve every Image and layer path and look up command translations | Every path resolves and bundled command labels include Clarity and Dehaze | `pictura-app::adjustment_catalogue_rows_resolve_commands`, `tst_ui_localization::bundledCatalogsTranslateUi` |
+| `lt_deselect` | Select a layer and click below the rows with room for an empty row | The selection, anchor and current row clear | `tst_layer_target::clickingEmptySpaceClearsCurrentRow` |
 | Every supported kind creates a named layer | Request each of the eighteen kinds | Each adds a named layer, including `Light` | `pictura-app::adjustment_layer_covers_every_kind_and_rejects_unknown` |
 | Unknown kind is refused | Request an unknown kind | No layer; the request fails | `pictura-app::adjustment_layer_covers_every_kind_and_rejects_unknown` |
 | The new kinds open on neutral defaults | Compare the five kinds' layer and dialog payloads | Equal; editors open under the row title | `pictura-render::layer_defaults_differ_deliberately`, `pictura-render::adjustment_row_layer_defaults` |
