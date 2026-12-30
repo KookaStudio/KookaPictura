@@ -552,7 +552,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       modes, and selected exports through the shared preset store.
 - [x] Repeatable Layer Styles (saved as Photoshop CC `lmfx`), named style presets, and Bevel Texture (#693, #581)
 - [x] Layer Style dialog control bar: the fx menu list commands, the icon bar, and Make Default / Reset to Default (#694)
-- [ ] Pattern Overlay Snap To Origin (#606)
+- [x] Pattern Overlay and Bevel Texture canvas positioning and Snap To Origin (#606)
+- [ ] Resolve the Satin and Glow Texture discrepancy between the pattern and layer-style guides (#606)
 - [x] Bristle brushes (#607)
 - [x] Sampled and bristle tips from `.abr` versions 6, 7, 9 and 10, with searchable picker sections (#1520)
 - [ ] The Brush Presets panel, `.abr` export, and the remaining `.abr` content (#608)

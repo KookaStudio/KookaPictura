@@ -1,0 +1,4 @@
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| overlay-origin | Drag an offset, unlinked overlay at 2× zoom, snap, accept and undo. Compare linked and unlinked rendering at 75% scale after PSD reload. | The drag moves in document pixels. Snap resets both axes and preserves scale and link. One undo restores both original offsets. A linked origin equals the layer corner in document coordinates. | `tst_layer_style_bar::snapPatternOverlay`, `pictura-render::style_pattern_phase_round_trips_and_resets` |
+| texture-origin | Enable bevel texture, drag on a 90° rotated canvas at 2× zoom, snap the linked relief, then cancel. Compare linked and unlinked rendering at 75% scale after PSD reload. | The button follows the texture switch, depth and link survive, pixels reset to the layer corner, and Cancel restores the starting offset. | `tst_layer_style_bar::snapBevelTexture`, `pictura-render::style_pattern_phase_round_trips_and_resets` |

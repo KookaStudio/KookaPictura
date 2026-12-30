@@ -400,6 +400,12 @@ void LayerStyleDialog::hideEvent(QHideEvent* event)
     QDialog::hideEvent(event);
 }
 
+void LayerStyleDialog::setPatternOffset(const QString& key, const QPointF& offset)
+{
+    setValue(key + QStringLiteral(".phaseX"), std::round(offset.x()));
+    setValue(key + QStringLiteral(".phaseY"), std::round(offset.y()));
+}
+
 bool LayerStyleDialog::eventFilter(QObject* watched, QEvent* event)
 {
     const QEvent::Type type = event->type();
@@ -409,14 +415,24 @@ bool LayerStyleDialog::eventFilter(QObject* watched, QEvent* event)
     }
     auto* mouse = static_cast<QMouseEvent*>(event);
     ImageView* canvas = canvasUnder(watched);
-    if (!canvas || shadowKey().isEmpty()) {
+    if (!canvas) return QDialog::eventFilter(watched, event);
+    const QString row = keys_.value(currentPage());
+    const bool texture = row == QLatin1String("@texture");
+    const bool pattern = texture || row == QLatin1String("patternOverlay");
+    const QString key = texture ? QStringLiteral("bevel") : row;
+    if (!pattern && shadowKey().isEmpty()) {
         return QDialog::eventFilter(watched, event);
     }
     if (type == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) {
-        const QString key = shadowKey();
-        const double distance = value(key + QStringLiteral(".distance"));
-        const double angle = qDegreesToRadians(value(key + QStringLiteral(".angle")));
-        dragOffset_ = QPointF(-distance * std::cos(angle), distance * std::sin(angle));
+        if (pattern) {
+            if (value(enabledKey(row)) < 0.5) return QDialog::eventFilter(watched, event);
+            dragOffset_ = QPointF(value(key + QStringLiteral(".phaseX")),
+                                  value(key + QStringLiteral(".phaseY")));
+        } else {
+            const double distance = value(key + QStringLiteral(".distance"));
+            const double angle = qDegreesToRadians(value(key + QStringLiteral(".angle")));
+            dragOffset_ = QPointF(-distance * std::cos(angle), distance * std::sin(angle));
+        }
         dragStart_ = mouse->globalPosition();
         dragging_ = true;
         return true;
@@ -426,10 +442,17 @@ bool LayerStyleDialog::eventFilter(QObject* watched, QEvent* event)
     }
     if (type == QEvent::MouseButtonRelease) {
         dragging_ = false;
-        return true;
+        if (!pattern) return true;
     }
-    const double zoom = canvas->zoom() > 0.0 ? canvas->zoom() : 1.0;
-    setShadowOffset(dragOffset_ + (mouse->globalPosition() - dragStart_) / zoom);
+    if (pattern) {
+        const auto imagePoint = [canvas](const QPointF& global) {
+            return canvas->widgetToImage(canvas->mapFromGlobal(global));
+        };
+        setPatternOffset(key, dragOffset_ + imagePoint(mouse->globalPosition()) - imagePoint(dragStart_));
+    } else {
+        const double zoom = canvas->zoom() > 0.0 ? canvas->zoom() : 1.0;
+        setShadowOffset(dragOffset_ + (mouse->globalPosition() - dragStart_) / zoom);
+    }
     return true;
 }
 

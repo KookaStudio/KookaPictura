@@ -250,6 +250,8 @@ fn the_background_and_groups_carry_no_style() {
 #[test]
 fn scale_effects_scales_pixel_sizes_but_not_percentages() {
     let mut d = doc();
+    let pattern_enabled = set_document_layer_style_value(&mut d, "1", "patternOverlay.on", 1.0);
+    assert!(pattern_enabled);
     let layer = square(&mut d);
     set(layer, "dropShadow.on", 1.0);
     set(layer, "dropShadow.distance", 10.0);
@@ -257,20 +259,27 @@ fn scale_effects_scales_pixel_sizes_but_not_percentages() {
     set(layer, "stroke.on", 1.0);
     set(layer, "stroke.size", 5.0);
     set(layer, "gradientOverlay.on", 1.0);
+    set(layer, "patternOverlay.phaseX", 40.0);
+    set(layer, "patternOverlay.phaseY", -9.0);
     assert_eq!(scale_layer_effects(&mut d, &["1"], 50.0), 1);
     let layer = square(&mut d);
     assert_eq!(layer_style_value(layer, "dropShadow.distance"), Some(5.0));
     assert_eq!(layer_style_value(layer, "dropShadow.size"), Some(2.5));
     assert_eq!(layer_style_value(layer, "dropShadow.spread"), Some(20.0));
     assert_eq!(layer_style_value(layer, "dropShadow.opacity"), Some(75.0));
-    assert_eq!(
-        layer_style_value(layer, "stroke.size"),
-        Some(3.0),
-        "whole pixels"
-    );
+    assert_eq!(layer_style_value(layer, "stroke.size"), Some(3.0));
     assert_eq!(
         layer_style_value(layer, "gradientOverlay.scale"),
         Some(50.0)
+    );
+    assert_eq!(layer_style_value(layer, "patternOverlay.scale"), Some(50.0));
+    assert_eq!(
+        layer_style_value(layer, "patternOverlay.phaseX"),
+        Some(20.0)
+    );
+    assert_eq!(
+        layer_style_value(layer, "patternOverlay.phaseY"),
+        Some(-5.0)
     );
     assert_eq!(scale_layer_effects(&mut d, &["1"], 0.0), 0);
 }

@@ -18,6 +18,7 @@
 //! a colour fill; a Pattern Overlay can be edited but not created (no pattern
 //! preset system yet); Blend If is not authored here.
 
+use pictura_codec::fill::{decode_pattern_origin, pattern_phase};
 use pictura_codec::DescValue;
 use pictura_core::{BlendMode, Channel, Document, Knockout, Layer, LayerBlock};
 
@@ -366,6 +367,10 @@ fn styleable(layer: &Layer) -> bool {
     !layer.is_group() && !layer.background
 }
 
+fn is_pattern_axis(kind: &str, name: &str) -> bool {
+    matches!(kind, "bevel" | "patternOverlay") && matches!(name, "phaseX" | "phaseY")
+}
+
 /// The value of `key` on `layer`: an effect field (its default when the effect
 /// or field is absent), `<effect>.on` (enabled and present), the read-only
 /// `<effect>.exists` (on or off), `fx.visible` (the master switch), or a
@@ -394,6 +399,10 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
             }
             if name == "exists" {
                 return flag(obj.is_some());
+            }
+            if is_pattern_axis(kind, name) {
+                let (x, y) = obj.and_then(decode_pattern_origin).unwrap_or_default();
+                return Some(f64::from(if name == "phaseX" { x } else { y }));
             }
             if effect.key == b"patternFill" && name == "pattern" {
                 return Some(obj.map_or(0.0, |o| pattern_index(o).map_or(-1.0, |i| i as f64)));
@@ -466,10 +475,25 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
         return false;
     }
     let mut obj = existing.unwrap_or_else(|| default_effect(effect));
+    let phase = is_pattern_axis(kind, name).then(|| {
+        let (x, y) = decode_pattern_origin(&obj).unwrap_or_default();
+        let px = value.round() as i32;
+        if name == "phaseX" {
+            (px, y)
+        } else {
+            (x, px)
+        }
+    });
     let DescValue::Object { items: fields, .. } = &mut obj else {
         return false;
     };
-    if name == "on" {
+    if let Some(origin) = phase {
+        if origin == (0, 0) {
+            fields.retain(|(key, _)| key != b"phase");
+        } else {
+            set_item(fields, b"phase", pattern_phase(origin));
+        }
+    } else if name == "on" {
         set_item(fields, b"enab", DescValue::Bool(value >= 0.5));
         set_item(fields, b"present", DescValue::Bool(value >= 0.5));
     } else {
@@ -918,7 +942,7 @@ mod bar;
 
 pub use bar::{edit_layer_style_list, layer_style_field_default, layer_style_field_names};
 
-/// Scale every pixel-sized effect parameter (and the overlay scales) on the
+/// Scale pixel-sized effect parameters and overlay and texture scales on the
 /// layers at `paths` by `percent`, each clamped to its range. Returns how
 /// many layers changed.
 pub fn scale_layer_effects(doc: &mut Document, paths: &[&str], percent: f64) -> usize {
@@ -950,11 +974,24 @@ pub(crate) fn scale_layer_style(layer: &mut Layer, factor: f64, include_disabled
             if layer_style_value(layer, &format!("{group}.{flag}")) != Some(1.0) {
                 continue;
             }
+            let texture = effect.name == "bevel"
+                && (include_disabled || layer_style_value(layer, "bevel.textureOn") == Some(1.0));
+            // Phase is a nested point outside the scalar field table.
+            if effect.name == "patternOverlay" || texture {
+                for axis in ["phaseX", "phaseY"] {
+                    let key = format!("{group}.{axis}");
+                    if let Some(px) = layer_style_value(layer, &key) {
+                        changed |= set_layer_style_value(layer, &key, (px * factor).round());
+                    }
+                }
+            }
             for f in effect.fields {
                 // Spread and Choke are percentages stored in pixel units.
                 let scaled = match f.kind {
                     Kind::Unit(b"#Pxl", ..) => !matches!(f.name, "spread" | "choke"),
-                    Kind::Unit(b"#Prc", ..) => f.name == "scale",
+                    Kind::Unit(b"#Prc", ..) => {
+                        f.name == "scale" || (texture && f.name == "textureScale")
+                    }
                     _ => false,
                 };
                 let key = format!("{group}.{}", f.name);
