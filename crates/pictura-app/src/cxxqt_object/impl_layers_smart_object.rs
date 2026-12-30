@@ -85,7 +85,7 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
-            let Some(path) = place_file(doc, &file, native, policy) else {
+            let Some(path) = place_file(doc, &file, native, PlaceOptions::default(), policy) else {
                 return Edit::None;
             };
             created = path;
@@ -409,11 +409,36 @@ pub(in crate::cxxqt_object) fn detach_smart_object_editor(view: Pin<&mut qobject
     view.rust_mut().path = None;
 }
 
-/// Place `file` into `doc` as a topmost embedded smart object fitted to the
-/// canvas, returning its path: a native PSD/PSB embeds its bytes, any other
-/// image is decoded, converted with `policy`, and embedded without a raster
-/// proxy. Touches only `doc`, so it runs on a document job's snapshot.
-fn place_file(doc: &mut Document, file: &str, native: bool, policy: Policy) -> Option<String> {
+/// The General pane's placement choices.
+#[derive(Clone, Copy)]
+struct PlaceOptions {
+    /// Scale a source larger than the canvas to fit it.
+    fit: bool,
+    /// Keep a raster source as a smart object instead of a pixel layer.
+    smart_raster: bool,
+}
+
+impl Default for PlaceOptions {
+    fn default() -> Self {
+        Self {
+            fit: true,
+            smart_raster: true,
+        }
+    }
+}
+
+/// Place `file` into `doc` as a topmost layer, returning its path: a native
+/// PSD/PSB embeds its bytes, any other image is decoded, converted with
+/// `policy`, and embedded without a raster proxy, or rasterized when `options`
+/// asks for a pixel layer. Touches only `doc`, so it runs on a document job's
+/// snapshot.
+fn place_file(
+    doc: &mut Document,
+    file: &str,
+    native: bool,
+    options: PlaceOptions,
+    policy: Policy,
+) -> Option<String> {
     let name = std::path::Path::new(file)
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
@@ -431,7 +456,12 @@ fn place_file(doc: &mut Document, file: &str, native: bool, policy: Policy) -> O
         )?;
         pictura_render::place_embedded_raster(doc, &name, width, height, payload)?
     };
-    pictura_render::fit_smart_object_to_canvas(doc, &path);
+    if options.fit {
+        pictura_render::fit_smart_object_to_canvas(doc, &path);
+    }
+    if !native && !options.smart_raster && !pictura_render::rasterize_smart_object(doc, &path) {
+        return None;
+    }
     Some(path)
 }
 
@@ -449,22 +479,26 @@ fn land_place(rust: &mut PictureViewRust, path: &str) -> Edit {
 /// Start one File > Place item as a document job: the read, decode, colour
 /// conversion and embedding run on a worker and land as one "Place" state,
 /// with the new layer's path in `document_op_result`. `native` sends a PSD/PSB
-/// through the native path. False (nothing started) on a read-only view, a
-/// pending job, or an active transform.
+/// through the native path; `fit` scales an oversized source to the canvas, and
+/// `smart_raster` keeps a raster source as a smart object. False (nothing
+/// started) on a read-only view, a pending job, or an active transform.
 pub(in crate::cxxqt_object) fn start_place_job(
     mut view: Pin<&mut qobject::PictureView>,
     file_path: &QString,
     native: bool,
+    fit: bool,
+    smart_raster: bool,
 ) -> bool {
     if view.rust().session.read_only() {
         return false;
     }
     let policy = view.as_mut().take_place_policy(native);
     let file = file_path.to_string();
+    let options = PlaceOptions { fit, smart_raster };
     view.start_job(
         "Place",
         move |doc| {
-            place_file(doc, &file, native, policy).map(|path| Outcome {
+            place_file(doc, &file, native, options, policy).map(|path| Outcome {
                 path,
                 ..Outcome::default()
             })
@@ -475,7 +509,7 @@ pub(in crate::cxxqt_object) fn start_place_job(
 
 #[cfg(test)]
 mod tests {
-    use super::{place_file, write_source_to_path};
+    use super::{place_file, write_source_to_path, PlaceOptions};
     use pictura_codec::{Policy, Profile};
     use pictura_core::{ColorMode, Document};
 
@@ -519,12 +553,23 @@ mod tests {
 
     /// Place `bytes` written to a temporary `.ext` file into `doc`.
     fn place_bytes(doc: &mut Document, bytes: &[u8], ext: &str, native: bool) -> String {
+        place_bytes_with(doc, bytes, ext, native, PlaceOptions::default())
+    }
+
+    fn place_bytes_with(
+        doc: &mut Document,
+        bytes: &[u8],
+        ext: &str,
+        native: bool,
+        options: PlaceOptions,
+    ) -> String {
         let file = std::env::temp_dir().join(format!(
-            "kooka-pictura-place-cmyk-{}.{ext}",
-            std::process::id()
+            "kooka-pictura-place-{}-{:?}.{ext}",
+            std::process::id(),
+            std::thread::current().id()
         ));
         std::fs::write(&file, bytes).expect("writes");
-        let path = place_file(doc, &file.to_string_lossy(), native, Policy::Off);
+        let path = place_file(doc, &file.to_string_lossy(), native, options, Policy::Off);
         std::fs::remove_file(&file).expect("cleanup");
         path.expect("places")
     }
@@ -551,6 +596,30 @@ mod tests {
         assert_eq!(first_rgb(&doc), coated_red());
         let payload = pictura_render::smart_object_source_bytes(&doc, &path).expect("payload");
         assert_eq!(payload, psd, "the embedded bytes are the file's");
+    }
+
+    // [pane_place_raster]
+    #[test]
+    fn a_raster_place_can_make_a_pixel_layer() {
+        let options = PlaceOptions {
+            fit: false,
+            smart_raster: false,
+        };
+        let mut doc = Document::from_rgba("Layer 1", 2, 2, &[255; 16]);
+        let red = [255, 0, 0, 255].repeat(12);
+        let png = pictura_codec::encode_png_rgba(&red, 4, 3).expect("encodes");
+        let path = place_bytes_with(&mut doc, &png, "png", false, options);
+        let layer = pictura_render::resolve_path(&doc, &path).expect("placed");
+        assert!(layer.smart_object().is_none());
+        assert_eq!((layer.rect.width(), layer.rect.height()), (4, 3));
+        assert_eq!(first_rgb(&doc), [255, 0, 0]);
+
+        let source = Document::from_rgba("red", 4, 3, &red);
+        let psd = pictura_codec::write_psd(&source).expect("writes");
+        let path = place_bytes_with(&mut doc, &psd, "psd", true, options);
+        let layer = pictura_render::resolve_path(&doc, &path).expect("placed");
+        assert!(layer.smart_object().is_some());
+        assert_eq!((layer.rect.width(), layer.rect.height()), (4, 3));
     }
 
     #[test]

@@ -27,6 +27,7 @@ pub fn prepare_vector_pdf(
     crop: u8,
     canvas_width: u32,
     canvas_height: u32,
+    fit: bool,
 ) -> PreparedVectorPdf {
     let mut output = PreparedVectorPdf {
         error: QString::default(),
@@ -53,9 +54,13 @@ pub fn prepare_vector_pdf(
         let mut pdf = SmartPdf::open(bytes)?;
         let placement = pdf.prepare(page, crop)?;
         let (width, height) = (placement.width_points, placement.height_points);
-        let scale = (f64::from(canvas_width) / width)
-            .min(f64::from(canvas_height) / height)
-            .min(1.0);
+        let scale = if fit {
+            (f64::from(canvas_width) / width)
+                .min(f64::from(canvas_height) / height)
+                .min(1.0)
+        } else {
+            1.0
+        };
         let size = (
             (width * scale).round().max(1.0) as u32,
             (height * scale).round().max(1.0) as u32,

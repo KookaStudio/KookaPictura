@@ -21,6 +21,7 @@
 
 #include "tool_handler.h"
 
+#include "canvas_preferences.h"
 #include "image_view.h"
 #include "path_boolean.h"
 #include "path_mirror.h"
@@ -157,7 +158,7 @@ public:
             return true;
         }
         clickPress_ = imagePos;
-        press_ = ctx.snapTargets().snapPoint(imagePos);
+        press_ = ctx.snapTargets().snapPoint(imagePos, canvasPreferences().snapToPixelGrid);
         ctx.setDragging(true);
         return true;
     }
@@ -249,7 +250,7 @@ private:
         spec.smooth_indents = o.smoothIndents;
         setShapeSpecAppearance(spec, o);
         spec.path_operation = o.pathOperation;
-        spec.snap_to_pixels = o.snapToPixels;
+        spec.snap_to_pixels = o.snapToPixels || canvasPreferences().snapToPixelGrid;
         spec.proportion = o.geometry == 3 && o.proportionHeight > 0.0
                               ? o.proportionWidth / o.proportionHeight
                               : 0.0;
@@ -334,7 +335,8 @@ private:
 
     ShapeSpec dragSpec(ToolServices& ctx, const QPointF& pointer, Qt::KeyboardModifiers mods) const
     {
-        const QPointF end = ctx.snapTargets().snapPoint(pointer);
+        const QPointF end =
+            ctx.snapTargets().snapPoint(pointer, canvasPreferences().snapToPixelGrid);
         const ShapeOptions o = shape_->get();
         ShapeSpec spec = baseSpec(ctx);
         if (fixedSize(ctx)) {

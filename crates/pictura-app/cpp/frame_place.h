@@ -17,7 +17,8 @@ void placeDocuments(PicturaMainWindow& frame, const QStringList& paths);
 
 QString importPdfArtwork(PictureView& view, const QByteArray& bytes,
                          const QString& filename, bool smart, unsigned int page,
-                         unsigned char crop, const QString& label, QString& error);
+                         unsigned char crop, const QString& label, QString& error,
+                         bool fitToCanvas = true);
 
 // The paths the first page of clipboard PDF `bytes` paints, read on a worker.
 int pdfArtworkPathCount(const QByteArray& bytes);

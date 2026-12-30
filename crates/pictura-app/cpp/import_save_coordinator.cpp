@@ -8,6 +8,7 @@
 #include "api/document_bridge.h"
 #include "api/view_bridge.h"
 #include "dialogs.h"
+#include "document_auto_update.h"
 #include "document_registry.h"
 #include "session.h"
 
@@ -27,6 +28,16 @@ ImportSaveCoordinator::ImportSaveCoordinator(DocumentRegistry& documents,
     , dialogParent_(dialogParent)
     , hooks_(std::move(hooks))
 {
+    autoUpdate_ = std::make_unique<DocumentAutoUpdate>(
+        documents_,
+        DocumentAutoUpdate::Hooks{
+            [this](PictureView* view) { return canAutoUpdate(view); },
+            [this](PictureView* view) { return reloadFromFile(view); },
+            [this](const QString& message) {
+                if (hooks_.showStatus) {
+                    hooks_.showStatus(message, 8000);
+                }
+            }});
     connect(&documents_, &DocumentRegistry::aboutToRemoveDocument, this,
             [this](int index) { onAboutToRemoveDocument(index); });
     connect(&documents_, &DocumentRegistry::documentsChanged, this, [this] {
@@ -35,6 +46,7 @@ ImportSaveCoordinator::ImportSaveCoordinator(DocumentRegistry& documents,
                 attachRecovery(entry->view);
             }
         }
+        autoUpdate_->sync();
     });
 }
 
@@ -74,6 +86,7 @@ void ImportSaveCoordinator::loadState(const SessionState& state, const Preferenc
     setNativeSaveCompatibility(prefs.nativeSaveCompatibility);
     setRawSettingsStore(prefs.rawSettingsStore);
     setRawIgnoreDngSidecar(prefs.rawIgnoreDngSidecar);
+    setAutoUpdateDocuments(prefs.autoUpdateDocuments);
 }
 
 void ImportSaveCoordinator::setNativeSaveCompatibility(int choice)

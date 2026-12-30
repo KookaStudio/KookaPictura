@@ -2,6 +2,7 @@
 
 #include "api/transform_api.h"
 #include "icons.h"
+#include "canvas_preferences.h"
 #include "image_view.h"
 #include "memory_refusal.h"
 #include "transform_commit.h"
@@ -17,6 +18,7 @@
 
 #include <QtCore/QStringList>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -40,6 +42,32 @@ QPointF quadCentre(const transform_api::Quad& quad, const QPointF& fallback)
         sum += corner;
     }
     return sum / 4.0;
+}
+
+// Move an axis-aligned transform box that lies between pixels, as a 90° turn of
+// an even-by-odd box does, onto the pixel grid.
+void alignBoxToPixels(PictureView& view)
+{
+    const ::rust::Vec<double> quad = transform_quad_extents(view);
+    if (quad.size() < 8) {
+        return;
+    }
+    QPolygonF box;
+    for (int i = 0; i < 4; ++i) {
+        box << QPointF(quad[2 * i], quad[2 * i + 1]);
+    }
+    constexpr double kTolerance = 1e-6;
+    const QPointF side = box[1] - box[0];
+    if (std::min(std::abs(side.x()), std::abs(side.y())) > kTolerance) {
+        return;
+    }
+    const QPointF corner = box.boundingRect().topLeft();
+    const QPointF shift(std::floor(corner.x() + 0.5 + kTolerance) - corner.x(),
+                        std::floor(corner.y() + 0.5 + kTolerance) - corner.y());
+    if (std::max(std::abs(shift.x()), std::abs(shift.y())) > kTolerance) {
+        transform_set_position(view, transform_pivot_x(view) + shift.x(),
+                               transform_pivot_y(view) + shift.y());
+    }
 }
 
 } // namespace
@@ -202,6 +230,9 @@ bool ToolController::applyTransformOp(const QString& op, bool commit, const QStr
     PictureView* v = view();
     if (!v || !transform_apply(*v, op)) {
         return false;
+    }
+    if (canvasPreferences().snapToPixelGrid && op.startsWith(QLatin1String("rotate90"))) {
+        alignBoxToPixels(*v);
     }
     if (commit) {
         transform_set_history_label(*v, label);
@@ -432,11 +463,12 @@ QPointF ToolController::transformSnapPointer(const QPointF& imagePos)
     }
     const SnapTargets& targets = snapTargets(transformSnapQuery_);
     const QPointF delta = imagePos - transformPressPos_;
+    const bool pixelGrid = canvasPreferences().snapToPixelGrid;
     if (transformSnapHit_ == 9) {
-        return transformPressPos_ + targets.snapOffset(transformStartBounds_, delta);
+        return transformPressPos_ + targets.snapOffset(transformStartBounds_, delta, pixelGrid);
     }
     const QPointF proposed = transformStartCorner_ + delta;
-    return imagePos + (targets.snapPoint(proposed) - proposed);
+    return imagePos + (targets.snapPoint(proposed, pixelGrid) - proposed);
 }
 
 void ToolController::showTransformSnapLines(PictureView& v)
@@ -540,7 +572,8 @@ bool ToolController::handleTransformPress(PictureView* v, const QPointF& imagePo
             transformSnapHit_ = hit;
             transformStartCorner_ = hit <= 3 ? corner(hit) : (corner(hit - 4) + corner(hit - 3)) / 2.0;
             transformStartBounds_ = box.boundingRect();
-            transformSnap_ = !snapTargets(transformSnapQuery_).empty();
+            transformSnap_ = canvasPreferences().snapToPixelGrid
+                || !snapTargets(transformSnapQuery_).empty();
         }
         updateTransformOverlay(v);
         setTransformCursor(imagePos);

@@ -6,6 +6,7 @@
 
 #include "tool_handler.h"
 
+#include "canvas_preferences.h"
 #include "image_view.h"
 #include "paint_options.h"
 #include "path_boolean.h"
@@ -641,8 +642,9 @@ private:
         }
         // Whether the anchor ends up a corner or smooth is the drag's call. A
         // new anchor snaps; hits on existing anchors and segments do not.
-        const QPointF at = mirror(ctx).snap(ctx.snapTargets().snapPoint(pos),
-                                            PathMirror::hitRadius(zoom(ctx)));
+        const QPointF at = mirror(ctx).snap(
+            ctx.snapTargets().snapPoint(pos, canvasPreferences().snapToPixelGrid),
+            PathMirror::hitRadius(zoom(ctx)));
         if (path_append_corner(v, at.x(), at.y(), mods.testFlag(Qt::ShiftModifier))) {
             gesture_ = Gesture::PlacingHandle;
         }

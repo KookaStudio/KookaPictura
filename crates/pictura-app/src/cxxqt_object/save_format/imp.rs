@@ -233,6 +233,9 @@ pub fn save_document_format(
 pub(in crate::cxxqt_object) struct SaveState {
     /// The last Embed Color Profile choice accepted for this document.
     embed_profile: Option<bool>,
+    /// Whether the next native save writes a thumbnail; `None` keeps what the
+    /// file had.
+    image_preview: Option<bool>,
     /// The raster format options the next save of this document uses, set by the
     /// per-format options dialog (`save_format.rs`); `None` uses the defaults.
     raster: Option<SaveRasterOptions>,
@@ -314,6 +317,12 @@ impl SaveState {
     }
     pub(in crate::cxxqt_object) fn set_embed_profile(&mut self, value: bool) {
         self.embed_profile = Some(value);
+    }
+    pub(in crate::cxxqt_object) fn image_preview(&self) -> Option<bool> {
+        self.image_preview
+    }
+    pub(in crate::cxxqt_object) fn set_image_preview(&mut self, value: bool) {
+        self.image_preview = Some(value);
     }
     pub(in crate::cxxqt_object) fn raster(&self) -> Option<SaveRasterOptions> {
         self.raster

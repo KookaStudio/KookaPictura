@@ -10,6 +10,7 @@
 #include "document_window.h"
 #include "frame_includes.h"
 #include "memory_refusal.h"
+#include "preferences.h"
 
 #include "api/document_bridge.h"
 
@@ -158,7 +159,7 @@ bool askContinueAfterCancel(PicturaMainWindow& frame)
 // Cancel, or a job dropped because the document changed under it, skips the
 // file; a refusal is a failure for the summary.
 PlaceJob runPlaceJob(PicturaMainWindow& frame, PictureView& view, const QString& path,
-                     bool native, QString& created)
+                     bool native, const Preferences& prefs, QString& created)
 {
     const QPointer<PictureView> target(&view);
     quint64 attempt = 0;
@@ -168,7 +169,8 @@ PlaceJob runPlaceJob(PicturaMainWindow& frame, PictureView& view, const QString&
         &frame, PicturaMainWindow::tr("Place"),
         PicturaMainWindow::tr("Placing %1…").arg(QFileInfo(path).fileName()),
         [&] {
-            if (!target || !start_place_job(*target, path, native)) {
+            if (!target || !start_place_job(*target, path, native, prefs.resizeImageDuringPlace,
+                                            prefs.placeRasterAsSmartObject)) {
                 return false;
             }
             attempt = document_job_attempt(*target);
@@ -216,14 +218,15 @@ void showFailureSummary(PicturaMainWindow& frame, const QStringList& failures)
 
 QString importPdfArtwork(PictureView& view, const QByteArray& bytes,
                          const QString& filename, bool smart, unsigned int page,
-                         unsigned char crop, const QString& label, QString& error)
+                         unsigned char crop, const QString& label, QString& error,
+                         bool fitToCanvas)
 {
     const QPointer<PictureView> target(&view);
     const auto generation = view.document_generation();
     const auto width = static_cast<unsigned int>(view.document_width());
     const auto height = static_cast<unsigned int>(view.document_height());
     const PreparedVectorPdf prepared = prepareOnWorker([&]() {
-        return prepare_vector_pdf(pdfBytes(bytes), page, crop, width, height);
+        return prepare_vector_pdf(pdfBytes(bytes), page, crop, width, height, fitToCanvas);
     });
     if (!target || target->document_generation() != generation
         || target->transform_session_active()) {
@@ -262,6 +265,7 @@ void placeDocuments(PicturaMainWindow& frame, const QStringList& paths)
     } guard{&running, &frame};
 
     QPointer<PictureView> view(active);
+    const Preferences prefs = loadPreferences();
     frame.applyColorSettings(view.data());
     QStringList failures;
     bool aborted = false;
@@ -314,12 +318,13 @@ void placeDocuments(PicturaMainWindow& frame, const QStringList& paths)
             created = importPdfArtwork(*view, bytes, info.fileName(), true,
                                        static_cast<unsigned int>(page),
                                        static_cast<unsigned char>(crop),
-                                       QStringLiteral("Place"), error);
+                                       QStringLiteral("Place"), error,
+                                       prefs.resizeImageDuringPlace);
         } else {
             if (!psd && !frame.confirmProfileForOpen(view.data(), path)) {
                 continue;
             }
-            const PlaceJob job = runPlaceJob(frame, *view, path, psd, created);
+            const PlaceJob job = runPlaceJob(frame, *view, path, psd, prefs, created);
             if (!view || frame.activeView() != view.data()) {
                 aborted = true;
                 break;

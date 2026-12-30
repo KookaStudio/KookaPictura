@@ -6,7 +6,8 @@
 
 namespace pictura {
 
-SaveOptionsDialog::SaveOptionsDialog(bool embedDefault, bool profileAvailable, QWidget* parent)
+SaveOptionsDialog::SaveOptionsDialog(bool embedDefault, bool profileAvailable, QWidget* parent,
+                                     std::optional<bool> thumbnailDefault)
     : QDialog(parent)
 {
     setObjectName(QStringLiteral("saveOptionsDialog"));
@@ -18,6 +19,12 @@ SaveOptionsDialog::SaveOptionsDialog(bool embedDefault, bool profileAvailable, Q
     embed_->setChecked(profileAvailable && embedDefault);
     embed_->setEnabled(profileAvailable);
     root->addWidget(embed_);
+    if (thumbnailDefault.has_value()) {
+        thumbnail_ = new QCheckBox(tr("Thumbnail"), this);
+        thumbnail_->setObjectName(QStringLiteral("saveOptionsThumbnail"));
+        thumbnail_->setChecked(*thumbnailDefault);
+        root->addWidget(thumbnail_);
+    }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &SaveOptionsDialog::accept);
@@ -28,6 +35,11 @@ SaveOptionsDialog::SaveOptionsDialog(bool embedDefault, bool profileAvailable, Q
 bool SaveOptionsDialog::embedProfile() const
 {
     return embed_->isChecked();
+}
+
+std::optional<bool> SaveOptionsDialog::thumbnail() const
+{
+    return thumbnail_ ? std::optional<bool>(thumbnail_->isChecked()) : std::nullopt;
 }
 
 void SaveOptionsDialog::setEmbedForTest(bool on)

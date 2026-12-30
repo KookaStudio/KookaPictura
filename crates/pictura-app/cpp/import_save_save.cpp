@@ -14,11 +14,13 @@
 #include "busy_job.h"
 #include "command_ids.h"
 #include "dialogs.h"
+#include "document_auto_update.h"
 #include "document_command.h"
 #include "document_registry.h"
 #include "indexed_color_dialog.h"
 #include "jpeg2000_options_dialog.h"
 #include "memory_refusal.h"
+#include "preferences.h"
 #include "save_options_dialog.h"
 #include "session.h"
 
@@ -129,9 +131,21 @@ bool iffNeedsConversion(PictureView& view)
         || pictura::pcx_requires_white_matte(view)
         || (mode == QStringLiteral("rgb") && pictura::iff_requires_quantization(view));
 }
+// The stored `imagePreviews` codes: 0 Never Save, 1 Always Save, 2 Ask When
+// Saving, whose answer the document remembers.
+constexpr int kAskForPreviews = 2;
+
+void applyImagePreviews(PictureView& view)
+{
+    const int previews = loadPreferences().imagePreviews;
+    if (previews != kAskForPreviews) {
+        set_save_image_preview(view, previews == 1);
+    }
+}
 bool startNativeSave(PictureView& view, const QString& path, std::optional<bool> includeMerged,
                      int formatId)
 {
+    applyImagePreviews(view);
     return includeMerged.has_value()
         ? pictura::native_compatibility_save_start(view, path, formatId, false, *includeMerged)
         : document_api::saveStart(view, path, formatId);
@@ -513,6 +527,7 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
     acknowledgeSaveResolution(view);
     documents_.setDocumentPath(index, path);
     attachRecovery(view);
+    autoUpdate_->noteCurrent(view);
     if (!document_api::isDirty(*view)) {
         if (background) {
             if (!recovery_discard_async(*view) && hooks_.showStatus) {
@@ -650,7 +665,7 @@ std::optional<bool> ImportSaveCoordinator::chooseMergedImage(const QString& path
     return std::nullopt;
 }
 
-bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, const PictureView& view,
+bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, PictureView& view,
                                                std::optional<bool>& choice, SaveFormatKind kind)
 {
     const QString suffix = QFileInfo(path).suffix().toLower();
@@ -670,11 +685,18 @@ bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, const Pictur
         choice = embed;
         return true;
     }
-    SaveOptionsDialog options(initial, true, dialogParent_);
+    std::optional<bool> thumbnail;
+    if (native && loadPreferences().imagePreviews == kAskForPreviews) {
+        thumbnail = save_image_preview(view) != 0;
+    }
+    SaveOptionsDialog options(initial, true, dialogParent_, thumbnail);
     if (runDialog(options, dialogParent_) != QDialog::Accepted) {
         return false;
     }
     choice = options.embedProfile();
+    if (options.thumbnail().has_value()) {
+        set_save_image_preview(view, *options.thumbnail());
+    }
     return true;
 }
 
@@ -859,6 +881,7 @@ bool ImportSaveCoordinator::saveCopyAs(const QString& path, std::optional<bool> 
     const bool saved = native
         ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
                      [view, path, includeMerged, formatId, &result] {
+                         applyImagePreviews(*view);
                          const bool started = includeMerged.has_value()
                              ? pictura::native_compatibility_save_start(
                                    *view, path, formatId, true, *includeMerged)

@@ -52,6 +52,7 @@ void configureCanvasPreferences(const Preferences& preferences)
     g_canvas.sliceColor = colorOr(preferences.sliceColor, defaults.sliceColor);
     g_canvas.showSliceNumbers = preferences.showSliceNumbers;
     g_canvas.showSliceBadges = preferences.showSliceBadges;
+    g_canvas.snapToPixelGrid = preferences.snapToPixelGrid;
     g_typeUnit = qBound(0, preferences.typeUnit, int(std::size(kTypeUnits)) - 1);
     g_traditionalPoints = preferences.traditionalPoints;
 }

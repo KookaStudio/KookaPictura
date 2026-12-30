@@ -69,19 +69,29 @@ SnapAxis SnapTargets::axisY(std::initializer_list<double> values) const
     return nearest(ys, gridY, toleranceY, values);
 }
 
-QPointF SnapTargets::snapPoint(const QPointF& p) const
+QPointF SnapTargets::snapPoint(const QPointF& p, bool pixelGrid) const
 {
     const SnapAxis x = axisX({p.x()});
     const SnapAxis y = axisY({p.y()});
-    return p + QPointF(x.delta, y.delta);
+    const auto land = [pixelGrid](const SnapAxis& axis, double value) {
+        return pixelGrid && !axis.found ? std::round(value) : value + axis.delta;
+    };
+    return {land(x, p.x()), land(y, p.y())};
 }
 
-QPointF SnapTargets::snapOffset(const QRectF& start, const QPointF& delta) const
+QPointF SnapTargets::snapOffset(const QRectF& start, const QPointF& delta, bool pixelGrid) const
 {
     const QRectF moved = start.translated(delta);
     const SnapAxis x = axisX({moved.left(), moved.right()});
     const SnapAxis y = axisY({moved.top(), moved.bottom()});
-    return delta + QPointF(x.delta, y.delta);
+    const bool point = start.width() == 0.0 && start.height() == 0.0;
+    const auto land = [pixelGrid, point](const SnapAxis& axis, double from, double by) {
+        if (axis.found || !pixelGrid) {
+            return by + axis.delta;
+        }
+        return point ? std::round(from + by) - from : std::round(by);
+    };
+    return {land(x, start.left(), delta.x()), land(y, start.top(), delta.y())};
 }
 
 QRectF SnapTargets::snapBox(const QRectF& box, BoxGrip grip) const

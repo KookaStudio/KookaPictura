@@ -8,6 +8,7 @@
 #include "localization.h"
 
 #include "import_save_coordinator.h"
+#include "document_auto_update.h"
 #include "icons.h"
 
 #include "api/document_api.h"
@@ -189,6 +190,7 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
     const bool svg = entry->kind == OpenKind::Svg;
     PictureView* view = entry->view;
     documents_.finishLoadingDocument(index);
+    autoUpdate_->sync();
     trackRecovery(view);
     if (!recentPath.isEmpty()) {
         rememberRecent(recentPath);

@@ -103,6 +103,10 @@ fields! {
     "general" / "exportClipboard": bool = true;
     "general" / "beepWhenDone": bool = false;
     "general" / "dynamicColorSliders": bool = true;
+    "general" / "autoUpdateDocuments": bool = false;
+    "general" / "resizeImageDuringPlace": bool = true;
+    "general" / "placeRasterAsSmartObject": bool = true;
+    "general" / "snapToPixelGrid": bool = true;
     "general" / "flickPanning": i32 = 0;
     "general" / "historyLogEnabled": bool = false;
     "general" / "historyLogDestination": i32 = 0;
@@ -127,6 +131,7 @@ fields! {
     "fileHandling" / "autoSaveMinutes": i32 = 10;
     "fileHandling" / "saveAsToOriginalFolder": bool = true;
     "fileHandling" / "upperCaseExtension": bool = false;
+    "fileHandling" / "imagePreviews": i32 = 2;
     "fileHandling" / "recentFileCount": i32 = 20;
     "fileHandling" / "nativeSaveCompatibility": i32 = 0;
     "fileHandling" / "rawSettingsStore": i32 = 0;
@@ -280,6 +285,7 @@ fn normalize(key: &str, value: Json) -> Result<Json, String> {
         "historyStates" => Json::from(int().clamp(1, 1000)),
         "recentFileCount" => Json::from(int().clamp(0, 100)),
         "transformationValues" => Json::from(bounded(0..=4, 4)),
+        "imagePreviews" => Json::from(bounded(0..=2, 2)),
         "typeUnit" => Json::from(bounded(0..=2, 0)),
         "presetPrintPpi" | "presetScreenPpi" => {
             let default = if key == "presetPrintPpi" { 300.0 } else { 72.0 };

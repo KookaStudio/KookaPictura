@@ -24,6 +24,8 @@ struct CanvasPreferences {
     QColor sliceColor{74, 113, 255};
     bool showSliceNumbers = true;
     bool showSliceBadges = true;
+    // Snap Vector Tools And Transforms To Pixel Grid.
+    bool snapToPixelGrid = true;
 };
 
 const CanvasPreferences& canvasPreferences();

@@ -50,9 +50,11 @@ mod composite_route;
 pub use composite_route::{content_route, ContentRoute};
 mod composite_rows;
 mod document_composite;
+mod document_preview;
 pub use document_composite::{
     patch_buffer_region, rgba_frame, CompositeScope, DocumentComposite, Refreshed,
 };
+pub use document_preview::document_preview;
 pub mod damage;
 mod layer_source;
 pub use layer_effects::{layer_effects_pad, layer_paint_bounds};

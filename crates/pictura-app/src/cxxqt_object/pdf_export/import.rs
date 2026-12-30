@@ -70,6 +70,7 @@ pub mod ffi {
             crop: u8,
             canvas_width: u32,
             canvas_height: u32,
+            fit: bool,
         ) -> PreparedVectorPdf;
         fn place_prepared_pdf(
             view: Pin<&mut PictureView>,

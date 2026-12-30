@@ -6,6 +6,7 @@
 #include "api/engine_bridge.h"
 #include "api/layers_bridge.h"
 #include "dialogs.h"
+#include "document_auto_update.h"
 #include "document_command.h"
 #include "document_registry.h"
 #include "session.h"
@@ -16,6 +17,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QLabel>
@@ -46,12 +48,26 @@ QString embeddedEditorFileName(QString name)
 
 bool ImportSaveCoordinator::revertActive()
 {
-    const int index = documents_.activeIndex();
-    PictureView* view = documents_.viewAt(index);
-    if (!view) {
-        return false;
-    }
-    if (backgroundSaves_.contains(view)) {
+    return reloadFromFile(documents_.activeView());
+}
+
+void ImportSaveCoordinator::setAutoUpdateDocuments(bool on)
+{
+    autoUpdate_->setEnabled(on);
+}
+
+bool ImportSaveCoordinator::canAutoUpdate(PictureView* view) const
+{
+    return !backgroundSaves_.contains(view) && synchronousDestinations_.isEmpty()
+        && !QApplication::activeModalWidget() && !document_job_pending(*view)
+        && !document_api::saveRunning(*view) && !view->transform_session_active()
+        && !(hooks_.toolBusy && hooks_.toolBusy(view));
+}
+
+bool ImportSaveCoordinator::reloadFromFile(PictureView* view)
+{
+    const int index = indexOfView(view);
+    if (index < 0 || backgroundSaves_.contains(view)) {
         return false;
     }
     const QString path = document_api::filePath(*view);
@@ -64,6 +80,7 @@ bool ImportSaveCoordinator::revertActive()
     if (!reloaded) {
         return false;
     }
+    autoUpdate_->noteCurrent(view);
     acknowledgeSaveResolution(view);
     dropRecoverySnapshot(view);
     lastSaveKinds_.remove(view);
