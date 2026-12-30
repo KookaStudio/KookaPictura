@@ -615,7 +615,8 @@ private:
         const int editing = path_editing_subpath(v);
         const ::rust::Vec<std::int32_t> anchor = path_hit_anchor(v, pos.x(), pos.y(), radius);
         if (editing >= 0) {
-            if (anchor.size() == 2 && anchor[0] == editing && anchor[1] == 0) {
+            if ((anchor.size() == 2 && anchor[0] == editing && anchor[1] == 0)
+                || overFirstAnchor(ctx, v, pos)) {
                 const bool closed = isPenDrawingTool() && pen_->get().mode == 1
                     ? path_close_and_save(v, paths_next_name(v))
                     : path_close(v);
@@ -642,15 +643,21 @@ private:
         }
         // Whether the anchor ends up a corner or smooth is the drag's call. A
         // new anchor snaps; hits on existing anchors and segments do not.
-        const QPointF at = mirror(ctx).snap(
-            ctx.snapTargets().snapPoint(pos, canvasPreferences().snapToPixelGrid),
-            PathMirror::hitRadius(zoom(ctx)));
+        const QPointF at = snapped(ctx, pos);
         if (path_append_corner(v, at.x(), at.y(), mods.testFlag(Qt::ShiftModifier))) {
             gesture_ = Gesture::PlacingHandle;
         }
     }
 
-    bool overFirstAnchor(ToolServices& ctx, const PictureView& v, const QPointF& pos) const
+    QPointF snapped(ToolServices& ctx, const QPointF& pos)
+    {
+        return mirror(ctx).snap(
+            ctx.snapTargets().snapPoint(pos, canvasPreferences().snapToPixelGrid),
+            PathMirror::hitRadius(zoom(ctx)));
+    }
+
+    // Zoomed in, a click can miss the first anchor and still snap onto it.
+    bool overFirstAnchor(ToolServices& ctx, const PictureView& v, const QPointF& pos)
     {
         if (id_ != ToolId::Pen || !v.has_document()) {
             return false;
@@ -659,9 +666,11 @@ private:
         if (editing < 0 || path_point_count(v, editing) < 2) {
             return false;
         }
-        const ::rust::Vec<std::int32_t> anchor =
-            path_hit_anchor(v, pos.x(), pos.y(), hitRadius(ctx));
-        return anchor.size() == 2 && anchor[0] == editing && anchor[1] == 0;
+        const auto hitsFirst = [&](const QPointF& p, double radius) {
+            const ::rust::Vec<std::int32_t> anchor = path_hit_anchor(v, p.x(), p.y(), radius);
+            return anchor.size() == 2 && anchor[0] == editing && anchor[1] == 0;
+        };
+        return hitsFirst(pos, hitRadius(ctx)) || hitsFirst(snapped(ctx, pos), 1e-3);
     }
 
     bool finishDrawing()

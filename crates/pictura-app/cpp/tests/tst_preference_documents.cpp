@@ -80,6 +80,7 @@ private slots:
     void placeKeepsTheFullSize();
     void rasterFilesBecomeNormalLayers();
     void penAndShapesLandOnPixels();
+    void aPenPathClosesOnItsSnappedAnchor();
     void pathsMoveByWholePixels();
     void transformsLandOnPixels();
     void snapTargetsWinOverThePixelGrid();
@@ -252,6 +253,7 @@ void PreferenceDocumentsTest::placeKeepsTheFullSize()
     set("resizeImageDuringPlace", false);
     const auto full = pictura::transform_api::layerRect(*view, place(path));
     QCOMPARE(QSize(full.width(), full.height()), QSize(400, 300));
+    QCOMPARE(QPoint(full.left, full.top), QPoint(-150, -100));
 }
 
 void PreferenceDocumentsTest::rasterFilesBecomeNormalLayers()
@@ -306,6 +308,26 @@ void PreferenceDocumentsTest::penAndShapesLandOnPixels()
     }
 }
 
+void PreferenceDocumentsTest::aPenPathClosesOnItsSnappedAnchor()
+{
+    Fixture f(*window_, filled(Qt::white), QStringLiteral("Close"));
+    QVERIFY(f.ok());
+    f.canvas->setZoom(20.0, QPointF(0, 0));
+    auto* options = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen);
+    auto pen = options->get();
+    pen.mode = 1;
+    options->set(pen);
+    f.frame.setActiveTool(pictura::ToolId::Pen);
+    // The last click repeats the first, 11 screen pixels from where it snapped.
+    for (const QPointF& p : {QPointF(20.4, 30.4), QPointF(60, 30), QPointF(60, 60)}) {
+        f.drag({p});
+    }
+    QCOMPARE(pictura::path_editing_subpath(*f.view), 0);
+    f.drag({{20.4, 30.4}});
+    QCOMPARE(pictura::path_editing_subpath(*f.view), -1);
+    QCOMPARE(pictura::path_point_count(*f.view, 0), 3);
+}
+
 void PreferenceDocumentsTest::pathsMoveByWholePixels()
 {
     for (const bool on : {true, false}) {
@@ -353,9 +375,11 @@ void PreferenceDocumentsTest::transformsLandOnPixels()
         QVERIFY(tools->beginFreeTransform(layer));
         const QPointF corner = pictura::transform_api::quad(*view).corners.at(2);
         auto* canvas = window_->imageView();
-        canvas->mousePressed(corner, Qt::LeftButton, 0);
-        canvas->mouseMoved(corner + QPointF(5.3, 6.4));
-        canvas->mouseReleased(corner + QPointF(5.3, 6.4));
+        // Grabbed a little off its centre, as a real press is.
+        const QPointF grab = corner + QPointF(0.4, -0.3);
+        canvas->mousePressed(grab, Qt::LeftButton, 0);
+        canvas->mouseMoved(grab + QPointF(5.3, 6.4));
+        canvas->mouseReleased(grab + QPointF(5.3, 6.4));
         QCOMPARE(whole(pictura::transform_api::quad(*view).corners), on);
         tools->cancelFreeTransform();
     }

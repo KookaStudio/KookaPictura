@@ -5,9 +5,10 @@
 | `pane_auto_update` | Open a PNG, rewrite it with the setting off, then on; undo the update. | Only the second change loads, the document stays clean, and Undo restores the earlier pixels. | `tst_preference_documents::aCleanDocumentFollowsItsFile` |
 | `pane_auto_update_dirty` | Edit an open document, then rewrite its file. | Pixels and history stay the same and the status bar reports it. | `tst_preference_documents::unsavedChangesAreKept` |
 | `pane_auto_update_own_save` | Save an edited document with the setting on and wait. | No Revert state appears. | `tst_preference_documents::savingDoesNotReload` |
-| `pane_place_resize` | Place a 400×300 file on a 100×100 canvas with the setting on, then off. | The layers measure 100×75 and 400×300. | `tst_preference_documents::placeKeepsTheFullSize` |
+| `pane_place_resize` | Place a 400×300 file on a 100×100 canvas with the setting on, then off. | The layers measure 100×75 and 400×300, the second centred at (-150, -100). | `tst_preference_documents::placeKeepsTheFullSize` |
 | `pane_place_raster` | Place a PNG and a PSD with the smart object setting off. | Pixel layer, then smart object, one history state each. | `tst_preference_documents::rasterFilesBecomeNormalLayers`, `pictura-app::a_raster_place_can_make_a_pixel_layer` |
 | `pane_snap_vector` | Click with the Pen and drag a rectangle between pixels, with the setting on, then off. | Whole coordinates, then fractional ones. | `tst_preference_documents::penAndShapesLandOnPixels` |
+| `pane_snap_pen_close` | At 2000% click three anchors between pixels, then the first spot again. | The path is closed with three anchors. | `tst_preference_documents::aPenPathClosesOnItsSnappedAnchor` |
 | `pane_snap_path` | At 200% drag and nudge a component with the setting on, then off. | Whole-pixel moves, then a half-pixel nudge. | `tst_preference_documents::pathsMoveByWholePixels` |
 | `pane_snap_transform` | Rotate a 20×11 layer by 90° and drag a transform corner between pixels. | Every corner is on a whole pixel. | `tst_preference_documents::transformsLandOnPixels` |
 | `pane_snap_priority` | Snap a point near a guide at 10.5 with the pixel grid on. | x is 10.5 and y is whole. | `tst_preference_documents::snapTargetsWinOverThePixelGrid` |

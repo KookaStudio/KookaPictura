@@ -458,11 +458,29 @@ fn place_file(
     };
     if options.fit {
         pictura_render::fit_smart_object_to_canvas(doc, &path);
+    } else {
+        center_oversized(doc, &path);
     }
     if !native && !options.smart_raster && !pictura_render::rasterize_smart_object(doc, &path) {
         return None;
     }
     Some(path)
+}
+
+/// Centre a placed layer that is larger than the canvas; a smaller one keeps
+/// its place, as when it needs no fitting.
+fn center_oversized(doc: &mut Document, path: &str) {
+    let (canvas_w, canvas_h) = (doc.width as i32, doc.height as i32);
+    let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
+        return;
+    };
+    let (width, height) = (layer.rect.width(), layer.rect.height());
+    if width > canvas_w || height > canvas_h {
+        layer.rect.left = (canvas_w - width) / 2;
+        layer.rect.top = (canvas_h - height) / 2;
+        layer.rect.right = layer.rect.left + width;
+        layer.rect.bottom = layer.rect.top + height;
+    }
 }
 
 /// Select a landed placement and damage what it covers.
@@ -612,6 +630,7 @@ mod tests {
         let layer = pictura_render::resolve_path(&doc, &path).expect("placed");
         assert!(layer.smart_object().is_none());
         assert_eq!((layer.rect.width(), layer.rect.height()), (4, 3));
+        assert_eq!((layer.rect.left, layer.rect.right), (-1, 3), "centred");
         assert_eq!(first_rgb(&doc), [255, 0, 0]);
 
         let source = Document::from_rgba("red", 4, 3, &red);

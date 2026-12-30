@@ -75,9 +75,9 @@ pub fn prepare_vector_pdf(
             output.height_points = placement.height_points;
             output.width = raster.width;
             output.height = raster.height;
-            if fitted {
-                output.left = (canvas_width.saturating_sub(raster.width) / 2) as i32;
-                output.top = (canvas_height.saturating_sub(raster.height) / 2) as i32;
+            if fitted || raster.width > canvas_width || raster.height > canvas_height {
+                output.left = (canvas_width as i32 - raster.width as i32) / 2;
+                output.top = (canvas_height as i32 - raster.height as i32) / 2;
             }
             output.rgba = raster.rgba;
         }

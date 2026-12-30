@@ -154,12 +154,12 @@ The General pane SHALL offer `Auto-Update Open Documents` (off by default). Whil
 
 ### Requirement: Placement options
 
-The General pane SHALL offer `Resize Image During Place` (on by default) and `Place Or Drag Raster Images As Smart Objects` (on by default). Both SHALL apply to File > Place and to files dropped on the canvas. While the first is on, a file larger than the canvas SHALL be scaled to fit it and centred; while it is off, the file SHALL be placed at its own size. While the second is off, a raster file SHALL become a normal pixel layer; PSD, PSB, PDF and AI files SHALL stay smart objects. Each placement SHALL remain one history state.
+The General pane SHALL offer `Resize Image During Place` (on by default) and `Place Or Drag Raster Images As Smart Objects` (on by default). Both SHALL apply to File > Place and to files dropped on the canvas. While the first is on, a file larger than the canvas SHALL be scaled to fit it and centred; while it is off, the file SHALL be placed at its own size, centred when it is larger than the canvas. While the second is off, a raster file SHALL become a normal pixel layer; PSD, PSB, PDF and AI files SHALL stay smart objects. Each placement SHALL remain one history state.
 
 #### Scenario: Place keeps the full size [pane_place_resize]
 
 - **WHEN** a file larger than the canvas is placed with Resize Image During Place on, then off
-- **THEN** the first layer fits the canvas and the second has the size of the file
+- **THEN** the first layer fits the canvas and the second has the size of the file and is centred
 
 #### Scenario: Raster files become normal layers [pane_place_raster]
 
@@ -174,6 +174,11 @@ The General pane SHALL offer `Snap Vector Tools And Transforms To Pixel Grid` (o
 
 - **WHEN** a pen anchor is placed and a rectangle is drawn between pixels, with the setting on, then off
 - **THEN** the coordinates are whole pixels the first time and fractional the second
+
+#### Scenario: A snapped pen path closes [pane_snap_pen_close]
+
+- **WHEN** the start of a pen path snapped to a whole pixel and, zoomed in, the user clicks again where they first clicked
+- **THEN** the path closes instead of gaining another anchor
 
 #### Scenario: Path drags and nudges [pane_snap_path]
 
