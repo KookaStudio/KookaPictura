@@ -422,7 +422,7 @@ void LayersPanel::populateLayerStyleMenu(QMenu& menu, const QString& path)
 
     for (const QString& key : LayerStyleDialog::effectKeys()) {
         QAction* effect =
-            menu.addAction(LayerStyleDialog::effectTitle(key) + QStringLiteral("…"));
+            menu.addAction(escapeMnemonics(LayerStyleDialog::effectTitle(key)) + QStringLiteral("…"));
         connect(effect, &QAction::triggered, this,
                 [this, path, key] { openLayerStyle(path, key); });
     }

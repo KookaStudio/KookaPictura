@@ -46,7 +46,8 @@ QString widgetText(QWidget* widget)
 {
     if (const QAbstractButton* button = qobject_cast<QAbstractButton*>(widget)) {
         if (!button->text().isEmpty()) {
-            return button->text();
+            // Report the name shown, not the mnemonic escaping.
+            return button->text().replace(QStringLiteral("&&"), QStringLiteral("&"));
         }
     }
     if (const QLabel* label = qobject_cast<QLabel*>(widget)) {
@@ -56,7 +57,7 @@ QString widgetText(QWidget* widget)
     }
     if (const QMenu* menu = qobject_cast<QMenu*>(widget)) {
         if (!menu->title().isEmpty()) {
-            return menu->title();
+            return menu->title().replace(QStringLiteral("&&"), QStringLiteral("&"));
         }
     }
     if (const QGroupBox* group = qobject_cast<QGroupBox*>(widget)) {

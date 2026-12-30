@@ -77,7 +77,8 @@ bool LayersPanel::createAdjustment(const QString& kind, bool showNewLayerDialog)
 void LayersPanel::addAdjustmentMenuAction(QMenu* menu, const AdjustmentKind& entry)
 {
     QAction* action =
-        menu->addAction(entry.layerEllipsis ? entry.title + QStringLiteral("…") : entry.title);
+        menu->addAction(escapeMnemonics(entry.layerEllipsis ? entry.title + QStringLiteral("…")
+                                                            : entry.title));
     const QString kind = entry.kind;
     if (adjustmentRequiresCompositeChannel(kind)) {
         selectiveColorAction_ = action;

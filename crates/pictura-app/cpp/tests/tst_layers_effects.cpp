@@ -373,7 +373,7 @@ void LayersEffectsTest::rowMenuListsLayerStyleCommands()
     QVERIFY(texts.contains(QStringLiteral("Disable Layer Effects")));
     QVERIFY(texts.contains(QStringLiteral("Blending Options…")));
     for (const QString& title :
-         {QStringLiteral("Bevel & Emboss…"), QStringLiteral("Stroke…"),
+         {QStringLiteral("Bevel && Emboss…"), QStringLiteral("Stroke…"),
           QStringLiteral("Inner Shadow…"), QStringLiteral("Inner Glow…"),
           QStringLiteral("Satin…"), QStringLiteral("Color Overlay…"),
           QStringLiteral("Gradient Overlay…"),

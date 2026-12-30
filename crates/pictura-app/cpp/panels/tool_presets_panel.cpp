@@ -1,4 +1,5 @@
 #include "tool_presets_panel.h"
+#include "../commands.h"
 
 #include "api/layers_bridge.h"
 #include "icons.h"
@@ -511,7 +512,7 @@ void ToolPresetsPanel::updatePanelMenu(QMenu* menu)
         }
     }
     for (const QString& file : discoveredPresetFiles(PresetType::Tools)) {
-        QMenu* library = menu->addMenu(QFileInfo(file).completeBaseName());
+        QMenu* library = menu->addMenu(escapeMnemonics(QFileInfo(file).completeBaseName()));
         library->menuAction()->setProperty("toolPresetsLibrary", true);
         library->addAction(tr("Append"), this,
                            [this, file] { runPresetCommand(QStringLiteral("append:") + file); });

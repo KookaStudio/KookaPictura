@@ -686,7 +686,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         QVERIFY2(action->isEnabled(), qPrintable(name));
         const QString expected =
             name == QStringLiteral("Invert") ? name : name + QStringLiteral("\u2026");
-        QCOMPARE(action->text(), expected);
+        QCOMPARE(action->text(), pictura::escapeMnemonics(expected));
 
         const int before = pictura::layers_api::rowCount(*view);
         // The Layer menu runs the New Layer dialog first; OK keeps its numbered
@@ -722,7 +722,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Brightness-Contrast"), QStringLiteral("Levels"),
         QStringLiteral("Curves"),              QStringLiteral("Exposure"),
         QStringLiteral("Vibrance"),            QStringLiteral("Hue-Saturation"),
-        QStringLiteral("Color Balance"),       QStringLiteral("Black & White"),
+        QStringLiteral("Color Balance"),       QStringLiteral("Black && White"),
         QStringLiteral("Photo Filter"),        QStringLiteral("Channel Mixer"),
         QStringLiteral("Color Lookup"),        QStringLiteral("Invert"),
         QStringLiteral("Posterize"),           QStringLiteral("Threshold"),
@@ -730,6 +730,8 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Light"),
         QStringLiteral("Add Mask by Default"), QStringLiteral("Clip to Layer")};
     QCOMPARE(column->widgetMenuTextsForTest(QStringLiteral("adjustmentsPanel")), expectedPanel);
+    QVERIFY(column->widgetMenuTextsForTest(QStringLiteral("propertiesPanel"))
+                .contains(QStringLiteral("Save Black && White Preset")));
 }
 
 // Layer: separators split the top level into CS6's groups (#246), and Delete

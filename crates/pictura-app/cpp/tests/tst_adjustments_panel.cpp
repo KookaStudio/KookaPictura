@@ -550,7 +550,7 @@ void AdjustmentsPanelTest::tilesAndMenuFollowCatalogue()
             tiles << entry.kind;
         }
         if (!entry.panelMenu.isEmpty()) {
-            menuRows << entry.panelMenu;
+            menuRows << pictura::escapeMnemonics(entry.panelMenu);
         }
     }
     QCOMPARE(panel()->buttonIdsForTest(), tiles);
@@ -602,7 +602,8 @@ void AdjustmentsPanelTest::layersPanelAdjustmentMenuFollowsCatalogue()
     }
     for (const pictura::AdjustmentKind& entry : pictura::adjustmentCatalogue()) {
         if (!entry.fill && entry.layer) {
-            expected << (entry.layerEllipsis ? entry.title + QStringLiteral("\u2026") : entry.title);
+            expected << pictura::escapeMnemonics(
+                entry.layerEllipsis ? entry.title + QStringLiteral("\u2026") : entry.title);
         }
     }
     QStringList shown;

@@ -108,8 +108,7 @@ void MenuRegistrar::wireWindowArrange()
         if (!active) {
             return label;
         }
-        QString name = documentDisplayName(*active->doc);
-        return label + QLatin1Char(' ') + name.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        return label + QLatin1Char(' ') + documentDisplayName(*active->doc);
     });
 }
 

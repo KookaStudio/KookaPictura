@@ -4,6 +4,7 @@
 #include "localization.h"
 
 #include "color_picker_dialog.h"
+#include "commands.h"
 #include "icons.h"
 #include "panels/brush_preset_picker.h"
 #include "panels/numeric_field.h"
@@ -171,8 +172,9 @@ void OptionsBar::layoutRightEdge()
     // Stylesheet 4 px left + 18 px chevron padding + 1 px border; the macOS hint omits them.
     constexpr int kChrome = 4 + 18 + 2;
     const QSize hint = workspaceSwitcher_->sizeHint();
-    const int textWidth = workspaceSwitcher_->fontMetrics().horizontalAdvance(
-        workspaceSwitcher_->text());
+    const int textWidth = workspaceSwitcher_->fontMetrics()
+                              .size(Qt::TextShowMnemonic, workspaceSwitcher_->text())
+                              .width();
     const int wanted = qMax(hint.width(), textWidth + kChrome);
     const int switcherWidth = qMin(wanted, qMax(0, width() - 2 * kMargin));
     int left = width() - switcherWidth - kMargin;
@@ -216,7 +218,7 @@ void OptionsBar::setWorkspaceMenu(QMenu* menu)
 void OptionsBar::setActiveWorkspace(const QString& name)
 {
     if (workspaceSwitcher_) {
-        workspaceSwitcher_->setText(name);
+        workspaceSwitcher_->setText(escapeMnemonics(name));
         // Unshown, the bar has no width: a layout would shrink the window's minimum.
         if (isVisible()) {
             layoutRightEdge();
@@ -1029,7 +1031,7 @@ QToolButton* OptionsBar::toolButton(ToolId id, QWidget* parent)
             if (!toolPresetMatches(preset.values, id)) {
                 continue;
             }
-            auto* action = menu->addAction(preset.name);
+            auto* action = menu->addAction(escapeMnemonics(preset.name));
             action->setProperty("picturaUserLabel", true);
             action->setProperty("libraryToolPreset", true);
             connect(action, &QAction::triggered, this, [this, values = preset.values] {

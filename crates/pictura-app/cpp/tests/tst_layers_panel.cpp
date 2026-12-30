@@ -978,7 +978,7 @@ void LayersPanelTest::fillAdjustmentMenu()
         QStringLiteral("Brightness/Contrast…"), QStringLiteral("Levels…"),
         QStringLiteral("Curves…"),             QStringLiteral("Exposure…"),
         QStringLiteral("Vibrance…"),           QStringLiteral("Hue/Saturation…"),
-        QStringLiteral("Color Balance…"),      QStringLiteral("Black & White…"),
+        QStringLiteral("Color Balance…"),      QStringLiteral("Black && White…"),
         QStringLiteral("Photo Filter…"),       QStringLiteral("Channel Mixer…"),
         QStringLiteral("Color Lookup…"),       QStringLiteral("Invert"),
         QStringLiteral("Posterize…"),          QStringLiteral("Threshold…"),

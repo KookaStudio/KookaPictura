@@ -1,4 +1,5 @@
 #include "tool_handler.h"
+#include "commands.h"
 
 #include "file_drop_router.h"
 #include "image_view.h"
@@ -118,7 +119,7 @@ public:
                 layers_under_layer(*v, qRound(imagePos.x()), qRound(imagePos.y()));
             for (const QString& path : paths) {
                 const QString name = layer_name_for_path(*v, path);
-                QAction* action = menu->addAction(name.isEmpty() ? path : name);
+                QAction* action = menu->addAction(escapeMnemonics(name.isEmpty() ? path : name));
                 QObject::connect(action, &QAction::triggered, menu,
                         [services, path]() { services->selectLayer(path); });
             }

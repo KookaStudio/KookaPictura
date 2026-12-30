@@ -910,6 +910,11 @@ void DocumentArrangeTest::newWindowLabelFollowsActive()
     QVERIFY(enabled(kNewWindow));
     QCOMPARE(window_->registry()->action(kNewWindow)->text(),
              QStringLiteral("New Window For a.png"));
+
+    QVERIFY(newDoc(QStringLiteral("R&D.png")));
+    window_->registry()->refresh();
+    QCOMPARE(window_->registry()->action(kNewWindow)->text(),
+             QStringLiteral("New Window For R&&D.png"));
 }
 
 // dtw_new_window_renumber
