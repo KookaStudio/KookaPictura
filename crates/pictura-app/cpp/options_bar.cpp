@@ -1031,7 +1031,7 @@ QToolButton* OptionsBar::toolButton(ToolId id, QWidget* parent)
             if (!toolPresetMatches(preset.values, id)) {
                 continue;
             }
-            auto* action = menu->addAction(preset.name);
+            auto* action = menu->addAction(escapeMnemonics(preset.name));
             action->setProperty("picturaUserLabel", true);
             action->setProperty("libraryToolPreset", true);
             connect(action, &QAction::triggered, this, [this, values = preset.values] {

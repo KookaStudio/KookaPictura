@@ -1,4 +1,5 @@
 #include "preset_manager.h"
+#include "commands.h"
 
 #include "dialogs.h"
 #include "gradient_editor_dialog.h"
@@ -625,7 +626,7 @@ void PresetManager::buildLibraryMenu()
         menu_->addSeparator();
     }
     for (const auto& file : files) {
-        auto* library = menu_->addMenu(QFileInfo(file).completeBaseName());
+        auto* library = menu_->addMenu(escapeMnemonics(QFileInfo(file).completeBaseName()));
         library->addAction(tr("Append"), this, [this, file] { importFile(file, false); });
         library->addAction(tr("Replace"), this, [this, file] { importFile(file, true); });
     }

@@ -1,4 +1,5 @@
 #include "script_host.h"
+#include "commands.h"
 
 #include "api/engine_bridge.h"
 #include "frame.h"
@@ -134,7 +135,7 @@ ScriptHost::~ScriptHost()
 void ScriptHost::populateMenu(QMenu& menu)
 {
     for (const QString& path : installed_) {
-        auto* entry = menu.addAction(QFileInfo(path).completeBaseName());
+        auto* entry = menu.addAction(escapeMnemonics(QFileInfo(path).completeBaseName()));
         connect(entry, &QAction::triggered, this, [this, path] { runFile(path); });
     }
 }

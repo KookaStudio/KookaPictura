@@ -1,4 +1,5 @@
 #include "styles_panel.h"
+#include "../commands.h"
 
 #include "api/layers_bridge.h"
 #include "new_style_dialog.h"
@@ -449,7 +450,7 @@ void StylesPanel::updatePanelMenu(QMenu* menu)
         }
     }
     for (const QString& file : discoveredPresetFiles(PresetType::Styles)) {
-        QMenu* library = menu->addMenu(QFileInfo(file).completeBaseName());
+        QMenu* library = menu->addMenu(escapeMnemonics(QFileInfo(file).completeBaseName()));
         library->menuAction()->setProperty("stylesLibrary", true);
         library->addAction(tr("Append"), this,
                            [this, file] { runPresetCommand(QStringLiteral("append:") + file); });

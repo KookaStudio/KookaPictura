@@ -9,4 +9,5 @@
 | `mcl_detached` | Create a panel action for Units & Rulers and apply its state twice. | The text is `Units && Rulers` each time. | `tst_menu_registrar::panelActionsShowAmpersands` |
 | `mcl_lists` | Look up Units & Rulers in the search index, the Keyboard Shortcuts tab and the Menus tab. | Each lists `Units & Rulers`. | `tst_menu_registrar::commandListsShowPlainNames` |
 | `mcl_panel_rows` | Read the texts of the three panel menus. | They contain `Black && White…`, `Bevel && Emboss…` and `Save Black && White Preset`. | `tst_adjustments_panel::layersPanelAdjustmentMenuFollowsCatalogue`, `tst_layers_effects::rowMenuListsLayerStyleCommands`, `tst_command_tree::layerAdjustmentMenu` |
+| `mcl_user_named` | List a recent file named `R&D.psd` and open File > Open Recent. | The entry text is `R&&D.psd`. | `tst_start_screen::openRecentMenuShowsAmpersands` |
 | `mcl_switcher` | Create and activate a workspace named `R&D`. | The switcher text is `R&&D`. | `tst_workspaces::optionsBarSwitcherShowsActive` |

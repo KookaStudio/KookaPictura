@@ -1,4 +1,5 @@
 #include "gradient_map_dialog.h"
+#include "commands.h"
 #include <QtCore/QCoreApplication>
 
 #include "dialogs.h"
@@ -70,7 +71,7 @@ GradientMapDialog::GradientMapDialog(PictureView* view, const QByteArray& block,
                 QPainter painter(&pixmap);
                 paintGradient(painter, pixmap.rect(), stops);
             }
-            connect(menu->addAction(QIcon(pixmap), row.name), &QAction::triggered, this,
+            connect(menu->addAction(QIcon(pixmap), escapeMnemonics(row.name)), &QAction::triggered, this,
                 [this, name = row.name, stops, smoothness = row.values.value(QStringLiteral("smoothness")).toDouble(100)] {
                     GradientSpec preset;
                     preset.name = name;

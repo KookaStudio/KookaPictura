@@ -31,12 +31,17 @@ A menu entry or submenu title created by the command registry SHALL show every `
 
 ### Requirement: Panel menus and the workspace switcher show ampersands
 
-Menu entries that a panel builds from its own text, and the workspace switcher in the options bar, SHALL show every `&` of their text as a literal character.
+Menu entries built from a panel's own text or from user-supplied names, and the workspace switcher in the options bar, SHALL show every `&` of their text as a literal character.
 
 #### Scenario: Panel-built entries [mcl_panel_rows]
 
 - **WHEN** the New Fill / Adjustment Layer menu, a layer's style menu and the Properties panel menu are opened
 - **THEN** they show Black & White…, Bevel & Emboss… and Save Black & White Preset
+
+#### Scenario: User-named entries [mcl_user_named]
+
+- **WHEN** a menu lists a file, layer, preset, script or plug-in whose name contains `&`
+- **THEN** its entry shows the `&`
 
 #### Scenario: Workspace switcher [mcl_switcher]
 

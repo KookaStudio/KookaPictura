@@ -1,4 +1,5 @@
 #include "adjustment_controls.h"
+#include "../commands.h"
 
 #include "api/filters_bridge.h"
 #include "dialogs.h"
@@ -74,7 +75,7 @@ void AdjustmentControls::addGradientMap()
             QPainter painter(&image);
             paintGradient(painter, image.rect(), stops);
             painter.end();
-            auto* action = menu->addAction(QIcon(image), entry.name);
+            auto* action = menu->addAction(QIcon(image), escapeMnemonics(entry.name));
             const int smooth = qBound(0, qRound(entry.values.value(QStringLiteral("smoothness")).toDouble(100)), 100);
             QObject::connect(action, &QAction::triggered, menu, [apply, stops, smooth] {
                 GradientSpec selected;

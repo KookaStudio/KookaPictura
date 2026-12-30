@@ -12,6 +12,7 @@
 #include <QtGui/QRawFont>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QFileDialog>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QStackedWidget>
 
@@ -130,6 +131,7 @@ private slots:
     void doubleClickOpens();
     void recentListShowsTenExisting();
     void recentEntryOpensFile();
+    void openRecentMenuShowsAmpersands();
     void brandFontsAreBundled();
     void brandFacesStayPrivate();
     void cardScalesWithArea();
@@ -272,6 +274,28 @@ void StartScreenTest::recentListShowsTenExisting()
     QTRY_COMPARE(start->shownRecentFiles().size(), 2);
     auto* third = start->findChild<QPushButton*>(QStringLiteral("startRecent2"));
     QVERIFY(third && !third->isVisible());
+}
+
+// [mcl_user_named]
+void StartScreenTest::openRecentMenuShowsAmpersands()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("R&D.psd"));
+    QVERIFY(writePsd(path));
+    window_->setRecentFiles({path});
+
+    bool listed = false;
+    for (QMenu* menu : window_->findChildren<QMenu*>()) {
+        if (menu->title() != QStringLiteral("Open Recent")) {
+            continue;
+        }
+        QVERIFY(QMetaObject::invokeMethod(menu, "aboutToShow"));
+        for (const QAction* action : menu->actions()) {
+            listed = listed || action->text() == QStringLiteral("R&&D.psd");
+        }
+    }
+    QVERIFY(listed);
 }
 
 void StartScreenTest::recentEntryOpensFile()

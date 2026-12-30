@@ -199,7 +199,7 @@ void PluginHost::refreshMenus()
             if (!filterMenu) {
                 return;
             }
-            const QString category = path.at(1);
+            const QString category = escapeMnemonics(path.at(1));
             QMenu* submenu = nullptr;
             for (QAction* action : filterMenu->actions()) {
                 if (action->menu() && action->text() == category) {
@@ -218,7 +218,7 @@ void PluginHost::refreshMenus()
         if (!parentMenu) {
             return;
         }
-        QAction* action = parentMenu->addAction(label);
+        QAction* action = parentMenu->addAction(escapeMnemonics(label));
         action->setData(QStringLiteral("plugin:") + id);
         connect(action, &QAction::triggered, this,
                 [this, id, route] { dispatch(id, route); });
