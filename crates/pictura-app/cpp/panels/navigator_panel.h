@@ -1,5 +1,7 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtCore/QRect>
@@ -7,7 +9,6 @@
 #include <QtCore/QSize>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
-#include <QtWidgets/QWidget>
 
 #include <functional>
 
@@ -87,7 +88,7 @@ private:
     QPointF bandEnd_;
 };
 
-class NavigatorPanel : public QWidget {
+class NavigatorPanel : public PanelContent {
     Q_OBJECT
 
 public:
@@ -96,8 +97,7 @@ public:
     void setCanvas(ImageView* canvas);
     // The document's pyramid source; thumbnails are drawn from its coarsest
     // level rather than scaling a second full-resolution copy.
-    void setView(PictureView* view);
-    void refresh();
+    void setView(PictureView* view) override;
 
     QColor proxyColor() const { return proxyColor_; }
     // Panel Options…: the proxy colour dialog; an accepted colour persists.
@@ -113,6 +113,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     void syncFromCanvas();
     void centerOn(const QPointF& imagePoint);
     void zoomToArea(const QRectF& imageRect);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtGui/QCursor>
 
 #include <QtCore/QList>
@@ -9,7 +11,6 @@
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
 #include <QtGui/QPixmap>
-#include <QtWidgets/QWidget>
 
 #include <optional>
 
@@ -33,14 +34,14 @@ class PictureView;
 // ponytail: a CMYK / Lab / other source mode lists its channels with
 // thumbnails derived from the RGB working data, and their eyes are disabled;
 // channel targeting for edits is not modelled; Lab thumbnails show lightness.
-class ChannelsPanel : public QWidget {
+class ChannelsPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit ChannelsPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
-    void refresh();
+    void setView(PictureView* view) override;
+    void notifyCompositeChannelChanged();
 
     int channelCountForTest() const;
     QString channelNameForTest(int index) const;
@@ -100,6 +101,7 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void refreshContent() override;
     enum class RowKind { Color, Alpha, LayerMask, QuickMask };
     struct Row {
         QString name;
@@ -119,7 +121,6 @@ private:
     void toggle(int index);
     void toggleAlpha(int alpha);
     void updateAlphaEyes();
-    void notifyCompositeChannelChanged();
     void updateFooter();
     void styleRows();
     int selectedAlpha() const;
@@ -136,7 +137,6 @@ private:
     bool duplicateChannelFromMime(const QMimeData* mime);
 
     PictureView* view_ = nullptr;
-    QMetaObject::Connection viewChanged_;
     std::optional<bool> compositeChannelActive_;
     QListWidget* list_ = nullptr;
     QLabel* ctrlOverlay_ = nullptr;

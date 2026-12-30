@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QtWidgets/QWidget>
+#include "panel_content.h"
 
 class QLabel;
 class QPlainTextEdit;
@@ -14,16 +14,15 @@ class PictureView;
 // The Note tool picks the current note; the panel only edits it. Typed text
 // is committed as one "Edit Note" state when the editor loses focus or the
 // panel moves to another note.
-class NotesPanel : public QWidget {
+class NotesPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit NotesPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     // Show note `index` (-1: none), committing any edit to the previous one.
     void showNote(int index);
-    void refresh();
     // Commit the editor's text to the current note.
     void commitText();
 
@@ -39,6 +38,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     int noteCount() const;
 
     PictureView* view_ = nullptr;

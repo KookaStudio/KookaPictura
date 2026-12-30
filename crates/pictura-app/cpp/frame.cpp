@@ -77,7 +77,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         hooks.requestRefresh = [this]() { refresh(); };
         hooks.requestPanelRefresh = [this]() {
             if (panels_) {
-                panels_->refreshPanels();
+                panels_->flushPanelRefresh();
             }
         };
         hooks.stopPanelRefreshTimer = [this]() {
@@ -300,7 +300,10 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     ImportSaveCoordinator::Hooks saveHooks;
     saveHooks.applyColorSettings = [this](PictureView* view) { applyColorSettings(view); };
     saveHooks.gpuCompute = [this]() { return gpuCompute_; };
-    saveHooks.requestRefresh = [this]() { refresh(); };
+    saveHooks.requestRefresh = [this]() {
+        panels_->documentFileStateChanged();
+        refresh();
+    };
     saveHooks.updateWindowTitle = [this]() { updateWindowTitle(); };
     saveHooks.showStatus = [this](const QString& message, int ms) {
         if (statusBar()) {
@@ -754,7 +757,7 @@ bool PicturaMainWindow::closeWindow(DocWindow* window, bool interactive)
     documents_->updateTabTitle(index);
     refresh();
     panels_->stopPanelRefreshTimer();
-    panels_->refreshPanels();
+    panels_->flushPanelRefresh();
     return true;
 }
 

@@ -112,7 +112,7 @@ std::uint32_t argb(const QColor& color) { return color.rgba(); }
 } // namespace
 
 PathsPanel::PathsPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
     , strokeTool_(ToolId::Brush)
 {
     setWindowTitle(tr("Paths"));
@@ -175,7 +175,7 @@ void PathsPanel::setView(PictureView* view)
     refresh();
 }
 
-void PathsPanel::refresh()
+void PathsPanel::refreshContent()
 {
     updating_ = true;
     list_->clear();

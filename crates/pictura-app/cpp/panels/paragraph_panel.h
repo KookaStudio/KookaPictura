@@ -1,8 +1,9 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QSize>
 #include <QtCore/QString>
-#include <QtWidgets/QWidget>
 
 #include <functional>
 
@@ -24,13 +25,13 @@ struct ParagraphSetting;
 // live attribute editor over the open type session, or else the active type
 // layer's `ParagraphAttrs`. With neither it shows the model defaults and
 // disables editing.
-class ParagraphPanel : public QWidget {
+class ParagraphPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit ParagraphPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     // The open type session, if any: while one is open the panel edits that
     // session instead of the selected layer.
@@ -38,7 +39,6 @@ public:
     void setMiddleEastern(bool on);
     void updatePanelMenu(QMenu* menu);
     void performPanelMenuAction(const QString& actionId);
-    void refresh();
 
     // The dense form's natural minimum width would raise the panel column's
     // shared floor; the column supplies the width, so report none.
@@ -53,6 +53,7 @@ public:
     void commitForTest();
 
 private:
+    void refreshContent() override;
     void apply();
     void openJustification();
     void resetParagraph();

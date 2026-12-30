@@ -40,6 +40,7 @@
 #include "workspace_store.h"
 
 #include <QtCore/QRect>
+#include <QtCore/QScopedValueRollback>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QApplication>
@@ -54,6 +55,7 @@
 #include <QtCore/QTimer>
 
 #include <algorithm>
+#include <utility>
 
 namespace pictura {
 namespace {
@@ -134,10 +136,18 @@ PanelHost::PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistr
 
     // Expensive panel work (layer thumbnails, histogram) is coalesced off the
     // paint-dab/commit path so the canvas can repaint first.
+    promptRefreshTimer_ = new QTimer(this);
+    promptRefreshTimer_->setSingleShot(true);
+    connect(promptRefreshTimer_, &QTimer::timeout, this, [this] {
+        if (!dockNeedsRebind() && dockView_ && !dockView_->is_painting()
+            && !filter_commit_running(*dockView_)) {
+            refreshPendingContents(true);
+        }
+    });
     panelRefreshTimer_ = new QTimer(this);
     panelRefreshTimer_->setSingleShot(true);
     panelRefreshTimer_->setInterval(120);
-    connect(panelRefreshTimer_, &QTimer::timeout, this, &PanelHost::refreshPanels);
+    connect(panelRefreshTimer_, &QTimer::timeout, this, &PanelHost::flushPanelRefresh);
 
     // A splitter drag has no other save trigger; coalesce the column-width
     // changes into one write instead of saving on every pixel of the drag.
@@ -911,81 +921,25 @@ void PanelHost::retargetDock()
     PictureView* view = hooks_.activeView ? hooks_.activeView() : nullptr;
     ImageView* canvas = hooks_.activeCanvas ? hooks_.activeCanvas() : nullptr;
 
-    if (layersPanel_) {
-        pictura::ScopedTimer t("cxx_layersPanel_refresh");
-        layersPanel_->setView(view);
-    }
-    if (historyPanel_) {
-        pictura::ScopedTimer t("cxx_historyPanel_refresh");
-        historyPanel_->setView(view);
-    }
-    if (navigatorPanel_) {
-        pictura::ScopedTimer t("cxx_navigatorPanel_refresh");
-        navigatorPanel_->setCanvas(canvas);
-        navigatorPanel_->setView(view);
-    }
-    if (infoPanel_) {
-        pictura::ScopedTimer t("cxx_infoPanel_refresh");
-        infoPanel_->setView(view);
-        infoPanel_->setZoom(canvas ? canvas->zoom() : 1.0);
-    }
-    if (propertiesPanel_) {
-        pictura::ScopedTimer t("cxx_propertiesPanel_refresh");
-        propertiesPanel_->setView(view);
-    }
-    if (adjustmentsPanel_) {
-        pictura::ScopedTimer t("cxx_adjustmentsPanel_refresh");
-        adjustmentsPanel_->setView(view);
-    }
-    if (channelsPanel_) {
-        pictura::ScopedTimer t("cxx_channelsPanel_refresh");
-        channelsPanel_->setView(view);
-    }
-    if (characterPanel_) {
-        pictura::ScopedTimer t("cxx_characterPanel_refresh");
-        characterPanel_->setView(view);
-    }
-    if (paragraphPanel_) {
-        pictura::ScopedTimer t("cxx_paragraphPanel_refresh");
-        paragraphPanel_->setView(view);
-    }
-    if (paragraphStylesPanel_) {
-        pictura::ScopedTimer t("cxx_paragraphStylesPanel_refresh");
-        paragraphStylesPanel_->setView(view);
-    }
-    if (characterStylesPanel_) {
-        pictura::ScopedTimer t("cxx_characterStylesPanel_refresh");
-        characterStylesPanel_->setView(view);
-    }
-    if (notesPanel_) {
-        pictura::ScopedTimer t("cxx_notesPanel_refresh");
-        notesPanel_->setView(view);
-    }
-    // Color Range and Replace Color hold the same raw view; the frame cancels
-    // them before the view is left behind.
+    promptRefreshTimer_->stop();
+    contentInvalidated_ = false;
+    QScopedValueRollback<bool> binding(refreshingDock_, true);
     if (hooks_.cancelDocumentDialogs) {
         hooks_.cancelDocumentDialogs(view);
     }
-    if (pathsPanel_) {
-        pictura::ScopedTimer t("cxx_pathsPanel_refresh");
-        pathsPanel_->setView(view);
+    if (navigatorPanel_) {
+        navigatorPanel_->setCanvas(canvas);
     }
-    if (layerCompsPanel_) {
-        pictura::ScopedTimer t("cxx_layerCompsPanel_refresh");
-        layerCompsPanel_->setView(view);
+    for (const ContentEntry& entry : std::as_const(contents_)) {
+        pictura::ScopedTimer timer(entry.timingLabel);
+        entry.panel->setView(view);
     }
-    if (histogramPanel_) {
-        pictura::ScopedTimer t("cxx_histogramPanel_refresh");
-        histogramPanel_->setView(view);
+    if (infoPanel_) {
+        infoPanel_->setZoom(canvas ? canvas->zoom() : 1.0);
     }
-    if (stylesPanel_) {
-        stylesPanel_->setView(view);
-    }
-
     dockView_ = view;
     dockCanvas_ = canvas;
     dockGeneration_ = view ? view->document_generation() : 0;
-    panelsRefreshedByChanged_ = false;
     panelsFreshlyBound_ = true;
     ++dockRetargetCount_;
 }
@@ -998,39 +952,98 @@ bool PanelHost::dockNeedsRebind() const
            || (view && view->document_generation() != dockGeneration_);
 }
 
-void PanelHost::refreshDock(bool includeSelfRefreshing, bool includeLayers)
+void PanelHost::invalidateContents()
 {
-    // Each panel is timed by name so a panel whose refresh scales with the
-    // document shows up under PICTURA_PAINT_TIMING (#1151).
-    const auto timed = [](const char* label, auto* panel) {
-        if (panel) {
-            pictura::ScopedTimer t(label);
-            panel->refresh();
-        }
-    };
-    if (includeSelfRefreshing) {
-        if (includeLayers) {
-            timed("cxx_layersPanel_refresh", layersPanel_);
-        }
-        timed("cxx_historyPanel_refresh", historyPanel_);
+    panelsFreshlyBound_ = false;
+    contentInvalidated_ = true;
+    visibilityPatchEligible_ = false;
+    for (const ContentEntry& entry : std::as_const(contents_)) {
+        entry.panel->invalidateContent();
     }
-    timed("cxx_navigatorPanel_refresh", navigatorPanel_);
-    timed("cxx_infoPanel_refresh", infoPanel_);
-    timed("cxx_propertiesPanel_refresh", propertiesPanel_);
-    timed("cxx_adjustmentsPanel_refresh", adjustmentsPanel_);
-    timed("cxx_channelsPanel_refresh", channelsPanel_);
-    timed("cxx_characterPanel_refresh", characterPanel_);
-    timed("cxx_paragraphPanel_refresh", paragraphPanel_);
-    timed("cxx_paragraphStylesPanel_refresh", paragraphStylesPanel_);
-    timed("cxx_characterStylesPanel_refresh", characterStylesPanel_);
-    timed("cxx_notesPanel_refresh", notesPanel_);
-    timed("cxx_pathsPanel_refresh", pathsPanel_);
-    timed("cxx_layerCompsPanel_refresh", layerCompsPanel_);
-    timed("cxx_histogramPanel_refresh", histogramPanel_);
-    timed("cxx_stylesPanel_refresh", stylesPanel_);
+}
+
+void PanelHost::documentChanged(PictureView* view)
+{
+    // A background change also schedules a frame refresh, but cannot
+    // supersede prompt work for the active view.
+    panelsFreshlyBound_ = false;
+    if (!view || view != dockView_ || dockNeedsRebind() || contents_.isEmpty()) {
+        return;
+    }
+    invalidateContents();
+    layersPanel_->clearOpacityShortcut();
+    channelsPanel_->notifyCompositeChannelChanged();
+    promptHistoryOnly_ = false;
+    promptRefreshTimer_->start(0);
+}
+
+void PanelHost::documentFileStateChanged()
+{
+    // Save can change the path and dirty flag without a document notification,
+    // even after Info has consumed the preceding edit's pending refresh.
+    if (infoPanel_) {
+        panelsFreshlyBound_ = false;
+        contentInvalidated_ = true;
+        infoPanel_->invalidateContent();
+        if (historyPanel_ && historyPanel_->autoSnapshotOnSave()) {
+            historyPanel_->invalidateContent();
+        }
+    }
+}
+
+void PanelHost::regionPresented(PictureView* view)
+{
+    // A stroke commit presents without changed, even if a previous edit has
+    // already delivered its prompt updates in this debounce interval.
+    panelsFreshlyBound_ = false;
+    if (view && view == dockView_ && !dockNeedsRebind() && layersPanel_) {
+        // The visibility signal follows its region. It can cover that region
+        // only if all earlier work was already delivered or itself patched.
+        const bool patched = layersPanel_->consumeVisibilityPatch();
+        const bool needsSnapshot = layersPanel_->refreshPending()
+                                   && !(visibilityPatchEligible_ && patched);
+        // Preserve any queued structural refresh. An Alt-drag creates and
+        // selects the copies before the move presents their final positions.
+        invalidateContents();
+        visibilityPatchEligible_ = !needsSnapshot;
+        // A History Brush source can be picked before the thumbnail debounce.
+        // Region previews that leave history unchanged need no prompt work.
+        if (!promptRefreshTimer_->isActive() && !filter_commit_running(*view)
+            && historyPanel_->historyRevisionChanged()) {
+            promptHistoryOnly_ = true;
+            promptRefreshTimer_->start(0);
+        }
+    }
+    schedulePanelRefresh();
+}
+
+void PanelHost::refreshPendingContents(bool promptOnly)
+{
+    for (const ContentEntry& entry : std::as_const(contents_)) {
+        if (promptOnly && (promptHistoryOnly_ ? entry.panel != historyPanel_ : !entry.prompt)) {
+            continue;
+        }
+        if (!entry.panel->refreshPending()) {
+            continue;
+        }
+        if (entry.panel == layersPanel_ && visibilityPatchEligible_
+            && layersPanel_->consumeVisibilityPatch()) {
+            entry.panel->pending_ = false;
+            continue;
+        }
+        pictura::ScopedTimer timer(entry.timingLabel);
+        entry.panel->refresh();
+    }
 }
 
 void PanelHost::refreshPanels()
+{
+    stopPanelRefreshTimer();
+    invalidateContents();
+    flushPanelRefresh();
+}
+
+void PanelHost::flushPanelRefresh()
 {
     pictura::ScopedTimer t("cxx_refreshPanels (debounced timer)");
     PictureView* view = hooks_.activeView ? hooks_.activeView() : nullptr;
@@ -1054,13 +1067,20 @@ void PanelHost::refreshPanels()
     } else if (panelsFreshlyBound_) {
         panelsFreshlyBound_ = false;
     } else {
-        const bool includeSelfRefreshing = !panelsRefreshedByChanged_;
-        const bool includeLayers = !layersPanel_ || !layersPanel_->consumeVisibilityPatch();
-        panelsRefreshedByChanged_ = false;
-        refreshingDock_ = true;
-        refreshDock(includeSelfRefreshing, includeLayers);
-        refreshingDock_ = false;
+        promptRefreshTimer_->stop();
+        if (!contentInvalidated_) {
+            // A frame refresh can arrive without a document notification.
+            invalidateContents();
+        }
+        contentInvalidated_ = false;
+        QScopedValueRollback<bool> refreshing(refreshingDock_, true);
+        refreshPendingContents(false);
     }
+    flushRegistryRefresh();
+}
+
+void PanelHost::flushRegistryRefresh()
+{
     if (registryRefreshPending_) {
         registryRefreshPending_ = false;
         if (commands_) {

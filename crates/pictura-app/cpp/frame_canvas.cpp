@@ -178,15 +178,6 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
         history_api::addSnapshot(*view, QStringLiteral("Snapshot 1"));
     }
     doc.selectionGeneration = view->selection_generation();
-    connect(view, &PictureView::changed, this, [this, view]() {
-        if (view != activeView()) {
-            if (DocEntry* changed = documents_->docAt(indexOfView(view))) {
-                refreshDocumentSelection(*changed);
-            }
-        }
-        updateTabTitle(indexOfView(view));
-        refresh();
-    });
     struct ScaleNotice {
         bool invalidated = false;
         bool pending = false;
@@ -204,7 +195,16 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
             notice->shown = true;
         }
     };
-    connect(view, &PictureView::changed, view, [this, view, notice, message, deliverNotice]() {
+    connect(view, &PictureView::changed, this, [this, view, notice, message, deliverNotice]() {
+        panels_->documentChanged(view);
+        if (view != activeView()) {
+            if (DocEntry* changed = documents_->docAt(indexOfView(view))) {
+                refreshDocumentSelection(*changed);
+            }
+        }
+        updateTabTitle(indexOfView(view));
+        refresh();
+
         const bool invalidated = measurement_scale_needs_recalibration(*view);
         if (invalidated && !notice->invalidated) {
             notice->pending = true;
@@ -235,13 +235,13 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
             statusBar()->clearMessage();
         }
     });
-    // A notifying edit already refreshed the panels that subscribe to it. Scope
-    // the marker to the active view so a background document's notification
-    // cannot suppress the active panels' refresh.
-    connect(view, &PictureView::changed, this, [this, view]() {
-        panels_->setPanelsFreshlyBound(false);
+    // A visibility patch can skip the Layers rebuild and its selection signal.
+    connect(view, &PictureView::layerVisibilityChanged, this, [this, view]() {
         if (view == activeView()) {
-            panels_->setPanelsRefreshedByChanged(true);
+            if (tools_) {
+                tools_->syncTransformControls();
+            }
+            panels_->flushRegistryRefresh();
         }
     });
     connect(view, &PictureView::sessionCancelled, this, [this, view]() {
@@ -250,7 +250,6 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
                 tools_->onSessionCancelled();
             }
             refresh();
-            panels_->stopPanelRefreshTimer();
             panels_->refreshPanels();
         }
     });
@@ -297,14 +296,10 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
                 }
             }
         }
-        if (view == activeView()) {
-            panels_->setPanelsRefreshedByChanged(false);
-            if (tools_) {
-                tools_->onRegionPresented();
-            }
+        if (view == activeView() && tools_) {
+            tools_->onRegionPresented();
         }
-        panels_->setPanelsFreshlyBound(false);
-        panels_->schedulePanelRefresh();
+        panels_->regionPresented(view);
         updateTabTitle(index);
         updateWindowTitle();
         panels_->setRegistryRefreshPending(true);

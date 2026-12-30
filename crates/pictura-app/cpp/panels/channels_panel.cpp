@@ -134,7 +134,7 @@ QToolButton* footerButton(QWidget* parent, const char* iconId, const QString& ti
 } // namespace
 
 ChannelsPanel::ChannelsPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -357,17 +357,12 @@ void ChannelsPanel::setView(PictureView* view)
         alphaCount_ = -1;
         shownAlphas_.clear();
         compositeChannelActive_.reset();
-        disconnect(viewChanged_);
         view_ = view;
-        if (view_) {
-            viewChanged_ = connect(view_, &PictureView::changed, this,
-                                   &ChannelsPanel::notifyCompositeChannelChanged);
-        }
     }
     refresh();
 }
 
-void ChannelsPanel::refresh()
+void ChannelsPanel::refreshContent()
 {
     const bool document = view_ && view_->has_document();
     const QString mode = document ? QString(channels_mode(*view_)) : QStringLiteral("rgb");
