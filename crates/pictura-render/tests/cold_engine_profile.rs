@@ -148,7 +148,10 @@ fn run_child(input: &Path, report: &Path, metrics: bool) -> std::process::ExitSt
         .env("PICTURA_COLD_INPUT", input)
         .env("PICTURA_PROFILE_REPORT", report)
         .env("PICTURA_METRICS", if metrics { "1" } else { "0" })
-        .env("RAYON_NUM_THREADS", "4")
+        .env(
+            "RAYON_NUM_THREADS",
+            std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "4".into()),
+        )
         .spawn()
         .expect("spawn profile child");
     let started = Instant::now();
@@ -161,28 +164,6 @@ fn run_child(input: &Path, report: &Path, metrics: bool) -> std::process::ExitSt
             panic!("profile child timed out");
         }
         std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-fn cohort() -> Cohort {
-    Cohort {
-        mode: "engine".to_string(),
-        input: "generated-nested-v1".to_string(),
-        edit_recipe: "none".to_string(),
-        machine: std::env::var("PICTURA_PROFILE_MACHINE").unwrap_or_else(|_| "unspecified".into()),
-        build: if cfg!(debug_assertions) {
-            "debug".to_string()
-        } else {
-            "release".to_string()
-        },
-        threads: std::env::var("RAYON_NUM_THREADS")
-            .ok()
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_else(rayon::current_num_threads) as u32,
-        requested_backend: std::env::var("PICTURA_COLD_BACKEND").unwrap_or_else(|_| "cpu".into()),
-        executed_backend: "cpu".to_string(),
-        fallback: None,
-        metrics: "off".to_string(),
     }
 }
 
@@ -206,33 +187,31 @@ fn cold_engine_profile() {
     let input = dir.join("input.psd");
     write_input(&input);
 
-    for sample in 0..SAMPLES {
-        let report = dir.join(format!("off-{sample}.report"));
-        let status = run_child(&input, &report, false);
-        assert!(status.success(), "metrics-off child failed: {status}");
-        let parsed = Report::read(&report).expect("read metrics-off report");
-        assert_eq!(parsed.cohort.metrics, "off");
-        assert!(parsed.metrics[PRIMARY] > 0);
+    let revision = pictura_testkit::cold_revision();
+    let mut first = None;
+    for metrics in [false, true] {
+        for sample in 0..SAMPLES {
+            let report = dir.join(format!("{metrics}-{sample}.report"));
+            let status = run_child(&input, &report, metrics);
+            assert!(status.success(), "engine profile child failed: {status}");
+            let parsed = Report::read(&report).expect("read engine report");
+            assert_eq!(parsed.cohort.metrics, if metrics { "on" } else { "off" });
+            assert_eq!(!parsed.phases.is_empty(), metrics);
+            assert!(parsed.metrics[PRIMARY] > 0);
+            assert_eq!(
+                parsed.revision, revision,
+                "checkout changed during profiling"
+            );
+            let mut identity = parsed.cohort.clone();
+            identity.metrics.clear();
+            let current = (identity, parsed.digests.clone());
+            assert!(
+                first.get_or_insert_with(|| current.clone()) == &current,
+                "workload or output changed across children"
+            );
+            eprint!("{}", parsed.render());
+        }
     }
-    let attribution = dir.join("on.report");
-    let status = run_child(&input, &attribution, true);
-    assert!(status.success(), "metrics-on child failed: {status}");
-    let parsed = Report::read(&attribution).expect("read metrics-on report");
-    assert!(!parsed.phases.is_empty(), "attribution records phases");
-
-    let mut reports = Vec::new();
-    for sample in 0..SAMPLES {
-        reports.push(Report::read(&dir.join(format!("off-{sample}.report"))).expect("report"));
-    }
-    eprintln!(
-        "cold_engine_profile samples={} primary={:?} phases={:?}",
-        reports.len(),
-        reports
-            .iter()
-            .map(|r| r.metrics[PRIMARY])
-            .collect::<Vec<_>>(),
-        parsed.phases.keys().collect::<Vec<_>>()
-    );
     std::fs::remove_dir_all(dir).ok();
 }
 
@@ -245,6 +224,7 @@ fn cold_engine_child() {
     let input = std::env::var_os("PICTURA_COLD_INPUT").expect("PICTURA_COLD_INPUT");
     let output = std::env::var_os("PICTURA_PROFILE_REPORT").expect("PICTURA_PROFILE_REPORT");
     let backend = std::env::var("PICTURA_COLD_BACKEND").unwrap_or_else(|_| "cpu".into());
+    assert!(matches!(backend.as_str(), "gpu" | "cpu"));
     let gpu = backend == "gpu";
 
     let began = Instant::now();
@@ -274,28 +254,21 @@ fn cold_engine_child() {
     }
 
     let phases = pictura_render::metrics::take_phases();
-    let mut report = Report::new(cohort());
+    let mut report = Report::new(Cohort::observed(
+        "engine",
+        pictura_testkit::cold_input_id("generated-nested-v1", bytes.as_slice()),
+        "none".into(),
+        pictura_testkit::COLD_BUILD,
+        gpu,
+        executed,
+        pictura_render::metrics::enabled(),
+    ));
+    report.revision = pictura_testkit::cold_revision();
     report.set_metric(PRIMARY, decode.saturating_add(first_full));
     report.set_metric("decode", decode);
     report.set_metric("first_full", first_full);
     report.set_metric(REPEATED_FULL, median(&repeated));
     report.set_metric(REGION, median(&regions));
-    report.cohort.executed_backend = match executed {
-        pictura_render::Backend::Gpu => "gpu".to_string(),
-        pictura_render::Backend::Cpu => "cpu".to_string(),
-    };
-    #[cfg(feature = "gpu")]
-    let gpu_present = pictura_render::gpu_available();
-    #[cfg(not(feature = "gpu"))]
-    let gpu_present = false;
-    if gpu && !gpu_present {
-        report.cohort.fallback = Some("unavailable".to_string());
-    }
-    report.cohort.metrics = if pictura_render::metrics::enabled() {
-        "on".to_string()
-    } else {
-        "off".to_string()
-    };
     for (label, phase) in phases {
         report.set_phase(&label, phase);
     }

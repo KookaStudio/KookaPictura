@@ -2033,6 +2033,7 @@ dependencies = [
  "pictura-ops",
  "pictura-render",
  "proptest",
+ "sha2",
 ]
 
 [[package]]
