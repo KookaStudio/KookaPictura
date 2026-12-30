@@ -40,7 +40,7 @@ struct Mapping {
     note: &'static str,
 }
 
-/// One row per classified `Adjustment` variant: the eighteen destructive
+/// One row per classified `Adjustment` variant: the twenty destructive
 /// variants plus the two generative fills the spec names (`GradientFill`,
 /// `PatternFill`).
 /// `SolidFill` is the third refused fill; it has no `apply`, so it has no
@@ -168,6 +168,12 @@ const MAPPING: &[Mapping] = &[
         note: "arbitrary .cube trilinear sample; no IM operator",
     },
     Mapping {
+        adjustment: "ClarityDehaze",
+        im: None,
+        tolerance: 0,
+        note: "combined midtone luma curve and haze correction",
+    },
+    Mapping {
         adjustment: "Light",
         im: None,
         tolerance: 0,
@@ -176,7 +182,7 @@ const MAPPING: &[Mapping] = &[
 ];
 
 /// Adjustments the table marks as having no faithful ImageMagick equivalent.
-const NO_EQUIVALENT: [&str; 18] = [
+const NO_EQUIVALENT: [&str; 19] = [
     "BlackWhite",
     "PhotoFilter",
     "GradientMap",
@@ -187,6 +193,7 @@ const NO_EQUIVALENT: [&str; 18] = [
     "SelectiveColor",
     "ColorLookup",
     "Light",
+    "ClarityDehaze",
     "Auto",
     "Curves",
     "Exposure",
@@ -420,8 +427,8 @@ fn oracle_negate_matches_expected_bytes() {
 fn mapping_marks_no_equivalent_operators() {
     assert_eq!(
         MAPPING.len(),
-        21,
-        "one row per classified variant (19 destructive + GradientFill + PatternFill)"
+        22,
+        "one row per classified variant (20 destructive + GradientFill + PatternFill)"
     );
     let none: Vec<&str> = MAPPING
         .iter()

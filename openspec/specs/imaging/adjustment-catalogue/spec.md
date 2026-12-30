@@ -35,6 +35,7 @@ The catalogue SHALL cover:
 
 - the seventeen dialog adjustments: the sixteen CS6 dialogs in CS6 order,
   then the Light adjustment;
+- the layer-only Clarity and Dehaze adjustment;
 - the six direct commands: Invert, Desaturate and Equalize under Image >
   Adjustments plus Auto Tone, Auto Contrast and Auto Color at the Image root;
 - the three fill layers, Solid Color, Gradient and Pattern.
@@ -64,7 +65,7 @@ dialogs and no adjustment layer. They SHALL stay outside the catalogue.
 
 - **WHEN** the New Adjustment Layer entries are listed in catalogue order
 - **THEN** they are the sixteen CS6 layer adjustments with Color Lookup and Invert
-  and without Shadows/Highlights, then Light, for seventeen entries, and only Invert lacks an ellipsis
+  and without Shadows/Highlights, then Light and Clarity and Dehaze, for eighteen entries, and only Invert lacks an ellipsis
 
 #### Scenario: Catalogue entries resolve to commands [adjust_catalogue_commands]
 

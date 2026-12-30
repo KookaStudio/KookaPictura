@@ -308,6 +308,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("layer.new.adjustment.layer.gradient.map", ADJUST_16),
     ("layer.new.adjustment.layer.selective.color", ADJUST_16),
     ("layer.new.adjustment.layer.light", ADJUST_16),
+    ("layer.new.adjustment.layer.clarity.and.dehaze", ADJUST_16),
     ("layer.contentOptions", DOC),
     ("layer.mask.revealAll", DOC),
     ("layer.mask.hideAll", DOC),

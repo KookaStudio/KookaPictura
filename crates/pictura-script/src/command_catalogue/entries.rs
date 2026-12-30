@@ -233,6 +233,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "layer.new.adjustment.layer.gradient.map", path: &["Layer", "New Adjustment Layer", "Gradient Map"], label: "Gradient Map", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "layer.new.adjustment.layer.selective.color", path: &["Layer", "New Adjustment Layer", "Selective Color"], label: "Selective Color", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "layer.new.adjustment.layer.light", path: &["Layer", "New Adjustment Layer", "Light"], label: "Light", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "layer.new.adjustment.layer.clarity.and.dehaze", path: &["Layer", "New Adjustment Layer", "Clarity and Dehaze"], label: "Clarity and Dehaze", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "layer.contentOptions", path: &["Layer", "Layer Content Options…"], label: "Layer Content Options…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.mask.revealAll", path: &["Layer", "Layer Mask", "Reveal All"], label: "Reveal All", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.mask.hideAll", path: &["Layer", "Layer Mask", "Hide All"], label: "Hide All", shortcut: "", implemented: true, checkable: false },

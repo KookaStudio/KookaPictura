@@ -6,7 +6,7 @@ inline constexpr const char* existingSvgIconIds[] = {
     "actions.delete", "actions.modalOff", "actions.modalOn", "actions.modalPartial",
     "actions.newAction", "actions.newSet", "actions.play", "actions.record", "actions.stop",
     "adjustments.black-white", "adjustments.brightness-contrast", "adjustments.channel-mixer",
-    "adjustments.color-balance", "adjustments.color-lookup", "adjustments.curves",
+    "adjustments.clarity-dehaze", "adjustments.color-balance", "adjustments.color-lookup", "adjustments.curves",
     "adjustments.exposure", "adjustments.gradient", "adjustments.gradient-map",
     "adjustments.hue-saturation", "adjustments.invert", "adjustments.levels", "adjustments.light",
     "adjustments.pattern", "adjustments.photo-filter", "adjustments.posterize",

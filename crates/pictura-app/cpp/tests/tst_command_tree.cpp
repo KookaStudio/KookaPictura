@@ -677,7 +677,8 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Photo Filter"),        QStringLiteral("Channel Mixer"),
         QStringLiteral("Color Lookup"),        QStringLiteral("Invert"),
         QStringLiteral("Posterize"),           QStringLiteral("Threshold"),
-        QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color"), QStringLiteral("Light")};
+        QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color"), QStringLiteral("Light"),
+        QStringLiteral("Clarity and Dehaze")};
     for (const QString& name : leaves) {
         QAction* action = registry->action(pictura::commandIdForPath(
             {QStringLiteral("Layer"), QStringLiteral("New Adjustment Layer"), name}));
@@ -727,7 +728,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Color Lookup"),        QStringLiteral("Invert"),
         QStringLiteral("Posterize"),           QStringLiteral("Threshold"),
         QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color"),
-        QStringLiteral("Light"),
+        QStringLiteral("Light"),               QStringLiteral("Clarity and Dehaze"),
         QStringLiteral("Add Mask by Default"), QStringLiteral("Clip to Layer")};
     QCOMPARE(column->widgetMenuTextsForTest(QStringLiteral("adjustmentsPanel")), expectedPanel);
     QVERIFY(column->widgetMenuTextsForTest(QStringLiteral("propertiesPanel"))

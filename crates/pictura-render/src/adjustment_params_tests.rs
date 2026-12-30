@@ -509,6 +509,13 @@ fn editable_pages() -> Vec<PageFixture> {
         (block(Curves), false, 0, "", ""),
         (block(Exposure), false, 3, "exposure", "gamma"),
         (block(Light), false, 6, "exposure", "blacks"),
+        (
+            crate::layer_default(ClarityDehaze, crate::Defaults::rgb()).unwrap(),
+            false,
+            2,
+            "clarity",
+            "dehaze",
+        ),
         (block(Vibrance), false, 2, "vibrance", "saturation"),
         (
             block(ShadowsHighlights),
@@ -665,6 +672,7 @@ fn assert_patch_location(
     }
     let at = match &block.key {
         b"post" | b"thrs" | b"brit" | b"blnc" | b"shdH" => index * 2,
+        b"PkCD" => 2 + index * 2,
         b"expA" | b"PkLt" => 2 + index * 4,
         b"levl" => 2 + index / 5 * 10 + [0, 2, 8, 4, 6][index % 5],
         b"shd2" => [0, 2, 6, 8, 10, 12, 14, 16, 18, 20, 22][index],

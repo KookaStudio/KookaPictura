@@ -78,7 +78,7 @@ class AdjustmentsPanelTest : public QObject {
 private slots:
     void initTestCase();
     void cleanup();
-    void gridShowsAllTwentyInOrder();
+    void gridShowsAllEntriesInOrder();
     void gridEntriesCarryTooltips();
     void clickAdjustmentCreatesAndSelectsLayer();
     void repeatClickSelectsNewestLayer();
@@ -205,8 +205,8 @@ pictura::PictureView* AdjustmentsPanelTest::newDocument()
 }
 
 // The CS6 grid: the three fill types first, then the sixteen adjustments in
-// panel order, then CC's Light. Buttons are icon-only; each carries a tooltip naming the type.
-void AdjustmentsPanelTest::gridShowsAllTwentyInOrder()
+// panel order, then Light and Clarity and Dehaze. Buttons are icon-only; each carries a tooltip naming the type.
+void AdjustmentsPanelTest::gridShowsAllEntriesInOrder()
 {
     QVERIFY(newDocument());
     QVERIFY(panel());
@@ -221,8 +221,9 @@ void AdjustmentsPanelTest::gridShowsAllTwentyInOrder()
         QStringLiteral("invert"),            QStringLiteral("posterize"),
         QStringLiteral("threshold"),          QStringLiteral("gradient-map"),
         QStringLiteral("selective-color"),   QStringLiteral("light"),
+        QStringLiteral("clarity-dehaze"),
     };
-    QCOMPARE(panel()->buttonCountForTest(), 20);
+    QCOMPARE(panel()->buttonCountForTest(), 21);
     QCOMPARE(panel()->buttonIdsForTest(), expected);
     for (int i = 0; i < panel()->buttonCountForTest(); ++i) {
         QVERIFY2(panel()->buttonForTest(i)->text().isEmpty(),
@@ -235,7 +236,7 @@ void AdjustmentsPanelTest::gridEntriesCarryTooltips()
     QVERIFY(newDocument());
     QVERIFY(panel());
     const QStringList tips = panel()->buttonToolTipsForTest();
-    QCOMPARE(tips.size(), 20);
+    QCOMPARE(tips.size(), 21);
     for (int i = 0; i < tips.size(); ++i) {
         QVERIFY2(!tips.at(i).isEmpty(), qPrintable(QString::number(i)));
     }
@@ -554,7 +555,7 @@ void AdjustmentsPanelTest::tilesAndMenuFollowCatalogue()
         }
     }
     QCOMPARE(panel()->buttonIdsForTest(), tiles);
-    QCOMPARE(tiles.size(), 20);
+    QCOMPARE(tiles.size(), 21);
     QCOMPARE(tiles.first(), QStringLiteral("solid-color"));
     for (const QString& kind : tiles) {
         QCOMPARE(panel()->buttonByIdForTest(kind)->property("iconId").toString(),
@@ -621,7 +622,7 @@ void AdjustmentsPanelTest::layersPanelAdjustmentMenuFollowsCatalogue()
         }
     }
     QCOMPARE(shown, expected);
-    QCOMPARE(shown.size(), 20);
+    QCOMPARE(shown.size(), 21);
     QVERIFY(pattern && pattern->isEnabled());
     QVERIFY(levels != nullptr);
     pictura::PictureView* view = window_->activeView();

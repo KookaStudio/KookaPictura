@@ -148,6 +148,7 @@ pub fn apply_native_in_mode(
             Ok(())
         }
         Adjustment::ColorLookup(p) => crate::lut::color_lookup(p, pixels),
+        Adjustment::ClarityDehaze(p) => tonal::clarity_dehaze(p, pixels),
         Adjustment::Light(p) => crate::light::light_native(p, samples, width, height, channels),
         other => Err(AdjustError::Unsupported(format!(
             "native-depth apply does not support {other:?}"

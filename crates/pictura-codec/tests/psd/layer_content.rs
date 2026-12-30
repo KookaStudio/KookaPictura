@@ -75,7 +75,7 @@ fn adjustment_candidates_preserve_raw_bytes() {
     for key in [
         *b"levl", *b"curv", *b"brit", *b"expA", *b"vibA", *b"hue2", *b"hue ", *b"blwh", *b"phfl",
         *b"blnc", *b"mixr", *b"grdm", *b"gdrm", *b"invr", *b"nvrt", *b"post", *b"thrs", *b"selc",
-        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt", *b"CgEd",
+        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt", *b"PkCD", *b"CgEd",
     ] {
         let original = block(&key, vec![0, 0, 231, 19, 11, 0]);
         let doc = document(layer(Some(original.clone()), Vec::new()));
@@ -743,5 +743,33 @@ fn light_malformed_block_is_preserved() {
         let back = read_psd(&write_psd(&doc).unwrap()).unwrap();
         assert_eq!(back.layers[0].adjustment(), Some(&original));
         assert_eq!(back.layers[0].kind(), LayerKind::Adjustment);
+    }
+}
+
+#[test]
+fn clarity_dehaze_round_trip() {
+    let params = pictura_core::ClarityDehazeParams {
+        clarity: 61,
+        dehaze: -29,
+    };
+    let encoded = pictura_codec::encode_clarity_dehaze(params);
+    assert_eq!(encoded.key, *b"PkCD");
+    assert_eq!(encoded.data.as_slice(), &[0, 1, 0, 61, 255, 227]);
+    for original in [
+        encoded.clone(),
+        block(b"PkCD", vec![0, 2, 0, 61, 0, 0]),
+        block(b"PkCD", vec![0, 1, 0, 61]),
+        block(b"PkCD", vec![0, 1, 0, 61, 0, 101]),
+    ] {
+        let doc = document(layer(Some(original.clone()), Vec::new()));
+        for bytes in [write_psd(&doc).unwrap(), write_psb(&doc).unwrap()] {
+            let reopened = read_psd(&bytes).unwrap();
+            let saved = reopened.layers[0].adjustment().unwrap();
+            assert_eq!(saved, &original);
+            assert_eq!(
+                decode_adjustment(saved),
+                (original == encoded).then_some(Adjustment::ClarityDehaze(params))
+            );
+        }
     }
 }

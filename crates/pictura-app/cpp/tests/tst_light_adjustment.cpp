@@ -69,12 +69,13 @@ private slots:
     void propertiesEditsSixControls();
     void imageDialogAppliesDestructively();
     void reopenedLightLayerStaysEditable();
+    void clarityDehazeReopensEditable();
 
 private:
     // Open a 16x16 image filled with `color`, saved as `name`, as the active view.
     bool openImage(const QColor& color, const QString& name);
     // Select the topmost adjustment row and show it in the Properties panel.
-    bool selectLightLayer();
+    bool selectAdjustment(const QString& title = QStringLiteral("Light"));
     QSlider* slider(const QString& key) const;
 
     pictura::test::ScopedStateHome stateHome_;
@@ -117,12 +118,12 @@ bool LightAdjustmentTest::openImage(const QColor& color, const QString& name)
     return view_ != nullptr;
 }
 
-bool LightAdjustmentTest::selectLightLayer()
+bool LightAdjustmentTest::selectAdjustment(const QString& title)
 {
     QString path;
     for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
         const auto row = pictura::layers_api::rowAt(*view_, i);
-        if (row.hasAdjustment && row.name.startsWith(QStringLiteral("Light"))) {
+        if (row.hasAdjustment && row.name.startsWith(title)) {
             path = row.path;
             break;
         }
@@ -161,7 +162,7 @@ void LightAdjustmentTest::createsLightLayer()
     action->trigger();
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowCount(*view_), before + 1);
-    QVERIFY(selectLightLayer());
+    QVERIFY(selectAdjustment());
     QCOMPARE(panel_->messageForTest(), QStringLiteral("Light"));
     for (const QString& key : kKeys) {
         QSlider* control = slider(key);
@@ -178,7 +179,7 @@ void LightAdjustmentTest::propertiesEditsSixControls()
 {
     QVERIFY(openImage(QColor(90, 120, 150), QStringLiteral("edit.png")));
     QVERIFY(view_->add_adjustment(QStringLiteral("light")));
-    QVERIFY(selectLightLayer());
+    QVERIFY(selectAdjustment());
     for (const QString& key : kKeys) {
         QSlider* control = slider(key);
         QVERIFY2(control, qPrintable(key));
@@ -236,7 +237,7 @@ void LightAdjustmentTest::imageDialogAppliesDestructively()
     // The same Light as a layer over the same pixels composites to the result.
     QVERIFY(openImage(source, QStringLiteral("layered.png")));
     QVERIFY(view_->add_adjustment(QStringLiteral("light")));
-    QVERIFY(selectLightLayer());
+    QVERIFY(selectAdjustment());
     slider(QStringLiteral("highlights"))->setValue(-60);
     panel_->commitForTest();
     const QRgb layered = view_->composite_argb(5, 5);
@@ -252,7 +253,7 @@ void LightAdjustmentTest::reopenedLightLayerStaysEditable()
 {
     QVERIFY(openImage(QColor(70, 160, 110), QStringLiteral("reopen.png")));
     QVERIFY(view_->add_adjustment(QStringLiteral("light")));
-    QVERIFY(selectLightLayer());
+    QVERIFY(selectAdjustment());
     slider(QStringLiteral("exposure"))->setValue(125);
     QCoreApplication::processEvents();
     slider(QStringLiteral("blacks"))->setValue(-30);
@@ -266,11 +267,65 @@ void LightAdjustmentTest::reopenedLightLayerStaysEditable()
     QCoreApplication::processEvents();
     view_ = window_->activeView();
     QVERIFY(view_);
-    QVERIFY(selectLightLayer());
+    QVERIFY(selectAdjustment());
     QCOMPARE(panel_->messageForTest(), QStringLiteral("Light"));
     QCOMPARE(slider(QStringLiteral("exposure"))->value(), 125);
     QCOMPARE(slider(QStringLiteral("blacks"))->value(), -30);
     QCOMPARE(slider(QStringLiteral("contrast"))->value(), 0);
+    QCOMPARE(view_->composite_argb(3, 3), saved);
+}
+
+void LightAdjustmentTest::clarityDehazeReopensEditable()
+{
+    const QString title = QStringLiteral("Clarity and Dehaze");
+    const QString clarity = QStringLiteral("clarity");
+    const QString dehaze = QStringLiteral("dehaze");
+    QVERIFY(openImage(QColor(80, 110, 150), QStringLiteral("haze.png")));
+    const QRgb original = view_->composite_argb(3, 3);
+    auto* registry = window_->registry();
+    registry->refresh();
+    QAction* action = registry->action(pictura::commandIdForPath(
+        {QStringLiteral("Layer"), QStringLiteral("New Adjustment Layer"), title}));
+    QVERIFY(action && action->isEnabled());
+    QCOMPARE(action->text(), QStringLiteral("Clarity and Dehaze…"));
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject,
+                                   [](QDialog* dialog) { dialog->accept(); });
+    action->trigger();
+    QCoreApplication::processEvents();
+    QVERIFY(selectAdjustment(title));
+    QCOMPARE(panel_->messageForTest(), title);
+    for (const QString& key : {clarity, dehaze}) {
+        QVERIFY(slider(key));
+        QCOMPARE(slider(key)->minimum(), -100);
+        QCOMPARE(slider(key)->maximum(), 100);
+        QCOMPARE(slider(key)->value(), 0);
+    }
+    QCOMPARE(view_->composite_argb(3, 3), original);
+    slider(clarity)->setValue(61);
+    QCoreApplication::processEvents();
+    slider(dehaze)->setValue(-29);
+    panel_->commitForTest();
+    const QRgb saved = view_->composite_argb(3, 3);
+    QVERIFY(saved != original);
+
+    const QString file = dir_.filePath(QStringLiteral("haze.psd"));
+    QVERIFY(view_->save(file));
+    QVERIFY(window_->closeActiveDocument(false));
+    QVERIFY(window_->openDocumentAtPath(file));
+    QCoreApplication::processEvents();
+    view_ = window_->activeView();
+    QVERIFY(view_);
+    QVERIFY(selectAdjustment(title));
+    QVERIFY(slider(clarity) && slider(dehaze));
+    QCOMPARE(slider(clarity)->value(), 61);
+    QCOMPARE(slider(dehaze)->value(), -29);
+    QCOMPARE(view_->composite_argb(3, 3), saved);
+    slider(dehaze)->setValue(75);
+    panel_->commitForTest();
+    QVERIFY(view_->composite_argb(3, 3) != saved);
+    QVERIFY(view_->undo());
+    panel_->refresh();
+    QCOMPARE(slider(dehaze)->value(), -29);
     QCOMPARE(view_->composite_argb(3, 3), saved);
 }
 

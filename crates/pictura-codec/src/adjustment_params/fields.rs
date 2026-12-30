@@ -22,6 +22,9 @@ slot!(Real, f32, be_f32);
 
 pub(crate) const POSTERIZE_LEVELS: Word = Word(0);
 pub(crate) const THRESHOLD_LEVEL: Word = Word(0);
+pub(crate) const CLARITY: Signed = Signed(2);
+pub(crate) const DEHAZE: Signed = Signed(4);
+
 pub(crate) const BRIGHTNESS: Signed = Signed(0);
 pub(crate) const CONTRAST: Signed = Signed(2);
 pub(crate) const BRGH: &[u8] = b"Brgh";

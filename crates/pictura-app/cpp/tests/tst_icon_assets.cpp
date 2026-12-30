@@ -257,6 +257,7 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
         QStringLiteral("adjustments.gradient-map"),
         QStringLiteral("adjustments.selective-color"),
         QStringLiteral("adjustments.light"),
+        QStringLiteral("adjustments.clarity-dehaze"),
     };
     for (const QString& id : ids) {
         const QIcon icon = pictura::icon(id);

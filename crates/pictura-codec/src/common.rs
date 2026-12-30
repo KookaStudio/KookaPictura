@@ -61,10 +61,10 @@ pub(crate) fn tagged_layer_key(depth: u16) -> Option<&'static [u8; 4]> {
 /// all three are preserved verbatim here, and only `pictura-render` decodes the
 /// subsets it understands. `PkLt` is the project-owned Light block (#1517).
 /// `CgEd` carries a normal Brightness/Contrast layer's values (#1871).
-pub(crate) const ADJUSTMENT_KEYS: [[u8; 4]; 26] = [
+pub(crate) const ADJUSTMENT_KEYS: [[u8; 4]; 27] = [
     *b"levl", *b"curv", *b"brit", *b"expA", *b"vibA", *b"hue2", *b"hue ", *b"blwh", *b"phfl",
     *b"blnc", *b"mixr", *b"grdm", *b"gdrm", *b"invr", *b"nvrt", *b"post", *b"thrs", *b"selc",
-    *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt", *b"CgEd",
+    *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt", *b"PkCD", *b"CgEd",
 ];
 
 pub(crate) fn is_adjustment_key(key: &[u8; 4]) -> bool {

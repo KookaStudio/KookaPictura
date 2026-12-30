@@ -181,7 +181,7 @@ fn default_catalogue_shape_is_stable() {
         .lines()
         .filter(|line| !line.is_empty())
         .count();
-    assert_eq!(catalogue.len(), 733);
+    assert_eq!(catalogue.len(), 734);
     assert_eq!(
         catalogue.iter().filter(|spec| spec.implemented).count(),
         implemented
@@ -226,7 +226,8 @@ fn adjustment_layer_commands_are_modal() {
         .filter(|spec| spec.id.starts_with("layer.new.adjustment.layer."))
         .map(|spec| spec.id)
         .collect();
-    assert_eq!(entries.len(), 17);
+    assert_eq!(entries.len(), 18);
+    assert!(entries.contains(&"layer.new.adjustment.layer.clarity.and.dehaze"));
     for id in entries {
         assert!(
             pictura_script::command_catalogue::modal_ids().contains(&id),
