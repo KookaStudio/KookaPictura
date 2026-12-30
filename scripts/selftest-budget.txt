@@ -18,4 +18,5 @@
 # to tst_selection_preview::fixedSizeFollowsTheCursor.
 # Lowered to 503 when the file-info 456/457/459 checks moved to tst_file_info.
 # Retired 122, 127 and 134 in favor of tst_panel_layout and tst_panels_parity (#953).
-500
+# Lowered to six startup and composition checks in #1849.
+6

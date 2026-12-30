@@ -563,30 +563,22 @@ each entry as within or over a quarter of the layer's measured total.
 
 ### Requirement: One in-process self-test capture preserves the unique check set
 
-The unified report SHALL launch one application self-test process with the
-`two_layers.psd` fixture. The process SHALL start on the scratch document and
-run `fresh_white` while one mutable boolean is false. It SHALL
-then open the fixture in-process, close the scratch document after a successful
-open, update the active view and image, and set that same boolean from the open
-result. The 36 document-only checks SHALL run only when the boolean is true.
-The 466 shared checks SHALL run once. The combined
-capture SHALL contain the same unique `(suite, name)` check keys as the merged
-legacy bare and document captures, currently 503.
+The unified report SHALL launch one application smoke process with `two_layers.psd` and report every migrated GUI and document check through Qt Test JUnit. The smoke process SHALL retain platform, image, GPU, white scratch and layered composition checks with stable failure codes, and SHALL emit a single SUMMARY. Qt Test SHALL preserve ordering and distinguish failures from unavailable facilities.
 
 #### Scenario: One process produces one summary [tr_single_document_capture]
 
-- **WHEN** `scripts/test-report.sh` runs with a built application
-- **THEN** it starts one self-test process with `two_layers.psd`, passes one capture to the reporter, and that capture ends with exactly one SUMMARY
+- **WHEN** the headless application smoke runs with the two-layer fixture
+- **THEN** the capture ends with exactly one SUMMARY and includes both scratch and composition results
 
 #### Scenario: The combined capture keeps the legacy unique checks [tr_unique_checks_preserved]
 
-- **WHEN** the 466 shared checks, `fresh_white`, and 36 document-only checks pass
-- **THEN** the report contains 503 unique check entries, with no duplicate shared checks
+- **WHEN** the full offscreen suite runs
+- **THEN** each migrated check is identified by its name in Qt Test, including a failure discovered after preliminary diagnostics
 
 #### Scenario: Mode-specific checks stay mutually exclusive [tr_mode_conditional_checks]
 
-- **WHEN** the self-test starts and the document has not opened
-- **THEN** it runs `fresh_white` and does not run the document-only block, and after a successful in-process open it runs the document-only block without running `fresh_white` again
+- **WHEN** the application runs without a fixture
+- **THEN** it checks the scratch image and omits the layered checks
 
 ### Requirement: A single self-test capture keeps its summary and unique entries
 

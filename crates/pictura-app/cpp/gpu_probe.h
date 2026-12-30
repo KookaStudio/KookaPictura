@@ -69,7 +69,7 @@ QString selectGpuBackend(GpuBackendCache& cache,
 
 // Windows: recover the marker, select and pin a backend, and set safe mode on
 // exhaustion. Linux: a no-op (the direct Vulkan path stays).
-void prepareGpuBackend();
+void prepareGpuBackend(const QString& probeExecutable = {});
 
 // Active adapter availability and whether Preferences can offer a GPU retry.
 std::pair<bool, bool> probeFrameGpuAvailability();
