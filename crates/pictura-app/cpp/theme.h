@@ -106,6 +106,10 @@ public:
     // when it closes.
     static int currentLevel();
 
+    // Preferences > Interface > Enable Text Drop Shadows: a white edge under the
+    // labels of every panel group.
+    static void setTextDropShadows(bool on);
+
     // The family most recently passed to apply().
     static ThemeFamily currentFamily();
 

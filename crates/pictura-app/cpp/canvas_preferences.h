@@ -23,6 +23,7 @@ struct CanvasPreferences {
     QColor smartGuideColor{255, 74, 255};
     QColor sliceColor{74, 113, 255};
     bool showSliceNumbers = true;
+    bool showSliceBadges = true;
 };
 
 const CanvasPreferences& canvasPreferences();

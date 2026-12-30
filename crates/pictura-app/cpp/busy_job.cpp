@@ -1,5 +1,6 @@
 #include "busy_job.h"
 #include "icons.h"
+#include "preferences.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
@@ -22,14 +23,46 @@ namespace {
 // A job faster than this shows only the wait cursor, so a quick save or filter
 // does not flash a window.
 constexpr qint64 kBusyWindowDelayMs = 250;
+// Long enough for the next job of a batch to start.
+constexpr int kDoneBeepDelayMs = 300;
+
+QTimer* doneBeep()
+{
+    static QPointer<QTimer> timer;
+    if (!timer) {
+        timer = new QTimer(qApp);
+        timer->setObjectName(QStringLiteral("jobDoneBeep"));
+        timer->setSingleShot(true);
+        timer->setInterval(kDoneBeepDelayMs);
+        QObject::connect(timer, &QTimer::timeout, qApp, [] { QApplication::beep(); });
+    }
+    return timer;
+}
+
+// Take over a beep that has not sounded yet: the run time it stands for, or 0.
+qint64 takeDoneBeep()
+{
+    const bool owed = doneBeep()->isActive();
+    doneBeep()->stop();
+    return owed ? kBusyWindowDelayMs : 0;
+}
 
 } // namespace
+
+void scheduleDoneBeep(qint64 elapsedMs)
+{
+    if (elapsedMs >= kBusyWindowDelayMs && loadPreferences().beepWhenDone) {
+        doneBeep()->start();
+    }
+}
 
 bool runBusyJob(QWidget* parent, const QString& title, const QString& label,
                 const std::function<bool()>& start, const std::function<bool()>& running,
                 const std::function<bool()>& finish)
 {
+    qint64 ran = takeDoneBeep();
     if (!start()) {
+        scheduleDoneBeep(ran);
         return false;
     }
     if (running()) {
@@ -63,7 +96,9 @@ bool runBusyJob(QWidget* parent, const QString& title, const QString& label,
         loop.exec(QEventLoop::ExcludeUserInputEvents);
         busy.hide();
         QApplication::restoreOverrideCursor();
+        ran = qMax(ran, elapsed.elapsed());
     }
+    scheduleDoneBeep(ran);
     return finish();
 }
 
@@ -73,7 +108,9 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
                        const std::function<bool()>& finish)
 {
     const QPointer<QWidget> owner(parent);
+    const qint64 owed = takeDoneBeep();
     if (!start() || (parent && !owner)) {
+        scheduleDoneBeep(owed);
         return false;
     }
     QPointer<QProgressDialog> dialog = new QProgressDialog(label, QObject::tr("Cancel"), 0, 1000, parent);
@@ -133,6 +170,7 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
     poll.stop();
     if (parent && !owner) return false;
     if (dialog) dialog->hide();
+    scheduleDoneBeep(stopped ? owed : qMax(owed, elapsed.elapsed()));
     return finish();
 }
 

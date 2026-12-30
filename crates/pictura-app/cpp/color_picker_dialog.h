@@ -41,17 +41,23 @@ public:
     /// Update the displayed colour. Does not emit `picked`.
     void setHsv(int hue, int sat, int val);
     void setWebColorsOnly(bool webOnly);
+    /// Keep the painted gradient while frozen; the marker still moves.
+    void setFrozen(bool frozen);
 
     QSize sizeHint() const override;
 
 signals:
     void picked(int hue, int sat, int val);
+    /// A mouse drag started (true) or ended (false).
+    void dragging(bool active);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -63,6 +69,7 @@ private:
     int m_sat = 255;
     int m_val = 255;
     bool m_webOnly = false;
+    bool m_frozen = false;
 
     QImage m_cache;
     ColorAxis m_cacheAxis = ColorAxis::Hue;
@@ -82,17 +89,23 @@ public:
     void setAxis(ColorAxis axis);
     void setHsv(int hue, int sat, int val);
     void setWebColorsOnly(bool webOnly);
+    /// Keep the painted gradient while frozen; the marker still moves.
+    void setFrozen(bool frozen);
 
     QSize sizeHint() const override;
 
 signals:
     void picked(int hue, int sat, int val);
+    /// A mouse drag started (true) or ended (false).
+    void dragging(bool active);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -105,6 +118,7 @@ private:
     int m_sat = 255;
     int m_val = 255;
     bool m_webOnly = false;
+    bool m_frozen = false;
 
     QImage m_cache;
     ColorAxis m_cacheAxis = ColorAxis::Hue;
@@ -113,6 +127,10 @@ private:
     int m_cacheVal = -1;
     bool m_cacheWebOnly = false;
 };
+
+/// Freeze both gradients during a drag on either one while Preferences >
+/// General > Dynamic Color Sliders is off.
+void linkColorSliders(ColorPlane* plane, ColorRamp* ramp);
 
 /// The new/current colour comparison swatch. Clicking the lower half reverts to
 /// the colour the picker opened with, as Photoshop does.

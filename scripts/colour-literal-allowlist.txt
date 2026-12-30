@@ -81,7 +81,7 @@ crates/pictura-app/cpp/options_bar_shape.cpp  QColor(0x80, 0x80, 0x80)  # data: 
 
 crates/pictura-app/cpp/blur_gallery_light_range.h  QColor(60, 60, 60)  # pending conversion (theme-family)
 crates/pictura-app/cpp/blur_gallery_light_range.h  QColor(90, 90, 90)  # pending conversion (theme-family)
-crates/pictura-app/cpp/color_picker_dialog.cpp  QColor(0x2a, 0x2a, 0x2a)  # pending conversion (theme-family)
+crates/pictura-app/cpp/color_picker_fields.cpp  QColor(0x2a, 0x2a, 0x2a)  # pending conversion (theme-family)
 crates/pictura-app/cpp/filter_param_controls.cpp  QColor(0x20, 0x20, 0x20)  # pending conversion (theme-family)
 crates/pictura-app/cpp/filter_param_controls.cpp  QColor(0x50, 0x50, 0x50)  # pending conversion (theme-family)
 crates/pictura-app/cpp/filter_param_controls.cpp  QColor(0xa0, 0xa0, 0xa0)  # pending conversion (theme-family)

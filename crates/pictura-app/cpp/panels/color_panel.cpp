@@ -141,6 +141,7 @@ ColorPanel::ColorPanel(ColorState* state, QWidget* parent)
     };
     connect(plane_, &ColorPlane::picked, this, pick);
     connect(ramp_, &ColorRamp::picked, this, pick);
+    linkColorSliders(plane_, ramp_);
     connect(red_, &QSpinBox::valueChanged, this, [this](int) { onRgbEdited(); });
     connect(green_, &QSpinBox::valueChanged, this, [this](int) { onRgbEdited(); });
     connect(blue_, &QSpinBox::valueChanged, this, [this](int) { onRgbEdited(); });

@@ -145,15 +145,19 @@ QString lowercasedImageSuffix(const QString& path);
 // Save As: a single-format filter owns the extension, so a typed suffix that
 // disagrees is replaced with `defaultSuffixForFilter(chosenFilter)`. The All
 // Formats entry keeps a typed suffix and appends `defaultSuffixForFilter(
-// fallbackFilter)` only when the name has none.
+// fallbackFilter)` only when the name has none. The extension takes the case
+// chosen in Preferences > File Handling.
 QString pathForSaveFilter(const QString& path, int chosenFilter, int fallbackFilter);
 
 // Qt (non-native) save/open dialogs whose "File type" combo is non-editable and
 // supports rolling prefix type-ahead. Return the chosen path (empty = cancel)
-// and set `selectedFilter` to the chosen filter.
+// and set `selectedFilter` to the chosen filter. Save As and Save a Copy pass the
+// `fallbackFilter` of pathForSaveFilter as `documentFallback`; the dialog then
+// shows, asks about and returns the path that rule gives.
 QString getSaveFileName(QWidget* parent, const QString& caption, const QString& dir,
                         const QStringList& filters, QString* selectedFilter,
-                        bool confirmOverwrite = true, const QString& defaultSuffix = {});
+                        bool confirmOverwrite = true, const QString& defaultSuffix = {},
+                        int documentFallback = -1);
 // Test seam: answer the save path dialog without showing it; empty = cancel.
 using SaveFileNameProvider =
     std::function<QString(QWidget*, const QString&, const QString&, const QStringList&, QString*)>;

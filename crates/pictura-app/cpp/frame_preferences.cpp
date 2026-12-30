@@ -421,6 +421,7 @@ void PicturaMainWindow::applyPaneSettings()
     const Preferences prefs = loadPreferences();
     accessibility::configure(prefs);
     configureCanvasPreferences(prefs);
+    Theme::setTextDropShadows(prefs.textDropShadows);
     const auto before = screenModeColors_;
     screenModeColors_ = preferredCanvasColors(prefs);
     if (screenModeColors_ != before) {
