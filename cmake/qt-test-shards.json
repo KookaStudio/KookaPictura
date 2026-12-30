@@ -8,6 +8,11 @@
       "evidence": "inherited four-share registration; regenerate from the timing store"
     },
     {
+      "name": "tst_debug_toolset",
+      "count": 4,
+      "evidence": "73.95s to 119.15s in passing CI runs and over the 120s limit on #2059; 39 functions at about equal cost, each building its own window"
+    },
+    {
       "name": "tst_document_arrange",
       "count": 4,
       "evidence": "inherited four-share registration; regenerate from the timing store"
