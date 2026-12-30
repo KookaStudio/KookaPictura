@@ -4,6 +4,9 @@
 //! link invalidation, and history capture, and reports what the presenter must
 //! show through one [`Presentation`].
 
+mod layers;
+use layers::LayerDamage;
+
 use super::metrics;
 use super::presentation::{Dirty, Presentation, Rebuild};
 use super::qobject;
@@ -24,6 +27,8 @@ pub(super) enum Edit {
     SelectionPreview,
     /// A preview already presented the change: capture without a new signal.
     Record,
+    /// Named layers, resolved against the document after the mutation.
+    Layers(LayerDamage),
     /// Pixels changed inside these document rectangles.
     Regions {
         rects: Vec<PsdRect>,
@@ -85,6 +90,7 @@ pub(super) fn presentation_of(
     bump_revision: bool,
 ) -> Presentation {
     let (rebuild, notify) = match edit {
+        Edit::Layers(_) => unreachable!("resolve layer damage before presentation"),
         Edit::None => return Presentation::none(),
         Edit::Meta | Edit::SelectionPreview | Edit::Inserted => (Rebuild::None, true),
         Edit::Record => (Rebuild::None, false),
@@ -193,19 +199,6 @@ pub(super) fn structural_paths(before: Option<Vec<PsdRect>>, after: Option<Vec<P
     }
 }
 
-/// A bounded region edit whose reach is the union of the affected paths before
-/// and after the mutation. Falls back to full when either side is unbounded.
-pub(super) fn regions_influence(
-    before: Option<Vec<PsdRect>>,
-    after: Option<Vec<PsdRect>>,
-    notify: bool,
-) -> Edit {
-    match pictura_render::damage::union(merge_option(before), merge_option(after)) {
-        Some(rect) => Edit::regions(vec![rect], notify),
-        None => Edit::Full,
-    }
-}
-
 impl PictureViewRust {
     /// Execute the pixel half, then capture one state, and report what the
     /// presenter must show.
@@ -245,6 +238,7 @@ impl PictureViewRust {
     ) -> Presentation {
         // A structural command may have remapped the link sets instead of
         // invalidating them (an insertion or deletion that shifted indices).
+        let edit = self.resolve_layers(edit);
         let link_remap = self.session.link_remap.take();
         if matches!(edit, Edit::None) {
             return Presentation {
@@ -364,6 +358,7 @@ impl PictureViewRust {
     /// The compositing half of an outcome, shared by commits and previews.
     fn refresh_for(&mut self, edit: &Edit) -> Option<PsdRect> {
         match edit {
+            Edit::Layers(_) => unreachable!("resolve layer damage before refresh"),
             Edit::Regions { rects, hint, .. } => {
                 if rects.is_empty() {
                     if hint.is_none() {
@@ -411,6 +406,8 @@ impl PictureViewRust {
             return Presentation::none();
         }
         self.non_preview_revision = self.non_preview_revision.wrapping_add(1);
+        let resolved = matches!(edit, Edit::Layers(_)).then(|| self.resolve_layers(edit.clone()));
+        let edit = resolved.as_ref().unwrap_or(edit);
         // As in a commit, a canvas-sized bound composites in full, so the
         // display must rebuild instead of waiting for a region.
         let full = Edit::Structural { damage: None };
@@ -553,7 +550,7 @@ impl qobject::PictureView {
         self.as_mut().request_lazy_move_tiles();
         if self.rust().movement.lazy_pending() {
             let presented = self.rust().presented_rect;
-            let rects = match &edit {
+            let rects = match presentation.declaration.as_ref().unwrap_or(&edit) {
                 Edit::Regions { rects, .. } => rects.clone(),
                 Edit::Structural {
                     damage: Some(rects),
@@ -593,6 +590,7 @@ impl qobject::PictureView {
             }
             f(&mut rust)
         };
+        let edit = self.rust().resolve_layers(edit);
         let presentation = self.as_mut().rust_mut().preview_edit(&edit);
         self.as_mut().present(presentation);
         edit

@@ -340,3 +340,25 @@ fn a_deferred_whole_landing_skips_the_display_conversion() {
         "the display was not invalidated"
     );
 }
+
+#[test]
+fn bounded_structural_move_can_defer() {
+    let mut view = PictureViewRust::default();
+    let mut doc = Document::new(5000, 5000, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers = LayerStack::from_layers(vec![pixel_layer("placed", 8, 8, (120, 170, 220))]);
+    view.session.doc.set(Some(doc));
+    let rect = PsdRect {
+        top: 0,
+        left: 0,
+        bottom: 4000,
+        right: 4000,
+    };
+    let edit = Edit::Structural {
+        damage: Some(vec![rect]),
+    };
+    assert!(view.should_leave_tiles(&edit));
+    view.injection.set_move_composite_delay(1);
+    assert!(view.should_defer_move(&edit));
+    assert!(view.defer_move_composite("Place", &edit));
+    assert_eq!(view.deferred.take_move().unwrap().rects, vec![rect]);
+}

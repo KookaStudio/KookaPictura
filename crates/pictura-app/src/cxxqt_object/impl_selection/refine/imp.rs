@@ -622,6 +622,7 @@ pub(super) fn apply(
         .as_ref()
         .is_some_and(|doc| active_pixel_layer(doc, layer.as_deref()).is_some());
     let mut new_layer_path: Option<String> = None;
+    let mut damage = Edit::Meta;
 
     let applied = {
         let mut rust = view.as_mut().rust_mut();
@@ -644,6 +645,7 @@ pub(super) fn apply(
                 if !eligible {
                     return false;
                 }
+                damage = Edit::mask_change(doc, &path);
                 set_layer_mask(doc, &path, refined.data.clone());
                 true
             }
@@ -665,6 +667,7 @@ pub(super) fn apply(
                 if target == OutputTarget::NewLayerWithMask {
                     set_layer_mask(doc, &new_path, refined.data.clone());
                 }
+                damage = Edit::layer(&new_path, true);
                 new_layer_path = Some(new_path);
                 true
             }
@@ -683,7 +686,7 @@ pub(super) fn apply(
             rust.select_only_layer(&path);
         }
     }
-    view.as_mut().edit(source.label(), |_| Edit::Full);
+    view.as_mut().edit(source.label(), |_| damage);
     true
 }
 

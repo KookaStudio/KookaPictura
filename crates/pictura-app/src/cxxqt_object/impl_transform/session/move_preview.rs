@@ -165,7 +165,8 @@ impl qobject::PictureView {
             }
             copies
         };
-        self.as_mut().recomposite();
+        self.as_mut()
+            .preview(|_| Edit::layers(copies.clone(), true));
         let begun = self.as_mut().compute_move_preview(copies);
         if begun {
             self.as_mut().rust_mut().session.quick_mask.move_origin = baseline;
@@ -605,6 +606,7 @@ impl qobject::PictureView {
         if self.rust().session.doc.is_none() {
             return false;
         }
+        // The legacy bridge supplies neither the source paths nor their old bounds.
         self.as_mut().commit_move_edit("Move Layer", |_| Edit::Full);
         true
     }

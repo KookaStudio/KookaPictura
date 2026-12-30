@@ -172,11 +172,6 @@ pub(super) fn parse_pattern(payload: &str) -> Option<PatternFillParams> {
     })
 }
 
-pub(super) fn layer_rect(layer: &Layer) -> Option<PsdRect> {
-    let rect = layer.rect;
-    (rect.width() > 0 && rect.height() > 0).then_some(rect)
-}
-
 pub(super) fn set_fill(
     mut view: Pin<&mut PictureView>,
     path: &QString,
@@ -197,12 +192,7 @@ pub(super) fn set_fill(
         }
         layer.set_fill_content(fill);
         changed = true;
-        match layer_rect(layer) {
-            // The fill preview lives in the row thumbnail, so the panel
-            // must refresh after an accepted edit.
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
-        }
+        Edit::layer(&path, true)
     });
     changed
 }
@@ -285,24 +275,16 @@ pub(super) fn apply_swatch_to_selected_layers(view: Pin<&mut PictureView>, color
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
-        let mut damage = Some(Vec::new());
+        let damage = Edit::changing_layers(doc, rust.layer_target.selected().to_vec(), true);
         let mut changed = false;
         for path in rust.layer_target.selected() {
-            let before = pictura_render::damage::content_influence(doc, path);
-            if recolor_layer(doc, path, [r, g, b]) {
-                changed = true;
-                let after = pictura_render::damage::content_influence(doc, path);
-                let region = pictura_render::damage::union(before, after);
-                damage = damage.zip(region).map(|(mut rects, rect)| {
-                    rects.push(rect);
-                    rects
-                });
-            }
+            changed |= recolor_layer(doc, path, [r, g, b]);
         }
-        if !changed {
-            return Edit::None;
+        if changed {
+            damage
+        } else {
+            Edit::None
         }
-        damage.map_or(Edit::Full, |rects| Edit::regions(rects, true))
     });
 }
 
@@ -326,8 +308,9 @@ pub(super) fn apply_swatch_drop(view: Pin<&mut PictureView>, target: &QString, c
                 || matches!(layer.fill_content(), Some(FillContent::Solid(_)))
         });
         if editable_color {
+            let damage = Edit::changing_layers(doc, vec![target.clone()], true);
             accepted = recolor_layer(doc, &target, [r, g, b]);
-            return if accepted { Edit::Full } else { Edit::None };
+            return if accepted { damage } else { Edit::None };
         }
 
         let Some(layer) = fill_layer(
@@ -351,8 +334,9 @@ pub(super) fn apply_swatch_drop(view: Pin<&mut PictureView>, target: &QString, c
             return Edit::None;
         }
         accepted = true;
+        let edit = crate::cxxqt_object::edit::insertion_edit(doc, &created);
         rust.select_only_layer(&created);
-        Edit::Structural { damage: None }
+        edit
     });
     accepted
 }
@@ -400,12 +384,7 @@ pub(super) fn set_layer_fill_pattern(
         };
         layer.set_fill_content(fill);
         changed = true;
-        match layer_rect(layer) {
-            // The fill preview lives in the row thumbnail, so the panel
-            // must refresh after an accepted edit.
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
-        }
+        Edit::layer(&path, true)
     });
     changed
 }

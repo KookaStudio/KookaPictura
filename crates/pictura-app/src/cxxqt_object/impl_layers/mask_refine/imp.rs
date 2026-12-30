@@ -68,33 +68,21 @@ pub(super) fn edit(
     let Some(path) = view.rust().layer_target.single().map(str::to_string) else {
         return false;
     };
-    let before = view
-        .rust()
-        .session
-        .doc
-        .as_ref()
-        .and_then(|doc| pictura_render::damage::influence(doc, &path));
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return false;
+    };
+    let damage = Edit::changing_layers(doc, vec![path.clone()], commit);
     let changed = {
         let mut rust = view.as_mut().rust_mut();
         rust.session.doc.as_mut().is_some_and(|doc| set(doc, &path))
     };
-    let after = view
-        .rust()
-        .session
-        .doc
-        .as_ref()
-        .and_then(|doc| pictura_render::damage::influence(doc, &path));
-    let region = pictura_render::damage::union(before, after).map(|rect| vec![rect]);
     if !commit && (changed || pending) {
         view.as_mut()
             .rust_mut()
             .session
             .pending_previews
             .mask_refine = Some(label);
-        view.as_mut().preview(|_| match region {
-            Some(rects) => Edit::regions(rects, false),
-            None => Edit::Full,
-        });
+        view.as_mut().preview(|_| damage);
     } else if commit && (changed || pending) {
         // An earlier preview already changed the document without a history
         // state, so the commit must not narrow history to this call's region.
@@ -103,10 +91,7 @@ pub(super) fn edit(
             .session
             .pending_previews
             .mask_refine = Some(label);
-        view.as_mut().edit(label, |_| match region {
-            Some(rects) => Edit::regions(rects, true),
-            None => Edit::Full,
-        });
+        view.as_mut().edit(label, |_| damage);
         view.as_mut()
             .rust_mut()
             .session

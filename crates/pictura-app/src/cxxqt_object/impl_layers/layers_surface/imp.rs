@@ -30,7 +30,7 @@ pub(super) fn lock_group_layers_run(mut view: Pin<&mut PictureView>, group_path:
         if changed == 0 {
             Edit::None
         } else {
-            Edit::Full
+            Edit::Meta
         }
     });
     changed as i32

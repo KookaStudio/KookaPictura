@@ -138,7 +138,8 @@ pub(super) struct CommitJob {
     quick_state: Option<quick_mask::QuickState>,
     deselect_on_commit: bool,
     vanishing_planes: Option<super::super::vanishing_point::PendingPlanes>,
-    restore_composite: bool,
+    // None for an overlay, Some(None) for unbounded preview damage.
+    restore_region: Option<Option<PsdRect>>,
     last_filter: Option<(String, Vec<f64>)>,
     label: String,
 }
@@ -313,21 +314,13 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let Some((doc, mask)) = pre_preview_sources(rust) else {
         return false;
     };
-    let restore_composite = rust.session.live.filter_preview().is_some()
-        || rust.session.live.mask_filter_preview().is_some();
-    // The live layer goes back to its pre-preview pixels; the worker filters
-    // the same pixels and its document replaces this one on finish.
-    if let (Some(preview), Some(live)) = (
-        rust.session.live.take_filter_preview(),
-        rust.session.doc.as_mut(),
-    ) {
-        if let Some(layer) = pictura_render::resolve_path_mut(live, &preview.layer_path) {
-            preview.baseline.restore(layer);
-        }
-    }
-    if mask_target {
-        let _ = cancel_filter_preview(rust);
-    }
+    // A previous preview may have grown the layer. Restore both the pixels
+    // and the original extent before starting the worker.
+    let restore_region = if rust.session.live.filter_preview().is_some() || mask_target {
+        cancel_filter_preview(rust)
+    } else {
+        None
+    };
     rust.filters.set_proxy(None);
     let source_state = commit_source_state(rust);
     let mut preview = rust.filter_jobs.preview.take();
@@ -458,7 +451,7 @@ pub(in crate::cxxqt_object) fn commit_op_start(
         quick_state: None,
         deselect_on_commit: false,
         vanishing_planes: None,
-        restore_composite,
+        restore_region,
         label: job_label,
     });
     true
@@ -657,9 +650,8 @@ pub(super) fn refuse_commit(mut view: Pin<&mut PictureView>, started: bool) -> b
             if rust.filter_jobs.commit_status.is_ok() {
                 rust.filter_jobs.commit_status = ErrorCode::InvalidArg.status();
             }
-            let _ = cancel_filter_preview(&mut rust);
         }
-        view.as_mut().recomposite();
+        view.as_mut().restore_filter_preview();
     }
     started
 }
@@ -1053,27 +1045,30 @@ pub(in crate::cxxqt_object) fn test_commit_finish(
         quick_state: None,
         deselect_on_commit: false,
         vanishing_planes: None,
-        restore_composite: false,
+        restore_region: None,
         label: "Filter".into(),
     });
     commit_finish(rust).ok().flatten()
 }
 
 pub(super) fn filter_commit_finish(mut view: Pin<&mut PictureView>) -> bool {
-    let restore_composite = view
-        .rust()
-        .filter_jobs
-        .commit
-        .as_ref()
-        .is_some_and(|job| job.restore_composite);
+    let restore_region = view.rust().filter_jobs.commit.as_ref().and_then(|job| {
+        job.restore_region.map(|region| {
+            if commit_source_state(view.rust()) == job.source_state {
+                region
+            } else {
+                None
+            }
+        })
+    });
     let landed = {
         let mut rust = view.as_mut().rust_mut();
         commit_finish(&mut rust)
     };
     match landed {
         Err(()) => {
-            if restore_composite {
-                view.as_mut().recomposite();
+            if let Some(region) = restore_region {
+                view.as_mut().refresh_filter_region(region);
             } else {
                 // Staged work and overlay previews leave the baseline composite intact.
                 view.as_mut().changed();

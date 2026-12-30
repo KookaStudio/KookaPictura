@@ -76,10 +76,7 @@ pub(crate) fn run(
     let Some(region) = region else {
         return false;
     };
-    let outcome = match region {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    };
+    let outcome = Edit::region_or_full(region, false);
     match label {
         Some(label) => {
             view.as_mut().edit(label, |_| outcome);

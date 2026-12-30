@@ -150,20 +150,11 @@ pub(super) fn save_selection_shape(
             };
             written.default_color = 0;
             written.data = Some(base.data);
-            let mask_rect = written.rect;
+            let edit = Edit::mask_change(doc, &path);
             if !pictura_render::replace_layer_mask(doc, &path, written) {
                 return Edit::None;
             }
-            match pictura_render::damage::influence(doc, &path) {
-                Some(rect) => Edit::Regions {
-                    rects: vec![rect],
-                    // The write replaces the whole mask plane; the composite
-                    // influence is smaller than the changed mask tiles.
-                    hint: Some(vec![mask_rect]),
-                    notify: true,
-                },
-                None => Edit::Full,
-            }
+            rust.resolve_layers(edit)
         }
     }
 }

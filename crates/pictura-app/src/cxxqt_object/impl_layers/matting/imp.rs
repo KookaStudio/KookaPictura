@@ -51,10 +51,10 @@ pub(super) fn run(mut view: Pin<&mut PictureView>, op: MattingOp, label: &str) -
     let edit = view
         .as_mut()
         .edit(label, |rust| match apply_matte(rust, op) {
-            Some(Ok(())) => Edit::Full,
+            Some(Ok(())) => Edit::layer(rust.layer_target.single().unwrap_or_default(), true),
             _ => Edit::None,
         });
-    matches!(edit, Edit::Full)
+    !matches!(edit, Edit::None)
 }
 
 pub(super) fn layer_remove_black_matte(view: Pin<&mut PictureView>) -> bool {

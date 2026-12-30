@@ -153,12 +153,14 @@ impl qobject::PictureView {
         }
         // The outgoing session's floating layer goes back into the document,
         // so the display has to follow the swap.
-        let was_lifted = self
-            .rust()
-            .session
-            .live
-            .transform()
-            .is_some_and(|session| session.lifted.is_some());
+        let outgoing = self.rust().session.live.transform().and_then(|session| {
+            let (source, _) = session.lifted.as_ref()?;
+            let doc = self.rust().session.doc.as_ref()?;
+            Some(Edit::layer_union(
+                doc,
+                &[source.clone(), session.path.clone()],
+            ))
+        });
         let original = if content_aware {
             self.rust().session.doc.as_ref().cloned()
         } else {
@@ -204,8 +206,15 @@ impl qobject::PictureView {
             rust.session.live.set_transform(session);
             rust.movement.controls = false;
         }
-        if was_lifted {
-            self.as_mut().recomposite();
+        if let Some(old) = outgoing {
+            self.as_mut().preview(|rust| {
+                let current = rust.session.doc.as_ref().and_then(|doc| {
+                    let mut paths = members;
+                    paths.push(path);
+                    Edit::layer_union(doc, &paths)
+                });
+                Edit::region_or_full(pictura_render::damage::union(old, current), true)
+            });
         }
         true
     }
@@ -443,7 +452,8 @@ impl qobject::PictureView {
         }
         let mut session = self.as_mut().rust_mut().session.live.take_transform();
         let lifted = session.as_mut().and_then(|session| session.lifted.take());
-        if let Some((_, before)) = lifted {
+        if let Some((source, before)) = lifted {
+            let damage = Edit::changing_layers(&before, vec![source], true);
             let changed = match (self.as_mut().rust_mut().session.doc.as_mut(), &warp) {
                 (Some(doc), Some(warp)) => pictura_render::transform_layer_warp(
                     doc,
@@ -473,7 +483,7 @@ impl qobject::PictureView {
                     .is_some_and(|doc| pictura_render::merge_lifted(doc, &path));
             if !merged {
                 self.as_mut().rust_mut().session.doc.set(Some(*before));
-                self.as_mut().recomposite();
+                self.as_mut().preview(|_| damage);
                 self.as_mut().clear_transform_preview();
                 return false;
             }
@@ -484,7 +494,7 @@ impl qobject::PictureView {
             // A lifted transform changes pixels, not the layer tree, so it
             // keeps the link set; only the pixels moved.
             self.as_mut()
-                .commit_transform_edit(&history_label, true, |_| Edit::Full);
+                .commit_transform_edit(&history_label, true, |_| damage);
             if !self.rust().move_composite_pending() {
                 self.as_mut().move_committed();
             }
@@ -502,6 +512,9 @@ impl qobject::PictureView {
             preview_quad,
             orig_rect,
         );
+        let edit = self.rust().session.doc.as_ref().map_or(Edit::None, |doc| {
+            transform_group_edit(doc, &members, orig_rect)
+        });
         let changed = self
             .as_mut()
             .rust_mut()
@@ -511,9 +524,6 @@ impl qobject::PictureView {
             .is_some_and(|doc| (apply)(doc));
         if changed {
             self.as_mut().rust_mut().session.last_transform = repeat;
-            let edit = self.rust().session.doc.as_ref().map_or(Edit::Full, |doc| {
-                transform_group_edit(doc, &members, orig_rect)
-            });
             self.as_mut()
                 .commit_transform_edit(&history_label, true, |_| edit);
             if !self.rust().move_composite_pending() {

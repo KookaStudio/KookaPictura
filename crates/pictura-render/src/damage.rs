@@ -50,6 +50,16 @@ pub fn influence(doc: &Document, path: &str) -> Option<PsdRect> {
 /// and every knockout still resolves pixel by pixel: a document with a knockout
 /// stays bounded, which a structural edit cannot claim.
 pub fn content_influence(doc: &Document, path: &str) -> Option<PsdRect> {
+    layer_reach(doc, path, true)
+}
+
+/// When the stack stays fixed, clipped members can only show through the
+/// base's alpha. No member is released and no knockout base is reassigned.
+pub fn in_place_influence(doc: &Document, path: &str) -> Option<PsdRect> {
+    layer_reach(doc, path, false)
+}
+
+fn layer_reach(doc: &Document, path: &str, include_run: bool) -> Option<PsdRect> {
     let layer = resolve_path(doc, path)?;
     let index: usize = path.rsplit('/').next()?.parse().ok()?;
     let siblings: &[Layer] = match parent_path(path) {
@@ -65,6 +75,9 @@ pub fn content_influence(doc: &Document, path: &str) -> Option<PsdRect> {
         }
     }
     let mut rect = influence_of(doc, layer)?;
+    if !include_run && !layer.clipping {
+        return rect.clip_to(doc.width, doc.height);
+    }
     for above in siblings.iter().skip(index + 1) {
         if !above.clipping {
             break;
@@ -74,14 +87,14 @@ pub fn content_influence(doc: &Document, path: &str) -> Option<PsdRect> {
     rect.clip_to(doc.width, doc.height)
 }
 
-/// [`content_influence`], trimmed to the inked pixels of a type layer whose
+/// [`in_place_influence`], trimmed to the inked pixels of a type layer whose
 /// raster nearly fills the canvas.
 ///
 /// A paragraph box can be document-sized around a few words. Its transparent
 /// pixels composite to nothing, so the trim holds only while the reach is the
-/// raster alone: effects or a clipped run keep the untrimmed rectangle.
+/// raster alone: effects keep the untrimmed rectangle.
 pub fn ink_influence(doc: &Document, path: &str) -> Option<PsdRect> {
-    let rect = content_influence(doc, path)?;
+    let rect = in_place_influence(doc, path)?;
     let canvas = area(canvas_rect(doc));
     if area(rect).saturating_mul(4) < canvas.saturating_mul(3) {
         return Some(rect);
@@ -261,7 +274,8 @@ fn influence_of(doc: &Document, layer: &Layer) -> Option<PsdRect> {
     Some(rect)
 }
 
-fn merge_overlapping(rects: Vec<PsdRect>) -> Vec<PsdRect> {
+/// Coalesce overlapping damage while keeping distant targets separate.
+pub fn merge_overlapping(rects: Vec<PsdRect>) -> Vec<PsdRect> {
     let mut out: Vec<PsdRect> = Vec::new();
     for mut rect in rects {
         let mut at = 0;

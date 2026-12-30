@@ -4,7 +4,6 @@ use super::super::filter_tools::smart_apply;
 use super::super::image_view::masks::positioned_coverage_thumbnail;
 use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
 use crate::cxxqt_object::edit::{structural, Edit};
-use crate::cxxqt_object::geometry::layer_has_effects;
 use crate::cxxqt_object::impl_core::Outcome;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
@@ -195,7 +194,7 @@ pub(super) fn preview_blending(
     index: usize,
     opacity: u8,
     mode: BlendMode,
-) -> Option<(PsdRect, bool)> {
+) -> Option<PsdRect> {
     let path = base_path(path);
     {
         let doc = rust.session.doc.as_ref()?;
@@ -237,21 +236,18 @@ pub(super) fn preview_blending(
             filter.opacity = opacity;
         }
     });
-    let full = layer_has_effects(layer);
     rust.session.live.set_filter_preview(FilterPreview {
         layer_path: path.to_string(),
         baseline,
         rect,
         source: PreviewSource::Filter,
     });
-    Some((rect, full))
+    Some(rect)
 }
 
 pub(super) struct AppliedBlending {
     pub(super) changed: bool,
     pub(super) restored_preview: bool,
-    pub(super) region: Option<PsdRect>,
-    pub(super) full: bool,
 }
 
 pub(super) fn apply_blending(
@@ -293,20 +289,14 @@ pub(super) fn apply_blending(
         return Some(AppliedBlending {
             changed: false,
             restored_preview,
-            region: None,
-            full: false,
         });
     }
     if pictura_codec::set_smart_filter_blending(layer, index, mode, opacity).is_err() {
         return None;
     }
-    let full = layer_has_effects(layer);
-    let region = pictura_render::damage::influence(doc, path);
     Some(AppliedBlending {
         changed: true,
         restored_preview,
-        region,
-        full,
     })
 }
 
@@ -410,17 +400,9 @@ pub(super) fn set_layer_smart_filter_visible(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut()
-            .edit("Smart Filter Visibility", |_| match region {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            });
+        view.as_mut().edit("Smart Filter Visibility", |_| {
+            Edit::layer(base_path(&path), true)
+        });
     }
     changed
 }
@@ -436,17 +418,9 @@ pub(super) fn set_layer_smart_filters_enabled(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut()
-            .edit("Smart Filter Visibility", |_| match region {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            });
+        view.as_mut().edit("Smart Filter Visibility", |_| {
+            Edit::layer(base_path(&path), true)
+        });
     }
     changed
 }
@@ -487,15 +461,8 @@ pub(super) fn delete_layer_smart_filter(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut().edit("Delete Smart Filter", |_| match region {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
+        view.as_mut().edit("Delete Smart Filter", |_| {
+            Edit::layer(base_path(&path), true)
         });
     }
     changed
@@ -511,15 +478,8 @@ pub(super) fn clear_layer_smart_filters(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut().edit("Clear Smart Filters", |_| match region {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
+        view.as_mut().edit("Clear Smart Filters", |_| {
+            Edit::layer(base_path(&path), true)
         });
     }
     changed
@@ -622,12 +582,8 @@ pub(super) fn set_layer_smart_filter_mask_enabled(
     {
         return false;
     }
-    let region = pictura_render::damage::influence(doc, path);
     view.as_mut()
-        .edit("Filter Mask Visibility", |_| match region {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
-        });
+        .edit("Filter Mask Visibility", |_| Edit::layer(path, true));
     true
 }
 
@@ -670,11 +626,8 @@ pub(super) fn add_layer_smart_filter_mask(
     if !pictura_render::add_smart_filter_mask(doc, path, selection) {
         return false;
     }
-    let region = pictura_render::damage::influence(doc, path);
-    view.as_mut().edit("Add Filter Mask", |_| match region {
-        Some(rect) => Edit::regions(vec![rect], true),
-        None => Edit::Full,
-    });
+    view.as_mut()
+        .edit("Add Filter Mask", |_| Edit::layer(path, true));
     true
 }
 
@@ -688,15 +641,8 @@ pub(super) fn delete_layer_smart_filter_mask(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut().edit("Delete Filter Mask", |_| match region {
-            Some(rect) => Edit::regions(vec![rect], true),
-            None => Edit::Full,
+        view.as_mut().edit("Delete Filter Mask", |_| {
+            Edit::layer(base_path(&path), true)
         });
     }
     changed
@@ -719,17 +665,9 @@ pub(super) fn reorder_layer_smart_filter(
         None => false,
     };
     if changed {
-        let region = view
-            .rust()
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, base_path(&path)));
-        view.as_mut()
-            .edit("Reorder Smart Filters", |_| match region {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            });
+        view.as_mut().edit("Reorder Smart Filters", |_| {
+            Edit::layer(base_path(&path), true)
+        });
     }
     changed
 }
@@ -753,16 +691,10 @@ pub(super) fn smart_filter_blend_preview(
         let mut rust = view.as_mut().rust_mut();
         preview_blending(&mut rust, &path, index, opacity, mode)
     };
-    let Some((rect, full)) = region else {
+    if region.is_none() {
         return false;
-    };
-    view.preview(|_| {
-        if full {
-            Edit::Full
-        } else {
-            Edit::regions(vec![rect], false)
-        }
-    });
+    }
+    view.preview(|_| Edit::layer(base_path(&path), false));
     true
 }
 
@@ -789,18 +721,11 @@ pub(super) fn smart_filter_blend_apply(
         return false;
     };
     if outcome.changed {
-        let edit = if outcome.full {
-            Edit::Full
-        } else {
-            match outcome.region {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            }
-        };
+        let edit = Edit::layer(base_path(&path), true);
         view.as_mut()
             .edit("Smart Filter Blending Options", |_| edit);
     } else if outcome.restored_preview {
-        view.preview(|_| Edit::Full);
+        view.preview(|_| Edit::layer(base_path(&path), true));
     }
     true
 }
@@ -813,10 +738,7 @@ pub(super) fn smart_filter_blend_cancel(mut view: Pin<&mut PictureView>) -> bool
     let Some(rect) = restored else {
         return false;
     };
-    view.preview(|_| match rect {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    });
+    view.preview(|_| Edit::region_or_full(rect, false));
     true
 }
 
@@ -1044,8 +966,7 @@ mod tests {
         let doc = preserved_smart_filter_doc();
         let base = pictura_render::composite_rgba(&doc);
         let mut rust = rust_with_doc(doc);
-        let (rect, _) =
-            preview_blending(&mut rust, "0", 0, 25, BlendMode::Multiply).expect("preview");
+        let rect = preview_blending(&mut rust, "0", 0, 25, BlendMode::Multiply).expect("preview");
         assert_eq!(rect.width(), 4);
         assert!(rust.session.live.filter_preview().is_some());
         let previewed = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());

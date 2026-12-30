@@ -1,4 +1,4 @@
-use super::super::{content_edit, content_reach, joined, layer_spec, release_positional_state};
+use super::super::{layer_spec, release_positional_state};
 use crate::cxxqt_object::qobject::PictureView;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -38,7 +38,7 @@ pub(in crate::cxxqt_object::type_tools) fn type_dynamic_commit(
         return false;
     };
     let path = path.to_string();
-    let before = content_reach(&view, &path);
+    let edit = view.rust().type_change(&path);
     let replaced = view
         .as_mut()
         .rust_mut()
@@ -47,8 +47,6 @@ pub(in crate::cxxqt_object::type_tools) fn type_dynamic_commit(
         .as_mut()
         .is_some_and(|doc| pictura_render::replace_type_layer(doc, &path, &next));
     if replaced {
-        let after = content_reach(&view, &path);
-        let edit = content_edit(&view, joined(before, after));
         release_positional_state(view.as_mut());
         view.as_mut().edit("Dynamic Text", |_| edit);
     }

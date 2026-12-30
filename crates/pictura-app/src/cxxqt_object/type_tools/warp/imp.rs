@@ -1,8 +1,6 @@
 use super::*;
 
-use super::super::{
-    content_edit, content_reach, ffi::TypeSetting, joined, layer_spec, release_positional_state,
-};
+use super::super::{ffi::TypeSetting, layer_spec, release_positional_state};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -82,9 +80,7 @@ pub(super) fn set_warp(mut view: Pin<&mut PictureView>, path: &QString, warp: Te
     true
 }
 
-/// Show a warp preview that touched `rects`; nothing is recorded.
-fn present(mut view: Pin<&mut PictureView>, rects: Option<Vec<pictura_core::PsdRect>>) {
-    let edit = content_edit(&view, rects);
+fn present(mut view: Pin<&mut PictureView>, edit: crate::cxxqt_object::edit::Edit) {
     view.as_mut().clear_link_sets();
     view.as_mut().preview(|_| edit);
 }
@@ -99,11 +95,10 @@ pub(super) fn type_warp_preview(
     vertical: bool,
 ) -> bool {
     let path_string = path.to_string();
-    let before = content_reach(&view, &path_string);
+    let edit = view.rust().type_change(&path_string);
     let changed = set_warp(view.as_mut(), path, warp_of(style, bend, h, v, vertical));
     if changed {
-        let after = content_reach(&view, &path_string);
-        present(view, joined(before, after));
+        present(view, edit);
     }
     changed
 }
@@ -112,7 +107,7 @@ pub(super) fn type_warp_cancel(mut view: Pin<&mut PictureView>) -> bool {
     let Some((path, layer)) = view.as_mut().rust_mut().tools.take_warp() else {
         return false;
     };
-    let before = content_reach(&view, &path);
+    let edit = view.rust().type_change(&path);
     let restored = view
         .as_mut()
         .rust_mut()
@@ -123,8 +118,7 @@ pub(super) fn type_warp_cancel(mut view: Pin<&mut PictureView>) -> bool {
         .map(|slot| *slot = layer)
         .is_some();
     if restored {
-        let after = content_reach(&view, &path);
-        present(view, joined(before, after));
+        present(view, edit);
     }
     restored
 }
@@ -139,12 +133,10 @@ pub(super) fn type_warp_commit(
     vertical: bool,
 ) -> bool {
     let path_string = path.to_string();
-    let before = content_reach(&view, &path_string);
+    let edit = view.rust().type_change(&path_string);
     let committed = set_warp(view.as_mut(), path, warp_of(style, bend, h, v, vertical));
     view.as_mut().rust_mut().tools.set_warp(None);
     if committed {
-        let after = content_reach(&view, &path_string);
-        let edit = content_edit(&view, joined(before, after));
         release_positional_state(view.as_mut());
         view.as_mut().edit("Warp Text", |_| edit);
     }

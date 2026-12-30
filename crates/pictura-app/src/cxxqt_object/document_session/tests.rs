@@ -654,6 +654,8 @@ fn replacement_preserves_filter_and_clears_preview_caches() {
     view.movement.seed_base((3, 5), "");
     view.placement
         .begin(crate::cxxqt_object::state::PendingVectorPlace {
+            path: "0".into(),
+            initial_reach: None,
             doc: doc(),
             target: view.layer_target.clone(),
             generation: view.session.document_generation,

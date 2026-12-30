@@ -438,7 +438,7 @@ pub fn convert_linked_source(
             });
             if let Some(doc) = staged {
                 rust.session.doc.set(Some(doc));
-                Edit::Full
+                Edit::layer(&path.to_string(), true)
             } else {
                 Edit::None
             }
