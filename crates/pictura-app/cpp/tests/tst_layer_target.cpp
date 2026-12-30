@@ -11,6 +11,7 @@
 #include <QtCore/QMimeData>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QStringList>
 #include <QtGui/QDragEnterEvent>
 #include <QtGui/QDragMoveEvent>
@@ -968,8 +969,12 @@ void LayerTargetTest::clickingEmptySpaceClearsCurrentRow()
     QVERIFY(model != nullptr);
     const QModelIndex last = model->index(model->rowCount() - 1, 0);
     QVERIFY(last.isValid());
-    // Click in the middle of the empty band below the last row; its height
-    // follows the panel's share of the column, not a fixed margin.
+    // The Adjustments grid can wrap and leave the Layers tree only two rows.
+    const int minimum = tree->minimumHeight();
+    const auto restoreHeight = qScopeGuard([tree, minimum] { tree->setMinimumHeight(minimum); });
+    const int chrome = tree->height() - tree->viewport()->height();
+    tree->setMinimumHeight(chrome + (model->rowCount() + 1) * tree->visualRect(last).height());
+    QCoreApplication::processEvents();
     const int rowsBottom = tree->visualRect(last).bottom();
     QVERIFY2(rowsBottom + 2 < tree->viewport()->height(),
              "the tree leaves no empty space below the rows");

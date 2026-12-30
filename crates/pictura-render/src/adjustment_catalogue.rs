@@ -4,8 +4,8 @@
 
 use pictura_codec::layer_content::defaults::{
     black_white_dialog, brightness_contrast_dialog, brightness_contrast_layer,
-    channel_mixer_dialog, color_balance_dialog, color_lookup_dialog, curves_dialog,
-    exposure_dialog, gradient_map_dialog, gradient_map_layer, hue_saturation_dialog,
+    channel_mixer_dialog, clarity_dehaze_layer, color_balance_dialog, color_lookup_dialog,
+    curves_dialog, exposure_dialog, gradient_map_dialog, gradient_map_layer, hue_saturation_dialog,
     hue_saturation_layer, invert_layer, levels_dialog, light_dialog, photo_filter_dialog,
     photo_filter_layer, posterize_dialog, selective_color_dialog, shadows_highlights_dialog,
     threshold_dialog, vibrance_dialog, Defaults,
@@ -318,6 +318,19 @@ pub const ADJUSTMENT_CATALOGUE: &[AdjustmentEntry] = &[
         Some(light_dialog),
         inline(8),
     ),
+    AdjustmentEntry {
+        kind: AdjustmentKind::ClarityDehaze,
+        title: "Clarity and Dehaze",
+        image: ImageCommand::None,
+        layer: LayerEntry::Ellipsis,
+        panel_icon: Some("adjustments.clarity-dehaze"),
+        panel_menu: Some("Clarity and Dehaze"),
+        fill: false,
+        dialog_default: None,
+        layer_default: Some(clarity_dehaze_layer),
+        direct: None,
+        gpu: GpuRoute::None,
+    },
     direct(
         AdjustmentKind::Desaturate,
         "Desaturate",
@@ -474,6 +487,7 @@ mod tests {
                 "gradient-map",
                 "selective-color",
                 "light",
+                "clarity-dehaze",
             ]
         );
         for entry in layers {

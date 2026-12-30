@@ -30,6 +30,7 @@ recorded below. No test is `#[ignore]`d.
 | `PhotoFilter` | — | **no** | — | No faithful IM operator. |
 | `Vibrance` | — | **no** | — | No faithful IM operator. |
 | `ColorBalance` | — | **no** | — | No faithful IM operator. |
+| `ClarityDehaze` | — | **no** | — | Combined midtone luma curve and haze correction. |
 | `Light` | — | **no** | — | Linear-light exposure, then luma-weighted tone bands; no IM operator. |
 | `Auto` | — | **no** | — | Closed Auto Color Correction solver. |
 | `Invert` | `-negate` | yes | 0 | Identical `M - v` per channel. |

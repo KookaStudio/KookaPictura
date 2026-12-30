@@ -21,9 +21,10 @@ use crate::layer_content_budget::{self, optional, ContentError::Malformed, Conte
 use crate::{DescValue, PsdError};
 
 pub use basic::{
-    decode_solid_fill, encode_hue_saturation, encode_hue_saturation_params, encode_invert,
-    encode_photo_filter, encode_posterize, encode_solid_color_fill, encode_threshold,
-    hue_saturation_band, set_hue_saturation_band, HUE2_COLORIZE_MARKER, HUE_RANGE_BANDS,
+    decode_solid_fill, encode_clarity_dehaze, encode_hue_saturation, encode_hue_saturation_params,
+    encode_invert, encode_photo_filter, encode_posterize, encode_solid_color_fill,
+    encode_threshold, hue_saturation_band, set_hue_saturation_band, HUE2_COLORIZE_MARKER,
+    HUE_RANGE_BANDS,
 };
 pub use brightness_contrast::{
     encode_brightness_contrast, encode_brightness_contrast_legacy,
@@ -69,6 +70,7 @@ pub(crate) fn decode_adjustment_within(
         b"hue2" | b"hue " => return optional(basic::decode_hue_saturation_using(d, budget)),
         b"expA" => basic::decode_exposure(d),
         b"PkLt" => light::decode_light(d),
+        b"PkCD" => basic::decode_clarity_dehaze(d),
         b"phfl" => basic::decode_photo_filter(d),
         b"shdH" => basic::decode_shadows_highlights(d),
         b"shd2" => basic::decode_shadows_highlights_local(d),

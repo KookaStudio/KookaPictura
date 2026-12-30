@@ -85,3 +85,34 @@ fn light_malformed_block_composites_as_nothing() {
         assert_eq!(composite_rgba(&doc(4, 2, layers)).data, plain.data);
     }
 }
+
+#[test]
+fn clarity_dehaze_composite() {
+    let params = pictura_core::ClarityDehazeParams {
+        clarity: 70,
+        dehaze: 45,
+    };
+    let block = pictura_codec::encode_clarity_dehaze(params);
+    let render = |mask| {
+        let mut layers = backdrop();
+        layers.push(adjustment_layer(
+            "Haze",
+            block.key,
+            block.data.to_vec(),
+            255,
+            mask,
+        ));
+        composite_rgba(&doc(4, 2, layers))
+    };
+    let plain = composite_rgba(&doc(4, 2, backdrop()));
+    let mut expected = plain.clone();
+    pictura_adjust::apply(&Adjustment::ClarityDehaze(params), &mut expected).unwrap();
+    assert_ne!(expected.data, plain.data);
+    assert_eq!(render(None).data, expected.data);
+    let black = LayerMask {
+        rect: full(4, 2),
+        data: Some(vec![0; 8].into()),
+        ..Default::default()
+    };
+    assert_eq!(render(Some(black)).data, plain.data);
+}

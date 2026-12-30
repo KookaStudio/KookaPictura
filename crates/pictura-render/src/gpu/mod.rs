@@ -519,6 +519,7 @@ pub(super) fn inline_params(adjustment: &Adjustment) -> Option<InlineAdjust> {
         | Adjustment::ChannelMixer(_)
         | Adjustment::ColorLookup(_)
         | Adjustment::Light(_)
+        | Adjustment::ClarityDehaze(_)
         | Adjustment::ShadowsHighlights(_)
         | Adjustment::SelectiveColor(_)
         | Adjustment::GradientMap(_)

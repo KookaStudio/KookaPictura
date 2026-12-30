@@ -637,6 +637,10 @@ GPU السائق: %5</translation>
             <translation>الكروم</translation>
         </message>
         <message>
+            <source>Clarity and Dehaze</source>
+            <translation>الوضوح وإزالة الضباب</translation>
+        </message>
+        <message>
             <source>Clear</source>
             <translation>واضح</translation>
         </message>

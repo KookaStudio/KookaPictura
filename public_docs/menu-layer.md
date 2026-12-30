@@ -115,6 +115,7 @@ editable.
 | Gradient Map | `—` | Adds an editable adjustment layer for Gradient Map. | [Guide](adjustment-layers.md) |
 | Selective Color | `—` | Adds an editable adjustment layer for Selective Color. | [Guide](adjustment-layers.md) |
 | Light | `—` | Adds an editable adjustment layer for Light. | [Guide](adjustment-layers.md) |
+| Clarity and Dehaze | `—` | Adds an editable layer for midtone contrast and haze correction. | [Guide](adjustment-layers.md) |
 
 ## Layer Mask
 
@@ -373,6 +374,7 @@ layer.new.adjustment.layer.threshold
 layer.new.adjustment.layer.gradient.map
 layer.new.adjustment.layer.selective.color
 layer.new.adjustment.layer.light
+layer.new.adjustment.layer.clarity.and.dehaze
 layer.contentOptions
 layer.mask.revealAll
 layer.mask.hideAll

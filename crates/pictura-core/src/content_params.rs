@@ -167,6 +167,19 @@ impl Default for ChannelMixerParams {
     }
 }
 
+/// Signed Clarity and Dehaze slider positions, each in -100..=100.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClarityDehazeParams {
+    pub clarity: i16,
+    pub dehaze: i16,
+}
+
+impl ClarityDehazeParams {
+    pub fn is_valid(self) -> bool {
+        (-100..=100).contains(&self.clarity) && (-100..=100).contains(&self.dehaze)
+    }
+}
+
 /// The Light adjustment (#1517): the Camera Raw Basic panel's Light group.
 /// Exposure is in stops (`-5..=5`); the other five are `-100..=100`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -541,6 +554,7 @@ pub enum Adjustment {
     /// Light (`PkLt`, project-owned): Exposure, Contrast and the four tone
     /// bands, rendered by the kernel shared with Pictura Raw's Basic stage.
     Light(LightParams),
+    ClarityDehaze(ClarityDehazeParams),
     /// Image > Adjustments > Replace Color (#164): an HSL shift feathered by
     /// each pixel's colour match to the sampled colours. Dialog-only, so it
     /// has no PSD encoding; native-depth apply refuses it.
