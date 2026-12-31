@@ -143,6 +143,28 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "ci-qt-pipeline"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_qt_pipeline.py --self-check"
+script = "scripts/ci_qt_pipeline.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
+id = "ci-qt-shards"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_qt_shards.py --self-check"
+script = "scripts/ci_qt_shards.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "clippy"
 scope = "build"
 cost = "expensive"

@@ -8,7 +8,7 @@ Defines how CI reuses the Qt headless build tree without accepting stale outputs
 
 ### Requirement: The Qt headless build tree is cacheable as one incremental unit
 
-The `qt-headless` job SHALL restore the complete CMake build tree as one cache unit. The unit SHALL include Corrosion's Cargo build and target output, generated cxx-qt headers, moc and autogen output, FetchContent sources, Ninja state, and the application and Qt Test executables. Cache identity SHALL cover the runner image and architecture, Rust and C++ toolchains, Qt installation, CMake, Ninja, Cargo lockfile and manifests, build-graph inputs, Cargo profile, and configure flags.
+The `qt-build` job SHALL restore the complete CMake build tree as one cache unit. The unit SHALL include Corrosion's Cargo build and target output, generated cxx-qt headers, moc and autogen output, FetchContent sources, Ninja state, and the application and Qt Test executables. Cache identity SHALL cover the runner image and architecture, Rust and C++ toolchains, Qt installation, CMake, Ninja, Cargo lockfile and manifests, build-graph inputs, Cargo profile, and configure flags.
 
 #### Scenario: a compatible warm tree is restored [cbt_cache_contents]
 
@@ -22,22 +22,22 @@ The `qt-headless` job SHALL restore the complete CMake build tree as one cache u
 
 ### Requirement: Only the default branch saves and one writer owns the tree
 
-CI SHALL submit a build-tree cache save only for runs on `master`. Pull requests and manual non-default runs SHALL restore without saving. A quota refusal SHALL be reported and SHALL NOT fail an otherwise successful build. The `qt-headless` job SHALL have one build writer, with configure, build, test, manifest creation, and cache save running in order. Cache keys SHALL be unique per successful default-branch run while retaining a stable restore prefix.
+CI SHALL submit a build-tree cache save only for runs on `master`. Pull requests and manual non-default runs SHALL restore without saving. A quota refusal SHALL be reported and SHALL NOT fail an otherwise successful build. The `qt-build` job SHALL have one build writer, with configuration and build before test distribution. The qt-headless gate SHALL create the manifest and save only after tests succeed. Cache keys SHALL be unique per successful default-branch run while retaining a stable restore prefix.
 
 #### Scenario: a pull request restores but does not save [cbt_pr_no_save]
 
-- **WHEN** CI runs `qt-headless` for a pull request
+- **WHEN** CI runs the Qt pipeline for a pull request
 - **THEN** it can restore a compatible default-branch entry and does not save a new entry
 
 #### Scenario: a successful default-branch run submits one save [cbt_master_save]
 
-- **WHEN** all `qt-headless` build and test steps succeed on `master`
+- **WHEN** all Qt build and test steps succeed on `master`
 - **THEN** CI submits one uniquely keyed save under the stable restore prefix, records whether quota accepted it, and keeps the build result independent of a quota refusal
 
 #### Scenario: no concurrent writer mutates the tree [cbt_single_writer]
 
-- **WHEN** a `qt-headless` run configures, builds, tests, and saves its tree
-- **THEN** no second build or cache writer in that job mutates the same tree
+- **WHEN** the Qt pipeline configures, builds, tests, and saves its tree
+- **THEN** no second build or cache writer in the pipeline mutates the same tree
 
 ### Requirement: A restored tree must prove it is complete and compatible
 
@@ -160,3 +160,11 @@ CI SHALL report available repository cache usage and eviction pressure without b
 
 - **WHEN** a pull request closes with or without a merge
 - **THEN** cleanup removes only caches scoped to that pull request and leaves unrelated entries intact
+
+### Requirement: Publish distributed Qt caches only after success
+
+Only master SHALL transfer the full build tree for cache publication. The aggregate job SHALL save the tree only after successful build and tests. Cache service failures SHALL remain nonfatal.
+
+#### Scenario: Cache publication [publish]
+- **WHEN** the distributed build completes
+- **THEN** pull requests never transfer the full tree and only a successful master run can publish it

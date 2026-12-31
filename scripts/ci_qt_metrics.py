@@ -140,6 +140,16 @@ def collect(directory, env):
     }
     for stage, seconds in re.findall(r"^timing: (\w+)=([0-9]+\.[0-9]+)s$", log, re.M):
         metrics[f"stage_{stage}_seconds"] = float(seconds)
+    if env.get("QT_STARTED"):
+        metrics["time_to_last_shard_seconds"] = None
+        try:
+            shards = json.loads(read_text(directory / "qt-shard-metrics.json"))
+            if len(shards["shards"]) == 4:
+                end = shards["finished_at"]
+                metrics["time_to_last_shard_seconds"] = round(end - float(env["QT_STARTED"]), 3)
+                metrics["stage_ctest_seconds"] = round(end - shards["started_at"], 3)
+        except (ValueError, KeyError, TypeError):
+            pass
     for name in ("hits", "misses", "hit_rate_percent", "rust_hits", "rust_misses",
                  "rust_hit_rate_percent", "cpp_hits", "cpp_misses", "cpp_hit_rate_percent",
                  "writes", "write_errors", "effective_mode"):
@@ -197,6 +207,13 @@ def check_report():
         publish(root, env)
         metrics = json.loads(read_text(root / "qt-build-cache-metrics.json"))
         assert metrics["build_duration_seconds"] == 1.75 and metrics["ninja_edges"] == 1
+        clock = {"QT_STARTED": "100"}
+        assert collect(root, clock)["time_to_last_shard_seconds"] is None
+        (root / "qt-shard-metrics.json").write_text(json.dumps({
+            "shards": [{}, {}, {}, {}], "started_at": 125, "finished_at": 140.5,
+        }))
+        assert collect(root, clock)["time_to_last_shard_seconds"] == 40.5
+        assert collect(root, clock)["stage_ctest_seconds"] == 15.5
         assert metrics["stage_ctest_seconds"] == 8
         assert metrics["restored_uncompressed_bytes"] == 0
         assert metrics["sccache_hits"] is None and "| sccache_hits | n/a |" in read_text(summary)
@@ -241,7 +258,7 @@ def check_workflow():
     assert "cache_mode: ${{ steps.cache_policy.outputs.mode }}" in workflow
     assert "python3 scripts/ci_qt_metrics.py --cache-policy" in workflow
     assert "SCCACHE_GHA_RW_MODE" not in workflow.split("jobs:", 1)[0]
-    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-headless"):
+    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-build"):
         job = workflow.split(f"  {name}:\n", 1)[1].split("    steps:", 1)[0]
         assert "needs: changes" in job
         value = "&cache_mode ${{ needs.changes.outputs.cache_mode || 'READ_ONLY' }}" if name == "lint" else "*cache_mode"
@@ -251,12 +268,19 @@ def check_workflow():
     for block in workflow.split("uses: Swatinem/rust-cache@")[1:]:
         assert "save-if: " + master in block.split("\n\n", 1)[0]
     assert 'cache-targets: "false"\n          shared-key: linux-registry' in workflow
-    job = workflow.split("  qt-headless:\n", 1)[1]
+    job, rest = workflow.split("  qt-build:\n", 1)[1].split("  qt-ctest:\n", 1)
+    gate = rest.split("  qt-headless:\n", 1)[1]
     assert "CXX: g++" in job and "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON" in job
-    assert "if: " + master in job.split("id: cache_save", 1)[1].split("uses:", 1)[0]
+    guard = "if: github.ref == 'refs/heads/master'"
+    assert guard in job.split("Archive master build tree", 1)[1].split("run:", 1)[0]
+    assert guard in job.split("qt-tree.tar.zst build", 1)[1].split("with:", 1)[0]
+    assert "actions/cache/save" not in job
+    assert gate.index("--merge-qt") < gate.index("id: cache_prep") < gate.index("id: cache_save")
+    assert guard + " && steps.cache_prep.outcome == 'success'" in gate
+    assert gate.count("actions/cache/save") == 1
     assert "if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')" in job
     assert "- *sccache" in job and "- *rustcache" in job
-    assert "PICTURA_SCCACHE_STATS=" in job and "python3 scripts/ci_qt_metrics.py" in job
+    assert "PICTURA_SCCACHE_STATS=" in job and "python3 scripts/ci_qt_metrics.py" in gate
     runner = (root / "scripts/test-report.sh").read_text(encoding="utf-8")
     assert runner.index('[ "$tail_rc" -eq 0 ]') < runner.index(
         "timeout --signal=KILL 15s sccache --show-stats --stats-format=json"

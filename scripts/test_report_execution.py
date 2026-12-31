@@ -654,8 +654,8 @@ def local_adapter_uses_shared_executor() -> None:
 
 
 def _job_block(text: str) -> str:
-    match = re.search(r"^  qt-headless:\n(.*?)(?=^  [a-z-]+:\n|\Z)", text, re.M | re.S)
-    assert match, "qt-headless job not found"
+    match = re.search(r"^  qt-build:\n(.*?)(?=^  [a-z-]+:\n|\Z)", text, re.M | re.S)
+    assert match, "qt-build job not found"
     return match.group(1)
 
 
@@ -666,7 +666,7 @@ def ci_adapter_uses_shared_executor() -> None:
     _assert(len(invocations) == 1, "the job does not invoke the executor exactly once",
             invocations)
     invocation = invocations[0]
-    for flag in ("--qt-only", "--configure", "--build"):
+    for flag in ("--qt-only", "--configure", "--build", "--defer-ctest"):
         _assert(flag in invocation, f"the CI invocation omits {flag}", invocation)
     for direct in ("cmake --build", "cmake -S", "ctest --test-dir",
                    "--headless --self-test", "report_tests.py"):
@@ -681,6 +681,23 @@ def ci_adapter_uses_shared_executor() -> None:
     _assert(0 <= library_path < shared, "the TIFF library path is set too late", job)
     _assert("PICTURA_CPU_BUDGET_PERCENT=100" in job,
             "CI does not request the full runner CPU budget", job)
+    shard, gate = text.split("  qt-ctest:\n", 1)[1].split("  qt-headless:\n", 1)
+    for token in ("needs: qt-build", "fail-fast: false", "index: [0, 1, 2, 3]",
+                  "*qt_sdk", "*qt_tiff", "export LD_LIBRARY_PATH",
+                  "scripts/test-report.sh never --qt-only --qt-shard"):
+        _assert(token in shard, f"missing CTest matrix setup: {token}", shard)
+    for token in ("needs: [changes, qt-build, qt-ctest]", "if: always()",
+                  "scripts/ci_qt_pipeline.py", "scripts/test-report.sh never --qt-only --merge-qt"):
+        _assert(token in gate, f"missing aggregate gate: {token}", gate)
+    box = Sandbox()
+    try:
+        deferred = box.run("--qt-only", "--build", "--defer-ctest")
+        _assert(deferred.returncode == 0, "deferred build failed", deferred.stderr)
+        _assert("ctest-start" not in box.names(), "build ran tests locally", box.names())
+        for name in ("selftest-psd.log", "qt-ctest.json"):
+            _assert((box.root / "build" / name).is_file(), "missing evidence", name)
+    finally:
+        box.close()
     # The budget helper sets CTEST_PARALLEL_LEVEL from the budget only when it is
     # unset, so CI's full-CPU request is the default and an explicit level wins.
     box = Sandbox()

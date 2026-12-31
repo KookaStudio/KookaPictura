@@ -310,6 +310,21 @@ until #1570 measures it on four vCPUs. A suite that CTest registered but that
 produced no report is a failure, named in the report — a suite that never
 started is not a silently missing line.
 
+Linux CI runs that executor in stages. `qt-build` compiles once, runs the
+application smoke test and packages the test runtime. Four `qt-ctest` jobs
+each run a disjoint group of CTest entries. The assignment uses durations
+from `scripts/ci_qt_costs.json` and reserves all four slots for a serial
+entry. The required `qt-headless` job checks producer status and merges the
+reports against the original registration. Rerunning failed jobs reuses the
+latest available result for each group from the same build attempt. Rerun
+the entire workflow if the runtime artifact has expired.
+
+The timing artifact contains the merged reports and shard timestamps.
+`time_to_last_shard_seconds` measures wall time from the first build job step
+through the final CTest finish, including runner setup and runtime transfer.
+On master only, a separate one-day artifact carries the full tree so the
+aggregate job can save it after all tests pass.
+
 `scripts/check-build-tree.sh` compares the build tree with the sources under
 it: the full gate fails when the application binary predates a tracked source
 or when a registered suite has no executable, and the fast gate reports the
@@ -866,7 +881,7 @@ wiring by rebuilding one probe object, not by deleting the build tree.
 
 ## CI compiler caches
 
-On `master`, `qt-headless` warms the GCC build with precompiled headers
+On `master`, `qt-build` warms the GCC build with precompiled headers
 disabled. The job reuses the Cargo registry and restores a compatible
 CMake build tree when available.
 Pull requests can restore compatible master caches. Only master saves full
