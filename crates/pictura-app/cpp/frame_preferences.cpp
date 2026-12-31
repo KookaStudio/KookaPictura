@@ -2,6 +2,7 @@
 // frame.cpp / menu_registrar.cpp to keep them within their size budgets.
 
 #include "frame_includes.h"
+#include "import_save_coordinator.h"
 #include "menu_set_controller.h"
 #include "panels/character_panel.h"
 #include "panels/paragraph_panel.h"
@@ -422,6 +423,7 @@ void PicturaMainWindow::applyPaneSettings()
     accessibility::configure(prefs);
     configureCanvasPreferences(prefs);
     Theme::setTextDropShadows(prefs.textDropShadows);
+    importSave_->setAutoUpdateDocuments(prefs.autoUpdateDocuments);
     const auto before = screenModeColors_;
     screenModeColors_ = preferredCanvasColors(prefs);
     if (screenModeColors_ != before) {

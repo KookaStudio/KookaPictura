@@ -27,6 +27,7 @@ namespace pictura {
 
 struct Preferences;
 
+class DocumentAutoUpdate;
 class DocumentRegistry;
 class PictureView;
 class IndexedColorDialog;
@@ -61,6 +62,9 @@ public:
         // Commit an open type session on `view` before a close checks for
         // unsaved changes, so the prompt covers the text.
         std::function<void(PictureView*)> commitTextEdit;
+        // Whether a tool holds unfinished work on `view`: text being typed, a
+        // pending transform or a drag.
+        std::function<bool(PictureView*)> toolBusy;
     };
 
     ImportSaveCoordinator(DocumentRegistry& documents, QWidget* dialogParent,
@@ -143,6 +147,8 @@ public:
     void applySaveRasterOptions(PictureView& view, SaveFormatKind kind,
                                 const SaveFormatOptions& options);
     bool revertActive();
+    // General > Auto-Update Open Documents.
+    void setAutoUpdateDocuments(bool on);
     bool saveAllDocumentsForRestart();
     bool closeDocument(int index, bool interactive);
     bool closeActiveDocument(bool interactive);
@@ -247,7 +253,7 @@ Q_SIGNALS:
 private:
     enum class NativeSaveCompatibility { Always, Ask, Never };
     std::optional<bool> chooseMergedImage(const QString& path, const PictureView& view);
-    bool confirmSaveProfile(const QString& path, const PictureView& view,
+    bool confirmSaveProfile(const QString& path, PictureView& view,
                             std::optional<bool>& embed, SaveFormatKind kind);
     // A PDF probe that has no tab yet. `token` is the open the caller waits on;
     // `password` is the one already accepted, if any.
@@ -291,6 +297,9 @@ private:
 
     quint64 nextOpenToken();
     int indexOfView(PictureView* view) const;
+    // Reload `view` from its file as one undoable Revert state.
+    bool reloadFromFile(PictureView* view);
+    bool canAutoUpdate(PictureView* view) const;
     void beginOpenCursor();
     void endOpenCursor();
     void finishLoadedDocument(int index);
@@ -408,6 +417,7 @@ private:
 
     QStringList recent_;
 
+    std::unique_ptr<DocumentAutoUpdate> autoUpdate_;
     std::unique_ptr<RecoveryStore> recovery_;
     QTimer* autosaveTimer_ = nullptr;
     QHash<PictureView*, int> recoveryIds_;

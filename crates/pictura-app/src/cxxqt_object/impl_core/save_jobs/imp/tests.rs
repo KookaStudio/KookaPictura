@@ -908,3 +908,38 @@ fn save_copy_does_not_add_snapshot() {
     assert_eq!(rust.session.history.snapshot_count(), 0);
     let _ = std::fs::remove_file(&target);
 }
+
+/// The thumbnail of the PSD `bytes`: its header size and its JPEG.
+fn thumbnail(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let doc = pictura_codec::read_psd(bytes).unwrap();
+    let data = pictura_codec::decode_image_resources(&doc)
+        .into_iter()
+        .find(|resource| resource.id == 1036)?
+        .data;
+    let word = |at: usize| u32::from_be_bytes(data[at..at + 4].try_into().unwrap());
+    Some((word(4), word(8), data[28..].to_vec()))
+}
+
+// [pane_image_previews_current]
+#[test]
+fn a_saved_thumbnail_shows_the_new_image() {
+    let mut doc = Document::from_rgba("Layer 1", 400, 200, &[0, 0, 200, 255].repeat(80_000));
+    pictura_codec::set_thumbnail(&mut doc, 1, 1, &[255, 0, 0]).unwrap();
+    for include in [true, false] {
+        let bytes = save_compatible(doc.clone(), "thumb.psd", include, true);
+        let (width, height, jpeg) = thumbnail(&bytes).expect("kept, because the file had one");
+        assert_eq!((width, height), (160, 80));
+        let (rgba, width, height) =
+            crate::cxxqt_object::helpers::decode_import(&jpeg).expect("a JPEG");
+        assert_eq!((width, height), (160, 80));
+        let [r, g, b] = [rgba[0], rgba[1], rgba[2]];
+        assert!(r < 12 && g < 12 && b > 185, "{r} {g} {b}");
+    }
+    let mut rust = PictureViewRust::default();
+    rust.session.doc.set(Some(doc));
+    rust.save.set_image_preview(false);
+    let target = path("none.psd");
+    assert!(save_start_rust(&mut rust, &target, -1, false));
+    assert!(save_finish_rust(&mut rust));
+    assert!(thumbnail(&std::fs::read(&target).unwrap()).is_none());
+}

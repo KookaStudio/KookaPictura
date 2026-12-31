@@ -179,8 +179,16 @@ pub mod ffi {
 
         /// Start one File > Place item as a document job (`native` for a
         /// PSD/PSB): it lands as one "Place" state and its layer path is
-        /// `document_op_result`. False when nothing started.
-        fn start_place_job(view: Pin<&mut PictureView>, file_path: &QString, native: bool) -> bool;
+        /// `document_op_result`. `fit` scales an oversized file to the canvas;
+        /// without `smart_raster` a raster file becomes a pixel layer. False
+        /// when nothing started.
+        fn start_place_job(
+            view: Pin<&mut PictureView>,
+            file_path: &QString,
+            native: bool,
+            fit: bool,
+            smart_raster: bool,
+        ) -> bool;
 
         /// Start `Filter > Pictura Raw…` on `path` with `settings` (bridge
         /// text) as a document job: it lands as one "Pictura Raw" state. False

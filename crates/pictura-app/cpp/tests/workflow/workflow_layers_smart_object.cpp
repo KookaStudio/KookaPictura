@@ -795,7 +795,7 @@ int pictura::runFreeTransformChecks(pictura::PicturaMainWindow& frame)
         return workflow::fail("free transform fixture");
     }
 
-    const bool created = frame.newDocument(QStringLiteral("FreeTransformCtl"), 8, 8,
+    const bool created = frame.newDocument(QStringLiteral("FreeTransformCtl"), 4, 4,
                                            QStringLiteral("rgb"), 8,
                                            QStringLiteral("transparent"));
     pictura::PictureView* view = frame.activeView();

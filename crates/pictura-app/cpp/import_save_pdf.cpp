@@ -2,6 +2,7 @@
 // Pictura Photoshop PDF, and Edit > Adobe PDF Presets.
 
 #include "import_save_coordinator.h"
+#include "document_auto_update.h"
 
 #include "dialogs.h"
 #include "document_registry.h"
@@ -157,6 +158,7 @@ bool ImportSaveCoordinator::savePdfWithDialog(const QString& path, bool copy,
     pictura::saveSession(state);
     if (!copy) {
         documents_.setDocumentPath(index, path);
+        autoUpdate_->noteCurrent(view);
         dropRecoverySnapshot(view);
         documents_.updateTabTitle(index);
         rememberRecent(path);
@@ -201,6 +203,7 @@ void ImportSaveCoordinator::startPdfProbe(const QString& path, bool interactive,
     open_set_delay(*view, quint64(openDelayForTest_));
     wireOpenSignals(view);
     pdfProbes_.insert(view, PdfProbe{token, path, interactive, password});
+    autoUpdate_->noteReading(view, path);
     open_pdf_start(*view, path, password);
 }
 

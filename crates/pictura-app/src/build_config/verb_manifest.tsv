@@ -394,6 +394,7 @@ free	save_format_flags	save_format_flags	api/engine_bridge.h	pictura_app/src/cxx
 free	save_format_id_for_source_name	save_format_id_for_source_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_id_for_suffix	save_format_id_for_suffix	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_name	save_format_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	save_image_preview	save_image_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	save_jpeg_quality_percent	save_jpeg_quality_percent	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	script_document_state	script_document_state	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_helper_child	script_helper_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
@@ -404,6 +405,7 @@ free	set_hdr_preview_options	set_hdr_preview_options	api/engine_bridge.h	pictura
 free	set_open_policy_override	set_open_policy_override	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_picker_choice	set_picker_choice	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_embed_profile	set_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	set_save_image_preview	set_save_image_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_options	set_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	srgb_to_lab	srgb_to_lab	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	start_relink_source	start_relink_source	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
@@ -1662,6 +1664,7 @@ free	transform_set_warp_style	transform_set_warp_style	api/transform_bridge.h	pi
 free	transform_set_warp_values	transform_set_warp_values	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/warp.cxxqt.h
 free	transform_set_warp_vertical	transform_set_warp_vertical	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/warp.cxxqt.h
 free	transform_set_width	transform_set_width	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	transform_shift_to_grid	transform_shift_to_grid	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_show_pivot	transform_show_pivot	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_skew_h_degrees	transform_skew_h_degrees	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_skew_v_degrees	transform_skew_v_degrees	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h

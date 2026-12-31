@@ -1030,9 +1030,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       Guides gain the settings whose behaviour already existed (#506)
 - [x] Beep When Done, Dynamic Color Sliders, Enable Text Drop Shadows, File
       Extension case and Show Slice Badges (#2054)
-- [ ] The CS6 preference settings that still need new behaviour: Auto-Update
-      Open Documents, Image Previews, the place options and the pixel-grid
-      snap (#2054)
+- [x] Auto-Update Open Documents, Image Previews, the place options and the
+      pixel-grid snap for vector tools and transforms (#2054)
 - [x] **Memory governor** — one process-wide ceiling (Memory Usage % of RAM,
       default 60 %, capped by the cgroup's `memory.max` and `memory.high`),
       memory-pressure tracking, and fallible reservations. New Document, Add

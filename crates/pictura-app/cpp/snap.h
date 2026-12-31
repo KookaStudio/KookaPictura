@@ -70,10 +70,13 @@ struct SnapTargets {
     SnapAxis axisX(std::initializer_list<double> values) const;
     SnapAxis axisY(std::initializer_list<double> values) const;
 
-    QPointF snapPoint(const QPointF& p) const;
+    // With `pixelGrid`, an axis no target reaches lands on a whole pixel.
+    QPointF snapPoint(const QPointF& p, bool pixelGrid = false) const;
     // `start` moved by `delta`: on each axis the edge nearest a target decides,
-    // and the adjusted delta is returned. A zero-size box is a point.
-    QPointF snapOffset(const QRectF& start, const QPointF& delta) const;
+    // and the adjusted delta is returned. A zero-size box is a point. With
+    // `pixelGrid`, an axis no target reaches moves a point onto a whole pixel
+    // and a box by whole pixels.
+    QPointF snapOffset(const QRectF& start, const QPointF& delta, bool pixelGrid = false) const;
     // The edges `grip` drags snap; `Move` translates the box by its nearest edges.
     QRectF snapBox(const QRectF& box, BoxGrip grip) const;
     // The snapped axes of `p` as lines, for drawing what a point landed on.

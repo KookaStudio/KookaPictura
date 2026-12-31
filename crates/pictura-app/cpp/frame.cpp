@@ -334,6 +334,14 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
             session->commitText();
         }
     };
+    saveHooks.toolBusy = [this](PictureView* view) {
+        if (!tools_ || tools_->view() != view) {
+            return false;
+        }
+        TextSession* session = tools_->textSession();
+        return tools_->dragging() || tools_->transformPending()
+            || (session && session->textActive());
+    };
     importSave_ = std::make_unique<ImportSaveCoordinator>(*documents_, this,
                                                          std::move(saveHooks), this);
     menu_->setCollaborators(documents_.get(), panels_.get(), importSave_.get());

@@ -260,7 +260,7 @@ void SmartObjectActionsTest::editContentsDispatchesBySourceKind()
     const QByteArray bytes = test::vectorPdf();
     const auto* data = reinterpret_cast<const std::uint8_t*>(bytes.constData());
     const ::rust::Slice<const std::uint8_t> pdf(data, static_cast<std::size_t>(bytes.size()));
-    const auto rendered = prepare_vector_pdf(pdf, 1, 2, 100, 50);
+    const auto rendered = prepare_vector_pdf(pdf, 1, 2, 100, 50, true);
     QVERIFY2(rendered.error.isEmpty(), qPrintable(rendered.error));
     const QString vector = place_prepared_pdf(view, rendered, pdf, QStringLiteral("source.ai"),
                                               true, QStringLiteral("Paste"));

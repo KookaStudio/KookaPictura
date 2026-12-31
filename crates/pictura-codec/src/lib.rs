@@ -52,6 +52,7 @@ pub mod illustrator;
 mod image_resources;
 mod indexed_metadata;
 mod iptc;
+mod thumbnail_resource;
 pub use avif::{
     decode as decode_avif, decode_document as decode_avif_document, is_avif, AvifOptions,
 };
@@ -222,6 +223,7 @@ pub use smart_object::{
     repair_external_link, repairable_external_link, ExternalLinkReplacement, PlacedSource,
 };
 pub use smart_writer::new_vector_source_id;
+pub use thumbnail_resource::{has_thumbnail, remove_thumbnail, set_thumbnail};
 // Re-exported so the app's profile commands can name a `Profile` without adding
 // a direct dependency on `pictura-color`.
 pub use indexed_metadata::{indexed_metadata, indexed_working_buffer, set_indexed_metadata};

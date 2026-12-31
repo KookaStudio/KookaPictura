@@ -435,6 +435,14 @@ pub fn set_save_embed_profile(mut view: Pin<&mut PictureView>, on: bool) {
     view.as_mut().rust_mut().save.set_embed_profile(on);
 }
 
+pub fn save_image_preview(view: &PictureView) -> i32 {
+    view.rust().save.image_preview().map_or(-1, i32::from)
+}
+
+pub fn set_save_image_preview(mut view: Pin<&mut PictureView>, on: bool) {
+    view.as_mut().rust_mut().save.set_image_preview(on);
+}
+
 pub fn default_save_embed_profile(view: &PictureView, native: bool) -> bool {
     save_embed_default(view.rust(), native)
 }

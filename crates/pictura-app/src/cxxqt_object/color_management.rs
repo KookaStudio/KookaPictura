@@ -279,6 +279,13 @@ pub mod ffi {
         /// Remember the Save As Embed Color Profile choice for this document.
         fn set_save_embed_profile(view: Pin<&mut PictureView>, on: bool);
 
+        /// Whether native saves of this document write a thumbnail: -1 unset
+        /// (as the file had it), 0 off, 1 on.
+        fn save_image_preview(view: &PictureView) -> i32;
+
+        /// Choose whether native saves of this document write a thumbnail.
+        fn set_save_image_preview(view: Pin<&mut PictureView>, on: bool);
+
         /// The default Embed Color Profile choice for `native` (PSD/PSB).
         fn default_save_embed_profile(view: &PictureView, native: bool) -> bool;
 

@@ -1,12 +1,15 @@
 #include <QtTest/QtTest>
 #include <QtCore/QLineF>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QAction>
 #include <QtGui/QTransform>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 
+#include "canvas_preferences.h"
 #include "commands.h"
+#include "preferences.h"
 #include "api/transform_api.h"
 #include "panels/paths_panel.h"
 #include "selftest_paint_fixture.h"
@@ -211,6 +214,11 @@ void PathComponentTransformTest::multiComponentControls()
 
 void PathComponentTransformTest::fractionalBounds()
 {
+    pictura::Preferences free = pictura::loadPreferences();
+    free.snapToPixelGrid = false;
+    pictura::configureCanvasPreferences(free);
+    const auto restore = qScopeGuard(
+        [] { pictura::configureCanvasPreferences(pictura::loadPreferences()); });
     Fixture f(*window_, seed(), QStringLiteral("path_transform_fractional"));
     QVERIFY(f.ok());
     auto* pen = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen);

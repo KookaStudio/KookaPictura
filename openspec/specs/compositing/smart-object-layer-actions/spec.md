@@ -329,8 +329,8 @@ and SHALL centre the fitted layer on the canvas. The fitted layer's rect
 dimensions SHALL be `round(source_width × s)` and `round(source_height × s)`,
 each at least 1 px. The fit SHALL change the layer's transform/rect only: it
 MUST NOT resample, crop, replace, or discard the embedded source or its native
-dimensions. A source that already fits both axes SHALL be placed at 1:1; the
-command MUST NOT upscale it. The fit SHALL be part of the same `"Place"` history
+dimensions. A source that already fits both axes SHALL be placed at 1:1,
+centred on the canvas; the command MUST NOT upscale it. The fit SHALL be part of the same `"Place"` history
 state and MUST NOT add a separate history state.
 
 For the raster route, the source SHALL be converted to the smart object at its
@@ -358,7 +358,7 @@ beyond it. Escape or Cancel SHALL still remove the placement as defined by
 #### Scenario: A source that already fits is not upscaled [place_fit_native]
 
 - **WHEN** a 640 × 480 source is placed into a 1000 × 1000 document
-- **THEN** the placed layer's rect is 640 × 480 and the embedded source keeps its 640 × 480 dimensions
+- **THEN** the placed layer's rect is 640 × 480, centred on the canvas, and the embedded source keeps its 640 × 480 dimensions
 
 #### Scenario: A fitted raster keeps its native source [place_fit_raster_native]
 

@@ -770,6 +770,8 @@ private:
     // a modifier change re-runs it at the last drag position, so Alt or Shift
     // switches the gesture without a pointer move.
     void dragTransform(PictureView& v, const QPointF& imagePos, Qt::KeyboardModifiers mods);
+    // End a handle drag; a box rotated to a right angle lands on the pixel grid.
+    void releaseTransformHandle(PictureView& v);
     void handleModifiers(int modifiers);
     void handleReleased(const QPointF& imagePos);
     QList<int> pathTransformSelection(bool points) const;

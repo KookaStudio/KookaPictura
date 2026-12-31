@@ -16,6 +16,7 @@
 
 #include "tool_handler.h"
 
+#include "canvas_preferences.h"
 #include "image_view.h"
 #include "path_overlay.h"
 #include "shape_dialogs.h"
@@ -267,14 +268,20 @@ public:
         }
         // Components and anchors move by the snapped offset of their press-time
         // bounds; a lone anchor's bounds are its point.
+        const bool pixelGrid = canvasPreferences().snapToPixelGrid;
         QPointF step = imagePos - last_;
+        if (gesture_ == Gesture::Segment && pixelGrid) {
+            const QPointF offset((imagePos - press_).toPoint());
+            step = offset - applied_;
+            applied_ = offset;
+        }
         if (gesture_ == Gesture::Component || gesture_ == Gesture::Anchor) {
             if (!dragBoundsReady_) {
                 dragBounds_ = movingBounds(*v);
                 dragBoundsReady_ = true;
             }
             const QPointF offset = dragBounds_
-                ? ctx.snapTargets().snapOffset(*dragBounds_, imagePos - press_)
+                ? ctx.snapTargets().snapOffset(*dragBounds_, imagePos - press_, pixelGrid)
                 : imagePos - press_;
             step = offset - applied_;
             applied_ = offset;
@@ -299,19 +306,10 @@ public:
                 }
                 selectedComponents_ = copies;
             }
-            for (int component : selectedComponents_) {
-                moved_ = path_move_subpath(*v, component, step.x(), step.y()) || moved_;
-            }
+            moved_ = moveComponents(*v, step) || moved_;
             break;
         case Gesture::Anchor:
-            for (const auto& item : selectedAnchors_) {
-                const auto point = path_point(*v, item.first, item.second);
-                if (point.size() == 9) {
-                    moved_ = path_move_anchor(*v, item.first, item.second,
-                                              point[0] + step.x(), point[1] + step.y())
-                        || moved_;
-                }
-            }
+            moved_ = moveAnchors(*v, step) || moved_;
             break;
         case Gesture::Handle:
             moved_ = path_move_handle(*v, selected_, handlePoint_, handleSide_, imagePos.x(),
@@ -328,8 +326,8 @@ public:
             break;
         }
         case Gesture::Segment:
-            moved_ = path_drag_segment(*v, selected_, segment_, imagePos.x() - last_.x(),
-                                       imagePos.y() - last_.y(), constrainSegment_) || moved_;
+            moved_ = path_drag_segment(*v, selected_, segment_, step.x(), step.y(),
+                                       constrainSegment_) || moved_;
             break;
         case Gesture::Marquee:
         case Gesture::None:
@@ -381,6 +379,43 @@ public:
         return true;
     }
 
+    // Arrow keys move the selection: whole pixels on the pixel grid, otherwise
+    // screen pixels, so 200% moves it half a pixel.
+    bool nudge(int dx, int dy) override
+    {
+        PictureView* v = ctx_ ? ctx_->view() : nullptr;
+        const bool anchors = !selectedAnchors_.isEmpty();
+        if (!v || gesture_ != Gesture::None || pressView_ || selectionView_ != v
+            || selectionKey_ != path_selection_target_key(*v)
+            || (!anchors && selectedComponents_.isEmpty()) || path_transform_active(*v)
+            || !path_selection_target_editable(*v)) {
+            return false;
+        }
+        if (anchors && path_target_is_live_shape(*v)) {
+            const QString target = selectionKey_;
+            if (!confirmLiveShapeToPath(ctx_->canvas()) || ctx_->view() != v
+                || path_selection_target_key(*v) != target) {
+                return true;
+            }
+        }
+        // As in a drag, the refresh of the commit must not drop the selection.
+        pressView_ = v;
+        path_gesture_begin(*v);
+        if (anchors && path_target_is_live_shape(*v)) {
+            path_convert_live_shape(*v);
+        }
+        const double scale = canvasPreferences().snapToPixelGrid ? 1.0 : 1.0 / zoom(*ctx_);
+        const QPointF step = QPointF(dx, dy) * scale;
+        if (anchors ? moveAnchors(*v, step) : moveComponents(*v, step)) {
+            path_commit_drag(*v, anchors ? "Drag Anchor Point" : "Drag Path");
+        }
+        path_gesture_end(*v);
+        pressView_ = nullptr;
+        rememberSelection(*v);
+        refreshOverlay(*ctx_);
+        return true;
+    }
+
     // Delete / Backspace removes a component selected whole.
     bool onDeletePoint() override
     {
@@ -401,6 +436,29 @@ public:
 
 private:
     enum class Gesture { None, Component, Anchor, Handle, Segment, Marquee, Marker };
+
+    bool moveComponents(PictureView& v, const QPointF& step)
+    {
+        bool moved = false;
+        for (int component : selectedComponents_) {
+            moved = path_move_subpath(v, component, step.x(), step.y()) || moved;
+        }
+        return moved;
+    }
+
+    bool moveAnchors(PictureView& v, const QPointF& step)
+    {
+        bool moved = false;
+        for (const auto& item : selectedAnchors_) {
+            const auto point = path_point(v, item.first, item.second);
+            if (point.size() == 9) {
+                moved = path_move_anchor(v, item.first, item.second, point[0] + step.x(),
+                                         point[1] + step.y())
+                    || moved;
+            }
+        }
+        return moved;
+    }
 
     // How far past the path, in screen pixels, a marker drag flips the type.
     static constexpr double kFlipDistance = 6.0;

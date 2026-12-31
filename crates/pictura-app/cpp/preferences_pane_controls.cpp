@@ -52,6 +52,16 @@ void PreferencesDialog::addGeneralCheckboxes(QWidget* page)
                     &Preferences::beepWhenDone);
     addPaneCheckbox(QStringLiteral("dynamicColorSliders"), tr("Dynamic Color Sliders"), page,
                     &Preferences::dynamicColorSliders);
+    addPaneCheckbox(QStringLiteral("autoUpdateDocuments"), tr("Auto-Update Open Documents"), page,
+                    &Preferences::autoUpdateDocuments);
+    addPaneCheckbox(QStringLiteral("resizeImageDuringPlace"), tr("Resize Image During Place"), page,
+                    &Preferences::resizeImageDuringPlace);
+    addPaneCheckbox(QStringLiteral("placeRasterAsSmartObject"),
+                    tr("Place Or Drag Raster Images As Smart Objects"), page,
+                    &Preferences::placeRasterAsSmartObject);
+    addPaneCheckbox(QStringLiteral("snapToPixelGrid"),
+                    tr("Snap Vector Tools And Transforms To Pixel Grid"), page,
+                    &Preferences::snapToPixelGrid);
 }
 
 bool PreferencesDialog::warningsSuppressed(const Preferences& prefs)
@@ -141,6 +151,20 @@ void PreferencesDialog::addFileHandlingControls(QVBoxLayout* layout, QWidget* pa
 {
     addPaneCheckbox(QStringLiteral("saveAsToOriginalFolder"), tr("Save As To Original Folder"),
                     page, &Preferences::saveAsToOriginalFolder);
+    auto* previewRow = new QHBoxLayout;
+    auto* previewLabel = new QLabel(tr("Image Previews:"), page);
+    auto* previews = new QComboBox(page);
+    previews->setObjectName(QStringLiteral("preferencesImagePreviews"));
+    previews->addItems({tr("Never Save"), tr("Always Save"), tr("Ask When Saving")});
+    previews->setCurrentIndex(loadPreferences().imagePreviews);
+    previewLabel->setBuddy(previews);
+    previewRow->addWidget(previewLabel);
+    previewRow->addWidget(previews);
+    previewRow->addStretch();
+    layout->addLayout(previewRow);
+    connect(previews, &QComboBox::currentIndexChanged, this, [this](int index) {
+        storePaneSetting([index](Preferences& prefs) { prefs.imagePreviews = index; });
+    });
     auto* caseRow = new QHBoxLayout;
     auto* caseLabel = new QLabel(tr("File Extension:"), page);
     auto* extension = new QComboBox(page);

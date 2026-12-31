@@ -3,8 +3,8 @@ use super::super::layer_codec::{parse_anchor, parse_resample};
 use super::super::qobject;
 use super::distort::{gesture_distort, gesture_free_distort};
 use super::geometry::{
-    gesture_rotate, gesture_scale, gesture_translate, hit_test_quad, pivot_drag, pivot_hit,
-    pivot_point, session_quad, MOVE_HANDLE, PIVOT_HANDLE, ROTATE_HANDLE,
+    gesture_rotate, gesture_scale, gesture_translate, handle_points, hit_test_quad, pivot_drag,
+    pivot_hit, pivot_point, session_quad, MOVE_HANDLE, PIVOT_HANDLE, ROTATE_HANDLE,
 };
 use super::perspective::{gesture_perspective, gesture_scale_base};
 use super::skew::{gesture_free_skew, gesture_skew};
@@ -35,6 +35,16 @@ fn mode_hit(session: &TransformSession, quad: &[(f64, f64); 4], x: f64, y: f64, 
         TransformMode::Rotate if (0..=7).contains(&hit) => ROTATE_HANDLE,
         _ => hit,
     }
+}
+
+/// Where the pressed scale handle goes for the pointer at `(x, y)`: it keeps
+/// its distance from where it was grabbed, as in the other gestures.
+fn dragged_handle(session: &TransformSession, x: f64, y: f64) -> (f64, f64) {
+    let handle = handle_points(&session.start_quad)[session.handle as usize];
+    (
+        handle.0 + x - session.press_x,
+        handle.1 + y - session.press_y,
+    )
 }
 
 impl qobject::PictureView {
@@ -156,6 +166,7 @@ impl qobject::PictureView {
                 }
                 0..=7 => {
                     session.handle = handle;
+                    let (x, y) = dragged_handle(session, x, y);
                     gesture_scale(session, x, y, shift, alt)
                 }
                 _ => false,
@@ -190,10 +201,12 @@ impl qobject::PictureView {
                     true
                 }
                 0..=7 if session.base_quad.is_some() => {
+                    let (x, y) = dragged_handle(session, x, y);
                     gesture_scale_base(session, x, y, shift, alt)
                 }
                 h @ 0..=7 => {
                     session.handle = h;
+                    let (x, y) = dragged_handle(session, x, y);
                     gesture_scale(session, x, y, shift, alt)
                 }
                 _ => false,

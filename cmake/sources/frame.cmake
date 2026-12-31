@@ -58,6 +58,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/status_readouts.h
     crates/pictura-app/cpp/frame_view.cpp
     crates/pictura-app/cpp/frame_update.h
+    crates/pictura-app/cpp/document_auto_update.cpp
+    crates/pictura-app/cpp/document_auto_update.h
     crates/pictura-app/cpp/import_save_coordinator.cpp
     crates/pictura-app/cpp/import_save_coordinator.h
     crates/pictura-app/cpp/import_save_import.cpp

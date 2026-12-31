@@ -76,13 +76,13 @@ also stored in a preferences file, not the document.
 | Options: Dynamic Color Sliders | checkbox | on | Sliders preview color live. |
 | Options: Export Clipboard | checkbox | on (secondary) | Exports PS clipboard to OS clipboard on quit. |
 | Options: Use Shift Key For Tool Switch | checkbox | on | When on, `Shift`+letter cycles hidden tools; when off, the letter alone cycles. |
-| Options: Resize Image During Place | checkbox | off | — |
+| Options: Resize Image During Place | checkbox | on | — |
 | Options: Animated Zoom | checkbox | off | Requires OpenGL + `Enable OpenGL Drawing`. |
 | Options: Zoom Resizes Windows | checkbox | off | — |
 | Options: Zoom With Scroll Wheel | checkbox | off | — |
 | Options: Zoom Clicked Point To Center | checkbox | off | — |
 | Options: Enable Flick Panning | checkbox | on (secondary) | Momentum panning (Hand tool). |
-| Options: Snap Vector Tools And Transforms To Pixel Grid | checkbox | off | — |
+| Options: Snap Vector Tools And Transforms To Pixel Grid | checkbox | on | — |
 | Options: Place Or Drag Raster Images As Smart Objects | checkbox | on | When off, dragged/copied raster files become normal layers. |
 | Options: Enable Gestures (Mac only) | checkbox | on | Trackpad rotate/zoom gestures. |
 | History Log | toggle | off *(see note)* | Enables the edit history log. The CS6 Help also says per-session history data is saved as file metadata "by default", so the exact first-run checkbox state is *unverified*. |

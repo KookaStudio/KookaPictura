@@ -27,6 +27,7 @@ pub fn prepare_vector_pdf(
     crop: u8,
     canvas_width: u32,
     canvas_height: u32,
+    fit: bool,
 ) -> PreparedVectorPdf {
     let mut output = PreparedVectorPdf {
         error: QString::default(),
@@ -53,27 +54,29 @@ pub fn prepare_vector_pdf(
         let mut pdf = SmartPdf::open(bytes)?;
         let placement = pdf.prepare(page, crop)?;
         let (width, height) = (placement.width_points, placement.height_points);
-        let scale = (f64::from(canvas_width) / width)
-            .min(f64::from(canvas_height) / height)
-            .min(1.0);
+        let scale = if fit {
+            (f64::from(canvas_width) / width)
+                .min(f64::from(canvas_height) / height)
+                .min(1.0)
+        } else {
+            1.0
+        };
         let size = (
             (width * scale).round().max(1.0) as u32,
             (height * scale).round().max(1.0) as u32,
         );
         let raster = pdf.render(placement, size)?;
-        Ok::<_, pictura_codec::RasterError>((placement, raster, scale < 1.0))
+        Ok::<_, pictura_codec::RasterError>((placement, raster))
     })();
     match render {
-        Ok((placement, raster, fitted)) => {
+        Ok((placement, raster)) => {
             output.page_count = placement.page_count;
             output.width_points = placement.width_points;
             output.height_points = placement.height_points;
             output.width = raster.width;
             output.height = raster.height;
-            if fitted {
-                output.left = (canvas_width.saturating_sub(raster.width) / 2) as i32;
-                output.top = (canvas_height.saturating_sub(raster.height) / 2) as i32;
-            }
+            output.left = (canvas_width as i32 - raster.width as i32) / 2;
+            output.top = (canvas_height as i32 - raster.height as i32) / 2;
             output.rgba = raster.rgba;
         }
         Err(error) => output.error = QString::from(error.to_string().as_str()),

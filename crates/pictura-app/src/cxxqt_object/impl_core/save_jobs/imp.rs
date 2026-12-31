@@ -120,6 +120,7 @@ fn save_start_with_compatibility(
         .save
         .embed_profile()
         .unwrap_or_else(|| save_embed_default(rust, true));
+    let image_preview = rust.save.image_preview();
     let dirty = session.dirty && !rust.native_pixels.merged();
     let planes = store_planes(session.vanishing_planes.as_deref(), doc_ref);
     let start_history = session.history.current_id();
@@ -162,6 +163,8 @@ fn save_start_with_compatibility(
                 // The resolved catalog id chooses the PSD or PSB container.
                 let mut doc = pictura_render::save_view(&doc);
                 pictura_codec::set_vanishing_point_data(doc.to_mut(), planes.as_deref());
+                // Before the profile goes: the thumbnail is converted from it.
+                store_thumbnail(&mut doc, image_preview);
                 if !embed {
                     pictura_codec::remove_document_profile(doc.to_mut());
                 }
@@ -279,6 +282,26 @@ fn save_start_with_compatibility(
         history_log_omitted,
     });
     true
+}
+
+/// The long side of the thumbnail a PSD or PSB carries.
+const THUMBNAIL_EDGE: u32 = 160;
+
+/// Write a current thumbnail into `doc`, or remove the one it has. Without a
+/// `choice` a file that had one keeps one. A thumbnail that cannot be made
+/// never fails the save.
+fn store_thumbnail(doc: &mut std::borrow::Cow<'_, pictura_core::Document>, choice: Option<bool>) {
+    let stored = pictura_codec::has_thumbnail(doc);
+    let wanted = choice.unwrap_or(stored);
+    let written = wanted
+        && pictura_render::document_preview(doc, THUMBNAIL_EDGE).is_some_and(
+            |(width, height, rgb)| {
+                pictura_codec::set_thumbnail(doc.to_mut(), width, height, &rgb).is_ok()
+            },
+        );
+    if stored && !written {
+        pictura_codec::remove_thumbnail(doc.to_mut());
+    }
 }
 
 pub(in crate::cxxqt_object) fn prepare_native_save(doc: &mut pictura_core::Document, dirty: bool) {

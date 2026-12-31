@@ -73,31 +73,18 @@ fn outline(spec: &ShapeSpec) -> Option<(ShapeKind, Subpath)> {
         custom: spec.custom.max(0) as usize,
         proportion: (spec.proportion > 0.0).then_some(spec.proportion),
     };
-    let snap =
-        spec.snap_to_pixels && matches!(kind, ShapeKind::Rectangle | ShapeKind::RoundedRectangle);
     let subpath = if spec.boxed {
-        let (mut x0, mut y0, mut x1, mut y1) = (spec.x0, spec.y0, spec.x1, spec.y1);
-        if snap {
-            x0 = x0.round();
-            y0 = y0.round();
-            x1 = x1.round();
-            y1 = y1.round();
-        }
-        let (x, y) = (x0.min(x1), y0.min(y1));
-        let rect = (x, y, (x1 - x0).abs(), (y1 - y0).abs());
+        let (x, y) = (spec.x0.min(spec.x1), spec.y0.min(spec.y1));
+        let rect = (x, y, (spec.x1 - spec.x0).abs(), (spec.y1 - spec.y0).abs());
         shape::outline_in_box(options, rect)?
     } else {
-        let (x0, y0, x1, y1) = if snap {
-            (
-                spec.x0.round(),
-                spec.y0.round(),
-                spec.x1.round(),
-                spec.y1.round(),
-            )
-        } else {
-            (spec.x0, spec.y0, spec.x1, spec.y1)
-        };
-        shape::outline(options, (x0, y0), (x1, y1), spec.shift, spec.alt)?
+        shape::outline(
+            options,
+            (spec.x0, spec.y0),
+            (spec.x1, spec.y1),
+            spec.shift,
+            spec.alt,
+        )?
     };
     let subpath = if spec.align_edges {
         shape::align_edges(&subpath)
