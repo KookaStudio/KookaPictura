@@ -188,7 +188,6 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
     const QString recentPath = entry->recentPath;
     const quint64 token = entry->token;
     const bool svg = entry->kind == OpenKind::Svg;
-    const bool raster = entry->kind == OpenKind::Raster;
     PictureView* view = entry->view;
     documents_.finishLoadingDocument(index);
     autoUpdate_->sync();
@@ -200,10 +199,6 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
     const QString rawNotice = rawSaveNotices_.take(token);
     if (!rawNotice.isEmpty()) {
         notice = notice.isEmpty() ? rawNotice : notice + QLatin1Char(' ') + rawNotice;
-    }
-    if (raster) {
-        // What an OpenEXR file held besides the opened image.
-        notice = (QStringList{notice} + openWarnings_.take(token)).join(QLatin1Char(' ')).trimmed();
     }
     if (!notice.isEmpty() && hooks_.showStatus) {
         hooks_.showStatus(notice, 0);

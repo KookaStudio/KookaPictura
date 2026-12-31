@@ -200,6 +200,10 @@ pub mod ffi {
         ) -> QString;
         fn native_save_warning(view: &PictureView) -> QString;
 
+        /// Why the image at `path` cannot be imported; empty when its decoder
+        /// gives no reason.
+        fn image_refusal(path: &QString) -> QString;
+
         /// Start opening `path` as a PSD/PSB on a worker. The view's
         /// `open_finished` signal reports `"ok"` or `"error"`.
         fn open_psd_start(view: Pin<&mut PictureView>, path: &QString, panic_for_test: bool);

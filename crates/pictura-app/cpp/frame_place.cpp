@@ -204,7 +204,9 @@ void showFailureSummary(PicturaMainWindow& frame, const QStringList& failures)
     QStringList names;
     names.reserve(failures.size());
     for (const QString& path : failures) {
-        names.append(QFileInfo(path).fileName());
+        const QString name = QFileInfo(path).fileName();
+        const QString reason = prepareOnWorker([&]() { return image_refusal(path); });
+        names.append(reason.isEmpty() ? name : QStringLiteral("%1: %2").arg(name, reason));
     }
     QMessageBox box(QMessageBox::Warning, PicturaMainWindow::tr("Place"),
                     PicturaMainWindow::tr("Could not place the following files:\n%1")

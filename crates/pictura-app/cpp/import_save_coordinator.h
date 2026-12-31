@@ -141,6 +141,9 @@ public:
     // True, after saying why, when `path` is OpenEXR and the document is not
     // 32-bit RGB or Grayscale.
     bool refuseExrDepth(const QString& path, PictureView& view, bool interactive);
+    // False to keep the file at `path`: it holds content the document does not,
+    // and the user, or a save without one, did not accept losing it.
+    bool confirmOverwriteLoss(const QString& path, PictureView& view, bool interactive);
     bool confirmJpeg2000Options(PictureView& view, SaveFormatKind kind,
                                 std::optional<bool>& embed, SaveFormatOptions& options);
     bool promptSaveFormatOptions(const QString& path,

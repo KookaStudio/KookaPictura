@@ -53,6 +53,22 @@ impl ExrOptions {
             _ => Compression::ZIP16,
         }
     }
+
+    /// The code of `compression`; ZIP for one the writer does not offer.
+    pub(super) fn code(compression: Compression) -> u8 {
+        match compression {
+            Compression::Uncompressed => 0,
+            Compression::RLE => 1,
+            Compression::ZIP1 => 2,
+            Compression::PIZ => 4,
+            Compression::PXR24 => 5,
+            Compression::B44 => 6,
+            Compression::B44A => 7,
+            Compression::DWAA(_) => 8,
+            Compression::DWAB(_) => 9,
+            _ => 3,
+        }
+    }
 }
 
 /// Whether `doc` can be written as OpenEXR: 32-bit RGB or Grayscale.
@@ -240,10 +256,14 @@ fn block_bytes(
         for (_, slot) in names {
             for (colour, pixel) in linear.iter().zip(rows) {
                 let alpha = pixel[3].clamp(0.0, 1.0);
+                // A transparent pixel's colour is light it adds, stored as it
+                // is; the reader leaves it undivided too.
                 let value = if *slot == 3 {
                     alpha
-                } else {
+                } else if alpha > 0.0 {
                     colour[*slot] * alpha
+                } else {
+                    colour[*slot]
                 };
                 if half {
                     let value = f16::from_f32(value.clamp(-HALF_MAX, HALF_MAX));

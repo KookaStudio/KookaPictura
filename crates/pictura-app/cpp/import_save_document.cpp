@@ -79,6 +79,11 @@ bool ImportSaveCoordinator::reloadFromFile(PictureView* view)
     autoUpdate_->noteReading(view, path);
     const bool reloaded = document_api::revert(*view, path);
     if (!reloaded) {
+        const QString reason = image_refusal(path);
+        if (!reason.isEmpty() && hooks_.showStatus) {
+            hooks_.showStatus(tr("Could not revert to %1: %2")
+                                  .arg(QFileInfo(path).fileName(), reason), 0);
+        }
         return false;
     }
     autoUpdate_->noteRead(view);

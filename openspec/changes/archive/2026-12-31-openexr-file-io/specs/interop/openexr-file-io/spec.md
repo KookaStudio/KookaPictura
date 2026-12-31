@@ -52,7 +52,7 @@ colour SHALL be divided by its alpha.
 When a file holds several parts, layers or extra channels, the engine SHALL
 open the first unprefixed RGB or luminance image, or the first layer's when
 there is none, and the application SHALL tell the user which parts and
-channels were left out.
+channels were left out, on Open and on Revert.
 
 #### Scenario: Several parts and extra channels [exr-open-multipart]
 
@@ -63,6 +63,11 @@ channels were left out.
 
 - **WHEN** every colour channel in a file has a layer prefix
 - **THEN** the first layer SHALL open
+
+#### Scenario: Revert [exr-revert-report]
+
+- **WHEN** a file with other parts is reverted, and then reverted after it was replaced by one that cannot be opened
+- **THEN** the status bar SHALL name what was left out, and then the reason for the refusal
 
 ### Requirement: OpenEXR colour is linear light
 
@@ -76,6 +81,11 @@ incoming-profile policy.
 - **WHEN** a file without chromaticities and one with Rec. 2020 chromaticities are opened
 - **THEN** each document's profile SHALL be linear and have those primaries
 
+#### Scenario: Profile in a native save [exr-open-embed]
+
+- **WHEN** an opened RGB or Grayscale document is saved as PSD and reopened
+- **THEN** its linear profile and samples SHALL be the same
+
 #### Scenario: Policy [exr-open-policy]
 
 - **WHEN** a file is opened with the incoming-profile policy set to Convert, Preserve or Off
@@ -86,7 +96,8 @@ incoming-profile policy.
 The engine SHALL refuse deep data, subsampled channels, files with no RGB or
 luminance image, truncated or damaged files, and files over the import budget,
 without panicking and before allocating planes for an over-budget image. The
-application SHALL show the reason and open no document.
+application SHALL show the reason and open no document. Place SHALL name the
+reason with the file it could not place.
 
 #### Scenario: Malformed input [exr-refuse-malformed]
 
@@ -100,14 +111,20 @@ application SHALL show the reason and open no document.
 
 #### Scenario: Unsupported features [exr-refuse-unsupported]
 
-- **WHEN** a subsampled luminance/chroma file, a deep file or a file with only a depth channel is opened
+- **WHEN** a luminance/chroma file, subsampled or in a named layer, a deep file or a file with only a depth channel is opened
 - **THEN** no document SHALL open and the message SHALL name the feature
+
+#### Scenario: Refused by Place [exr-refuse-place]
+
+- **WHEN** a subsampled and a deep file are placed
+- **THEN** the summary SHALL name each file with its reason
 
 ### Requirement: 32-bit documents save as OpenEXR
 
 The writer SHALL write the flattened image of a 32-bit RGB or Grayscale
 document as a single-part scanline file with `R`, `G`, `B` or `Y` channels, and
-an `A` channel with premultiplied colour only when a pixel is not opaque. Pixel
+an `A` channel with premultiplied colour only when a pixel is not opaque.
+Colour where alpha is 0 SHALL be written as it is. Pixel
 type SHALL be half or float and compression any of the ten supported ones. A
 document that is not linear SHALL be linearised first, and RGB files SHALL
 record the document's chromaticities. Output SHALL be deterministic. A failed
@@ -122,6 +139,11 @@ or interrupted save SHALL leave the destination untouched.
 
 - **WHEN** a document with partial transparency is saved and reopened
 - **THEN** alpha SHALL be identical and colour SHALL match within float rounding where alpha is above 0
+
+#### Scenario: Colour at zero alpha [exr-save-glow]
+
+- **WHEN** a flattened image with colour where alpha is 0 is saved and reopened
+- **THEN** that colour SHALL be identical
 
 #### Scenario: Lossy compression [exr-save-lossy]
 
@@ -150,10 +172,21 @@ Copy. An OpenEXR Options dialog SHALL set the pixel type and compression and
 remember them. A document that is not 32-bit RGB or Grayscale SHALL be refused
 with a message to convert it to 32 Bits/Channel, and nothing SHALL be written.
 
+File > Save SHALL keep the pixel type and compression of the file it rewrites.
+When that file holds parts, channels or pixels outside the display window that
+the flattened save would lose, File > Save SHALL ask before replacing it, and a
+save without a user SHALL refuse. Place into a 32-bit document SHALL convert
+the image to the document's profile.
+
 #### Scenario: Open, Open As and Place [exr-workflow-open]
 
 - **WHEN** an OpenEXR file is opened, opened with Open As under another name, and placed in an 8-bit document
 - **THEN** each SHALL show the image
+
+#### Scenario: Place in a 32-bit document [exr-place-linear]
+
+- **WHEN** an RGB and a Grayscale file are placed in linear 32-bit documents, as a smart object and as pixels
+- **THEN** each SHALL show the file's own values, clipped to 0 to 1
 
 #### Scenario: Options dialog [exr-options]
 
@@ -163,7 +196,12 @@ with a message to convert it to 32 Bits/Channel, and nothing SHALL be written.
 #### Scenario: Plain Save [exr-plain-save]
 
 - **WHEN** an opened OpenEXR document is edited and saved with File > Save
-- **THEN** the file SHALL be rewritten as OpenEXR with the edit
+- **THEN** the file SHALL be rewritten as OpenEXR with the edit, in its own pixel type and compression
+
+#### Scenario: Save over content that was not opened [exr-save-overwrite]
+
+- **WHEN** a file with another part, or with pixels outside the display window, is opened and saved with File > Save
+- **THEN** the user SHALL be told what would be lost, declining SHALL leave the file unchanged, and accepting SHALL replace it without asking again
 
 #### Scenario: Other depths [exr-save-depth]
 

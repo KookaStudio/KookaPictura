@@ -30,6 +30,7 @@ fn decode_svg(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     };
     Ok((opened, imported.warnings))
 }

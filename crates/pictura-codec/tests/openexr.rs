@@ -299,7 +299,42 @@ fn exr_opens_main_image_and_lists_omissions() {
     let omitted = image.omitted.expect("omissions are reported");
     assert!(omitted.contains("1 other part"), "{omitted}");
     assert!(omitted.contains("N.X"), "{omitted}");
-    assert_eq!(decode(&fixture("rgb-half.exr")).unwrap().omitted, None);
+    assert_eq!(
+        image.overwrite_loses.as_deref(),
+        Some("1 other part; channel N.X")
+    );
+
+    let whole = decode(&fixture("rgb-half.exr")).unwrap();
+    assert_eq!((whole.omitted, whole.overwrite_loses), (None, None));
+    // Off-canvas pixels are opened, but a flattened save drops them.
+    let cropped = decode(&fixture("overscan.exr")).unwrap();
+    assert_eq!(cropped.omitted, None);
+    assert_eq!(
+        cropped.overwrite_loses.as_deref(),
+        Some("pixels outside the display window")
+    );
+    assert_eq!(
+        decode(&fixture("window.exr")).unwrap().overwrite_loses,
+        None
+    );
+}
+
+#[test]
+fn exr_reports_the_files_own_encoding() {
+    for (name, half, compression) in [
+        ("rgb-half.exr", true, 0),
+        ("big-rle.exr", true, 1),
+        ("rgb-half-zips.exr", true, 2),
+        ("rgb-float-zip.exr", false, 3),
+        ("big-piz.exr", true, 4),
+        ("big-pxr24.exr", true, 5),
+        ("big-b44.exr", true, 6),
+        ("big-dwaa.exr", true, 8),
+        ("mixed.exr", false, 0),
+    ] {
+        let found = decode(&fixture(name)).unwrap().options;
+        assert_eq!(found, options(half, compression), "{name}");
+    }
 }
 
 #[test]
@@ -326,6 +361,25 @@ fn exr_tags_linear_chromaticities() {
         let doc = open(name);
         assert_formula(&doc, (W, H), 0.0, name);
         assert_near_chromaticities(&doc, wanted);
+    }
+}
+
+/// A native save writes the embedded profile, not the working one, so a
+/// document that only recorded the latter reopened untagged and too dark.
+#[test]
+fn exr_profile_survives_a_psd_save() {
+    for name in ["rec2020.exr", "gray-half.exr"] {
+        let doc = open(name);
+        let psd = pictura_codec::write_psd(&doc).expect("write");
+        let back =
+            pictura_codec::read_psd_with(&psd, pictura_codec::Policy::Preserve).expect("read");
+        assert!(doc.source.working_profile().is_some());
+        assert_eq!(
+            back.source.working_profile().as_deref(),
+            doc.source.working_profile().as_deref(),
+            "{name}"
+        );
+        assert_eq!(samples(&back), samples(&doc), "{name}");
     }
 }
 
@@ -451,6 +505,7 @@ fn exr_refuses_over_budget() {
 fn exr_names_unsupported_features() {
     for (name, feature) in [
         ("subsampled.exr", "luminance/chroma"),
+        ("chroma-layer.exr", "luminance/chroma"),
         ("deep.exr", "deep"),
         ("depth.exr", "without an RGB or luminance image"),
     ] {
@@ -519,6 +574,24 @@ fn exr_alpha_round_trips() {
     let stored = decode(&std::fs::read(&path).unwrap()).unwrap().doc;
     let _ = std::fs::remove_file(&path);
     assert_eq!(rgba(&stored), rgba(&back));
+}
+
+/// Glows and flames are stored as colour with no coverage.
+#[test]
+fn exr_keeps_colour_at_zero_alpha() {
+    let doc = document(ColorMode::Rgb, (4, 1), linear());
+    let pixels = [
+        [5.0, 2.0, -0.5, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [4.0, 1.0, 0.5, 0.5],
+        [3.0, 0.25, 0.125, 1.0],
+    ];
+    for half in [false, true] {
+        let back = decode(&save(&doc, &pixels, options(half, 3), "glow"))
+            .unwrap()
+            .doc;
+        assert_eq!(rgba(&back), pixels);
+    }
 }
 
 #[test]

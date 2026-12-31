@@ -98,6 +98,7 @@ free	image_mode	image_mode	api/document_bridge.h	pictura_app/src/cxxqt_object/im
 free	image_mode_available	image_mode_available	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	image_processor_raw_preview_start	image_processor_raw_preview_start	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	image_processor_raw_validate	image_processor_raw_validate	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	image_refusal	image_refusal	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	image_resolution	image_resolution	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	image_size_apply	image_size_apply	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_size.cxxqt.h
 free	image_size_apply_with_styles	image_size_apply_with_styles	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_size.cxxqt.h
@@ -396,6 +397,7 @@ free	save_format_id_for_suffix	save_format_id_for_suffix	api/engine_bridge.h	pic
 free	save_format_name	save_format_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_image_preview	save_image_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	save_jpeg_quality_percent	save_jpeg_quality_percent	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	save_overwrite_loses	save_overwrite_loses	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	script_document_state	script_document_state	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_helper_child	script_helper_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_publish	script_publish	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
@@ -407,6 +409,7 @@ free	set_picker_choice	set_picker_choice	api/engine_bridge.h	pictura_app/src/cxx
 free	set_save_embed_profile	set_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_image_preview	set_save_image_preview	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_save_options	set_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	source_save_options	source_save_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	srgb_to_lab	srgb_to_lab	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	start_relink_source	start_relink_source	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	start_vector_edit	start_vector_edit	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h

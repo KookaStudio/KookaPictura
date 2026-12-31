@@ -258,6 +258,18 @@ pub mod ffi {
         );
         fn clear_transient_save_options(view: Pin<&mut PictureView>);
 
+        /// `options` with the encoding of the file at `path` when the document
+        /// came from it, so a plain Save keeps the file's own.
+        fn source_save_options(
+            view: &PictureView,
+            path: &QString,
+            options: &SaveFormatOptions,
+        ) -> SaveFormatOptions;
+
+        /// What saving the document over the file at `path` would lose because
+        /// it was not opened; empty when nothing is.
+        fn save_overwrite_loses(view: &PictureView, path: &QString) -> QString;
+
         fn save_format_count() -> i32;
         fn save_format_name(id: i32) -> QString;
 

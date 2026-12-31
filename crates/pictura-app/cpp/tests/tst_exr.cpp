@@ -1,6 +1,7 @@
 // OpenEXR through the engine codec (#1507): Open, Open As and Place, what the
 // user is told about omitted content and refused files, the OpenEXR Options
-// dialog, File > Save, and the refusal of documents that are not 32-bit.
+// dialog, File > Save and what it may not overwrite unasked, Revert, and the
+// refusal of documents that are not 32-bit.
 
 #include <QtTest/QtTest>
 
@@ -8,6 +9,7 @@
 #include "dialogs.h"
 #include "exr_options_dialog.h"
 #include "frame.h"
+#include "frame_place.h"
 #include "save_format_options.h"
 #include "session.h"
 
@@ -18,8 +20,10 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QStatusBar>
 
 #include "qt_test_support.h"
@@ -62,11 +66,23 @@ private slots:
     void refusalNamesTheReason();
     void optionsDialogDrivesSave();
     void optionsCancelWritesNothing();
+    void refusedPlaceNamesTheReason();
+    void revertReportsLikeOpen();
     void plainSaveRewritesExr();
+    void plainSaveAsksBeforeLosingContent();
     void otherDepthsAreRefused();
 
 private:
     QString status() const { return window_->statusBar()->currentMessage(); }
+    // A writable copy of a fixture.
+    QString copyOf(const char* name, const QString& as)
+    {
+        const QString path = dir_.filePath(as);
+        return QFile::copy(fixture(name), path)
+                && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner)
+            ? path
+            : QString();
+    }
     void closeActive() { window_->closeDocument(window_->activeDocumentIndex(), false); }
 
     pictura::test::ScopedStateHome stateHome_;
@@ -136,6 +152,8 @@ void ExrTest::omissionsAreReported()
     QVERIFY(window_->openImagePath(fixture("multipart.exr")));
     QVERIFY2(status().contains(QStringLiteral("1 other part")), qPrintable(status()));
     QVERIFY2(status().contains(QStringLiteral("N.X")), qPrintable(status()));
+    // Set apart from the depth and profile notices before it.
+    QVERIFY2(status().contains(QStringLiteral("preserved; Only the main")), qPrintable(status()));
 }
 
 void ExrTest::refusalNamesTheReason()
@@ -158,6 +176,49 @@ void ExrTest::refusalNamesTheReason()
             QVERIFY2(status().contains(QString::fromLatin1(reason)), qPrintable(status()));
         }
     }
+}
+
+void ExrTest::refusedPlaceNamesTheReason()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Host"), 16, 12, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    QString summary;
+    QTimer answer;
+    connect(&answer, &QTimer::timeout, this, [&summary] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* box = qobject_cast<QMessageBox*>(widget);
+            if (box && box->isVisible()
+                && box->objectName() == QStringLiteral("placeSummaryDialog")) {
+                summary = box->text();
+                box->accept();
+            }
+        }
+    });
+    answer.start(10);
+    pictura::placeDocuments(*window_, {fixture("subsampled.exr"), fixture("deep.exr")});
+    QVERIFY2(summary.contains(QStringLiteral("subsampled.exr: ")), qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("luminance/chroma")), qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("deep OpenEXR")), qPrintable(summary));
+}
+
+void ExrTest::revertReportsLikeOpen()
+{
+    const QString path = copyOf("multipart.exr", QStringLiteral("revert.exr"));
+    QVERIFY(!path.isEmpty());
+    QVERIFY(window_->openImagePath(path));
+    window_->statusBar()->clearMessage();
+    QVERIFY(window_->revertActive());
+    QVERIFY2(status().contains(QStringLiteral("1 other part")), qPrintable(status()));
+    // The reverted document still knows what its file holds.
+    const QByteArray before = fileBytes(path);
+    QVERIFY(!window_->saveActive(false));
+    QCOMPARE(fileBytes(path), before);
+
+    QVERIFY(QFile::remove(path));
+    QVERIFY(QFile::copy(fixture("deep.exr"), path));
+    window_->statusBar()->clearMessage();
+    QVERIFY(!window_->revertActive());
+    QVERIFY2(status().contains(QStringLiteral("deep")), qPrintable(status()));
 }
 
 // The dialog's controls set the options, the options drive the encoder, and
@@ -239,6 +300,10 @@ void ExrTest::plainSaveRewritesExr()
     QVERIFY(window_->saveActive(false));
     QVERIFY(!view->is_dirty());
     QVERIFY(isExrFile(path));
+    // The file's own half floats and no compression, not the remembered options.
+    const QByteArray bytes = fileBytes(path);
+    QVERIFY(bytes.contains(QByteArray("R\0\x01\0\0\0", 6)));
+    QVERIFY(bytes.contains(QByteArray("compression\0compression\0\x01\0\0\0\0", 29)));
     closeActive();
 
     QVERIFY(window_->openImagePath(path));
@@ -248,6 +313,60 @@ void ExrTest::plainSaveRewritesExr()
     for (size_t c = 0; c < 4; ++c) {
         QVERIFY(qAbs(savedEdit[c] - edited[c]) < 1e-3);
         QVERIFY(qAbs(savedKept[c] - kept[c]) < 1e-3);
+    }
+}
+
+// File > Save on a file with content that was not opened, or with pixels off
+// the canvas, asks first; without a user it refuses. Save As leaves the file
+// alone and stops the question.
+void ExrTest::plainSaveAsksBeforeLosingContent()
+{
+    const std::pair<const char*, const char*> files[] = {
+        {"multipart.exr", "1 other part"},
+        {"overscan.exr", "outside the display window"},
+    };
+    for (const auto& [name, lost] : files) {
+        const QString path = copyOf(name, QStringLiteral("keep-") + QString::fromLatin1(name));
+        QVERIFY(!path.isEmpty());
+        const QByteArray before = fileBytes(path);
+        int asked = 0;
+        QString text;
+        bool accept = false;
+        window_->setWarningDriverForTest([&](const QString&, const QString& message) {
+            ++asked;
+            text = message;
+            return accept;
+        });
+
+        QVERIFY(window_->openImagePath(path));
+        QVERIFY(!window_->saveActive(true));
+        QCOMPARE(asked, 1);
+        QVERIFY2(text.contains(QString::fromLatin1(lost)), qPrintable(text));
+        QCOMPARE(fileBytes(path), before);
+
+        window_->statusBar()->clearMessage();
+        QVERIFY(!window_->saveActive(false));
+        QVERIFY(!window_->saveActiveAsWithRememberedOptions(path));
+        QCOMPARE(asked, 1);
+        QVERIFY2(status().contains(QString::fromLatin1(lost)), qPrintable(status()));
+        QCOMPARE(fileBytes(path), before);
+
+        const QString other = dir_.filePath(QStringLiteral("other-") + QString::fromLatin1(name));
+        QVERIFY(window_->saveActiveAsWithRememberedOptions(other));
+        QVERIFY(window_->saveActive(true));
+        QCOMPARE(asked, 1);
+        QCOMPARE(fileBytes(path), before);
+        closeActive();
+
+        accept = true;
+        QVERIFY(window_->openImagePath(path));
+        QVERIFY(window_->saveActive(true));
+        QCOMPARE(asked, 2);
+        QVERIFY(fileBytes(path) != before);
+        // The file is now what the document holds.
+        QVERIFY(window_->saveActive(true));
+        QCOMPARE(asked, 2);
+        closeActive();
     }
 }
 

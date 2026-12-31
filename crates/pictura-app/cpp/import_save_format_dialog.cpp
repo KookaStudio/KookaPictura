@@ -201,4 +201,31 @@ bool ImportSaveCoordinator::refuseExrDepth(const QString& path, PictureView& vie
     return true;
 }
 
+bool ImportSaveCoordinator::confirmOverwriteLoss(const QString& path, PictureView& view,
+                                                 bool interactive)
+{
+    const QString lost = pictura::save_overwrite_loses(view, path);
+    if (lost.isEmpty()) {
+        return true;
+    }
+    const QString title = tr("Save");
+    const QString text = tr("Saving replaces %1 with the flattened image and removes what else the "
+                            "file holds: %2. To keep the file, use File > Save As.")
+                             .arg(QFileInfo(path).fileName(), lost);
+    if (!interactive) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(tr("%1 was not saved. %2").arg(QFileInfo(path).fileName(), text), 0);
+        }
+        return false;
+    }
+    if (warningDriverForTest_) {
+        return warningDriverForTest_(title, text);
+    }
+    QMessageBox box(QMessageBox::Warning, title, text, QMessageBox::Save | QMessageBox::Cancel,
+                    dialogParent_);
+    box.setTextFormat(Qt::PlainText);
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec() == QMessageBox::Save;
+}
+
 } // namespace pictura

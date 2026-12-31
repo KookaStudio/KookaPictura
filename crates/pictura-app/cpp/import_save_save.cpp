@@ -247,12 +247,14 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
             return false;
         }
     }
-    if (view && refuseExrDepth(path, *view, interactive)) {
+    if (view && (refuseExrDepth(path, *view, interactive)
+                 || !confirmOverwriteLoss(path, *view, interactive))) {
         return false;
     }
     if (view && kind != SaveFormatKind::None && kind != SaveFormatKind::Jp2
         && kind != SaveFormatKind::J2k) {
-        applySaveRasterOptions(*view, kind, saveFormatOptionsFromJson(saveFormatOptions_));
+        applySaveRasterOptions(*view, kind, pictura::source_save_options(
+            *view, path, saveFormatOptionsFromJson(saveFormatOptions_)));
     }
     std::optional<bool> includeMerged;
     if (interactive && view && saveRunsOnWorker(path)) {
@@ -942,7 +944,7 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
     if (saveFormatKindForSuffix(suffix) == SaveFormatKind::Iff && iffNeedsConversion(*view)) {
         return false;
     }
-    if (refuseExrDepth(path, *view, false)) {
+    if (refuseExrDepth(path, *view, false) || !confirmOverwriteLoss(path, *view, false)) {
         return false;
     }
     SaveFormatKind kind = saveFormatKindForSuffix(suffix);
@@ -971,7 +973,10 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
             format.insert(it.key(), it.value());
         }
         root.insert(key, format);
-        const SaveFormatOptions options = saveFormatOptionsFromJson(root);
+        SaveFormatOptions options = saveFormatOptionsFromJson(root);
+        if (stepOptions.isEmpty()) {
+            options = pictura::source_save_options(*view, path, options);
+        }
         if (kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k) {
             return saveActiveAs(path, false, std::nullopt, saveFormatIdForKind(kind), &options);
         }

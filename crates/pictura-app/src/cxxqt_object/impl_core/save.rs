@@ -505,6 +505,10 @@ impl qobject::PictureView {
         if commit {
             acknowledge_raster_history(&mut rust, history, path);
             rust.path = Some(path.to_string());
+            if exr {
+                rust.save.exr_source =
+                    Some(super::super::open_jobs::ExrSource::saved(path, options.exr));
+            }
             rust.source_format = if kind == pictura_codec::SaveKind::Dcs {
                 "dcs".to_string()
             } else {

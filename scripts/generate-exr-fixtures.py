@@ -198,6 +198,9 @@ def main() -> None:
     write("depth.exr", Part([("Z", FLOAT, lambda x, y: 9.0)]))
     write("subsampled.exr", Part([("Y", HALF, colour(0)), ("RY", HALF, colour(1), 2),
                                   ("BY", HALF, colour(2), 2)]))
+    # A named luminance/chroma layer at full resolution.
+    write("chroma-layer.exr", Part([(f"beauty.{c}", HALF, colour(i))
+                                    for i, c in enumerate(["Y", "RY", "BY"])]))
     write("deep.exr", Part([("Z", FLOAT, lambda x, y: 9.0)], deep=True))
     # Large enough that every codec beats the raw block it falls back to.
     big = OUT / "big.exr"

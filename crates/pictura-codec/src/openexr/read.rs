@@ -17,7 +17,7 @@ use pictura_core::{
 };
 use rayon::prelude::*;
 
-use super::HALF_MAX;
+use super::{ExrOptions, HALF_MAX};
 use crate::budget::DecodeBudget;
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
@@ -28,6 +28,11 @@ pub struct ExrDocument {
     /// What the file held besides the opened image, for the user; `None` when
     /// nothing was left out.
     pub omitted: Option<String>,
+    /// What writing the document over the file would lose: the omitted content
+    /// and the pixels outside the display window. `None` when nothing is.
+    pub overwrite_loses: Option<String>,
+    /// The file's own pixel type and compression.
+    pub options: ExrOptions,
 }
 
 /// The channels of one part that make up an image, as indices into its
@@ -53,7 +58,9 @@ struct Decoded {
     alpha: Option<Vec<f32>>,
     chromaticities: Option<Chromaticities>,
     pixel_aspect: f64,
-    omitted: Option<String>,
+    /// Parts and channels that were not opened.
+    left_out: Vec<String>,
+    options: ExrOptions,
 }
 
 fn invalid(what: &str) -> PsdError {
@@ -85,10 +92,26 @@ pub fn decode_document(
     budget: ImageBudget,
 ) -> Result<ExrDocument, PsdError> {
     let mut image = decode_guarded(bytes, budget)?;
-    let omitted = image.omitted.take();
+    let mut lost = std::mem::take(&mut image.left_out);
+    let omitted = (!lost.is_empty()).then(|| {
+        format!(
+            "Only the main OpenEXR image was opened; left out: {}.",
+            lost.join("; ")
+        )
+    });
+    let (rect, canvas) = (image.rect, image.canvas);
+    if rect.left < 0
+        || rect.top < 0
+        || i64::from(rect.right) > i64::from(canvas.0)
+        || i64::from(rect.bottom) > i64::from(canvas.1)
+    {
+        lost.push("pixels outside the display window".to_string());
+    }
     Ok(ExrDocument {
+        options: image.options,
         doc: build(image, name)?,
         omitted,
+        overwrite_loses: (!lost.is_empty()).then(|| lost.join("; ")),
     })
 }
 
@@ -230,7 +253,16 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
             white: xy(c.white),
         }),
         pixel_aspect: f64::from(shared.pixel_aspect),
-        omitted: omissions(&meta.headers, &selection),
+        left_out: left_out(&meta.headers, &selection),
+        options: ExrOptions {
+            half: selection
+                .colours
+                .iter()
+                .flatten()
+                .chain(&selection.alpha)
+                .all(|&i| header.channels.list[i].sample_type == SampleType::F16),
+            compression: ExrOptions::code(header.compression),
+        },
     })
 }
 
@@ -242,6 +274,10 @@ fn finite(value: f32) -> f32 {
     } else {
         value
     }
+}
+
+fn luminance_chroma() -> PsdError {
+    unsupported("OpenEXR luminance/chroma images")
 }
 
 /// Pick the image to open: the first part with unprefixed colour channels,
@@ -266,7 +302,7 @@ fn select(headers: &[Header]) -> Result<Selection, PsdError> {
         }
         if let Some(y) = find(header, "Y") {
             if find(header, "RY").is_some() || find(header, "BY").is_some() {
-                return Err(unsupported("OpenEXR luminance/chroma images"));
+                return Err(luminance_chroma());
             }
             return Ok(Selection {
                 part,
@@ -286,6 +322,9 @@ fn select(headers: &[Header]) -> Result<Selection, PsdError> {
             let colours = if rgb.iter().all(Option::is_some) {
                 rgb
             } else if let Some(y) = layer("Y") {
+                if layer("RY").is_some() || layer("BY").is_some() {
+                    return Err(luminance_chroma());
+                }
                 vec![Some(y)]
             } else {
                 continue;
@@ -303,7 +342,7 @@ fn select(headers: &[Header]) -> Result<Selection, PsdError> {
 }
 
 /// Name the parts and channels the selection leaves behind.
-fn omissions(headers: &[Header], selection: &Selection) -> Option<String> {
+fn left_out(headers: &[Header], selection: &Selection) -> Vec<String> {
     const SHOWN: usize = 6;
     let mut left = Vec::new();
     match headers.len() - 1 {
@@ -331,12 +370,7 @@ fn omissions(headers: &[Header], selection: &Selection) -> Option<String> {
         }
         left.push(text);
     }
-    (!left.is_empty()).then(|| {
-        format!(
-            "Only the main OpenEXR image was opened; left out: {}.",
-            left.join("; ")
-        )
-    })
+    left
 }
 
 /// The canvas size and the layer rectangle on it: the display window and the
@@ -683,8 +717,7 @@ fn build(image: Decoded, name: &str) -> Result<Document, PsdError> {
             .or_else(|| Profile::linear_rgb(&Chromaticities::REC709))
             .expect("Rec. 709 is an RGB space")
     };
-    doc.source
-        .set_working_profile(Some(profile.to_icc().into()));
+    crate::embed_document_icc(&mut doc, &profile.to_icc());
     if image.pixel_aspect.is_finite() && (0.01..=100.0).contains(&image.pixel_aspect) {
         crate::set_document_pixel_aspect_ratio(&mut doc, image.pixel_aspect);
     }
