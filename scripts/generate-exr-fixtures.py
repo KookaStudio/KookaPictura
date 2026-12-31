@@ -273,6 +273,8 @@ def luma_chroma() -> None:
     write("yc-mixed.exr", Part(yc(hue, REC709_WEIGHTS, kinds=(FLOAT, HALF, FLOAT)),
                                compression=ZIP))
     # The format wants a data window that is a multiple of the sampling.
+    write("yc-red-only.exr", Part([c for c in yc(hue, REC709_WEIGHTS) if c[0] != "BY"],
+                                  compression=ZIP))
     write("yc-odd.exr", Part(yc(hue, REC709_WEIGHTS), display=(0, 0, 15, 11)))
 
 

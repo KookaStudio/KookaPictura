@@ -149,6 +149,68 @@ fn luma_chroma_opens_a_full_resolution_layer() {
     assert_near("chroma-layer.exr", &doc, &wanted, 1e-4);
 }
 
+#[test]
+fn luma_chroma_opens_with_one_chroma_channel() {
+    let doc = open("yc-red-only.exr");
+    let wanted: Vec<_> = (0..16 * 12)
+        .map(|i| {
+            let [r, g, b, _] = hue(i % 16, i / 16);
+            let luma = 0.212639 * r + 0.715169 * g + 0.072192 * b;
+            [
+                r,
+                (luma - 0.212639 * r - 0.072192 * luma) / 0.715169,
+                luma,
+                1.0,
+            ]
+        })
+        .collect();
+    assert_near("yc-red-only.exr", &doc, &wanted, 0.002);
+}
+
+/// Block codecs need a whole number of bytes a pixel, which one half chroma
+/// channel does not give. The refusal comes before any block is decoded, so
+/// the ZIP files stand in with another compression in their header.
+#[test]
+fn luma_chroma_refuses_one_half_chroma_in_block_codecs() {
+    const ATTRIBUTE: &[u8] = b"compression\0compression\0\x01\0\0\0";
+    for name in ["yc-red-only.exr", "yc-mixed.exr"] {
+        let mut bytes = fixture(name);
+        let at = bytes.windows(ATTRIBUTE.len()).position(|w| w == ATTRIBUTE);
+        let code = at.expect("compression attribute") + ATTRIBUTE.len();
+        // PIZ, PXR24, DWAA and DWAB.
+        for compression in [4, 5, 8, 9] {
+            bytes[code] = compression;
+            match decode(&bytes, ImageBudget::default()) {
+                Err(PsdError::Unsupported(reason)) => {
+                    assert!(reason.contains("subsampling and compression"), "{reason}");
+                }
+                Err(other) => panic!("{name} {compression}: {other}"),
+                Ok(_) => panic!("{name} {compression}: opened"),
+            }
+        }
+    }
+}
+
+#[test]
+fn luma_chroma_refuses_extra_bytes_in_a_b44_block() {
+    for name in ["yc-b44.exr", "yc-b44a.exr"] {
+        let mut bytes = fixture(name);
+        let long = |b: &[u8], at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+        // Two blocks: the first starts where the offset table ends.
+        let table = (0..bytes.len() - 16).find(|&at| long(&bytes, at) == at as u64 + 16);
+        let last = long(&bytes, table.expect("offset table") + 8) as usize;
+        let size = i32::from_le_bytes(bytes[last + 4..last + 8].try_into().unwrap());
+        assert_eq!(last + 8 + size as usize, bytes.len(), "{name}");
+        bytes[last + 4..last + 8].copy_from_slice(&(size + 1).to_le_bytes());
+        bytes.push(0);
+        match decode(&bytes, ImageBudget::default()) {
+            Err(PsdError::Invalid(reason)) => assert!(reason.contains("block size"), "{reason}"),
+            Err(other) => panic!("{name}: {other}"),
+            Ok(_) => panic!("{name}: opened"),
+        }
+    }
+}
+
 /// Run `check` with the decoder's caught panics kept out of the output.
 fn quietly(check: impl FnOnce(ImageBudget) + std::panic::UnwindSafe) {
     let budget = ImageBudget {

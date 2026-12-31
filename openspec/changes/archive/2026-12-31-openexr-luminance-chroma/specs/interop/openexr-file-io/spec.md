@@ -5,7 +5,10 @@
 The engine SHALL open a `Y`, `RY`, `BY` image, unprefixed or in a named layer,
 as a 32-bit RGB document in linear light, with transparency when `A` is
 present. Chroma SHALL be accepted at half resolution in both directions and at
-full resolution, in every supported compression. Missing chroma samples SHALL
+full resolution, in every supported compression. An absent `RY` or `BY` SHALL
+read as 0. A subsampled PIZ, PXR24, DWAA or DWAB image in which exactly one of
+`RY` and `BY` is a half-float channel SHALL be refused with a message naming the
+subsampling and compression. Missing chroma samples SHALL
 be reconstructed, and the result converted with the luminance weights of the
 file's chromaticities, or of Rec. 709 when they are absent or unusable. Pixels
 whose chroma is 0 SHALL be neutral with the stored luminance.
@@ -30,10 +33,15 @@ whose chroma is 0 SHALL be neutral with the stored luminance.
 - **WHEN** a named luminance/chroma layer without subsampling is opened
 - **THEN** each pixel SHALL be converted from its own chroma
 
+#### Scenario: One chroma channel [exr-yc-single]
+
+- **WHEN** a subsampled ZIP file with `Y` and `RY` but no `BY` is opened, and the same channels are declared in PIZ, PXR24, DWAA and DWAB files
+- **THEN** the ZIP file SHALL open with `BY` as 0, and the others SHALL be refused by name
+
 #### Scenario: Damaged files [exr-yc-damaged]
 
-- **WHEN** a subsampled file is truncated at any byte, has bytes corrupted in any compression, or is over the import budget
-- **THEN** decoding SHALL NOT panic, and every truncated or over-budget file SHALL be refused
+- **WHEN** a subsampled file is truncated at any byte, has bytes corrupted in any compression, has a B44 or B44A block with bytes left over, or is over the import budget
+- **THEN** decoding SHALL NOT panic, and every truncated file, over-budget file and block with bytes left over SHALL be refused
 
 #### Scenario: File > Open [exr-yc-open]
 

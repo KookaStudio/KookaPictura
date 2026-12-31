@@ -58,3 +58,11 @@ mesh, brush-dab model and resampling in
 `warp_raster.rs`, and the Warp-mode session in
 `crates/pictura-app/src/cxxqt_object/impl_transform/warp.rs`). The
 full license text is in [`LICENSES/photocraft.txt`](LICENSES/photocraft.txt).
+
+The colour reconstruction of luminance/chroma OpenEXR images
+(`crates/pictura-codec/src/openexr/luma_chroma.rs`) is ported from **OpenEXR**
+(<https://github.com/AcademySoftwareFoundation/openexr>), Copyright (c)
+Contributors to the OpenEXR Project, licensed under the **BSD 3-Clause
+License**. The full license text is in
+[`LICENSES/OpenEXR-BSD-3-Clause.txt`](LICENSES/OpenEXR-BSD-3-Clause.txt) and in
+[`THIRD-PARTY-LICENSES`](THIRD-PARTY-LICENSES), which the packages install.

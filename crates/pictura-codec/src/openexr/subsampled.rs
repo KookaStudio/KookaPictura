@@ -5,6 +5,8 @@
 //! ponytail: a block stored without compression, or in a byte codec with other
 //! than half samples, is read right on little-endian hosts only.
 
+use std::io::{self, Read, Seek, SeekFrom};
+
 use exr::block::chunk::{Chunk, CompressedBlock};
 use exr::block::{BlockIndex, UncompressedBlock};
 use exr::compression::Compression;
@@ -40,10 +42,54 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// A copy of the file with every sampling factor set to 1, and the factors.
-/// `None` when nothing is subsampled, or when the header is damaged, which the
-/// crate then reports.
-pub(super) fn strip(bytes: &[u8]) -> Option<(Vec<u8>, Factors)> {
+/// The file as the crate is shown it: every sampling factor reads as 1. The
+/// bytes are not copied, because nothing has been checked against the import
+/// budget when the header is read.
+pub(super) struct Unsampled<'a> {
+    bytes: io::Cursor<&'a [u8]>,
+    /// Where each pair of factors is, in ascending order.
+    sites: Vec<usize>,
+}
+
+impl<'a> Unsampled<'a> {
+    pub(super) fn new(bytes: &'a [u8], sites: Vec<usize>) -> Self {
+        Self {
+            bytes: io::Cursor::new(bytes),
+            sites,
+        }
+    }
+}
+
+impl Read for Unsampled<'_> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        const ONES: [u8; 8] = [1, 0, 0, 0, 1, 0, 0, 0];
+        let start = self.bytes.position() as usize;
+        let count = self.bytes.read(out)?;
+        let first = self.sites.partition_point(|s| s + ONES.len() <= start);
+        for &site in &self.sites[first..] {
+            if site >= start + count {
+                break;
+            }
+            for (at, one) in (site..).zip(ONES) {
+                if (start..start + count).contains(&at) {
+                    out[at - start] = one;
+                }
+            }
+        }
+        Ok(count)
+    }
+}
+
+impl Seek for Unsampled<'_> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.bytes.seek(to)
+    }
+}
+
+/// Where the sampling factors are in the file, and the factors. `None` when
+/// nothing is subsampled, or when the header is damaged, which the crate then
+/// reports.
+pub(super) fn find(bytes: &[u8]) -> Option<(Vec<usize>, Factors)> {
     const MULTIPART: u8 = 0x10;
     let multipart = bytes.get(5)? & MULTIPART != 0;
     let mut walk = Walk { bytes, at: 8 };
@@ -86,12 +132,7 @@ pub(super) fn strip(bytes: &[u8]) -> Option<(Vec<u8>, Factors)> {
     if parts.iter().flatten().all(|f| *f == Vec2(1, 1)) {
         return None;
     }
-    let mut stripped = bytes.to_vec();
-    for site in sites {
-        stripped[site..site + 4].copy_from_slice(&1i32.to_le_bytes());
-        stripped[site + 4..site + 8].copy_from_slice(&1i32.to_le_bytes());
-    }
-    Some((stripped, parts))
+    Some((sites, parts))
 }
 
 /// Give `part` its sampling factors back, after checking that its data window
@@ -133,7 +174,8 @@ pub(super) fn restore(
     }
     if whole_blocks(header.compression) {
         // The crate sizes a block by its bytes a pixel, so that has to be the
-        // same whole number for every block.
+        // same whole number for every block. It is not when just one of `RY`
+        // and `BY` is a half channel, the other being absent or 32-bit.
         let lines = header.compression.scan_lines_per_block();
         let area = size.0 * lines;
         let bytes = block_bytes(header, size.0, 0, lines);
@@ -251,7 +293,7 @@ fn b44(data: &[u8], header: &Header, top: usize, size: Vec2<usize>) -> Result<Ve
     const CELL: usize = 4;
     /// The third byte of a 3-byte cell is at least this.
     const FLAT: u8 = 13 << 2;
-    let short = || invalid("damaged OpenEXR file: block size");
+    let wrong_size = || invalid("damaged OpenEXR file: block size");
     let mut rest = data;
     // Each channel's rows and the bytes from one to the next.
     let mut planes = Vec::with_capacity(header.channels.list.len());
@@ -261,7 +303,9 @@ fn b44(data: &[u8], header: &Header, top: usize, size: Vec2<usize>) -> Result<Ve
         let half = channel.sample_type == SampleType::F16;
         if !half || rows == 0 {
             let stride = width * channel.sample_type.bytes_per_sample();
-            let (raw, after) = rest.split_at_checked(stride * rows).ok_or_else(short)?;
+            let (raw, after) = rest
+                .split_at_checked(stride * rows)
+                .ok_or_else(wrong_size)?;
             rest = after;
             planes.push((raw.to_vec(), stride));
             continue;
@@ -272,10 +316,10 @@ fn b44(data: &[u8], header: &Header, top: usize, size: Vec2<usize>) -> Result<Ve
             end += match rest.get(end + 2) {
                 Some(shift) if *shift >= FLAT => 3,
                 Some(_) => 14,
-                None => return Err(short()),
+                None => return Err(wrong_size()),
             };
         }
-        let (cells, after) = rest.split_at_checked(end).ok_or_else(short)?;
+        let (cells, after) = rest.split_at_checked(end).ok_or_else(wrong_size)?;
         rest = after;
         let mut whole = channel.clone();
         whole.sampling = Vec2(1, 1);
@@ -284,6 +328,9 @@ fn b44(data: &[u8], header: &Header, top: usize, size: Vec2<usize>) -> Result<Ve
         let plane = section(header.compression, whole, padded, cells.to_vec())?;
         planes.push((plane, padded.0 * 2));
     }
+    if !rest.is_empty() {
+        return Err(wrong_size());
+    }
     let mut out = Vec::with_capacity(block_bytes(header, size.0, top, size.1));
     let mut lines: Vec<_> = planes.iter().map(|(p, stride)| p.chunks(*stride)).collect();
     for row in top..top + size.1 {
@@ -291,9 +338,42 @@ fn b44(data: &[u8], header: &Header, top: usize, size: Vec2<usize>) -> Result<Ve
             if row.is_multiple_of(channel.sampling.1) {
                 let bytes = size.0 / channel.sampling.0 * channel.sample_type.bytes_per_sample();
                 let line = lines.next().and_then(|line| line.get(..bytes));
-                out.extend_from_slice(line.ok_or_else(short)?);
+                out.extend_from_slice(line.ok_or_else(wrong_size)?);
             }
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsampled_reads_factors_as_one_across_any_split() {
+        let bytes: Vec<u8> = (100..140).collect();
+        let sites = vec![3, 20];
+        let mut wanted = bytes.clone();
+        for site in &sites {
+            wanted[*site..site + 8].copy_from_slice(&[1, 0, 0, 0, 1, 0, 0, 0]);
+        }
+        for split in 1..=bytes.len() {
+            let mut reader = Unsampled::new(&bytes, sites.clone());
+            let mut found = Vec::new();
+            let mut part = vec![0; split];
+            loop {
+                let count = reader.read(&mut part).unwrap();
+                if count == 0 {
+                    break;
+                }
+                found.extend_from_slice(&part[..count]);
+            }
+            assert_eq!(found, wanted, "reads of {split}");
+        }
+        let mut reader = Unsampled::new(&bytes, sites);
+        reader.seek(SeekFrom::Start(22)).unwrap();
+        let mut rest = Vec::new();
+        reader.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest, wanted[22..]);
+    }
 }

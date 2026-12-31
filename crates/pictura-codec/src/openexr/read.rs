@@ -1,8 +1,6 @@
 //! OpenEXR to a 32-bit document.
 
-use std::borrow::Cow;
 use std::collections::HashSet;
-use std::io::Cursor;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use exr::block::chunk::{Chunk, CompressedBlock};
@@ -212,11 +210,9 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
     if !super::is_exr(bytes) {
         return Err(invalid("not an OpenEXR file"));
     }
-    let (bytes, factors) = match subsampled::strip(bytes) {
-        Some((stripped, factors)) => (Cow::Owned(stripped), factors),
-        None => (Cow::Borrowed(bytes), Vec::new()),
-    };
-    let reader = exr::block::read(Cursor::new(&bytes[..]), false).map_err(exr_error)?;
+    let (sites, factors) = subsampled::find(bytes).unwrap_or_default();
+    let reader =
+        exr::block::read(subsampled::Unsampled::new(bytes, sites), false).map_err(exr_error)?;
     let mut meta = reader.meta_data().clone();
     let selection = select(&meta.headers)?;
     if !factors.is_empty() {

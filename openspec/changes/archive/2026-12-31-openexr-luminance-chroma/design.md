@@ -27,9 +27,9 @@ already read `ChannelDescription::sampling`.
 
 ### Getting past the crate's header check
 
-The sampling factors are read from the header bytes and replaced by 1 in a copy
-of the file, which the crate then parses. The factors are the only bytes
-changed. They are put back on the parsed header of the opened part, after the
+The sampling factors are read from the header bytes, and the crate parses the
+file through a reader that returns 1 in their place. The file is not copied, so
+one that is refused as over budget costs no extra memory. The factors are put back on the parsed header of the opened part, after the
 data window is checked against them. A fork or a patched dependency would do the
 same for more upkeep.
 
@@ -45,8 +45,10 @@ factor, so a block's byte count is summed over its rows.
 | PIZ, PXR24, DWAA, DWAB | the crate's codec with the real factors, and bytes per pixel set to the true average |
 | B44, B44A | one channel at a time, padded to whole 4x4 cells; the crate multiplies a subsampled channel's size by its factors |
 
-The average is a whole number when `RY` and `BY` have the same pixel type. Other
-files in those four compressions are refused; no writer is known to make them.
+The average is a whole number unless exactly one of `RY` and `BY` is a half
+channel, the other being absent or 32-bit. Those files are refused in these four
+compressions, because the crate has no way to take a fractional size; no writer
+is known to make them. They open in every other compression.
 
 ### Reconstructing the colours
 
