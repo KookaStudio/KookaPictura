@@ -225,6 +225,7 @@ void PreferenceDocumentsTest::aFileChangedWhileOpeningIsUpdated()
     // The delay comes after the decode, so the open holds the old pixels.
     window_->setOpenDelayForTest(1500);
     QVERIFY(window_->startOpenDocumentAtPath(path) != 0);
+    // Nothing signals the end of the decode; this outlasts it for a 100 px file.
     QTest::qWait(700);
     QVERIFY(filled(Qt::blue, 100, 80).save(path));
     window_->waitForOpensForTest();
