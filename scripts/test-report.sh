@@ -11,6 +11,9 @@
 # Usage: scripts/test-report.sh [auto|always|never] [options]
 #   auto|always|never       reporter colour mode (default auto)
 #   --qt-only               skip nextest (the CI Qt job)
+#   --defer-ctest          prepare CI runtime and evidence after the build
+#   --qt-shard INDEX       run a packaged CI group
+#   --merge-qt             report merged CI results
 #   --configure             configure the CMake tree before building
 #   --build                 build `pictura`, then the remaining targets
 #   --cmake-arg ARG         extra configure argument (repeatable)
@@ -39,6 +42,7 @@ cd "$script_dir/.."
 
 color=auto
 qt_only=0
+qt_mode=local
 configure=0
 build=0
 app_build_log=
@@ -47,6 +51,12 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         auto | always | never) color=$1 ;;
         --qt-only) qt_only=1 ;;
+        --defer-ctest) qt_mode=prepare ;;
+        --merge-qt) qt_mode=merge; qt_only=1 ;;
+        --qt-shard)
+            [ "$#" -eq 2 ] || exit 2
+            exec python3 scripts/ci_qt_shards.py run --index "$2"
+            ;;
         --configure) configure=1 ;;
         --build) build=1 ;;
         --cmake-arg)
@@ -67,6 +77,10 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
+if [ "$qt_mode" = prepare ] && { [ "$build" != 1 ] || [ "$qt_only" != 1 ]; }; then
+    echo "--defer-ctest requires --qt-only --build" >&2
+    exit 2
+fi
 # A requested build configures first: the spec stages configure before any
 # `cmake --build`, and reconfiguring an existing tree keeps its generator.
 [ "$build" -eq 0 ] || configure=1
@@ -205,138 +219,166 @@ else
     nextest_rc=$STAGE_RC
 fi
 
-if [ "$configure" -eq 1 ]; then
-    echo "== configure =="
-    # -U drops linker flags cached by an older configure so the mold/lld probe
-    # is not masked by a stale value. An existing build keeps its generator; a
-    # new one defaults to Ninja.
-    configure_args=(-S . -B build -U CMAKE_EXE_LINKER_FLAGS -U CMAKE_SHARED_LINKER_FLAGS)
-    if [ ! -f build/CMakeCache.txt ]; then
-        configure_args+=(-G Ninja)
-    fi
-    configure_args+=("${cmake_args[@]+"${cmake_args[@]}"}")
-    start_stage configure - cmake "${configure_args[@]}"
-    reap_stage "$STAGE_PID" configure
-    configure_rc=$STAGE_RC
-else
-    echo "== configure == (skipped: --configure not requested)"
-    print_timing configure skipped
-fi
-
-# Old Qt JUnit files must not survive into a new run: a suite that no longer
-# produces a report would otherwise look present.
-rm -f build/qt-test-results/*.xml build/ctest-junit.xml build/qt-test-timings.json
-
-# Capture the registration after configuration and before any build or test, so
-# a suite with no current report is named even when its build fails.
-ctest_json="$tmp/ctest.json"
-ctest_registered=0
-if ctest --test-dir build --show-only=json-v1 >"$ctest_json" 2>/dev/null; then
+if [ "$qt_mode" = merge ]; then
+    ctest_json=build/qt-ctest.json
+    selftest_args=(--selftest build/selftest-psd.log)
     ctest_registered=1
-    if [ -n "${PICTURA_CTEST_REGISTRATION_FILE:-}" ]; then
-        cp "$ctest_json" "$PICTURA_CTEST_REGISTRATION_FILE"
-    fi
-fi
-
-build_ready=1
-[ "$configure_rc" -eq 0 ] || build_ready=0
-
-build_pictura() {
-    local -a command=(cmake --build build --target pictura
-        --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$PICTURA_JOBS}")
-    if [ -n "$app_build_log" ]; then
-        "${command[@]}" 2>&1 | tee -- "$app_build_log"
+    ctest_allowed=1
+    python3 scripts/ci_qt_shards.py merge || ctest_rc=$?
+else
+    if [ "$configure" -eq 1 ]; then
+        echo "== configure =="
+        # -U drops linker flags cached by an older configure so the mold/lld probe
+        # is not masked by a stale value. An existing build keeps its generator; a
+        # new one defaults to Ninja.
+        configure_args=(-S . -B build -U CMAKE_EXE_LINKER_FLAGS -U CMAKE_SHARED_LINKER_FLAGS)
+        if [ ! -f build/CMakeCache.txt ]; then
+            configure_args+=(-G Ninja)
+        fi
+        configure_args+=("${cmake_args[@]+"${cmake_args[@]}"}")
+        start_stage configure - cmake "${configure_args[@]}"
+        reap_stage "$STAGE_PID" configure
+        configure_rc=$STAGE_RC
     else
-        "${command[@]}"
+        echo "== configure == (skipped: --configure not requested)"
+        print_timing configure skipped
     fi
-}
 
-if [ "$build" -eq 1 ] && [ "$build_ready" -eq 1 ]; then
-    echo "== pictura build =="
-    start_stage pictura_build - build_pictura
-    reap_stage "$STAGE_PID" pictura_build
-    pictura_rc=$STAGE_RC
-elif [ "$build" -eq 1 ]; then
-    echo "== pictura build == (skipped: configure failed)"
-    print_timing pictura_build skipped
-else
-    echo "== pictura build == (skipped: --build not requested)"
-    print_timing pictura_build skipped
-fi
-[ "$pictura_rc" -eq 0 ] || build_ready=0
+    # Old Qt JUnit files must not survive into a new run: a suite that no longer
+    # produces a report would otherwise look present.
+    rm -f build/qt-test-results/*.xml build/ctest-junit.xml build/qt-test-timings.json
 
-selftest_args=()
-document_pid=""
-if [ "$build_ready" -eq 1 ] && [ -x ./build/pictura ]; then
-    echo "== app self-test =="
-    start_stage selftest_document "$tmp/selftest-psd.log" \
-        ./build/pictura --headless --self-test \
-        crates/pictura-codec/tests/fixtures/two_layers.psd
-    document_pid=$STAGE_PID
-    selftest_args=(--selftest "$tmp/selftest-psd.log")
-elif [ "$build_ready" -ne 1 ]; then
-    echo "== app self-test == (skipped: build failed)"
-elif [ "$build" -eq 1 ]; then
-    echo "== app self-test == (skipped: ./build/pictura missing after the build)"
-else
-    echo "== app self-test == (skipped: ./build/pictura not built)"
-fi
+    # Capture the registration after configuration and before any build or test, so
+    # a suite with no current report is named even when its build fails.
+    ctest_json="$tmp/ctest.json"
+    ctest_registered=0
+    if ctest --test-dir build --show-only=json-v1 >"$ctest_json" 2>/dev/null; then
+        ctest_registered=1
+        if [ -n "${PICTURA_CTEST_REGISTRATION_FILE:-}" ]; then
+            cp "$ctest_json" "$PICTURA_CTEST_REGISTRATION_FILE"
+        fi
+    fi
 
-wait_selftests() {
-    reap_stage "$document_pid" selftest_document
-    selftest_document_rc=$STAGE_RC
+    build_ready=1
+    [ "$configure_rc" -eq 0 ] || build_ready=0
+
+    build_pictura() {
+        local -a command=(cmake --build build --target pictura
+            --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$PICTURA_JOBS}")
+        if [ -n "$app_build_log" ]; then
+            "${command[@]}" 2>&1 | tee -- "$app_build_log"
+        else
+            "${command[@]}"
+        fi
+    }
+
+    if [ "$build" -eq 1 ] && [ "$build_ready" -eq 1 ]; then
+        echo "== pictura build =="
+        start_stage pictura_build - build_pictura
+        reap_stage "$STAGE_PID" pictura_build
+        pictura_rc=$STAGE_RC
+    elif [ "$build" -eq 1 ]; then
+        echo "== pictura build == (skipped: configure failed)"
+        print_timing pictura_build skipped
+    else
+        echo "== pictura build == (skipped: --build not requested)"
+        print_timing pictura_build skipped
+    fi
+    [ "$pictura_rc" -eq 0 ] || build_ready=0
+
+    selftest_args=()
     document_pid=""
-}
+    if [ "$build_ready" -eq 1 ] && [ -x ./build/pictura ]; then
+        echo "== app self-test =="
+        start_stage selftest_document "$tmp/selftest-psd.log" \
+            ./build/pictura --headless --self-test \
+            crates/pictura-codec/tests/fixtures/two_layers.psd
+        document_pid=$STAGE_PID
+        selftest_args=(--selftest "$tmp/selftest-psd.log")
+    elif [ "$build_ready" -ne 1 ]; then
+        echo "== app self-test == (skipped: build failed)"
+    elif [ "$build" -eq 1 ]; then
+        echo "== app self-test == (skipped: ./build/pictura missing after the build)"
+    else
+        echo "== app self-test == (skipped: ./build/pictura not built)"
+    fi
 
-ctest_allowed=$build_ready
-tail_pid=""
-if [ "$build" -eq 1 ] && [ "$ctest_allowed" -eq 1 ] &&
-    [ "${PICTURA_QT_SELFTEST_OVERLAP:-0}" = "1" ]; then
-    echo "== qt build tail == (overlapped with the self-test)"
-    # The overlapped tail is the only background build writer; the `pictura`
-    # build has already been reaped, so there is never a second writer.
-    start_stage qt_build_tail - \
-        cmake --build build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$PICTURA_JOBS}"
-    tail_pid=$STAGE_PID
-    wait_selftests
-    reap_stage "$tail_pid" qt_build_tail
-    tail_rc=$STAGE_RC
-else
-    wait_selftests
-    if [ "$build" -eq 1 ] && [ "$ctest_allowed" -eq 1 ]; then
-        echo "== qt build tail =="
+    wait_selftests() {
+        reap_stage "$document_pid" selftest_document
+        selftest_document_rc=$STAGE_RC
+        document_pid=""
+    }
+
+    ctest_allowed=$build_ready
+    tail_pid=""
+    if [ "$build" -eq 1 ] && [ "$ctest_allowed" -eq 1 ] &&
+        [ "${PICTURA_QT_SELFTEST_OVERLAP:-0}" = "1" ]; then
+        echo "== qt build tail == (overlapped with the self-test)"
+        # The overlapped tail is the only background build writer; the `pictura`
+        # build has already been reaped, so there is never a second writer.
         start_stage qt_build_tail - \
             cmake --build build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$PICTURA_JOBS}"
-        reap_stage "$STAGE_PID" qt_build_tail
+        tail_pid=$STAGE_PID
+        wait_selftests
+        reap_stage "$tail_pid" qt_build_tail
         tail_rc=$STAGE_RC
     else
-        print_timing qt_build_tail skipped
+        wait_selftests
+        if [ "$build" -eq 1 ] && [ "$ctest_allowed" -eq 1 ]; then
+            echo "== qt build tail =="
+            start_stage qt_build_tail - \
+                cmake --build build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$PICTURA_JOBS}"
+            reap_stage "$STAGE_PID" qt_build_tail
+            tail_rc=$STAGE_RC
+        else
+            print_timing qt_build_tail skipped
+        fi
     fi
-fi
-[ "$tail_rc" -eq 0 ] || ctest_allowed=0
+    [ "$tail_rc" -eq 0 ] || ctest_allowed=0
 
-# CTest can outlast the sccache server. Capture the build before it goes idle.
-if [ "$build" -eq 1 ] && [ -n "${PICTURA_SCCACHE_STATS:-}" ]; then
-    # Publish only a completed query, even if a failed client emitted valid JSON.
-    if ! { : >"$PICTURA_SCCACHE_STATS" &&
-        timeout --signal=KILL 15s sccache --show-stats --stats-format=json \
-            >"$tmp/sccache.json" 2>"$PICTURA_SCCACHE_STATS.stderr" &&
-        mv -- "$tmp/sccache.json" "$PICTURA_SCCACHE_STATS"; }; then
-        echo "test-report: sccache statistics unavailable" >&2
+    # CTest can outlast the sccache server. Capture the build before it goes idle.
+    if [ "$build" -eq 1 ] && [ -n "${PICTURA_SCCACHE_STATS:-}" ]; then
+        # Publish only a completed query, even if a failed client emitted valid JSON.
+        if ! { : >"$PICTURA_SCCACHE_STATS" &&
+            timeout --signal=KILL 15s sccache --show-stats --stats-format=json \
+                >"$tmp/sccache.json" 2>"$PICTURA_SCCACHE_STATS.stderr" &&
+            mv -- "$tmp/sccache.json" "$PICTURA_SCCACHE_STATS"; }; then
+            echo "test-report: sccache statistics unavailable" >&2
+        fi
+    fi
+
+    if [ "$qt_mode" = prepare ]; then
+        if [ -f "$tmp/selftest-psd.log" ]; then
+            cp "$tmp/selftest-psd.log" build/selftest-psd.log
+        else
+            echo "Missing Qt application self-test capture" >&2
+            selftest_document_rc=1
+        fi
+        if [ "$ctest_allowed" = 1 ]; then
+            # The initial registration can lack executable paths on a cold build.
+            ctest --test-dir build --show-only=json-v1 > build/qt-ctest.json
+        elif [ "$ctest_registered" = 1 ]; then
+            cp "$ctest_json" build/qt-ctest.json
+        fi
     fi
 fi
 
 qt_args=()
-if [ "$ctest_allowed" -eq 1 ] && [ "$ctest_registered" -eq 1 ]; then
-    # The budget helper exports the 80% slice and CTEST_PARALLEL_LEVEL; an
-    # explicit level wins.
-    qt_parallel="${CTEST_PARALLEL_LEVEL:-$PICTURA_JOBS}"
-    echo "== qt tests (ctest -j ${qt_parallel}) =="
-    start_stage ctest - \
-        ctest --test-dir build -R '^tst_' --output-on-failure -j "$qt_parallel" \
-            --output-junit build/ctest-junit.xml
-    reap_stage "$STAGE_PID" ctest
-    ctest_rc=$STAGE_RC
+if [ "$qt_mode" = prepare ] && [ "$ctest_allowed" = 1 ]; then
+    echo "== qt tests == (deferred to CI runners)"
+    print_timing ctest skipped
+elif [ "$ctest_allowed" -eq 1 ] && [ "$ctest_registered" -eq 1 ]; then
+    if [ "$qt_mode" != merge ]; then
+        # The budget helper exports the 80% slice and CTEST_PARALLEL_LEVEL; an
+        # explicit level wins.
+        qt_parallel="${CTEST_PARALLEL_LEVEL:-$PICTURA_JOBS}"
+        echo "== qt tests (ctest -j ${qt_parallel}) =="
+        start_stage ctest - \
+            ctest --test-dir build -R '^tst_' --output-on-failure -j "$qt_parallel" \
+                --output-junit build/ctest-junit.xml
+        reap_stage "$STAGE_PID" ctest
+        ctest_rc=$STAGE_RC
+    fi
     qt_junit=()
     for xml in build/qt-test-results/*.xml; do
         [ -f "$xml" ] || continue

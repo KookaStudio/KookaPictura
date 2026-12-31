@@ -363,7 +363,17 @@ jobs:
         run: cargo test -p pictura-render --lib --features software-gpu dx12_device_comes_up_with_fxc
 
 
-  qt-headless:
+  qt-build:
+    outputs:
+      attempt: ${{ steps.clock.outputs.attempt }}
+      started: ${{ steps.clock.outputs.started }}
+      prefix: ${{ steps.identity.outputs.prefix }}
+      fingerprint: ${{ steps.identity.outputs.fingerprint }}
+      matched: ${{ steps.build_cache.outputs.cache-matched-key }}
+      state: ${{ steps.cache_state.outputs.state }}
+      restored: ${{ steps.cache_state.outputs.restored_bytes }}
+      validation: ${{ steps.cache_state.outputs.validation_seconds }}
+      restore: ${{ steps.restore_time.outputs.seconds }}
     env:
       CXX: g++
       SCCACHE_GHA_RW_MODE: *cache_mode
@@ -373,13 +383,17 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # Allow time for the cold build and the full CTest suite.
     timeout-minutes: 80
     steps:
+      - id: clock
+        run: |
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
       - *checkout
       - *toolchain
       - *apt
-      - name: Install Qt with TIFF support
+      - &qt_sdk
+        name: Install Qt with TIFF support
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.1'
@@ -461,7 +475,8 @@ jobs:
             echo "restored_bytes=$restored_bytes"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Provide the TIFF runtime for Qt
+      - &qt_tiff
+        name: Provide the TIFF runtime for Qt
         # The runtime must exist before the shared executor reaches CTest,
         # because CTest inherits LD_LIBRARY_PATH from the step that runs it.
         run: |
@@ -476,7 +491,7 @@ jobs:
       - name: Qt execution self-check
         run: python3 scripts/test_report_execution.py --self-check
 
-      - name: Configure, build, self-test, CTest, report
+      - name: Configure, build and self-test
         # One shared Qt executor owns the stage order; CI keeps only the setup
         # above. It requests the whole runner CPU count, and an explicit
         # CTEST_PARALLEL_LEVEL still wins. GCC compiles every source without
@@ -486,9 +501,8 @@ jobs:
           export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export PICTURA_CPU_BUDGET_PERCENT=100
           export PICTURA_SCCACHE_STATS="$RUNNER_TEMP/qt-sccache.json"
-          export PICTURA_CTEST_REGISTRATION_FILE="$RUNNER_TEMP/qt-ctest.json"
           set -o pipefail
-          bash scripts/test-report.sh never --qt-only --configure --build \
+          bash scripts/test-report.sh never --qt-only --configure --build --defer-ctest \
             --app-build-log "$RUNNER_TEMP/view-oracle-dev-app.jsonl" \
             --cmake-arg -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             --cmake-arg -DBUILD_TESTING=ON \
@@ -508,53 +522,181 @@ jobs:
           python3 scripts/check-view-oracle.py --self-check
           python3 scripts/check-view-oracle.py --profile dev-app "$RUNNER_TEMP/view-oracle-dev-app.jsonl"
 
-      - name: Upload Qt Test timing evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: qt-test-timings
-          path: |
-            build/qt-test-results/*.xml
-            build/ctest-junit.xml
-            build/qt-test-timings.json
-          if-no-files-found: warn
-
       - name: Verify the shard plan and Qt fixed waits
         if: always()
         run: |
-          python3 scripts/qt_test_timings.py verify --plan cmake/qt-test-shards.json --registration "$RUNNER_TEMP/qt-ctest.json"
+          python3 scripts/qt_test_timings.py verify --plan cmake/qt-test-shards.json --registration build/qt-ctest.json
           python3 scripts/check-qt-test-waits.py
 
       - name: Control e2e
         run: bash scripts/verify-control.sh
 
+      - name: Package the Qt runtime
+        run: python3 scripts/ci_qt_shards.py package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qt-runtime-${{ github.run_attempt }}
+          path: qt-runtime.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Transfer build evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-evidence-${{ github.run_attempt }}
+          path: |
+            build/qt-ctest.json
+            build/selftest-psd.log
+          if-no-files-found: error
+      - name: Transfer compiler measurements
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-compiler-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/qt-build.log
+            ${{ runner.temp }}/qt-sccache.json*
+          retention-days: 7
+
+      # Defer the full cache save until every test has passed.
+      - name: Archive master build tree
+        id: tree
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        run: tar --format=posix --zstd -cf qt-tree.tar.zst build
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/master' && steps.tree.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: qt-tree-${{ github.run_attempt }}
+          path: qt-tree.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  qt-ctest:
+    needs: qt-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3]
+    steps:
+      - *checkout
+      - *apt
+      - *qt_sdk
+      - *qt_tiff
+      - uses: actions/download-artifact@v7
+        with:
+          name: qt-runtime-${{ needs.qt-build.outputs.attempt }}
+      - name: Run assigned CTest entries
+        env:
+          PICTURA_CPU_BUDGET_PERCENT: 100
+        run: |
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          bash scripts/test-report.sh never --qt-only --qt-shard ${{ matrix.index }}
+      - name: Keep partial reports on failure
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-result-${{ needs.qt-build.outputs.attempt }}-${{ matrix.index }}-${{ github.run_attempt }}
+          path: shard/
+          if-no-files-found: error
+
+  qt-headless:
+    needs: [changes, qt-build, qt-ctest]
+    if: always() && (needs.changes.result != 'success' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
+      BUILD_ATTEMPT: ${{ needs.qt-build.outputs.attempt }}
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@v7
+        if: always()
+        with:
+          name: qt-evidence-${{ env.BUILD_ATTEMPT }}
+          path: build
+      - uses: actions/download-artifact@v7
+        if: always()
+        with:
+          pattern: qt-result-${{ env.BUILD_ATTEMPT }}-*
+          path: incoming
+      - name: Require all producers and stage latest available reports
+        if: always()
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BUILD_RESULT: ${{ needs.qt-build.result }}
+          SHARDS_RESULT: ${{ needs.qt-ctest.result }}
+        run: python3 scripts/ci_qt_pipeline.py
+      - name: Merge, check coverage and report
+        if: always()
+        run: bash scripts/test-report.sh never --qt-only --merge-qt
+
+      - name: Retain the CTest clock across cache extraction
+        if: always()
+        continue-on-error: true
+        run: cp build/qt-shard-metrics.json "$RUNNER_TEMP/"
+
+      - name: Upload Qt Test timing evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-test-timings-${{ github.run_attempt }}
+          path: |
+            build/qt-test-results/*.xml
+            build/ctest-junit.xml
+            build/qt-test-timings.json
+            build/qt-shard-metrics.json
+          if-no-files-found: warn
+
+      - name: Retrieve master build tree after successful tests
+        if: github.ref == 'refs/heads/master'
+        id: tree
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: qt-tree-${{ env.BUILD_ATTEMPT }}
       - name: Prepare Qt build tree cache
         id: cache_prep
-        if: ${{ github.ref == 'refs/heads/master' }}
+        if: github.ref == 'refs/heads/master' && steps.tree.outcome == 'success'
+        continue-on-error: true
         env:
-          CACHE_KEY: ${{ steps.identity.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          FINGERPRINT: ${{ steps.identity.outputs.fingerprint }}
+          CACHE_KEY: ${{ needs.qt-build.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          FINGERPRINT: ${{ needs.qt-build.outputs.fingerprint }}
         run: |
+          mv build qt-evidence
+          tar --zstd -xf qt-tree.tar.zst
           rm -rf build/qt-test-results build/Testing
+          rm -f build/qt-ctest.json build/selftest-psd.log
           python3 scripts/ci_build_cache.py write-manifest \
             --fingerprint "$FINGERPRINT" \
             --cache-key "$CACHE_KEY" \
             --source-commit "$GITHUB_SHA" \
-            --ctest-json "$RUNNER_TEMP/qt-ctest.json"
+            --ctest-json qt-evidence/qt-ctest.json
           du -sb build | awk '{print "saved_bytes=" $1}' >> "$GITHUB_OUTPUT"
 
       - name: Start Qt build cache save timer
-        if: ${{ github.ref == 'refs/heads/master' }}
+        if: github.ref == 'refs/heads/master' && steps.cache_prep.outcome == 'success'
         run: date +%s%N > "$RUNNER_TEMP/qt-cache-save-start"
 
       - name: Save Qt build tree
         id: cache_save
-        if: ${{ github.ref == 'refs/heads/master' }}
+        if: github.ref == 'refs/heads/master' && steps.cache_prep.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: build
-          key: ${{ steps.identity.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ needs.qt-build.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Record Qt build cache save timing
         id: save_time
@@ -574,7 +716,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          CACHE_KEY: ${{ steps.identity.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          CACHE_KEY: ${{ needs.qt-build.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           size=""
           for delay in 5 10 20 30; do
@@ -588,6 +730,12 @@ jobs:
           done
           echo "archive_bytes=${size:-unavailable}" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/download-artifact@v7
+        if: always()
+        continue-on-error: true
+        with:
+          name: qt-compiler-${{ env.BUILD_ATTEMPT }}
+          path: ${{ runner.temp }}
       - name: Report repository cache pressure
         if: always()
         continue-on-error: true
@@ -599,15 +747,16 @@ jobs:
         continue-on-error: true
         if: always()
         env:
+          QT_STARTED: ${{ needs.qt-build.outputs.started }}
           CHANGE_CLASSES: ${{ needs.changes.outputs.change_classes }}
-          CACHE_STATE: ${{ steps.cache_state.outputs.state }}
-          CACHE_MATCHED_KEY: ${{ steps.build_cache.outputs.cache-matched-key }}
-          CACHE_KEY: ${{ steps.identity.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          RESTORED_BYTES: ${{ steps.cache_state.outputs.restored_bytes }}
+          CACHE_STATE: ${{ needs.qt-build.outputs.state }}
+          CACHE_MATCHED_KEY: ${{ needs.qt-build.outputs.matched }}
+          CACHE_KEY: ${{ needs.qt-build.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          RESTORED_BYTES: ${{ needs.qt-build.outputs.restored }}
           SAVED_BYTES: ${{ steps.cache_prep.outputs.saved_bytes }}
           ARCHIVE_BYTES: ${{ steps.cache_size.outputs.archive_bytes }}
-          RESTORE_SECONDS: ${{ steps.restore_time.outputs.seconds }}
-          VALIDATION_SECONDS: ${{ steps.cache_state.outputs.validation_seconds }}
+          RESTORE_SECONDS: ${{ needs.qt-build.outputs.restore }}
+          VALIDATION_SECONDS: ${{ needs.qt-build.outputs.validation }}
           UPLOAD_SECONDS: ${{ steps.save_time.outputs.upload_seconds }}
           CACHE_SAVE_OUTCOME: ${{ steps.cache_save.outcome }}
         run: python3 scripts/ci_qt_metrics.py
@@ -617,6 +766,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: qt-build-cache-metrics
+          name: qt-build-cache-metrics-${{ github.run_attempt }}
           path: ${{ runner.temp }}/qt-build-cache-metrics.json
           if-no-files-found: error
