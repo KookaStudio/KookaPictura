@@ -8,7 +8,7 @@ use lcms2::{
 };
 
 use super::builtin::{described, gray_profile};
-use super::chroma::{bradford, invert, mul, xyz_to_xy, Mat3, D50_XY, IDENTITY};
+use super::chroma::{bradford, invert, mul, mul_vec, xyz_to_xy, Mat3, D50_XY, IDENTITY};
 use super::{ColorError, Profile};
 
 /// The CIE xy of an RGB space's primaries and white.
@@ -42,6 +42,22 @@ impl Chromaticities {
             && self.white[1] > 0.0
             && self.white[0] + self.white[1] < 1.0
             && area.abs() > 1e-4
+    }
+
+    /// The share of red, green and blue in the luminance of a linear pixel, or
+    /// `None` when the chromaticities describe no RGB space. They sum to 1.
+    pub fn luminance_weights(&self) -> Option<[f64; 3]> {
+        if !self.usable() {
+            return None;
+        }
+        let points = [self.red, self.green, self.blue];
+        let column = |[x, y]: [f64; 2]| [x, y, 1.0 - x - y];
+        let primaries: Mat3 =
+            std::array::from_fn(|r| std::array::from_fn(|c| column(points[c])[r]));
+        let scale = mul_vec(&invert(&primaries)?, column(self.white));
+        Some(std::array::from_fn(|c| {
+            scale[c] * points[c][1] / self.white[1]
+        }))
     }
 
     fn rounded(self) -> Self {
@@ -334,6 +350,25 @@ mod tests {
             ..Chromaticities::REC709
         };
         assert!(Profile::linear_rgb(&nan).is_none());
+    }
+
+    #[test]
+    fn luminance_weights_follow_the_primaries() {
+        for (space, wanted) in [
+            (Chromaticities::REC709, [0.2126, 0.7152, 0.0722]),
+            (REC2020, [0.2627, 0.6780, 0.0593]),
+        ] {
+            let found = space.luminance_weights().expect("an RGB space");
+            for (a, b) in found.iter().zip(wanted) {
+                assert!((a - b).abs() < 1e-4, "{found:?}");
+            }
+            assert!((found.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        }
+        let flat = Chromaticities {
+            green: [0.64, 0.33],
+            ..Chromaticities::REC709
+        };
+        assert!(flat.luminance_weights().is_none());
     }
 
     #[test]

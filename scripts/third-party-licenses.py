@@ -57,6 +57,19 @@ def icon_asset_notices() -> list[str]:
     return lines
 
 
+def openexr_notice() -> list[str]:
+    """The whole licence: packages ship this file but not LICENSES/."""
+    text = (ROOT / "LICENSES/OpenEXR-BSD-3-Clause.txt").read_text(encoding="utf-8")
+    return [
+        "The luminance/chroma reconstruction of OpenEXR images",
+        "(crates/pictura-codec/src/openexr/luma_chroma.rs) is ported from OpenEXR",
+        "(https://github.com/AcademySoftwareFoundation/openexr), under the BSD",
+        "3-Clause License:",
+        "",
+        text.rstrip(),
+    ]
+
+
 def main() -> None:
     meta = cargo_metadata()
     workspace = set(meta["workspace_members"])
@@ -106,6 +119,8 @@ def main() -> None:
         "PhotoCraft (https://github.com/storytold/photocraft), Copyright (c) 2026",
         "ArtCraft Team and the PhotoCraft contributors, under the MIT License",
         "(PhotoCraft is MIT OR Apache-2.0). Full text in LICENSES/photocraft.txt.",
+        "",
+        *openexr_notice(),
         "",
         "Font assets",
         "------------",

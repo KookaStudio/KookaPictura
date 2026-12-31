@@ -62,6 +62,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void openOpenAsAndPlace();
+    void opensLuminanceChroma();
     void omissionsAreReported();
     void refusalNamesTheReason();
     void optionsDialogDrivesSave();
@@ -147,6 +148,22 @@ void ExrTest::openOpenAsAndPlace()
     QVERIFY(near(host->sample_argb(8, 4), qRgb(255, 137, 225), 2));
 }
 
+// Subsampled chroma (#2067): the generator's hue at 0.25 + (x + y) / 16.
+void ExrTest::opensLuminanceChroma()
+{
+    QVERIFY2(window_->openImagePath(fixture("yc-window.exr")), qPrintable(status()));
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(view);
+    for (const auto& [x, y] : {std::pair(0, 0), std::pair(7, 4), std::pair(14, 10)}) {
+        const auto pixel = pictura::hdr_scene_pixel(*view, x, y);
+        QCOMPARE(pixel.size(), size_t(4));
+        const double level = 0.25 + (x + 2 + y + 2) / 16.0;
+        QVERIFY(qAbs(pixel[0] - level) < 0.003);
+        QVERIFY(qAbs(pixel[1] - level * 0.5) < 0.003);
+        QVERIFY(qAbs(pixel[2] - level * 1.5) < 0.003);
+    }
+}
+
 void ExrTest::omissionsAreReported()
 {
     QVERIFY(window_->openImagePath(fixture("multipart.exr")));
@@ -160,7 +177,7 @@ void ExrTest::refusalNamesTheReason()
 {
     const int documents = window_->documentCount();
     const std::pair<const char*, const char*> refused[] = {
-        {"subsampled.exr", "luminance/chroma"},
+        {"subsampled-rgb.exr", "subsampling"},
         {"deep.exr", "deep"},
         {"depth.exr", "without an RGB or luminance image"},
     };
@@ -195,9 +212,9 @@ void ExrTest::refusedPlaceNamesTheReason()
         }
     });
     answer.start(10);
-    pictura::placeDocuments(*window_, {fixture("subsampled.exr"), fixture("deep.exr")});
-    QVERIFY2(summary.contains(QStringLiteral("subsampled.exr: ")), qPrintable(summary));
-    QVERIFY2(summary.contains(QStringLiteral("luminance/chroma")), qPrintable(summary));
+    pictura::placeDocuments(*window_, {fixture("subsampled-rgb.exr"), fixture("deep.exr")});
+    QVERIFY2(summary.contains(QStringLiteral("subsampled-rgb.exr: ")), qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("subsampling")), qPrintable(summary));
     QVERIFY2(summary.contains(QStringLiteral("deep OpenEXR")), qPrintable(summary));
 }
 

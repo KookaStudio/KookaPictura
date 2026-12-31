@@ -130,8 +130,9 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   half, float or integer samples, open as a 32-bit RGB or Grayscale document in
   scene-linear light, tagged with the file's primaries. The first RGB or
   luminance image opens flat; other parts and channels are named in the status
-  bar. 32-bit documents save as half or float in any OpenEXR compression. Deep
-  data and subsampled luminance/chroma images are refused.
+  bar. 32-bit documents save as half or float in any OpenEXR compression.
+  Luminance/chroma images (`Y`, `RY`, `BY`), with chroma at half resolution or
+  full, open as RGB (#2067). Deep data and other subsampling are refused.
 - [ ] HEIC/HEIF read and write (#1509)
 - [x] SVG import (#1511). File > Open and Open As read paths and basic shapes as
   shape layers with solid, linear, and canvas-centred radial fills, strokes as a

@@ -1,12 +1,12 @@
 //! OpenEXR to a 32-bit document.
 
 use std::collections::HashSet;
-use std::io::Cursor;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use exr::block::chunk::{Chunk, CompressedBlock};
 use exr::block::UncompressedBlock;
 use exr::compression::Compression;
+use exr::math::Vec2;
 use exr::meta::attribute::SampleType;
 use exr::meta::header::Header;
 use exr::meta::{BlockDescription, MetaData};
@@ -17,7 +17,7 @@ use pictura_core::{
 };
 use rayon::prelude::*;
 
-use super::{ExrOptions, HALF_MAX};
+use super::{luma_chroma, subsampled, ExrOptions, HALF_MAX};
 use crate::budget::DecodeBudget;
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
@@ -41,10 +41,71 @@ struct Selection {
     part: usize,
     /// Three entries for RGB, one for luminance; `None` reads as 0.
     colours: Vec<Option<usize>>,
+    /// Whether the three colours are `Y`, `RY` and `BY`.
+    luma_chroma: bool,
     alpha: Option<usize>,
 }
 
 impl Selection {
+    fn rgb(part: usize, colours: Vec<Option<usize>>, alpha: Option<usize>) -> Self {
+        Self {
+            part,
+            colours,
+            luma_chroma: false,
+            alpha,
+        }
+    }
+
+    /// A luminance image, in colour when either chroma channel is there.
+    fn luminance(part: usize, y: usize, chroma: [Option<usize>; 2], alpha: Option<usize>) -> Self {
+        let luma_chroma = chroma.iter().any(Option::is_some);
+        let mut colours = vec![Some(y)];
+        if luma_chroma {
+            colours.extend(chroma);
+        }
+        Self {
+            part,
+            colours,
+            luma_chroma,
+            alpha,
+        }
+    }
+
+    /// The channels to decode, colours first.
+    fn stored(&self) -> Vec<usize> {
+        self.colours
+            .iter()
+            .flatten()
+            .chain(&self.alpha)
+            .copied()
+            .collect()
+    }
+
+    /// The factor the chroma is subsampled by, 1 or 2. Every other channel of
+    /// the image has to be at full resolution.
+    fn chroma_step(&self, header: &Header) -> Result<usize, PsdError> {
+        let sampling = |i: usize| header.channels.list[i].sampling;
+        let chroma: Vec<usize> = match self.luma_chroma {
+            true => self.colours[1..].iter().flatten().copied().collect(),
+            false => Vec::new(),
+        };
+        let step = chroma.first().map_or(Vec2(1, 1), |&i| sampling(i));
+        let supported = matches!(step, Vec2(1, 1) | Vec2(2, 2))
+            && self.stored().into_iter().all(|i| {
+                sampling(i)
+                    == if chroma.contains(&i) {
+                        step
+                    } else {
+                        Vec2(1, 1)
+                    }
+            });
+        if supported {
+            Ok(step.0)
+        } else {
+            Err(unsupported("OpenEXR images with this channel subsampling"))
+        }
+    }
+
     fn uses(&self, channel: usize) -> bool {
         self.alpha == Some(channel) || self.colours.contains(&Some(channel))
     }
@@ -63,20 +124,17 @@ struct Decoded {
     options: ExrOptions,
 }
 
-fn invalid(what: &str) -> PsdError {
+pub(super) fn invalid(what: &str) -> PsdError {
     PsdError::Invalid(what.into())
 }
 
-fn unsupported(what: &str) -> PsdError {
+pub(super) fn unsupported(what: &str) -> PsdError {
     PsdError::Unsupported(what.into())
 }
 
-fn exr_error(error: exr::error::Error) -> PsdError {
+pub(super) fn exr_error(error: exr::error::Error) -> PsdError {
     use exr::error::Error;
     match error {
-        Error::NotSupported(what) if what.contains("subsampling") => {
-            unsupported("OpenEXR luminance/chroma images with subsampled channels")
-        }
         Error::NotSupported(what) if what.contains("deep") => unsupported("deep OpenEXR images"),
         Error::NotSupported(what) => PsdError::Unsupported(format!("OpenEXR: {what}")),
         Error::Invalid(what) => PsdError::Invalid(format!("damaged OpenEXR file: {what}")),
@@ -152,22 +210,29 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
     if !super::is_exr(bytes) {
         return Err(invalid("not an OpenEXR file"));
     }
-    let reader = exr::block::read(Cursor::new(bytes), false).map_err(exr_error)?;
-    let meta = reader.meta_data().clone();
+    let (sites, factors) = subsampled::find(bytes).unwrap_or_default();
+    let reader =
+        exr::block::read(subsampled::Unsampled::new(bytes, sites), false).map_err(exr_error)?;
+    let mut meta = reader.meta_data().clone();
     let selection = select(&meta.headers)?;
+    if !factors.is_empty() {
+        subsampled::restore(&mut meta.headers, &factors, selection.part)?;
+    }
     let header = &meta.headers[selection.part];
+    let chroma_step = selection.chroma_step(header)?;
     let (canvas, rect) = windows(header, budget)?;
     check_budget(&meta.headers, &selection, canvas, rect, budget)?;
 
     let (width, height) = (rect.width() as usize, rect.height() as usize);
-    let wanted: Vec<Wanted> = selection
-        .colours
+    let wanted = selection.stored();
+    let sampling: Vec<Vec2<usize>> = wanted
         .iter()
-        .flatten()
-        .chain(&selection.alpha)
-        .map(|&index| wanted(header, index))
+        .map(|&i| header.channels.list[i].sampling)
         .collect();
-    let mut planes = vec![vec![0f32; width * height]; wanted.len()];
+    let mut planes: Vec<Vec<f32>> = sampling
+        .iter()
+        .map(|step| vec![0f32; (width / step.0) * (height / step.1)])
+        .collect();
     let mut seen = HashSet::new();
     let mut covered = 0usize;
     let batch = rayon::current_num_threads().max(1) * 2;
@@ -197,10 +262,11 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
                 return Err(invalid("damaged OpenEXR file: repeated block"));
             }
             covered += block.width * block.height;
-            for (plane, samples) in planes.iter_mut().zip(&block.planes) {
-                for (row, line) in samples.chunks_exact(block.width).enumerate() {
-                    let at = (block.y + row) * width + block.x;
-                    plane[at..at + block.width].copy_from_slice(line);
+            for ((plane, samples), step) in planes.iter_mut().zip(&block.planes).zip(&sampling) {
+                let (first, run) = (block.y.div_ceil(step.1), block.width / step.0);
+                for (row, line) in samples.chunks_exact(run).enumerate() {
+                    let at = (first + row) * (width / step.0) + block.x / step.0;
+                    plane[at..at + run].copy_from_slice(line);
                 }
             }
         }
@@ -210,15 +276,35 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
     }
 
     let mut alpha = selection.alpha.and_then(|_| planes.pop());
+    let absent = (width / chroma_step) * (height / chroma_step);
     let mut planes = planes.into_iter();
     let mut colours: Vec<Vec<f32>> = selection
         .colours
         .iter()
         .map(|c| match c {
             Some(_) => planes.next().expect("one plane per stored channel"),
-            None => vec![0.0; width * height],
+            None => vec![0.0; absent],
         })
         .collect();
+    let shared = &header.shared_attributes;
+    let xy = |v: Vec2<f32>| [f64::from(v.0), f64::from(v.1)];
+    let chromaticities = shared.chromaticities.map(|c| Chromaticities {
+        red: xy(c.red),
+        green: xy(c.green),
+        blue: xy(c.blue),
+        white: xy(c.white),
+    });
+    if selection.luma_chroma {
+        for plane in &mut colours {
+            plane.par_iter_mut().for_each(|v| *v = finite(*v));
+        }
+        let weights = chromaticities
+            .and_then(|c| c.luminance_weights())
+            .or_else(|| Chromaticities::REC709.luminance_weights())
+            .expect("Rec. 709 is an RGB space")
+            .map(|w| w as f32);
+        luma_chroma::to_rgb(&mut colours, (width, height), chroma_step == 2, weights);
+    }
     if let Some(alpha) = &mut alpha {
         alpha
             .par_iter_mut()
@@ -239,27 +325,17 @@ fn decode_image(bytes: &[u8], budget: ImageBudget) -> Result<Decoded, PsdError> 
     if alpha.as_ref().is_some_and(|a| a.iter().all(|a| *a == 1.0)) {
         alpha = None;
     }
-    let shared = &header.shared_attributes;
-    let xy = |v: exr::math::Vec2<f32>| [f64::from(v.0), f64::from(v.1)];
     Ok(Decoded {
         canvas,
         rect,
         colours,
         alpha,
-        chromaticities: shared.chromaticities.map(|c| Chromaticities {
-            red: xy(c.red),
-            green: xy(c.green),
-            blue: xy(c.blue),
-            white: xy(c.white),
-        }),
+        chromaticities,
         pixel_aspect: f64::from(shared.pixel_aspect),
         left_out: left_out(&meta.headers, &selection),
         options: ExrOptions {
-            half: selection
-                .colours
+            half: wanted
                 .iter()
-                .flatten()
-                .chain(&selection.alpha)
                 .all(|&i| header.channels.list[i].sample_type == SampleType::F16),
             compression: ExrOptions::code(header.compression),
         },
@@ -276,10 +352,6 @@ fn finite(value: f32) -> f32 {
     }
 }
 
-fn luminance_chroma() -> PsdError {
-    unsupported("OpenEXR luminance/chroma images")
-}
-
 /// Pick the image to open: the first part with unprefixed colour channels,
 /// else the first with a complete prefixed layer.
 fn select(headers: &[Header]) -> Result<Selection, PsdError> {
@@ -294,21 +366,11 @@ fn select(headers: &[Header]) -> Result<Selection, PsdError> {
         let colours: Vec<_> = ["R", "G", "B"].iter().map(|c| find(header, c)).collect();
         let alpha = find(header, "A");
         if colours.iter().any(Option::is_some) {
-            return Ok(Selection {
-                part,
-                colours,
-                alpha,
-            });
+            return Ok(Selection::rgb(part, colours, alpha));
         }
         if let Some(y) = find(header, "Y") {
-            if find(header, "RY").is_some() || find(header, "BY").is_some() {
-                return Err(luminance_chroma());
-            }
-            return Ok(Selection {
-                part,
-                colours: vec![Some(y)],
-                alpha,
-            });
+            let chroma = ["RY", "BY"].map(|c| find(header, c));
+            return Ok(Selection::luminance(part, y, chroma, alpha));
         }
     }
     for (part, header) in headers.iter().enumerate() {
@@ -319,21 +381,13 @@ fn select(headers: &[Header]) -> Result<Selection, PsdError> {
             };
             let layer = |c: &str| find(header, &format!("{prefix}.{c}"));
             let rgb: Vec<_> = ["R", "G", "B"].iter().map(|c| layer(c)).collect();
-            let colours = if rgb.iter().all(Option::is_some) {
-                rgb
-            } else if let Some(y) = layer("Y") {
-                if layer("RY").is_some() || layer("BY").is_some() {
-                    return Err(luminance_chroma());
-                }
-                vec![Some(y)]
-            } else {
-                continue;
-            };
-            return Ok(Selection {
-                part,
-                colours,
-                alpha: layer("A"),
-            });
+            if rgb.iter().all(Option::is_some) {
+                return Ok(Selection::rgb(part, rgb, layer("A")));
+            }
+            if let Some(y) = layer("Y") {
+                let chroma = ["RY", "BY"].map(&layer);
+                return Ok(Selection::luminance(part, y, chroma, layer("A")));
+            }
         }
     }
     Err(unsupported(
@@ -443,6 +497,12 @@ fn check_budget(
             charge.charge("OpenEXR plane", &[width, height, 5])?;
         }
     }
+    if selection.luma_chroma {
+        charge.charge(
+            "OpenEXR chroma",
+            &[layer[0], layer[1], luma_chroma::SCRATCH_BYTES],
+        )?;
+    }
     Ok(())
 }
 
@@ -497,29 +557,12 @@ fn check_dwa_sizes(chunk: &Chunk, header: &Header) -> Result<(), PsdError> {
     Ok(())
 }
 
-/// Where a channel's samples start within one scanline of a block: `offset`
-/// bytes per pixel of block width.
-struct Wanted {
-    offset: usize,
-    kind: SampleType,
-}
-
-fn wanted(header: &Header, index: usize) -> Wanted {
-    let list = &header.channels.list;
-    Wanted {
-        offset: list[..index]
-            .iter()
-            .map(|c| c.sample_type.bytes_per_sample())
-            .sum(),
-        kind: list[index].sample_type,
-    }
-}
-
 struct Block {
     x: usize,
     y: usize,
     width: usize,
     height: usize,
+    /// One plane per wanted channel, at that channel's own resolution.
     planes: Vec<Vec<f32>>,
 }
 
@@ -529,59 +572,52 @@ fn extract(
     chunk: Chunk,
     meta: &MetaData,
     header: &Header,
-    wanted: &[Wanted],
+    wanted: &[usize],
 ) -> Result<Option<Block>, PsdError> {
     check_dwa_sizes(&chunk, header)?;
-    let block = UncompressedBlock::decompress_chunk(chunk, meta, false).map_err(exr_error)?;
+    let block = if subsampled::applies_to(header) {
+        subsampled::decompress(chunk, header)?
+    } else {
+        UncompressedBlock::decompress_chunk(chunk, meta, false).map_err(exr_error)?
+    };
     if (block.index.level.0, block.index.level.1) != (0, 0) {
         return Ok(None);
     }
     let (width, height) = (block.index.pixel_size.0, block.index.pixel_size.1);
-    let stride = width * header.channels.bytes_per_pixel;
     let (x, y) = (block.index.pixel_position.0, block.index.pixel_position.1);
+    let damaged = || invalid("damaged OpenEXR file: block size");
     if width == 0
         || height == 0
-        || block.data.len() != stride * height
         || x + width > header.layer_size.0
         || y + height > header.layer_size.1
     {
-        return Err(invalid("damaged OpenEXR file: block size"));
+        return Err(damaged());
     }
-    let planes = wanted
+    let channels = &header.channels.list;
+    let mut planes: Vec<Vec<f32>> = wanted
         .iter()
-        .map(|channel| {
-            let start = channel.offset * width;
-            let mut out = Vec::with_capacity(width * height);
-            for line in block.data.chunks_exact(stride) {
-                let bytes = &line[start..start + width * channel.kind.bytes_per_sample()];
-                // The crate hands blocks over in native byte order.
-                match channel.kind {
-                    SampleType::F16 => out.extend(
-                        bytes
-                            .as_chunks::<2>()
-                            .0
-                            .iter()
-                            .map(|b| exr::prelude::f16::from_ne_bytes(*b).to_f32()),
-                    ),
-                    SampleType::F32 => out.extend(
-                        bytes
-                            .as_chunks::<4>()
-                            .0
-                            .iter()
-                            .map(|b| f32::from_ne_bytes(*b)),
-                    ),
-                    SampleType::U32 => out.extend(
-                        bytes
-                            .as_chunks::<4>()
-                            .0
-                            .iter()
-                            .map(|b| u32::from_ne_bytes(*b) as f32),
-                    ),
-                }
-            }
-            out
+        .map(|&i| {
+            let step = channels[i].sampling;
+            Vec::with_capacity((width / step.0) * height.div_ceil(step.1))
         })
         .collect();
+    let mut rest = &block.data[..];
+    for row in y..y + height {
+        for (index, channel) in channels.iter().enumerate() {
+            if !row.is_multiple_of(channel.sampling.1) {
+                continue;
+            }
+            let bytes = width / channel.sampling.0 * channel.sample_type.bytes_per_sample();
+            let (line, after) = rest.split_at_checked(bytes).ok_or_else(damaged)?;
+            rest = after;
+            if let Some(slot) = wanted.iter().position(|&i| i == index) {
+                push_samples(line, channel.sample_type, &mut planes[slot]);
+            }
+        }
+    }
+    if !rest.is_empty() {
+        return Err(damaged());
+    }
     Ok(Some(Block {
         x,
         y,
@@ -589,6 +625,22 @@ fn extract(
         height,
         planes,
     }))
+}
+
+/// Append one row of samples, which the crate hands over in native byte order.
+fn push_samples(bytes: &[u8], kind: SampleType, out: &mut Vec<f32>) {
+    let words = || bytes.as_chunks::<4>().0.iter();
+    match kind {
+        SampleType::F16 => out.extend(
+            bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| exr::prelude::f16::from_ne_bytes(*b).to_f32()),
+        ),
+        SampleType::F32 => out.extend(words().map(|b| f32::from_ne_bytes(*b))),
+        SampleType::U32 => out.extend(words().map(|b| u32::from_ne_bytes(*b) as f32)),
+    }
 }
 
 /// Copy the part of `plane` (over `rect`) that lies on the canvas.

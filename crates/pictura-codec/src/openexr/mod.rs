@@ -4,7 +4,9 @@
 //!
 //! The module is not named `exr`, which would shadow the crate.
 
+mod luma_chroma;
 mod read;
+mod subsampled;
 mod write;
 
 pub use read::{decode, decode_document, ExrDocument};
