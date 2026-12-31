@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 
 from ci_build_cache import build_summary
@@ -15,6 +16,56 @@ def read_text(path):
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def author_permission(repository, login):
+    return subprocess.run(
+        ["gh", "api", "--method", "GET", f"repos/{repository}/collaborators/{login}/permission",
+         "--jq", ".permission"],
+        capture_output=True, text=True, timeout=15, check=True,
+    ).stdout.strip()
+
+
+def cache_policy(env, event, permission=author_permission):
+    if env.get("GITHUB_EVENT_NAME") in ("push", "workflow_dispatch"):
+        if env.get("GITHUB_REF") == "refs/heads/master":
+            return "READ_WRITE", "master"
+    if env.get("GITHUB_EVENT_NAME") != "pull_request":
+        return "READ_ONLY", "outside master or a pull request"
+
+    # The event's author_association can differ from the live PR. Ask for
+    # current repository access, only after ruling out forks and automation.
+    try:
+        pr = event["pull_request"]
+        repo_id = pr["head"]["repo"]["id"]
+        if not repo_id or str(repo_id) != env["GITHUB_REPOSITORY_ID"]:
+            return "READ_ONLY", "fork or unknown source"
+        user = pr["user"]
+        login = user["login"]
+        if user["type"] != "User" or not re.fullmatch(r"[a-zA-Z0-9_-]+", login):
+            return "READ_ONLY", "automated or unknown author"
+        actor = env["GITHUB_ACTOR"]
+        if not actor or actor.lower().endswith("[bot]"):
+            return "READ_ONLY", "automated or unknown actor"
+        role = permission(env["GITHUB_REPOSITORY"], login)
+    except (KeyError, TypeError):
+        return "READ_ONLY", "incomplete pull request metadata"
+    except (OSError, subprocess.SubprocessError) as error:
+        return "READ_ONLY", f"permission lookup failed ({error})"
+    if role in ("admin", "maintain", "write"):
+        return "READ_WRITE", f"same-repository author with {role} access"
+    return "READ_ONLY", "author lacks confirmed write access"
+
+
+def publish_policy(env):
+    try:
+        event = json.loads(read_text(Path(env["GITHUB_EVENT_PATH"])))
+    except ValueError:
+        event = {}
+    mode, reason = cache_policy(env, event)
+    print(f"sccache: {mode} ({reason})")
+    with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+        output.write(f"mode={mode}\n")
 
 
 def parse_stats(text, stderr=""):
@@ -48,6 +99,7 @@ def parse_stats(text, stderr=""):
         result[prefix + "hits"] = h
         result[prefix + "misses"] = m
         result[prefix + "hit_rate_percent"] = round(100 * h / (h + m), 3) if h + m else None
+    result["effective_mode"] = snapshot.get("effective_cache_mode")
     result["writes"] = stats.get("cache_writes")
     result["write_errors"] = stats.get("cache_write_errors")
     return result
@@ -90,7 +142,7 @@ def collect(directory, env):
         metrics[f"stage_{stage}_seconds"] = float(seconds)
     for name in ("hits", "misses", "hit_rate_percent", "rust_hits", "rust_misses",
                  "rust_hit_rate_percent", "cpp_hits", "cpp_misses", "cpp_hit_rate_percent",
-                 "writes", "write_errors"):
+                 "writes", "write_errors", "effective_mode"):
         metrics[f"sccache_{name}"] = stats[name] if stats is not None else None
     return metrics
 
@@ -118,13 +170,14 @@ def check_stats():
         "hits": 3, "misses": 3, "hit_rate_percent": 50,
         "rust_hits": 3, "rust_misses": 1, "cpp_hits": 0, "cpp_misses": 2,
         "rust_hit_rate_percent": 75, "cpp_hit_rate_percent": 0,
-        "writes": 2, "write_errors": 1,
+        "writes": 2, "write_errors": 1, "effective_mode": None,
     }
     stats["cache_hits"]["counts"] = {}
     stats["cache_misses"]["counts"] = {}
     assert parse_stats(json.dumps({"stats": stats, "effective_cache_mode": None})) is None
     assert parse_stats(json.dumps({"stats": stats}), "sccache: no server responded") is None
     idle = parse_stats(json.dumps({"stats": stats, "effective_cache_mode": "READ_WRITE"}))
+    assert idle["effective_mode"] == "READ_WRITE"
     assert idle["rust_hit_rate_percent"] is None and idle["cpp_hit_rate_percent"] is None
     assert idle["hits"] == idle["misses"] == 0 and idle["hit_rate_percent"] is None
     stats["cache_hits"]["counts"] = {"Rust": -1}
@@ -149,22 +202,50 @@ def check_report():
         assert metrics["sccache_hits"] is None and "| sccache_hits | n/a |" in read_text(summary)
 
 
+def check_policy():
+    env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY_ID": "42",
+           "GITHUB_REPOSITORY": "example/project", "GITHUB_ACTOR": "dev"}
+    pr = {"head": {"repo": {"id": 42}}, "user": {"type": "User", "login": "author"}}
+    event = {"pull_request": pr}
+
+    def unavailable(*_):
+        raise subprocess.TimeoutExpired("gh", 15)
+
+    def unexpected(*_):
+        raise AssertionError("permission lookup should have been skipped")
+
+    for association in (None, "NONE", "MEMBER"):
+        if association:
+            pr["author_association"] = association
+        for role in ("admin", "maintain", "write", "read", "triage", "none", ""):
+            def lookup(repo, login):
+                assert (repo, login) == ("example/project", "author")
+                return role
+            expected = "READ_WRITE" if role in ("admin", "maintain", "write") else "READ_ONLY"
+            assert cache_policy(env, event, lookup)[0] == expected
+        assert cache_policy(env, event, unavailable)[0] == "READ_ONLY"
+    for patch in ({"head": {"repo": {"id": 43}}}, {"head": {"repo": None}},
+                  {"user": {"type": "Bot", "login": "automation"}}, {"user": {}}):
+        assert cache_policy(env, {"pull_request": pr | patch}, unexpected)[0] == "READ_ONLY"
+    assert cache_policy(env | {"GITHUB_ACTOR": "app[bot]"}, event, unexpected)[0] == "READ_ONLY"
+    for trigger in ("push", "workflow_dispatch"):
+        base = {"GITHUB_EVENT_NAME": trigger, "GITHUB_REF": "refs/heads/master"}
+        assert cache_policy(base, {}, unexpected)[0] == "READ_WRITE"
+        assert cache_policy(base | {"GITHUB_REF": "refs/heads/topic"}, {}, unexpected)[0] == "READ_ONLY"
+
+
 def check_workflow():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "push:\n    branches: [master]" in workflow
-    policy = workflow.split("SCCACHE_GHA_RW_MODE:", 1)[1].split("jobs:", 1)[0]
-    assert workflow.count("SCCACHE_GHA_RW_MODE:") == 1
-    expected = """
-        >- ${{ (github.ref == 'refs/heads/master' ||
-        (github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.user.type == 'User' &&
-        !endsWith(github.actor, '[bot]') &&
-        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
-        github.event.pull_request.author_association))) && 'READ_WRITE' || 'READ_ONLY' }}
-    """
-    assert policy.split() == expected.split()
+    assert "cache_mode: ${{ steps.cache_policy.outputs.mode }}" in workflow
+    assert "python3 scripts/ci_qt_metrics.py --cache-policy" in workflow
+    assert "SCCACHE_GHA_RW_MODE" not in workflow.split("jobs:", 1)[0]
+    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-headless", "qt-clang"):
+        job = workflow.split(f"  {name}:\n", 1)[1].split("    steps:", 1)[0]
+        assert "needs: changes" in job
+        value = "&cache_mode ${{ needs.changes.outputs.cache_mode || 'READ_ONLY' }}" if name == "lint" else "*cache_mode"
+        assert "SCCACHE_GHA_RW_MODE: " + value in job
     assert "SCCACHE_GHA_VERSION" not in workflow
     master = "${{ github.ref == 'refs/heads/master' }}"
     for block in workflow.split("uses: Swatinem/rust-cache@")[1:]:
@@ -190,10 +271,15 @@ def check_workflow():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-check", action="store_true")
-    if parser.parse_args().self_check:
+    parser.add_argument("--cache-policy", action="store_true")
+    args = parser.parse_args()
+    if args.self_check:
+        check_policy()
         check_stats()
         check_report()
         check_workflow()
         print("ci_qt_metrics: self-check OK")
+    elif args.cache_policy:
+        publish_policy(os.environ)
     else:
         publish(Path(os.environ["RUNNER_TEMP"]), os.environ)

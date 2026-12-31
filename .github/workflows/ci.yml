@@ -33,14 +33,6 @@ env:
   # Keep the daemon alive through linker and self-test gaps. GitHub scopes
   # object writes to the PR merge ref, with master available for reads.
   SCCACHE_IDLE_TIMEOUT: "3600"
-  SCCACHE_GHA_RW_MODE: >-
-    ${{ (github.ref == 'refs/heads/master' ||
-         (github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.user.type == 'User' &&
-          !endsWith(github.actor, '[bot]') &&
-          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
-        && 'READ_WRITE' || 'READ_ONLY' }}
 
 jobs:
   changes:
@@ -50,6 +42,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      cache_mode: ${{ steps.cache_policy.outputs.mode }}
       rust: ${{ steps.bucket.outputs.rust }}
       cpp: ${{ steps.bucket.outputs.cpp }}
       render: ${{ steps.bucket.outputs.render }}
@@ -58,6 +51,11 @@ jobs:
     steps:
       # Explicit, not *checkout: this job precedes the anchor's definition.
       - uses: actions/checkout@v7
+      - name: Decide compiler cache access
+        id: cache_policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_qt_metrics.py --cache-policy
       - name: Detect changed files
         id: filter
         continue-on-error: true
@@ -136,6 +134,8 @@ jobs:
           PY
 
   lint:
+    env:
+      SCCACHE_GHA_RW_MODE: &cache_mode ${{ needs.changes.outputs.cache_mode || 'READ_ONLY' }}
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && needs.changes.outputs.rust != 'false'
@@ -192,6 +192,8 @@ jobs:
         run: cargo deny check
 
   test:
+    env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && needs.changes.outputs.rust != 'false'
@@ -277,6 +279,8 @@ jobs:
   # `software-gpu` feature lets the probe accept. The tests it runs are
   # #[ignore]d elsewhere, so a runner without the device fails here.
   gpu-parity:
+    env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && needs.changes.outputs.render != 'false'
@@ -315,6 +319,8 @@ jobs:
   # otherwise reaches a release before it is seen. No Qt: pictura-render does
   # not link it. The C++ shell is still covered only by the release workflow.
   windows-render:
+    env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
     runs-on: windows-2022
     needs: changes
     if: always() && needs.changes.outputs.render != 'false'
@@ -360,6 +366,7 @@ jobs:
   qt-headless:
     env:
       CXX: g++
+      SCCACHE_GHA_RW_MODE: *cache_mode
       QT_ARTIFACT_SUFFIX: ""
     runs-on: ubuntu-24.04
     needs: changes
@@ -629,6 +636,7 @@ jobs:
       contents: read
     timeout-minutes: 80
     env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
       QT_ARTIFACT_SUFFIX: -clang
     steps:
       - *checkout

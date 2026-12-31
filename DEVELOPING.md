@@ -879,12 +879,16 @@ Cargo registry. Only `qt-headless` restores the complete CMake build tree.
 Pull requests can restore compatible master caches. Only master saves full
 build trees and Cargo targets.
 
-A same-repository PR can save individual Rust and C++ outputs with `sccache`
-when its author is a user with the `OWNER`, `MEMBER` or `COLLABORATOR`
-association and the triggering account is not a bot. Other pull requests,
-including forks, use read-only mode. Later runs on the same PR can reuse
-compatible objects from its merge ref and fall back to master. Compiler and
-flag changes can cause misses even when the source is unchanged.
+For a same-repository PR, CI checks the author's repository permission through
+the GitHub API. Only `write`, `maintain` or `admin` permits saving individual
+Rust and C++ outputs with `sccache`. The public author association can hide
+private membership and does not determine access. Forks, bot-authored or
+bot-triggered runs, read or triage access, and unavailable permission data
+all leave the PR cache read-only.
+
+Later runs on the same PR can reuse compatible objects from its merge ref
+and fall back to master. Compiler and flag changes can cause misses even
+when the source is unchanged.
 
 Both Qt jobs capture compiler statistics before CTest. Read Rust and C++
 counts separately. A restored build tree may need no compilation at all, so
