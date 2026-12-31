@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the OpenEXR test fixtures (#1507).
+"""Generate the OpenEXR test fixtures (#1507, #2067).
 
 Run through ``python3 scripts/generate-fixtures.py --exr``. The files are
 written here from the OpenEXR file layout, with zlib for ZIP, so they do not
 depend on the ``exr`` crate the application uses. ImageMagick (the OpenEXR
 library) recompresses the 64x48 ``big`` image into the formats that need its
-codecs.
+codecs, and writes the ``yc`` luminance/chroma images. The library itself,
+through its C interface, decodes those to the references.
 
 Every other image is 16x12. All of them follow ``rgb``; ``alpha`` is the coverage
 the colour is premultiplied with.
@@ -13,6 +14,8 @@ the colour is premultiplied with.
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import struct
 import subprocess
 import zlib
@@ -170,6 +173,109 @@ def image(kind: int, premultiplied: bool = False, prefix: str = ""):
     return out + [(prefix + "A", kind, alpha)] if premultiplied else out
 
 
+def scene(x: int, y: int) -> tuple[float, float, float]:
+    """A gradient above 1 with neutral, saturated and hard-edged areas."""
+    if y >= 28:
+        return ((x + 1) / 16,) * 3
+    if 16 <= x < 24 and 8 <= y < 17:
+        return (4.0, 0.0, 0.0)
+    if 31 <= x < 38 and 5 <= y < 20:
+        return (0.0, 0.125, 2.0)
+    return (0.25 + x / 32, 0.5 + y / 16, 1.5 - x / 64)
+
+
+def yc(pixel, weights, prefix="", kinds=(HALF, HALF, HALF), coverage=None):
+    """Y, RY and BY channels of ``pixel(x, y)``, chroma point-sampled at 2x2."""
+    def luma(x, y):
+        return sum(w * c for w, c in zip(weights, pixel(x, y)))
+
+    def premultiplied(x, y):
+        return luma(x, y) * (coverage(x, y) if coverage else 1)
+
+    out = [(prefix + "Y", kinds[0], premultiplied)]
+    for name, index, kind in (("RY", 0, kinds[1]), ("BY", 2, kinds[2])):
+        out.append((prefix + name, kind,
+                    lambda x, y, i=index: pixel(x, y)[i] / luma(x, y) - 1, 2))
+    return out + ([(prefix + "A", kinds[0], coverage)] if coverage else [])
+
+
+REC709_WEIGHTS = (0.212639, 0.715169, 0.072192)
+REC2020 = (0.708, 0.292, 0.17, 0.797, 0.131, 0.046, 0.3127, 0.329)
+REC2020_WEIGHTS = (0.262700, 0.677998, 0.059302)
+
+
+def library():
+    """The OpenEXR library. ImageMagick writes luminance/chroma files with it, but
+    reads them wrong (7.1.1-47 leaves green uninitialised)."""
+    for name in ["OpenEXR", "OpenEXR-3_4", "OpenEXR-3_3", "OpenEXR-3_2", "OpenEXR-3_1"]:
+        if found := ctypes.util.find_library(name):
+            break
+    else:
+        raise SystemExit("the OpenEXR library is needed to decode the yc fixtures")
+    lib = ctypes.CDLL(found)
+    pointer, integer = ctypes.c_void_p, ctypes.c_int
+    lib.ImfOpenInputFile.restype = lib.ImfInputHeader.restype = pointer
+    lib.ImfOpenInputFile.argtypes = [ctypes.c_char_p]
+    lib.ImfInputHeader.argtypes = lib.ImfCloseInputFile.argtypes = [pointer]
+    lib.ImfHeaderDataWindow.argtypes = [pointer] + [ctypes.POINTER(integer)] * 4
+    lib.ImfInputSetFrameBuffer.argtypes = [pointer, pointer, ctypes.c_size_t, ctypes.c_size_t]
+    lib.ImfInputReadPixels.argtypes = [pointer, integer, integer]
+    return lib
+
+
+def write_reference(source: str, layout: str) -> None:
+    """Write the library's decode of ``source`` as a plain half RGB(A) file."""
+    lib = library()
+    file = lib.ImfOpenInputFile(str(OUT / source).encode())
+    assert file, source
+    box = [ctypes.c_int() for _ in range(4)]
+    lib.ImfHeaderDataWindow(lib.ImfInputHeader(file), *map(ctypes.byref, box))
+    left, top, right, bottom = (v.value for v in box)
+    width, height = right - left + 1, bottom - top + 1
+    pixels = (ctypes.c_uint16 * (width * height * 4))()
+    base = ctypes.addressof(pixels) - 8 * (left + top * width)
+    assert lib.ImfInputSetFrameBuffer(file, base, 1, width)
+    assert lib.ImfInputReadPixels(file, top, bottom), source
+    lib.ImfCloseInputFile(file)
+    values = struct.unpack(f"={width * height * 4}e", bytes(pixels))
+    write(source.replace(".exr", "-reference.exr"),
+          Part([(c, HALF, lambda x, y, i=i: values[(y * width + x) * 4 + i])
+                for i, c in enumerate(layout)], display=(left, top, width, height),
+               compression=ZIP))
+
+
+def luma_chroma() -> None:
+    """The OpenEXR library writes a 38-row image as YC in every compression."""
+    source = OUT / "scene.exr"
+    # PIZ stores a block of the small image raw, being no smaller.
+    for width, names in [(50, ["None", "RLE", "ZIPS", "Zip", "Pxr24", "B44", "B44A", "DWAA",
+                               "DWAB"]), (210, ["Piz"])]:
+        write(source.name, Part([(c, HALF, lambda x, y, i=i: scene(x % 50, y)[i])
+                                 for i, c in enumerate("RGB")], display=(0, 0, width, 38)))
+        for name in names:
+            subprocess.run(["magick", source, "-define", "exr:color-type=YC", "-compress", name,
+                            OUT / f"yc-{name.lower()}.exr"], check=True)
+    source.unlink()
+    for name in ["zip", "piz", "b44", "b44a", "dwaa", "dwab"]:
+        write_reference(f"yc-{name}.exr", "RGB")
+
+    write("yc-rec2020.exr", Part(yc(lambda x, y: (1 + x / 16, 1.0, 1.5 - y / 16), REC2020_WEIGHTS,
+                                    coverage=alpha), chroma=REC2020, compression=ZIP))
+    write_reference("yc-rec2020.exr", "RGBA")
+
+    def hue(x, y):
+        level = 0.25 + (x + y) / 16
+        return (level, level * 0.5, level * 1.5)
+
+    # Display 15x11 at (0, 0); data 18x14 at (-2, -2), so chroma is 9x7.
+    write("yc-window.exr", Part(yc(hue, REC709_WEIGHTS), display=(0, 0, 15, 11),
+                                data=(-2, -2, 18, 14), compression=ZIPS))
+    write("yc-mixed.exr", Part(yc(hue, REC709_WEIGHTS, kinds=(FLOAT, HALF, FLOAT)),
+                               compression=ZIP))
+    # The format wants a data window that is a multiple of the sampling.
+    write("yc-odd.exr", Part(yc(hue, REC709_WEIGHTS), display=(0, 0, 15, 11)))
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     write("rgb-half.exr", Part(image(HALF)))
@@ -196,8 +302,8 @@ def main() -> None:
                compression=ZIP))
     write("layers.exr", Part(image(HALF, prefix="diffuse.") + image(HALF, prefix="spec.")))
     write("depth.exr", Part([("Z", FLOAT, lambda x, y: 9.0)]))
-    write("subsampled.exr", Part([("Y", HALF, colour(0)), ("RY", HALF, colour(1), 2),
-                                  ("BY", HALF, colour(2), 2)]))
+    write("subsampled-rgb.exr", Part([("R", HALF, colour(0)), ("G", HALF, colour(1)),
+                                      ("B", HALF, colour(2), 2)]))
     # A named luminance/chroma layer at full resolution.
     write("chroma-layer.exr", Part([(f"beauty.{c}", HALF, colour(i))
                                     for i, c in enumerate(["Y", "RY", "BY"])]))
@@ -209,6 +315,7 @@ def main() -> None:
         subprocess.run(["magick", big, "-compress", name, OUT / f"big-{name.lower()}.exr"],
                        check=True)
     big.unlink()
+    luma_chroma()
 
 
 if __name__ == "__main__":

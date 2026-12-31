@@ -423,6 +423,14 @@ LibRaw 0.22.1's `raw_image_visible` (through rawpy) on 33 sRAW and mRAW
 files from 16 bodies, EOS 40D to EOS 80D (raw.pixls.us and the owner's
 EOS 7D samples, not committed).
 
+## OpenEXR luminance/chroma (`crates/pictura-codec/src/openexr/luma_chroma.rs`)
+
+The chroma reconstruction filter, the conversion to RGB and the saturation fix
+are ported from OpenEXR 3.2.4's `src/lib/OpenEXR/ImfRgbaYca.cpp` (Copyright (c)
+Contributors to the OpenEXR Project, BSD-3-Clause; licence text at
+`LICENSES/OpenEXR-BSD-3-Clause.txt`), with the edge handling of
+`ImfRgbaFile.cpp` (#2067). The fixtures are Pictura's own images.
+
 ## Canon CR3 container (`crates/pictura-codec/src/dng/cr3.rs`)
 
 The box walk follows ISO/IEC 14496-12 and public write-ups of the CR3

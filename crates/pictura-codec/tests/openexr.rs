@@ -504,8 +504,8 @@ fn exr_refuses_over_budget() {
 #[test]
 fn exr_names_unsupported_features() {
     for (name, feature) in [
-        ("subsampled.exr", "luminance/chroma"),
-        ("chroma-layer.exr", "luminance/chroma"),
+        ("subsampled-rgb.exr", "subsampling"),
+        ("yc-odd.exr", "multiple of its channel subsampling"),
         ("deep.exr", "deep"),
         ("depth.exr", "without an RGB or luminance image"),
     ] {
