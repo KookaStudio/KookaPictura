@@ -23,6 +23,11 @@ if sys.argv[1:] == ["--avif"]:
     from pathlib import Path
     runpy.run_path(str(Path(__file__).with_name("generate-avif-fixtures.py")), run_name="__main__")
     raise SystemExit(0)
+if sys.argv[1:] == ["--exr"]:
+    import runpy
+    from pathlib import Path
+    runpy.run_path(str(Path(__file__).with_name("generate-exr-fixtures.py")), run_name="__main__")
+    raise SystemExit(0)
 
 import io
 import struct

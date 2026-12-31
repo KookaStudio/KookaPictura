@@ -409,6 +409,30 @@ mod tests {
     }
 
     #[test]
+    fn exr_save_options_from_dialog() {
+        let kind = pictura_codec::SaveKind::Exr.code();
+        let mut fields = default_save_options();
+        let settings = |fields: &SaveFormatOptions| {
+            save_settings(
+                kind,
+                &normalize_save_options(*fields),
+                &SaveControls::default(),
+            )
+            .options
+            .exr
+        };
+        assert_eq!(settings(&fields), pictura_codec::ExrOptions::default());
+        fields.exr_half = true;
+        fields.exr_compression = 4;
+        let o = settings(&fields);
+        assert_eq!((o.half, o.compression), (true, 4));
+        for (given, used) in [(400, 9), (-3, 0)] {
+            fields.exr_compression = given;
+            assert_eq!(settings(&fields).compression, used);
+        }
+    }
+
+    #[test]
     fn jpeg_raster_options() {
         for (jpeg_format, optimized, progressive) in
             [(0, false, false), (1, true, false), (2, true, true)]

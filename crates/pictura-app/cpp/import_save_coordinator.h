@@ -138,6 +138,9 @@ public:
     bool saveCopyAsWithOptions(const QString& path,
                                SaveFormatKind hint = SaveFormatKind::None);
     bool confirmFeatureWarning(const QString& path, PictureView& view, const QString& title);
+    // True, after saying why, when `path` is OpenEXR and the document is not
+    // 32-bit RGB or Grayscale.
+    bool refuseExrDepth(const QString& path, PictureView& view, bool interactive);
     bool confirmJpeg2000Options(PictureView& view, SaveFormatKind kind,
                                 std::optional<bool>& embed, SaveFormatOptions& options);
     bool promptSaveFormatOptions(const QString& path,

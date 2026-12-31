@@ -1,0 +1,183 @@
+# interop/openexr-file-io Specification
+
+## Purpose
+Open, place and save OpenEXR images as 32-bit RGB or Grayscale documents in
+scene-linear light: which channel layouts are read, how they map to document
+modes, what is written, and how unsupported or damaged files are refused.
+
+## Requirements
+
+### Requirement: OpenEXR images open as 32-bit documents
+
+The engine SHALL decode OpenEXR files, identified by the bytes `76 2F 31 01`
+and not by name, without a Qt plugin. It SHALL accept scanline and tiled parts,
+half, float and uint channels, and None, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A,
+DWAA and DWAB compression, reading only the full-resolution level of a
+multi-resolution part. `R`, `G`, `B` SHALL open as RGB and `Y` as Grayscale,
+each with transparency when `A` is present, as one layer in a 32-bit document.
+A missing colour channel SHALL read as 0. Sample values SHALL be unchanged
+except that NaN SHALL open as 0, infinities as ±65504, and premultiplied
+colour SHALL be divided by its alpha.
+
+#### Scenario: Half and float RGB [exr-open-rgb]
+
+- **WHEN** a half or float RGB file with values below 0 and above 1 is opened
+- **THEN** the document SHALL be 32-bit RGB and every sample SHALL equal the stored one
+
+#### Scenario: Every compression [exr-open-compression]
+
+- **WHEN** the same image is opened from files in each supported compression
+- **THEN** the lossless ones SHALL match exactly and the lossy ones within their tolerance
+
+#### Scenario: Tiled and multi-resolution files [exr-open-tiled]
+
+- **WHEN** a tiled file or a mip-mapped tiled file is opened
+- **THEN** the document SHALL hold the full-resolution image
+
+#### Scenario: Alpha [exr-open-alpha]
+
+- **WHEN** a premultiplied RGBA file is opened
+- **THEN** the layer SHALL hold straight colour and alpha, and an RGBA file whose alpha is 1 everywhere SHALL open as a locked Background
+
+#### Scenario: Luminance [exr-open-gray]
+
+- **WHEN** a file with only a `Y` channel is opened
+- **THEN** the document SHALL be 32-bit Grayscale
+
+#### Scenario: Data window [exr-open-window]
+
+- **WHEN** a file's data window differs from its display window
+- **THEN** the canvas SHALL be the display window and the layer SHALL be placed at the data window, transparent outside it
+
+#### Scenario: Non-finite samples [exr-open-nonfinite]
+
+- **WHEN** a file with NaN and infinite samples is opened
+- **THEN** they SHALL read as 0 and ±65504
+
+### Requirement: The main image opens and omissions are reported
+
+When a file holds several parts, layers or extra channels, the engine SHALL
+open the first unprefixed RGB or luminance image, or the first layer's when
+there is none, and the application SHALL tell the user which parts and
+channels were left out.
+
+#### Scenario: Several parts and extra channels [exr-open-multipart]
+
+- **WHEN** a file with a depth part and a colour part with extra channels is opened
+- **THEN** the colour image SHALL open and the status bar SHALL name what was left out
+
+#### Scenario: Only named layers [exr-open-layer]
+
+- **WHEN** every colour channel in a file has a layer prefix
+- **THEN** the first layer SHALL open
+
+### Requirement: OpenEXR colour is linear light
+
+An opened RGB document SHALL carry a linear RGB profile with the file's
+chromaticities, or Rec. 709 when they are absent or unusable, and an opened
+Grayscale document a linear Gray profile. This SHALL hold under every
+incoming-profile policy.
+
+#### Scenario: Chromaticities [exr-open-colour]
+
+- **WHEN** a file without chromaticities and one with Rec. 2020 chromaticities are opened
+- **THEN** each document's profile SHALL be linear and have those primaries
+
+#### Scenario: Policy [exr-open-policy]
+
+- **WHEN** a file is opened with the incoming-profile policy set to Convert, Preserve or Off
+- **THEN** the samples and the linear profile SHALL be the same
+
+### Requirement: Unsupported and malformed files are refused safely
+
+The engine SHALL refuse deep data, subsampled channels, files with no RGB or
+luminance image, truncated or damaged files, and files over the import budget,
+without panicking and before allocating planes for an over-budget image. The
+application SHALL show the reason and open no document.
+
+#### Scenario: Malformed input [exr-refuse-malformed]
+
+- **WHEN** a file is truncated at any byte or has bytes corrupted
+- **THEN** decoding SHALL return an error or a document and SHALL NOT panic, and every truncation SHALL be an error
+
+#### Scenario: Over budget [exr-refuse-budget]
+
+- **WHEN** a header declares an image or a tile over the budget
+- **THEN** the file SHALL be refused before its pixels are read
+
+#### Scenario: Unsupported features [exr-refuse-unsupported]
+
+- **WHEN** a subsampled luminance/chroma file, a deep file or a file with only a depth channel is opened
+- **THEN** no document SHALL open and the message SHALL name the feature
+
+### Requirement: 32-bit documents save as OpenEXR
+
+The writer SHALL write the flattened image of a 32-bit RGB or Grayscale
+document as a single-part scanline file with `R`, `G`, `B` or `Y` channels, and
+an `A` channel with premultiplied colour only when a pixel is not opaque. Pixel
+type SHALL be half or float and compression any of the ten supported ones. A
+document that is not linear SHALL be linearised first, and RGB files SHALL
+record the document's chromaticities. Output SHALL be deterministic. A failed
+or interrupted save SHALL leave the destination untouched.
+
+#### Scenario: Lossless round trip [exr-save-roundtrip]
+
+- **WHEN** opaque RGB and Grayscale documents are saved as float in each lossless compression and reopened
+- **THEN** every sample SHALL be identical, and half output SHALL be the nearest half value
+
+#### Scenario: Alpha round trip [exr-save-alpha]
+
+- **WHEN** a document with partial transparency is saved and reopened
+- **THEN** alpha SHALL be identical and colour SHALL match within float rounding where alpha is above 0
+
+#### Scenario: Lossy compression [exr-save-lossy]
+
+- **WHEN** a document is saved with B44, B44A, DWAA or DWAB
+- **THEN** the file SHALL reopen within that compression's tolerance
+
+#### Scenario: Linearisation [exr-save-linear]
+
+- **WHEN** an untagged document and an Adobe RGB one are saved
+- **THEN** the written samples SHALL be linear light, including values above 1, with the matching chromaticities
+
+#### Scenario: Another reader [exr-save-interop]
+
+- **WHEN** the saved half and float files are read by ImageMagick
+- **THEN** size, channels and values SHALL match
+
+#### Scenario: Determinism and failure [exr-save-safe]
+
+- **WHEN** a document is saved twice, and a save is interrupted before publication
+- **THEN** the two files SHALL be identical and the interrupted save SHALL leave the existing file unchanged
+
+### Requirement: OpenEXR is available in the file workflows
+
+OpenEXR SHALL be available in Open, Open As, Place, Save, Save As and Save a
+Copy. An OpenEXR Options dialog SHALL set the pixel type and compression and
+remember them. A document that is not 32-bit RGB or Grayscale SHALL be refused
+with a message to convert it to 32 Bits/Channel, and nothing SHALL be written.
+
+#### Scenario: Open, Open As and Place [exr-workflow-open]
+
+- **WHEN** an OpenEXR file is opened, opened with Open As under another name, and placed in an 8-bit document
+- **THEN** each SHALL show the image
+
+#### Scenario: Options dialog [exr-options]
+
+- **WHEN** the user chooses a pixel type and compression and saves, and later cancels the dialog
+- **THEN** the file SHALL use the choice, the choice SHALL be remembered, and the cancelled save SHALL write nothing
+
+#### Scenario: Plain Save [exr-plain-save]
+
+- **WHEN** an opened OpenEXR document is edited and saved with File > Save
+- **THEN** the file SHALL be rewritten as OpenEXR with the edit
+
+#### Scenario: Other depths [exr-save-depth]
+
+- **WHEN** the user saves an 8-bit document as OpenEXR by Save As, Save a Copy or Save
+- **THEN** the message SHALL say to convert to 32 Bits/Channel, and no file SHALL be written or replaced
+
+#### Scenario: Exchange with other applications [exr-external]
+
+- **WHEN** saved files are opened in another OpenEXR application, and its files in Pictura
+- **THEN** brightness, colour and transparency SHALL match

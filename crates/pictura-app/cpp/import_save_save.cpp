@@ -247,6 +247,9 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
             return false;
         }
     }
+    if (view && refuseExrDepth(path, *view, interactive)) {
+        return false;
+    }
     if (view && kind != SaveFormatKind::None && kind != SaveFormatKind::Jp2
         && kind != SaveFormatKind::J2k) {
         applySaveRasterOptions(*view, kind, saveFormatOptionsFromJson(saveFormatOptions_));
@@ -703,6 +706,9 @@ bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, PictureView&
 bool ImportSaveCoordinator::confirmFeatureWarning(const QString& path, PictureView& view,
                                                   const QString& title)
 {
+    if (refuseExrDepth(path, view, true)) {
+        return false;
+    }
     const QString suffix = QFileInfo(path).suffix();
     const bool pcxConversion = suffix.compare(QLatin1String("pcx"), Qt::CaseInsensitive) == 0
         && pcxNeedsConversion(view);
@@ -934,6 +940,9 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
         return false;
     }
     if (saveFormatKindForSuffix(suffix) == SaveFormatKind::Iff && iffNeedsConversion(*view)) {
+        return false;
+    }
+    if (refuseExrDepth(path, *view, false)) {
         return false;
     }
     SaveFormatKind kind = saveFormatKindForSuffix(suffix);

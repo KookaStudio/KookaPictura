@@ -44,16 +44,16 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   8/16/32-bit, with raw, RLE and ZIP compression, preserving blocks the engine
   does not model. `crates/pictura-codec/src/read.rs`,
   `crates/pictura-codec/src/write.rs`.
-- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, IFF, SVG,
-  and PDF and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
+- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, IFF,
+  OpenEXR, SVG, and PDF and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
 - [x] **Multi-file selection in File > Place** and multi-file canvas drops, with
   one Free Transform session per file, a summary for files that could not be
   placed, and each file prepared off the GUI thread with progress and Cancel
   (#755, #1722).
 - [x] **Non-destructive canvas fit for oversized Place sources**, keeping the
   native embedded source and its alpha through scale/translation (#755).
-- [x] **Export.** PSD, PSB, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG, PICT, PCX, IFF
-  and Photoshop PDF, plus Save for Web with palette reduction, dithering and
+- [x] **Export.** PSD, PSB, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG, PICT, PCX, IFF,
+  OpenEXR and Photoshop PDF, plus Save for Web with palette reduction, dithering and
   transparency. `crates/pictura-app/cpp/export_as_dialog.cpp`,
   `crates/pictura-app/cpp/save_for_web_dialog.cpp`.
 - [x] **Print.** A print dialog over `QPrinter`, with printer-managed colour and
@@ -126,7 +126,13 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   Save As writes 8-bit or 10-bit with quality, speed, lossless and chroma
   choices.
 - [x] True lossless AVIF save (#1838)
-- [ ] OpenEXR and HEIC/HEIF read and write (#1507, #1509)
+- [x] OpenEXR read and write (#1507). R, G, B or Y channels with optional A, as
+  half, float or integer samples, open as a 32-bit RGB or Grayscale document in
+  scene-linear light, tagged with the file's primaries. The first RGB or
+  luminance image opens flat; other parts and channels are named in the status
+  bar. 32-bit documents save as half or float in any OpenEXR compression. Deep
+  data and subsampled luminance/chroma images are refused.
+- [ ] HEIC/HEIF read and write (#1509)
 - [x] SVG import (#1511). File > Open and Open As read paths and basic shapes as
   shape layers with solid, linear, and canvas-centred radial fills, strokes as a
   Stroke effect or an outline, and `<g>` as layer groups with opacity, blending,

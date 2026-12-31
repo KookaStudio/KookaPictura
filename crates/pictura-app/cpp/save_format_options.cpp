@@ -15,6 +15,7 @@ const QVector<SaveFormatRow>& saveFormatRows()
             {QStringLiteral("cineon"), QT_TRANSLATE_NOOP("PicturaFiles", "Cineon")},
             {QStringLiteral("dcs"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop DCS")},
             {QStringLiteral("eps"), QT_TRANSLATE_NOOP("PicturaFiles", "Photoshop EPS")},
+            {QStringLiteral("exr"), QT_TRANSLATE_NOOP("PicturaFiles", "OpenEXR")},
             {QStringLiteral("gif"), QT_TRANSLATE_NOOP("PicturaFiles", "CompuServe GIF")},
             {QStringLiteral("iff"), QT_TRANSLATE_NOOP("PicturaFiles", "IFF")},
             {QStringLiteral("j2k"), QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000 Codestream")},
@@ -249,6 +250,10 @@ QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& fields)
                                             {QStringLiteral("lossless"), options.avifLossless},
                                             {QStringLiteral("chroma444"), options.avifChroma444},
                                         });
+    root.insert(QStringLiteral("exr"), QJsonObject{
+                                           {QStringLiteral("half"), options.exrHalf},
+                                           {QStringLiteral("compression"), options.exrCompression},
+                                       });
     return root;
 }
 
@@ -342,6 +347,10 @@ SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
     options.avifSpeed = avif.value(QStringLiteral("speed")).toInt(options.avifSpeed);
     options.avifLossless = avif.value(QStringLiteral("lossless")).toBool(options.avifLossless);
     options.avifChroma444 = avif.value(QStringLiteral("chroma444")).toBool(options.avifChroma444);
+
+    const QJsonObject exr = root.value(QStringLiteral("exr")).toObject();
+    options.exrHalf = exr.value(QStringLiteral("half")).toBool(options.exrHalf);
+    options.exrCompression = exr.value(QStringLiteral("compression")).toInt(options.exrCompression);
     return normalize_save_options(options);
 }
 

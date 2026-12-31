@@ -56,6 +56,7 @@ pub enum SaveFormat {
     J2k,
     Avif,
     Iff,
+    Exr,
 }
 
 /// The facts behind a [`SaveFormat`], in display order.
@@ -75,7 +76,7 @@ pub struct SaveFormatFacts {
     pub flags: u32,
 }
 
-const FORMATS: [SaveFormatFacts; 20] = [
+const FORMATS: [SaveFormatFacts; 21] = [
     SaveFormatFacts {
         id: 0,
         name: "psd",
@@ -256,11 +257,20 @@ const FORMATS: [SaveFormatFacts; 20] = [
         route: SaveRoute::Engine(SaveKind::Iff),
         flags: FLAG_RASTER,
     },
+    SaveFormatFacts {
+        id: 20,
+        name: "exr",
+        code: 17,
+        aliases: &["exr"],
+        canonical: ".exr",
+        route: SaveRoute::Engine(SaveKind::Exr),
+        flags: FLAG_RASTER,
+    },
 ];
 
 impl SaveFormat {
     /// Every displayed Save As format, in ordinal/display order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Psd,
         Self::Psb,
         Self::Png,
@@ -281,6 +291,7 @@ impl SaveFormat {
         Self::J2k,
         Self::Avif,
         Self::Iff,
+        Self::Exr,
     ];
 
     /// The catalog ordinal (0..13); the bridge's `i32` id.
@@ -459,6 +470,7 @@ mod tests {
             (SaveFormat::J2k, SaveRoute::Engine(SaveKind::J2k)),
             (SaveFormat::Avif, SaveRoute::Engine(SaveKind::Avif)),
             (SaveFormat::Iff, SaveRoute::Engine(SaveKind::Iff)),
+            (SaveFormat::Exr, SaveRoute::Engine(SaveKind::Exr)),
         ];
         for (format, route) in expected {
             assert_eq!(format.route(), route, "{format:?}");

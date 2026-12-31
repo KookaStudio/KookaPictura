@@ -144,6 +144,12 @@ pub mod ffi {
         avif_lossless: bool,
         #[cxx_name = "avifChroma444"]
         avif_chroma444: bool,
+        /// OpenEXR: 16-bit half floats instead of 32-bit floats.
+        #[cxx_name = "exrHalf"]
+        exr_half: bool,
+        /// The OpenEXR compression code (`pictura_codec::ExrOptions`).
+        #[cxx_name = "exrCompression"]
+        exr_compression: i32,
     }
 
     #[namespace = "pictura"]

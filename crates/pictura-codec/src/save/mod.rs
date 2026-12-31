@@ -52,6 +52,7 @@ pub enum SaveKind {
     J2k,
     Avif,
     Iff,
+    Exr,
 }
 
 impl SaveKind {
@@ -73,6 +74,7 @@ impl SaveKind {
             14 => Self::J2k,
             15 => Self::Avif,
             16 => Self::Iff,
+            17 => Self::Exr,
             _ => return None,
         })
     }
@@ -95,6 +97,7 @@ impl SaveKind {
             Self::J2k => 14,
             Self::Avif => 15,
             Self::Iff => 16,
+            Self::Exr => 17,
         }
     }
 }
@@ -150,6 +153,8 @@ pub struct SaveOptions {
     pub pict_compression: u8,
     /// AVIF Options (#1834).
     pub avif: crate::AvifOptions,
+    /// OpenEXR Options (#1507).
+    pub exr: crate::ExrOptions,
     /// The working Gray or RGB profile to embed in TIFF, JP2 or AVIF; `None` writes no profile.
     pub icc: Option<Vec<u8>>,
 }
@@ -201,6 +206,7 @@ impl Default for SaveOptions {
             pict_resolution: 32,
             pict_compression: 0,
             avif: crate::AvifOptions::default(),
+            exr: crate::ExrOptions::default(),
             icc: None,
         }
     }
@@ -484,6 +490,11 @@ pub fn save_document_with_jpeg_guarded(
     if kind == SaveKind::Tiff {
         return write_atomic_with(path, &check, |sink| write_tiff(sink, doc, &options, jpeg));
     }
+    if kind == SaveKind::Exr {
+        return write_atomic_with(path, &check, |sink| {
+            crate::openexr::encode_stored(sink, doc, options.exr)
+        });
+    }
     if streams(kind, doc, &options) {
         let rows = RasterRows::from_document(doc)?;
         return write_atomic_with(path, &check, |sink| match kind {
@@ -534,8 +545,8 @@ pub fn save_document_with_jpeg_guarded(
             return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write);
         }
         SaveKind::Jpeg => return Err(PsdError::Unsupported("JPEG stays on Qt".into())),
-        SaveKind::Png | SaveKind::Tga | SaveKind::Cineon | SaveKind::Tiff => {
-            unreachable!("row formats and TIFF use a separate streaming path")
+        SaveKind::Png | SaveKind::Tga | SaveKind::Cineon | SaveKind::Tiff | SaveKind::Exr => {
+            unreachable!("row formats, TIFF and OpenEXR use a separate streaming path")
         }
     };
     if !check() {
@@ -564,7 +575,8 @@ pub fn streams(kind: SaveKind, doc: &Document, options: &SaveOptions) -> bool {
         | SaveKind::Iff
         | SaveKind::Jp2
         | SaveKind::J2k
-        | SaveKind::Avif => false,
+        | SaveKind::Avif
+        | SaveKind::Exr => false,
     }
 }
 
@@ -575,7 +587,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), PsdError> {
 /// Write `path` through an unpredictable sibling temp file: `write` streams
 /// into it, `check` runs after it, then the file is synced and renamed over
 /// `path`. Any failure removes the temp file and leaves `path` untouched.
-fn write_atomic_with(
+pub(crate) fn write_atomic_with(
     path: &Path,
     check: &dyn Fn() -> bool,
     write: impl FnOnce(&mut Sink<'_>) -> Result<(), PsdError>,

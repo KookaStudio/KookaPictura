@@ -33,9 +33,18 @@ pub(super) fn hdr_display_region(
         return super::tiles::display_region(doc, rect, false);
     };
     let n = samples.len();
+    let mut mapped: Vec<[f32; 3]> = samples
+        .iter()
+        .map(|&[r, g, b, _]| {
+            options
+                .map([r, g, b], f32::from(offset) / 16.0)
+                .map(|v| v.clamp(0.0, 1.0))
+        })
+        .collect();
+    // Converted before the one rounding to bytes: linear shadows would band.
+    let converted = pictura_codec::float_to_srgb(doc, &mut mapped);
     let mut out = vec![0; n * 4];
-    for (i, [r, g, b, a]) in samples.into_iter().enumerate() {
-        let mapped = options.map([r, g, b], f32::from(offset) / 16.0);
+    for (i, (mapped, [.., a])) in mapped.into_iter().zip(samples).enumerate() {
         for (c, value) in mapped.into_iter().chain([a]).enumerate() {
             out[c * n + i] = display_byte(value);
         }
@@ -46,7 +55,11 @@ pub(super) fn hdr_display_region(
         channels: 4,
         data: out.into(),
     };
-    pictura_render::planar::into_rgba_frame(pictura_codec::display_to_srgb(doc, &raw).into_owned())
+    pictura_render::planar::into_rgba_frame(if converted {
+        raw
+    } else {
+        pictura_codec::display_to_srgb(doc, &raw).into_owned()
+    })
 }
 
 fn display_byte(value: f32) -> u8 {
@@ -150,4 +163,56 @@ pub fn hdr_swatch_argb(method: i32, exposure: f64, gamma: f64, r: f64, g: f64, b
         .map([r as f32, g as f32, b as f32], 0.0)
         .map(display_byte);
     u32::from_be_bytes([255, r, g, b])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pictura_core::{BitDepth, ColorMode, Samples, SourcePlanes};
+
+    #[test]
+    fn linear_shadows_do_not_band() {
+        let width = 4096u32;
+        // Linear light up to sRGB level 128.
+        let top = ((128.0f32 / 255.0 + 0.055) / 1.055).powf(2.4);
+        let ramp: Vec<f32> = (0..width)
+            .map(|x| x as f32 / (width - 1) as f32 * top)
+            .collect();
+        let mut doc = Document::new(width, 1, ColorMode::Rgb, BitDepth::Eight);
+        doc.composite
+            .replace(PixelBuffer {
+                width,
+                height: 1,
+                channels: 3,
+                data: vec![0u8; width as usize * 3].into(),
+            })
+            .unwrap();
+        doc.source
+            .set_native(
+                Some(BitDepth::ThirtyTwo),
+                Some(SourcePlanes {
+                    depth: BitDepth::ThirtyTwo,
+                    width,
+                    height: 1,
+                    samples: Samples::F32(ramp.repeat(3).into()),
+                }),
+            )
+            .unwrap();
+        let linear = pictura_color::Profile::linear_rgb(&pictura_color::Chromaticities::REC709);
+        doc.source
+            .set_working_profile(Some(linear.unwrap().to_icc().into()));
+        let rect = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 1,
+            right: width as i32,
+        };
+        let shown = hdr_display_region(&doc, rect, PreviewOptions::default(), 0, true);
+        let mut seen = [false; 256];
+        for pixel in shown.data.to_vec().as_chunks::<4>().0 {
+            seen[usize::from(pixel[0])] = true;
+        }
+        let missing: Vec<usize> = (0..=127).filter(|&v| !seen[v]).collect();
+        assert!(missing.is_empty(), "levels never shown: {missing:?}");
+    }
 }

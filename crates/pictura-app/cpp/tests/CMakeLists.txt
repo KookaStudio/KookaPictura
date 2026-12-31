@@ -137,6 +137,7 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_statistics
     tst_webp
     tst_avif
+    tst_exr
     tst_save_options
     tst_psd_compatibility
     tst_save_format_options

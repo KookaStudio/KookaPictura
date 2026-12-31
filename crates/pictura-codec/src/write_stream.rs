@@ -74,6 +74,12 @@ impl<'w> Sink<'w> {
         description
     }
 
+    /// The underlying output, for an encoder that seeks on its own. The sink's
+    /// position is stale afterwards, so nothing may be put through it again.
+    pub(crate) fn seekable(&mut self) -> &mut dyn WriteSeek {
+        self.inner
+    }
+
     /// Bytes written since the sink was opened.
     pub(crate) fn pos(&self) -> u64 {
         self.pos - self.start

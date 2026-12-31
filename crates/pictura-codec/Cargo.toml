@@ -55,6 +55,11 @@ rav1e = { version = "0.8", default-features = false, features = ["threading"] }
 # gamut-color supplies the planar buffers it codes.
 gamut-av1 = { version = "0.5", default-features = false }
 gamut-color = "3"
+# OpenEXR (#1507): pure Rust, `#![forbid(unsafe_code)]`, BSD-3-Clause. Its PIZ,
+# B44, PXR24 and DWA codecs are too large to rewrite, and the alternative is the
+# C++ library. The codec's own rayon pool drives it, so its `rayon` feature
+# stays off.
+exr = { version = "1.74", default-features = false }
 
 # setrlimit for the Ghostscript child (#844 H7); already in Cargo.lock.
 [target.'cfg(unix)'.dependencies]
