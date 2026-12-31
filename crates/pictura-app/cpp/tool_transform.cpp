@@ -62,11 +62,23 @@ void alignBoxToPixels(PictureView& view)
         return;
     }
     const QPointF corner = box.boundingRect().topLeft();
-    const QPointF shift(std::floor(corner.x() + 0.5 + kTolerance) - corner.x(),
-                        std::floor(corner.y() + 0.5 + kTolerance) - corner.y());
+    // Half a pixel goes one way on a quarter turn and back on the next, so a
+    // full turn ends where it began.
+    const bool quarter = std::abs(side.x()) <= kTolerance;
+    const auto land = [quarter](double value) {
+        return quarter ? std::floor(value + 0.5 + kTolerance) : std::ceil(value - 0.5 - kTolerance);
+    };
+    const QPointF shift(land(corner.x()) - corner.x(), land(corner.y()) - corner.y());
     if (std::max(std::abs(shift.x()), std::abs(shift.y())) > kTolerance) {
-        transform_set_position(view, transform_pivot_x(view) + shift.x(),
-                               transform_pivot_y(view) + shift.y());
+        transform_shift_to_grid(view, shift.x(), shift.y());
+    }
+}
+
+// The same after a repeated transform, if that one turned the box.
+void alignRepeatToPixels(PictureView& view)
+{
+    if (canvasPreferences().snapToPixelGrid && std::abs(transform_angle_degrees(view)) > 1e-6) {
+        alignBoxToPixels(view);
     }
 }
 
@@ -176,6 +188,7 @@ bool ToolController::repeatPathTransform(bool points)
         cancelFreeTransform();
         return false;
     }
+    alignRepeatToPixels(*v);
     commitFreeTransform();
     return true;
 }
@@ -250,6 +263,7 @@ bool ToolController::repeatTransform()
     if (!v || !transform_repeat(*v)) {
         return false;
     }
+    alignRepeatToPixels(*v);
     transform_set_history_label(*v, QStringLiteral("Transform Again"));
     commitFreeTransform();
     return true;
@@ -598,6 +612,17 @@ void ToolController::dragTransform(PictureView& v, const QPointF& imagePos,
     emit transformChanged();
 }
 
+void ToolController::releaseTransformHandle(PictureView& v)
+{
+    const bool rotated = v.transform_drag_handle() == kRotateHandle && !transform_warp_active(v);
+    v.transform_release();
+    if (rotated && canvasPreferences().snapToPixelGrid) {
+        alignBoxToPixels(v);
+        updateTransformOverlay(&v);
+        emit transformChanged();
+    }
+}
+
 void ToolController::setHandleCursor(int hit, const QPointF& imagePos, const QPointF& centre)
 {
     switch (hit) {
@@ -891,6 +916,9 @@ bool ToolController::setTransformAngle(double degrees)
     PictureView* v = view();
     if (!v || content_aware_active(*v) || !transform_set_angle(*v, degrees)) {
         return false;
+    }
+    if (canvasPreferences().snapToPixelGrid) {
+        alignBoxToPixels(*v);
     }
     updateTransformOverlay(v);
     emit transformChanged();

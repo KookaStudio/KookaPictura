@@ -127,6 +127,9 @@ pub(in crate::cxxqt_object) struct TransformSession {
     pub(in crate::cxxqt_object) angle: f64,
     pub(in crate::cxxqt_object) dx: f64,
     pub(in crate::cxxqt_object) dy: f64,
+    /// The part of `dx`/`dy` that put a turned box on the pixel grid. It belongs
+    /// to this box, so a repeat of the transform leaves it out.
+    pub(in crate::cxxqt_object) grid_shift: (f64, f64),
     /// Active handle: 0..=7 scale, 8 rotate, 9 move, 10 pivot, -1 none.
     pub(in crate::cxxqt_object) handle: i32,
     pub(in crate::cxxqt_object) press_x: f64,
@@ -243,6 +246,7 @@ impl TransformSession {
             angle: 0.0,
             dx: 0.0,
             dy: 0.0,
+            grid_shift: (0.0, 0.0),
             handle: -1,
             press_x: 0.0,
             press_y: 0.0,

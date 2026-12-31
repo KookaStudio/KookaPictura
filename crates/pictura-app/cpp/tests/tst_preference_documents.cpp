@@ -7,16 +7,22 @@
 #include <QtCore/QFile>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
+#include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QStatusBar>
 
 #include "api/document_api.h"
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/transform_api.h"
+#include "api/transform_bridge.h"
+#include "command_ids.h"
+#include "commands.h"
 #include "frame.h"
 #include "frame_place.h"
 #include "image_view.h"
@@ -75,6 +81,7 @@ private slots:
     void cleanup();
     void settingsSurviveARestart();
     void aCleanDocumentFollowsItsFile();
+    void aFileChangedWhileOpeningIsUpdated();
     void unsavedChangesAreKept();
     void savingDoesNotReload();
     void placeKeepsTheFullSize();
@@ -83,7 +90,9 @@ private slots:
     void aPenPathClosesOnItsSnappedAnchor();
     void pathsMoveByWholePixels();
     void transformsLandOnPixels();
+    void aRepeatedTurnLandsOnPixels();
     void snapTargetsWinOverThePixelGrid();
+    void shapesStayOnAGuideBetweenPixels();
     void previewsFollowTheSetting();
     void saveAsAsksForAThumbnail();
 
@@ -199,12 +208,31 @@ void PreferenceDocumentsTest::aCleanDocumentFollowsItsFile()
     QTRY_COMPARE_WITH_TIMEOUT(QColor(view->sample_argb(5, 5)), QColor(Qt::blue), 10000);
     QVERIFY(!pictura::document_api::isDirty(*view));
     QCOMPARE(revertStates(*view), 1);
+    QVERIFY(window_->statusBar()->currentMessage().contains(QStringLiteral("was updated")));
 
     // The replaced file is still watched.
     QVERIFY(filled(Qt::yellow, 100, 70).save(path));
     QTRY_COMPARE_WITH_TIMEOUT(QColor(view->sample_argb(5, 5)), QColor(Qt::yellow), 10000);
     QVERIFY(view->undo());
     QCOMPARE(QColor(view->sample_argb(5, 5)), QColor(Qt::blue));
+}
+
+void PreferenceDocumentsTest::aFileChangedWhileOpeningIsUpdated()
+{
+    set("autoUpdateDocuments", true);
+    const QString path = file("shot.png");
+    QVERIFY(filled(Qt::red).save(path));
+    // The delay comes after the decode, so the open holds the old pixels.
+    window_->setOpenDelayForTest(1500);
+    QVERIFY(window_->startOpenDocumentAtPath(path) != 0);
+    QTest::qWait(700);
+    QVERIFY(filled(Qt::blue, 100, 80).save(path));
+    window_->waitForOpensForTest();
+    window_->setOpenDelayForTest(0);
+    PictureView* view = window_->activeView();
+    QCOMPARE(QColor(view->sample_argb(5, 5)), QColor(Qt::red));
+    QTRY_COMPARE_WITH_TIMEOUT(QColor(view->sample_argb(5, 5)), QColor(Qt::blue), 10000);
+    QCOMPARE(revertStates(*view), 1);
 }
 
 void PreferenceDocumentsTest::unsavedChangesAreKept()
@@ -219,8 +247,10 @@ void PreferenceDocumentsTest::unsavedChangesAreKept()
     const int history = view->history_count();
 
     QVERIFY(filled(Qt::blue, 100, 80).save(path));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        window_->statusBar()->currentMessage().contains(QStringLiteral("unsaved changes")), 10000);
     // Nothing signals that no update came; this outlasts the watcher's settle time.
-    QTest::qWait(2000);
+    QTest::qWait(1000);
     QCOMPARE(QColor(view->sample_argb(5, 5)), QColor(Qt::black));
     QCOMPARE(view->history_count(), history);
     QVERIFY(pictura::document_api::isDirty(*view));
@@ -254,6 +284,15 @@ void PreferenceDocumentsTest::placeKeepsTheFullSize()
     const auto full = pictura::transform_api::layerRect(*view, place(path));
     QCOMPARE(QSize(full.width(), full.height()), QSize(400, 300));
     QCOMPARE(QPoint(full.left, full.top), QPoint(-150, -100));
+
+    const QString small = file("small.png");
+    QVERIFY(filled(Qt::red, 40, 30).save(small));
+    for (const bool resize : {true, false}) {
+        set("resizeImageDuringPlace", resize);
+        const auto placed = pictura::transform_api::layerRect(*view, place(small));
+        QCOMPARE(QRect(placed.left, placed.top, placed.width(), placed.height()),
+                 QRect(30, 35, 40, 30));
+    }
 }
 
 void PreferenceDocumentsTest::rasterFilesBecomeNormalLayers()
@@ -272,7 +311,7 @@ void PreferenceDocumentsTest::rasterFilesBecomeNormalLayers()
     const QString raster = place(png);
     QCOMPARE(view->history_count(), history + 1);
     QVERIFY(!view->layer_can_replace_smart_object_contents(raster));
-    QCOMPARE(QColor(view->sample_argb(5, 5)), QColor(Qt::blue));
+    QCOMPARE(QColor(view->sample_argb(50, 50)), QColor(Qt::blue));
     const QString native = place(psd);
     QCOMPARE(view->history_count(), history + 2);
     QVERIFY(view->layer_can_replace_smart_object_contents(native));
@@ -372,6 +411,31 @@ void PreferenceDocumentsTest::transformsLandOnPixels()
         QCOMPARE(whole(pictura::transform_api::quad(*view).corners), on);
         tools->cancelFreeTransform();
 
+        // The angle field, there and back.
+        QVERIFY(tools->beginFreeTransform(layer));
+        const QPolygonF start = pictura::transform_api::quad(*view).corners;
+        QVERIFY(tools->setTransformAngle(90.0));
+        QCOMPARE(whole(pictura::transform_api::quad(*view).corners), on);
+        QVERIFY(tools->setTransformAngle(0.0));
+        const QPolygonF back = pictura::transform_api::quad(*view).corners;
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(QLineF(back.at(i), start.at(i)).length() < 1e-3);
+        }
+        tools->cancelFreeTransform();
+
+        // The rotate handle, turned a quarter about the centre.
+        QVERIFY(tools->beginTransformMode(layer, QStringLiteral("rotate")));
+        const QPolygonF box = pictura::transform_api::quad(*view).corners;
+        const QPointF centre = (box.at(0) + box.at(2)) / 2.0;
+        const QPointF arm = box.at(1) - centre;
+        const QPointF turned = centre + QPointF(-arm.y(), arm.x());
+        window_->imageView()->mousePressed(box.at(1), Qt::LeftButton, 0);
+        window_->imageView()->mouseMoved(turned);
+        window_->imageView()->mouseReleased(turned);
+        QVERIFY(std::abs(pictura::transform_angle_degrees(*view) - 90.0) < 1e-6);
+        QCOMPARE(whole(pictura::transform_api::quad(*view).corners), on);
+        tools->cancelFreeTransform();
+
         QVERIFY(tools->beginFreeTransform(layer));
         const QPointF corner = pictura::transform_api::quad(*view).corners.at(2);
         auto* canvas = window_->imageView();
@@ -383,6 +447,29 @@ void PreferenceDocumentsTest::transformsLandOnPixels()
         QCOMPARE(whole(pictura::transform_api::quad(*view).corners), on);
         tools->cancelFreeTransform();
     }
+}
+
+void PreferenceDocumentsTest::aRepeatedTurnLandsOnPixels()
+{
+    QVERIFY(filled(Qt::blue, 20, 11).save(file("odd.png")));
+    QVERIFY(filled(Qt::red, 20, 10).save(file("even.png")));
+    QVERIFY(window_->newDocument(QStringLiteral("Target"), 100, 100, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    PictureView* view = window_->activeView();
+    const QString odd = place(file("odd.png"));
+    const QString even = place(file("even.png"));
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools->beginFreeTransform(odd));
+    QVERIFY(tools->setTransformAngle(90.0));
+    QVERIFY(whole(pictura::transform_api::quad(*view).corners));
+    tools->commitFreeTransform();
+
+    // The half pixel the first layer needed is not carried to the second, which
+    // turns about its centre.
+    QVERIFY(tools->beginFreeTransform(even));
+    QVERIFY(tools->repeatTransform());
+    const auto rect = pictura::transform_api::layerRect(*view, even);
+    QCOMPARE(QRect(rect.left, rect.top, rect.width(), rect.height()), QRect(45, 40, 10, 20));
 }
 
 void PreferenceDocumentsTest::snapTargetsWinOverThePixelGrid()
@@ -397,6 +484,46 @@ void PreferenceDocumentsTest::snapTargetsWinOverThePixelGrid()
     QCOMPARE(targets.snapOffset(box, {3.4, 3.6}, true), QPointF(3, 4));
     QCOMPARE(targets.snapOffset(QRectF(box.topLeft(), QSizeF(0, 0)), {3.4, 3.6}, true),
              QPointF(3.75, 3.75));
+}
+
+void PreferenceDocumentsTest::shapesStayOnAGuideBetweenPixels()
+{
+    // The preference, then the rectangle's own Snap To Pixels.
+    for (const bool preference : {true, false}) {
+        set("snapToPixelGrid", preference);
+        Fixture f(*window_, filled(Qt::white), QStringLiteral("Guide"));
+        QVERIFY(f.ok());
+        f.canvas->setZoom(8.0, QPointF(0, 0));
+        QVERIFY(pictura::add_guide(*f.view, true, 20.5) >= 0);
+        f.canvas->setGuides({{true, 20.5}});
+        f.canvas->setGuidesVisible(true);
+        QAction* snap =
+            window_->registry()->action(QString::fromLatin1(pictura::command_ids::ViewSnap));
+        if (!snap->isChecked()) {
+            snap->trigger();
+        }
+        auto* options = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+        auto shape = options->get();
+        shape.mode = 1;
+        shape.alignEdges = false;
+        shape.snapToPixels = !preference;
+        options->set(shape);
+        f.frame.setActiveTool(pictura::ToolId::Rectangle);
+        f.drag({{20.8, 22.4}, {30.0, 30.0}, {40.3, 40.4}});
+        const auto dragged = pictura::path_subpath_bounds(*f.view, 0);
+
+        shape.geometry = 2;
+        shape.fixedWidth = 10;
+        shape.fixedHeight = 7;
+        options->set(shape);
+        f.drag({{20.8, 62.4}});
+        const auto fixed = pictura::path_subpath_bounds(*f.view, 1);
+        options->set({});
+        QCOMPARE(std::vector<double>(dragged.begin(), dragged.end()),
+                 (std::vector<double>{20.5, 22, 40, 40}));
+        QCOMPARE(std::vector<double>(fixed.begin(), fixed.end()),
+                 (std::vector<double>{20.5, 62, 30.5, 69}));
+    }
 }
 
 void PreferenceDocumentsTest::previewsFollowTheSetting()

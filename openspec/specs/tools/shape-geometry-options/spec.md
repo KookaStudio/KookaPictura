@@ -9,7 +9,9 @@ Snap To Pixels and Proportional geometry in the shape tools' geometry gear.
 
 The geometry gear SHALL offer Snap To Pixels for Rectangle and Rounded
 Rectangle. When on, a drawn box SHALL snap its edges to whole document pixels
-before the outline is generated. Other shape tools SHALL ignore it.
+before the outline is generated. An edge held by a
+View > Snap To target SHALL stay on the target unless Align Edges rounds it.
+Other shape tools SHALL ignore it.
 
 #### Scenario: A fractional rectangle snaps to whole pixels
 

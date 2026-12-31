@@ -34,8 +34,8 @@ pub(super) fn repeatable_transform(session: &TransformSession) -> Option<RepeatT
         angle: session.angle,
         skew_x: session.skew_x,
         skew_y: session.skew_y,
-        dx: session.dx,
-        dy: session.dy,
+        dx: session.dx - session.grid_shift.0,
+        dy: session.dy - session.grid_shift.1,
         // `pivot` is a source-frame point, so this offset is not shifted by a
         // gesture that carried the pivot through the map.
         pivot_offset: (session.pivot.0 - cx, session.pivot.1 - cy),

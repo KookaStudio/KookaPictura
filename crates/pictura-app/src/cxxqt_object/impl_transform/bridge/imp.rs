@@ -75,6 +75,7 @@ pub(super) fn path_transform_repeat(mut view: Pin<&mut PictureView>) -> bool {
     session.skew_y = last.skew_y;
     session.dx = last.dx;
     session.dy = last.dy;
+    session.grid_shift = (0.0, 0.0);
     true
 }
 
@@ -396,7 +397,22 @@ pub(super) fn transform_set_position(mut view: Pin<&mut PictureView>, x: f64, y:
     let Some(session) = rust.session.live.transform_mut() else {
         return false;
     };
+    session.grid_shift = (0.0, 0.0);
     translate_to(session, x, y)
+}
+
+pub(super) fn transform_shift_to_grid(mut view: Pin<&mut PictureView>, dx: f64, dy: f64) -> bool {
+    let mut rust = view.as_mut().rust_mut();
+    let Some(session) = rust.session.live.transform_mut() else {
+        return false;
+    };
+    let (x, y) = pivot_point(session);
+    if !translate_to(session, x + dx, y + dy) {
+        return false;
+    }
+    session.grid_shift.0 += dx;
+    session.grid_shift.1 += dy;
+    true
 }
 
 pub(super) fn transform_set_pivot_preset(mut view: Pin<&mut PictureView>, anchor: i32) -> bool {
@@ -905,6 +921,7 @@ pub(super) fn transform_repeat(mut view: Pin<&mut PictureView>) -> bool {
     session.skew_y = last.skew_y;
     session.dx = last.dx;
     session.dy = last.dy;
+    session.grid_shift = (0.0, 0.0);
     true
 }
 

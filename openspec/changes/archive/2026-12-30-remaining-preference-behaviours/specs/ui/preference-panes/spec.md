@@ -2,7 +2,7 @@
 
 ### Requirement: Auto-Update Open Documents
 
-The General pane SHALL offer `Auto-Update Open Documents` (off by default). While it is on, a document whose file is changed by another program SHALL be reloaded as one undoable Revert state, once the file has stopped changing and the document is idle. A document with unsaved changes SHALL NOT be reloaded, and the status bar SHALL say so. Saving a document from Pictura SHALL NOT reload it. A file that cannot be read SHALL leave the document as it was.
+The General pane SHALL offer `Auto-Update Open Documents` (off by default). While it is on, a document whose file is changed by another program SHALL be reloaded as one undoable Revert state, once the file has stopped changing and the document is idle. A file changed while Pictura was still reading it SHALL count as changed. The status bar SHALL say that a document is being updated before it is read, and that it was updated afterwards. A document with unsaved changes SHALL NOT be reloaded, and the status bar SHALL say so. Saving a document from Pictura SHALL NOT reload it. A file that cannot be read SHALL leave the document as it was.
 
 #### Scenario: A clean document follows its file [pane_auto_update]
 
@@ -12,7 +12,12 @@ The General pane SHALL offer `Auto-Update Open Documents` (off by default). Whil
 #### Scenario: Unsaved changes are kept [pane_auto_update_dirty]
 
 - **WHEN** the file of a document with unsaved changes is rewritten while the setting is on
-- **THEN** the document and its history do not change
+- **THEN** the document and its history do not change, and the status bar says so
+
+#### Scenario: A file changes while it opens [pane_auto_update_opening]
+
+- **WHEN** a file is rewritten after Pictura decoded it and before its document is shown, with the setting on
+- **THEN** the document is reloaded with the new pixels
 
 #### Scenario: Saving does not reload [pane_auto_update_own_save]
 
@@ -21,12 +26,17 @@ The General pane SHALL offer `Auto-Update Open Documents` (off by default). Whil
 
 ### Requirement: Placement options
 
-The General pane SHALL offer `Resize Image During Place` (on by default) and `Place Or Drag Raster Images As Smart Objects` (on by default). Both SHALL apply to File > Place and to files dropped on the canvas. While the first is on, a file larger than the canvas SHALL be scaled to fit it and centred; while it is off, the file SHALL be placed at its own size, centred when it is larger than the canvas. While the second is off, a raster file SHALL become a normal pixel layer; PSD, PSB, PDF and AI files SHALL stay smart objects. Each placement SHALL remain one history state.
+The General pane SHALL offer `Resize Image During Place` (on by default) and `Place Or Drag Raster Images As Smart Objects` (on by default). Both SHALL apply to File > Place and to files dropped on the canvas. While the first is on, a file larger than the canvas SHALL be scaled to fit it; while it is off, the file SHALL be placed at its own size. The placed layer SHALL be centred on the canvas, whatever its size. While the second is off, a raster file SHALL become a normal pixel layer; PSD, PSB, PDF and AI files SHALL stay smart objects. Each placement SHALL remain one history state.
 
 #### Scenario: Place keeps the full size [pane_place_resize]
 
 - **WHEN** a file larger than the canvas is placed with Resize Image During Place on, then off
 - **THEN** the first layer fits the canvas and the second has the size of the file and is centred
+
+#### Scenario: A smaller file is centred [pane_place_centred]
+
+- **WHEN** a file smaller than the canvas is placed with Resize Image During Place on, then off
+- **THEN** both layers have the size of the file and are centred on the canvas
 
 #### Scenario: Raster files become normal layers [pane_place_raster]
 
@@ -35,7 +45,7 @@ The General pane SHALL offer `Resize Image During Place` (on by default) and `Pl
 
 ### Requirement: Pixel-grid snapping
 
-The General pane SHALL offer `Snap Vector Tools And Transforms To Pixel Grid` (on by default). While it is on, a new pen anchor, a drawn shape's corners, a dragged anchor and a dragged transform handle SHALL land on whole pixels, and a dragged path, several dragged anchors and a moved transform box SHALL move by whole pixels. A View > Snap To target in reach SHALL win over the pixel grid. A 90° rotation SHALL NOT leave an axis-aligned box between pixels. The arrow keys SHALL move the path components or anchors selected with the Path Selection and Direct Selection tools by one pixel, or ten with Shift; while the setting is off, that distance SHALL be divided by the zoom factor.
+The General pane SHALL offer `Snap Vector Tools And Transforms To Pixel Grid` (on by default). While it is on, a new pen anchor, a drawn shape's corners, a dragged anchor and a dragged transform handle SHALL land on whole pixels, and a dragged path, several dragged anchors and a moved transform box SHALL move by whole pixels. A View > Snap To target in reach SHALL win over the pixel grid. A 90° rotation, whether from a command, the angle field, the rotate handle or Transform Again, SHALL NOT leave an axis-aligned box between pixels, and Transform Again SHALL NOT repeat the move that put the earlier box on the grid. The arrow keys SHALL move the path components or anchors selected with the Path Selection and Direct Selection tools by one pixel, or ten with Shift; while the setting is off, that distance SHALL be divided by the zoom factor.
 
 #### Scenario: Pen and shapes land on pixels [pane_snap_vector]
 
@@ -54,13 +64,23 @@ The General pane SHALL offer `Snap Vector Tools And Transforms To Pixel Grid` (o
 
 #### Scenario: Transforms land on pixels [pane_snap_transform]
 
-- **WHEN** a layer of even width and odd height is rotated by 90°, and a transform handle is dragged to a point between pixels, with the setting on
+- **WHEN** a layer of even width and odd height is rotated by 90° with the command, the angle field and the rotate handle, and a transform handle is dragged to a point between pixels, with the setting on
 - **THEN** the corners of the transform box are on whole pixels
+
+#### Scenario: A repeated turn lands on pixels [pane_snap_repeat]
+
+- **WHEN** a 20 × 11 layer is rotated by 90° with the setting on, and Transform Again is applied to a 20 × 10 layer
+- **THEN** both land on whole pixels and the second turns about its own centre
 
 #### Scenario: Snap targets win [pane_snap_priority]
 
 - **WHEN** a point near a guide that lies between pixels is snapped with the pixel grid on
 - **THEN** it lands on the guide on that axis and on a whole pixel on the other
+
+#### Scenario: A shape stays on a guide [pane_snap_shape_guide]
+
+- **WHEN** a rectangle is dragged from a guide that lies between pixels, with Align Edges off and the pixel grid or the rectangle's own Snap To Pixels on
+- **THEN** its edge stays on the guide and its other edges are on whole pixels
 
 ### Requirement: Image Previews
 

@@ -1,6 +1,7 @@
 #include "document_auto_update.h"
 
 #include "api/document_api.h"
+#include "api/engine_bridge.h"
 #include "document_registry.h"
 #include "document_window.h"
 #include "localization.h"
@@ -52,29 +53,45 @@ void DocumentAutoUpdate::setEnabled(bool on)
 void DocumentAutoUpdate::sync()
 {
     QHash<PictureView*, Watched> next;
-    if (enabled_) {
-        for (const DocEntry* entry : documents_.docs()) {
-            if (!entry->view || entry->loading) {
-                continue;
-            }
-            const QString path = document_api::filePath(*entry->view);
-            if (path.isEmpty()) {
-                continue;
-            }
-            Watched file = watched_.value(entry->view);
-            if (file.path != path) {
-                file.path = path;
-                file.current = file.seen = stampOf(path);
-            }
-            next.insert(entry->view, file);
+    for (const DocEntry* entry : documents_.docs()) {
+        if (!entry->view || entry->loading) {
+            continue;
         }
+        const Reading read = reading_.take(entry->view);
+        const QString path = document_api::filePath(*entry->view);
+        if (!enabled_ || path.isEmpty()) {
+            continue;
+        }
+        Watched file = watched_.value(entry->view);
+        if (file.path != path) {
+            const Stamp now = stampOf(path);
+            file.path = path;
+            file.current = file.seen = read.view && read.path == path ? read.stamp : now;
+            // Changed while it was read, before anything watched it.
+            if (now != file.current && !settle_.isActive()) {
+                settle_.start();
+            }
+        }
+        next.insert(entry->view, file);
     }
     watched_ = std::move(next);
     watchFiles();
 }
 
+void DocumentAutoUpdate::noteReading(PictureView* view, const QString& path)
+{
+    reading_.insert(view, Reading{view, path, stampOf(path)});
+}
+
+void DocumentAutoUpdate::noteRead(PictureView* view)
+{
+    watched_.remove(view);
+    sync();
+}
+
 void DocumentAutoUpdate::noteCurrent(PictureView* view)
 {
+    reading_.remove(view);
     watched_.remove(view);
     sync();
 }
@@ -123,12 +140,17 @@ void DocumentAutoUpdate::check()
         if (now.size < 0 || now == file->current) {
             continue;
         }
+        const QString name = isolateUiData(QFileInfo(file->path).fileName());
+        if (now != file->seen && !document_api::isDirty(*view)) {
+            // Said one settle time ahead: reading a large file holds the window.
+            hooks_.notify(QCoreApplication::translate(
+                "PicturaFiles", "%1 changed on disk. Updating it…").arg(name));
+        }
         if (now != file->seen || !hooks_.ready(view)) {
             file->seen = now;
             settle_.start();
             continue;
         }
-        const QString name = isolateUiData(QFileInfo(file->path).fileName());
         file->current = now;
         if (document_api::isDirty(*view)) {
             hooks_.notify(QCoreApplication::translate(
@@ -137,6 +159,9 @@ void DocumentAutoUpdate::check()
         } else if (!hooks_.reload(view)) {
             hooks_.notify(QCoreApplication::translate(
                 "PicturaFiles", "%1 changed on disk but could not be read.").arg(name));
+        } else if (document_api::openNotice(*view).isEmpty()) {
+            hooks_.notify(QCoreApplication::translate(
+                "PicturaFiles", "%1 was updated from disk.").arg(name));
         }
     }
 }

@@ -37,7 +37,7 @@ pub mod ffi {
     /// `0xAARRGGBB`, `stroke_width` px, `stroke_align` 0 inside / 1 centre /
     /// 2 outside, `stroke_line` 0 solid / 1 dashed / 2 dotted). `path_operation`
     /// 0 new shape / 1 combine / 2 subtract / 3 intersect / 4 exclude,
-    /// `snap_to_pixels`, `proportion` (width / height), the Fill Pixels
+    /// `proportion` (width / height), the Fill Pixels
     /// `fill_mode` / `fill_opacity` / `fill_antialias`, the live mirror, and a
     /// flat `outline` replacement complete the spec.
     #[namespace = "pictura"]
@@ -81,7 +81,6 @@ pub mod ffi {
         stroke_align: i32,
         stroke_line: i32,
         path_operation: i32,
-        snap_to_pixels: bool,
         proportion: f64,
         fill_mode: i32,
         fill_opacity: f64,

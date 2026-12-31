@@ -76,11 +76,12 @@ bool ImportSaveCoordinator::reloadFromFile(PictureView* view)
     }
     // Reload in place through the Rust edge: decode first, preserve history and
     // file identity, then append one undoable Revert state.
+    autoUpdate_->noteReading(view, path);
     const bool reloaded = document_api::revert(*view, path);
     if (!reloaded) {
         return false;
     }
-    autoUpdate_->noteCurrent(view);
+    autoUpdate_->noteRead(view);
     acknowledgeSaveResolution(view);
     dropRecoverySnapshot(view);
     lastSaveKinds_.remove(view);

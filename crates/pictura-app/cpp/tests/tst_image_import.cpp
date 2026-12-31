@@ -22,6 +22,7 @@
 #include "frame.h"
 #include "save_format_options.h"
 
+#include "api/transform_api.h"
 #include "api/document_api.h"
 #include "api/paint_bridge.h"
 #include "api/engine_bridge.h"
@@ -321,8 +322,10 @@ void ImageImportTest::pcxOpensAndPlaces()
     closeActive();
     QVERIFY(newFilled(Qt::white, false));
     auto* host = window_->activeView();
-    QVERIFY(!host->place_image(path).isEmpty());
-    QCOMPARE(host->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    const QString placed = host->place_image(path);
+    QVERIFY(!placed.isEmpty());
+    const auto rect = pictura::transform_api::layerRect(*host, placed);
+    QCOMPARE(host->sample_argb(rect.left, rect.top) & 0xFFFFFFu, 0xFF0000u);
     closeActive();
 }
 
@@ -379,8 +382,10 @@ void ImageImportTest::iffOpensAndPlaces()
 
     QVERIFY(newFilled(Qt::white, false));
     auto* host = window_->activeView();
-    QVERIFY(!host->place_image(path).isEmpty());
-    QCOMPARE(host->sample_argb(1, 0) & 0xFFFFFFu, 0x112535u);
+    const QString placed = host->place_image(path);
+    QVERIFY(!placed.isEmpty());
+    const auto rect = pictura::transform_api::layerRect(*host, placed);
+    QCOMPARE(host->sample_argb(rect.left + 1, rect.top) & 0xFFFFFFu, 0x112535u);
     closeActive();
 }
 

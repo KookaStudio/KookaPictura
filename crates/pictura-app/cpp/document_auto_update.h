@@ -4,6 +4,7 @@
 #include <QtCore/QFileSystemWatcher>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
 
@@ -30,7 +31,12 @@ public:
     void setEnabled(bool on);
     // Watch the files of the documents that are open now.
     void sync();
-    // Pictura itself read or wrote `view`'s file: take it as unchanged.
+    // Pictura is about to read `path` into `view`: a change from here on is one
+    // the document does not hold.
+    void noteReading(PictureView* view, const QString& path);
+    // The read finished.
+    void noteRead(PictureView* view);
+    // Pictura itself wrote `view`'s file: take it as unchanged.
     void noteCurrent(PictureView* view);
 
 private:
@@ -47,6 +53,13 @@ private:
         Stamp seen;
     };
 
+    struct Reading {
+        // Null once the view is gone, so a new one at its address is not it.
+        QPointer<PictureView> view;
+        QString path;
+        Stamp stamp;
+    };
+
     static Stamp stampOf(const QString& path);
     void watchFiles();
     void check();
@@ -55,6 +68,7 @@ private:
     Hooks hooks_;
     bool enabled_ = false;
     QHash<PictureView*, Watched> watched_;
+    QHash<PictureView*, Reading> reading_;
     QFileSystemWatcher watcher_;
     QTimer settle_;
 };

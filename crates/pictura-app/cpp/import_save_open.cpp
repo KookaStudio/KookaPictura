@@ -561,6 +561,7 @@ quint64 ImportSaveCoordinator::startOpenPath(const QString& path, bool reportFai
     }
     documents_.addLoadingDocument(view, path, QFileInfo(path).fileName(), token, path,
                                   OpenKind::Psd);
+    autoUpdate_->noteReading(view, path);
     open_psd_start(*view, path, std::exchange(nextNativeOpenPanicForTest_, false));
     return token;
 }
@@ -580,6 +581,7 @@ quint64 ImportSaveCoordinator::startOpenImagePath(const QString& path)
     cursorTokens_.insert(token);
     documents_.addLoadingDocument(view, path, QFileInfo(path).fileName(), token, path,
                                   OpenKind::Raster);
+    autoUpdate_->noteReading(view, path);
     open_image_start(*view, path);
     return token;
 }

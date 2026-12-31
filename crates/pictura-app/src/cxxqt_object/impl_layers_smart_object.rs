@@ -458,29 +458,24 @@ fn place_file(
     };
     if options.fit {
         pictura_render::fit_smart_object_to_canvas(doc, &path);
-    } else {
-        center_oversized(doc, &path);
     }
+    center_on_canvas(doc, &path);
     if !native && !options.smart_raster && !pictura_render::rasterize_smart_object(doc, &path) {
         return None;
     }
     Some(path)
 }
 
-/// Centre a placed layer that is larger than the canvas; a smaller one keeps
-/// its place, as when it needs no fitting.
-fn center_oversized(doc: &mut Document, path: &str) {
+fn center_on_canvas(doc: &mut Document, path: &str) {
     let (canvas_w, canvas_h) = (doc.width as i32, doc.height as i32);
     let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
         return;
     };
     let (width, height) = (layer.rect.width(), layer.rect.height());
-    if width > canvas_w || height > canvas_h {
-        layer.rect.left = (canvas_w - width) / 2;
-        layer.rect.top = (canvas_h - height) / 2;
-        layer.rect.right = layer.rect.left + width;
-        layer.rect.bottom = layer.rect.top + height;
-    }
+    layer.rect.left = (canvas_w - width) / 2;
+    layer.rect.top = (canvas_h - height) / 2;
+    layer.rect.right = layer.rect.left + width;
+    layer.rect.bottom = layer.rect.top + height;
 }
 
 /// Select a landed placement and damage what it covers.
@@ -632,6 +627,21 @@ mod tests {
         assert_eq!((layer.rect.width(), layer.rect.height()), (4, 3));
         assert_eq!((layer.rect.left, layer.rect.right), (-1, 3), "centred");
         assert_eq!(first_rgb(&doc), [255, 0, 0]);
+
+        let mut wide = Document::from_rgba("Layer 1", 8, 9, &[255; 288]);
+        for fit in [true, false] {
+            let path = place_bytes_with(
+                &mut wide,
+                &png,
+                "png",
+                false,
+                PlaceOptions { fit, ..options },
+            );
+            let rect = pictura_render::resolve_path(&wide, &path)
+                .expect("placed")
+                .rect;
+            assert_eq!((rect.left, rect.top), (2, 3), "a smaller file is centred");
+        }
 
         let source = Document::from_rgba("red", 4, 3, &red);
         let psd = pictura_codec::write_psd(&source).expect("writes");

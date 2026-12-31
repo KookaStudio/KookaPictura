@@ -312,7 +312,7 @@ void ToolController::handleReleased(const QPointF& imagePos)
         PictureView* v = view();
         if (v && v->transform_drag_handle() >= 0) {
             transformSnap_ = false;
-            v->transform_release();
+            releaseTransformHandle(*v);
             if (canvas_) {
                 canvas_->clearSmartGuides();
                 canvas_->clearDragSizeHint();

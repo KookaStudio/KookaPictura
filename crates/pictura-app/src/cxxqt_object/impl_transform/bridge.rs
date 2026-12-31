@@ -153,6 +153,9 @@ pub mod ffi {
         /// Translate the target so the reference point lands at document-space
         /// `(x, y)`, moving the rendered quad with it.
         fn transform_set_position(view: Pin<&mut PictureView>, x: f64, y: f64) -> bool;
+        /// Move the box by `(dx, dy)` to put it on the pixel grid; a repeat of
+        /// the transform leaves this move out.
+        fn transform_shift_to_grid(view: Pin<&mut PictureView>, dx: f64, dy: f64) -> bool;
         /// Move the reference point to the live quad's anchor `0..=8`.
         fn transform_set_pivot_preset(view: Pin<&mut PictureView>, anchor: i32) -> bool;
         fn transform_set_show_pivot(view: Pin<&mut PictureView>, on: bool);

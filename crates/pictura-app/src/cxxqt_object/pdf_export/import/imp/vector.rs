@@ -66,19 +66,17 @@ pub fn prepare_vector_pdf(
             (height * scale).round().max(1.0) as u32,
         );
         let raster = pdf.render(placement, size)?;
-        Ok::<_, pictura_codec::RasterError>((placement, raster, scale < 1.0))
+        Ok::<_, pictura_codec::RasterError>((placement, raster))
     })();
     match render {
-        Ok((placement, raster, fitted)) => {
+        Ok((placement, raster)) => {
             output.page_count = placement.page_count;
             output.width_points = placement.width_points;
             output.height_points = placement.height_points;
             output.width = raster.width;
             output.height = raster.height;
-            if fitted || raster.width > canvas_width || raster.height > canvas_height {
-                output.left = (canvas_width as i32 - raster.width as i32) / 2;
-                output.top = (canvas_height as i32 - raster.height as i32) / 2;
-            }
+            output.left = (canvas_width as i32 - raster.width as i32) / 2;
+            output.top = (canvas_height as i32 - raster.height as i32) / 2;
             output.rgba = raster.rgba;
         }
         Err(error) => output.error = QString::from(error.to_string().as_str()),

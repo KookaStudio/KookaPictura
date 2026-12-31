@@ -158,7 +158,7 @@ public:
             return true;
         }
         clickPress_ = imagePos;
-        press_ = ctx.snapTargets().snapPoint(imagePos, canvasPreferences().snapToPixelGrid);
+        press_ = ctx.snapTargets().snapPoint(imagePos, wholePixels());
         ctx.setDragging(true);
         return true;
     }
@@ -224,6 +224,36 @@ public:
     }
 
 private:
+    bool rectangular() const
+    {
+        return id_ == ToolId::Rectangle || id_ == ToolId::RoundedRectangle;
+    }
+
+    // Whether a drag's points land on the pixel grid where no snap target
+    // catches them: the preference, or the rectangles' own Snap To Pixels.
+    bool wholePixels() const
+    {
+        return canvasPreferences().snapToPixelGrid
+            || (rectangular() && shape_->get().snapToPixels);
+    }
+
+    // Put the edges of a sized rectangle on whole pixels, except on an axis
+    // where a snap target holds `at`, the point it hangs from, between them.
+    void alignBox(ShapeSpec& spec, const QPointF& at) const
+    {
+        if (!rectangular() || !wholePixels()) {
+            return;
+        }
+        if (at.x() == std::round(at.x())) {
+            spec.x0 = std::round(spec.x0);
+            spec.x1 = std::round(spec.x1);
+        }
+        if (at.y() == std::round(at.y())) {
+            spec.y0 = std::round(spec.y0);
+            spec.y1 = std::round(spec.y1);
+        }
+    }
+
     // The spec's options from the options bar; the geometry is the caller's.
     ShapeSpec baseSpec(ToolServices& ctx) const
     {
@@ -250,7 +280,6 @@ private:
         spec.smooth_indents = o.smoothIndents;
         setShapeSpecAppearance(spec, o);
         spec.path_operation = o.pathOperation;
-        spec.snap_to_pixels = o.snapToPixels || canvasPreferences().snapToPixelGrid;
         spec.proportion = o.geometry == 3 && o.proportionHeight > 0.0
                               ? o.proportionWidth / o.proportionHeight
                               : 0.0;
@@ -336,7 +365,7 @@ private:
     ShapeSpec dragSpec(ToolServices& ctx, const QPointF& pointer, Qt::KeyboardModifiers mods) const
     {
         const QPointF end =
-            ctx.snapTargets().snapPoint(pointer, canvasPreferences().snapToPixelGrid);
+            ctx.snapTargets().snapPoint(pointer, wholePixels());
         const ShapeOptions o = shape_->get();
         ShapeSpec spec = baseSpec(ctx);
         if (fixedSize(ctx)) {
@@ -355,6 +384,7 @@ private:
             spec.y0 = end.y() - (o.fromCenter ? height / 2.0 : 0.0);
             spec.x1 = spec.x0 + width;
             spec.y1 = spec.y0 + height;
+            alignBox(spec, end);
             return spec;
         }
         spec.x0 = press_.x();
@@ -412,6 +442,7 @@ private:
         spec.y0 = press_.y() - (values_.fromCenter ? values_.height / 2.0 : 0.0);
         spec.x1 = spec.x0 + values_.width;
         spec.y1 = spec.y0 + values_.height;
+        alignBox(spec, press_);
         spec.r_tl = values_.radii[0];
         spec.r_tr = values_.radii[1];
         spec.r_br = values_.radii[2];

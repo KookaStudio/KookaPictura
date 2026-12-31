@@ -203,6 +203,7 @@ void ImportSaveCoordinator::startPdfProbe(const QString& path, bool interactive,
     open_set_delay(*view, quint64(openDelayForTest_));
     wireOpenSignals(view);
     pdfProbes_.insert(view, PdfProbe{token, path, interactive, password});
+    autoUpdate_->noteReading(view, path);
     open_pdf_start(*view, path, password);
 }
 

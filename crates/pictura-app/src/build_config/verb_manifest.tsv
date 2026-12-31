@@ -1663,6 +1663,7 @@ free	transform_set_warp_style	transform_set_warp_style	api/transform_bridge.h	pi
 free	transform_set_warp_values	transform_set_warp_values	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/warp.cxxqt.h
 free	transform_set_warp_vertical	transform_set_warp_vertical	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/warp.cxxqt.h
 free	transform_set_width	transform_set_width	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	transform_shift_to_grid	transform_shift_to_grid	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_show_pivot	transform_show_pivot	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_skew_h_degrees	transform_skew_h_degrees	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	transform_skew_v_degrees	transform_skew_v_degrees	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
