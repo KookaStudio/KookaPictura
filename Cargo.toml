@@ -27,9 +27,7 @@ rust-version = "1.98"
 [workspace.dependencies]
 thiserror = "2"
 
-# Pixel-heavy correctness/oracle tests run far faster compiled than interpreted,
-# but compiling all 123 dependencies at opt-level 2 is not worth it: the
-# workspace crates keep the optimisation, dependencies do not.
+# Keep test compilation cheap outside the pixel and compression hot paths.
 [profile.test]
 opt-level = 0
 debug = "line-tables-only"
@@ -37,6 +35,15 @@ debug = "line-tables-only"
 [profile.test.package."*"]
 opt-level = 0
 debug = false
+
+[profile.test.package.flate2]
+opt-level = 2
+
+[profile.test.package.miniz_oxide]
+opt-level = 2
+
+[profile.test.package.zlib-rs]
+opt-level = 2
 
 [profile.test.package.pictura-core]
 opt-level = 2

@@ -63,7 +63,7 @@ warnings`, and the workspace test suite on the pinned toolchain, except when
 the "Jobs are skipped when the change cannot affect them" requirement skips a
 job because the changed paths cannot affect it. Format and
 clippy SHALL run in a `lint` job and the test suite SHALL run in a separate
-`test` job, so the two run in parallel. The `test` job SHALL run the whole
+`test-workspace` job, so the two run in parallel. The `test-workspace` job SHALL run the whole
 workspace under `cargo nextest run --workspace`; because that suite includes
 the Qt application, the job SHALL install Qt. The workspace libraries SHALL
 disable doctests, so no gate runs a separate doctest pass and no doc example
@@ -77,7 +77,7 @@ through CTest with a parallel level equal to the runner's CPU count, overridable
 through `CTEST_PARALLEL_LEVEL`, SHALL configure the C++ build with precompiled
 headers disabled, so a source that compiles only through a precompiled header
 fails CI, and SHALL install mold so the linker path used locally is exercised
-in CI. The `test` job
+in CI. The `test-workspace` job
 SHALL install the external comparison tools (ImageMagick, `psd-tools`, and
 `ag-psd`) before its nextest run, so the oracle tests compare against those
 tools in the same compile and run as the rest of the workspace, and no separate
@@ -106,7 +106,7 @@ CI job SHALL set a `timeout-minutes` bound.
 #### Scenario: Lint and test run in parallel
 
 - **WHEN** the workflow starts
-- **THEN** format and clippy run in the `lint` job while the test suite runs in the `test` job, independent of each other
+- **THEN** format and clippy run in the `lint` job while the test suite runs in the `test-workspace` job, independent of each other
 
 #### Scenario: The local fast gate uses nextest
 
@@ -125,7 +125,7 @@ CI job SHALL set a `timeout-minutes` bound.
 
 #### Scenario: External oracles are exercised
 
-- **WHEN** the `test` job runs its nextest step
+- **WHEN** the `test-workspace` job runs its nextest step
 - **THEN** ImageMagick, `psd-tools`, and `ag-psd` are installed, the tests that otherwise self-skip compare against the external tools instead of passing vacuously, and no other job compiles the workspace to run them
 
 #### Scenario: Doctests are disabled [vh_no_doctests]
@@ -945,19 +945,34 @@ Build, Self-test, CTest, or Qt report steps that duplicate the shared executor.
 - **THEN** one step invokes the shared Qt executor and no other step directly invokes the self-test, CTest, or the Qt reporter
 
 ### Requirement: Critical-path reductions preserve settled CI coverage
-CI SHALL keep format and Clippy in a `lint` job separate from the `test` job.
-The `test` job SHALL keep the standalone `cargo nextest run -p pictura-render`
-step in addition to `cargo nextest run --workspace`. Packaging dry runs SHALL
+CI SHALL keep format and Clippy in a `lint` job independent of both Rust test jobs.
+The standalone `test-renderer` job SHALL run `cargo nextest run -p pictura-render` without test-oracle independently of `test-workspace` running `cargo nextest run --workspace`. Both SHALL follow the rust bucket and use separate compiled target caches. The required `test` gate SHALL fail if either required job fails, is cancelled or is skipped. Packaging dry runs SHALL
 remain limited to the Release PR.
 
 #### Scenario: Lint and test stay parallel [ci_separate_jobs]
 - **WHEN** a change sets the `rust` bucket
-- **THEN** `lint` and `test` start as separate jobs without a dependency between them
+- **THEN** `lint`, `test-workspace` and `test-renderer` start as separate jobs without a dependency between them
 
 #### Scenario: Renderer tests keep their dedicated run [ci_render_nextest]
-- **WHEN** the `test` job runs
-- **THEN** it runs `cargo nextest run -p pictura-render` before the workspace nextest run
+- **WHEN** the Rust test jobs run
+- **THEN** the renderer runs independently and both results are required by `test`
 
 #### Scenario: Packaging dry runs stay Release-only [ci_release_packaging]
 - **WHEN** a feature pull request changes packaging inputs
 - **THEN** packaging dry runs do not run unless the pull request is the Release PR
+
+### Requirement: Rust test cost visibility and scope
+
+CI SHALL collect Cargo timings in each original nextest invocation and publish separate evidence. Optimization of compression dependencies SHALL be limited to test builds. Preparing reusable selection fixtures SHALL preserve direct tile fetch results.
+
+#### Scenario: Compile timings [timings]
+- **WHEN** each suite runs
+- **THEN** its crate timings and JUnit are published independently without another build pass
+
+#### Scenario: Test compression settings [compression]
+- **WHEN** the workspace test profile is applied
+- **THEN** flate2 and its locked compression backends use optimization level two without raising the dependency default
+
+#### Scenario: Selection fixture reuse [fixture]
+- **WHEN** a prepared tile is fetched repeatedly
+- **THEN** each result matches a direct fetch

@@ -165,6 +165,17 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "ci-rust-tests"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_rust_tests.py --self-check"
+script = "scripts/ci_rust_tests.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "clippy"
 scope = "build"
 cost = "expensive"

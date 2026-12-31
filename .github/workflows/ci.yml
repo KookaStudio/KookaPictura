@@ -163,7 +163,7 @@ jobs:
       - &sccache
         uses: mozilla-actions/sccache-action@v0.0.11
 
-      # lint and test restore their compiled targets, so an unchanged
+      # Lint and the nextest jobs restore their compiled targets, so an unchanged
       # dependency graph is not recompiled on every run. Only master saves, to
       # keep the shared Actions cache quota for the default branch.
       - name: Rust cache
@@ -191,7 +191,7 @@ jobs:
         if: ${{ hashFiles('deny.toml') != '' }}
         run: cargo deny check
 
-  test:
+  test-workspace:
     env:
       SCCACHE_GHA_RW_MODE: *cache_mode
     runs-on: ubuntu-24.04
@@ -217,13 +217,15 @@ jobs:
       # The external oracles: without these tools the oracle tests self-skip.
       # The AppImage is cached in the runner user's home, since a cache restore
       # into /opt would lack permissions, and extracted on every run.
-      - name: Cache ImageMagick
+      - &magick_cache
+        name: Cache ImageMagick
         uses: actions/cache@v6
         with:
           path: ~/.cache/imagemagick
           key: imagemagick-7.1.2-31
 
-      - name: Install ImageMagick 7
+      - &magick
+        name: Install ImageMagick 7
         run: |
           appimage=~/.cache/imagemagick/ImageMagick-7.1.2-31-gcc-x86_64.AppImage
           if [ ! -f "$appimage" ]; then
@@ -241,39 +243,107 @@ jobs:
           sudo chmod +x /usr/local/bin/magick
           magick -version
 
-      - name: Install psd-tools
+      - &psd
+        name: Install psd-tools
         run: python3 -m pip install --user --break-system-packages "psd-tools>=1.19"
 
       # Installed outside the checkout; the ag-psd oracle resolves it via NODE_PATH.
-      - name: Install ag-psd
+      - &agpsd
+        name: Install ag-psd
         run: npm i --no-save --prefix "$RUNNER_TEMP/agpsd" ag-psd@34.1.0
 
-      - name: Reporter self-check
+      - &report_check
+        name: Reporter self-check
         run: python3 scripts/report_tests.py --self-check
 
-      - name: Renderer tests without the oracle feature
-        run: cargo nextest run -p pictura-render
-
-      - name: Test
+      - name: Test workspace
         run: |
+          rm -f target/nextest/default/junit.xml target/cargo-timings/cargo-timing.html
           : > "$RUNNER_TEMP/oracle-skips.log"
-          cargo nextest run --workspace
+          cargo nextest run --workspace --timings
+          test -s target/cargo-timings/cargo-timing.html
         env:
           NODE_PATH: ${{ runner.temp }}/agpsd/node_modules
           PICTURA_ORACLE_SKIPS: ${{ runner.temp }}/oracle-skips.log
 
-      - name: Report oracle skips
+      - &oracle_report
+        name: Report oracle skips
         if: always()
         run: python3 scripts/report_tests.py --junit target/nextest/default/junit.xml --oracle-skips "$RUNNER_TEMP/oracle-skips.log" --color never
 
-      - name: Upload nextest JUnit
+      - name: Upload nextest JUnit and Cargo timings
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: nextest-junit
           path: |
             target/nextest/default/junit.xml
+            target/cargo-timings/cargo-timing.html
             ${{ runner.temp }}/oracle-skips.log
+
+  test-renderer:
+    env:
+      SCCACHE_GHA_RW_MODE: *cache_mode
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: always() && needs.changes.outputs.rust != 'false'
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *toolchain
+      - *apt
+      - *qt
+      - *sccache
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: "true"
+          shared-key: test-renderer
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - uses: taiki-e/install-action@nextest
+
+      - *magick_cache
+      - *magick
+      - *psd
+      - *agpsd
+      - *report_check
+
+      # Workspace feature unification enables test-oracle. Keep this invocation
+      # isolated to exercise the renderer without that feature (#1572).
+      - name: Test standalone renderer
+        run: |
+          rm -f target/nextest/default/junit.xml target/cargo-timings/cargo-timing.html
+          : > "$RUNNER_TEMP/oracle-skips.log"
+          cargo nextest run -p pictura-render --timings
+          test -s target/cargo-timings/cargo-timing.html
+        env:
+          NODE_PATH: ${{ runner.temp }}/agpsd/node_modules
+          PICTURA_ORACLE_SKIPS: ${{ runner.temp }}/oracle-skips.log
+
+      - *oracle_report
+      - name: Upload nextest JUnit and Cargo timings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: renderer-junit
+          path: |
+            target/nextest/default/junit.xml
+            target/cargo-timings/cargo-timing.html
+            ${{ runner.temp }}/oracle-skips.log
+
+  test:
+    runs-on: ubuntu-24.04
+    needs: [changes, test-workspace, test-renderer]
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.rust != 'false')
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require both Rust test results
+        run: |
+          echo "workspace=${{ needs.test-workspace.result }} renderer=${{ needs.test-renderer.result }}"
+          test "${{ needs.changes.result == 'success' && needs.test-workspace.result == 'success' && needs.test-renderer.result == 'success' }}" = true
 
   # GPU parity on Mesa's lavapipe: the software Vulkan device the
   # `software-gpu` feature lets the probe accept. The tests it runs are
