@@ -1092,3 +1092,54 @@ fn decode_import_routes_avif_to_engine() {
     assert!(rgba[3] <= 4, "column 0 is transparent");
     assert!(rgba[15 * 4 + 3] >= 251, "column 15 is opaque");
 }
+
+fn exr_fixture(name: &str) -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../pictura-codec/tests/fixtures/exr")
+            .join(name),
+    )
+    .expect("OpenEXR fixture")
+}
+
+#[test]
+fn exr_open_ignores_the_profile_policy() {
+    let floats = |doc: &Document| match &doc.source.planes().as_ref().unwrap().samples {
+        Samples::F32(v) => v.to_vec(),
+        _ => panic!("expected 32-bit samples"),
+    };
+    // Content decides: the OpenEXR file opens under a PNG name.
+    let opened = [Policy::Preserve, Policy::Convert, Policy::Off].map(|policy| {
+        let path = temp_path("png");
+        std::fs::write(&path, exr_fixture("rec2020.exr")).expect("write fixture");
+        let opened = decode_image_with_policy(path.to_str().unwrap(), policy, false, &|_, _| {})
+            .expect("open OpenEXR");
+        std::fs::remove_file(path).expect("remove fixture");
+        assert_eq!(opened.source_format, "exr");
+        assert_eq!(opened.doc.source.depth(), Some(BitDepth::ThirtyTwo));
+        assert!(opened.doc.source.working_profile().is_some());
+        opened
+    });
+    for other in &opened[1..] {
+        assert_eq!(floats(&other.doc), floats(&opened[0].doc));
+        assert_eq!(
+            other.doc.source.working_profile(),
+            opened[0].doc.source.working_profile()
+        );
+    }
+}
+
+#[test]
+fn decode_import_routes_exr_to_engine() {
+    let (rgba, width, height) =
+        decode_import(&exr_fixture("rgb-half.exr")).expect("the engine decodes OpenEXR");
+    assert_eq!((width, height), (16, 12));
+    // Row 0 is (x / 4, -0.25, x / 16) in linear light.
+    let encode = |v: f64| ((1.055 * v.powf(1.0 / 2.4) - 0.055) * 255.0).round() as i32;
+    let pixel = |x: usize| &rgba[x * 4..x * 4 + 4];
+    assert!((i32::from(pixel(2)[0]) - encode(0.5)).abs() <= 1);
+    assert_eq!(pixel(2)[1], 0);
+    assert!((i32::from(pixel(2)[2]) - encode(0.125)).abs() <= 1);
+    assert_eq!(pixel(8)[0], 255, "values above 1 clip at white");
+    assert_eq!(pixel(8)[3], 255);
+}

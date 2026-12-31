@@ -247,9 +247,14 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
             return false;
         }
     }
+    if (view && (refuseExrDepth(path, *view, interactive)
+                 || !confirmOverwriteLoss(path, *view, interactive))) {
+        return false;
+    }
     if (view && kind != SaveFormatKind::None && kind != SaveFormatKind::Jp2
         && kind != SaveFormatKind::J2k) {
-        applySaveRasterOptions(*view, kind, saveFormatOptionsFromJson(saveFormatOptions_));
+        applySaveRasterOptions(*view, kind, pictura::source_save_options(
+            *view, path, saveFormatOptionsFromJson(saveFormatOptions_)));
     }
     std::optional<bool> includeMerged;
     if (interactive && view && saveRunsOnWorker(path)) {
@@ -703,6 +708,9 @@ bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, PictureView&
 bool ImportSaveCoordinator::confirmFeatureWarning(const QString& path, PictureView& view,
                                                   const QString& title)
 {
+    if (refuseExrDepth(path, view, true)) {
+        return false;
+    }
     const QString suffix = QFileInfo(path).suffix();
     const bool pcxConversion = suffix.compare(QLatin1String("pcx"), Qt::CaseInsensitive) == 0
         && pcxNeedsConversion(view);
@@ -936,6 +944,9 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
     if (saveFormatKindForSuffix(suffix) == SaveFormatKind::Iff && iffNeedsConversion(*view)) {
         return false;
     }
+    if (refuseExrDepth(path, *view, false) || !confirmOverwriteLoss(path, *view, false)) {
+        return false;
+    }
     SaveFormatKind kind = saveFormatKindForSuffix(suffix);
     // The shared .eps suffix does not name EPS or DCS on its own. A recorded
     // DCS step carries the DCS-only `version` option; otherwise the remembered
@@ -962,7 +973,10 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
             format.insert(it.key(), it.value());
         }
         root.insert(key, format);
-        const SaveFormatOptions options = saveFormatOptionsFromJson(root);
+        SaveFormatOptions options = saveFormatOptionsFromJson(root);
+        if (stepOptions.isEmpty()) {
+            options = pictura::source_save_options(*view, path, options);
+        }
         if (kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k) {
             return saveActiveAs(path, false, std::nullopt, saveFormatIdForKind(kind), &options);
         }

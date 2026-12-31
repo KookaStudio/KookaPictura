@@ -8,7 +8,7 @@
 use super::helpers::{decode_import, safe_io};
 use super::impl_core::save_jobs::ffi::SmartObjectEditorRevision;
 use super::impl_core::Outcome;
-use super::open_jobs::convert_placed_rgba;
+use super::open_jobs::{convert_placed_rgba, placed_in_document_space};
 use super::qobject;
 use super::PictureViewRust;
 use crate::cxxqt_object::edit::{structural, structural_after, Edit};
@@ -450,6 +450,7 @@ fn place_file(
         let bytes = safe_io::read_capped(file, safe_io::import_file_limit())?;
         let (rgba, width, height) = decode_import(&bytes)?;
         let rgba = convert_placed_rgba(&bytes, rgba, width, height, policy);
+        let rgba = placed_in_document_space(doc, rgba, width, height);
         pictura_render::record_placed_cmyk(doc, &rgba);
         let payload = pictura_render::raster_smart_object_payload(
             doc.mode, doc.depth, &name, width, height, &rgba,
@@ -524,7 +525,7 @@ pub(in crate::cxxqt_object) fn start_place_job(
 mod tests {
     use super::{place_file, write_source_to_path, PlaceOptions};
     use pictura_codec::{Policy, Profile};
-    use pictura_core::{ColorMode, Document};
+    use pictura_core::{ColorMode, Document, PsdRect};
 
     /// A white 2×2 document converted to CMYK with the coated profile.
     fn coated_cmyk_doc() -> Document {
@@ -609,6 +610,59 @@ mod tests {
         assert_eq!(first_rgb(&doc), coated_red());
         let payload = pictura_render::smart_object_source_bytes(&doc, &path).expect("payload");
         assert_eq!(payload, psd, "the embedded bytes are the file's");
+    }
+
+    fn exr(name: &str) -> Vec<u8> {
+        std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../pictura-codec/tests/fixtures/exr")
+                .join(name),
+        )
+        .expect("OpenEXR fixture")
+    }
+
+    /// Placed in an empty copy of its own document, an image shows the values
+    /// it was opened with, clipped at white. Four 8-bit levels cover rounding
+    /// to sRGB, whose steps near white span two linear ones, and the dither.
+    #[test]
+    fn exr_places_at_its_own_brightness_in_a_linear_document() {
+        for (name, colours) in [("rgb-half.exr", 3), ("gray-half.exr", 1)] {
+            let bytes = exr(name);
+            let budget = pictura_codec::ImageBudget::default();
+            let mut doc = pictura_codec::decode_exr_document(&bytes, "host", budget)
+                .unwrap()
+                .doc;
+            let all = PsdRect {
+                top: 0,
+                left: 0,
+                bottom: doc.height as i32,
+                right: doc.width as i32,
+            };
+            let before = pictura_render::hdr_scene_region(&doc, all, true).unwrap();
+            for smart_raster in [true, false] {
+                doc.layers = Default::default();
+                place_bytes_with(
+                    &mut doc,
+                    &bytes,
+                    "exr",
+                    false,
+                    PlaceOptions {
+                        fit: true,
+                        smart_raster,
+                    },
+                );
+                let after = pictura_render::hdr_scene_region(&doc, all, false).unwrap();
+                for (i, (got, want)) in after.iter().zip(&before).enumerate() {
+                    for c in 0..colours {
+                        let want = want[c].clamp(0.0, 1.0);
+                        assert!(
+                            (got[c] - want).abs() <= 4.0 / 255.0,
+                            "{name} pixel {i}: {got:?} for {want}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     // [pane_place_raster]

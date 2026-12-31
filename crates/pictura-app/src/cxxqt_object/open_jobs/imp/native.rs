@@ -153,5 +153,6 @@ pub(super) fn decode_native(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility,
+        exr_source: None,
     })
 }

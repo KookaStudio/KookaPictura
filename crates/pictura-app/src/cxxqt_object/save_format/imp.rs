@@ -1,6 +1,7 @@
 use super::*;
 
 use super::super::export::ffi::{SaveControls, SaveFormatOptions};
+use super::super::open_jobs::ExrSource;
 use super::super::picture::picture_rgba;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -229,8 +230,31 @@ pub fn save_document_format(
     view.as_mut().save_as_format(path, format_id, copy)
 }
 
+pub fn source_save_options(
+    view: &PictureView,
+    path: &QString,
+    options: &SaveFormatOptions,
+) -> SaveFormatOptions {
+    let mut options = *options;
+    if let Some(source) = ExrSource::at(&view.rust().save.exr_source, &path.to_string()) {
+        let own = source.options();
+        options.exr_half = own.half;
+        options.exr_compression = i32::from(own.compression);
+    }
+    options
+}
+
+pub fn save_overwrite_loses(view: &PictureView, path: &QString) -> QString {
+    ExrSource::at(&view.rust().save.exr_source, &path.to_string())
+        .and_then(ExrSource::overwrite_loses)
+        .map(QString::from)
+        .unwrap_or_default()
+}
+
 #[derive(Default)]
 pub(in crate::cxxqt_object) struct SaveState {
+    /// The OpenEXR file the document was opened from or last saved to.
+    pub(in crate::cxxqt_object) exr_source: Option<ExrSource>,
     /// The last Embed Color Profile choice accepted for this document.
     embed_profile: Option<bool>,
     /// Whether the next native save writes a thumbnail; `None` keeps what the
@@ -406,6 +430,30 @@ mod tests {
         fields.avif_speed = -3;
         let o = settings(&fields);
         assert_eq!((o.quality, o.speed), (100, 0));
+    }
+
+    #[test]
+    fn exr_save_options_from_dialog() {
+        let kind = pictura_codec::SaveKind::Exr.code();
+        let mut fields = default_save_options();
+        let settings = |fields: &SaveFormatOptions| {
+            save_settings(
+                kind,
+                &normalize_save_options(*fields),
+                &SaveControls::default(),
+            )
+            .options
+            .exr
+        };
+        assert_eq!(settings(&fields), pictura_codec::ExrOptions::default());
+        fields.exr_half = true;
+        fields.exr_compression = 4;
+        let o = settings(&fields);
+        assert_eq!((o.half, o.compression), (true, 4));
+        for (given, used) in [(400, 9), (-3, 0)] {
+            fields.exr_compression = given;
+            assert_eq!(settings(&fields).compression, used);
+        }
     }
 
     #[test]

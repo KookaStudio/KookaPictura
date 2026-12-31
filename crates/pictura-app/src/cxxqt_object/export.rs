@@ -144,6 +144,12 @@ pub mod ffi {
         avif_lossless: bool,
         #[cxx_name = "avifChroma444"]
         avif_chroma444: bool,
+        /// OpenEXR: 16-bit half floats instead of 32-bit floats.
+        #[cxx_name = "exrHalf"]
+        exr_half: bool,
+        /// The OpenEXR compression code (`pictura_codec::ExrOptions`).
+        #[cxx_name = "exrCompression"]
+        exr_compression: i32,
     }
 
     #[namespace = "pictura"]
@@ -251,6 +257,18 @@ pub mod ffi {
             controls: &SaveControls,
         );
         fn clear_transient_save_options(view: Pin<&mut PictureView>);
+
+        /// `options` with the encoding of the file at `path` when the document
+        /// came from it, so a plain Save keeps the file's own.
+        fn source_save_options(
+            view: &PictureView,
+            path: &QString,
+            options: &SaveFormatOptions,
+        ) -> SaveFormatOptions;
+
+        /// What saving the document over the file at `path` would lose because
+        /// it was not opened; empty when nothing is.
+        fn save_overwrite_loses(view: &PictureView, path: &QString) -> QString;
 
         fn save_format_count() -> i32;
         fn save_format_name(id: i32) -> QString;

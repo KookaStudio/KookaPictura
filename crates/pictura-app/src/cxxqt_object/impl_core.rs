@@ -137,6 +137,7 @@ impl qobject::PictureView {
             doc,
             target,
             compatibility,
+            exr_source,
             ..
         } = opened;
         {
@@ -157,6 +158,7 @@ impl qobject::PictureView {
             rust.session.pdf_password = pdf_password;
             rust.session.pdf_options = pdf_options;
             rust.source_format = source_format;
+            rust.save.exr_source = exr_source;
             rust.session.vanishing_planes =
                 super::filter_tools::saved_planes(&doc).map(std::sync::Arc::new);
             rust.session.doc.set(Some(doc));
@@ -321,10 +323,23 @@ impl qobject::PictureView {
             .unwrap_or_default()
     }
 
-    /// Post-open notices joined for the status bar: mode, then depth, then ICC.
+    /// Post-open notices joined for the status bar: mode, then depth, then ICC,
+    /// then what an OpenEXR open left out.
     pub fn open_notice(&self) -> QString {
         let mut out = self.rust().session.compatibility.notice();
-        for part in [self.mode_notice(), self.depth_notice(), self.icc_notice()] {
+        let left_out = super::open_jobs::ExrSource::at(
+            &self.rust().save.exr_source,
+            self.rust().path.as_deref().unwrap_or_default(),
+        )
+        .and_then(super::open_jobs::ExrSource::notice)
+        .map(QString::from)
+        .unwrap_or_default();
+        for part in [
+            self.mode_notice(),
+            self.depth_notice(),
+            self.icc_notice(),
+            left_out,
+        ] {
             let part = part.to_string();
             if part.is_empty() {
                 continue;

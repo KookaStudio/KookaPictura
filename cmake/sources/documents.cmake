@@ -57,6 +57,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/export_layers_dialog.h
     crates/pictura-app/cpp/export_paths_dialog.cpp
     crates/pictura-app/cpp/export_paths_dialog.h
+    crates/pictura-app/cpp/exr_options_dialog.cpp
+    crates/pictura-app/cpp/exr_options_dialog.h
     crates/pictura-app/cpp/zoomify_dialog.cpp
     crates/pictura-app/cpp/zoomify_dialog.h
     crates/pictura-app/cpp/channel_drag.h

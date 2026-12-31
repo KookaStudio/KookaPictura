@@ -335,6 +335,7 @@ void SaveFormatOptionsTest::formatKindForSuffix()
     }
     QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("cin")), SaveFormatKind::Cineon);
     QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("PCX")), SaveFormatKind::Pcx);
+    QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("EXR")), SaveFormatKind::Exr);
     for (const char* suffix : {"iff", "lbm", "ilbm"}) {
         QCOMPARE(pictura::saveFormatKindForSuffix(QString::fromLatin1(suffix)),
                  SaveFormatKind::Iff);

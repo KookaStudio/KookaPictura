@@ -74,7 +74,7 @@ bool FilesModel::isImagePath(const QString& path)
         QStringLiteral("j2k"), QStringLiteral("j2c"), QStringLiteral("jpc"),
         QStringLiteral("pct"), QStringLiteral("pic"), QStringLiteral("pict"),
         QStringLiteral("pcx"), QStringLiteral("avif"), QStringLiteral("iff"),
-        QStringLiteral("lbm"), QStringLiteral("ilbm"),
+        QStringLiteral("lbm"), QStringLiteral("ilbm"), QStringLiteral("exr"),
     };
     return suffixes.contains(QFileInfo(path).suffix().toLower());
 }

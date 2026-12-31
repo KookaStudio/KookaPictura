@@ -133,3 +133,47 @@ pub(super) fn convert_gray_tagged_raster(
     }
     doc.source.set_original_profile(Some(icc.into()));
 }
+
+/// Convert placed sRGB pixels to a 32-bit document's own profile, whose
+/// numbers its layers hold. Without this an import into a linear document
+/// shows far too bright.
+pub(in crate::cxxqt_object) fn placed_in_document_space(
+    doc: &Document,
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
+    if !pictura_render::supports_hdr_scene(doc) {
+        return rgba;
+    }
+    let Some(profile) = doc
+        .source
+        .working_profile()
+        .as_deref()
+        .and_then(|icc| pictura_codec::Profile::from_icc(icc).ok())
+    else {
+        return rgba;
+    };
+    if doc.mode == ColorMode::Grayscale {
+        let gray = pictura_codec::Profile::s_gray();
+        let Some(lookup) = pictura_color::gray_lookup(&gray, &profile) else {
+            return rgba;
+        };
+        let mut rgba = rgba;
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(u32::from);
+            let luma = (299 * r + 587 * g + 114 * b + 500) / 1000;
+            pixel[..3].fill(lookup[luma as usize]);
+        }
+        return rgba;
+    }
+    let mut image = Document::from_rgba("place", width, height, &rgba);
+    if !pictura_codec::convert_document_with(
+        &mut image,
+        &profile,
+        pictura_codec::ConversionOptions::default(),
+    ) {
+        return rgba;
+    }
+    pictura_render::planar::buffer_to_rgba_bytes(image.composite.buffer())
+}

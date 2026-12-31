@@ -1032,6 +1032,13 @@ pub(super) fn apply_mask(
 /// but on `own` (a layer whose style `rect` already covers), or with no `rect`,
 /// the whole document is recomposited.
 pub(crate) fn refresh_edit(mut view: Pin<&mut PictureView>, rect: Option<PsdRect>, own: &str) {
+    {
+        // As in the edit transaction: the file's merged image no longer shows
+        // the layers, so neither the canvas nor a save may use it.
+        let mut rust = view.as_mut().rust_mut();
+        rust.native_pixels.set_merged(false);
+        rust.native_pixels.set_jpeg2000(false);
+    }
     let styled = view
         .rust()
         .session

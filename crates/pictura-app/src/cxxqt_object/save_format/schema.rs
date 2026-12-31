@@ -63,6 +63,8 @@ pub fn default_save_options() -> SaveFormatOptions {
         avif_speed: i32::from(o.avif.speed),
         avif_lossless: o.avif.lossless,
         avif_chroma444: o.avif.chroma444,
+        exr_half: o.exr.half,
+        exr_compression: i32::from(o.exr.compression),
     }
 }
 
@@ -100,6 +102,9 @@ pub fn normalize_save_options(mut o: SaveFormatOptions) -> SaveFormatOptions {
     o.pict_compression = o.pict_compression.clamp(0, 4);
     o.avif_quality = o.avif_quality.clamp(0, 100);
     o.avif_speed = o.avif_speed.clamp(0, 10);
+    o.exr_compression = o
+        .exr_compression
+        .clamp(0, i32::from(pictura_codec::ExrOptions::MAX_COMPRESSION));
     o.jpeg2000.tile_size = o.jpeg2000.tile_size.clamp(0, 32768);
     o.raw_header = o.raw_header.max(0);
     o.pict_resolution = if o.pict_resolution <= 16 { 16 } else { 32 };
@@ -164,6 +169,10 @@ impl SaveFormatOptions {
                 speed: self.avif_speed as u8,
                 lossless: self.avif_lossless,
                 chroma444: self.avif_chroma444,
+            },
+            exr: pictura_codec::ExrOptions {
+                half: self.exr_half,
+                compression: self.exr_compression as u8,
             },
             icc: None,
         }

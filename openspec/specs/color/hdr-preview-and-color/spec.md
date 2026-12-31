@@ -62,3 +62,14 @@ The Info panel SHALL show floating-point values from the scene composite when an
 
 - **WHEN** a user hovers a partially transparent layered HDR pixel with an above-white composite channel with the Info readout set to 32-Bit and changes display exposure
 - **THEN** Info SHALL report the same unclipped native composite sample.
+
+### Requirement: Profiled 32-bit documents convert to the display in float
+
+The canvas of a 32-bit RGB or Grayscale document that has a working profile
+SHALL be converted from that profile to sRGB in floating point and rounded to
+8 bits once.
+
+#### Scenario: Linear shadows [hdr-display-precision]
+
+- **WHEN** a document with a linear profile holds a smooth ramp in the deep shadows
+- **THEN** the canvas SHALL show every sRGB level in the ramp's range instead of steps

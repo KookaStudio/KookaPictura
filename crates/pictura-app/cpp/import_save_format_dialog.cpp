@@ -9,6 +9,7 @@
 #include "dialogs.h"
 #include "document_registry.h"
 #include "eps_options_dialog.h"
+#include "exr_options_dialog.h"
 #include "gif_options_dialog.h"
 #include "jpeg_options_dialog.h"
 #include "pict_options_dialog.h"
@@ -17,7 +18,13 @@
 #include "tga_options_dialog.h"
 #include "tiff_options_dialog.h"
 
+#include "api/document_api.h"
+#include "api/document_bridge.h"
+#include "api/engine_bridge.h"
+
+#include <QtCore/QFileInfo>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QMessageBox>
 
 namespace pictura {
 
@@ -156,9 +163,69 @@ bool ImportSaveCoordinator::runSaveFormatDialog(SaveFormatKind kind,
         options.avifChroma444 = dialog.chroma444();
         return true;
     }
+    case SaveFormatKind::Exr: {
+        ExrOptionsDialog dialog(options, dialogParent_);
+        if (runDialog(dialog, dialogParent_) != QDialog::Accepted) {
+            return false;
+        }
+        options.exrHalf = dialog.half();
+        options.exrCompression = dialog.compression();
+        return true;
+    }
     default:
         return true;
     }
+}
+
+bool ImportSaveCoordinator::refuseExrDepth(const QString& path, PictureView& view, bool interactive)
+{
+    const QString mode = pictura::image_mode(view);
+    if (saveFormatKindForSuffix(QFileInfo(path).suffix()) != SaveFormatKind::Exr
+        || (view.document_depth_bits() == 32
+            && (mode == QStringLiteral("rgb") || mode == QStringLiteral("grayscale")))) {
+        return false;
+    }
+    const QString text = tr("OpenEXR holds 32-bit RGB and Grayscale images. Convert the document "
+                            "with Image > Mode > 32 Bits/Channel, then save it again.");
+    if (!interactive) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(text, 0);
+        }
+    } else if (warningDriverForTest_) {
+        warningDriverForTest_(tr("OpenEXR"), text);
+    } else {
+        QMessageBox box(QMessageBox::Warning, tr("OpenEXR"), text, QMessageBox::Ok, dialogParent_);
+        box.setTextFormat(Qt::PlainText);
+        box.exec();
+    }
+    return true;
+}
+
+bool ImportSaveCoordinator::confirmOverwriteLoss(const QString& path, PictureView& view,
+                                                 bool interactive)
+{
+    const QString lost = pictura::save_overwrite_loses(view, path);
+    if (lost.isEmpty()) {
+        return true;
+    }
+    const QString title = tr("Save");
+    const QString text = tr("Saving replaces %1 with the flattened image and removes what else the "
+                            "file holds: %2. To keep the file, use File > Save As.")
+                             .arg(QFileInfo(path).fileName(), lost);
+    if (!interactive) {
+        if (hooks_.showStatus) {
+            hooks_.showStatus(tr("%1 was not saved. %2").arg(QFileInfo(path).fileName(), text), 0);
+        }
+        return false;
+    }
+    if (warningDriverForTest_) {
+        return warningDriverForTest_(title, text);
+    }
+    QMessageBox box(QMessageBox::Warning, title, text, QMessageBox::Save | QMessageBox::Cancel,
+                    dialogParent_);
+    box.setTextFormat(Qt::PlainText);
+    box.setDefaultButton(QMessageBox::Cancel);
+    return box.exec() == QMessageBox::Save;
 }
 
 } // namespace pictura

@@ -58,6 +58,7 @@ const QVector<OpenAsFormat>& openAsFormats()
         {"PCX (*.PCX)", "image", {QByteArray("\x0a", 1)}},
         {"AVIF (*.AVIF)", "avif", {}},
         {"IFF (*.IFF *.LBM *.ILBM)", "image", {QByteArray("FORM")}},
+        {"OpenEXR (*.EXR)", "image", {QByteArray("\x76\x2f\x31\x01")}},
     };
     return formats;
 }

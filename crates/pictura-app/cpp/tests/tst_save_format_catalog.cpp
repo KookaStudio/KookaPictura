@@ -16,6 +16,7 @@
 
 #include <memory>
 
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "commands.h"
 #include "dialogs.h"
@@ -97,6 +98,9 @@ QByteArray expectedSignature(const QString& name)
     if (name == QStringLiteral("iff")) {
         return QByteArrayLiteral("FORM");
     }
+    if (name == QStringLiteral("exr")) {
+        return QByteArray::fromHex(QByteArrayLiteral("762f3101"));
+    }
     return {};
 }
 
@@ -145,7 +149,7 @@ pictura::PictureView* SaveFormatCatalogTest::newView(const QString& background)
 void SaveFormatCatalogTest::everyDisplayedFormatResolvesItsPathAndKind()
 {
     const QVector<pictura::SaveFormatRow>& rows = pictura::saveFormatRows();
-    QCOMPARE(static_cast<int>(rows.size()), 20);
+    QCOMPARE(static_cast<int>(rows.size()), 21);
     QCOMPARE(static_cast<int>(rows.size()), pictura::save_format_count());
     for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
         const pictura::SaveFormatRow& row = rows.at(i);
@@ -256,6 +260,11 @@ void SaveFormatCatalogTest::eachDisplayedFormatWritesItsRoute()
     for (const pictura::SaveFormatRow& row : pictura::saveFormatRows()) {
         const QString target = dir_.filePath(
             QStringLiteral("route-%1-%2%3").arg(row.id).arg(row.name, row.canonicalSuffix));
+        if (row.name == QStringLiteral("exr")) {
+            // The last row, so the other formats keep the 8-bit document.
+            QCOMPARE(row.id, pictura::save_format_count() - 1);
+            QVERIFY(pictura::convert_image_depth(*view, 32));
+        }
         QVERIFY2(window_->saveActiveAsWithOptions(target, row.kind), qPrintable(row.name));
         QVERIFY2(QFileInfo::exists(target), qPrintable(row.name));
         const QByteArray bytes = fileBytes(target);

@@ -487,6 +487,10 @@ void ImportSaveCoordinator::onOpenFinished(PictureView* view, const QString& sta
         finishLoadedDocument(index);
         return;
     }
+    if (entry.kind == OpenKind::Raster && status.startsWith(QStringLiteral("error:"))
+        && status != QStringLiteral("error:memory")) {
+        openFailureMessages_.insert(entry.token, status.mid(6));
+    }
     QString feedback = status;
     QString displayFeedback = status;
     if (entry.kind == OpenKind::Psd && code != 0 && !memoryRefused) {

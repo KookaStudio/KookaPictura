@@ -43,6 +43,8 @@ pub(in crate::cxxqt_object) struct OpenedDocument {
     /// The file's merged image, shown until the first edit (#1218).
     pub(in crate::cxxqt_object) preview: Option<pictura_codec::MergedPreview>,
     pub(in crate::cxxqt_object) compatibility: NativeCompatibility,
+    /// What an OpenEXR open keeps about its file.
+    pub(in crate::cxxqt_object) exr_source: Option<ExrSource>,
 }
 
 /// A PDF probe's outcome.
@@ -136,6 +138,7 @@ pub(in crate::cxxqt_object) fn apply_opened(rust: &mut PictureViewRust, opened: 
     let OpenedPath::Set(path) = opened.path;
     rust.path = path;
     rust.source_format = opened.source_format;
+    rust.save.exr_source = opened.exr_source;
     rust.session.mark_saved();
 }
 
@@ -170,15 +173,19 @@ pub(super) fn store_opened_composite(doc: &mut Document, gpu: bool) {
     crate::cxxqt_object::helpers::paint_timing::record("opening_composite", started.elapsed());
 }
 
+mod exr;
 mod jpeg2000;
 mod native;
 mod policy;
 mod svg;
+pub use exr::image_refusal;
+pub(in crate::cxxqt_object) use exr::ExrSource;
 use native::{decode_native, OPEN_REFUSED_FOR_MEMORY};
 pub(in crate::cxxqt_object) use native::{
     decode_psd, decode_psd_options, open_budget, open_refused_for_memory,
 };
 use policy::apply_raster_policy;
+pub(in crate::cxxqt_object) use policy::placed_in_document_space;
 #[cfg(test)]
 use policy::{apply_raster_profile, convert_gray_tagged_raster};
 pub(in crate::cxxqt_object) use policy::{open_options, view_open_options};
@@ -264,6 +271,16 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
     gpu: bool,
     progress: &dyn Fn(u8, &str),
 ) -> Option<OpenedDocument> {
+    decode_image_reporting(path, options, gpu, progress, &mut exr::Report::default())
+}
+
+fn decode_image_reporting(
+    path: &str,
+    options: &pictura_codec::OpenOptions,
+    gpu: bool,
+    progress: &dyn Fn(u8, &str),
+    report: &mut exr::Report,
+) -> Option<OpenedDocument> {
     let name = Path::new(path)
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
@@ -278,6 +295,8 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         jpeg2000::open(&bytes, &name, options)?
     } else if pictura_codec::is_avif(&bytes) {
         jpeg2000::open_avif(&bytes, &name, options)?
+    } else if pictura_codec::is_exr(&bytes) {
+        exr::open(&bytes, path, &name, report)?
     } else {
         enum NativePixels {
             Pcx(pictura_codec::PcxNative),
@@ -398,11 +417,14 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
             }
         } else if pictura_codec::is_avif(&bytes) {
             "avif".to_string()
+        } else if pictura_codec::is_exr(&bytes) {
+            "exr".to_string()
         } else {
             format_for_path(path)
         },
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: report.source.take(),
     })
 }
 
@@ -473,6 +495,7 @@ pub(in crate::cxxqt_object) fn decode_smart_object(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     })
 }
 
@@ -500,6 +523,7 @@ pub(super) fn decode_pdf_psd(
         source_format: "pdf".to_string(),
         pdf_password: (!password.is_empty()).then(|| password.to_string()),
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     })
 }
 
@@ -676,6 +700,7 @@ pub(in crate::cxxqt_object) fn imported_document(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     })
 }
 
@@ -775,6 +800,7 @@ pub(in crate::cxxqt_object) fn imported_native_document(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     })
 }
 
@@ -948,10 +974,14 @@ pub fn open_image_start(mut view: Pin<&mut PictureView>, path: &QString) {
         (view_open_options(&rust, answer), rust.gpu_compute)
     };
     start(&mut view, move |progress| {
-        match decode_image_with_options(&path, &options, gpu, progress) {
-            Some(opened) => (Some(opened), "ok".to_string(), Vec::new()),
-            None => (None, "error".to_string(), Vec::new()),
-        }
+        let mut report = exr::Report::default();
+        let opened = decode_image_reporting(&path, &options, gpu, progress, &mut report);
+        let status = match (&opened, report.refusal) {
+            (Some(_), _) => "ok".to_string(),
+            (None, Some(reason)) => format!("error:{reason}"),
+            (None, None) => "error".to_string(),
+        };
+        (opened, status, Vec::new())
     });
 }
 

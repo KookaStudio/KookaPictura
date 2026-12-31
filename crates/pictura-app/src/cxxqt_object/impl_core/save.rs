@@ -369,6 +369,10 @@ impl qobject::PictureView {
         let Some(doc_ref) = rust.session.doc.as_ref() else {
             return false;
         };
+        let exr = kind == pictura_codec::SaveKind::Exr;
+        if exr && !pictura_codec::supports_exr(doc_ref) {
+            return false;
+        }
         let mut doc = doc_ref.clone();
         let (history, omitted) = if kind == pictura_codec::SaveKind::Tiff {
             match rust.session.history_log.stage_document(&mut doc) {
@@ -383,7 +387,7 @@ impl qobject::PictureView {
             return false;
         }
         let unreadable_before = pictura_core::memory::eviction::unreadable_reads();
-        if dirty {
+        if dirty && !exr {
             pictura_render::refresh_native_composite(&mut doc);
         }
         let vanishing = super::super::filter_tools::store_planes(
@@ -410,7 +414,7 @@ impl qobject::PictureView {
                 | pictura_codec::SaveKind::Pcx
                 | pictura_codec::SaveKind::Iff
         ) && source_mode == ColorMode::Rgb;
-        if !native_current {
+        if !native_current && !exr {
             doc.composite
                 .replace(save_composite(&doc, srgb))
                 .expect("valid composite");
@@ -476,16 +480,24 @@ impl qobject::PictureView {
                 true
             }
         };
-        if pictura_codec::save_document_with_jpeg_guarded(
-            kind,
-            &doc,
-            &options,
-            Path::new(path),
-            Some(&jpeg),
-            Some(&guard),
-        )
-        .is_err()
-        {
+        let saved = if exr {
+            let merged = rust.native_pixels.merged();
+            scene_pixels(&doc, merged).is_some_and(|pixels| {
+                pictura_codec::save_exr(&doc, &pixels, options.exr, Path::new(path), Some(&guard))
+                    .is_ok()
+            })
+        } else {
+            pictura_codec::save_document_with_jpeg_guarded(
+                kind,
+                &doc,
+                &options,
+                Path::new(path),
+                Some(&jpeg),
+                Some(&guard),
+            )
+            .is_ok()
+        };
+        if !saved {
             return false;
         }
         rust.session.history_log_save_warning =
@@ -493,6 +505,10 @@ impl qobject::PictureView {
         if commit {
             acknowledge_raster_history(&mut rust, history, path);
             rust.path = Some(path.to_string());
+            if exr {
+                rust.save.exr_source =
+                    Some(super::super::open_jobs::ExrSource::saved(path, options.exr));
+            }
             rust.source_format = if kind == pictura_codec::SaveKind::Dcs {
                 "dcs".to_string()
             } else {
@@ -505,6 +521,23 @@ impl qobject::PictureView {
         }
         true
     }
+}
+
+/// A 32-bit document's flattened float pixels in its own space, read a band at
+/// a time.
+fn scene_pixels(doc: &pictura_core::Document, use_merged: bool) -> Option<Vec<[f32; 4]>> {
+    let rows = pictura_render::band_rows(doc.width as usize);
+    let mut pixels = Vec::with_capacity(doc.width as usize * doc.height as usize);
+    for top in (0..doc.height).step_by(rows as usize) {
+        let rect = pictura_core::PsdRect {
+            top: top as i32,
+            left: 0,
+            bottom: (top + rows).min(doc.height) as i32,
+            right: doc.width as i32,
+        };
+        pixels.extend(pictura_render::hdr_scene_region(doc, rect, use_merged)?);
+    }
+    Some(pixels)
 }
 
 fn acknowledge_raster_history(

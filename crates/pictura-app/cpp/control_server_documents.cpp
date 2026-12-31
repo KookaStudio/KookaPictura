@@ -38,6 +38,7 @@ bool activeSaveNeedsDialog(PicturaMainWindow* frame)
     return !path.isEmpty()
         && (PicturaMainWindow::isPdfPath(path)
             || (view && !native && print_metadata_pending(*view))
+            || (view && !save_overwrite_loses(*view, path).isEmpty())
             || savePathNeedsFormatDialog(path, view, native, rememberedDcs));
 }
 

@@ -19,12 +19,14 @@ pub mod chroma;
 mod cicp;
 pub mod cylindrical;
 pub mod library;
+mod linear;
 pub mod model;
 pub mod ntsc;
 pub mod proof;
 pub mod rec601;
 mod space;
 
+pub use linear::{Chromaticities, FloatTransform, Linearizer};
 pub use proof::{GamutCheck, ProofPreview, ProofSetup};
 use space::space_format;
 pub use space::SpaceTransform;

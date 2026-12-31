@@ -40,6 +40,7 @@ pub mod eps;
 mod error;
 mod exif;
 mod filter_effects;
+mod float_display;
 mod ghostscript;
 mod global_light;
 mod gray_profile;
@@ -57,9 +58,15 @@ pub use avif::{
     decode as decode_avif, decode_document as decode_avif_document, is_avif, AvifOptions,
 };
 mod jpeg2000;
+mod openexr;
+pub use float_display::float_to_srgb;
 pub use jpeg2000::{
     decode as decode_jpeg2000, decode_document as decode_jpeg2000_document,
     encode as encode_jpeg2000, is_jpeg2000,
+};
+pub use openexr::{
+    decode as decode_exr, decode_document as decode_exr_document, is_exr, save as save_exr,
+    supports_document as supports_exr, ExrDocument, ExrOptions,
 };
 mod layer_comps;
 pub mod layer_content;

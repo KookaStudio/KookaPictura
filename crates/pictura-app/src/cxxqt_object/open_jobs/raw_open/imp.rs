@@ -355,6 +355,7 @@ pub(super) fn develop_document(
         source_format: "psd".to_string(),
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
+        exr_source: None,
     })
 }
 

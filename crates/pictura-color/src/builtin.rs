@@ -13,7 +13,7 @@ const D50: CIExyY = CIExyY {
     Y: 1.0,
 };
 
-fn described(mut profile: LcmsProfile, name: &str) -> LcmsProfile {
+pub(super) fn described(mut profile: LcmsProfile, name: &str) -> LcmsProfile {
     let mut mlu = MLU::new(1);
     if mlu.set_text(name, Locale::none()) {
         profile.write_tag(TagSignature::ProfileDescriptionTag, Tag::MLU(&mlu));
@@ -21,7 +21,7 @@ fn described(mut profile: LcmsProfile, name: &str) -> LcmsProfile {
     profile
 }
 
-fn gray_profile(curve: ToneCurve, name: &str) -> Profile {
+pub(super) fn gray_profile(curve: ToneCurve, name: &str) -> Profile {
     let profile = LcmsProfile::new_gray(&D50, &curve).expect("built-in gray profile is valid");
     Profile(described(profile, name), None)
 }

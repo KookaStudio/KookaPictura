@@ -78,6 +78,13 @@ pub(in crate::cxxqt_object) fn raster_save_cost(
 ) -> CommitCost {
     let n = canvas(doc);
     let base = crate::history::tile_table_bytes(doc) + SAVE_BAND_BYTES + ENCODE_BYTES;
+    if kind == pictura_codec::SaveKind::Exr {
+        // The flat float RGBA pixels; the blocks are encoded a batch at a time.
+        return CommitCost {
+            working: base + 16 * n,
+            spillable: 0,
+        };
+    }
     let working = if pictura_codec::save_streams(kind, doc, options) {
         // TIFF JPEG hands the encoder one interleaved strip and gets the file.
         let jpeg = if kind == pictura_codec::SaveKind::Tiff && options.tiff_compression == 4 {

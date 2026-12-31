@@ -68,7 +68,7 @@ fn document_fits(width: i32, height: i32, bits: i32, budget: &pictura_codec::Ima
 /// budget.
 ///
 /// A probed WebP container is decoded by the engine (Qt's WebP reader is an
-/// optional plugin), as are JPEG 2000 and AVIF by their signatures, and a
+/// optional plugin), as are JPEG 2000, AVIF and OpenEXR by their signatures, and a
 /// probed PICT container is decoded by the engine (Qt has no PICT reader); every other container goes to Qt, whose runtime
 /// decoders are the authoritative allow-list. The probe is only a fast-path
 /// guard that pre-empts a recognized header, so a container the probe does not
@@ -80,6 +80,9 @@ pub(super) fn decode_import(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     }
     if pictura_codec::is_avif(bytes) {
         return pictura_codec::decode_avif(bytes, budget);
+    }
+    if pictura_codec::is_exr(bytes) {
+        return pictura_codec::decode_exr(bytes, budget);
     }
     let native = match pictura_codec::probe_image(bytes, budget) {
         Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
