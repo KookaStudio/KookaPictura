@@ -117,9 +117,10 @@ offscreen-compatible. See `DEVELOPING.md` for the self-test token protocol.
 
 ## Verification (the non-obvious parts)
 
-- **The C++ self-test is a hand-rolled oracle**, not Qt Test:
-  `crates/pictura-app/cpp/selftest*.cpp` + `selftest_report.*`, one long
-  sequential `runSelfTest()`. It emits one token per check to stderr
+- **The C++ self-test covers startup and composition.** The ordered editor
+  checks now run as named rows in the unsharded `tst_editor_workflow` suite.
+  The six smoke checks in `crates/pictura-app/cpp/selftest.cpp` use
+  `selftest_report.*` to emit one token per check to stderr
   (`pictura self-test: PASS|SKIP|FAIL <suite> <name>`), closed by
   `SUMMARY passed=<n> failed=<n> skipped=<n>`. **The exit code is the failure
   identity** — `ST_FAIL(code)` returns its code; codes are append-only, and
@@ -144,10 +145,10 @@ offscreen-compatible. See `DEVELOPING.md` for the self-test token protocol.
   and GPU tests are `#[ignore]`d with a reason string (`--ignored --nocapture`).
 - **The report is honest about missing suites.** A CTest-registered suite that
   produced no JUnit report fails the run and is named: a suite that never
-  started is not a silently missing line. The two application self-test
-  invocations run concurrently with each other; CTest starts only after both
-  finish and the Qt Test build is complete, unless `PICTURA_QT_SELFTEST_OVERLAP=1`
-  lets them overlap the build tail (off by default, awaiting #1570's
+  started is not a silently missing line. The report captures one application
+  self-test with `two_layers.psd`. CTest waits for that process and the Qt Test
+  build. Setting `PICTURA_QT_SELFTEST_OVERLAP=1` lets the smoke process
+  overlap the build tail (off by default, awaiting #1570's
   measurement).
 - **The gates check the tree they test.** `scripts/check-build-tree.sh` fails
   the full gate when `build/pictura` predates a tracked source under

@@ -46,6 +46,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_icon_assets
     tst_visual_asset_cache
     tst_selftest_report
+    tst_editor_workflow
     tst_dialog_chrome
     tst_keyboard_shortcuts
     tst_shortcut_sets
@@ -707,3 +708,60 @@ pictura_depend_on_bridge_stamp(${PICTURA_QT_TEST_SOURCES}
 target_sources(tst_driver_shell PRIVATE
     ${CMAKE_SOURCE_DIR}/crates/pictura-app/cpp/selftest_report.cpp
     ${CMAKE_SOURCE_DIR}/crates/pictura-app/cpp/selftest_run.cpp)
+
+set(editor_workflow_sources
+    workflow/assets_paint_and_filters.cpp
+    workflow/canvas_and_layers.cpp
+    workflow/document_edits.cpp
+    workflow/drop_indicator.cpp
+    workflow/editor.cpp
+    workflow/floating_panels.cpp
+    workflow/panel_column.cpp
+    workflow/panel_drag.cpp
+    workflow/tools_and_layer_panel.cpp
+    workflow/workflow_active_layer.cpp
+    workflow/workflow_annotations.cpp
+    workflow/workflow_canvas.cpp
+    workflow/workflow_canvas_view.cpp
+    workflow/workflow_click_deselect.cpp
+    workflow/workflow_control.cpp
+    workflow/workflow_crop_group.cpp
+    workflow/workflow_crop_tool.cpp
+    workflow/workflow_erasers.cpp
+    workflow/workflow_healing.cpp
+    workflow/workflow_large_doc.cpp
+    workflow/workflow_layer_locks.cpp
+    workflow/workflow_layers_adjustments.cpp
+    workflow/workflow_layers_controls.cpp
+    workflow/workflow_layers_drag.cpp
+    workflow/workflow_layers_filter.cpp
+    workflow/workflow_layers_interactions.cpp
+    workflow/workflow_layers_round3.cpp
+    workflow/workflow_layers_smart_object.cpp
+    workflow/workflow_magnetic_lasso.cpp
+    workflow/workflow_numeric.cpp
+    workflow/workflow_paint_live.cpp
+    workflow/workflow_paint_perf.cpp
+    workflow/workflow_paint_tools.cpp
+    workflow/workflow_ports.cpp
+    workflow/workflow_recent_files.cpp
+    workflow/workflow_session.cpp
+    workflow/workflow_shell_round3.cpp
+    workflow/workflow_shell_round4.cpp
+    workflow/workflow_shell_round4_float.cpp
+    workflow/workflow_tool_canvas.cpp
+    workflow/workflow_tools_selection.cpp
+    workflow/workflow_ui_persistence.cpp
+    workflow/workflow_visibility.cpp
+    workflow/workflow_workspace_input.cpp
+    workflow/workspace_and_controls.cpp
+)
+target_sources(tst_driver_shell PRIVATE ${editor_workflow_sources})
+pictura_depend_on_bridge_stamp(${editor_workflow_sources})
+set_source_files_properties(tst_editor_workflow.cpp ${editor_workflow_sources}
+    PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties(tst_editor_workflow.cpp PROPERTIES COMPILE_DEFINITIONS
+    "PICTURA_SMOKE_APP=\"$<TARGET_FILE:pictura>\";PICTURA_WORKFLOW_PSD=\"${CMAKE_SOURCE_DIR}/crates/pictura-codec/tests/fixtures/two_layers.psd\"")
+set_tests_properties(tst_editor_workflow PROPERTIES TIMEOUT 300)
+set_property(TEST tst_editor_workflow APPEND PROPERTY ENVIRONMENT
+    "PICTURA_DISABLE_UPDATE_CHECK=1" "QT_SCALE_FACTOR=1")
