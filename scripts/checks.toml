@@ -121,6 +121,28 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "ci-cache-maintenance"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_cache_maintenance.py --self-check"
+script = "scripts/ci_cache_maintenance.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
+id = "ci-qt-metrics"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_qt_metrics.py --self-check"
+script = "scripts/ci_qt_metrics.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "clippy"
 scope = "build"
 cost = "expensive"

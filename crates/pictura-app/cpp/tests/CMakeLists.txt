@@ -678,6 +678,10 @@ set_source_files_properties(tst_rtl_interface_layout.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_APP=\"$<TARGET_FILE:pictura>\"")
 set_tests_properties(tst_ui_localization tst_rtl_interface_layout PROPERTIES TIMEOUT 240)
 
+# These suites approach their deadlines even when run alone.
+set_tests_properties(tst_recovery tst_ui_localization tst_rtl_interface_layout
+    PROPERTIES RUN_SERIAL TRUE)
+
 # The brush-outline suite maps logical canvas coordinates to QImage device
 # indices; pin the device pixel ratio so the two agree.
 set_tests_properties(tst_brush_outline PROPERTIES

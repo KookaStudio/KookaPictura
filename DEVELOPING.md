@@ -759,7 +759,12 @@ restore your usual launch commands.
 
 ## Speeding up local builds
 
-The C++ build has three automatic fast paths. On ELF platforms, C++ links use
+CMake uses normal compiler discovery and keeps the selected compiler in the
+build tree. To choose a different compiler, set `CXX` or `CMAKE_CXX_COMPILER`
+when configuring a fresh directory. Linux Qt CI uses GCC. See the
+[compiler evaluation](docs/dev/clang-gcc-evaluation.md) for measurements.
+
+On ELF platforms, C++ links use
 `mold` when the compiler accepts `-fuse-ld=mold`, then `lld`, then the compiler
 default; macOS and Windows keep the native linker. A build directory that cached
 an explicit `-DCMAKE_EXE_LINKER_FLAGS` needs `-U CMAKE_EXE_LINKER_FLAGS` (or a
@@ -858,6 +863,37 @@ is unaffected because worktrees already share `../.target`.
 spec validation. Otherwise its independent script checks run concurrently and
 their logs are reported together. `scripts/verify-full.sh` proves the sccache
 wiring by rebuilding one probe object, not by deleting the build tree.
+
+## CI compiler caches
+
+On `master`, `qt-headless` warms the GCC build with precompiled headers
+disabled. The job reuses the Cargo registry and restores a compatible
+CMake build tree when available.
+Pull requests can restore compatible master caches. Only master saves full
+build trees and Cargo targets.
+
+For a same-repository PR, CI checks the author's repository permission through
+the GitHub API. Only `write`, `maintain` or `admin` permits saving individual
+Rust and C++ outputs with `sccache`. The public author association can hide
+private membership and does not determine access. Forks, bot-authored or
+bot-triggered runs, read or triage access, and unavailable permission data
+all leave the PR cache read-only.
+
+Later runs on the same PR can reuse compatible objects from its merge ref
+and fall back to master. Compiler and flag changes can cause misses even
+when the source is unchanged.
+
+The Qt job captures compiler statistics before CTest. Read Rust and C++
+counts separately. A restored build tree may need no compilation at all, so
+zero compiler hits alone tell you little about build-tree reuse. Unavailable
+statistics mean the measurement was missing.
+
+Repository cache usage indicates possible eviction pressure and cannot identify
+why a particular object missed. When GitHub omits the quota, the report uses
+10 GiB as a reference only. Closing or merging a PR starts cleanup of its
+`refs/pull/<number>/merge` entries. An hourly job retries outstanding work in
+batches, checking that the PR is still closed. Cleanup leaves shared entries
+and open PRs alone.
 
 ## AI-assisted development
 

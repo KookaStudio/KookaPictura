@@ -151,7 +151,8 @@ void PerformancePreferencesTest::loweringHistoryStatesTrimsOpenDocuments()
     QVERIFY(pictura::history_api::addSnapshot(*view, QStringLiteral("Kept")));
     QCOMPARE(pictura::history_api::count(*view), 11);
     int changed = 0;
-    pictura::history_api::connectChanged(*view, this, [&changed]() { ++changed; });
+    QObject observer;
+    pictura::history_api::connectChanged(*view, &observer, [&changed]() { ++changed; });
 
     QVERIFY(showPerformance());
     auto* spin = find<QSpinBox>("preferencesHistoryStates");

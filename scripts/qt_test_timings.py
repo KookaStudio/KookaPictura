@@ -365,9 +365,22 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def check_scheduling(registration: dict) -> list[str]:
+    tests = {test["name"]: test for test in registration.get("tests", [])}
+    errors = []
+    for name, timeout in [("tst_recovery", 120), ("tst_rtl_interface_layout", 240),
+                          ("tst_ui_localization", 240)]:
+        props = {p["name"]: p["value"] for p in tests.get(name, {}).get("properties", [])}
+        if not props.get("RUN_SERIAL") or props.get("TIMEOUT") != timeout:
+            errors.append(f"Expected serial {name} with timeout {timeout}")
+    return errors
+
+
 def cmd_verify(args) -> int:
     plan = load_json(args.plan, {})
     errors = plan_errors(plan, source_functions)
+    if args.registration:
+        errors.extend(check_scheduling(load_json(args.registration, {})))
     if errors:
         for error in errors:
             print(f"qt_test_timings: {error}", file=sys.stderr)
@@ -545,6 +558,7 @@ def _parser():
     plan.add_argument("--out", default=str(DEFAULT_PLAN))
     verify = sub.add_parser("verify")
     verify.add_argument("--plan", default=str(DEFAULT_PLAN))
+    verify.add_argument("--registration", help="CTest JSON registration to check for serial suites")
     report = sub.add_parser("report")
     report.add_argument("--timings", default=str(DEFAULT_TIMINGS))
     return parser
