@@ -116,12 +116,12 @@ Every `qt-headless` run SHALL publish a JSON measurement artifact and a job-summ
 
 ### Requirement: Reuse compiler objects within the correct trust boundary
 
-CI SHALL warm the Clang 23 PCH and GCC no-PCH configurations on master. Compiler objects SHALL remain specific to compatible compiler inputs. Jobs SHALL retain Cargo registry reuse and master cache fallback. Among pull requests, only trusted contributors working in the same repository MAY save new Rust and C++ sccache objects, scoped to the pull request. CI SHALL keep full Cargo and CMake cache saves disabled on pull requests.
+CI SHALL warm the GCC configuration without precompiled headers on master. Compiler objects SHALL remain specific to compatible compiler inputs. Jobs SHALL retain Cargo registry reuse and master cache fallback. Among pull requests, only trusted contributors working in the same repository MAY save new Rust and C++ sccache objects, scoped to the pull request. CI SHALL keep full Cargo and CMake cache saves disabled on pull requests.
 
-#### Scenario: Warm both compiler configurations [warm]
+#### Scenario: Warm the GCC configuration [warm]
 
 - **WHEN** master builds the Qt jobs
-- **THEN** both compiler configurations populate compatible objects for later builds while retaining registry reuse
+- **THEN** the GCC job populates compatible objects for later builds while retaining registry reuse
 
 #### Scenario: Trusted pull request receives a new commit [trusted]
 
@@ -135,7 +135,7 @@ CI SHALL warm the Clang 23 PCH and GCC no-PCH configurations on master. Compiler
 
 ### Requirement: Report compiler cache activity without affecting tests
 
-Both Qt jobs SHALL capture sccache statistics after compilation and before CTest, report Rust and C++ separately, and distinguish missing data from measured zero activity. Reporting failures SHALL preserve build and test outcomes.
+The headless Qt job SHALL capture sccache statistics after compilation and before CTest, report Rust and C++ separately, and distinguish missing data from measured zero activity. Reporting failures SHALL preserve build and test outcomes.
 
 #### Scenario: Statistics available [snapshot]
 

@@ -1,10 +1,10 @@
 ## Why
 
-Repeated builds on a pull request redo Rust and C++ work after a cache miss. The Clang 23 job also lacks a regular master run to supply reusable objects. Current measurements can hide a lost statistics snapshot behind zero hits.
+Repeated builds on a pull request redo Rust and C++ work after a cache miss. Current measurements can hide a lost statistics snapshot behind zero hits.
 
 ## What Changes
 
-- Warm Clang 23 with PCH on master alongside existing GCC coverage.
+- Keep the GCC job and reuse compatible compiler objects from master.
 - Allow trusted same-repository pull requests to save compiler objects for later runs on their own ref. Keep full build-tree and Cargo saves restricted to master.
 - Collect language-level statistics before CTest, report cache pressure and remove only closed pull requests' own entries.
 

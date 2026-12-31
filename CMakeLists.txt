@@ -5,8 +5,6 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-include(cmake/PreferClang23.cmake)
-
 project(kooka_pictura VERSION 0.5.0 LANGUAGES CXX) # x-release-please-version
 
 # Route local C++ compilation through sccache when it is installed. An explicit

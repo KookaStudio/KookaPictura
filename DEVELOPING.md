@@ -758,18 +758,10 @@ restore your usual launch commands.
 
 ## Speeding up local builds
 
-A fresh native Linux build with a single-configuration generator such as Ninja,
-`BUILD_TESTING=ON` (the default) and Release or RelWithDebInfo (the default)
-prefers **Clang 23**. CMake looks for `clang++-23`, then `clang++` on PATH
-(including Arch's unversioned driver), checking the reported major version.
-Clang is optional. If neither matches, normal CMake compiler discovery applies.
-Corrosion passes the selected compiler to Cargo for the C++ bridge.
-
-An existing build tree keeps its compiler. Start in a new build directory to
-pick up the preference or choose GCC with `CXX=g++` or
-`-DCMAKE_CXX_COMPILER=g++` on the first configure. Explicit toolchains, cross
-builds, Debug, multi-configuration generators and packaging builds with
-`BUILD_TESTING=OFF` retain their usual compiler selection.
+CMake uses normal compiler discovery and keeps the selected compiler in the
+build tree. To choose a different compiler, set `CXX` or `CMAKE_CXX_COMPILER`
+when configuring a fresh directory. Linux Qt CI uses GCC. See the
+[compiler evaluation](docs/dev/clang-gcc-evaluation.md) for measurements.
 
 On ELF platforms, C++ links use
 `mold` when the compiler accepts `-fuse-ld=mold`, then `lld`, then the compiler
@@ -873,9 +865,9 @@ wiring by rebuilding one probe object, not by deleting the build tree.
 
 ## CI compiler caches
 
-On `master`, `qt-clang` warms the Clang 23 build with precompiled headers and
-`qt-headless` warms GCC with precompiled headers disabled. Both jobs reuse the
-Cargo registry. Only `qt-headless` restores the complete CMake build tree.
+On `master`, `qt-headless` warms the GCC build with precompiled headers
+disabled. The job reuses the Cargo registry and restores a compatible
+CMake build tree when available.
 Pull requests can restore compatible master caches. Only master saves full
 build trees and Cargo targets.
 
@@ -890,7 +882,7 @@ Later runs on the same PR can reuse compatible objects from its merge ref
 and fall back to master. Compiler and flag changes can cause misses even
 when the source is unchanged.
 
-Both Qt jobs capture compiler statistics before CTest. Read Rust and C++
+The Qt job captures compiler statistics before CTest. Read Rust and C++
 counts separately. A restored build tree may need no compilation at all, so
 zero compiler hits alone tell you little about build-tree reuse. Unavailable
 statistics mean the measurement was missing.

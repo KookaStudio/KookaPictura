@@ -1,10 +1,10 @@
 ## Context
 
-The GCC job can restore a compatible master build tree. Clang 23 builds in a fresh directory. Both can benefit from reusing individual compiler outputs on later runs of a pull request.
+The GCC job can restore a compatible master build tree. Later runs of a pull request can also reuse individual compiler outputs.
 
 ## Goals / Non-Goals
 
-Reduce repeated compilation, preserve both compiler configurations and measure actual reuse. Keep existing application behavior, test deadlines, full-cache save policy and dependencies.
+Reduce repeated compilation, preserve the existing GCC configuration and measure actual reuse. Keep existing application behavior, test deadlines, full-cache save policy and dependencies.
 
 ## Decisions
 

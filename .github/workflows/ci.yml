@@ -294,7 +294,7 @@ jobs:
         run: sudo apt-get install -y mesa-vulkan-drivers libvulkan1
 
       - *sccache
-      # Both Qt jobs build through Corrosion outside target/.
+      # The Qt job builds through Corrosion outside target/.
       - &rustcache
         uses: Swatinem/rust-cache@v2
         with:
@@ -367,7 +367,6 @@ jobs:
     env:
       CXX: g++
       SCCACHE_GHA_RW_MODE: *cache_mode
-      QT_ARTIFACT_SUFFIX: ""
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
@@ -380,8 +379,7 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - &qt_tiff
-        name: Install Qt with TIFF support
+      - name: Install Qt with TIFF support
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.1'
@@ -463,8 +461,7 @@ jobs:
             echo "restored_bytes=$restored_bytes"
           } >> "$GITHUB_OUTPUT"
 
-      - &tiff_runtime
-        name: Provide the TIFF runtime for Qt
+      - name: Provide the TIFF runtime for Qt
         # The runtime must exist before the shared executor reaches CTest,
         # because CTest inherits LD_LIBRARY_PATH from the step that runs it.
         run: |
@@ -511,12 +508,11 @@ jobs:
           python3 scripts/check-view-oracle.py --self-check
           python3 scripts/check-view-oracle.py --profile dev-app "$RUNNER_TEMP/view-oracle-dev-app.jsonl"
 
-      - &qt_timings
-        name: Upload Qt Test timing evidence
+      - name: Upload Qt Test timing evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: qt-test-timings${{ env.QT_ARTIFACT_SUFFIX }}
+          name: qt-test-timings
           path: |
             build/qt-test-results/*.xml
             build/ctest-junit.xml
@@ -526,7 +522,7 @@ jobs:
       - name: Verify the shard plan and Qt fixed waits
         if: always()
         run: |
-          python3 scripts/qt_test_timings.py verify --plan cmake/qt-test-shards.json
+          python3 scripts/qt_test_timings.py verify --plan cmake/qt-test-shards.json --registration "$RUNNER_TEMP/qt-ctest.json"
           python3 scripts/check-qt-test-waits.py
 
       - name: Control e2e
@@ -616,68 +612,11 @@ jobs:
           CACHE_SAVE_OUTCOME: ${{ steps.cache_save.outcome }}
         run: python3 scripts/ci_qt_metrics.py
 
-      - &qt_upload_metrics
-        name: Upload Qt build cache measurements
+      - name: Upload Qt build cache measurements
         continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: qt-build-cache-metrics${{ env.QT_ARTIFACT_SUFFIX }}
+          name: qt-build-cache-metrics
           path: ${{ runner.temp }}/qt-build-cache-metrics.json
           if-no-files-found: error
-
-  # Exercise the developer default in a fresh tree. Only qt-headless
-  # restores and saves the GCC build tree.
-  qt-clang:
-    runs-on: ubuntu-24.04
-    needs: changes
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
-    permissions:
-      contents: read
-    timeout-minutes: 80
-    env:
-      SCCACHE_GHA_RW_MODE: *cache_mode
-      QT_ARTIFACT_SUFFIX: -clang
-    steps:
-      - *checkout
-      - *toolchain
-      - name: Add LLVM's signed Ubuntu 24.04 repository
-        run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            https://apt.llvm.org/llvm-snapshot.gpg.key --output "$RUNNER_TEMP/llvm.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
-          echo 'deb [signed-by=/etc/apt/keyrings/llvm.asc,6084F3CF814B57C1CF12EFD515CF4D18AF4F7421] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main' \
-            | sudo tee /etc/apt/sources.list.d/llvm-23.list
-      - *apt
-      - name: Install Clang 23
-        run: sudo apt-get install -y --no-install-recommends clang-23
-      - *qt_tiff
-      - *sccache
-      - *rustcache
-      - *tiff_runtime
-      - name: Check compiler selection and overrides
-        run: python3 scripts/check-clang-selection.py --self-check
-      - name: Build with the default compiler and PCH, then run all Qt tests
-        run: |
-          unset CXX
-          set -o pipefail
-          export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          export PICTURA_CPU_BUDGET_PERCENT=100
-          export PICTURA_SCCACHE_STATS="$RUNNER_TEMP/qt-sccache.json"
-          bash scripts/test-report.sh never --qt-only --configure --build \
-            --cmake-arg -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            --cmake-arg -DBUILD_TESTING=ON \
-            2>&1 | tee "$RUNNER_TEMP/qt-build.log"
-      - name: Verify the selected Clang, test scheduling and shell PCH
-        run: |
-          python3 scripts/check-clang-selection.py --build-dir build
-          test -s build/CMakeFiles/pictura_shell.dir/cmake_pch.hxx.pch
-      - *qt_timings
-      - name: Publish Clang build measurements
-        if: always()
-        continue-on-error: true
-        env:
-          CHANGE_CLASSES: ${{ needs.changes.outputs.change_classes }}
-          CACHE_STATE: disabled
-        run: python3 scripts/ci_qt_metrics.py
-      - *qt_upload_metrics

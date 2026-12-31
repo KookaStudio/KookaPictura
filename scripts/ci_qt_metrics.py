@@ -241,7 +241,7 @@ def check_workflow():
     assert "cache_mode: ${{ steps.cache_policy.outputs.mode }}" in workflow
     assert "python3 scripts/ci_qt_metrics.py --cache-policy" in workflow
     assert "SCCACHE_GHA_RW_MODE" not in workflow.split("jobs:", 1)[0]
-    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-headless", "qt-clang"):
+    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-headless"):
         job = workflow.split(f"  {name}:\n", 1)[1].split("    steps:", 1)[0]
         assert "needs: changes" in job
         value = "&cache_mode ${{ needs.changes.outputs.cache_mode || 'READ_ONLY' }}" if name == "lint" else "*cache_mode"
@@ -251,15 +251,12 @@ def check_workflow():
     for block in workflow.split("uses: Swatinem/rust-cache@")[1:]:
         assert "save-if: " + master in block.split("\n\n", 1)[0]
     assert 'cache-targets: "false"\n          shared-key: linux-registry' in workflow
-    gcc, clang = workflow.split("  qt-headless:\n", 1)[1].split("  qt-clang:\n", 1)
-    assert "CXX: g++" in gcc and "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON" in gcc
-    assert "unset CXX" in clang and "CMAKE_DISABLE_PRECOMPILE_HEADERS" not in clang
-    assert "actions/cache/" not in clang
-    assert "if: " + master in gcc.split("id: cache_save", 1)[1].split("uses:", 1)[0]
-    for job in (gcc, clang):
-        assert "if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')" in job
-        assert "- *sccache" in job and "- *rustcache" in job
-        assert "PICTURA_SCCACHE_STATS=" in job and "python3 scripts/ci_qt_metrics.py" in job
+    job = workflow.split("  qt-headless:\n", 1)[1]
+    assert "CXX: g++" in job and "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON" in job
+    assert "if: " + master in job.split("id: cache_save", 1)[1].split("uses:", 1)[0]
+    assert "if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')" in job
+    assert "- *sccache" in job and "- *rustcache" in job
+    assert "PICTURA_SCCACHE_STATS=" in job and "python3 scripts/ci_qt_metrics.py" in job
     runner = (root / "scripts/test-report.sh").read_text(encoding="utf-8")
     assert runner.index('[ "$tail_rc" -eq 0 ]') < runner.index(
         "timeout --signal=KILL 15s sccache --show-stats --stats-format=json"
