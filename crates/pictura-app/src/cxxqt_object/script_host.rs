@@ -103,17 +103,17 @@ pub(crate) fn script_publish(
                         if pictura_render::set_opacity_paths(&mut doc, &[path], opacity) == 0 {
                             return DocumentEdit::None;
                         }
-                        outcome = DocumentEdit::Full;
+                        outcome = DocumentEdit::layer(path, true);
                     }
                 }
                 Edit::Visible { visible } => {
                     if pictura_render::set_visible_paths(&mut doc, &[path], visible) != 0 {
-                        outcome = DocumentEdit::Full;
+                        outcome = DocumentEdit::layer(path, true);
                     }
                 }
                 Edit::Action { .. } => {
                     if pictura_render::set_visible_paths(&mut doc, &[path], false) != 0 {
-                        outcome = DocumentEdit::Full;
+                        outcome = DocumentEdit::layer(path, true);
                     }
                 }
                 Edit::Rename { .. } => {}

@@ -50,6 +50,7 @@ class MeasurementLogPanel;
 class NavigatorPanel;
 class NotesPanel;
 class PanelColumn;
+class PanelContent;
 class PanelGroup;
 class PanelFloat;
 class ParagraphPanel;
@@ -264,12 +265,16 @@ public:
     void handleShellResize();
     void schedulePanelRefresh();
     void stopPanelRefreshTimer();
-    void setPanelsFreshlyBound(bool bound) { panelsFreshlyBound_ = bound; }
-    void setPanelsRefreshedByChanged(bool refreshed) { panelsRefreshedByChanged_ = refreshed; }
+    void documentChanged(PictureView* view);
+    void documentFileStateChanged();
+    void regionPresented(PictureView* view);
+    void flushRegistryRefresh();
     void setRegistryRefreshPending(bool pending) { registryRefreshPending_ = pending; }
     void retargetDock();
     bool dockNeedsRebind() const;
-    void refreshDock(bool includeSelfRefreshing, bool includeLayers);
+    // Registry requests can follow a synchronous bind. Explicit refreshes
+    // (language changes, cancellation) need current content even then.
+    void flushPanelRefresh();
     void refreshPanels();
     // Coalesce a state change that can fire continuously (a splitter drag) into
     // one session write instead of saving on every pixel.
@@ -338,7 +343,18 @@ private:
     PictureView* dockView_ = nullptr;
     ImageView* dockCanvas_ = nullptr;
     quint64 dockGeneration_ = 0;
-    bool panelsRefreshedByChanged_ = false;
+    struct ContentEntry {
+        PanelContent* panel;
+        const char* timingLabel;
+        bool prompt = false;
+    };
+    QList<ContentEntry> contents_;
+    void invalidateContents();
+    void refreshPendingContents(bool promptOnly);
+    QTimer* promptRefreshTimer_ = nullptr;
+    bool promptHistoryOnly_ = false;
+    bool contentInvalidated_ = false;
+    bool visibilityPatchEligible_ = false;
     bool panelsFreshlyBound_ = false;
     bool refreshingDock_ = false;
     bool registryRefreshPending_ = false;

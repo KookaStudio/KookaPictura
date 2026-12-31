@@ -524,6 +524,10 @@ GPU-Treiber: %5</translation>
         <translation>Chrom</translation>
     </message>
     <message>
+        <source>Clarity and Dehaze</source>
+        <translation>Klarheit und Dunst entfernen</translation>
+    </message>
+    <message>
         <source>Clear</source>
         <translation>Löschen</translation>
     </message>

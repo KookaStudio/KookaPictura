@@ -419,7 +419,7 @@ pub(super) fn type_commit_edit(
     character: &CharacterSetting,
     paragraph: &ParagraphSetting,
 ) -> bool {
-    let before = reach(&view, &path.to_string());
+    let edit = view.rust().type_change(&path.to_string());
     if !replace(
         view.as_mut(),
         path,
@@ -433,8 +433,8 @@ pub(super) fn type_commit_edit(
         return false;
     }
     set_shown(view.as_mut(), path);
-    let after = reach(&view, &path.to_string());
-    commit_edit(view, joined(before, after));
+    release_positional_state(view.as_mut());
+    view.as_mut().edit("Edit Type Layer", |_| edit);
     true
 }
 
@@ -447,7 +447,7 @@ pub(super) fn type_update_layer(
     character: &CharacterSetting,
     paragraph: &ParagraphSetting,
 ) -> bool {
-    let before = content_reach(&view, &path.to_string());
+    let edit = view.rust().type_change(&path.to_string());
     let replaced = replace(
         view.as_mut(),
         path,
@@ -458,8 +458,8 @@ pub(super) fn type_update_layer(
         paragraph,
     );
     if replaced {
-        let after = content_reach(&view, &path.to_string());
-        commit_edit(view, joined(before, after));
+        release_positional_state(view.as_mut());
+        view.as_mut().edit("Edit Type Layer", |_| edit);
     }
     replaced
 }
@@ -473,7 +473,7 @@ pub(super) fn type_preview_layer(
     character: &CharacterSetting,
     paragraph: &ParagraphSetting,
 ) -> bool {
-    let before = content_reach(&view, &path.to_string());
+    let edit = view.rust().type_change(&path.to_string());
     let replaced = replace(
         view.as_mut(),
         path,
@@ -484,8 +484,6 @@ pub(super) fn type_preview_layer(
         paragraph,
     );
     if replaced {
-        let after = content_reach(&view, &path.to_string());
-        let edit = content_edit(&view, joined(before, after));
         view.as_mut().preview(|_| edit);
     }
     replaced
@@ -533,7 +531,7 @@ pub(super) fn commit_style(
     label: &str,
     apply: impl FnOnce(&mut pictura_core::Document) -> bool,
 ) -> bool {
-    let before = styled_reach(&view);
+    let edit = style_edit(&view);
     let changed = view
         .as_mut()
         .rust_mut()
@@ -542,20 +540,18 @@ pub(super) fn commit_style(
         .as_mut()
         .is_some_and(apply);
     if changed {
-        let edit = content_edit(&view, styled_change(&view, before));
         release_positional_state(view.as_mut());
         view.as_mut().edit(label, |_| edit);
     }
     changed
 }
 
-fn styled_change(
-    view: &PictureView,
-    before: Option<Vec<pictura_core::PsdRect>>,
-) -> Option<Vec<pictura_core::PsdRect>> {
-    let mut rects = before?;
-    rects.extend(styled_reach(view)?);
-    Some(rects)
+fn style_edit(view: &PictureView) -> Edit {
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .map_or(Edit::None, |doc| Edit::type_layers(doc, type_paths(doc)))
 }
 
 /// A dialog's live style edit: every layer it re-sets refreshes, unrecorded.
@@ -563,7 +559,7 @@ fn preview_style(
     mut view: Pin<&mut PictureView>,
     apply: impl FnOnce(&mut pictura_core::Document) -> bool,
 ) -> bool {
-    let before = styled_reach(&view);
+    let edit = style_edit(&view);
     let changed = view
         .as_mut()
         .rust_mut()
@@ -572,7 +568,6 @@ fn preview_style(
         .as_mut()
         .is_some_and(apply);
     if changed {
-        let edit = content_edit(&view, styled_change(&view, before));
         view.as_mut().clear_link_sets();
         view.as_mut().preview(|_| edit);
     }
@@ -782,57 +777,10 @@ fn reach(view: &PictureView, path: &str) -> Option<pictura_core::PsdRect> {
     pictura_render::damage::influence(view.rust().session.doc.as_ref()?, path)
 }
 
-/// What rewriting the pixels of the layer at `path` in place can touch.
-pub(super) fn content_reach(view: &PictureView, path: &str) -> Option<pictura_core::PsdRect> {
-    if display_is_owned(view) {
-        return None;
-    }
-    pictura_render::damage::ink_influence(view.rust().session.doc.as_ref()?, path)
-}
-
-/// As [`content_reach`] for every type layer, which a style edit can re-set.
-fn styled_reach(view: &PictureView) -> Option<Vec<pictura_core::PsdRect>> {
-    if display_is_owned(view) {
-        return None;
-    }
-    let doc = view.rust().session.doc.as_ref()?;
-    let paths = type_paths(doc);
-    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-    pictura_render::damage::content_influence_paths(doc, &refs)
-}
-
-pub(super) fn joined(
-    before: Option<pictura_core::PsdRect>,
-    after: Option<pictura_core::PsdRect>,
-) -> Option<Vec<pictura_core::PsdRect>> {
-    pictura_render::damage::union(before, after).map(|rect| vec![rect])
-}
-
-/// The outcome of rewriting type pixels inside `rects`.
-///
-/// History scans without a hint: it compares only bands the edit unshared, and
-/// a dialog's previews or an ink trim can leave changes outside `rects`, such
-/// as the layer's place before the dialog opened.
-pub(super) fn content_edit(view: &PictureView, rects: Option<Vec<pictura_core::PsdRect>>) -> Edit {
-    match rects {
-        Some(rects) if rects.is_empty() => Edit::Meta,
-        Some(rects) if !view.rust().structural_is_full(&rects) => {
-            Edit::regions_hinted(rects, Vec::new(), true)
-        }
-        _ => Edit::Structural { damage: None },
-    }
-}
-
 /// Clear what a structural edit clears; a region edit keeps both by itself.
 pub(super) fn release_positional_state(mut view: Pin<&mut PictureView>) {
     view.as_mut().clear_link_sets();
     view.as_mut().rust_mut().session.solo_snapshot = None;
-}
-
-fn commit_edit(mut view: Pin<&mut PictureView>, rects: Option<Vec<pictura_core::PsdRect>>) {
-    let edit = content_edit(&view, rects);
-    release_positional_state(view.as_mut());
-    view.as_mut().edit("Edit Type Layer", |_| edit);
 }
 
 /// Show the layer at `path` again after `type_edit_begin` hid it; no composite.
@@ -928,11 +876,12 @@ pub(super) fn type_update_all_text_layers(mut view: Pin<&mut PictureView>) -> i3
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
+        let damage = Edit::type_layers(doc, type_paths(doc));
         changed = pictura_render::re_render_type_layers(doc);
         if changed == 0 {
             Edit::None
         } else {
-            Edit::Full
+            damage
         }
     });
     changed as i32
@@ -953,6 +902,7 @@ pub(super) fn type_paste_lorem(mut view: Pin<&mut PictureView>, path: &QString) 
         return false;
     }
     spec.text.push_str(LOREM_IPSUM);
+    let damage = view.rust().type_change(&path);
     let replaced = view
         .as_mut()
         .rust_mut()
@@ -961,7 +911,7 @@ pub(super) fn type_paste_lorem(mut view: Pin<&mut PictureView>, path: &QString) 
         .as_mut()
         .is_some_and(|doc| pictura_render::replace_type_layer(doc, &path, &spec));
     if replaced {
-        view.as_mut().edit("Paste Lorem Ipsum", |_| Edit::Full);
+        view.as_mut().edit("Paste Lorem Ipsum", |_| damage);
     }
     replaced
 }
@@ -992,6 +942,7 @@ pub(super) fn type_load_defaults(
     built.runs.clear();
     built.paragraph = paragraph_attrs(paragraph);
     built.overrides = edited_overrides(&previous, &built);
+    let damage = view.rust().type_change(&path);
     let replaced = view
         .as_mut()
         .rust_mut()
@@ -1000,8 +951,7 @@ pub(super) fn type_load_defaults(
         .as_mut()
         .is_some_and(|doc| pictura_render::replace_type_layer(doc, &path, &built));
     if replaced {
-        view.as_mut()
-            .edit("Load Default Type Styles", |_| Edit::Full);
+        view.as_mut().edit("Load Default Type Styles", |_| damage);
     }
     replaced
 }
@@ -1042,6 +992,7 @@ pub(super) fn type_replace_text(
         } else {
             vec![current.clone()]
         };
+        let damage = Edit::type_layers(doc, targets.clone());
         for target in targets {
             let Some(layer) = pictura_render::resolve_path(doc, &target) else {
                 continue;
@@ -1063,7 +1014,7 @@ pub(super) fn type_replace_text(
         if changed == 0 {
             Edit::None
         } else {
-            Edit::Full
+            damage
         }
     });
     changed as i32

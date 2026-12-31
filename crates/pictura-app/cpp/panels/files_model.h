@@ -12,6 +12,7 @@
 #include <QtCore/QVector>
 #include <atomic>
 
+class FilesPanelTest;
 class QMimeData;
 
 namespace pictura {
@@ -74,6 +75,8 @@ signals:
     void folderError(const QString& message);
 
 private:
+    friend class ::FilesPanelTest;
+
     QString cacheKey(const FileEntry& entry) const;
     void storeCache(const QString& key, const QImage& image);
     void requestThumbnail(int row);

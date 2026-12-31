@@ -300,6 +300,7 @@ impl Layer {
                 | b"selc"
                 | b"clrL"
                 | b"PkLt"
+                | b"PkCD"
                 | b"SoCo"
                 | b"GdFl"
                 | b"PtFl"

@@ -20,7 +20,7 @@
 namespace pictura {
 
 AdjustmentsPanel::AdjustmentsPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("adjustmentsScroll"));
@@ -110,7 +110,7 @@ void AdjustmentsPanel::updateSelectiveColorAvailability()
     }
 }
 
-void AdjustmentsPanel::refresh()
+void AdjustmentsPanel::refreshContent()
 {
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
         if (!entry.fill && entry.layer) {

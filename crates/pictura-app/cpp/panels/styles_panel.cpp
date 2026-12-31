@@ -62,7 +62,7 @@ int applyStylePreset(PictureView& view, const QStringList& paths, const QByteArr
 }
 
 StylesPanel::StylesPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* root = new QVBoxLayout(this);
     // A small inset keeps the white thumbnails off the panel edge.
@@ -126,10 +126,10 @@ void StylesPanel::attachPresetStore(PresetStore& store)
 void StylesPanel::setView(PictureView* view)
 {
     view_ = view;
-    updateButtons();
+    refresh();
 }
 
-void StylesPanel::refresh()
+void StylesPanel::refreshContent()
 {
     updateButtons();
 }

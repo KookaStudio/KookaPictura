@@ -67,6 +67,9 @@ pub mod ffi {
             index: i32,
         ) -> bool;
 
+        /// Changes on capture even when trimming keeps the cursor at the same index.
+        fn history_revision(view: &PictureView) -> u64;
+
         /// The label of the current history state, or empty without a document.
         fn current_history_label(view: &PictureView) -> QString;
 

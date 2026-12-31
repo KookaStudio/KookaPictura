@@ -9,23 +9,67 @@
 //! clear_selection_pixels}` (<https://github.com/perfecto25/photorust>).
 
 use pictura_core::{
-    layer_pixel_locked, layer_transparency_locked, Coverage, Document, Layer, LayerMask,
-    PixelBuffer, Plane, PsdRect,
+    layer_pixel_locked, layer_transparency_locked, ColorMode, Coverage, Document, Layer, LayerMask,
+    PixelBuffer, Plane, PsdRect, Samples, SourceChannels, TileSample,
 };
 use rayon::prelude::*;
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use super::create::{insert_node, next_layer_name, raster_layer_from_rgba};
 use super::paths::{resolve_path, resolve_path_mut};
 
 /// A copied region in document space: `rgba` is the source pixels over `rect`
 /// (packed, row-major), `mask` the selection coverage over the same box.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
     pub rect: PsdRect,
     pub rgba: Vec<u8>,
     pub mask: Vec<u8>,
+    pub(super) cmyk: Option<Arc<CmykClip>>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct CmykClip {
+    profile: Option<Vec<u8>>,
+    encodings: HashMap<[u8; 3], [u8; 4]>,
+    plates: Option<SourceChannels>,
+}
+
+fn cmyk_profile(doc: &Document) -> Option<Vec<u8>> {
+    pictura_codec::document_cmyk_profile(doc).map(|p| p.to_icc())
+}
+
+// Retain only colour plates. Selection coverage and the destination mask
+// belong to the new layer, and the writer validates plates against its RGB.
+fn copied_plates(layer: &Layer, region: PsdRect) -> Option<SourceChannels> {
+    fn crop<T: TileSample>(data: &Plane<T>, rect: PsdRect, region: PsdRect) -> Plane<T> {
+        if rect == region {
+            return data.clone();
+        }
+        let x = (region.left - rect.left) as usize;
+        let y = (region.top - rect.top) as usize;
+        let (w, h) = (region.width() as usize, region.height() as usize);
+        let mut out = vec![T::default(); w * h];
+        data.read_rect_into(x..x + w, y..y + h, rect.width() as usize, &mut out);
+        out.into()
+    }
+
+    let store = layer.source_channels.as_ref()?;
+    let mut planes = Vec::with_capacity(4);
+    for id in 0..4 {
+        let samples = store.retained_channel(layer.rect, store.depth, id)?;
+        if samples.len() != layer.rect.width() as usize * layer.rect.height() as usize {
+            return None;
+        }
+        let cropped = match samples {
+            Samples::U8(p) => Samples::U8(crop(p, layer.rect, region)),
+            Samples::U16(p) => Samples::U16(crop(p, layer.rect, region)),
+            Samples::F32(p) => Samples::F32(crop(p, layer.rect, region)),
+        };
+        planes.push((id, cropped));
+    }
+    Some(SourceChannels::new(store.depth, region, planes))
 }
 
 impl Clip {
@@ -54,6 +98,7 @@ impl Clip {
             },
             rgba,
             mask: vec![255; count],
+            cmyk: None,
         })
     }
 
@@ -126,7 +171,7 @@ pub fn copy_layer(doc: &Document, path: &str, selection: Option<&Coverage>) -> O
     let green = plane(1).unwrap_or(red);
     let blue = plane(2).unwrap_or(red);
     let alpha = plane(-1);
-    build(region, doc.width, selection, |x, y| {
+    build(doc, Some(layer), region, selection, |x, y| {
         let i = (y - layer.rect.top) as usize * src_w + (x - layer.rect.left) as usize;
         let at = |data: &Plane<u8>| data.sample(i).unwrap_or(0);
         [at(red), at(green), at(blue), alpha.map_or(255, at)]
@@ -149,7 +194,7 @@ pub fn copy_merged(
         None => canvas(doc),
     };
     let plane = doc.width as usize * doc.height as usize;
-    build(region, doc.width, selection, |x, y| {
+    build(doc, None, region, selection, |x, y| {
         let i = y as usize * doc.width as usize + x as usize;
         let at = |c: usize| composite.data.sample(c * plane + i).unwrap_or(0);
         [at(0), at(1), at(2), at(3)]
@@ -175,7 +220,7 @@ pub fn copy_merged_region(
     }
     let plane = rw as usize * rh as usize;
     let data = pixels.data.as_slice();
-    build(region, doc.width, selection, |x, y| {
+    build(doc, None, region, selection, |x, y| {
         let i = (y - region.top) as usize * rw as usize + (x - region.left) as usize;
         [
             data[i],
@@ -319,7 +364,15 @@ pub fn paste_clip(
         (_, Some(coverage)) => Some(selection_mask(doc, coverage, mode == PasteMode::Outside)),
     };
     let name = next_layer_name(doc, "Layer");
-    let Some(mut layer) = raster_layer_from_rgba(doc.mode, &name, w, h, &clip.masked_rgba()) else {
+    let mut rgba = clip.masked_rgba();
+    // A second ICC round trip can shift even a freshly decoded colour.
+    let matching = clip.cmyk.as_ref().filter(|source| {
+        doc.source.mode() == Some(ColorMode::Cmyk) && source.profile == cmyk_profile(doc)
+    });
+    if matching.is_none() {
+        super::super::mode::map_pasted_cmyk(doc, &mut rgba);
+    }
+    let Some(mut layer) = raster_layer_from_rgba(doc.mode, &name, w, h, &rgba) else {
         return String::new();
     };
     layer.rect = PsdRect {
@@ -328,6 +381,15 @@ pub fn paste_clip(
         bottom: top + h as i32,
         right: left + w as i32,
     };
+    if let Some(source) = matching {
+        doc.source
+            .record_cmyk_encodings(source.encodings.iter().map(|(&rgb, &ink)| (rgb, ink)));
+        if let Some(plates) = source.plates.as_ref().filter(|p| p.depth == doc.depth) {
+            let mut retained = plates.clone();
+            retained.rect = layer.rect;
+            layer.source_channels = Some(retained);
+        }
+    }
     layer.mask = mask;
     insert_node(doc, selection_path, layer)
 }
@@ -401,8 +463,9 @@ pub fn plane_has_coverage(coverage: &Plane<u8>, width: u32, height: u32) -> bool
 /// full coverage) as its mask. `None` for an empty region or when every sampled
 /// pixel is transparent after masking.
 fn build(
+    doc: &Document,
+    layer: Option<&Layer>,
     region: PsdRect,
-    _doc_w: u32,
     selection: Option<&Coverage>,
     pixel: impl Fn(i32, i32) -> [u8; 4],
 ) -> Option<Clip> {
@@ -425,7 +488,39 @@ fn build(
             mask.push(cov);
         }
     }
-    visible.then_some(Clip {
+    if !visible {
+        return None;
+    }
+    let cmyk = (doc.source.mode() == Some(ColorMode::Cmyk)).then(|| {
+        let known = doc.source.cmyk_encodings();
+        let mut encodings = HashMap::new();
+        if !known.is_empty() {
+            for &[r, g, b, _] in rgba.as_chunks::<4>().0 {
+                let rgb = [r, g, b];
+                if let Some(plates) = known.get(rgb) {
+                    encodings.insert(rgb, plates);
+                }
+            }
+        }
+        let plates = layer.and_then(|layer| copied_plates(layer, region));
+        // A reopened PSD can have retained plates without recorded mappings.
+        // The composite writer also needs those mappings and revalidates them.
+        if let Some(store) = &plates {
+            let ink = [0, 1, 2, 3].map(|i| store.planes[i].1.narrow_to_u8());
+            for (i, &[r, g, b, _]) in rgba.as_chunks::<4>().0.iter().enumerate() {
+                encodings
+                    .entry([r, g, b])
+                    .or_insert_with(|| ink.each_ref().map(|plane| plane[i]));
+            }
+        }
+        Arc::new(CmykClip {
+            profile: cmyk_profile(doc),
+            encodings,
+            plates,
+        })
+    });
+    Some(Clip {
+        cmyk,
         rect: region,
         rgba,
         mask,

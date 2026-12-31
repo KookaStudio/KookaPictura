@@ -524,6 +524,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Kromi</translation>
     </message>
     <message>
+        <source>Clarity and Dehaze</source>
+        <translation>Selkeys ja udunpoisto</translation>
+    </message>
+    <message>
         <source>Clear</source>
         <translation>Tyhjennä</translation>
     </message>

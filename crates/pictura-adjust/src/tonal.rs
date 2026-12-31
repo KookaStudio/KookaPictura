@@ -332,3 +332,31 @@ pub(crate) fn sample_gradient(stops: &[GradientStop], pos: f64) -> [u8; 3] {
         mix(a.color[2], b.color[2]),
     ]
 }
+
+pub(crate) fn clarity_dehaze(
+    p: &pictura_core::ClarityDehazeParams,
+    pixels: Pixels<'_>,
+) -> Result<(), AdjustError> {
+    if !p.is_valid() {
+        return Err(AdjustError::InvalidParams(
+            "clarity and dehaze must each be within -100..=100".into(),
+        ));
+    }
+    if p.clarity == 0 && p.dehaze == 0 {
+        return Ok(());
+    }
+
+    // ponytail: region composites lack neighboring pixels. A luma S-curve
+    // approximates midtone definition without introducing seams. Its slope
+    // stays nonnegative even at full strength. Dehaze approximates a veil
+    // with a black-point shift and contrast stretch, as in Pictura Raw.
+    let clarity = f64::from(p.clarity) / 100.0;
+    let haze = f64::from(p.dehaze) / 100.0;
+    let gain = 1.0 + haze * 0.4;
+    pixels.map(|rgb| {
+        let y = luma(rgb[0], rgb[1], rgb[2]).clamp(0.0, 1.0);
+        let shift = clarity * y * (1.0 - y) * (2.0 * y - 1.0);
+        rgb.map(|v| ((v + shift - haze * 0.05) * gain).clamp(0.0, 1.0))
+    });
+    Ok(())
+}

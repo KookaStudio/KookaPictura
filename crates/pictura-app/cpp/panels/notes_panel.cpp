@@ -16,7 +16,7 @@ constexpr int kNote = 1;
 } // namespace
 
 NotesPanel::NotesPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     setWindowTitle(QStringLiteral("Notes"));
     auto* layout = new QVBoxLayout(this);
@@ -96,7 +96,7 @@ int NotesPanel::noteCount() const
     return view_ && view_->has_document() ? marker_count(*view_, kNote) : 0;
 }
 
-void NotesPanel::refresh()
+void NotesPanel::refreshContent()
 {
     const int count = noteCount();
     if (current_ >= count) {

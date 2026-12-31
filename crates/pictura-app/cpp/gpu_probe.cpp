@@ -389,16 +389,17 @@ QString selectGpuBackend(GpuBackendCache& cache,
     return QString();
 }
 
-void prepareGpuBackend()
+void prepareGpuBackend(const QString& probeExecutable)
 {
 #ifndef Q_OS_WIN
+    Q_UNUSED(probeExecutable);
     // Linux keeps the direct Vulkan path: no child probe, cache, or marker.
     return;
 #else
     GpuBackendCache cache = loadGpuBackendCache();
     recoverGpuInitMarker(cache);
 
-    const QString executable = executablePath();
+    const QString executable = probeExecutable.isEmpty() ? executablePath() : probeExecutable;
     const QByteArray executableUtf8 = executable.toUtf8();
     const QString chosen = selectGpuBackend(cache, [&](const QString& backend) {
         const int code = backendCode(backend);

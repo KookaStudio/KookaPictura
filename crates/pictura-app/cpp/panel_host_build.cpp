@@ -473,6 +473,25 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     panelColumn_->showPanel(QStringLiteral("layerCompsPanel"), false);
     panelColumn_->showPanel(QStringLiteral("filesPanel"), false);
 
+    // Layers establishes the active target before its dependents read it.
+    contents_ = {
+        {layersPanel_, "cxx_layersPanel_refresh", true},
+        {historyPanel_, "cxx_historyPanel_refresh", true},
+        {navigatorPanel_, "cxx_navigatorPanel_refresh"},
+        {infoPanel_, "cxx_infoPanel_refresh"},
+        {propertiesPanel_, "cxx_propertiesPanel_refresh"},
+        {adjustmentsPanel_, "cxx_adjustmentsPanel_refresh"},
+        {channelsPanel_, "cxx_channelsPanel_refresh"},
+        {characterPanel_, "cxx_characterPanel_refresh"},
+        {paragraphPanel_, "cxx_paragraphPanel_refresh"},
+        {paragraphStylesPanel_, "cxx_paragraphStylesPanel_refresh"},
+        {characterStylesPanel_, "cxx_characterStylesPanel_refresh"},
+        {notesPanel_, "cxx_notesPanel_refresh"},
+        {pathsPanel_, "cxx_pathsPanel_refresh"},
+        {layerCompsPanel_, "cxx_layerCompsPanel_refresh", true},
+        {histogramPanel_, "cxx_histogramPanel_refresh"},
+        {stylesPanel_, "cxx_stylesPanel_refresh"},
+    };
     wireStaticPanels();
     buildingPanels_ = false;
     return staged;
@@ -648,23 +667,21 @@ void PanelHost::wireStaticPanels()
     connect(layersPanel_, &LayersPanel::editTargetChanged, this,
             &PanelHost::layerEditTargetChanged);
     connect(layersPanel_, &LayersPanel::selectionChanged, this, [this] {
-        // Panel target writes are silent even when the mask/image edit kind
-        // stays unchanged; the host's structural panels refresh locally.
+        // A bind or full pass already visits every dependent in target order.
+        if (refreshingDock_) {
+            registryRefreshPending_ = true;
+            emit layerSelectionChanged();
+            return;
+        }
         if (propertiesPanel_) {
             propertiesPanel_->refresh();
         }
         if (infoPanel_) {
             infoPanel_->refresh();
         }
-        if (commands_) {
-            if (refreshingDock_) {
-                registryRefreshPending_ = true;
-            } else if (!panelsRefreshedByChanged_
-                       || !layersPanel_->refreshInProgress()) {
-                // A user-driven selection change must update labels and
-                // enablement immediately, even right after an edit.
-                commands_->refresh();
-            }
+        if (commands_ && (!contentInvalidated_ || !layersPanel_->refreshInProgress())) {
+            // A user selection updates enablement even just after an edit.
+            commands_->refresh();
         }
         // The type panels follow the active layer; selection does not bump the
         // view's `changed`, so refresh them here rather than from the timer.
@@ -680,7 +697,7 @@ void PanelHost::wireStaticPanels()
         if (characterStylesPanel_) {
             characterStylesPanel_->refresh();
         }
-        if (histogramPanel_) {
+        if (histogramPanel_ && !histogramPanel_->refreshPending()) {
             histogramPanel_->activeLayerChanged();
         }
         if (pathsPanel_) {

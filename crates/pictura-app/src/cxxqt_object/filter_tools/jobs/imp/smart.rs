@@ -26,10 +26,11 @@ pub(super) fn commit_start(
     let Some((mut doc, _)) = pre_preview_sources(rust) else {
         return false;
     };
-    let restore_composite = rust.session.live.filter_preview().is_some();
-    if restore_composite {
-        let _ = cancel_filter_preview(rust);
-    }
+    let restore_region = if rust.session.live.filter_preview().is_some() {
+        cancel_filter_preview(rust)
+    } else {
+        None
+    };
     rust.filters.set_proxy(None);
     let source_state = commit_source_state(rust);
     let mut preview = rust.filter_jobs.preview.take();
@@ -195,7 +196,7 @@ pub(super) fn commit_start(
         quick_state: None,
         deselect_on_commit: true,
         vanishing_planes: None,
-        restore_composite,
+        restore_region,
         last_filter,
         label,
     });

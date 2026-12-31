@@ -5,7 +5,6 @@
 //! path.
 
 use super::super::document_session::{RepeatTransform, TransformSession};
-use super::super::geometry::layer_has_effects;
 use super::geometry::{apply_session_transform, source_corners, MapParams};
 use super::link_members;
 use crate::cxxqt_object::edit::Edit;
@@ -498,22 +497,14 @@ pub(super) fn group_apply(
     })
 }
 
-/// The edit a transform group needs: every member's before/after reach, or the
-/// whole document when a member's effects can spread past its rect.
 pub(super) fn transform_group_edit(
     doc: &Document,
     members: &[(String, PsdRect)],
     orig_rect: PsdRect,
 ) -> Edit {
-    let mut dirty = orig_rect;
-    for (member, _) in members {
-        let Some(layer) = pictura_render::resolve_path(doc, member) else {
-            return Edit::Full;
-        };
-        if layer_has_effects(layer) {
-            return Edit::Full;
-        }
-        dirty = dirty.union(layer.rect);
-    }
-    Edit::regions(vec![dirty], false)
+    Edit::transform(
+        doc,
+        members.iter().map(|(path, _)| path.clone()).collect(),
+        orig_rect,
+    )
 }

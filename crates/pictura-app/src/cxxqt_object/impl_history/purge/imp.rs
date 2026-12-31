@@ -100,6 +100,10 @@ pub(super) fn history_new_document(
     true
 }
 
+pub(super) fn history_revision(view: &PictureView) -> u64 {
+    view.rust().session.history.revision()
+}
+
 pub(super) fn current_history_label(view: &PictureView) -> QString {
     let history = &view.rust().session.history;
     QString::from(history.label(history.index()))

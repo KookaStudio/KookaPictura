@@ -247,10 +247,8 @@ pub(super) fn image_match_color_apply(
     ) else {
         return false;
     };
-    view.as_mut().edit("Match Color", |_| match region {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    });
+    view.as_mut()
+        .edit("Match Color", |_| Edit::region_or_full(region, false));
     true
 }
 

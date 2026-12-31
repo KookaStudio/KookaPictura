@@ -635,17 +635,13 @@ fn edit_active_pattern(
             }
             return Edit::None;
         }
-        let before = pictura_render::damage::influence(doc, &path);
+        let damage = Edit::changing_layers(doc, vec![path.clone()], true);
         let (width, height) = (doc.width, doc.height);
         let changed = pictura_render::resolve_path_mut(doc, path.as_str())
             .filter(|layer| pictura_render::is_shape_layer(layer))
             .is_some_and(|layer| edit(layer, width, height));
         if changed {
-            let after = pictura_render::damage::influence(doc, &path);
-            match pictura_render::damage::union(before, after) {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            }
+            damage
         } else {
             if let Some(saved) = patterns_before {
                 doc.layer_section_extra = saved;
@@ -1078,22 +1074,14 @@ pub(super) fn shape_paste_attributes(mut view: Pin<&mut PictureView>, path: &QSt
     let path = path.to_string();
     let mut changed = false;
     view.as_mut().edit("Paste Shape Attributes", |rust| {
-        let before = rust
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| pictura_render::damage::influence(doc, &path));
         let Some(doc) = rust.session.doc.as_mut() else {
             return Edit::None;
         };
+        let damage = Edit::changing_layers(doc, vec![path.clone()], true);
         changed = pictura_render::resolve_path_mut(doc, &path)
             .is_some_and(|layer| pictura_render::paste_shape_attributes(layer, &attributes));
         if changed {
-            let after = pictura_render::damage::influence(doc, &path);
-            match pictura_render::damage::union(before, after) {
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            }
+            damage
         } else {
             Edit::None
         }

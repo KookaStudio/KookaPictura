@@ -518,7 +518,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       title indicator on detection
 - [x] Edit ▸ Fade, the post-filter opacity and blend mode (#491)
 - [x] Quick Compare (#1515): split and Single views against the opened state
-- [ ] A Clarity and Dehaze adjustment layer (#1516)
+- [x] Clarity and Dehaze adjustment layer with editable Properties, CPU midtone and haze approximations, and project-owned PSD/PSB storage. Photoshop layer interchange is unverified (#1516)
 - [x] A Light adjustment layer (#1517): the Camera Raw Light group as an
       editable layer and Image > Adjustments dialog at every depth on the CPU,
       sharing Pictura Raw's approximated tone kernel, saved under a

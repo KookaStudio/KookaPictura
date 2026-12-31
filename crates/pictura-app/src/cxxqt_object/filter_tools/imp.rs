@@ -53,10 +53,7 @@ pub(super) fn apply_filter_params(
     let outcome = if view.rust().session.quick_mask.active {
         Edit::Meta
     } else {
-        match region {
-            Some(rect) => Edit::regions(vec![rect], false),
-            None => Edit::Full,
-        }
+        Edit::region_or_full(region, false)
     };
     view.as_mut().edit("Filter", |rust| {
         rust.session.history_log_detail = crate::history_log::filter_detail(&kind_s, &params_v);
@@ -91,17 +88,10 @@ pub(super) fn filter_preview(
         apply_filter_active(&mut rust, &kind_s, &params_v, false)
     };
     let Some(region) = region else {
-        {
-            let mut rust = view.as_mut().rust_mut();
-            let _ = cancel_filter_preview(&mut rust);
-        }
-        view.as_mut().recomposite();
+        view.as_mut().restore_filter_preview();
         return false;
     };
-    match region {
-        Some(rect) => view.as_mut().refresh_region(rect),
-        None => view.as_mut().recomposite(),
-    }
+    view.as_mut().refresh_filter_region(region);
     true
 }
 
@@ -155,17 +145,10 @@ pub(super) fn filter_preview_section(
         apply_filter_active_region(&mut rust, &kind_s, &params_v, false, section)
     };
     let Some(region) = region else {
-        {
-            let mut rust = view.as_mut().rust_mut();
-            let _ = cancel_filter_preview(&mut rust);
-        }
-        view.as_mut().recomposite();
+        view.as_mut().restore_filter_preview();
         return false;
     };
-    match region {
-        Some(rect) => view.as_mut().refresh_region(rect),
-        None => view.as_mut().recomposite(),
-    }
+    view.as_mut().refresh_filter_region(region);
     true
 }
 
@@ -177,10 +160,7 @@ pub(super) fn filter_preview_cancel(mut view: Pin<&mut PictureView>) -> bool {
     let Some(region) = region else {
         return false;
     };
-    match region {
-        Some(rect) => view.as_mut().refresh_region(rect),
-        None => view.as_mut().recomposite(),
-    }
+    view.as_mut().refresh_filter_region(region);
     true
 }
 
@@ -434,10 +414,7 @@ pub(super) fn run_stack(
     let Some(region) = region else {
         return false;
     };
-    let outcome = match region {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    };
+    let outcome = Edit::region_or_full(region, false);
     if commit {
         view.as_mut().edit("Filter Gallery", |_| outcome);
         if let Some(capture) = fade_capture {
@@ -479,11 +456,7 @@ pub(super) fn filter_stack_preview(
         (!positional).then_some(visible),
     );
     if !shown {
-        {
-            let mut rust = view.as_mut().rust_mut();
-            let _ = cancel_filter_preview(&mut rust);
-        }
-        view.as_mut().recomposite();
+        view.as_mut().restore_filter_preview();
     }
     shown
 }

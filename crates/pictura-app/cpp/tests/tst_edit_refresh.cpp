@@ -9,6 +9,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QList>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -24,6 +25,7 @@
 #include "panels/channels_panel.h"
 #include "panels/history_panel.h"
 #include "panels/histogram_panel.h"
+#include "panels/layer_comps_panel.h"
 #include "panels/layers_panel_test_access.h"
 #include "panels/navigator_panel.h"
 #include "panels/paths_panel.h"
@@ -136,6 +138,10 @@ private slots:
     void aDeferredBindSurvivesClosingTheBoundDocument();
     void anEditDoesNotRebindTheDock();
     void aCommittedEditRefreshesLayersOnce();
+    void explicitRefreshConsumesPendingWork();
+    void panelBurstShowsLatestState();
+    void queuedRefreshDoesNotFollowDocumentSwitch();
+    void visibilityPatchPreservesQueuedStructure();
     void visibilityTogglePatchesRowsWithoutARebuild();
     void soloVisibilityRebuildsTheLayersPanel();
     void aStrokeCommitRefreshesPanels();
@@ -603,6 +609,87 @@ void EditRefreshTest::aCommittedEditRefreshesLayersOnce()
     closeAll(*window_);
 }
 
+void EditRefreshTest::explicitRefreshConsumesPendingWork()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Explicit"), 16, 16, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    auto* layers = window_->layersPanelForTest();
+    auto* history = window_->findChild<pictura::HistoryPanel*>();
+    QVERIFY(layers && history);
+    auto* list = history->findChild<QListWidget*>();
+    QVERIFY(list);
+    const int base = layersTest(*layers).refreshCountForTest();
+    const int rows = list->count();
+    QSignalSpy resets(list->model(), &QAbstractItemModel::modelReset);
+    QVERIFY(!window_->activeView()->add_layer_in(QString()).isEmpty());
+    layers->refresh();
+    history->refresh();
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
+    QCOMPARE(resets.count(), 1);
+    QCOMPARE(list->count(), rows + 1);
+    // negative window: neither queued nor debounced delivery may repeat the work
+    QTest::qWait(250);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
+    QCOMPARE(resets.count(), 1);
+}
+
+void EditRefreshTest::panelBurstShowsLatestState()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Burst"), 16, 16, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    auto* layers = window_->layersPanelForTest();
+    auto* history = window_->findChild<pictura::HistoryPanel*>();
+    auto* comps = window_->findChild<pictura::LayerCompsPanel*>();
+    QVERIFY(layers && history && comps && comps->listForTest());
+    QSignalSpy compResets(comps->listForTest()->model(), &QAbstractItemModel::modelReset);
+    auto* list = history->findChild<QListWidget*>();
+    QVERIFY(list);
+    const int base = layersTest(*layers).refreshCountForTest();
+    const int rows = list->count();
+    QSignalSpy resets(list->model(), &QAbstractItemModel::modelReset);
+    QVERIFY(!window_->activeView()->add_layer_in(QString()).isEmpty());
+    QVERIFY(!window_->activeView()->add_layer_in(QString()).isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(list->count(), rows + 2, 1000);
+    // negative window: the debounce must not repeat the queued model rebuilds
+    QTest::qWait(250);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
+    QCOMPARE(resets.count(), 1);
+    QCOMPARE(compResets.count(), 1);
+}
+
+void EditRefreshTest::queuedRefreshDoesNotFollowDocumentSwitch()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Outgoing"), 16, 16, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    auto* layers = window_->layersPanelForTest();
+    QVERIFY(layers);
+    QVERIFY(!window_->activeView()->add_layer_in(QString()).isEmpty());
+    const int base = layersTest(*layers).refreshCountForTest();
+    QVERIFY(window_->newDocument(QStringLiteral("Incoming"), 16, 16, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    // negative window: only the incoming surface bind may reset the model
+    QTest::qWait(250);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
+}
+
+void EditRefreshTest::visibilityPatchPreservesQueuedStructure()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Mixed"), 32, 32, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    auto* view = window_->activeView();
+    auto* layers = window_->layersPanelForTest();
+    QVERIFY(view && layers);
+    const int base = layersTest(*layers).refreshCountForTest();
+    const QString added = view->add_layer_in(QString());
+    QVERIFY(!added.isEmpty());
+    view->set_layer_visible(0, false);
+    QTRY_VERIFY_WITH_TIMEOUT(layersTest(*layers).rowExistsForTest(added), 1000);
+    QVERIFY(!layersTest(*layers).rowVisibleForTest(QStringLiteral("0")));
+    // negative window: only one snapshot may land across both timers
+    QTest::qWait(250);
+    QCOMPARE(layersTest(*layers).refreshCountForTest(), base + 1);
+}
+
 void EditRefreshTest::visibilityTogglePatchesRowsWithoutARebuild()
 {
     QVERIFY(window_->newDocument(QStringLiteral("VisibilityRefresh"), 512, 512,
@@ -714,11 +801,45 @@ void EditRefreshTest::aStrokeCommitRefreshesPanels()
     QCOMPARE(layersTest(*layers).refreshCountForTest(), midStroke);
     QVERIFY(view->end_paint());
 
+    QCoreApplication::processEvents();
+    QCOMPARE(historyList->count(), historyRows + 1);
+    QCOMPARE(historyList->currentRow(), historyRows);
     QTRY_VERIFY_WITH_TIMEOUT(layersTest(*layers).refreshCountForTest() > layerBase, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(historyList->count() > historyRows, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(histogramBins(histogram) != bins, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(navigator->thumbnailSourceImageForTest() != navigatorBefore, 1000);
     QTRY_VERIFY_WITH_TIMEOUT(channels->channelThumbnailForTest(0).toImage() != channelBefore, 1000);
+
+    // A region-only commit must invalidate even an already delivered change.
+    const int beforeEdit = historyList->count();
+    QVERIFY(!view->add_layer_in(QString()).isEmpty());
+    history->refresh();
+    QCOMPARE(historyList->count(), beforeEdit + 1);
+    QVERIFY(view->begin_paint(0xFF00FF00u, 0xFFFFFFFFu, 20, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(16.0, 16.0, 1.0));
+    QVERIFY(view->end_paint());
+    QTRY_COMPARE_WITH_TIMEOUT(historyList->count(), beforeEdit + 2, 1000);
+
+    // At capacity the previous stroke replaces the layer edit one row above
+    // the cursor. Neither the row count nor the cursor reveals that shift.
+    const int oldLimit = pictura::history_states();
+    const auto restoreLimit = qScopeGuard([oldLimit] { pictura::set_history_states(oldLimit); });
+    const int index = view->history_index();
+    pictura::set_history_states(index);
+    const int row = historyList->currentRow();
+    QVERIFY(row > 0);
+    const QString stroke = view->history_label(index);
+    QVERIFY(historyList->item(row - 1)->text() != stroke);
+    QVERIFY(view->begin_paint(0xFF0000FFu, 0xFFFFFFFFu, 20, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(48.0, 48.0, 1.0));
+    QVERIFY(view->end_paint());
+    QCoreApplication::processEvents();
+    QCOMPARE(view->history_index(), index);
+    QCOMPARE(historyList->count(), beforeEdit + 2);
+    QCOMPARE(historyList->currentRow(), row);
+    QCOMPARE(historyList->item(row - 1)->text(), stroke);
 
     closeAll(*window_);
 }

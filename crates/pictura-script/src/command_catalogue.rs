@@ -220,6 +220,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "layer.new.adjustment.layer.gradient.map",
         "layer.new.adjustment.layer.selective.color",
         "layer.new.adjustment.layer.light",
+        "layer.new.adjustment.layer.clarity.and.dehaze",
         "layer.smartObject.replaceContents",
         "layer.smartObject.exportContents",
         "layer.smartObject.convertToLinked",

@@ -9,7 +9,7 @@ use super::super::layer_codec::list_of_strings;
 use super::super::presentation::{Dirty, Presentation, Rebuild};
 use super::super::qobject;
 use super::super::state::PictureViewRust;
-use super::{changed_property_region, property_compositing};
+use super::{changed_properties, changed_property_region, property_compositing};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QStringList;
@@ -168,10 +168,10 @@ pub(super) fn commit_layer_property(
                 Edit::None
             }
         } else {
-            match changed_property_region(doc, &refs, &before) {
-                Some(Some(rect)) => Edit::regions(vec![rect], true),
-                _ => Edit::Full,
-            }
+            Edit::layers(
+                changed_properties(doc, &refs, &before).unwrap_or_default(),
+                true,
+            )
         };
         (changed, edit)
     };

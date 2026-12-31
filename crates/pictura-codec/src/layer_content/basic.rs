@@ -653,6 +653,30 @@ fn encode_short(key: [u8; 4], value: u16) -> AdjustmentData {
     }
 }
 
+/// Pictura-owned versioned block. Adobe layer interchange is unverified.
+pub fn encode_clarity_dehaze(p: pictura_core::ClarityDehazeParams) -> AdjustmentData {
+    let mut data = 1u16.to_be_bytes().to_vec();
+    data.extend_from_slice(&p.clarity.to_be_bytes());
+    data.extend_from_slice(&p.dehaze.to_be_bytes());
+    AdjustmentData {
+        key: *b"PkCD",
+        data: data.into(),
+    }
+}
+
+pub(super) fn decode_clarity_dehaze(data: &[u8]) -> Option<Adjustment> {
+    if data.len() != 6 || be_u16(data, 0)? != 1 {
+        return None;
+    }
+    let params = pictura_core::ClarityDehazeParams {
+        clarity: loc::CLARITY.read(data)?,
+        dehaze: loc::DEHAZE.read(data)?,
+    };
+    params
+        .is_valid()
+        .then_some(Adjustment::ClarityDehaze(params))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -14,7 +14,6 @@ use pictura_filters::catalogue;
 use pictura_render::Adjustment;
 
 use super::super::document_session::{FilterPreview, PreviewBaseline, PreviewSource};
-use super::super::geometry::layer_has_effects;
 use super::super::qobject::PictureView;
 use super::super::state::PictureViewRust;
 use crate::cxxqt_object::edit::structural;
@@ -348,7 +347,7 @@ pub(in crate::cxxqt_object) fn smart_preview(
     restore_preview(rust, &path);
     let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, &path)?.clone();
     let layer = plan.apply(rust.session.doc.as_mut()?)?;
-    let region = (!layer_has_effects(&layer)).then_some(layer.rect);
+    let region = influence(rust);
     rust.session.live.set_filter_preview(FilterPreview {
         layer_path: path,
         baseline: PreviewBaseline::Layer(Box::new(original)),
@@ -651,8 +650,7 @@ pub(in crate::cxxqt_object) fn route_stack(
         smart_preview(&mut rust, &steps, true)
     };
     match region {
-        Some(Some(rect)) => view.as_mut().refresh_region(rect),
-        Some(None) => view.as_mut().recomposite(),
+        Some(rect) => view.as_mut().refresh_filter_region(rect),
         None => return Some(false),
     }
     Some(true)

@@ -302,10 +302,10 @@ each layer is built and reports.
 
 `scripts/test-report.sh` is the one Qt execution path: CI and the local gates
 both call it, and it owns the optional configure, the staged `pictura`-first
-build, the self-tests, the Qt Test build tail, CTest, and the report. The two
-application self-test invocations run concurrently with each other; CTest
-starts only after both finish and the Qt Test build completes. Setting
-`PICTURA_QT_SELFTEST_OVERLAP=1` lets them overlap the build tail; it stays off
+build, one smoke run with `two_layers.psd`, the Qt Test build tail, CTest,
+and the report. CTest waits for the smoke process and the Qt Test build.
+Setting `PICTURA_QT_SELFTEST_OVERLAP=1` lets the smoke run overlap the
+build tail. It stays off
 until #1570 measures it on four vCPUs. A suite that CTest registered but that
 produced no report is a failure, named in the report — a suite that never
 started is not a silently missing line.
@@ -342,8 +342,13 @@ check asserts the platform is `offscreen`.
 done, 1 an input failed, 2 the droplet could not start. Without `--headless` it
 shows a progress window. Either way the profile is read-only.
 
-The C++ self-test is a hand-rolled sequential oracle in
-`crates/pictura-app/cpp/selftest*.cpp`. It emits one
+The C++ self-test in `crates/pictura-app/cpp/selftest.cpp` checks the platform,
+image, GPU result and white scratch document. The two-layer fixture adds two
+composition checks. The ordered editor workflow runs separately as named rows
+in `tst_editor_workflow`. Keep that suite unsharded because later checks use
+state from earlier ones.
+
+The smoke process emits one
 `pictura self-test: PASS|SKIP|FAIL <suite> <name>` token to stderr per check,
 closes with `SUMMARY passed=<n> failed=<n> skipped=<n>`, and uses the exit code
 as the failure identity: `ST_FAIL(code)` returns its code, and codes are
@@ -501,10 +506,6 @@ optimization.
 - **Add a GUI check.** Add a Qt Test case under `crates/pictura-app/cpp/tests/`
   (registered in `crates/pictura-app/cpp/tests/CMakeLists.txt`). Do not add
   `runSelfTest()` checks.
-- **Add a self-test check (shrinking path).** Put it in a `selftest_*.cpp`
-  translation unit, take the next free exit code, and register the file in
-  `cmake/sources/selftest.cmake`. Never grow `selftest.cpp`; keep within its
-  `scripts/file-size-allowlist.txt` ceiling.
 - **Keep Help > Search complete.** The Shift+Space search bar rebuilds its
   index from the live app each time it opens, so new menu commands, tools
   (the engine tool catalogue, `pictura_script::tool_catalogue`), and panels with a Window > Panels toggle (`panelToggles()`)

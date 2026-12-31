@@ -241,8 +241,24 @@ fn cmyk_round_trip(doc: &Document, rgb: &[u8]) -> (Vec<u8>, Vec<u8>) {
 /// save writes back the plates the render shows (#1964). The pixels are not
 /// changed: the renderer maps every embedded source. No-op in any other mode.
 pub fn record_placed_cmyk(doc: &mut Document, rgba: &[u8]) {
-    if doc.source.mode() != Some(ColorMode::Cmyk) {
+    let _ = record_rgba_cmyk(doc, rgba);
+}
+
+/// Paste has no embedded source to map at render time. Store the decoded
+/// colour directly in the raster while retaining the same plates as Place.
+pub(super) fn map_pasted_cmyk(doc: &mut Document, rgba: &mut [u8]) {
+    let Some(shown) = record_rgba_cmyk(doc, rgba) else {
         return;
+    };
+    let n = shown.len() / 3;
+    for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        px[..3].copy_from_slice(&[shown[i], shown[n + i], shown[2 * n + i]]);
+    }
+}
+
+fn record_rgba_cmyk(doc: &mut Document, rgba: &[u8]) -> Option<Vec<u8>> {
+    if doc.source.mode() != Some(ColorMode::Cmyk) {
+        return None;
     }
     let pixels = rgba.as_chunks::<4>().0;
     let n = pixels.len();
@@ -252,11 +268,11 @@ pub fn record_placed_cmyk(doc: &mut Document, rgba: &[u8]) {
         rgb[n + i] = px[1];
         rgb[2 * n + i] = px[2];
     }
-    record_round_trip(doc, &rgb);
+    Some(record_round_trip(doc, &rgb))
 }
 
 /// [`record_placed_cmyk`] for planar working `rgb`.
-fn record_round_trip(doc: &mut Document, rgb: &[u8]) {
+fn record_round_trip(doc: &mut Document, rgb: &[u8]) -> Vec<u8> {
     let n = rgb.len() / 3;
     let (encoded, shown) = cmyk_round_trip(doc, rgb);
     doc.source.record_cmyk_encodings((0..n).map(|i| {
@@ -270,6 +286,7 @@ fn record_round_trip(doc: &mut Document, rgb: &[u8]) {
             ],
         )
     }));
+    shown
 }
 
 /// Record [`record_placed_cmyk`]'s encodings for a decoded embedded source:

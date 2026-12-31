@@ -1,9 +1,10 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
-#include <QtWidgets/QWidget>
 
 class QToolButton;
 
@@ -17,18 +18,16 @@ struct AdjustmentKind;
 // adjustment icons. Clicking an entry emits a request; the frame creates the
 // layer and selects it so the Properties panel opens. An Alt-clicked
 // adjustment asks for the New Layer dialog first.
-class AdjustmentsPanel : public QWidget {
+class AdjustmentsPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit AdjustmentsPanel(QWidget* parent = nullptr);
 
     // A null view disables the grid (no document open).
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     void setChannelsPanel(ChannelsPanel* channels);
     void updateSelectiveColorAvailability();
-    // Refresh the document-dependent entries without changing the view.
-    void refresh();
     // The panel menu's adjustment rows land here, with the menu click's Alt state.
     void requestAdjustment(const QString& kind, bool withDialog);
 
@@ -43,6 +42,7 @@ signals:
     void fillRequested(const QString& type);
 
 private:
+    void refreshContent() override;
     QToolButton* makeButton(const AdjustmentKind& entry);
 
     PictureView* view_ = nullptr;

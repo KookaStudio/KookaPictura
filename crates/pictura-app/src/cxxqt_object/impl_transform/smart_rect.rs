@@ -116,6 +116,9 @@ impl qobject::PictureView {
             quad,
         )?;
         let _ = self.as_mut().rust_mut().session.live.take_transform();
+        let edit = self.rust().session.doc.as_ref().map_or(Edit::None, |doc| {
+            transform_group_edit(doc, members, orig_rect)
+        });
         let changed = self
             .as_mut()
             .rust_mut()
@@ -125,9 +128,6 @@ impl qobject::PictureView {
             .is_some_and(|doc| pictura_render::transform_smart_object_rect(doc, path, rect));
         if changed {
             self.as_mut().rust_mut().session.last_transform = repeat;
-            let edit = self.rust().session.doc.as_ref().map_or(Edit::Full, |doc| {
-                transform_group_edit(doc, members, orig_rect)
-            });
             self.as_mut()
                 .commit_transform_edit(history_label, true, |_| edit);
             if !self.rust().move_composite_pending() {

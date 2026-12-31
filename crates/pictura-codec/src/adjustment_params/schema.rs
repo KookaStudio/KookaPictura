@@ -182,6 +182,19 @@ pub(super) fn layout(
                 ],
             )
         }
+        Adjustment::ClarityDehaze(_) => plain(
+            "Clarity and Dehaze",
+            vec![
+                slider(
+                    "clarity",
+                    "Clarity",
+                    I16(loc::CLARITY),
+                    (-100.0, 100.0),
+                    0.0,
+                ),
+                slider("dehaze", "Dehaze", I16(loc::DEHAZE), (-100.0, 100.0), 0.0),
+            ],
+        ),
         Adjustment::Vibrance(_) => plain(
             "Vibrance",
             vec![

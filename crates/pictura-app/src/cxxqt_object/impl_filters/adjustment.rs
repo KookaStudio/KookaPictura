@@ -98,20 +98,7 @@ impl qobject::PictureView {
             None => false,
         };
         if pushed {
-            let region = self
-                .rust()
-                .session
-                .doc
-                .as_ref()
-                .and_then(|doc| pictura_render::damage::influence(doc, &created));
-            // A masked adjustment is confined to its mask; an unmasked one spans
-            // the canvas and falls back to a full recomposite.
-            let outcome = match region {
-                // Creation adds a row, so the panel must refresh even when
-                // the recomposite is limited to the new mask's region.
-                Some(rect) => Edit::regions(vec![rect], true),
-                None => Edit::Full,
-            };
+            let outcome = Edit::layer(&created, true);
             self.as_mut().edit("Adjustment", |rust| {
                 // Inserting below the top shifts every later path, so the
                 // path-keyed link sets no longer name the same layers.

@@ -1190,3 +1190,21 @@ fn new_layer_options_apply_to_adjustment_layer() {
     assert_eq!(layer.opacity, 255);
     assert!(!layer.clipping);
 }
+
+#[test]
+fn styled_filter_preview_and_cancel_have_bounds() {
+    let mut rust = state();
+    let doc = rust.session.doc.as_mut().unwrap();
+    assert!(pictura_render::set_layer_style_value(
+        doc.layers[0].as_mut(),
+        "dropShadow.on",
+        1.0
+    ));
+    let before = red(&rust);
+    let damage = apply_filter_active(&mut rust, "gaussian-blur", &[4.0], false)
+        .expect("applied")
+        .expect("bounded");
+    assert_ne!(red(&rust), before);
+    assert_eq!(cancel_filter_preview(&mut rust), Some(Some(damage)));
+    assert_eq!(red(&rust), before);
+}

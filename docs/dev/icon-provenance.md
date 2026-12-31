@@ -20,6 +20,7 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `adjustments.black-white` | `blackandwhiteadj` | `icons/adjustments.black-white.svg` | sol-study | MIT |
 | `adjustments.brightness-contrast` | `brightnessadj` | `icons/adjustments.brightness-contrast.svg` | sol-study | MIT |
 | `adjustments.channel-mixer` | `channelmixeradj` | `icons/adjustments.channel-mixer.svg` | sol-study | MIT |
+| `adjustments.clarity-dehaze` | `app-adjustments-clarity-dehaze` | `icons/adjustments.clarity-dehaze.svg` | original | MIT |
 | `adjustments.color-balance` | `colorbalanceadj` | `icons/adjustments.color-balance.svg` | sol-study | MIT |
 | `adjustments.color-lookup` | `colorlookupadj` | `icons/adjustments.color-lookup.svg` | sol-study | MIT |
 | `adjustments.curves` | `curvesadj` | `icons/adjustments.curves.svg` | sol-study | MIT |

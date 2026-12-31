@@ -1,9 +1,10 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QHash>
 #include <QtCore/QPoint>
 #include <QtGui/QIcon>
-#include <QtWidgets/QWidget>
 
 #include "preset_store.h"
 
@@ -29,7 +30,7 @@ int applyStylePreset(PictureView& view, const QStringList& paths, const QByteArr
 // applies a style to the selected layers (Shift adds, Alt deletes), dragging
 // one applies it where it is dropped, and the footer and menu create, clear,
 // rename and delete styles and manage style libraries.
-class StylesPanel : public QWidget {
+class StylesPanel : public PanelContent {
     Q_OBJECT
 
 public:
@@ -38,9 +39,7 @@ public:
     explicit StylesPanel(QWidget* parent = nullptr);
 
     void attachPresetStore(PresetStore& store);
-    void setView(PictureView* view);
-    // Re-read the active layer, for the footer's enabled state.
-    void refresh();
+    void setView(PictureView* view) override;
 
     void applyRow(int row, bool append);
     bool createStyle(const QString& name, bool includeEffects = true, bool includeBlending = true);
@@ -63,6 +62,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     void rebuild();
     void updatePresentation();
     void updateButtons();

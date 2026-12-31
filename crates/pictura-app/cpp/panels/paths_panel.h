@@ -1,9 +1,10 @@
 #pragma once
 
+#include "panel_content.h"
+
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
 
 class QLabel;
 class QListWidget;
@@ -34,18 +35,17 @@ enum class ToolId;
 // Alt-click of their buttons; a plain click repeats the last accepted
 // settings. While the path selection tools hold subpaths of the targeted
 // path, the buttons and the Subpath rows act on those alone (#1764).
-class PathsPanel : public QWidget {
+class PathsPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit PathsPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
+    void setView(PictureView* view) override;
     // Supplies the colours for Fill Path, the tools Stroke Path drives, and the
     // path selection tools' subpaths; without it Fill uses black and Stroke
     // does nothing.
     void setToolServices(ToolServices* tools) { tools_ = tools; }
-    void refresh();
 
     // The footer actions on the selected row; false when nothing happened.
     // `name` empty takes the next free "Path n".
@@ -107,6 +107,7 @@ public:
     QToolButton* strokeButtonForTest() const { return stroke_; }
 
 private:
+    void refreshContent() override;
     // A row's Qt::UserRole value: a saved path's index, or one of these.
     static constexpr int kWorkRow = -1;
     static constexpr int kShapeRow = -3;

@@ -1,6 +1,6 @@
 use super::*;
 
-use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
+use super::super::impl_filters::{apply_op_active_region, ActiveOp};
 use super::super::layer_codec::active_pixel_layer;
 use super::super::picture::{preview_level, preview_picture};
 use crate::cxxqt_object::edit::Edit;
@@ -127,17 +127,10 @@ pub(super) fn run(
         )
     };
     let Some(region) = region else {
-        {
-            let mut rust = view.as_mut().rust_mut();
-            let _ = cancel_filter_preview(&mut rust);
-        }
-        view.as_mut().recomposite();
+        view.as_mut().restore_filter_preview();
         return false;
     };
-    let outcome = match region {
-        Some(rect) => Edit::regions(vec![rect], false),
-        None => Edit::Full,
-    };
+    let outcome = Edit::region_or_full(region, false);
     match label {
         Some(label) => {
             view.as_mut().edit(label, |_| outcome);

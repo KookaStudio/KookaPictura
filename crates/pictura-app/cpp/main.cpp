@@ -53,6 +53,7 @@
 #include "fonts.h"
 #include "frame.h"
 #include "frame_droplet.h"
+#include "launch_session.h"
 #include "gpu_probe.h"
 #include "icons.h"
 #include "visual_assets.h"
@@ -428,25 +429,7 @@ int main(int argc, char* argv[])
     if (recovery) {
         frame.enableRecovery();
     }
-    // `File > Exit` / Ctrl+Q call `qApp->quit()`, which leaves the event loop
-    // without running `closeEvent`; save on the application's quit signal so
-    // every quit path persists the session. The `closeEvent` save is unchanged
-    // (and idempotent).
-    QObject::connect(&app, &QApplication::aboutToQuit, &frame,
-                     &pictura::PicturaMainWindow::cancelAllOpens);
-    QObject::connect(&app, &QApplication::aboutToQuit, &frame,
-                     &pictura::PicturaMainWindow::saveSession);
-    pictura::history_log_start();
-    const auto closeHistoryLog = [&frame] {
-        for (int i = 0; i < frame.documentCount(); ++i) {
-            if (const auto* view = frame.viewAt(i); view && view->has_document()) {
-                pictura::history_log_close(frame.documentName(i));
-            }
-        }
-        pictura::history_log_quit();
-        pictura::history_log_shutdown();
-    };
-    QObject::connect(&app, &QApplication::aboutToQuit, &frame, closeHistoryLog);
+    const auto closeHistoryLog = pictura::connectApplicationSession(app, frame);
 
     if (dropletFile && !selfTest) {
         const int status = pictura::runDroplet(frame, *dropletFile, dropletPaths, headless);
@@ -488,19 +471,6 @@ int main(int argc, char* argv[])
     }
 
     if (selfTest) {
-        // The checks exercise the full tool grid; give the scratch window enough
-        // height that the compact Tools layout is not clipped.
-        frame.resize(frame.width(), qMax(frame.height(), 1200));
-        // The checks predate Show Transform Controls being on by default and
-        // read canvas pixels with the Move tool active; run them with the box
-        // off (tst_transform_controls covers it). The state dir is temporary.
-        if (auto* tools = frame.findChild<pictura::ToolController*>()) {
-            if (auto* move = tools->optionsFor<pictura::MoveGroup>(pictura::ToolId::Move)) {
-                pictura::MoveOptions options = move->get();
-                options.showTransformControls = false;
-                move->set(options);
-            }
-        }
         const int rc = runSelfTest(app, headless, psdPath, frame, view, image,
                                    documentMode, gpu);
         if (rc != 0) {

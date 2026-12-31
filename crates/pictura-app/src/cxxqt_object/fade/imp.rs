@@ -1,14 +1,13 @@
 use super::*;
 
 use crate::cxxqt_object::edit::Edit;
-use crate::cxxqt_object::geometry::layer_has_effects;
 use crate::cxxqt_object::hit_testing::mask_editing;
 use crate::cxxqt_object::layer_codec::active_pixel_layer;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use pictura_core::{BlendMode, Layer, PsdRect};
+use pictura_core::{BlendMode, Layer};
 use pictura_filters::fade::{fade_layer, Fade};
 
 /// The last destructive effect's pixels and the current Fade values.
@@ -41,8 +40,7 @@ pub(in crate::cxxqt_object) struct FadeSnapshot {
 /// record to install after the edit transaction clears the old one.
 pub(in crate::cxxqt_object) struct AppliedFade {
     pub(in crate::cxxqt_object) label: String,
-    pub(in crate::cxxqt_object) region: PsdRect,
-    pub(in crate::cxxqt_object) full: bool,
+    pub(in crate::cxxqt_object) edit: Edit,
     pub(in crate::cxxqt_object) state: FadeState,
 }
 
@@ -158,27 +156,25 @@ pub(in crate::cxxqt_object) fn preview(
     rust: &mut PictureViewRust,
     opacity: u8,
     mode: BlendMode,
-) -> Option<(PsdRect, bool)> {
+) -> Option<Edit> {
     if !mode_allowed(rust, mode) {
         return None;
     }
-    let (path, faded, full) = {
+    let (path, faded) = {
         let state = rust.session.fade.as_ref()?;
         let faded = fade_layer(&state.original, &state.effected, &Fade { opacity, mode });
-        let full = layer_has_effects(&faded);
-        (state.path.clone(), faded, full)
+        (state.path.clone(), faded)
     };
-    install(rust, &path, faded).map(|rect| (rect, full))
+    install(rust, &path, faded)
 }
 
-pub(in crate::cxxqt_object) fn cancel(rust: &mut PictureViewRust) -> Option<(PsdRect, bool)> {
-    let (path, current, full) = {
+pub(in crate::cxxqt_object) fn cancel(rust: &mut PictureViewRust) -> Option<Edit> {
+    let (path, current) = {
         let state = rust.session.fade.as_ref()?;
         let current = state.current.clone();
-        let full = layer_has_effects(&current);
-        (state.path.clone(), current, full)
+        (state.path.clone(), current)
     };
-    install(rust, &path, current).map(|rect| (rect, full))
+    install(rust, &path, current)
 }
 
 pub(in crate::cxxqt_object) fn apply(
@@ -197,25 +193,22 @@ pub(in crate::cxxqt_object) fn apply(
             state.clone(),
         )
     };
-    let full = layer_has_effects(&faded);
-    let region = install(rust, &path, faded.clone())?;
+    let edit = install(rust, &path, faded.clone())?;
     next.current = faded;
     next.opacity = opacity;
     next.mode = mode;
     Some(AppliedFade {
         label: format!("Fade {}", next.label),
-        region,
-        full,
+        edit,
         state: next,
     })
 }
 
-fn install(rust: &mut PictureViewRust, path: &str, layer: Layer) -> Option<PsdRect> {
+fn install(rust: &mut PictureViewRust, path: &str, layer: Layer) -> Option<Edit> {
     let doc = rust.session.doc.as_mut()?;
-    let slot = pictura_render::resolve_path_mut(doc, path)?;
-    let rect = layer.rect;
-    *slot = layer;
-    Some(rect)
+    let edit = Edit::changing_layers(doc, vec![path.to_owned()], false);
+    *pictura_render::resolve_path_mut(doc, path)? = layer;
+    Some(edit)
 }
 
 fn parse_mode(key: &str) -> Option<BlendMode> {
@@ -252,20 +245,14 @@ pub(super) fn fade_preview(mut view: Pin<&mut PictureView>, opacity: i32, mode: 
         return false;
     };
     let opacity = opacity.clamp(0, 100) as u8;
-    let region = {
+    let edit = {
         let mut rust = view.as_mut().rust_mut();
         preview(&mut rust, opacity, mode)
     };
-    let Some((rect, full)) = region else {
+    let Some(edit) = edit else {
         return false;
     };
-    view.preview(|_| {
-        if full {
-            Edit::Full
-        } else {
-            Edit::regions(vec![rect], false)
-        }
-    });
+    view.preview(|_| edit);
     true
 }
 
@@ -274,44 +261,26 @@ pub(super) fn fade_apply(mut view: Pin<&mut PictureView>, opacity: i32, mode: &Q
         return false;
     };
     let opacity = opacity.clamp(0, 100) as u8;
-    let Some(AppliedFade {
-        label,
-        region,
-        full,
-        state,
-    }) = ({
+    let Some(AppliedFade { label, edit, state }) = ({
         let mut rust = view.as_mut().rust_mut();
         apply(&mut rust, opacity, mode)
-    })
-    else {
+    }) else {
         return false;
     };
-    view.as_mut().edit(&label, |_| {
-        if full {
-            Edit::Full
-        } else {
-            Edit::regions(vec![region], false)
-        }
-    });
+    view.as_mut().edit(&label, |_| edit);
     view.as_mut().rust_mut().session.fade = Some(state);
     true
 }
 
 pub(super) fn fade_cancel(mut view: Pin<&mut PictureView>) -> bool {
-    let region = {
+    let edit = {
         let mut rust = view.as_mut().rust_mut();
         cancel(&mut rust)
     };
-    let Some((rect, full)) = region else {
+    let Some(edit) = edit else {
         return false;
     };
-    view.preview(|_| {
-        if full {
-            Edit::Full
-        } else {
-            Edit::regions(vec![rect], false)
-        }
-    });
+    view.preview(|_| edit);
     true
 }
 

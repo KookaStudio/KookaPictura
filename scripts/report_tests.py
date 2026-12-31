@@ -278,160 +278,101 @@ def parse_qt_junit(xml_text):
     return suites, kept, kept_failures
 
 
-def parse_selftest_stream(text):
-    """Parse one self-test stream into (order, checks, summary).
-
-    Only the machine tokens count. Human ``key=value`` progress lines and
-    ``FAIL:`` lines do not match the token keyword grammar. ``order`` lists
-    ``(suite, name)`` keys first-seen; ``checks`` maps each key to its latest
-    record; ``summary`` is the Counts from a SUMMARY line, or None.
-    """
-    order = []
+def parse_selftest_stream(text, label="self-test", errors=None):
+    """Validate raw token counts before reducing duplicate outcomes by name."""
+    if errors is None:
+        errors = []
     checks = {}
-    summary = None
-    for raw in text.splitlines():
-        match = TOKEN_PREFIX_RE.match(raw.strip())
-        if not match:
-            continue
-        keyword = match.group(1)
-        rest = (match.group(2) or "").strip()
-        if keyword == "SUMMARY":
-            match = SUMMARY_RE.fullmatch(rest)
-            if match:
-                summary = Counts(int(match.group(1)), int(match.group(2)), int(match.group(3)))
-            continue
-        if keyword == "SUITE":
-            continue
-        parts = rest.split(None, 2)
-        if len(parts) < 2:
-            continue
-        key = (parts[0], parts[1])
-        tail = parts[2] if len(parts) == 3 else ""
-        record = {"status": keyword, "code": "", "message": "", "detail": ""}
-        if keyword == "FAIL" and tail:
-            bits = tail.split(None, 1)
-            record["code"] = bits[0]
-            record["message"] = bits[1] if len(bits) == 2 else ""
-        elif keyword in ("PASS", "SKIP"):
-            record["detail"] = tail
-        if key not in checks:
-            order.append(key)
-        checks[key] = record
-    return order, checks, summary
-
-
-def validate_selftest_stream(text, label):
-    errors = []
     counts = Counts()
     summary = None
-    summary_count = 0
     closed = False
     for raw in text.splitlines():
         match = TOKEN_PREFIX_RE.match(raw.strip())
         if not match:
             continue
-        keyword = match.group(1)
-        rest = (match.group(2) or "").strip()
+        keyword, body = match.groups()
         if closed:
             errors.append(f"{label}: self-test token after SUMMARY")
             if keyword == "SUMMARY":
-                summary_count += 1
+                errors.append(f"{label}: self-test stream has multiple SUMMARY tokens")
             continue
+        rest = (body or "").strip()
         if keyword == "SUMMARY":
-            summary_count += 1
-            parsed = SUMMARY_RE.fullmatch(rest)
-            if parsed is None:
-                errors.append(f"{label}: invalid SUMMARY: {raw.strip()}")
-            else:
-                summary = Counts(int(parsed.group(1)), int(parsed.group(2)), int(parsed.group(3)))
             closed = True
+            parsed = SUMMARY_RE.fullmatch(rest)
+            if parsed:
+                summary = Counts(*map(int, parsed.groups()))
+            else:
+                errors.append(f"{label}: invalid SUMMARY: {raw.strip()}")
             continue
-        if keyword == "PASS":
-            counts.passed += 1
-        elif keyword == "FAIL":
+        if keyword == "SUITE":
+            continue
+        parts = rest.split(None, 2)
+        if len(parts) < 2:
+            errors.append(f"{label}: malformed {keyword} token: {raw.strip()}")
+            continue
+        key = tuple(parts[:2])
+        tail = parts[2] if len(parts) == 3 else ""
+        if keyword == "FAIL":
             counts.failed += 1
         elif keyword == "SKIP":
             counts.skipped += 1
-        if keyword in ("PASS", "SKIP", "FAIL"):
-            parts = rest.split(None, 2)
-            if len(parts) < 2:
-                errors.append(f"{label}: malformed {keyword} token: {raw.strip()}")
-    if summary_count == 0:
+        else:
+            counts.passed += 1
+        if key not in checks or checks[key][0] != "FAIL":
+            checks[key] = (keyword, tail)
+
+    if not closed:
         errors.append(f"{label}: self-test stream has no SUMMARY (truncated)")
-    elif summary_count > 1:
-        errors.append(f"{label}: self-test stream has multiple SUMMARY tokens")
-    if summary is not None and (
-        counts.passed != summary.passed
-        or counts.failed != summary.failed
-        or counts.skipped != summary.skipped
+    if summary and (summary.passed, summary.failed, summary.skipped) != (
+        counts.passed, counts.failed, counts.skipped
     ):
         errors.append(
             f"{label}: SUMMARY counts {summary.passed}/{summary.failed}/{summary.skipped} "
             f"do not match tokens {counts.passed}/{counts.failed}/{counts.skipped}"
         )
-    return errors, summary, counts
+    return checks, summary
 
 
 def merge_selftest_streams(texts):
-    """Merge self-test streams, deduping checks by (suite, name).
+    return _merge_captures([parse_selftest_stream(text) for text in texts])
 
-    A single complete stream keeps its SUMMARY as the layer total. A check
-    present in several runs is counted once. The last stream's status wins only
-    among PASS and SKIP: a FAIL in any capture stays a failure, so a later
-    passing run cannot erase an earlier red one. Multi-stream layer totals are
-    recomputed from the merged unique checks. Returns ({suite: Counts}, totals,
-    [(label, message)], entries) where ``entries`` is
-    ``[(suite, name, status, detail)]`` in stream order.
-    """
-    texts = list(texts)
-    single_summary = None
-    order = []
+
+def _merge_captures(captures):
+    """Keep the original order and never let a later capture erase a failure."""
     merged = {}
-    for text in texts:
-        stream_order, checks, summary = parse_selftest_stream(text)
-        if len(texts) == 1:
-            single_summary = summary
-        for key in stream_order:
-            if key not in merged:
-                order.append(key)
-                merged[key] = checks[key]
-                continue
-            previous = merged[key]
-            if previous["status"] == "FAIL" and checks[key]["status"] != "FAIL":
-                continue
-            merged[key] = checks[key]
+    for checks, _summary in captures:
+        for key, record in checks.items():
+            if key not in merged or merged[key][0] != "FAIL":
+                merged[key] = record
 
     suites = {}
     entries = []
     failures = []
-    for key in order:
-        suite, name = key
-        record = merged[key]
+    for (suite, name), (status, detail) in merged.items():
         counts = suites.setdefault(suite, Counts())
-        status = record["status"]
         if status == "PASS":
             counts.passed += 1
-            entries.append((suite, name, "pass", record["detail"]))
         elif status == "SKIP":
             counts.skipped += 1
-            entries.append((suite, name, "skip", record["detail"]))
         else:
             counts.failed += 1
-            entries.append((suite, name, "fail", ""))
             label = f"{suite}::{name}"
-            if record["code"]:
-                label += f" (exit {record['code']})"
-            failures.append((label, record["message"]))
+            parts = detail.split(None, 1)
+            if parts:
+                label += f" (exit {parts[0]})"
+            failures.append((label, parts[1] if len(parts) == 2 else ""))
+            detail = ""
+        entries.append((suite, name, status.lower(), detail))
 
-    totals = sum_counts(suites)
-    if single_summary is not None:
-        totals = single_summary
+    summary = captures[0][1] if len(captures) == 1 else None
+    totals = summary or sum_counts(suites)
     return suites, totals, failures, entries
 
 
 def selftest_summaries(texts):
     """The parsed SUMMARY of each capture, in the order given, or None."""
-    return [parse_selftest_stream(text)[2] for text in texts]
+    return [parse_selftest_stream(text)[1] for text in texts]
 
 
 def parse_selftest(text):
@@ -621,26 +562,22 @@ def build_layers(args, errors):
         layers.append(Layer("Rust tests (nextest)", rust_suites, entries=rust_entries))
 
     if args.selftest:
-        texts = []
-        labels = []
+        streams = []
         captures = []
         for path in args.selftest:
             text = _read(path, errors)
             if text is None:
                 continue
-            stream_errors, summary, _raw_counts = validate_selftest_stream(text, path)
-            errors.extend(stream_errors)
-            if summary is not None and summary.failed:
-                _order, checks, _summary = parse_selftest_stream(text)
-                if not any(record["status"] == "FAIL" for record in checks.values()):
-                    failures.append(
-                        (os.path.basename(path), f"SUMMARY reports {summary.failed} failed check(s)")
-                    )
-            texts.append(text)
-            labels.append(os.path.basename(path))
-            captures.append(summary)
-        if texts:
-            suites, totals, selftest_failures, entries = merge_selftest_streams(texts)
+            checks, summary = parse_selftest_stream(text, path, errors)
+            streams.append((checks, summary))
+            if summary is None:
+                continue
+            label = os.path.basename(path)
+            captures.append((label, summary))
+            if summary.failed and not any(status == "FAIL" for status, _ in checks.values()):
+                failures.append((label, f"SUMMARY reports {summary.failed} failed check(s)"))
+        if streams:
+            suites, totals, selftest_failures, entries = _merge_captures(streams)
             if suites or totals.total():
                 layers.append(
                     Layer(
@@ -648,11 +585,7 @@ def build_layers(args, errors):
                         suites,
                         totals,
                         entries=entries,
-                        captures=[
-                            (label, counts)
-                            for label, counts in zip(labels, captures)
-                            if counts is not None
-                        ],
+                        captures=captures,
                     )
                 )
             failures.extend(selftest_failures)
@@ -1048,7 +981,7 @@ def run_self_check():
     # Truncation: a capture that never reached its SUMMARY, end to end through
     # build_layers (which records it in errors) and exit_code.
     truncated = "pictura self-test: PASS core only_ran ok\n"
-    assert parse_selftest_stream(truncated)[2] is None, (
+    assert parse_selftest_stream(truncated)[1] is None, (
         "a truncated capture must not yield a summary"
     )
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -1165,6 +1098,16 @@ def run_self_check():
             single_layers[0].totals
         )
         assert exit_code(single_failures, single_errors) == 1, single_failures
+
+    fail_then_pass = (
+        "pictura self-test: FAIL core startup 2 blank\n"
+        "pictura self-test: PASS core startup late diagnostic\n"
+        "pictura self-test: SUMMARY passed=1 failed=1 skipped=0\n"
+    )
+    errors = []
+    parsed = parse_selftest_stream(fail_then_pass, "smoke", errors)
+    assert not errors, errors
+    assert _merge_captures([parsed])[2] == [("core::startup (exit 2)", "blank")]
 
     # Per-capture lines render beside the merged subtotal.
     capture_layer = Layer(

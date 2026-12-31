@@ -5,6 +5,55 @@
 //! into one comparison space (planar, 8-bit is enough for M0) and apply a
 //! per-operation-class tolerance.
 
+/// Source checkout at collection time. Run profiles from a freshly built tree.
+pub fn cold_revision() -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !root.join(".git").exists() {
+        return "unknown".into();
+    }
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .current_dir(&root)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .args(args)
+            .output()
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    };
+    let head = git(&["rev-parse", "--verify", "HEAD"]);
+    let status = git(&["status", "--porcelain=v1", "--untracked-files=normal"]);
+    checkout_revision(head.as_deref(), status.as_deref())
+}
+
+fn checkout_revision(head: Option<&str>, status: Option<&str>) -> String {
+    let Some(head) = head else {
+        return "unknown".into();
+    };
+    let state = match status {
+        Some("") => "clean",
+        Some(_) => "dirty",
+        None => "unknown",
+    };
+    format!("{head}-{state}")
+}
+
+/// Build configuration shared by the engine and application test binaries.
+pub const COLD_BUILD: &str = env!("COLD_BUILD");
+
+/// Anonymous workload identity. Stream large private documents outside timing.
+pub fn cold_input_id(kind: &str, mut input: impl std::io::Read) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    std::io::copy(&mut input, &mut hash).expect("read profile input");
+    format!("{kind}-{:x}", hash.finalize())
+}
+
 /// Result of comparing two same-shaped buffers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diff {
@@ -75,6 +124,17 @@ pub fn hash_bytes(bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cold_revision_tracks_checkout_state() {
+        let head = Some("abc123");
+        assert_eq!(checkout_revision(head, Some("")), "abc123-clean");
+        for status in [" M private", "M  private", "?? private"] {
+            assert_eq!(checkout_revision(head, Some(status)), "abc123-dirty");
+        }
+        assert_eq!(checkout_revision(head, None), "abc123-unknown");
+        assert_eq!(checkout_revision(None, Some("")), "unknown");
+    }
 
     #[test]
     fn tolerance_boundary_passes_at_and_fails_above() {

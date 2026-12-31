@@ -48,6 +48,10 @@
       "glyph": "channelmixeradj",
       "asset": "icons/adjustments.channel-mixer.svg"
     },
+    "adjustments.clarity-dehaze": {
+      "glyph": "app-adjustments-clarity-dehaze",
+      "asset": "icons/adjustments.clarity-dehaze.svg"
+    },
     "adjustments.color-balance": {
       "glyph": "colorbalanceadj",
       "asset": "icons/adjustments.color-balance.svg"
@@ -1397,6 +1401,13 @@
       "path": "icons/actions.modalPartial.svg",
       "description": "Modal panel art ial",
       "tags": ["action", "actions", "art", "ial", "modal", "panel"],
+      "source": "original",
+      "license": "MIT"
+    },
+    "app-adjustments-clarity-dehaze": {
+      "path": "icons/adjustments.clarity-dehaze.svg",
+      "description": "Clarity and Dehaze",
+      "tags": ["adjustment", "clarity", "dehaze", "sun"],
       "source": "original",
       "license": "MIT"
     },

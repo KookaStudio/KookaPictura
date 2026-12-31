@@ -255,7 +255,7 @@ pub(super) fn commit_start(
         quick_state: Some(state),
         deselect_on_commit: false,
         vanishing_planes: None,
-        restore_composite: false,
+        restore_region: None,
         last_filter,
         label,
     });

@@ -54,7 +54,7 @@ QAction* findMenuAction(QMenu* menu, const QString& id)
 } // namespace
 
 ParagraphPanel::ParagraphPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(4, 4, 4, 4);
@@ -174,7 +174,7 @@ QSize ParagraphPanel::minimumSizeHint() const
     return QSize(0, QWidget::minimumSizeHint().height());
 }
 
-void ParagraphPanel::refresh()
+void ParagraphPanel::refreshContent()
 {
     TextSession* session = openSession();
     const bool type = session || hasTypeLayer();

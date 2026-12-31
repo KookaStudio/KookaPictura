@@ -41,6 +41,11 @@ int index(const PictureView& view)
     return view.history_index();
 }
 
+quint64 revision(const PictureView& view)
+{
+    return history_revision(view);
+}
+
 QString label(const PictureView& view, int i)
 {
     return view.history_label(i);

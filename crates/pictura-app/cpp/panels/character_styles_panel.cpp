@@ -34,7 +34,7 @@ QToolButton* footerButton(QWidget* parent, const char* iconId, const QString& ti
 } // namespace
 
 CharacterStylesPanel::CharacterStylesPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -86,7 +86,7 @@ void CharacterStylesPanel::setView(PictureView* view)
     refresh();
 }
 
-void CharacterStylesPanel::refresh()
+void CharacterStylesPanel::refreshContent()
 {
     const QSignalBlocker blocker(list_);
     updating_ = true;

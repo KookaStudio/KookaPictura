@@ -55,10 +55,10 @@ pub use replace_color::{
 };
 pub use types::{
     AdjustError, Adjustment, AutoKind, BlackWhiteParams, BrightnessContrastParams,
-    ChannelMixerParams, ColorBalanceMode, ColorBalanceParams, ColorLookupKind, ColorLookupParams,
-    CurvesParams, ExposureParams, GradientFillParams, GradientKind, GradientMapParams,
-    GradientStop, HueRange, HueSaturationParams, LevelsChannel, LevelsParams, LightParams, Lut3d,
-    OpacityStop, PatternFillParams, PhotoFilterParams, SelectiveColorMethod, SelectiveColorParams,
-    SelectiveRange, ShadowsHighlightsOptions, ShadowsHighlightsParams, VariationsBand,
-    VariationsParams, VibranceParams,
+    ChannelMixerParams, ClarityDehazeParams, ColorBalanceMode, ColorBalanceParams, ColorLookupKind,
+    ColorLookupParams, CurvesParams, ExposureParams, GradientFillParams, GradientKind,
+    GradientMapParams, GradientStop, HueRange, HueSaturationParams, LevelsChannel, LevelsParams,
+    LightParams, Lut3d, OpacityStop, PatternFillParams, PhotoFilterParams, SelectiveColorMethod,
+    SelectiveColorParams, SelectiveRange, ShadowsHighlightsOptions, ShadowsHighlightsParams,
+    VariationsBand, VariationsParams, VibranceParams,
 };

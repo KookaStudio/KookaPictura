@@ -982,9 +982,9 @@ void LayersPanelTest::fillAdjustmentMenu()
         QStringLiteral("Photo Filter…"),       QStringLiteral("Channel Mixer…"),
         QStringLiteral("Color Lookup…"),       QStringLiteral("Invert"),
         QStringLiteral("Posterize…"),          QStringLiteral("Threshold…"),
-        QStringLiteral("Gradient Map…"),       QStringLiteral("Selective Color…"), QStringLiteral("Light…")};
+        QStringLiteral("Gradient Map…"),       QStringLiteral("Selective Color…"),
+        QStringLiteral("Light…"),              QStringLiteral("Clarity and Dehaze…")};
     QCOMPARE(texts, expected);
-
     QAction* pattern = nullptr;
     for (QAction* action : menu->actions()) {
         if (action->text() == QStringLiteral("Pattern…")) {

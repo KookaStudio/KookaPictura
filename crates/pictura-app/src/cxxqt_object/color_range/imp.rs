@@ -512,8 +512,9 @@ fn apply_range(
             mask.rect = whole(doc);
             mask.default_color = 0;
             mask.data = Some(shape.data);
+            let edit = Edit::mask_change(doc, &path);
             if pictura_render::replace_layer_mask(doc, &path, mask) {
-                Edit::Full
+                edit
             } else {
                 Edit::None
             }

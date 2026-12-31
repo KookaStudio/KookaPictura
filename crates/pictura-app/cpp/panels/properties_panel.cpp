@@ -92,7 +92,7 @@ QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString&
 } // namespace
 
 PropertiesPanel::PropertiesPanel(QWidget* parent)
-    : QWidget(parent)
+    : PanelContent(parent)
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -513,7 +513,7 @@ QString PropertiesPanel::activePath() const
     return QString();
 }
 
-void PropertiesPanel::refresh()
+void PropertiesPanel::refreshContent()
 {
     const QString path = activePath();
     const bool pageChanged = path != path_;

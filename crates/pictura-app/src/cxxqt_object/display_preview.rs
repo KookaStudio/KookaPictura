@@ -68,14 +68,7 @@ impl DisplayPreview {
         if self.level.is_some_and(|level| level > 0) {
             return Edit::Full;
         }
-        let mut rects = Vec::with_capacity(self.paths.len());
-        for path in &self.paths {
-            match pictura_render::damage::influence(doc, path) {
-                Some(rect) => rects.push(rect),
-                None => return Edit::Full,
-            }
-        }
-        Edit::regions(rects, true)
+        Edit::in_place(doc, &self.paths, true)
     }
 }
 

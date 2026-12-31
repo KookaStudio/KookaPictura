@@ -1,7 +1,6 @@
 #pragma once
 
-#include <QtCore/QMetaObject>
-#include <QtWidgets/QWidget>
+#include "panel_content.h"
 
 class QListWidget;
 class QListWidgetItem;
@@ -12,14 +11,13 @@ namespace pictura {
 
 class PictureView;
 
-class LayerCompsPanel : public QWidget {
+class LayerCompsPanel : public PanelContent {
     Q_OBJECT
 
 public:
     explicit LayerCompsPanel(QWidget* parent = nullptr);
 
-    void setView(PictureView* view);
-    void refresh();
+    void setView(PictureView* view) override;
     void updatePanelMenu(QMenu* menu);
 
     bool createComp(bool skipDialog = false);
@@ -41,6 +39,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void refreshContent() override;
     void addLastRow();
     void refreshControls();
     void selectCompId(int id);
@@ -59,7 +58,6 @@ private:
     QToolButton* next_ = nullptr;
     QToolButton* update_ = nullptr;
     QToolButton* delete_ = nullptr;
-    QMetaObject::Connection viewConnection_;
     int recordBits_ = 1;
     bool updating_ = false;
 };
