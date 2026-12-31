@@ -351,6 +351,8 @@ jobs:
 
 
   qt-headless:
+    env:
+      CXX: g++
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
@@ -363,7 +365,8 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - name: Install Qt with TIFF support
+      - &qt_tiff
+        name: Install Qt with TIFF support
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.1'
@@ -445,7 +448,8 @@ jobs:
             echo "restored_bytes=$restored_bytes"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Provide the TIFF runtime for Qt
+      - &tiff_runtime
+        name: Provide the TIFF runtime for Qt
         # The runtime must exist before the shared executor reaches CTest,
         # because CTest inherits LD_LIBRARY_PATH from the step that runs it.
         run: |
@@ -463,7 +467,7 @@ jobs:
       - name: Configure, build, self-test, CTest, report
         # One shared Qt executor owns the stage order; CI keeps only the setup
         # above. It requests the whole runner CPU count, and an explicit
-        # CTEST_PARALLEL_LEVEL still wins. CI compiles every source without
+        # CTEST_PARALLEL_LEVEL still wins. GCC compiles every source without
         # precompiled headers, so a header a local PCH would mask cannot reach
         # the release build.
         run: |
@@ -480,6 +484,11 @@ jobs:
             --cmake-arg "-DFETCHCONTENT_BASE_DIR=$GITHUB_WORKSPACE/build/fetchcontent" \
             --cmake-arg -DPICTURA_CARGO_JSON_REPORT=ON \
             2>&1 | tee "$RUNNER_TEMP/qt-build.log"
+
+      - name: Verify the GCC build without precompiled headers
+        run: |
+          grep -F 'set(CMAKE_CXX_COMPILER_ID "GNU")' build/CMakeFiles/*/CMakeCXXCompiler.cmake
+          test ! -e build/CMakeFiles/pictura_shell.dir/cmake_pch.hxx.gch
 
       - name: Measure Qt build
         id: build_measure
@@ -663,3 +672,47 @@ jobs:
           name: qt-build-cache-metrics
           path: ${{ runner.temp }}/qt-build-cache-metrics.json
           if-no-files-found: error
+
+  # Exercise the developer default in a fresh tree. Only qt-headless owns
+  # the GCC build cache, timing artifacts and cache measurements.
+  qt-clang:
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.cpp != 'false'))
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      SCCACHE_GHA_RW_MODE: READ_ONLY
+    steps:
+      - *checkout
+      - *toolchain
+      - name: Add LLVM's signed Ubuntu 24.04 repository
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://apt.llvm.org/llvm-snapshot.gpg.key --output "$RUNNER_TEMP/llvm.asc"
+          sudo install -m 0644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
+          echo 'deb [signed-by=/etc/apt/keyrings/llvm.asc,6084F3CF814B57C1CF12EFD515CF4D18AF4F7421] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main' \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list
+      - *apt
+      - name: Install Clang 23
+        run: sudo apt-get install -y --no-install-recommends clang-23
+      - *qt_tiff
+      - *sccache
+      - *tiff_runtime
+      - name: Check compiler selection and overrides
+        run: python3 scripts/check-clang-selection.py --self-check
+      - name: Build with the default compiler and PCH, then run all Qt tests
+        run: |
+          unset CXX
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export PICTURA_CPU_BUDGET_PERCENT=100
+          bash scripts/test-report.sh never --qt-only --configure --build \
+            --cmake-arg -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            --cmake-arg -DBUILD_TESTING=ON
+      - name: Verify the selected Clang, test scheduling and shell PCH
+        run: |
+          python3 scripts/check-clang-selection.py --build-dir build
+          test -s build/CMakeFiles/pictura_shell.dir/cmake_pch.hxx.pch

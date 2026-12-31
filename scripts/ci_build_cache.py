@@ -36,7 +36,7 @@ BUILD_INPUTS = (
 )
 VERSION_COMMANDS = (
     ("rustc", "-vV"),
-    ("c++", "--version"),
+    ("g++", "--version"),
     ("cmake", "--version"),
     ("ninja", "--version"),
     ("mold", "--version"),

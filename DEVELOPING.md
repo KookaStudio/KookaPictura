@@ -758,7 +758,20 @@ restore your usual launch commands.
 
 ## Speeding up local builds
 
-The C++ build has three automatic fast paths. On ELF platforms, C++ links use
+A fresh native Linux build with a single-configuration generator such as Ninja,
+`BUILD_TESTING=ON` (the default) and Release or RelWithDebInfo (the default)
+prefers **Clang 23**. CMake looks for `clang++-23`, then `clang++` on PATH
+(including Arch's unversioned driver), checking the reported major version.
+Clang is optional. If neither matches, normal CMake compiler discovery applies.
+Corrosion passes the selected compiler to Cargo for the C++ bridge.
+
+An existing build tree keeps its compiler. Start in a new build directory to
+pick up the preference or choose GCC with `CXX=g++` or
+`-DCMAKE_CXX_COMPILER=g++` on the first configure. Explicit toolchains, cross
+builds, Debug, multi-configuration generators and packaging builds with
+`BUILD_TESTING=OFF` retain their usual compiler selection.
+
+On ELF platforms, C++ links use
 `mold` when the compiler accepts `-fuse-ld=mold`, then `lld`, then the compiler
 default; macOS and Windows keep the native linker. A build directory that cached
 an explicit `-DCMAKE_EXE_LINKER_FLAGS` needs `-U CMAKE_EXE_LINKER_FLAGS` (or a
