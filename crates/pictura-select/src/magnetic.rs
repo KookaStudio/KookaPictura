@@ -753,6 +753,7 @@ mod tests {
     fn tiled_edge_map_matches_the_buffer() {
         let image = noise(613, 541, 4);
         let (w, h) = (image.width as usize, image.height as usize);
+        let fetch: OwnedTileFetch = Arc::new(crate::source::test_support::fetch_of(&image));
         for bands in [1usize, 2, 100, 541] {
             let mut peak = EdgePeak::new(image.width, image.height);
             let mut top = 0;
@@ -771,10 +772,8 @@ mod tests {
                 top += rows;
             }
             let whole = EdgeMap::from_buffer(&image, 20);
-            let owned = image.clone();
-            let fetch: OwnedTileFetch =
-                Arc::new(move |tx, ty| crate::source::test_support::fetch_of(&owned)(tx, ty));
-            let tiled = EdgeMap::from_tiles(image.width, image.height, 20, peak.peak(), fetch);
+            let tiled =
+                EdgeMap::from_tiles(image.width, image.height, 20, peak.peak(), fetch.clone());
             let field = whole.field.as_ref().expect("a field");
             assert_eq!(peak.peak().to_bits(), field.peak.to_bits(), "bands {bands}");
             for i in (0..w * h).step_by(7) {

@@ -158,8 +158,24 @@ impl<'a> PixelReader<'a> {
 pub(crate) mod test_support {
     use super::*;
 
-    /// A tile fetch over `img` (planar RGB or RGBA), for the identity tests.
-    pub(crate) fn fetch_of(img: &PixelBuffer) -> impl Fn(usize, usize) -> Arc<[u8]> + Sync + '_ {
+    /// Prepare the fixed composite once. Readers still fetch on every cache miss.
+    pub(crate) fn fetch_of(img: &PixelBuffer) -> impl Fn(usize, usize) -> Arc<[u8]> + Sync {
+        let cols = (img.width as usize).div_ceil(TILE);
+        let rows = (img.height as usize).div_ceil(TILE);
+        let direct = direct_fetch(img);
+        let mut tiles = Vec::with_capacity(cols * rows);
+        for ty in 0..rows {
+            for tx in 0..cols {
+                tiles.push(direct(tx, ty));
+            }
+        }
+        move |tx, ty| {
+            assert!(tx < cols && ty < rows);
+            Arc::clone(&tiles[ty * cols + tx])
+        }
+    }
+
+    fn direct_fetch(img: &PixelBuffer) -> impl Fn(usize, usize) -> Arc<[u8]> + '_ {
         move |tx, ty| {
             let (w, h) = (img.width as usize, img.height as usize);
             let (x0, y0) = (tx * TILE, ty * TILE);
@@ -180,6 +196,47 @@ pub(crate) mod test_support {
                 }
             }
             out.into()
+        }
+    }
+
+    #[test]
+    fn prepared_tile_fetch_matches_direct_fetch() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let (w, h) = (TILE + 3, TILE + 2);
+        let n = w * h;
+        for channels in [3, 4] {
+            let data: Vec<u8> = (0..n * channels as usize)
+                .map(|i| (i * 17 + (i / n) * 31) as u8)
+                .collect();
+            let img = PixelBuffer {
+                width: w as u32,
+                height: h as u32,
+                channels,
+                data: data.into(),
+            };
+            let prepared = fetch_of(&img);
+            let direct = direct_fetch(&img);
+            for (tx, ty) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let tile = prepared(tx, ty);
+                assert_eq!(tile, direct(tx, ty));
+                assert!(Arc::ptr_eq(&tile, &prepared(tx, ty)));
+            }
+
+            let calls = AtomicUsize::new(0);
+            let counted = |tx, ty| {
+                calls.fetch_add(1, Ordering::Relaxed);
+                prepared(tx, ty)
+            };
+            let mut reader = PixelReader::new(ImageSource::Tiles {
+                fetch: &counted,
+                width: img.width,
+                height: img.height,
+            });
+            for (x, expected) in [(TILE - 1, 1), (TILE, 2), (w - 1, 2), (TILE - 1, 3)] {
+                assert_eq!(reader.rgb(x, h - 1), crate::rgb_at(&img, (h - 1) * w + x));
+                assert_eq!(calls.load(Ordering::Relaxed), expected);
+            }
         }
     }
 }

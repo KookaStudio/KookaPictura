@@ -278,6 +278,15 @@ openspec validate --all --strict
 bash scripts/check-openspec-archived.sh          # zero-open change gate
 ```
 
+Rust CI runs two independent jobs. `test-workspace` runs the full workspace,
+while `test-renderer` runs `-p pictura-render` alone so Cargo feature
+unification cannot hide a dependency on `test-oracle`. The required `test`
+check waits for both. Each job installs the external comparison tools and
+uses a separate compiled-target cache. Download `nextest-junit` for the
+workspace or `renderer-junit` for the standalone suite. Each artifact includes
+JUnit, the oracle skip log and Cargo's per-crate HTML timing report from the
+same nextest invocation. A warm cache can leave few crates to compile.
+
 Oracle suites self-skip when `magick` / `psd-tools` are absent. Profiling and
 GPU tests are `#[ignore]`d with a reason string and run with
 `--ignored --nocapture`. A test that needs a Vulkan device is

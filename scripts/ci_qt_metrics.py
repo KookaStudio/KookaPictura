@@ -258,7 +258,7 @@ def check_workflow():
     assert "cache_mode: ${{ steps.cache_policy.outputs.mode }}" in workflow
     assert "python3 scripts/ci_qt_metrics.py --cache-policy" in workflow
     assert "SCCACHE_GHA_RW_MODE" not in workflow.split("jobs:", 1)[0]
-    for name in ("lint", "test", "gpu-parity", "windows-render", "qt-build"):
+    for name in ("lint", "test-workspace", "test-renderer", "gpu-parity", "windows-render", "qt-build"):
         job = workflow.split(f"  {name}:\n", 1)[1].split("    steps:", 1)[0]
         assert "needs: changes" in job
         value = "&cache_mode ${{ needs.changes.outputs.cache_mode || 'READ_ONLY' }}" if name == "lint" else "*cache_mode"

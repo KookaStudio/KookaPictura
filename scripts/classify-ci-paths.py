@@ -102,6 +102,9 @@ def self_check() -> None:
         ([".github/workflows/ci.yml"], {
             "rust": True, "cpp": True, "render": True, "docs": False,
         }),
+        (["scripts/ci_rust_tests.py"], {
+            "rust": True, "cpp": True, "render": False, "docs": False,
+        }),
         (["README.md"], docs_only),
         (["docs/guide.md", "openspec/config.yaml"], docs_only),
         (["crates/pictura-app/cpp/panel.cpp", "crates/pictura-render/src/lib.rs"], {
