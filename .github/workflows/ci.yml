@@ -30,11 +30,17 @@ env:
   CARGO_INCREMENTAL: 0
   RUSTC_WRAPPER: sccache
   SCCACHE_GHA_ENABLED: "true"
-  # sccache stores one cache entry per object, so every PR writing its own
-  # scope pushed the repo past its cache limit and the GHA backend began
-  # refusing writes (#1827). PRs read master's entries; only master writes,
-  # matching rust-cache's save-if below.
-  SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/master' && 'READ_WRITE' || 'READ_ONLY' }}
+  # Keep the daemon alive through linker and self-test gaps. GitHub scopes
+  # object writes to the PR merge ref, with master available for reads.
+  SCCACHE_IDLE_TIMEOUT: "3600"
+  SCCACHE_GHA_RW_MODE: >-
+    ${{ (github.ref == 'refs/heads/master' ||
+         (github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.type == 'User' &&
+          !endsWith(github.actor, '[bot]') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+        && 'READ_WRITE' || 'READ_ONLY' }}
 
 jobs:
   changes:
@@ -284,12 +290,13 @@ jobs:
         run: sudo apt-get install -y mesa-vulkan-drivers libvulkan1
 
       - *sccache
-      # gpu-parity and qt-headless cache only the registry; qt-headless builds
-      # its Rust through Corrosion into the CMake tree, outside target/.
+      # Both Qt jobs build through Corrosion outside target/.
       - &rustcache
         uses: Swatinem/rust-cache@v2
         with:
           cache-targets: "false"
+          shared-key: linux-registry
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - uses: taiki-e/install-action@nextest
 
@@ -353,6 +360,7 @@ jobs:
   qt-headless:
     env:
       CXX: g++
+      QT_ARTIFACT_SUFFIX: ""
     runs-on: ubuntu-24.04
     needs: changes
     if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
@@ -473,6 +481,7 @@ jobs:
         run: |
           export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export PICTURA_CPU_BUDGET_PERCENT=100
+          export PICTURA_SCCACHE_STATS="$RUNNER_TEMP/qt-sccache.json"
           export PICTURA_CTEST_REGISTRATION_FILE="$RUNNER_TEMP/qt-ctest.json"
           set -o pipefail
           bash scripts/test-report.sh never --qt-only --configure --build \
@@ -490,39 +499,17 @@ jobs:
           grep -F 'set(CMAKE_CXX_COMPILER_ID "GNU")' build/CMakeFiles/*/CMakeCXXCompiler.cmake
           test ! -e build/CMakeFiles/pictura_shell.dir/cmake_pch.hxx.gch
 
-      - name: Measure Qt build
-        id: build_measure
-        if: ${{ always() && !cancelled() }}
-        run: |
-          if [ ! -f "$RUNNER_TEMP/qt-build.log" ]; then exit 0; fi
-          python3 scripts/ci_build_cache.py build-summary \
-            --log "$RUNNER_TEMP/qt-build.log" --github-output "$GITHUB_OUTPUT"
-          stats="$RUNNER_TEMP/qt-sccache-stats.txt"
-          sccache --show-stats >"$stats" 2>&1 || true
-          cat "$stats"
-          hits=$(awk '$1=="Cache" && $2=="hits" && $3 ~ /^[0-9]+$/ {print $3}' "$stats")
-          misses=$(awk '$1=="Cache" && $2=="misses" && $3 ~ /^[0-9]+$/ {print $3}' "$stats")
-          rate=$(python3 - "${hits:-0}" "${misses:-0}" <<'PY'
-          import sys
-          hits, misses = map(int, sys.argv[1:])
-          total = hits + misses
-          print(f"{100 * hits / total:.3f}" if total else "0")
-          PY
-          )
-          echo "sccache_hits=${hits:-0}" >> "$GITHUB_OUTPUT"
-          echo "sccache_misses=${misses:-0}" >> "$GITHUB_OUTPUT"
-          echo "sccache_hit_rate_percent=$rate" >> "$GITHUB_OUTPUT"
-
       - name: Verify the renderer oracle is excluded from normal app builds
         run: |
           python3 scripts/check-view-oracle.py --self-check
           python3 scripts/check-view-oracle.py --profile dev-app "$RUNNER_TEMP/view-oracle-dev-app.jsonl"
 
-      - name: Upload Qt Test timing evidence
+      - &qt_timings
+        name: Upload Qt Test timing evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: qt-test-timings
+          name: qt-test-timings${{ env.QT_ARTIFACT_SUFFIX }}
           path: |
             build/qt-test-results/*.xml
             build/ctest-junit.xml
@@ -598,7 +585,15 @@ jobs:
           done
           echo "archive_bytes=${size:-unavailable}" >> "$GITHUB_OUTPUT"
 
+      - name: Report repository cache pressure
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_cache_maintenance.py report
+
       - name: Publish Qt build cache measurements
+        continue-on-error: true
         if: always()
         env:
           CHANGE_CLASSES: ${{ needs.changes.outputs.change_classes }}
@@ -612,80 +607,29 @@ jobs:
           VALIDATION_SECONDS: ${{ steps.cache_state.outputs.validation_seconds }}
           UPLOAD_SECONDS: ${{ steps.save_time.outputs.upload_seconds }}
           CACHE_SAVE_OUTCOME: ${{ steps.cache_save.outcome }}
-          BUILD_DURATION_SECONDS: ${{ steps.build_measure.outputs.duration_seconds }}
-          NINJA_EDGES: ${{ steps.build_measure.outputs.ninja_edges }}
-          SCCACHE_HITS: ${{ steps.build_measure.outputs.sccache_hits }}
-          SCCACHE_MISSES: ${{ steps.build_measure.outputs.sccache_misses }}
-          SCCACHE_HIT_RATE: ${{ steps.build_measure.outputs.sccache_hit_rate_percent }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
+        run: python3 scripts/ci_qt_metrics.py
 
-          def integer(name):
-              value = os.environ.get(name, "")
-              return int(value) if value.isdigit() else None
-
-          def decimal(name):
-              value = os.environ.get(name, "")
-              try:
-                  return float(value) if value else None
-              except ValueError:
-                  return None
-
-          metrics = {
-              "run_id": os.environ["GITHUB_RUN_ID"],
-              "sha": os.environ["GITHUB_SHA"],
-              "ref": os.environ["GITHUB_REF"],
-              "change_classes": os.environ.get("CHANGE_CLASSES") or "unavailable",
-              "cache_state": os.environ.get("CACHE_STATE") or "unavailable",
-              "cache_matched_key": os.environ.get("CACHE_MATCHED_KEY") or None,
-              "cache_key": os.environ.get("CACHE_KEY") or None,
-              "restored_uncompressed_bytes": integer("RESTORED_BYTES"),
-              "saved_uncompressed_bytes": integer("SAVED_BYTES"),
-              "saved_archive_bytes": integer("ARCHIVE_BYTES"),
-              "restore_seconds": decimal("RESTORE_SECONDS"),
-              "validation_seconds": decimal("VALIDATION_SECONDS"),
-              "upload_seconds": decimal("UPLOAD_SECONDS"),
-              "cache_save_outcome": os.environ.get("CACHE_SAVE_OUTCOME") or "skipped",
-              "build_duration_seconds": decimal("BUILD_DURATION_SECONDS"),
-              "ninja_edges": integer("NINJA_EDGES"),
-              "sccache_hits": integer("SCCACHE_HITS"),
-              "sccache_misses": integer("SCCACHE_MISSES"),
-              "sccache_hit_rate_percent": decimal("SCCACHE_HIT_RATE"),
-          }
-          output = Path(os.environ["RUNNER_TEMP"]) / "qt-build-cache-metrics.json"
-          output.write_text(json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
-          with summary.open("a", encoding="utf-8") as handle:
-              handle.write("### Qt build-tree cache\n\n")
-              handle.write("| Metric | Value |\n|---|---|\n")
-              for name, value in metrics.items():
-                  handle.write(f"| {name} | {value if value is not None else 'n/a'} |\n")
-          PY
-
-      - name: Upload Qt build cache measurements
+      - &qt_upload_metrics
+        name: Upload Qt build cache measurements
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: qt-build-cache-metrics
+          name: qt-build-cache-metrics${{ env.QT_ARTIFACT_SUFFIX }}
           path: ${{ runner.temp }}/qt-build-cache-metrics.json
           if-no-files-found: error
 
-  # Exercise the developer default in a fresh tree. Only qt-headless owns
-  # the GCC build cache, timing artifacts and cache measurements.
+  # Exercise the developer default in a fresh tree. Only qt-headless
+  # restores and saves the GCC build tree.
   qt-clang:
     runs-on: ubuntu-24.04
     needs: changes
-    if: >-
-      !cancelled() && (github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && needs.changes.outputs.cpp != 'false'))
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.cpp != 'false')
     permissions:
       contents: read
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
-      SCCACHE_GHA_RW_MODE: READ_ONLY
+      QT_ARTIFACT_SUFFIX: -clang
     steps:
       - *checkout
       - *toolchain
@@ -701,18 +645,31 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends clang-23
       - *qt_tiff
       - *sccache
+      - *rustcache
       - *tiff_runtime
       - name: Check compiler selection and overrides
         run: python3 scripts/check-clang-selection.py --self-check
       - name: Build with the default compiler and PCH, then run all Qt tests
         run: |
           unset CXX
+          set -o pipefail
           export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export PICTURA_CPU_BUDGET_PERCENT=100
+          export PICTURA_SCCACHE_STATS="$RUNNER_TEMP/qt-sccache.json"
           bash scripts/test-report.sh never --qt-only --configure --build \
             --cmake-arg -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            --cmake-arg -DBUILD_TESTING=ON
+            --cmake-arg -DBUILD_TESTING=ON \
+            2>&1 | tee "$RUNNER_TEMP/qt-build.log"
       - name: Verify the selected Clang, test scheduling and shell PCH
         run: |
           python3 scripts/check-clang-selection.py --build-dir build
           test -s build/CMakeFiles/pictura_shell.dir/cmake_pch.hxx.pch
+      - *qt_timings
+      - name: Publish Clang build measurements
+        if: always()
+        continue-on-error: true
+        env:
+          CHANGE_CLASSES: ${{ needs.changes.outputs.change_classes }}
+          CACHE_STATE: disabled
+        run: python3 scripts/ci_qt_metrics.py
+      - *qt_upload_metrics

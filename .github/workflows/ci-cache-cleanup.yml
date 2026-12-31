@@ -1,0 +1,40 @@
+name: Closed PR cache cleanup
+
+on:
+  pull_request_target:
+    types: [closed]
+  schedule:
+    - cron: '37 * * * *'
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+# Serialize deletes. The hourly pass also picks up superseded pending runs.
+concurrency:
+  group: closed-pr-cache-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # pull_request_target has write access. Never execute a PR revision here.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+          sparse-checkout: scripts/ci_cache_maintenance.py
+          sparse-checkout-cone-mode: false
+      - name: Remove caches belonging to closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            python3 -I scripts/ci_cache_maintenance.py sweep
+          else
+            python3 -I scripts/ci_cache_maintenance.py cleanup "$PR_NUMBER"
+          fi

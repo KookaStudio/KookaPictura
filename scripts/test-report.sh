@@ -315,6 +315,17 @@ else
 fi
 [ "$tail_rc" -eq 0 ] || ctest_allowed=0
 
+# CTest can outlast the sccache server. Capture the build before it goes idle.
+if [ "$build" -eq 1 ] && [ -n "${PICTURA_SCCACHE_STATS:-}" ]; then
+    # Publish only a completed query, even if a failed client emitted valid JSON.
+    if ! { : >"$PICTURA_SCCACHE_STATS" &&
+        timeout --signal=KILL 15s sccache --show-stats --stats-format=json \
+            >"$tmp/sccache.json" 2>"$PICTURA_SCCACHE_STATS.stderr" &&
+        mv -- "$tmp/sccache.json" "$PICTURA_SCCACHE_STATS"; }; then
+        echo "test-report: sccache statistics unavailable" >&2
+    fi
+fi
+
 qt_args=()
 if [ "$ctest_allowed" -eq 1 ] && [ "$ctest_registered" -eq 1 ]; then
     # The budget helper exports the 80% slice and CTEST_PARALLEL_LEVEL; an

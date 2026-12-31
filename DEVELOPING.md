@@ -871,6 +871,33 @@ spec validation. Otherwise its independent script checks run concurrently and
 their logs are reported together. `scripts/verify-full.sh` proves the sccache
 wiring by rebuilding one probe object, not by deleting the build tree.
 
+## CI compiler caches
+
+On `master`, `qt-clang` warms the Clang 23 build with precompiled headers and
+`qt-headless` warms GCC with precompiled headers disabled. Both jobs reuse the
+Cargo registry. Only `qt-headless` restores the complete CMake build tree.
+Pull requests can restore compatible master caches. Only master saves full
+build trees and Cargo targets.
+
+A same-repository PR can save individual Rust and C++ outputs with `sccache`
+when its author is a user with the `OWNER`, `MEMBER` or `COLLABORATOR`
+association and the triggering account is not a bot. Other pull requests,
+including forks, use read-only mode. Later runs on the same PR can reuse
+compatible objects from its merge ref and fall back to master. Compiler and
+flag changes can cause misses even when the source is unchanged.
+
+Both Qt jobs capture compiler statistics before CTest. Read Rust and C++
+counts separately. A restored build tree may need no compilation at all, so
+zero compiler hits alone tell you little about build-tree reuse. Unavailable
+statistics mean the measurement was missing.
+
+Repository cache usage indicates possible eviction pressure and cannot identify
+why a particular object missed. When GitHub omits the quota, the report uses
+10 GiB as a reference only. Closing or merging a PR starts cleanup of its
+`refs/pull/<number>/merge` entries. An hourly job retries outstanding work in
+batches, checking that the PR is still closed. Cleanup leaves shared entries
+and open PRs alone.
+
 ## AI-assisted development
 
 The repository is set up for LLM coding agents; a human contributor can use the
