@@ -358,7 +358,7 @@ jobs:
       contents: read
       actions: read
     # Allow time for the cold build and the full CTest suite.
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - *checkout
       - *toolchain
