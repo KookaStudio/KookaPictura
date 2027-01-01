@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 SCHEMA = 1
@@ -66,6 +67,27 @@ def identity_digest(metadata, file_hashes):
     return hashlib.sha256("\n".join(payload).encode("utf-8")).hexdigest()
 
 
+def workspace_manifest_hash(path):
+    # Qt uses dev-app. Keep the full input if another profile could derive
+    # settings from test or the manifest cannot be normalized safely.
+    raw = path.read_bytes()
+    try:
+        manifest = tomllib.loads(raw.decode("utf-8"))
+        profiles = manifest.get("profile", {})
+        if not isinstance(profiles, dict) or any(
+            not isinstance(profile, dict) or profile.get("inherits") == "test"
+            for profile in profiles.values()
+        ):
+            return hashlib.sha256(raw).hexdigest()
+        profiles.pop("test", None)
+        if not profiles:
+            manifest.pop("profile", None)
+        normalized = json.dumps(manifest, sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError):
+        return hashlib.sha256(raw).hexdigest()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def build_input_hashes(root):
     root = Path(root).resolve()
     paths = set()
@@ -75,7 +97,9 @@ def build_input_hashes(root):
             raise RuntimeError(f"cache identity input has no matches: {pattern}")
         paths.update(path for path in matches if path.is_file())
     return {
-        path.relative_to(root).as_posix(): sha256_file(path)
+        path.relative_to(root).as_posix(): (
+            workspace_manifest_hash(path) if path == root / "Cargo.toml" else sha256_file(path)
+        )
         for path in sorted(paths)
     }
 
@@ -668,6 +692,34 @@ def self_test_identity_changes_with_build_input():
     second = identity_digest("metadata", {"Cargo.lock": "second"})
     assert first != second
     assert first == identity_digest("metadata", {"Cargo.lock": "first"})
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        for pattern in BUILD_INPUTS:
+            path = root / pattern.replace("**", "nested").replace("*", "fixture")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+
+        def key(contents):
+            (root / "Cargo.toml").write_text(contents, encoding="utf-8")
+            return identity_digest("metadata", build_input_hashes(root))
+
+        base = '[workspace]\nmembers = []\n[profile.dev-app]\ninherits = "release"\n'
+        test = '[profile.test]\ndebug = false\n[profile.test.package.fixture]\nopt-level = 2\n'
+        original = key(base)
+        assert key(base + test) == original
+        assert key(base + test.replace("false", "true").replace("2", "1")) == original
+        assert key(base + test + "[profile.release]\nlto = true\n") != original
+        assert key(base + "incremental = true\n" + test) != original
+        assert key(base.replace("[]", '["crates/fixture"]') + test) != original
+        inherited = base.replace('"release"', '"test"')
+        assert key(inherited + test) != key(inherited + test.replace("2", "1"))
+        assert key(base + test + "[") != key(base + test.replace("2", "1") + "[")
+        for name in ("crates/fixture/Cargo.toml", "Cargo.lock"):
+            path = root / name
+            path.write_text(test, encoding="utf-8")
+            assert key(base) != original, name
+            path.write_text("", encoding="utf-8")
 
 
 def self_test_source_times_normalized():

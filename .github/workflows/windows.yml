@@ -54,6 +54,7 @@ jobs:
       # only what changed instead of a cold build every run.
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_RW_MODE: ${{ github.event_name == 'pull_request' && 'READ_ONLY' || 'READ_WRITE' }}
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -160,35 +161,8 @@ jobs:
 
       - name: Check the sccache backend
         shell: pwsh
-        run: |
-          $json = sccache --show-stats --stats-format json | ConvertFrom-Json
-          $stats = if ($json.stats) { $json.stats } else { $json }
-          # sccache 0.18 reports grouped counters as {counts={key=n; ...};
-          # adv_counts={...}}. Sum the keys; plain counters stay numbers.
-          function Get-Count($value) {
-            if ($null -eq $value) { return 0 }
-            if ($value -is [System.Management.Automation.PSCustomObject] -and
-                $null -ne $value.counts) {
-              $total = 0
-              foreach ($p in $value.counts.PSObject.Properties) { $total += [long]$p.Value }
-              return $total
-            }
-            return [long]$value
-          }
-          $errors = Get-Count $stats.cache_errors
-          $writes = Get-Count $stats.cache_writes
-          $hits = Get-Count $stats.cache_hits
-          $problem = $null
-          if ($errors -gt 0) { $problem = "sccache reported $errors cache errors" }
-          elseif (($writes + $hits) -le 0) {
-            $problem = "sccache made no cache writes or hits; the backend is not working"
-          }
-          # The Release PR dry run guards the cache; a release build already
-          # passed its self-test, so a cache outage must not block the upload.
-          if ($problem) {
-            if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { throw $problem }
-            Write-Output "::warning::$problem"
-          }
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        run: python scripts/ci_release_cache.py --windows
 
       - name: Keep the dry-run artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

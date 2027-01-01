@@ -176,6 +176,17 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "ci-release-cache"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_release_cache.py --self-check"
+script = "scripts/ci_release_cache.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "ci-rust-tests"
 scope = "guards"
 cost = "cheap"

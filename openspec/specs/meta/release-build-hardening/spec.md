@@ -80,7 +80,7 @@ the marker. The built `setup.exe` SHALL carry product version metadata.
 The Windows workflow SHALL run the self-test from the extracted portable archive
 and from a silent installation of `setup.exe`, then uninstall and assert the
 install directory is gone. It SHALL clear inherited Qt plugin variables before
-each run. The build SHALL report a working sccache backend.
+each run. The release PR SHALL reject an idle or broken sccache backend. Cache outages SHALL remain warnings for publication.
 
 #### Scenario: The portable archive self-tests [rb_win_zip]
 
@@ -97,8 +97,13 @@ each run. The build SHALL report a working sccache backend.
 
 #### Scenario: sccache writes to the backend [rb_win_sccache]
 
+- **WHEN** a publication build finishes and reads sccache statistics
+- **THEN** the backend reports writes or hits with no errors and a cache outage produces a warning
+
+#### Scenario: Cold read-only Windows backend [rb_win_cold]
+
 - **WHEN** the Windows build finishes and `sccache --show-stats` is read
-- **THEN** the cache backend reports writes or hits, with no cache errors
+- **THEN** a read-only dry run accepts successful hits or cold misses with positive requests, and rejects cache errors or inactivity
 
 ### Requirement: The macOS bundle has a real deployment floor
 
@@ -253,3 +258,12 @@ packaging as partial because portal confinement is unproven.
 - **WHEN** a maintainer reads the Flatpak section
 - **THEN** it no longer claims the build performs no network I/O and instead
   names the vendored sources and the manual regeneration step
+
+### Requirement: Avoid duplicate release PR caches
+
+AppImage, Linux package, macOS and Windows dry runs SHALL set read-only compiler cache access and avoid saving Qt SDK and Rust registry caches. Publication SHALL preserve normal cache access.
+
+#### Scenario: Packaging cache scope [packaging]
+
+- **WHEN** a release PR exercises the bundle actions
+- **THEN** the dry runs keep all packaging checks and avoid new compiler, SDK and registry cache entries
