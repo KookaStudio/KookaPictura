@@ -105,11 +105,11 @@ pub mod ffi {
         /// Whether an Image > Adjustments dialog is previewing or a Properties adjustment edit is live.
         fn adjustment_preview_active(view: &PictureView) -> bool;
 
-        /// The picture's pixel at `(x, y)` before and after the live adjustment, as two ARGB values; empty without one or outside the document.
-        fn adjustment_preview_argb(view: &PictureView, x: i32, y: i32) -> Vec<u32>;
+        /// The mean of the picture's `size`×`size` box centred on `(x, y)` before and after the live adjustment, as two ARGB values; empty without one or outside the document.
+        fn adjustment_preview_argb(view: &PictureView, x: i32, y: i32, size: i32) -> Vec<u32>;
 
         /// As `adjustment_preview_argb` in 32-bit scene values: RGBA before, then RGBA after. Also empty when the document has no scene values.
-        fn adjustment_preview_scene(view: &PictureView, x: i32, y: i32) -> Vec<f64>;
+        fn adjustment_preview_scene(view: &PictureView, x: i32, y: i32, size: i32) -> Vec<f64>;
 
         /// Create an adjustment layer of `kind` with the New Layer dialog's
         /// options, as `add_adjustment` does otherwise. An empty `name` keeps

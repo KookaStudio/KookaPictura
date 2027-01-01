@@ -22,7 +22,7 @@ mod native;
 mod patterns;
 mod replay;
 
-use super::eyedropper_sample::sample_argb_scoped;
+use super::eyedropper_sample::{sample_argb_scoped, sample_argb_shown};
 use super::qobject::PictureView;
 use brush_tip::{bristle_preview, brush_erodible_wear, brush_preset_from_tip, intern_brush_tip};
 use clone_overlay::*;
@@ -601,5 +601,9 @@ pub mod ffi {
         /// 3 All Layers No Adjustments, 4 Current & Below No Adjustments); 0
         /// without a document or when nothing is sampled.
         fn sample_argb_scoped(view: &PictureView, x: i32, y: i32, size: i32, scope: i32) -> u32;
+
+        /// As `sample_argb_scoped`, read from the picture as shown, live
+        /// previews included.
+        fn sample_argb_shown(view: &PictureView, x: i32, y: i32, size: i32) -> u32;
     }
 }

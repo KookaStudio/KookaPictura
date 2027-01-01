@@ -14,7 +14,7 @@ pub use bridge::*;
 pub use gray_profiles::*;
 
 use super::hdr_preview::{
-    hdr_canvas_image, hdr_preview_options, hdr_scene_pixel, hdr_swatch_argb,
+    hdr_canvas_image, hdr_preview_options, hdr_scene_mean, hdr_scene_pixel, hdr_swatch_argb,
     set_hdr_preview_options,
 };
 use super::qobject::PictureView;
@@ -156,6 +156,8 @@ pub mod ffi {
             mode: i32,
         ) -> bool;
         fn hdr_scene_pixel(view: &PictureView, x: i32, y: i32) -> Vec<f64>;
+        /// The mean scene-linear RGBA of the `size`×`size` box centred on `(x, y)`; empty without scene values there.
+        fn hdr_scene_mean(view: &PictureView, x: i32, y: i32, size: i32) -> Vec<f64>;
         fn hdr_canvas_image(
             view: &PictureView,
             level: i32,

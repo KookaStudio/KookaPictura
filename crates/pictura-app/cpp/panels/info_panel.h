@@ -42,6 +42,8 @@ public:
         refresh(false);
     }
     void setCursorPosition(const QPointF& imagePos);
+    // The Eyedropper's Sample Size: every colour readout averages N×N pixels.
+    void setSampleSize(int size);
     void setZoom(double zoom);
     void setRulerCoordinates(const QPointF& origin, int unit);
     // The Ruler tool's mode: the panel shows A/L and points W/H at the ruler.
@@ -131,13 +133,14 @@ private:
     static const ColorReadout kSamplerSpaces[7];
     void applyUnit(Readout* readout, MeasureUnit unit);
     void setBitDepth(Readout* readout, int bits);
-    // One pixel's values, read once for every block that shows it: the picture
+    // One sample's values, read once for every block that shows it: the picture
     // as shown, or the pictures before and after a live adjustment.
     struct ColorSample {
         QVector<QColor> colors;
         QVector<std::array<double, 3>> scenes;
     };
-    // Show the pixel at (x, y) in `readout`; true when it read native 32-bit
+    QColor previewColor(int x, int y) const;
+    // Show the sample centred on (x, y) in `readout`; true when it read native 32-bit
     // scene values.
     bool showColor(Readout* readout, int x, int y, ColorSample& sample);
     QStringList colorValues(const Readout* readout, const QColor& color) const;
@@ -167,6 +170,7 @@ private:
     QList<QMetaObject::Connection> adjustmentLinks_;
     bool adjustmentShown_ = false;
     QPointF cursor_;
+    int sampleSize_ = 1;
     QPointF rulerOrigin_;
     int rulerUnit_ = -1;
     bool rulerMode_ = false;
