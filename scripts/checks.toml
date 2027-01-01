@@ -121,6 +121,17 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "ci-bridge-timings"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/ci_bridge_timings.py --self-check"
+script = "scripts/ci_bridge_timings.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "ci-cache-maintenance"
 scope = "guards"
 cost = "cheap"

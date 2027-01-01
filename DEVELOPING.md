@@ -352,6 +352,36 @@ takes from the local CPU budget (`PICTURA_JOBS`, 80% of the allowed CPUs by
 default) and CI sets to every CPU; plain `ctest` runs serially unless given
 `-j`.
 
+### Reading the app test build timings
+
+The workspace job adds `target/ci-bridge-timings.json` to `nextest-junit`
+and summarizes the evidence after nextest. Compare Cargo's
+`pictura_app build-script (run)` duration with its Rust library test target.
+Generated-file timestamps bound the work that produced those files. Parallel
+compilation and restored outputs make them unsuitable for attributing exact
+CPU time to individual phases. Missing evidence is reported as unavailable.
+
+The scripted pattern integration tests use only paint APIs. Keeping them in
+`crates/pictura-paint/tests/` avoids building the normal app library just
+to link those tests. Check for both cases in the
+`pictura-paint::scripted_pattern` JUnit suite when comparing runs. For the
+separate #2080 trial, compare app test optimization levels 1 and 2 on
+similarly warm runners. Retain the lower level only if the total workspace
+time improves with full coverage, including execution time. Leave the
+development and release profiles unchanged.
+
+The workspace job relies on Cargo and the existing compiler cache for the
+bridge build. A fresh checkout can trigger generation for all 75 bridge
+sources even with C++ cache hits. Replaying only the generated C++ archive
+would miss the initializer archive, headers and Cargo link directives,
+including paths tied to `OUT_DIR`. Before introducing another cache, prove
+that its identity covers the bridge source list and contents, handwritten
+edges and included headers, generator and Qt tools, compiler, flags,
+features, profile, target and export paths. Require complete outputs, test
+invalidation after an input change and recovery from missing files, and
+measure restore cost against a fresh build. Keep regeneration enabled until
+these checks demonstrate safe reuse and an elapsed-time benefit.
+
 ## Headless
 
 ```bash

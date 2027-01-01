@@ -76,7 +76,7 @@ opt-level = 2
 opt-level = 2
 
 [profile.test.package.pictura_app]
-opt-level = 2
+opt-level = 1
 
 # A Debug CMake configure links this staticlib with the dev profile (Corrosion's
 # default mapping; optimized configures use `dev-app` below), so without these
