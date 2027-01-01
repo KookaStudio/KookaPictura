@@ -40,7 +40,7 @@ CI SHALL warm the GCC configuration without precompiled headers on master. Compi
 
 ### Requirement: Manage pull request cache usage
 
-CI SHALL report available repository cache usage and eviction pressure without blocking tests. Under pressure, cleanup SHALL prioritize reclaiming space from closed PRs. On close or merge, cleanup SHALL target only entries for the exact closed pull request ref and SHALL preserve shared caches and other pull requests' entries.
+CI SHALL report available repository cache usage and eviction pressure without blocking tests. Under pressure, cleanup SHALL prioritize reclaiming space from closed PRs. Cleanup SHALL run only on a schedule at minutes 07 and 37 each hour from trusted master code, recheck closed status before each deletion and target only entries for the exact closed pull request ref and SHALL preserve shared caches and other pull requests' entries.
 
 #### Scenario: Repository cache pressure [pressure]
 
@@ -49,8 +49,13 @@ CI SHALL report available repository cache usage and eviction pressure without b
 
 #### Scenario: Closed or merged pull request [cleanup]
 
-- **WHEN** a pull request closes with or without a merge
+- **WHEN** a scheduled sweep encounters a closed or merged pull request
 - **THEN** cleanup removes only caches scoped to that pull request and leaves unrelated entries intact
+
+#### Scenario: Scheduled discovery [schedule]
+
+- **WHEN** the twice-hourly workflow runs
+- **THEN** it uses the trusted master script and advances rotating discovery every half hour without a pull request event
 
 #### Scenario: Prioritize closed entries [priority]
 

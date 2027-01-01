@@ -6,6 +6,7 @@ Issue #2082 found that the long-lived release PR accounted for 5.64 GiB of 9.82 
 
 - Make release PR compiler caches read-only and avoid redundant SDK and registry saves. Preserve release builds and trusted feature PR behavior.
 - Keep the Windows backend guard effective on cold read-only runs.
+- Replace event-based cleanup with twice-hourly scheduled discovery.
 - Refine cache pressure diagnostics and cleanup priority for closed PRs.
 - Keep the Qt development tree reusable across Cargo test-only profile changes.
 

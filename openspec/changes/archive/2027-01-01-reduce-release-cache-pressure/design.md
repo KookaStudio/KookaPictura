@@ -12,6 +12,7 @@ Limit duplicate cache writes without dropping build or smoke coverage. Preserve 
 - Disable automatic Qt SDK caching on release dry runs and prevent Rust registry saves while keeping restore support. Keep the existing SDK installation steps.
 - On Windows, require evidence of a backend lookup on cold read-only builds and reject reported errors. Preserve the warning-only policy for release publication.
 - Ignore test-only Cargo configuration in the Qt development cache identity. Preserve other build inputs.
+- Schedule sweeps at minutes 07 and 37 UTC each hour. Advance discovery by half-hour slots. Use only the master script and check closed status before each deletion. A closed PR may wait several sweeps for cleanup.
 - Prioritize closed PR cleanup under cache pressure while retaining bounds and exact ref checks.
 
 ## Risks / Trade-offs

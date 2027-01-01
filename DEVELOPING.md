@@ -961,9 +961,12 @@ statistics mean the measurement was missing.
 Repository cache usage indicates possible eviction pressure and cannot identify
 why a particular object missed. When GitHub omits the quota, the report uses
 10 GiB as a reference. The breakdown labels a partial inventory separately
-from repository totals. Closing or merging a PR starts cleanup of its
-`refs/pull/<number>/merge` entries. An hourly job retries outstanding work in
-batches, checking that the PR is still closed. At 90% of the reported limit
+from repository totals. Cleanup runs only on a schedule at minutes 07 and
+37 of each hour UTC. The workflow loads the script from master, rotates
+discovery every half hour and deletes at most 150 entries per sweep. It
+targets exact `refs/pull/<number>/merge` refs and rechecks that the PR is
+closed before each deletion. Large caches can take several sweeps to
+clear. At 90% of the reported limit
 or reference it prioritizes large closed-PR entries while reserving part of
 the budget for the regular rotating sweep. Cleanup leaves shared entries
 and open PRs alone.

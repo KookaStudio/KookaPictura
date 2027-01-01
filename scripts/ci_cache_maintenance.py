@@ -4,6 +4,7 @@
 import http.client
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import time
@@ -152,7 +153,11 @@ def largest_candidates(request):
     return numbers
 
 
-def candidates(request, hour, exclude=()):
+def discovery_slot(timestamp):
+    return int(timestamp // 1800)
+
+
+def candidates(request, slot, exclude=()):
     # Rotate through the full list so old caches for active PRs cannot hide
     # closed ones. Bound discovery even on repositories with many small keys.
     seen = set(exclude)
@@ -161,10 +166,10 @@ def candidates(request, hour, exclude=()):
     if not pages:
         return
     for offset in range(min(pages, 8)):
-        index = (hour + offset) % pages + 1
+        index = (slot + offset) % pages + 1
         data = first if index == 1 else page(request, index)
         entries = data.get("actions_caches", [])
-        start = (hour // pages * 17) % max(1, len(entries))
+        start = (slot // pages * 17) % max(1, len(entries))
         for entry in entries[start:] + entries[:start]:
             match = MERGE_REF.fullmatch(entry.get("ref", ""))
             if match and match[1] not in seen:
@@ -206,21 +211,16 @@ def cleanup(number, budget, request=api, pause=time.sleep, largest=False):
     return removed
 
 
-def maintain(number=None, request=api, pause=time.sleep):
+def maintain(request=api, pause=time.sleep):
     # The sweep has 150 paired checks/deletes, two pressure reads, up to ten
     # discovery pages, and at most three initial reads per candidate (20 PRs).
-    remaining = 30 if number is not None else 150
-    if number is not None:
-        numbers = [number]
-        priority = False
-        large = []
-    else:
-        usage, quota = read_metrics(request)
-        priority = under_pressure(usage, quota)
-        if priority:
-            print(pressure(usage, quota))
-        large = largest_candidates(request) if priority else []
-        numbers = large + list(candidates(request, int(time.time() // 3600), large))
+    remaining = 150
+    usage, quota = read_metrics(request)
+    priority = under_pressure(usage, quota)
+    if priority:
+        print(pressure(usage, quota))
+    large = largest_candidates(request) if priority else []
+    numbers = large + list(candidates(request, discovery_slot(time.time()), large))
     for candidate in numbers:
         # Reserve 30 deletes for smaller entries outside the largest page.
         reserve = 30 if candidate in large and len(numbers) > len(large) else 0
@@ -230,7 +230,7 @@ def maintain(number=None, request=api, pause=time.sleep):
         print(f"PR #{candidate}: {removed} cache ID(s) processed")
         remaining -= removed
         if not remaining:
-            print("Reached the run budget. Remaining entries are eligible for the hourly sweep.")
+            print("Reached the run budget. Remaining entries are eligible for later sweeps.")
             break
 
 
@@ -256,6 +256,17 @@ def check_pressure():
     assert "unknown size" in text
     assert "All 3 listed" in inventory(dict(sample, total_count=3))
     assert "unavailable" in inventory({})
+
+
+def check_schedule():
+    path = Path(__file__).resolve().parents[1] / ".github/workflows/ci-cache-cleanup.yml"
+    workflow = path.read_text()
+    triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].strip()
+    assert triggers == "schedule:\n    - cron: '7,37 * * * *'"
+    assert "ref: refs/heads/master" in workflow
+    assert "persist-credentials: false" in workflow
+    assert "run: python3 -I scripts/ci_cache_maintenance.py sweep" in workflow
+    assert [discovery_slot(minute * 60) for minute in (7, 37, 67)] == [0, 1, 2]
 
 
 def check_cleanup():
@@ -340,13 +351,12 @@ def check_cleanup():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-check"]:
+        check_schedule()
         check_pressure()
         check_cleanup()
     elif sys.argv[1:] == ["report"]:
         report()
     elif sys.argv[1:] == ["sweep"]:
         maintain()
-    elif len(sys.argv) == 3 and sys.argv[1] == "cleanup":
-        maintain(sys.argv[2])
     else:
-        sys.exit("Expected report, cleanup PR_NUMBER, sweep or --self-check")
+        sys.exit("Expected report, sweep or --self-check")
