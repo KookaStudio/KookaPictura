@@ -44,14 +44,28 @@ QFileDialog* visibleFileDialog()
     return nullptr;
 }
 
+// Whether the dialog shows `name`. Model::index(path) is no substitute: it
+// creates a node for a path it has not loaded and exempts it from the filter.
+bool listsFile(const QAbstractItemView* list, const QString& name)
+{
+    const QAbstractItemModel* model = list->model();
+    const QModelIndex root = list->rootIndex();
+    for (int row = 0; root.isValid() && row < model->rowCount(root); ++row) {
+        if (model->index(row, 0, root).data(QFileSystemModel::FileNameRole).toString() == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // QFileSystemModel populates a folder asynchronously, so wait until the view
 // shows the chosen folder before selecting in it.
-bool waitForFiles(QFileSystemModel* model, QAbstractItemView* list, const QStringList& paths)
+bool waitForFiles(const QAbstractItemView* list, const QStringList& paths)
 {
     for (int waited = 0; waited < 5000; waited += 20) {
-        bool ready = list->rootIndex().isValid() && model->rowCount(list->rootIndex()) > 0;
+        bool ready = true;
         for (int i = 0; ready && i < paths.size(); ++i) {
-            ready = model->index(paths.at(i)).isValid();
+            ready = listsFile(list, QFileInfo(paths.at(i)).fileName());
         }
         if (ready) {
             return true;
@@ -82,7 +96,7 @@ void chooseFiles(QFileDialog* dialog, const QStringList& paths, OpenDialogProbe*
         dialog->reject();
         return;
     }
-    if (!waitForFiles(model, list, paths)) {
+    if (!waitForFiles(list, paths)) {
         probe->error = QStringLiteral("the dialog did not show the folder");
         dialog->reject();
         return;

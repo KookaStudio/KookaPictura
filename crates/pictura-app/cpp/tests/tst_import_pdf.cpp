@@ -263,6 +263,7 @@ private slots:
     void genericPdfShowsDialog();
     void picturaPdfSkipsDialog();
     void protectedPicturaPdfKeepsLayers();
+    void misnamedPdfRevertKeepsLayers();
     void wrongPasswordRevertKeepsTheDocument();
     void permissionsOnlyPdfOpensWithoutPrompt();
     void pdfRecognizedBySignature();
@@ -436,6 +437,24 @@ void ImportPdfTest::protectedPicturaPdfKeepsLayers()
     QVERIFY(window->revertActive());
     QCOMPARE(window->activeView()->layer_count(), 2);
     QCOMPARE(seen.prompts, 2);
+}
+
+// dl_revert_by_content
+void ImportPdfTest::misnamedPdfRevertKeepsLayers()
+{
+    QTemporaryDir dir;
+    PicturaMainWindow* window = window_.get();
+    const QString pdf = saveLayeredPdf(window, dir, {}, {});
+    QVERIFY(!pdf.isEmpty());
+    const QString path = dir.filePath(QStringLiteral("renamed.dat"));
+    QVERIFY(QFile::rename(pdf, path));
+    const int type = int(openAsFileFilters().indexOf(QStringLiteral("Generic PDF (*.PDF *.PDP *.AI)")));
+    QVERIFY(window->openAsPath(path, type));
+    PictureView* view = window->activeView();
+    QCOMPARE(view->layer_count(), 2);
+    QVERIFY(view->remove_layer(1));
+    QVERIFY(window->revertActive());
+    QCOMPARE(view->layer_count(), 2);
 }
 
 // pdf_encrypted_revert_failure

@@ -29,6 +29,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QImageReader>
 #include <QtGui/QAction>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -122,6 +123,8 @@ private slots:
 
     void openFiltersListCameraRaw();
     void dialogOkOpensSixteenBit();
+    void openAsTiffRefusesRaw();
+    void openAsTiffOpensRenderedCameraTiff();
     void dialogCancelOpensNothing();
     void openWithoutDialog();
     void openPastPrefixIfd0();
@@ -275,6 +278,40 @@ void RawOpenTest::dialogOkOpensSixteenBit()
     QCOMPARE(view->document_height(), 12);
     QCOMPARE(view->layer_count(), 1);
     QCOMPARE(view->history_count(), 1);
+}
+
+// open_as_refuses_raw
+void RawOpenTest::openAsTiffRefusesRaw()
+{
+    QTemporaryDir dir;
+    const int tiff = int(openAsFileFilters().indexOf(QStringLiteral("TIFF (*.TIF *.TIFF)")));
+    QVERIFY(tiff >= 0);
+    for (const QString& name : {QStringLiteral("shot.dng"), QStringLiteral("shot.tif")}) {
+        const QString path = writeFile(dir, name, test::rgbTiff(16, 12, true));
+        QVERIFY(!path.isEmpty());
+        QVERIFY(!window_->openAsPath(path, tiff));
+        QCOMPARE(window_->statusBar()->currentMessage(),
+                 QStringLiteral("Could not open %1: format mismatch or damaged file.").arg(name));
+        QCOMPARE(window_->documentCount(), 0);
+    }
+}
+
+// open_as_camera_tiff
+void RawOpenTest::openAsTiffOpensRenderedCameraTiff()
+{
+    if (!QImageReader::supportedImageFormats().contains("tiff")) {
+        QSKIP("Qt's TIFF plugin is not installed");
+    }
+    QTemporaryDir dir;
+    const int tiff = int(openAsFileFilters().indexOf(QStringLiteral("TIFF (*.TIF *.TIFF)")));
+    for (const QByteArray& make : {QByteArray(), QByteArray("SONY")}) {
+        const QString path =
+            writeFile(dir, QStringLiteral("rendered.tif"), test::rgbTiff(16, 12, false, make));
+        QVERIFY(!path.isEmpty());
+        QVERIFY2(window_->openAsPath(path, tiff), make.constData());
+        QCOMPARE(window_->activeView()->sample_argb(8, 6), 0xffff0000u);
+        window_->closeDocument(window_->activeDocumentIndex(), false);
+    }
 }
 
 // raw_open_dialog_cancel

@@ -226,7 +226,7 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
     const bool linkedSource = isLinkedSourceSave(view, path);
     const bool needsFormatDialog =
         savePathNeedsFormatDialog(path, view, isNativeDocumentPath(path), rememberedDcs);
-    if (linkedSource && needsFormatDialog
+    if (linkedSource && needsFormatDialog && saveFormatIdForSuffix(saveSuffix) >= 0
         && (!interactive || !confirmFeatureWarning(path, *view, tr("Save Linked Source")))) {
         return false;
     }

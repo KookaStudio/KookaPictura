@@ -250,16 +250,15 @@ void MultiFileOpenTest::openAsListsAnyExtension()
         }
         dialog->setDirectory(dir.path());
         auto* list = dialog->findChild<QAbstractItemView*>(QStringLiteral("listView"));
-        auto* model = list ? qobject_cast<QFileSystemModel*>(list->model()) : nullptr;
-        if (model) {
+        if (list) {
             types = dialog->nameFilters();
             for (const QString& type : std::as_const(types)) {
                 dialog->selectNameFilter(type);
                 QTest::qWait(20); // The model applies a new filter on a timer.
                 const bool listed = QTest::qWaitFor(
                     [&] {
-                        return model->index(files.at(0)).isValid()
-                            && model->index(files.at(1)).isValid();
+                        return listsFile(list, QStringLiteral("renamed.dat"))
+                            && listsFile(list, QStringLiteral("renamed"));
                     },
                     1000);
                 if (!listed) {

@@ -138,6 +138,41 @@ inline QByteArray rawDng(int width, int height, bool withColour,
     return out;
 }
 
+// A plain red RGB TIFF. `dng` marks it as a DNG whose first image is this
+// preview; `make` is the camera maker, which a rendered TIFF may keep.
+inline QByteArray rgbTiff(int width, int height, bool dng, const QByteArray& make = QByteArray())
+{
+    using namespace raw_fixture_detail;
+    QByteArray samples;
+    for (int i = 0; i < width * height; ++i) {
+        samples += QByteArray("\xff\0\0", 3);
+    }
+    samples += QByteArray(samples.size() % 2, '\0');
+    QList<Entry> entries = {
+        longs(256, {quint32(width)}),
+        longs(257, {quint32(height)}),
+        shorts(258, {8, 8, 8}),
+        shorts(259, {1}),
+        shorts(262, {2}),
+        longs(273, {8}),
+        shorts(277, {3}),
+        longs(278, {quint32(height)}),
+        longs(279, {quint32(width * height * 3)}),
+    };
+    if (dng) {
+        entries.append(rawBytes(50706, QByteArray("\x01\x04\x00\x00", 4)));
+    }
+    if (!make.isEmpty()) {
+        entries.append({271, 2, quint32(make.size() + 1), make + '\0'});
+    }
+    QByteArray out("II", 2);
+    out += le16(42);
+    out += le32(8 + quint32(samples.size()));
+    out += samples;
+    appendIfd(out, entries);
+    return out;
+}
+
 inline QByteArray rawOrf(int width, int height)
 {
     using namespace raw_fixture_detail;
