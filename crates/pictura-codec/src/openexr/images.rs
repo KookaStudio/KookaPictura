@@ -14,9 +14,12 @@ use crate::budget::DecodeBudget;
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
 
-/// The bytes charged for a layer besides its planes, so that a header full of
+/// The bytes charged for an extra layer besides its planes, so that a header full of
 /// tiny images is bounded too.
 const LAYER_BYTES: usize = 4096;
+
+/// The most layers a document may hold, as in Photoshop.
+const MAX_LAYERS: usize = 8000;
 
 /// The channels of one part that make up an image, as indices into its
 /// channel list.
@@ -33,14 +36,19 @@ pub(super) struct Selection {
 
 impl Selection {
     /// The image whose channels `find` gives by their unprefixed names.
-    /// `partial` accepts an RGB image without all three colours, and a `Y`
-    /// beside an `X`, which in a named layer are the parts of a vector.
-    fn new(part: usize, partial: bool, find: impl Fn(&str) -> Option<usize>) -> Option<Self> {
+    /// `partial` accepts an RGB image without all three colours. A `Y` beside an
+    /// `X` is part of a vector, unless `vectors` accepts it as luminance.
+    fn new(
+        part: usize,
+        partial: bool,
+        vectors: bool,
+        find: impl Fn(&str) -> Option<usize>,
+    ) -> Option<Self> {
         let mut colours: Vec<_> = ["R", "G", "B"].iter().map(|c| find(c)).collect();
         let present = colours.iter().flatten().count();
         let mut luma_chroma = false;
         if present < if partial { 1 } else { 3 } {
-            if !partial && find("X").is_some() {
+            if !vectors && find("X").is_some() {
                 return None;
             }
             colours = vec![Some(find("Y")?)];
@@ -112,7 +120,11 @@ pub(super) fn plan(
     all: bool,
 ) -> Result<Plan, PsdError> {
     check_blocks(headers, budget)?;
-    let mut images = find_images(headers);
+    let mut images = find_images(headers, false);
+    if images.is_empty() {
+        images = find_images(headers, true);
+        images.truncate(1);
+    }
     if images.is_empty() {
         return Err(unsupported(
             "OpenEXR files without an RGB or luminance image",
@@ -120,73 +132,46 @@ pub(super) fn plan(
     }
     let mut unopened = if all { Vec::new() } else { images.split_off(1) };
 
-    let mut damaged_parts = HashSet::new();
-    let mut restored = HashSet::new();
-    let mut readable = Vec::new();
-    let mut unreadable = Vec::new();
+    let mut refused: Vec<(Selection, String)> = Vec::new();
+    let mut parts: HashMap<usize, Result<(), String>> = HashMap::new();
+    let mut charges = Charges::new(budget);
+    let mut opened: Vec<Selection> = Vec::new();
     for (i, image) in images.into_iter().enumerate() {
         let part = image.part;
-        let checked = if damaged_parts.contains(&part) {
-            Err(unsupported("OpenEXR images with this channel subsampling"))
-        } else {
-            let restore = if factors.is_empty() || !restored.insert(part) {
-                Ok(())
-            } else {
-                subsampled::restore(headers, factors, part)
-            };
-            if restore.is_err() {
-                damaged_parts.insert(part);
-            }
-            restore.and_then(|()| image.chroma_step(&headers[part]).map(drop))
+        let checked = match parts.get(&part) {
+            Some(Err(reason)) => Err(unsupported(reason)),
+            Some(Ok(())) => Ok(()),
+            None if factors.is_empty() => Ok(()),
+            None => subsampled::restore(headers, factors, part),
         };
+        parts
+            .entry(part)
+            .or_insert_with(|| checked.as_ref().copied().map_err(reason));
+        let header = &headers[part];
+        let checked = checked
+            .and_then(|()| image.chroma_step(header))
+            .and_then(|_| windows(header, budget))
+            .and_then(|(canvas, rect)| {
+                if opened.len() == MAX_LAYERS {
+                    return Err(unsupported("too many layers"));
+                }
+                charges.add(&image, canvas, rect, i == 0).map_err(|error| {
+                    if i == 0 {
+                        error
+                    } else {
+                        unsupported("too large")
+                    }
+                })
+            });
         match checked {
-            Ok(()) => readable.push(image),
+            Ok(()) => opened.push(image),
             Err(error) if i == 0 => return Err(error),
-            Err(_) => unreadable.push(image),
+            Err(error) => refused.push((image, reason(&error))),
         }
     }
 
-    // Every layer has the document's channels, so one colour image makes the
-    // luminance ones RGB as well.
-    let colours = readable.iter().map(|s| s.colours.len()).max().unwrap_or(1);
-    let mut charge = DecodeBudget::new(budget);
-    let mut opened = Vec::new();
-    let mut too_large = Vec::new();
-    for image in readable {
-        let mut attempt = charge.clone();
-        let header = &headers[image.part];
-        match charge_image(
-            header,
-            &image,
-            colours,
-            opened.is_empty(),
-            &mut attempt,
-            budget,
-        ) {
-            Ok(()) => {
-                charge = attempt;
-                opened.push(image);
-            }
-            Err(error) if opened.is_empty() => return Err(error),
-            Err(_) => too_large.push(image),
-        }
-    }
-
-    let mut left_out = Vec::new();
-    let names = |images: &[Selection]| -> Vec<String> {
-        images
-            .iter()
-            .map(|image| image.name.clone().unwrap_or_else(|| "unnamed".into()))
-            .collect()
-    };
-    left_out.extend(listed("layer", &names(&too_large), " (too large)"));
-    left_out.extend(listed(
-        "layer",
-        &names(&unreadable),
-        " (unsupported channel subsampling)",
-    ));
-    unopened.extend(too_large);
-    unopened.extend(unreadable);
+    let mut left_out = refusals(&refused);
+    unopened.extend(refused.into_iter().map(|(image, _)| image));
     let accounted: HashSet<(usize, usize)> = opened
         .iter()
         .chain(&unopened)
@@ -208,8 +193,9 @@ pub(super) fn plan(
 }
 
 /// Every image of the file: the main one, which is the first unprefixed image
-/// or else the first of all, then the others in file order.
-fn find_images(headers: &[Header]) -> Vec<Selection> {
+/// or else the first of all, then the others in file order. `vectors` takes the
+/// `Y` of an unprefixed vector for luminance, for a file with nothing else.
+fn find_images(headers: &[Header], vectors: bool) -> Vec<Selection> {
     let mut images = Vec::new();
     let mut main = None;
     for (part, header) in headers.iter().enumerate() {
@@ -227,13 +213,14 @@ fn find_images(headers: &[Header]) -> Vec<Selection> {
             };
             group.entry(channel.to_string()).or_insert(i);
         }
-        if let Some(mut image) = Selection::new(part, true, |c| unprefixed.get(c).copied()) {
+        if let Some(mut image) = Selection::new(part, true, vectors, |c| unprefixed.get(c).copied())
+        {
             image.name = part_name(header);
             main.get_or_insert(images.len());
             images.push(image);
         }
         for (first, group) in layers {
-            if let Some(mut image) = Selection::new(part, false, |c| group.get(c).copied()) {
+            if let Some(mut image) = Selection::new(part, false, false, |c| group.get(c).copied()) {
                 let name = header.channels.list[first].name.to_string();
                 let prefix = name.rsplit_once('.').map_or("", |(prefix, _)| prefix);
                 image.name = Some(qualified(headers, part, prefix)).filter(|n| !n.is_empty());
@@ -268,6 +255,26 @@ fn qualified(headers: &[Header], part: usize, name: &str) -> String {
         }
         _ => name.to_string(),
     }
+}
+
+fn reason(error: &PsdError) -> String {
+    match error {
+        PsdError::Unsupported(what) | PsdError::Invalid(what) => what.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// The layers that are not opened, listed by the reason.
+pub(super) fn refusals(refused: &[(Selection, String)]) -> Vec<String> {
+    let mut groups: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (image, reason) in refused {
+        let name = image.name.clone().unwrap_or_else(|| "unnamed".into());
+        groups.entry(reason).or_default().push(name);
+    }
+    groups
+        .into_iter()
+        .filter_map(|(reason, names)| listed("layer", &names, &format!(" ({reason})")))
+        .collect()
 }
 
 /// `names` as "layers a, b and 3 more"; `None` when there are none.
@@ -345,32 +352,67 @@ fn check_blocks(headers: &[Header], budget: ImageBudget) -> Result<(), PsdError>
     Ok(())
 }
 
-/// Charge an image's layer, and the canvas with the main one.
-fn charge_image(
-    header: &Header,
-    image: &Selection,
-    colours: usize,
-    main: bool,
-    charge: &mut DecodeBudget,
-    budget: ImageBudget,
-) -> Result<(), PsdError> {
-    let (canvas, rect) = windows(header, budget)?;
-    let canvas = [canvas.0 as usize, canvas.1 as usize];
-    let layer = [rect.width() as usize, rect.height() as usize];
-    if !main {
-        charge.charge("OpenEXR layer", &[LAYER_BYTES])?;
-    }
-    // Per pixel and channel: 4 bytes of float and 1 of the 8-bit working copy.
-    for [width, height] in main.then_some(canvas).into_iter().chain([layer]) {
-        for _ in 0..=colours {
-            charge.charge("OpenEXR plane", &[width, height, 5])?;
+/// What the opened images cost as a Grayscale and as an RGB document. Every
+/// layer has the document's channels, so the first colour image makes the
+/// luminance ones RGB as well; `None` once they no longer fit.
+struct Charges {
+    gray: Option<DecodeBudget>,
+    rgb: Option<DecodeBudget>,
+    colour: bool,
+}
+
+impl Charges {
+    fn new(budget: ImageBudget) -> Self {
+        let empty = Some(DecodeBudget::new(budget));
+        Self {
+            gray: empty.clone(),
+            rgb: empty,
+            colour: false,
         }
     }
-    if image.luma_chroma {
-        charge.charge(
-            "OpenEXR chroma",
-            &[layer[0], layer[1], luma_chroma::SCRATCH_BYTES],
-        )?;
+
+    /// Charge an image, and the canvas with the main one. An error leaves the
+    /// charges as they were.
+    fn add(
+        &mut self,
+        image: &Selection,
+        canvas: (u32, u32),
+        rect: PsdRect,
+        main: bool,
+    ) -> Result<(), PsdError> {
+        let colour = self.colour || image.colours.len() > 1;
+        let canvas = main.then_some([canvas.0 as usize, canvas.1 as usize]);
+        let layer = [rect.width() as usize, rect.height() as usize];
+        let charged = |charge: &Option<DecodeBudget>, colours| {
+            let mut charge = charge
+                .clone()
+                .ok_or_else(|| unsupported("OpenEXR image size"))?;
+            if !main {
+                charge.charge("OpenEXR layer", &[LAYER_BYTES])?;
+            }
+            // Per pixel and channel: 4 bytes of float and 1 of the 8-bit copy.
+            for [width, height] in canvas.into_iter().chain([layer]) {
+                for _ in 0..=colours {
+                    charge.charge("OpenEXR plane", &[width, height, 5])?;
+                }
+            }
+            if image.luma_chroma {
+                charge.charge(
+                    "OpenEXR chroma",
+                    &[layer[0], layer[1], luma_chroma::SCRATCH_BYTES],
+                )?;
+            }
+            Ok::<_, PsdError>(charge)
+        };
+        let rgb = charged(&self.rgb, 3);
+        if colour {
+            self.rgb = Some(rgb?);
+            self.gray = None;
+        } else {
+            self.gray = Some(charged(&self.gray, 1)?);
+            self.rgb = rgb.ok();
+        }
+        self.colour = colour;
+        Ok(())
     }
-    Ok(())
 }

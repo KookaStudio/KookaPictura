@@ -145,7 +145,8 @@ fn decode_guarded(bytes: &[u8], budget: ImageBudget, all: bool) -> Result<Decode
 
 /// One part's wanted channels while its blocks are read.
 struct PartPlanes {
-    wanted: Vec<usize>,
+    /// The plane each channel of the part goes to, `None` for an unwanted one.
+    slots: Vec<Option<usize>>,
     size: (usize, usize),
     sampling: Vec<Vec2<usize>>,
     planes: Vec<Vec<f32>>,
@@ -154,7 +155,11 @@ struct PartPlanes {
 }
 
 impl PartPlanes {
-    fn new(header: &Header, wanted: Vec<usize>) -> Self {
+    fn new(header: &Header, wanted: &[usize]) -> Self {
+        let mut slots = vec![None; header.channels.list.len()];
+        for (slot, &channel) in wanted.iter().enumerate() {
+            slots[channel] = Some(slot);
+        }
         let size = (header.layer_size.0, header.layer_size.1);
         let sampling: Vec<Vec2<usize>> = wanted
             .iter()
@@ -165,7 +170,7 @@ impl PartPlanes {
             .map(|step| vec![0f32; (size.0 / step.0) * (size.1 / step.1)])
             .collect();
         Self {
-            wanted,
+            slots,
             size,
             sampling,
             planes,
@@ -205,7 +210,7 @@ fn decode_file(bytes: &[u8], budget: ImageBudget, all: bool) -> Result<Decoded, 
     let reader =
         exr::block::read(subsampled::Unsampled::new(bytes, sites), false).map_err(exr_error)?;
     let mut meta = reader.meta_data().clone();
-    let plan = images::plan(&mut meta.headers, &factors, budget, all)?;
+    let mut plan = images::plan(&mut meta.headers, &factors, budget, all)?;
 
     let mut wanted: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for image in &plan.images {
@@ -213,18 +218,11 @@ fn decode_file(bytes: &[u8], budget: ImageBudget, all: bool) -> Result<Decoded, 
     }
     let mut parts: BTreeMap<usize, PartPlanes> = wanted
         .into_iter()
-        .map(|(part, wanted)| (part, PartPlanes::new(&meta.headers[part], wanted)))
+        .map(|(part, wanted)| (part, PartPlanes::new(&meta.headers[part], &wanted)))
         .collect();
     let batch = rayon::current_num_threads().max(1) * 2;
-    let opened: HashSet<usize> = parts.keys().copied().collect();
-    let mut chunks = reader
-        .all_chunks(false)
-        .map_err(exr_error)?
-        .filter(|chunk| {
-            chunk
-                .as_ref()
-                .map_or(true, |chunk| opened.contains(&chunk.layer_index))
-        });
+    let main_part = plan.images[0].part;
+    let mut chunks = reader.all_chunks(false).map_err(exr_error)?;
     loop {
         let pending = chunks
             .by_ref()
@@ -236,22 +234,47 @@ fn decode_file(bytes: &[u8], budget: ImageBudget, all: bool) -> Result<Decoded, 
         }
         let blocks = pending
             .into_par_iter()
+            .filter(|chunk| parts.contains_key(&chunk.layer_index))
             .map(|chunk| {
                 let part = chunk.layer_index;
-                let block = extract(chunk, &meta, &meta.headers[part], &parts[&part].wanted)?;
-                Ok(block.map(|block| (part, block)))
+                let slots = &parts[&part].slots;
+                // A panic here is damage to this part alone.
+                let block = catch_unwind(AssertUnwindSafe(|| {
+                    extract(chunk, &meta, &meta.headers[part], slots)
+                }));
+                let damaged = || Err(invalid("damaged OpenEXR file"));
+                (part, block.unwrap_or_else(|_| damaged()))
             })
-            .collect::<Result<Vec<_>, PsdError>>()?;
-        for (part, block) in blocks.into_iter().flatten() {
-            parts
-                .get_mut(&part)
-                .expect("only opened parts are read")
-                .store(block)?;
+            .collect::<Vec<_>>();
+        for (part, block) in blocks {
+            let Some(planes) = parts.get_mut(&part) else {
+                continue;
+            };
+            let stored = block.and_then(|block| match block {
+                Some(block) => planes.store(block),
+                None => Ok(()),
+            });
+            if let Err(error) = stored {
+                if part == main_part {
+                    return Err(error);
+                }
+                parts.remove(&part);
+            }
         }
     }
-    if parts.values().any(|p| p.covered != p.size.0 * p.size.1) {
+    parts.retain(|_, p| p.covered == p.size.0 * p.size.1);
+    if !parts.contains_key(&main_part) {
         return Err(invalid("damaged OpenEXR file: missing blocks"));
     }
+    let (images, damaged) = plan
+        .images
+        .into_iter()
+        .partition(|image| parts.contains_key(&image.part));
+    plan.images = images;
+    let damaged: Vec<_> = Vec::into_iter(damaged)
+        .map(|image| (image, "damaged".to_string()))
+        .collect();
+    plan.left_out.splice(0..0, images::refusals(&damaged));
 
     let main = &meta.headers[plan.images[0].part];
     let shared = &main.shared_attributes;
@@ -270,13 +293,21 @@ fn decode_file(bytes: &[u8], budget: ImageBudget, all: bool) -> Result<Decoded, 
         compression: ExrOptions::code(main.compression),
     };
     let (canvas, _) = images::windows(main, budget)?;
+    let mut stored: BTreeMap<usize, _> = parts
+        .into_iter()
+        .map(|(part, p)| (part, p.planes.into_iter()))
+        .collect();
     let images = plan
         .images
         .iter()
         .map(|selection| {
             let header = &meta.headers[selection.part];
-            let part = parts.get_mut(&selection.part).expect("the part was read");
-            let planes = part.planes.drain(..selection.stored().len()).collect();
+            let planes = stored
+                .get_mut(&selection.part)
+                .expect("the part was read")
+                .by_ref()
+                .take(selection.stored().len())
+                .collect();
             finish(selection, header, planes, chromaticities, budget)
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -427,7 +458,7 @@ fn extract(
     chunk: Chunk,
     meta: &MetaData,
     header: &Header,
-    wanted: &[usize],
+    slots: &[Option<usize>],
 ) -> Result<Option<Block>, PsdError> {
     check_dwa_sizes(&chunk, header)?;
     let block = if subsampled::applies_to(header) {
@@ -449,23 +480,23 @@ fn extract(
         return Err(damaged());
     }
     let channels = &header.channels.list;
-    let mut planes: Vec<Vec<f32>> = wanted
-        .iter()
-        .map(|&i| {
-            let step = channels[i].sampling;
-            Vec::with_capacity((width / step.0) * height.div_ceil(step.1))
-        })
-        .collect();
+    let mut planes = vec![Vec::new(); slots.iter().flatten().count()];
+    for (channel, slot) in channels.iter().zip(slots) {
+        if let Some(slot) = *slot {
+            let step = channel.sampling;
+            planes[slot].reserve_exact((width / step.0) * height.div_ceil(step.1));
+        }
+    }
     let mut rest = &block.data[..];
     for row in y..y + height {
-        for (index, channel) in channels.iter().enumerate() {
+        for (channel, slot) in channels.iter().zip(slots) {
             if !row.is_multiple_of(channel.sampling.1) {
                 continue;
             }
             let bytes = width / channel.sampling.0 * channel.sample_type.bytes_per_sample();
             let (line, after) = rest.split_at_checked(bytes).ok_or_else(damaged)?;
             rest = after;
-            if let Some(slot) = wanted.iter().position(|&i| i == index) {
+            if let Some(slot) = *slot {
                 push_samples(line, channel.sample_type, &mut planes[slot]);
             }
         }

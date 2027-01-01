@@ -26,12 +26,12 @@ one canvas and one colour space.
 ### What is an image
 
 A part's unprefixed channels are an image when any of `R`, `G`, `B` or `Y` is
-there, as before. A named layer needs all of `R`, `G`, `B`, or `Y`. A layer with
-both `X` and `Y` is a vector, such as a normal or motion pass, and its `Y` is not
-luminance. The prefix is everything before the last dot, so `left.diffuse.R`
+there, as before. A named layer needs all of `R`, `G`, `B`, or `Y`. `X` beside `Y`
+makes a vector, such as a normal or motion pass, and its `Y` is not luminance. A
+file with no image at all still opens an unprefixed `Y`, as it did before. The prefix is everything before the last dot, so `left.diffuse.R`
 belongs to `left.diffuse`.
 
-A file with nothing but vectors used to open the `Y` component as Grayscale. It
+A file with nothing but named vectors used to open the `Y` component as Grayscale. It
 is now refused like a depth-only file.
 
 ### Order, visibility and names
@@ -56,10 +56,16 @@ file with only luminance images stays Grayscale.
 
 The main image's problems refuse the file, as before. Any other image with an
 unsupported subsampling, an impossible window or no room left in the budget is
-left out and reported, so that a file that opened before still opens. Images are
-charged to the budget in order, before any chunk is read.
+left out and reported with the reason, so that a file that opened before still
+opens. Images are charged to the budget in order, before any chunk is read, both
+as a Grayscale and as an RGB document, because the first colour image that is
+opened decides which it is.
 
-Damage anywhere in an opened part refuses the file.
+A damaged block, or a missing one, leaves out the images of its part, unless the
+main image is among them. A file that ends early is still refused.
+
+A 1x1 file can name any number of layers, so their number stops at 8000,
+Photoshop's own limit, and a part's channels are looked up by index.
 
 ### Saving
 

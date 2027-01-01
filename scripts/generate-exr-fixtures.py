@@ -301,7 +301,24 @@ def layered() -> None:
     write("subsampled-part.exr",
           Part(image(HALF), name="beauty"),
           Part([("R", HALF, colour(0)), ("G", HALF, colour(1)), ("B", HALF, colour(2), 2)],
-               name="broken"))
+               name="broken"),
+          Part(yc(hue, REC709_WEIGHTS), name="odd", data=(0, 0, 15, 11)))
+    write("vector-part.exr",
+          Part([(c, HALF, colour(i)) for i, c in enumerate("XYZ")], name="normals"),
+          Part(image(HALF), name="beauty"))
+    write("vector.exr", Part([(c, HALF, colour(i)) for i, c in enumerate("XYZ")]))
+    # Only the colour part is too large for a small budget.
+    write("gray-parts.exr",
+          Part([("Y", HALF, colour(0))], name="main"),
+          Part(image(HALF), name="tint", data=(0, 0, 64, 48)),
+          Part([("Y", HALF, colour(0))], name="second"))
+    # The last block of the hidden part repeats the one before it.
+    glow = Part(image(HALF), name="glow")
+    write("damaged-part.exr", Part(image(HALF), name="beauty"), glow)
+    data = bytearray((OUT / "damaged-part.exr").read_bytes())
+    last = len(data) - len(glow.chunks()[-1])
+    data[last:last + 4] = struct.pack("<i", H - 2)
+    (OUT / "damaged-part.exr").write_bytes(data)
 
 
 def main() -> None:

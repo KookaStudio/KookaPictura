@@ -175,20 +175,125 @@ fn exr_leaves_out_images_it_cannot_open() {
     let image = open("subsampled-part.exr");
     assert_eq!(names(&image.doc), ["Background"]);
     let omitted = image.omitted.expect("the other part is left out");
-    assert!(
-        omitted.contains("layer broken (unsupported channel subsampling)"),
-        "{omitted}"
-    );
+    for reason in [
+        "layer broken (OpenEXR images with this channel subsampling)",
+        "layer odd (OpenEXR image whose data window is not a multiple of its channel subsampling)",
+    ] {
+        assert!(omitted.contains(reason), "{omitted}");
+    }
 
     // Room for the canvas and the main image, 3840 bytes each, but no more.
-    let budget = ImageBudget {
-        max_document_bytes: 8000,
-        ..ImageBudget::default()
-    };
-    let image = decode("layers.exr", budget).expect("the main image fits");
+    let image = decode("layers.exr", document_budget(8_000)).expect("the main image fits");
     assert_eq!(names(&image.doc), ["Background"]);
     let omitted = image.omitted.expect("the second layer is left out");
     assert!(omitted.contains("layer spec (too large)"), "{omitted}");
+}
+
+fn document_budget(max_document_bytes: u64) -> ImageBudget {
+    ImageBudget {
+        max_document_bytes,
+        ..ImageBudget::default()
+    }
+}
+
+/// A colour image that does not fit leaves a Grayscale document, and is not
+/// what the luminance images are charged for. The canvas and each of them take
+/// 1920 bytes, and an extra layer 4096 more; as RGB the main image needs 7680.
+#[test]
+fn exr_charges_only_the_images_it_opens() {
+    for (bytes, opened) in [(5_000, vec!["main"]), (10_000, vec!["main", "second"])] {
+        let image = decode("gray-parts.exr", document_budget(bytes)).expect("the main image fits");
+        assert_eq!(image.doc.mode, ColorMode::Grayscale);
+        assert!(image.omitted.unwrap().contains("tint"));
+        let found = names(&image.doc);
+        if opened.len() == 1 {
+            assert_eq!(found, ["Background"]);
+        } else {
+            assert_eq!(found, opened);
+        }
+    }
+    let image = open("gray-parts.exr");
+    assert_eq!(image.doc.mode, ColorMode::Rgb);
+    assert_eq!(names(&image.doc), ["main", "tint", "second"]);
+}
+
+#[test]
+fn exr_leaves_out_an_unprefixed_vector() {
+    let image = open("vector-part.exr");
+    assert_eq!(names(&image.doc), ["Background"]);
+    let omitted = image.omitted.expect("the vector is left out");
+    assert!(
+        omitted.ends_with("left out: channels normals.X, normals.Y, normals.Z."),
+        "{omitted}"
+    );
+    // Alone in the file, it still opens as its Y component.
+    let image = open("vector.exr");
+    assert_eq!(image.doc.mode, ColorMode::Grayscale);
+    assert!(image.omitted.unwrap().contains("channels X, Z"));
+}
+
+#[test]
+fn exr_leaves_out_a_damaged_part() {
+    let image = open("damaged-part.exr");
+    assert_eq!(names(&image.doc), ["Background"]);
+    let omitted = image.omitted.expect("the damaged part is left out");
+    assert!(omitted.contains("layer glow (damaged)"), "{omitted}");
+    assert_eq!(
+        image.overwrite_loses.as_deref(),
+        Some("layer glow (damaged)")
+    );
+}
+
+/// A 1x1 file of `count` luminance layers.
+fn many_layers(count: usize) -> Vec<u8> {
+    let mut out = vec![0x76, 0x2f, 0x31, 0x01, 2, 0, 0, 0];
+    let mut attribute = |name: &str, kind: &str, data: &[u8]| {
+        for text in [name, kind] {
+            out.extend(text.as_bytes());
+            out.push(0);
+        }
+        out.extend((data.len() as i32).to_le_bytes());
+        out.extend(data);
+    };
+    let mut channels = Vec::new();
+    for i in 0..count {
+        channels.extend(format!("a{i:06}.Y\0").as_bytes());
+        for word in [1i32, 0, 1, 1] {
+            channels.extend(word.to_le_bytes());
+        }
+    }
+    channels.push(0);
+    attribute("channels", "chlist", &channels);
+    attribute("compression", "compression", &[0]);
+    attribute("dataWindow", "box2i", &[0; 16]);
+    attribute("displayWindow", "box2i", &[0; 16]);
+    attribute("lineOrder", "lineOrder", &[0]);
+    attribute("pixelAspectRatio", "float", &1f32.to_le_bytes());
+    attribute("screenWindowCenter", "v2f", &[0; 8]);
+    attribute("screenWindowWidth", "float", &1f32.to_le_bytes());
+    out.push(0);
+    let block = out.len() as u64 + 8;
+    out.extend(block.to_le_bytes());
+    out.extend(0i32.to_le_bytes());
+    out.extend((2 * count as i32).to_le_bytes());
+    out.extend(std::iter::repeat_n([0x00, 0x3c], count).flatten());
+    out
+}
+
+/// A small file can name any number of layers, so their number is capped.
+#[test]
+fn exr_caps_the_number_of_layers() {
+    let image = decode_exr_document(&many_layers(20_000), "file", ImageBudget::default())
+        .expect("the file opens");
+    let layers = image.doc.layers.as_slice();
+    assert_eq!(layers.len(), 8000);
+    assert_eq!(layers[7999].name, "a007999");
+    assert_eq!(plane(&layers[7999], 0), [1.0]);
+    let omitted = image.omitted.expect("the rest is left out");
+    assert!(
+        omitted.contains("and 11994 more (too many layers)"),
+        "{omitted}"
+    );
 }
 
 /// Place, thumbnails and stacks take the main image.

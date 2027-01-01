@@ -58,8 +58,10 @@ colour SHALL be divided by its alpha.
 
 When a file holds several images, the engine SHALL open each as its own 32-bit
 pixel layer, placed by its data window. An image is a part's unprefixed RGB or
-luminance channels, or a named layer's `R`, `G` and `B`, or its `Y` when it has
-no `X`, with `A` when present. A layer SHALL be named after its part, or after
+luminance channels, or a named layer's `R`, `G` and `B`, or its `Y`, with `A`
+when present. A `Y` beside an `X` is part of a vector and not an image, except
+that a file with no image SHALL open its first unprefixed `Y`. At most 8000
+images SHALL be opened. A layer SHALL be named after its part, or after
 its channel prefix led by the part's name when the file has several parts, or
 after the file when it has neither.
 
@@ -82,6 +84,11 @@ Save As instead of replacing the file, and a save without a user SHALL refuse.
 
 - **WHEN** a single-part file with an unprefixed image, two named layers, a vector and a depth channel is opened
 - **THEN** the three images SHALL be layers with the unprefixed one at the bottom, and the vector and depth channels SHALL be reported
+
+#### Scenario: Vector parts [exr-layers-vector]
+
+- **WHEN** a file with a part of unprefixed `X`, `Y` and `Z` channels and an RGB part is opened, and then a file with the vector alone
+- **THEN** the first SHALL open the RGB image and report the vector's channels, and the second SHALL open its `Y`
 
 #### Scenario: Only named layers [exr-open-layer]
 
@@ -151,9 +158,10 @@ The engine SHALL refuse deep data, subsampling other than half-resolution `RY`
 and `BY`, a data window that is not a multiple of the subsampling, files with
 no RGB or luminance image, truncated or damaged files, and files over the import budget,
 without panicking and before allocating planes for an over-budget image. An
-image other than the main one that has such a subsampling or data window, or
-does not fit the budget beside the images before it, SHALL be left out and
-reported instead. The
+image other than the main one that has such a subsampling or data window, does
+not fit the budget beside the images opened before it, or is in another part
+whose blocks are damaged, SHALL be left out and reported with the reason
+instead. An image that is left out SHALL NOT count against the budget. The
 application SHALL show the reason and open no document. Place SHALL name the
 reason with the file it could not place.
 
@@ -174,7 +182,7 @@ reason with the file it could not place.
 
 #### Scenario: Another image that cannot be opened [exr-layers-unopenable]
 
-- **WHEN** the second image of a file has a subsampled colour channel, or does not fit the budget beside the first
+- **WHEN** another image of a file has a subsampled colour channel or an odd luminance/chroma data window, does not fit the budget, is past the 8000th, or is in a part with a repeated block
 - **THEN** the main image SHALL open, and the user SHALL be told which layer was left out and why
 
 #### Scenario: Refused by Place [exr-refuse-place]
