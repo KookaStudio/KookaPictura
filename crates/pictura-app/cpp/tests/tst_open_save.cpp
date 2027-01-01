@@ -36,6 +36,8 @@ private slots:
     void layeredFlatSaveWarnsAndFlattens();
     void layeredRasterDefaultsToPsd();
     void layeredRasterSaveOpensSaveAs();
+    void misnamedFileSaveOpensSaveAs();
+    void revertReadsMisnamedFilesByContent();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -245,6 +247,71 @@ void OpenSaveTest::layeredRasterSaveOpensSaveAs()
     QVERIFY(selectedSaveFilter(*window, false).contains(QStringLiteral("*.PSD")));
     QCOMPARE(QImage(path).pixelColor(8, 8), QColor(Qt::white));
     QVERIFY(window->isDocumentDirty(0));
+}
+
+// dl_save_unknown_extension
+void OpenSaveTest::misnamedFileSaveOpensSaveAs()
+{
+    QTemporaryDir dir;
+    const int png = int(pictura::openAsFileFilters().indexOf(QStringLiteral("PNG (*.PNG)")));
+    QVERIFY(png >= 0);
+    auto window = pictura::test::makeMainWindow();
+    for (const QString& name : {QStringLiteral("renamed.dat"), QStringLiteral("renamed")}) {
+        const QString path = dir.filePath(name);
+        QImage image(16, 16, QImage::Format_RGBA8888);
+        image.fill(Qt::white);
+        QVERIFY(image.save(path, "PNG"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray before = file.readAll();
+        file.close();
+        QVERIFY(window->openAsPath(path, png));
+        const int index = window->activeDocumentIndex();
+
+        QVERIFY2(!selectedSaveFilter(*window, false).isEmpty(), "Save opens Save As");
+        QCOMPARE(window->documentPath(index), path);
+
+        const QString target = dir.filePath(name + QStringLiteral("-saved.png"));
+        SavePicker picker([&](QWidget*, const QString&, const QString&, const QStringList&,
+                             QString* selected) {
+            *selected = QStringLiteral("PNG (*.PNG)");
+            return target;
+        });
+        window->setSaveFormatDialogForTest([](auto, auto&) { return true; });
+        QVERIFY(window->saveActive());
+        QCOMPARE(QImageReader(target).format(), QByteArrayLiteral("png"));
+        QCOMPARE(window->documentPath(index), target);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), before);
+    }
+}
+
+// dl_revert_by_content
+void OpenSaveTest::revertReadsMisnamedFilesByContent()
+{
+    QTemporaryDir dir;
+    const QStringList& types = pictura::openAsFileFilters();
+    auto window = pictura::test::makeMainWindow();
+
+    const QString psd = dir.filePath(QStringLiteral("renamed.dat"));
+    QVERIFY(QFile::copy(
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/two_layers.psd"), psd));
+    QVERIFY(window->openAsPath(psd, 0));
+    QCOMPARE(window->activeView()->layer_count(), 2);
+    QVERIFY(window->activeView()->remove_layer(1));
+    QVERIFY(window->revertActive());
+    QCOMPARE(window->activeView()->layer_count(), 2);
+    QVERIFY(!window->isDocumentDirty(window->activeDocumentIndex()));
+
+    const QString png = dir.filePath(QStringLiteral("image.psd"));
+    QImage image(16, 16, QImage::Format_RGBA8888);
+    image.fill(Qt::white);
+    QVERIFY(image.save(png, "PNG"));
+    QVERIFY(window->openAsPath(png, int(types.indexOf(QStringLiteral("PNG (*.PNG)")))));
+    QVERIFY(!window->activeView()->add_solid_fill(0xff2244aau).isEmpty());
+    QVERIFY(window->revertActive());
+    QCOMPARE(window->activeView()->layer_count(), 1);
+    QCOMPARE(window->activeView()->sample_argb(8, 8), 0xffffffffu);
 }
 
 PICTURA_QT_TEST_MAIN(OpenSaveTest)

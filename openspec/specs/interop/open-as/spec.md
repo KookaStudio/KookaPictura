@@ -51,3 +51,36 @@ SHALL list Generic PDF (`*.PDF *.PDP *.AI`) and Generic EPS (`*.EPS *.EPSF
 
 - **WHEN** an SVG named `drawing.dat` and a PNG are each opened with Open As and the SVG format
 - **THEN** the first opens as layers and the second reports `format mismatch or damaged file.`
+
+### Requirement: Open As lists files of any extension
+
+Every format filter in the `File > Open As…` dialog SHALL match files of any extension, including files without one. Each filter SHALL keep the format's usual extensions in its name and add the `*` pattern, as in `OpenEXR (*.EXR *)`.
+
+#### Scenario: Every format lists a misnamed file [open_as_lists_any_extension]
+
+- **WHEN** the Open As dialog shows a folder with `renamed.dat` and a file without an extension, and each format is chosen in turn
+- **THEN** both files are listed for every format
+
+#### Scenario: A misnamed file opens through the dialog [open_as_dialog_misnamed]
+
+- **WHEN** an OpenEXR file named `renamed.dat` is picked in the Open As dialog with the OpenEXR format
+- **THEN** it opens as an OpenEXR document
+
+#### Scenario: A file of another format is refused [open_as_dialog_mismatch]
+
+- **WHEN** a PNG file named `picture.dat` is picked in the Open As dialog with the OpenEXR format
+- **THEN** the status reads `Could not open picture.dat: format mismatch or damaged file.` and no document is added
+
+### Requirement: Open As refuses camera raw files
+
+Open As offers no camera raw format. A camera raw file chosen with any offered format, including TIFF, whose signature many raw files share, SHALL be refused with the format mismatch message and SHALL NOT open its embedded preview. A TIFF without a sensor image SHALL NOT be refused because its metadata names a camera maker.
+
+#### Scenario: A raw file is not opened as TIFF [open_as_refuses_raw]
+
+- **WHEN** a DNG with an RGB preview, named `shot.dng`, and a copy named `shot.tif` are each opened with Open As and the TIFF format
+- **THEN** each reports `format mismatch or damaged file.` and no document is added
+
+#### Scenario: A rendered camera TIFF still opens [open_as_camera_tiff]
+
+- **WHEN** an RGB TIFF whose `Make` is `SONY` is opened with Open As and the TIFF format
+- **THEN** a document opens with the TIFF's pixels

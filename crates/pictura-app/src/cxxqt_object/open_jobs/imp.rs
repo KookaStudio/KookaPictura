@@ -290,6 +290,11 @@ fn decode_image_reporting(
         path,
         super::super::helpers::safe_io::import_file_limit(),
     )?;
+    // A raw file is a TIFF to the decoders below, which would open its
+    // embedded preview as the photo.
+    if pictura_codec::holds_raw_image(&bytes) {
+        return None;
+    }
     progress(25, "Decoding");
     let mut doc = if pictura_codec::is_jpeg2000(&bytes) {
         jpeg2000::open(&bytes, &name, options)?
@@ -436,22 +441,21 @@ pub(in crate::cxxqt_object) fn decode_for_revert(
     options: pictura_codec::OpenOptions,
     gpu: bool,
 ) -> Option<OpenedDocument> {
-    // Match the old C++ routing by the file's own extension: a path without a
-    // known extension stays a raster import, not the PSD default used by Save.
-    let suffix = Path::new(path)
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase);
-    match suffix.as_deref() {
-        Some("pdf" | "pdp") => {
-            match decode_pdf(path, pdf_password.unwrap_or(""), options.policy, gpu) {
-                PdfOpen::Ok(opened) => Some(*opened),
-                PdfOpen::None | PdfOpen::Password | PdfOpen::WrongPassword => None,
-            }
-        }
-        Some("psd" | "psb") => decode_psd_options(path, options, gpu, &|_, _| {}),
-        _ => decode_image(path, gpu, &|_, _| {}),
+    // Route by content: Open As opens files whose extension is wrong, and a
+    // misnamed PSD read as an image would come back flattened.
+    let mut head = Vec::new();
+    let file = std::fs::File::open(path).ok()?;
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, 1024), &mut head).ok()?;
+    if head.starts_with(b"8BPS") {
+        return decode_psd_options(path, options, gpu, &|_, _| {});
     }
+    if pictura_codec::sniff_vector(&head) == Some(pictura_codec::VectorKind::Pdf) {
+        return match decode_pdf(path, pdf_password.unwrap_or(""), options.policy, gpu) {
+            PdfOpen::Ok(opened) => Some(*opened),
+            PdfOpen::None | PdfOpen::Password | PdfOpen::WrongPassword => None,
+        };
+    }
+    decode_image(path, gpu, &|_, _| {})
 }
 
 /// Read and embed `path` as a smart-object document.

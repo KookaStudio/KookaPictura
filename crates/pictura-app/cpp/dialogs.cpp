@@ -320,11 +320,18 @@ bool savePathNeedsFormatDialog(const QString& path, PictureView* view, bool path
     if (path.isEmpty()) {
         return true;
     }
-    if (!view || pathIsNative || !documentRequiresLayers(view)) {
+    if (!view || pathIsNative) {
         return false;
     }
     const QString suffix = QFileInfo(path).suffix().toLower();
     const int id = saveFormatIdForSuffix(suffix);
+    // A misnamed file opened with Open As: nothing can be written to its name.
+    if (id < 0) {
+        return true;
+    }
+    if (!documentRequiresLayers(view)) {
+        return false;
+    }
     // A TIFF keeps its layer section unless the options discard it, and the
     // remembered DCS kind is what makes a shared .eps path a separation set.
     if (saveFormatKeepsLayers(suffix)) {
