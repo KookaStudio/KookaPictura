@@ -84,6 +84,9 @@ private slots:
     void singleSelectionOpensOneDocument();
     void failedFileDoesNotStopTheRest();
     void emptyAndStubImagesAreRefused();
+    void openAsListsAnyExtension();
+    void openAsOpensMisnamedFile();
+    void openAsRefusesOtherFormat();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -223,6 +226,104 @@ void MultiFileOpenTest::emptyAndStubImagesAreRefused()
                      qPrintable(path));
         QTRY_COMPARE(window->documentCount(), 0);
     }
+}
+
+// open_as_lists_any_extension
+void MultiFileOpenTest::openAsListsAnyExtension()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QStringList files = {dir.filePath(QStringLiteral("renamed.dat")),
+                               dir.filePath(QStringLiteral("renamed"))};
+    for (const QString& file : files) {
+        QVERIFY(writePng(file, Qt::red));
+    }
+    auto window = makeShownWindow();
+    QVERIFY(window != nullptr);
+
+    QStringList types;
+    QStringList hidden;
+    QTimer::singleShot(0, window.get(), [&] {
+        QFileDialog* dialog = nullptr;
+        if (!QTest::qWaitFor([&] { return (dialog = visibleFileDialog()) != nullptr; })) {
+            return;
+        }
+        dialog->setDirectory(dir.path());
+        auto* list = dialog->findChild<QAbstractItemView*>(QStringLiteral("listView"));
+        auto* model = list ? qobject_cast<QFileSystemModel*>(list->model()) : nullptr;
+        if (model) {
+            types = dialog->nameFilters();
+            for (const QString& type : std::as_const(types)) {
+                dialog->selectNameFilter(type);
+                QTest::qWait(20); // The model applies a new filter on a timer.
+                const bool listed = QTest::qWaitFor(
+                    [&] {
+                        return model->index(files.at(0)).isValid()
+                            && model->index(files.at(1)).isValid();
+                    },
+                    1000);
+                if (!listed) {
+                    hidden.append(type);
+                }
+            }
+        }
+        dialog->reject();
+    });
+    window->registry()->action(QString::fromLatin1(command_ids::FileOpenAs))->trigger();
+
+    QCOMPARE(types.size(), openAsFileFilters().size());
+    QVERIFY(types.contains(QStringLiteral("OpenEXR (*.EXR *)")));
+    QVERIFY2(hidden.isEmpty(), qPrintable(hidden.join(QLatin1Char('\n'))));
+    QCOMPARE(window->documentCount(), 0);
+}
+
+// open_as_dialog_misnamed
+void MultiFileOpenTest::openAsOpensMisnamedFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source =
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/exr/rgb-half.exr");
+    QVERIFY(!source.isEmpty());
+    const QString path = dir.filePath(QStringLiteral("renamed.dat"));
+    QVERIFY(QFile::copy(source, path));
+    auto window = makeShownWindow();
+    QVERIFY(window != nullptr);
+
+    OpenDialogProbe probe;
+    probe.typePrefix = QStringLiteral("OpenEXR (");
+    queueOpenDialogInteraction(window.get(), {path}, &probe);
+    window->registry()->action(QString::fromLatin1(command_ids::FileOpenAs))->trigger();
+
+    QVERIFY2(probe.error.isEmpty(), qPrintable(probe.error));
+    QCOMPARE(probe.selected, QStringList{path});
+    QTRY_COMPARE(window->documentCount(), 1);
+    QTRY_VERIFY(!window->isLoadingDocument(0));
+    QCOMPARE(window->activeView()->document_width(), 16);
+    QCOMPARE(window->activeView()->document_height(), 12);
+    QCOMPARE(QString(output_format(*window->activeView())).toLower(), QStringLiteral("exr"));
+}
+
+// open_as_dialog_mismatch
+void MultiFileOpenTest::openAsRefusesOtherFormat()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("picture.dat"));
+    QVERIFY(writePng(path, Qt::red));
+    auto window = makeShownWindow();
+    QVERIFY(window != nullptr);
+
+    OpenDialogProbe probe;
+    probe.typePrefix = QStringLiteral("OpenEXR (");
+    queueOpenDialogInteraction(window.get(), {path}, &probe);
+    window->registry()->action(QString::fromLatin1(command_ids::FileOpenAs))->trigger();
+
+    QVERIFY2(probe.error.isEmpty(), qPrintable(probe.error));
+    QCOMPARE(probe.selected, QStringList{path});
+    QCOMPARE(window->statusBar()->currentMessage(),
+             QStringLiteral("Could not open picture.dat: format mismatch or damaged file."));
+    QCOMPARE(window->documentCount(), 0);
 }
 
 PICTURA_QT_TEST_MAIN(MultiFileOpenTest)

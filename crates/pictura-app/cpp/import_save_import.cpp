@@ -336,12 +336,18 @@ void ImportSaveCoordinator::reportSvgWarnings(quint64 token)
 
 void ImportSaveCoordinator::showOpenAsDialog()
 {
-    QString selected = openAsFileFilters().first();
+    // The type picks the decoder, so it must not hide a misnamed file: each
+    // filter keeps its extensions as a hint and also matches everything.
+    QStringList filters = openAsFileFilters();
+    for (QString& filter : filters) {
+        filter.insert(filter.size() - 1, QStringLiteral(" *"));
+    }
+    QString selected = filters.first();
     const QString path = getOpenFileName(dialogParent_, tr("Open As"),
                                          documentDirectory(documents_.activeFilePath()),
-                                         openAsFileFilters(), &selected);
+                                         filters, &selected);
     if (!path.isEmpty()) {
-        startOpenAsPath(path, std::max(0, int(openAsFileFilters().indexOf(selected))));
+        startOpenAsPath(path, std::max(0, int(filters.indexOf(selected))));
     }
 }
 

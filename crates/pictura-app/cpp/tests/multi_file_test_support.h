@@ -8,6 +8,7 @@
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QItemSelectionModel>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
 #include <QtGui/QFileSystemModel>
@@ -27,6 +28,9 @@ struct OpenDialogProbe {
     QStringList filters;
     QStringList selected;
     QString error;
+    // Input: choose the file type whose name starts with this; empty keeps the
+    // dialog's own choice.
+    QString typePrefix;
 };
 
 QFileDialog* visibleFileDialog()
@@ -60,6 +64,16 @@ bool waitForFiles(QFileSystemModel* model, QAbstractItemView* list, const QStrin
 // Select `paths` in the open dialog's file list and accept it.
 void chooseFiles(QFileDialog* dialog, const QStringList& paths, OpenDialogProbe* probe)
 {
+    if (!probe->typePrefix.isEmpty()) {
+        const QStringList types = dialog->nameFilters().filter(
+            QRegularExpression(QLatin1Char('^') + QRegularExpression::escape(probe->typePrefix)));
+        if (types.size() != 1) {
+            probe->error = QStringLiteral("no single file type %1").arg(probe->typePrefix);
+            dialog->reject();
+            return;
+        }
+        dialog->selectNameFilter(types.first());
+    }
     dialog->setDirectory(QFileInfo(paths.first()).absolutePath());
     auto* list = dialog->findChild<QAbstractItemView*>(QStringLiteral("listView"));
     auto* model = list ? qobject_cast<QFileSystemModel*>(list->model()) : nullptr;
