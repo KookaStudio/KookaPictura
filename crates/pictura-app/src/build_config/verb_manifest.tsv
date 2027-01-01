@@ -291,6 +291,7 @@ free	gpu_set_safe_mode	gpu_set_safe_mode	api/engine_bridge.h	pictura_app/src/app
 free	gray_policy	gray_policy	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_canvas_image	hdr_canvas_image	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_preview_options	hdr_preview_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	hdr_scene_mean	hdr_scene_mean	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_scene_pixel	hdr_scene_pixel	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_swatch_argb	hdr_swatch_argb	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	history_log_close	history_log_close	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
@@ -1431,6 +1432,7 @@ free	ruler_line	ruler_line	api/paint_bridge.h	pictura_app/src/cxxqt_object/annot
 free	ruler_measurement	ruler_measurement	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	ruler_protractor	ruler_protractor	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	sample_argb_scoped	sample_argb_scoped	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
+free	sample_argb_shown	sample_argb_shown	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	sample_mixer_load	sample_mixer_load	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	sampler_readout	sampler_readout	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	scratch_volumes	scratch_volumes	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h

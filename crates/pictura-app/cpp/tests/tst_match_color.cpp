@@ -24,6 +24,7 @@
 #include <QtWidgets/QToolButton>
 #include <QtGui/QWheelEvent>
 
+#include "api/paint_bridge.h"
 #include "api/view_bridge.h"
 
 #include <QtCore/QBuffer>
@@ -53,6 +54,7 @@ private slots:
     void canvasFeedback();
     void tiledSourceClickKeepsTarget();
     void modelessInfo();
+    void samplersFollowThePreview();
     void infoSurface();
     void currentDocumentSource();
     void targetLifetime();
@@ -315,6 +317,35 @@ void MatchColorTest::modelessInfo()
     info->setColorModeForTest(0, QStringLiteral("Actual Color"));
     QVERIFY(dialog->isVisible());
     dialog->reject();
+    window_->hide();
+}
+
+// [iss_match_color]
+void MatchColorTest::samplersFollowThePreview()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QVERIFY(openImage(QColor(200, 60, 60), QStringLiteral("sampler.png")));
+    auto* info = window_->findChild<pictura::InfoPanel*>();
+    QVERIFY(info);
+    info->setView(view_);
+    info->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    QVERIFY(pictura::add_marker(*view_, 0, 5, 5) >= 0);
+    info->refresh();
+    info->setCursorPosition({5, 5});
+    const QString original = info->colorBlockTextForTest();
+    QVERIFY(info->samplerCellTextForTest(0).endsWith(original));
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog);
+    auto* neutralize = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
+    QVERIFY(neutralize);
+    neutralize->setChecked(true);
+    QTRY_VERIFY(info->colorBlockTextForTest() != original);
+    QVERIFY2(info->samplerCellTextForTest(0).endsWith(info->colorBlockTextForTest()),
+             qPrintable(info->samplerCellTextForTest(0)));
+    dialog->reject();
+    QTRY_COMPARE(info->colorBlockTextForTest(), original);
+    QVERIFY(info->samplerCellTextForTest(0).endsWith(original));
     window_->hide();
 }
 

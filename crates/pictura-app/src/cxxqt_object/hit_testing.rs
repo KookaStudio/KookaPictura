@@ -1,5 +1,5 @@
 use super::layer_codec::numeric_path;
-use pictura_core::{Document, Layer};
+use pictura_core::{Document, Layer, PsdRect};
 use pictura_paint::stamp::{layer_surface, sample_scope, surface_from_composite, CloneSampling};
 use pictura_paint::Rgba;
 
@@ -200,6 +200,40 @@ pub(super) fn layers_under_point(
     out
 }
 
+/// The `size`×`size` sampling box centred on `(x, y)`, without the pixels off a
+/// `width`×`height` canvas; `None` when none are left.
+pub(super) fn sample_box(x: i32, y: i32, size: i32, width: i32, height: i32) -> Option<PsdRect> {
+    let radius = (size.clamp(1, 101) - 1) / 2;
+    PsdRect {
+        top: y.saturating_sub(radius),
+        left: x.saturating_sub(radius),
+        bottom: y.saturating_add(radius + 1),
+        right: x.saturating_add(radius + 1),
+    }
+    .intersect(PsdRect {
+        top: 0,
+        left: 0,
+        bottom: height,
+        right: width,
+    })
+}
+
+/// The per-channel integer mean of ARGB `pixels`; `0` without any.
+pub(super) fn mean_argb(pixels: impl Iterator<Item = u32>) -> u32 {
+    let mut sum = [0u32; 4];
+    let mut n = 0;
+    for pixel in pixels {
+        for (total, byte) in sum.iter_mut().zip(pixel.to_be_bytes()) {
+            *total += u32::from(byte);
+        }
+        n += 1;
+    }
+    if n == 0 {
+        return 0;
+    }
+    u32::from_be_bytes(sum.map(|total| (total / n) as u8))
+}
+
 /// Average the `size`×`size` box centred on `(x, y)` from the eyedropper
 /// `scope`: 0 Current Layer, 1 Current & Below, 2 All Layers, 3 All Layers No
 /// Adjustments, 4 Current & Below No Adjustments. `0` when nothing is sampled.
@@ -214,22 +248,16 @@ pub(super) fn sample_argb_scoped(
     let Some(image) = eyedropper_surface(doc, path, scope) else {
         return 0;
     };
-    let radius = (size.clamp(1, 101) - 1) / 2;
-    let (mut r, mut g, mut b, mut a, mut n) = (0u32, 0u32, 0u32, 0u32, 0u32);
-    for sy in (y - radius).max(0)..=(y + radius).min(image.height - 1) {
-        for sx in (x - radius).max(0)..=(x + radius).min(image.width - 1) {
-            let p = image.data[(sy * image.width + sx) as usize];
-            r += p[0] as u32;
-            g += p[1] as u32;
-            b += p[2] as u32;
-            a += p[3] as u32;
-            n += 1;
-        }
-    }
-    if n == 0 {
+    let Some(area) = sample_box(x, y, size, image.width, image.height) else {
         return 0;
-    }
-    ((a / n) << 24) | ((r / n) << 16) | ((g / n) << 8) | (b / n)
+    };
+    mean_argb((area.top..area.bottom).flat_map(|sy| {
+        let image = &image;
+        (area.left..area.right).map(move |sx| {
+            let [r, g, b, a] = image.data[(sy * image.width + sx) as usize];
+            u32::from_be_bytes([a, r, g, b])
+        })
+    }))
 }
 
 // The sampling surface for one scope; `None` when the scope cannot be read
@@ -281,4 +309,34 @@ fn truncate_above(layers: &mut pictura_core::LayerStack, path: &[usize]) {
 
 fn strip_adjustments(layers: &mut pictura_core::LayerStack) {
     layers.retain_tree(&[], &mut |layer| !layer.has_adjustment_content());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sample_box_clamps_to_the_canvas() {
+        let rect = |top, left, bottom, right| {
+            Some(PsdRect {
+                top,
+                left,
+                bottom,
+                right,
+            })
+        };
+        assert_eq!(sample_box(5, 4, 1, 20, 10), rect(4, 5, 5, 6));
+        assert_eq!(sample_box(5, 4, 3, 20, 10), rect(3, 4, 6, 7));
+        assert_eq!(sample_box(0, 9, 5, 20, 10), rect(7, 0, 10, 3));
+        assert_eq!(sample_box(5, 4, 101, 20, 10), rect(0, 0, 10, 20));
+        assert_eq!(sample_box(20, 4, 1, 20, 10), None);
+        assert_eq!(sample_box(i32::MAX, i32::MIN, 101, 20, 10), None);
+    }
+
+    #[test]
+    fn mean_argb_truncates_each_channel() {
+        let pixels = [0xff00_0a01, 0xff01_0a02, 0xff01_0b02];
+        assert_eq!(mean_argb(pixels.into_iter()), 0xff00_0a01);
+        assert_eq!(mean_argb(std::iter::empty()), 0);
+    }
 }

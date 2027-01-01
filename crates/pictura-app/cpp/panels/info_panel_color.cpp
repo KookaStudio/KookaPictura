@@ -1,5 +1,5 @@
-// The Info panel's colour readouts (PAN-013): one pixel in each colour mode and
-// depth, and its before/after values while an adjustment is being made.
+// The Info panel's colour readouts (PAN-013): the sampled colour in each colour
+// mode and depth, and its before/after values while an adjustment is being made.
 
 #include "info_panel.h"
 
@@ -9,6 +9,7 @@
 #include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "api/layers_bridge.h"
+#include "api/paint_bridge.h"
 
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
@@ -39,6 +40,47 @@ QStringList paired(const QList<QStringList>& readings)
 
 } // namespace
 
+void InfoPanel::setSampleSize(int size)
+{
+    if (size == sampleSize_) {
+        return;
+    }
+    sampleSize_ = size;
+    refresh(false);
+    refreshSamplers();
+}
+
+// The mean of the sampled box of `colorPreview_`, by the engine's integer rule.
+// ponytail: the preview image covers only the visible section, so a box across
+// its edge averages the part inside.
+QColor InfoPanel::previewColor(int x, int y) const
+{
+    if (!previewArea_.contains(x, y)) {
+        return {};
+    }
+    const int radius = (sampleSize_ - 1) / 2;
+    const QRect box = QRect(x - radius, y - radius, sampleSize_, sampleSize_)
+                          .intersected(previewArea_)
+                          .translated(-previewArea_.topLeft())
+                          .intersected(colorPreview_.rect());
+    if (box.isEmpty()) {
+        return {};
+    }
+    int red = 0;
+    int green = 0;
+    int blue = 0;
+    for (int row = box.top(); row <= box.bottom(); ++row) {
+        for (int column = box.left(); column <= box.right(); ++column) {
+            const QRgb pixel = colorPreview_.pixel(column, row);
+            red += qRed(pixel);
+            green += qGreen(pixel);
+            blue += qBlue(pixel);
+        }
+    }
+    const int count = box.width() * box.height();
+    return QColor(red / count, green / count, blue / count);
+}
+
 bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
 {
     const ColorReadout mode = readout->colorMode;
@@ -51,10 +93,10 @@ bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
         && (mode == ColorReadout::ActualColor || mode == ColorReadout::Rgb
             || mode == ColorReadout::Grayscale);
     if (wantsScene && sample.scenes.isEmpty()) {
-        auto scene = adjustment_preview_scene(*view_, x, y);
+        auto scene = adjustment_preview_scene(*view_, x, y, sampleSize_);
         adjustmentShown_ = adjustmentShown_ || !scene.empty();
         if (scene.empty()) {
-            scene = hdr_scene_pixel(*view_, x, y);
+            scene = hdr_scene_mean(*view_, x, y, sampleSize_);
         }
         for (std::size_t at = 0; at + 4 <= scene.size(); at += 4) {
             sample.scenes.append({scene[at], scene[at + 1], scene[at + 2]});
@@ -72,14 +114,19 @@ bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
         return true;
     }
     if (sample.colors.isEmpty()) {
-        for (const quint32 argb : adjustment_preview_argb(*view_, x, y)) {
+        if (const QColor preview = previewColor(x, y); preview.isValid()) {
+            sample.colors.append(preview);
+        }
+    }
+    if (sample.colors.isEmpty()) {
+        for (const quint32 argb : adjustment_preview_argb(*view_, x, y, sampleSize_)) {
             sample.colors.append(QColor::fromRgba(QRgb(argb)));
             adjustmentShown_ = true;
         }
         if (sample.colors.isEmpty()) {
             // The readout follows the pointer; a pending Move composite must not
             // stall it. It catches up on the next refresh after the worker lands.
-            sample.colors.append(QColor::fromRgba(QRgb(view_->composite_argb(x, y))));
+            sample.colors.append(QColor::fromRgba(QRgb(sample_argb_shown(*view_, x, y, sampleSize_))));
         }
     }
     for (const QColor& color : std::as_const(sample.colors)) {
@@ -107,7 +154,10 @@ QStringList InfoPanel::colorValues(const Readout* readout, const QColor& color) 
                 number(qRound(color.valueF() * 100.0))};
     case ColorReadout::Cmyk: {
         const QVector<int> cmyk = cmykPercents(color);
-        return {number(cmyk[0]), number(cmyk[1]), number(cmyk[2]), number(cmyk[3])};
+        const QString mark = picker_in_gamut(color.red(), color.green(), color.blue())
+                                 ? QString() : QStringLiteral("!");
+        return {number(cmyk[0]) + mark, number(cmyk[1]) + mark, number(cmyk[2]) + mark,
+                number(cmyk[3]) + mark};
     }
     case ColorReadout::Lab: {
         double l = 0.0;

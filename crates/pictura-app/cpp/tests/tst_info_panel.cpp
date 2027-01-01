@@ -10,6 +10,7 @@
 #include <QtGui/QImage>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLayout>
 #include <QtWidgets/QMenu>
@@ -71,6 +72,25 @@ static bool writeSamplerHdrFixture(const QString& path, float mergedRed = 4.0f)
     return out.status() == QDataStream::Ok && file.flush();
 }
 
+static QString single(QRgb c)
+{
+    return QStringLiteral("R : %1  G : %2  B : %3").arg(qRed(c)).arg(qGreen(c)).arg(qBlue(c));
+}
+
+// The CMYK readout of `color`, marked when the Color Picker shows its alert.
+static QString cmykText(const QColor& color)
+{
+    const pictura::CmykPercent inks = pictura::rgbToCmyk(color);
+    const QLatin1String mark(
+        pictura::picker_in_gamut(color.red(), color.green(), color.blue()) ? "" : "!");
+    return QStringLiteral("C : %1%5  M : %2%5  Y : %3%5  K : %4%5")
+        .arg(std::lround(inks.c))
+        .arg(std::lround(inks.m))
+        .arg(std::lround(inks.y))
+        .arg(std::lround(inks.k))
+        .arg(mark);
+}
+
 class InfoPanelTest : public QObject {
     Q_OBJECT
 
@@ -117,6 +137,9 @@ private slots:
     void labMatchesColorPicker();
     void cmykMatchesColorPicker();
     void cmykReadoutFollowsProfile();
+    void pointerAveragesOverTheSampleSize();
+    void samplersFollowTheSampleSize();
+    void cmykMarksOutOfGamutColors();
     void colourAndDocumentSizeUseNumericLocale();
     void rulerAngleAndLengthUseNumericLocale();
     void rtlRulerMeasurement();
@@ -126,6 +149,8 @@ private slots:
 private:
     void openDocument(const QString& name);
     void openSamplerBands();
+    pictura::EyedropperGroup* eyedropper() const;
+    void setSampleSize(int size);
     // Fill the open document with `rgb` and hover it.
     void hoverColor(QRgb rgb);
 
@@ -145,6 +170,7 @@ void InfoPanelTest::initTestCase()
 
 void InfoPanelTest::cleanup()
 {
+    setSampleSize(1);
     if (window_) {
         while (window_->activeDocumentIndex() >= 0) {
             window_->closeDocument(window_->activeDocumentIndex(), false);
@@ -152,6 +178,19 @@ void InfoPanelTest::cleanup()
     }
     view_ = nullptr;
     panel_ = nullptr;
+}
+
+pictura::EyedropperGroup* InfoPanelTest::eyedropper() const
+{
+    return window_->findChild<pictura::ToolController*>()
+        ->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+}
+
+void InfoPanelTest::setSampleSize(int size)
+{
+    pictura::EyedropperOptions options = eyedropper()->get();
+    options.sampleSize = size;
+    eyedropper()->set(options);
 }
 
 void InfoPanelTest::openDocument(const QString& name)
@@ -758,7 +797,7 @@ void InfoPanelTest::cmykMatchesColorPicker()
                                  .arg(field("colorPickerM"))
                                  .arg(field("colorPickerY"))
                                  .arg(field("colorPickerK"));
-    QCOMPARE(panel_->colorBlockTextForTest(0), expected);
+    QCOMPARE(panel_->colorBlockTextForTest(0).remove(QLatin1Char('!')), expected);
 }
 
 // CMYK goes through the working profile, so black is a rich black rather than
@@ -768,14 +807,81 @@ void InfoPanelTest::cmykReadoutFollowsProfile()
     openDocument(QStringLiteral("CmykBlack"));
     hoverColor(0x000000);
     panel_->setColorModeForTest(0, QStringLiteral("CMYK"));
-    const pictura::CmykPercent inks = pictura::rgbToCmyk(QColor(0, 0, 0));
-    const QString expected = QStringLiteral("C : %1  M : %2  Y : %3  K : %4")
-                                 .arg(std::lround(inks.c))
-                                 .arg(std::lround(inks.m))
-                                 .arg(std::lround(inks.y))
-                                 .arg(std::lround(inks.k));
-    QCOMPARE(panel_->colorBlockTextForTest(0), expected);
-    QVERIFY(expected != QStringLiteral("C : 0  M : 0  Y : 0  K : 100"));
+    const QString text = panel_->colorBlockTextForTest(0);
+    QCOMPARE(text, cmykText(QColor(0, 0, 0)));
+    QVERIFY(!text.contains(QStringLiteral("C : 0")));
+}
+
+// [iss_gamut] [iss_in_gamut]
+void InfoPanelTest::cmykMarksOutOfGamutColors()
+{
+    openDocument(QStringLiteral("Gamut"));
+    QVERIFY(pictura::add_marker(*view_, 0, 3, 3) >= 0);
+    panel_->refresh();
+    panel_->setSamplerModeForTest(0, QStringLiteral("CMYK"));
+    for (const QColor& color : {QColor(0, 255, 0), QColor(128, 128, 128)}) {
+        hoverColor(color.rgb() & 0xffffff);
+        pictura::ColorPickerDialog picker(color);
+        const auto* alert = picker.findChild<QWidget*>(QStringLiteral("colorPickerGamutAlert"));
+        QVERIFY(alert);
+        const bool outside = color == QColor(0, 255, 0);
+        QCOMPARE(!alert->isHidden(), outside);
+        for (const QString& text :
+             {panel_->colorBlockTextForTest(1), panel_->samplerCellTextForTest(0)}) {
+            QCOMPARE(text.count(QLatin1Char('!')), outside ? 4 : 0);
+            QVERIFY2(text.endsWith(cmykText(color)), qPrintable(text));
+        }
+        QCOMPARE(panel_->colorBlockTextForTest(0), single(color.rgb()));
+    }
+}
+
+// [iss_pointer] [iss_edge]
+void InfoPanelTest::pointerAveragesOverTheSampleSize()
+{
+    openSamplerBands();
+    if (QTest::currentTestFailed()) return;
+    panel_->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    panel_->setBitDepthForTest(0, 8);
+    panel_->setCursorPosition(QPointF(7, 5));
+    QCOMPARE(panel_->colorBlockTextForTest(0), single(qRgb(255, 0, 0)));
+
+    window_->findChild<pictura::ToolController*>()->setActiveTool(pictura::ToolId::Eyedropper);
+    auto* size = window_->findChild<QComboBox*>(QStringLiteral("optionsEyedropperSize"));
+    QVERIFY(size);
+    size->setCurrentIndex(size->findData(3));
+    QCOMPARE(panel_->colorBlockTextForTest(0), single(qRgb(170, 85, 0)));
+    QCOMPARE(panel_->colorBlockTextForTest(0),
+             single(pictura::sample_argb_scoped(*view_, 7, 5, 3, 2)));
+
+    for (const int n : {5, 101}) {
+        setSampleSize(n);
+        for (const QPoint at : {QPoint(0, 0), QPoint(15, 15), QPoint(8, 0)}) {
+            panel_->setCursorPosition(at);
+            QCOMPARE(panel_->colorBlockTextForTest(0),
+                     single(pictura::sample_argb_scoped(*view_, at.x(), at.y(), n, 2)));
+        }
+    }
+    panel_->setCursorPosition(QPointF(0, 0));
+    QCOMPARE(panel_->colorBlockTextForTest(0), single(qRgb(127, 127, 0)));
+}
+
+// [iss_samplers]
+void InfoPanelTest::samplersFollowTheSampleSize()
+{
+    openSamplerBands();
+    if (QTest::currentTestFailed()) return;
+    QVERIFY(pictura::add_marker(*view_, 0, 7, 5) >= 0);
+    QVERIFY(pictura::add_marker(*view_, 0, 9, 5) >= 0);
+    panel_->refresh();
+    const auto reads = [this](int index, QRgb color) {
+        return panel_->samplerCellTextForTest(index).endsWith(single(color));
+    };
+    QVERIFY(reads(0, qRgb(255, 0, 0)) && reads(1, qRgb(0, 255, 0)));
+    setSampleSize(5);
+    QVERIFY2(reads(0, qRgb(153, 102, 0)), qPrintable(panel_->samplerCellTextForTest(0)));
+    QVERIFY2(reads(1, qRgb(51, 204, 0)), qPrintable(panel_->samplerCellTextForTest(1)));
+    setSampleSize(1);
+    QVERIFY(reads(0, qRgb(255, 0, 0)) && reads(1, qRgb(0, 255, 0)));
 }
 
 void InfoPanelTest::colourAndDocumentSizeUseNumericLocale()
@@ -978,7 +1084,7 @@ void InfoPanelTest::samplerCellsModes()
     const QStringList expected = {
         QStringLiteral("R : 255  G : 0  B : 0"), QStringLiteral("R : 255  G : 0  B : 0"),
         QStringLiteral("K : %1").arg(qGray(qRgb(255, 0, 0))), QStringLiteral("H : 0  S : 100  B : 100"),
-        QStringLiteral("C : %1  M : %2  Y : %3  K : %4").arg(qRound(cmyk.c)).arg(qRound(cmyk.m)).arg(qRound(cmyk.y)).arg(qRound(cmyk.k)),
+        cmykText(Qt::red),
         QStringLiteral("L : %1  a : %2  b : %3").arg(qRound(l)).arg(qRound(a)).arg(qRound(b)),
         QStringLiteral("Ink : %1").arg(qRound(cmyk.c) + qRound(cmyk.m) + qRound(cmyk.y) + qRound(cmyk.k))};
     const auto greenCmyk = pictura::rgbToCmyk(QColor(Qt::green));
@@ -987,7 +1093,7 @@ void InfoPanelTest::samplerCellsModes()
     const QStringList greenExpected = {
         QStringLiteral("R : 0  G : 255  B : 0"), QStringLiteral("R : 0  G : 255  B : 0"),
         QStringLiteral("K : %1").arg(qGray(qRgb(0, 255, 0))), QStringLiteral("H : 120  S : 100  B : 100"),
-        QStringLiteral("C : %1  M : %2  Y : %3  K : %4").arg(qRound(greenCmyk.c)).arg(qRound(greenCmyk.m)).arg(qRound(greenCmyk.y)).arg(qRound(greenCmyk.k)),
+        cmykText(Qt::green),
         QStringLiteral("L : %1  a : %2  b : %3").arg(qRound(gl)).arg(qRound(ga)).arg(qRound(gb)),
         QStringLiteral("Ink : %1").arg(qRound(greenCmyk.c) + qRound(greenCmyk.m) + qRound(greenCmyk.y) + qRound(greenCmyk.k))};
     const QString cursorBefore = panel_->colorBlockTextForTest(0);

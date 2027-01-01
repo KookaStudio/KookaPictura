@@ -5,7 +5,7 @@ use cxx_qt_lib::QImage;
 use pictura_codec::hdr_preview::{self, PreviewOptions};
 use pictura_core::{Document, PixelBuffer, PsdRect};
 
-use super::{edit::Edit, qobject::PictureView, PictureViewRust};
+use super::{edit::Edit, hit_testing::sample_box, qobject::PictureView, PictureViewRust};
 
 impl PictureViewRust {
     pub(super) fn hdr_preview_options(&self) -> Option<PreviewOptions> {
@@ -120,17 +120,15 @@ pub fn set_hdr_preview_options(
 }
 
 pub fn hdr_scene_pixel(view: &PictureView, x: i32, y: i32) -> Vec<f64> {
+    hdr_scene_mean(view, x, y, 1)
+}
+
+pub fn hdr_scene_mean(view: &PictureView, x: i32, y: i32, size: i32) -> Vec<f64> {
     let Some(doc) = view.rust().session.doc.as_ref() else {
         return Vec::new();
     };
-    let (Some(right), Some(bottom)) = (x.checked_add(1), y.checked_add(1)) else {
+    let Some(rect) = sample_box(x, y, size, doc.width as i32, doc.height as i32) else {
         return Vec::new();
-    };
-    let rect = PsdRect {
-        top: y,
-        left: x,
-        bottom,
-        right,
     };
     pictura_render::hdr_scene_region(
         doc,
@@ -139,9 +137,18 @@ pub fn hdr_scene_pixel(view: &PictureView, x: i32, y: i32) -> Vec<f64> {
             && !view.rust().has_active_session()
             && !view.rust().display_preview_active(),
     )
-    .map_or_else(Vec::new, |samples| {
-        samples[0].into_iter().map(f64::from).collect()
-    })
+    .map_or_else(Vec::new, |samples| mean_scene(&samples).to_vec())
+}
+
+/// The per-channel mean of scene-linear RGBA `samples`.
+pub(super) fn mean_scene(samples: &[[f32; 4]]) -> [f64; 4] {
+    let mut sum = [0.0; 4];
+    for sample in samples {
+        for (total, value) in sum.iter_mut().zip(sample) {
+            *total += f64::from(*value);
+        }
+    }
+    sum.map(|total| total / samples.len().max(1) as f64)
 }
 
 pub fn hdr_canvas_image(
@@ -169,6 +176,13 @@ pub fn hdr_swatch_argb(method: i32, exposure: f64, gamma: f64, r: f64, g: f64, b
 mod tests {
     use super::*;
     use pictura_core::{BitDepth, ColorMode, Samples, SourcePlanes};
+
+    #[test]
+    fn scene_mean_averages_unclamped_values() {
+        let samples = [[4.0, 0.5, 0.0, 1.0], [0.0, 0.5, 0.25, 0.0]];
+        assert_eq!(mean_scene(&samples), [2.0, 0.5, 0.125, 0.5]);
+        assert_eq!(mean_scene(&samples[..1]), [4.0, 0.5, 0.0, 1.0]);
+    }
 
     #[test]
     fn linear_shadows_do_not_band() {

@@ -507,6 +507,14 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
             panels_->infoPanel()->refresh();
         }
     });
+    const auto followSampleSize = [this] {
+        if (panels_->infoPanel()) {
+            panels_->infoPanel()->setSampleSize(
+                tools_->optionsFor<EyedropperGroup>(ToolId::Eyedropper)->get().sampleSize);
+        }
+    };
+    connect(tools_, &ToolController::eyedropperOptionsChanged, this, followSampleSize);
+    followSampleSize();
     connect(tools_, &ToolController::gestureReadoutChanged, this,
             [this](const GestureReadout& readout) {
                 if (panels_->infoPanel()) {

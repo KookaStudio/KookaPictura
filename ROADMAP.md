@@ -856,7 +856,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       details (type, channels, cursor pixel sample) (#1945)
 - [x] Color samplers and their Info readout space and depth saved in PSD
       (resources 1073 and 1038) (#1969)
-- [ ] Info panel sample-size readout and gamut exclamation (#1970)
+- [x] Info panel sample-size readout and CMYK gamut exclamation (#1970)
 - [x] Info panel live gesture readouts: marquee, zoom, and crop size, crop
       angle, the start, ΔX/ΔY, angle, and distance of line, pen, gradient, and
       move drags, and Free Transform scale, angle, and skew (#1971)

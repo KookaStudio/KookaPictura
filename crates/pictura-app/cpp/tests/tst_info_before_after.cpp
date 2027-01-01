@@ -22,8 +22,10 @@
 #include "panels/info_panel.h"
 #include "panels/layers_panel_test_access.h"
 #include "panels/properties_panel.h"
+#include "tools.h"
 
 #include "api/document_bridge.h"
+#include "api/engine_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
@@ -68,11 +70,14 @@ private slots:
     void heldButtonElsewhereDoesNotDelayTheCommit();
     void escapeRevertsTheProperties();
     void hoverReachesTheInfoPanelDuringADialog();
+    void pairsAverageOverTheSampleSize();
+    void gamutMarkIsPerSide();
 
 private:
-    // A 20 × 20 picture, colour (120, 100, 80) left and (60, 140, 200) right,
+    // A 20 × 20 picture, by default (120, 100, 80) left and (60, 140, 200) right,
     // with a sampler at (15, 5) and the pointer at (5, 5).
-    void open();
+    void open(QRgb left = qRgb(120, 100, 80), QRgb right = qRgb(60, 140, 200));
+    std::unique_ptr<pictura::AdjustmentDialog> adjustmentDialog(const QString& kind);
     std::unique_ptr<pictura::AdjustmentDialog> brightnessDialog();
     // A Brightness/Contrast layer over the picture, open in Properties.
     QSlider* brightnessLayer();
@@ -103,12 +108,12 @@ void InfoBeforeAfterTest::cleanup()
     view_ = nullptr;
 }
 
-void InfoBeforeAfterTest::open()
+void InfoBeforeAfterTest::open(QRgb left, QRgb right)
 {
     QImage image(20, 20, QImage::Format_RGB32);
     for (int y = 0; y < 20; ++y) {
         for (int x = 0; x < 20; ++x) {
-            image.setPixel(x, y, x < 10 ? qRgb(120, 100, 80) : qRgb(60, 140, 200));
+            image.setPixel(x, y, x < 10 ? left : right);
         }
     }
     const QString path = dir_.filePath(QStringLiteral("picture.png"));
@@ -128,13 +133,18 @@ void InfoBeforeAfterTest::open()
     QVERIFY(sampler().endsWith(single(view_->composite_argb(15, 5))));
 }
 
+std::unique_ptr<pictura::AdjustmentDialog> InfoBeforeAfterTest::adjustmentDialog(
+    const QString& kind)
+{
+    const auto block = pictura::image_adjustment_default(kind, 0x000000u, 0xffffffu, false);
+    return pictura::makeAdjustmentDialog(
+        kind, view_,
+        QByteArray(reinterpret_cast<const char*>(block.data()), qsizetype(block.size())), QRect());
+}
+
 std::unique_ptr<pictura::AdjustmentDialog> InfoBeforeAfterTest::brightnessDialog()
 {
-    const auto block = pictura::image_adjustment_default(QStringLiteral("brightness-contrast"),
-                                                         0x000000u, 0xffffffu, false);
-    return pictura::makeAdjustmentDialog(
-        QStringLiteral("brightness-contrast"), view_,
-        QByteArray(reinterpret_cast<const char*>(block.data()), qsizetype(block.size())), QRect());
+    return adjustmentDialog(QStringLiteral("brightness-contrast"));
 }
 
 // [iba_dialog]
@@ -426,6 +436,55 @@ void InfoBeforeAfterTest::hoverReachesTheInfoPanelDuringADialog()
     pictura::runDialog(dialog, window_.get());
     QCOMPARE(position, expected);
     QCOMPARE(moved.count(), 0);
+}
+
+// [iss_before_after]
+void InfoBeforeAfterTest::pairsAverageOverTheSampleSize()
+{
+    open();
+    if (QTest::currentTestFailed()) return;
+    auto* eyedropper = window_->findChild<pictura::ToolController*>()
+                           ->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    const pictura::EyedropperOptions point = eyedropper->get();
+    const auto restore = qScopeGuard([&] { eyedropper->set(point); });
+    pictura::EyedropperOptions average = point;
+    average.sampleSize = 3;
+    eyedropper->set(average);
+    info_->setCursorPosition(QPointF(9, 5));
+    // Six of the nine pixels are left of the edge.
+    const auto mean = [this] {
+        const QRgb left = view_->composite_argb(5, 5);
+        const QRgb right = view_->composite_argb(15, 5);
+        return qRgb((6 * qRed(left) + 3 * qRed(right)) / 9,
+                    (6 * qGreen(left) + 3 * qGreen(right)) / 9,
+                    (6 * qBlue(left) + 3 * qBlue(right)) / 9);
+    };
+    const QRgb before = mean();
+    QCOMPARE(pointer(), single(before));
+    const auto dialog = brightnessDialog();
+    dialog->findChild<QSpinBox*>(QStringLiteral("brightness"))->setValue(60);
+    QTRY_VERIFY(mean() != before);
+    QTRY_COMPARE(pointer(), pair(before, mean()));
+    dialog->reject();
+}
+
+// [iss_gamut_pair]
+void InfoBeforeAfterTest::gamutMarkIsPerSide()
+{
+    open(qRgb(0, 255, 0), qRgb(0, 255, 0));
+    if (QTest::currentTestFailed()) return;
+    info_->setColorModeForTest(0, QStringLiteral("CMYK"));
+    QCOMPARE(pointer().count(QLatin1Char('!')), 4);
+    const auto dialog = adjustmentDialog(QStringLiteral("vibrance"));
+    auto* saturation = dialog->findChild<QSpinBox*>(QStringLiteral("saturation"));
+    QVERIFY(saturation);
+    saturation->setValue(-100);
+    QTRY_VERIFY(pointer().contains(QLatin1Char('/')));
+    const QColor after = QColor::fromRgb(view_->composite_argb(5, 5));
+    QVERIFY(pictura::picker_in_gamut(after.red(), after.green(), after.blue()));
+    QTRY_COMPARE(pointer().count(QStringLiteral("!/")), 4);
+    QCOMPARE(pointer().count(QLatin1Char('!')), 4);
+    dialog->reject();
 }
 
 PICTURA_QT_TEST_MAIN(InfoBeforeAfterTest)
