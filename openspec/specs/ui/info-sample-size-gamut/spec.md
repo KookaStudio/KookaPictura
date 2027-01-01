@@ -15,7 +15,9 @@ the mean, as the Eyedropper leaves them out. Point Sample SHALL read the single
 pixel. No sampler SHALL keep a size of its own. Changing the Sample Size SHALL
 update the readouts without a pointer move. Before/after values and 32-bit scene
 values SHALL be means over the same pixels. The picture as shown SHALL remain
-the source, whatever the Eyedropper's Sample setting.
+the source, whatever the Eyedropper's Sample setting. While Match Color previews,
+samplers inside the previewed area SHALL read the previewed picture, as the
+pointer does.
 
 #### Scenario: Pointer averages over the Sample Size [iss_pointer]
 
@@ -46,6 +48,11 @@ the source, whatever the Eyedropper's Sample setting.
 
 - **WHEN** a 32-bit document is read at 32-Bit with a Sample Size of 3 by 3 Average
 - **THEN** the readout is the mean of the scene values, including values above 1
+
+#### Scenario: Samplers follow the Match Color preview [iss_match_color]
+
+- **WHEN** Match Color previews a change and a sampler and the pointer are on the same visible pixel
+- **THEN** both show the previewed color, and both show the original color after Cancel
 
 ### Requirement: CMYK gamut mark
 

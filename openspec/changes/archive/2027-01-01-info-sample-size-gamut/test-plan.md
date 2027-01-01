@@ -11,6 +11,7 @@ the Info panel.
 | `iss_before_after` | Preview Brightness/Contrast and hover the edge at 3 by 3. | The mean before and the mean after. | `tst_info_before_after::pairsAverageOverTheSampleSize`, `pictura-app::adjustment_readout_averages_the_sampled_box` |
 | `iss_section` | Preview Invert on the left half and read a 3×3 box across the section's edge. | The after value equals the one with the whole picture inverted. | `pictura-app::adjustment_readout_averages_the_sampled_box` |
 | `iss_scene` | Average a 32-bit picture with values above 1 over 3×3. | The mean of the scene values. | `pictura-app::scene_mean_averages_unclamped_values` |
+| `iss_match_color` | Place a sampler, open Match Color, and check Neutralize; then cancel. | The sampler reads the pointer's previewed color, then the original. | `tst_match_color::samplersFollowThePreview` |
 | `iss_gamut` | Read CMYK over saturated green with the pointer and a sampler. | `!` after each value in both. | `tst_info_panel::cmykMarksOutOfGamutColors` |
 | `iss_in_gamut` | Read CMYK over mid grey, and RGB over saturated green. | No `!`. | `tst_info_panel::cmykMarksOutOfGamutColors` |
 | `iss_gamut_pair` | Read CMYK over saturated green and preview Vibrance at Saturation -100. | `!` on the before side only. | `tst_info_before_after::gamutMarkIsPerSide` |

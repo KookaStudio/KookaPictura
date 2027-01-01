@@ -88,11 +88,10 @@ fn before_at(rust: &PictureViewRust, at: PsdRect) -> Option<Document> {
 
 fn original_layer(doc: &Document, preview: &FilterPreview, at: PsdRect) -> Option<Layer> {
     let live = pictura_render::resolve_path(doc, &preview.layer_path)?;
-    let one_pixel = (at.width(), at.height()) == (1, 1)
-        && pictura_render::document_bit_depth(doc) == BitDepth::Eight
-        && !layer_has_effects(live);
-    one_pixel
-        .then(|| preview.baseline.original_pixel(live, at.left, at.top))
+    let box_alone =
+        pictura_render::document_bit_depth(doc) == BitDepth::Eight && !layer_has_effects(live);
+    box_alone
+        .then(|| preview.baseline.original_box(live, at))
         .flatten()
         .or_else(|| Some(preview.baseline.cached_original(live).clone()))
 }
@@ -139,7 +138,7 @@ fn unpreviewed_after(rust: &PictureViewRust, at: PsdRect) -> Option<Document> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cxxqt_object::document_session::DocumentSession;
+    use crate::cxxqt_object::document_session::{DocumentSession, PreviewBaseline};
     use crate::cxxqt_object::hit_testing::mean_argb;
     use crate::cxxqt_object::impl_filters::{
         apply_op_active_region, cancel_filter_preview, ActiveOp,
@@ -255,6 +254,13 @@ mod tests {
                     .map(|(sx, sy)| shown(view, sx, sy)),
             )
         };
+        let mean_corner = |view: &PictureViewRust| {
+            mean_argb(
+                [(0, 0), (1, 0), (0, 1), (1, 1)]
+                    .into_iter()
+                    .map(|(x, y)| shown(view, x, y)),
+            )
+        };
         let original = view();
         let mut whole = view();
         preview(&mut whole, ActiveOp::Adjustment(Adjustment::Invert), None);
@@ -270,6 +276,22 @@ mod tests {
             assert_eq!(argb_pair(&whole, x, 3, 3), pair, "whole, x {x}");
             assert_eq!(argb_pair(&section, x, 3, 3), pair, "section, x {x}");
         }
+        let corner = Some([mean_corner(&original), mean_corner(&whole)]);
+        assert_eq!(
+            argb_pair(&section, 0, 0, 3),
+            corner,
+            "clamped at the corner"
+        );
+        let PreviewBaseline::Section { whole, .. } = &section
+            .session
+            .live
+            .filter_preview()
+            .expect("live")
+            .baseline
+        else {
+            panic!("a section preview keeps a section baseline");
+        };
+        assert!(whole.get().is_none(), "the whole layer is not rebuilt");
     }
 
     #[test]

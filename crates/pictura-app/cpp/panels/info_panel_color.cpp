@@ -114,6 +114,11 @@ bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)
         return true;
     }
     if (sample.colors.isEmpty()) {
+        if (const QColor preview = previewColor(x, y); preview.isValid()) {
+            sample.colors.append(preview);
+        }
+    }
+    if (sample.colors.isEmpty()) {
         for (const quint32 argb : adjustment_preview_argb(*view_, x, y, sampleSize_)) {
             sample.colors.append(QColor::fromRgba(QRgb(argb)));
             adjustmentShown_ = true;

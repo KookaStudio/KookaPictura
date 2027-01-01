@@ -124,16 +124,11 @@ impl PreviewBaseline {
         rect
     }
 
-    /// A layer that reads as the original at the document pixel `(x, y)`, given
-    /// the live one. Restoring a section copies whole planes, so inside the
-    /// layer it is reduced to that one pixel; valid for a layer of 8-bit planes
-    /// whose appearance there depends on no neighbour.
-    pub(in crate::cxxqt_object) fn original_pixel(
-        &self,
-        live: &Layer,
-        x: i32,
-        y: i32,
-    ) -> Option<Layer> {
+    /// A layer that reads as the original inside the document rect `at`, given
+    /// the live one. Restoring a section copies whole planes, so the layer is
+    /// reduced to its part of `at`; valid for a layer of 8-bit planes whose
+    /// appearance at a pixel depends on no neighbour.
+    pub(in crate::cxxqt_object) fn original_box(&self, live: &Layer, at: PsdRect) -> Option<Layer> {
         let (layer_rect, section, planes) = match self {
             Self::Layer(original) => return Some((**original).clone()),
             Self::Section {
@@ -143,21 +138,19 @@ impl PreviewBaseline {
                 ..
             } => (*layer_rect, *rect, planes),
         };
-        let at = PsdRect {
-            top: y,
-            left: x,
-            bottom: y + 1,
-            right: x + 1,
-        };
         if live.rect != layer_rect {
             return None;
         }
-        if at.intersect(layer_rect).is_none() {
+        let Some(at) = at.intersect(layer_rect) else {
             return Some(live.clone());
-        }
-        let index = |r: PsdRect| (y - r.top) as usize * r.width() as usize + (x - r.left) as usize;
+        };
+        let index = |r: PsdRect, x: i32, y: i32| {
+            (y - r.top) as usize * r.width() as usize + (x - r.left) as usize
+        };
         let full = layer_rect.width() as usize * layer_rect.height() as usize;
-        let in_section = at.intersect(section).is_some();
+        let in_section = |x: i32, y: i32| {
+            (section.left..section.right).contains(&x) && (section.top..section.bottom).contains(&y)
+        };
         let channels = live
             .channels()
             .iter()
@@ -167,21 +160,25 @@ impl PreviewBaseline {
                 }
                 let saved = planes
                     .iter()
-                    .find(|(id, _)| in_section && *id == channel.id);
-                let value = match saved {
-                    Some((_, plane)) => plane.get(index(section)).copied(),
-                    None => channel.data.sample(index(layer_rect)),
-                }?;
+                    .find(|(id, _)| *id == channel.id)
+                    .map(|(_, plane)| plane);
+                let values = (at.top..at.bottom)
+                    .flat_map(|y| (at.left..at.right).map(move |x| (x, y)))
+                    .map(|(x, y)| match saved {
+                        Some(plane) if in_section(x, y) => plane.get(index(section, x, y)).copied(),
+                        _ => channel.data.sample(index(layer_rect, x, y)),
+                    })
+                    .collect::<Option<Vec<u8>>>()?;
                 Some(pictura_core::Channel {
                     id: channel.id,
-                    data: vec![value].into(),
+                    data: values.into(),
                 })
             })
             .collect::<Option<Vec<_>>>()?;
-        let mut pixel = live.clone();
-        pixel.rect = at;
-        pixel.set_channels(channels);
-        Some(pixel)
+        let mut reduced = live.clone();
+        reduced.rect = at;
+        reduced.set_channels(channels);
+        Some(reduced)
     }
 
     /// [`Self::original`], rebuilt once per baseline: the Info panel reads it

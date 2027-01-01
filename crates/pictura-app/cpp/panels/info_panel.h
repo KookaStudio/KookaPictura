@@ -40,6 +40,7 @@ public:
         colorPreview_ = image;
         previewArea_ = area;
         refresh(false);
+        refreshSamplers();
     }
     void setCursorPosition(const QPointF& imagePos);
     // The Eyedropper's Sample Size: every colour readout averages N×N pixels.

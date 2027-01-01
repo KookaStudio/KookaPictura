@@ -679,9 +679,6 @@ void InfoPanel::refresh(bool full)
     const bool inside = x >= 0 && y >= 0 && x < width && y < height;
     if (inside) {
         ColorSample sample;
-        if (const QColor preview = previewColor(x, y); preview.isValid()) {
-            sample.colors.append(preview);
-        }
         showColor(topLeft_, x, y, sample);
         if (!measureShown_) {
             showColor(topRight_, x, y, sample);

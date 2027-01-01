@@ -32,6 +32,8 @@ shown, live previews included.
 ## Risks / Trade-offs
 
 - Match Color gives the panel an image of the visible section only. An average
-  at that section's edge uses the pixels inside it.
-- For sizes above Point Sample a section preview's original layer is restored
-  whole once per preview instead of pixel by pixel.
+  at that section's edge uses the pixels inside it, and a sampler outside it
+  reads the unadjusted picture.
+- For 16- and 32-bit documents and layers with effects, a section preview's
+  original layer is still restored whole on each preview update. 8-bit layers
+  restore the sampled box alone.
