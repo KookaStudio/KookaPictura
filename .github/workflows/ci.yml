@@ -258,13 +258,21 @@ jobs:
 
       - name: Test workspace
         run: |
-          rm -f target/nextest/default/junit.xml target/cargo-timings/cargo-timing.html
+          rm -f target/nextest/default/junit.xml target/cargo-timings/cargo-timing.html target/ci-bridge-timings.json
           : > "$RUNNER_TEMP/oracle-skips.log"
           cargo nextest run --workspace --timings
           test -s target/cargo-timings/cargo-timing.html
         env:
           NODE_PATH: ${{ runner.temp }}/agpsd/node_modules
           PICTURA_ORACLE_SKIPS: ${{ runner.temp }}/oracle-skips.log
+
+      - name: Report Qt bridge build evidence
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/ci_bridge_timings.py
+
+      - name: Require both scripted pattern cases under pictura-paint
+        run: python3 scripts/ci_rust_tests.py --workspace-junit target/nextest/default/junit.xml
 
       - &oracle_report
         name: Report oracle skips
@@ -279,6 +287,7 @@ jobs:
           path: |
             target/nextest/default/junit.xml
             target/cargo-timings/cargo-timing.html
+            target/ci-bridge-timings.json
             ${{ runner.temp }}/oracle-skips.log
 
   test-renderer:
