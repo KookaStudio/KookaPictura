@@ -40,6 +40,8 @@ def cache_policy(env, event, permission=author_permission):
         repo_id = pr["head"]["repo"]["id"]
         if not repo_id or str(repo_id) != env["GITHUB_REPOSITORY_ID"]:
             return "READ_ONLY", "fork or unknown source"
+        if pr["head"]["ref"] == "release-please--branches--master":
+            return "READ_ONLY", "release pull request"
         user = pr["user"]
         login = user["login"]
         if user["type"] != "User" or not re.fullmatch(r"[a-zA-Z0-9_-]+", login):
@@ -222,7 +224,7 @@ def check_report():
 def check_policy():
     env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY_ID": "42",
            "GITHUB_REPOSITORY": "example/project", "GITHUB_ACTOR": "dev"}
-    pr = {"head": {"repo": {"id": 42}}, "user": {"type": "User", "login": "author"}}
+    pr = {"head": {"repo": {"id": 42}, "ref": "feature"}, "user": {"type": "User", "login": "author"}}
     event = {"pull_request": pr}
 
     def unavailable(*_):
@@ -231,6 +233,8 @@ def check_policy():
     def unexpected(*_):
         raise AssertionError("permission lookup should have been skipped")
 
+    release = pr | {"head": pr["head"] | {"ref": "release-please--branches--master"}}
+    assert cache_policy(env, {"pull_request": release}, unexpected)[0] == "READ_ONLY"
     for association in (None, "NONE", "MEMBER"):
         if association:
             pr["author_association"] = association

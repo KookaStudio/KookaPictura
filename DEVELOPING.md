@@ -924,14 +924,30 @@ On `master`, `qt-build` warms the GCC build with precompiled headers
 disabled. The job reuses the Cargo registry and restores a compatible
 CMake build tree when available.
 Pull requests can restore compatible master caches. Only master saves full
-build trees and Cargo targets.
+build trees and Cargo targets. The Qt cache identity ignores changes confined
+to the workspace Cargo test profile because Qt uses `dev-app`. The full
+manifest remains an input if another profile inherits from `test` or the
+manifest cannot be normalized safely.
 
-For a same-repository PR, CI checks the author's repository permission through
+For a same-repository feature PR, CI checks the author's repository permission through
 the GitHub API. Only `write`, `maintain` or `admin` permits saving individual
 Rust and C++ outputs with `sccache`. The public author association can hide
 private membership and does not determine access. Forks, bot-authored or
 bot-triggered runs, read or triage access, and unavailable permission data
 all leave the PR cache read-only.
+
+The Release PR (`release-please--branches--master`) reads compiler caches
+without saving objects, even for trusted authors. CI and the AppImage,
+Linux package, macOS and Windows dry runs still install Qt but disable the
+SDK action's automatic cache on that PR. Bundle actions can restore Rust
+registry data and skip saving it on dry runs. Real releases keep their
+normal cache access. Flatpak uses its own cache lifecycle.
+
+A cold Windows dry run can pass with cache misses if sccache reports
+positive compile requests and successful lookups. Windows pins sccache
+0.18.0, which can count a rejected write after each read-only miss. The
+guard tolerates those rejections up to the miss count. Actual writes,
+lookup errors, timeouts or no activity fail the dry run. Cache outages remain warnings on publication.
 
 Later runs on the same PR can reuse compatible objects from its merge ref
 and fall back to master. Compiler and flag changes can cause misses even
@@ -944,9 +960,15 @@ statistics mean the measurement was missing.
 
 Repository cache usage indicates possible eviction pressure and cannot identify
 why a particular object missed. When GitHub omits the quota, the report uses
-10 GiB as a reference only. Closing or merging a PR starts cleanup of its
-`refs/pull/<number>/merge` entries. An hourly job retries outstanding work in
-batches, checking that the PR is still closed. Cleanup leaves shared entries
+10 GiB as a reference. The breakdown labels a partial inventory separately
+from repository totals. Cleanup runs only on a schedule at minutes 07 and
+37 of each hour UTC. The workflow loads the script from master, rotates
+discovery every half hour and deletes at most 150 entries per sweep. It
+targets exact `refs/pull/<number>/merge` refs and rechecks that the PR is
+closed before each deletion. Large caches can take several sweeps to
+clear. At 90% of the reported limit
+or reference it prioritizes large closed-PR entries while reserving part of
+the budget for the regular rotating sweep. Cleanup leaves shared entries
 and open PRs alone.
 
 ## AI-assisted development
