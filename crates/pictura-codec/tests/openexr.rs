@@ -288,7 +288,7 @@ fn exr_replaces_non_finite_samples() {
 }
 
 #[test]
-fn exr_opens_main_image_and_lists_omissions() {
+fn exr_shows_the_main_image_and_lists_omissions() {
     let image = decode(&fixture("multipart.exr")).unwrap();
     for (i, pixel) in rgba(&image.doc).iter().enumerate() {
         let (x, y) = (i % W, i / W);
@@ -297,12 +297,16 @@ fn exr_opens_main_image_and_lists_omissions() {
         assert!((pixel[0] - want[0]).abs() < 0.01 && (pixel[1] - want[1]).abs() < 0.01);
     }
     let omitted = image.omitted.expect("omissions are reported");
-    assert!(omitted.contains("1 other part"), "{omitted}");
-    assert!(omitted.contains("N.X"), "{omitted}");
+    assert!(
+        omitted.contains("channels depth.Z, beauty.N.X."),
+        "{omitted}"
+    );
     assert_eq!(
         image.overwrite_loses.as_deref(),
-        Some("1 other part; channel N.X")
+        Some("channels depth.Z, beauty.N.X")
     );
+    let layers = image.doc.layers.as_slice();
+    assert_eq!((layers.len(), layers[0].name.as_str()), (1, "beauty"));
 
     let whole = decode(&fixture("rgb-half.exr")).unwrap();
     assert_eq!((whole.omitted, whole.overwrite_loses), (None, None));
@@ -335,15 +339,6 @@ fn exr_reports_the_files_own_encoding() {
         let found = decode(&fixture(name)).unwrap().options;
         assert_eq!(found, options(half, compression), "{name}");
     }
-}
-
-#[test]
-fn exr_opens_first_named_layer() {
-    let image = decode(&fixture("layers.exr")).unwrap();
-    assert_formula(&image.doc, (W, H), 0.0, "diffuse");
-    let omitted = image.omitted.expect("the second layer is left out");
-    assert!(omitted.contains("spec.R"), "{omitted}");
-    assert!(!omitted.contains("diffuse"), "{omitted}");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 //!
 //! The module is not named `exr`, which would shadow the crate.
 
+mod images;
 mod luma_chroma;
 mod read;
 mod subsampled;

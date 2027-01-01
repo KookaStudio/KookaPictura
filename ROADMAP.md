@@ -128,9 +128,10 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] True lossless AVIF save (#1838)
 - [x] OpenEXR read and write (#1507). R, G, B or Y channels with optional A, as
   half, float or integer samples, open as a 32-bit RGB or Grayscale document in
-  scene-linear light, tagged with the file's primaries. The first RGB or
-  luminance image opens flat; other parts and channels are named in the status
-  bar. 32-bit documents save as half or float in any OpenEXR compression.
+  scene-linear light, tagged with the file's primaries. Each part and
+  named channel layer opens as its own layer, with the main image visible and the
+  others hidden; data channels such as depth are named in the status bar (#2068).
+  Saves are flat. 32-bit documents save as half or float in any OpenEXR compression.
   Luminance/chroma images (`Y`, `RY`, `BY`), with chroma at half resolution or
   full, open as RGB (#2067). Deep data and other subsampling are refused.
 - [ ] HEIC/HEIF read and write (#1509)

@@ -11,3 +11,6 @@ ImageMagick also writes one luminance/chroma file per compression (#2067),
 50x38, or 210x38 for PIZ, which would store a smaller image raw. The
 `yc-*-reference.exr` files are the OpenEXR library's own decodes of them to
 RGB; the lossless compressions other than PIZ share `yc-zip-reference.exr`.
+
+`parts.exr`, `passes.exr`, `gray-main.exr` and `subsampled-part.exr` hold several
+images each (#2068).
