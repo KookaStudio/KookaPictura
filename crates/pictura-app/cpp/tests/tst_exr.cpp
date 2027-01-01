@@ -63,6 +63,7 @@ private slots:
     void cleanup();
     void openOpenAsAndPlace();
     void opensLuminanceChroma();
+    void opensLayersAndParts();
     void omissionsAreReported();
     void refusalNamesTheReason();
     void optionsDialogDrivesSave();
@@ -71,6 +72,7 @@ private slots:
     void revertReportsLikeOpen();
     void plainSaveRewritesExr();
     void plainSaveAsksBeforeLosingContent();
+    void savingLayersOpensSaveAs();
     void otherDepthsAreRefused();
 
 private:
@@ -164,13 +166,54 @@ void ExrTest::opensLuminanceChroma()
     }
 }
 
+// Every image is a layer (#2068): the main one shows and is active, and a
+// hidden one can be shown. Place still brings in the main image alone.
+void ExrTest::opensLayersAndParts()
+{
+    const QString path = fixture("parts.exr");
+    QVERIFY2(window_->openImagePath(path), qPrintable(status()));
+    QVERIFY2(status().contains(QStringLiteral("depth.Z")), qPrintable(status()));
+    pictura::PictureView* view = window_->activeView();
+    QStringList names;
+    int main = -1;
+    int small = -1;
+    for (int i = 0; i < view->layer_count(); ++i) {
+        const QString name = view->layer_name(i);
+        names << name;
+        main = name == QStringLiteral("beauty") ? i : main;
+        small = name == QStringLiteral("small") ? i : small;
+        QCOMPARE(view->layer_visible(i), name == QStringLiteral("beauty"));
+    }
+    names.sort();
+    QCOMPARE(names, QStringList({"beauty", "light.glow", "small", "wide"}));
+    QVERIFY(view->active_layer_visible());
+
+    // Premultiplied half floats: near the formula at (9, 5), not equal to it.
+    auto pixel = pictura::hdr_scene_pixel(*view, 9, 5);
+    QVERIFY(qAbs(pixel[0] - 2.25) < 0.01);
+    view->set_layer_visible(small, true);
+    pixel = pictura::hdr_scene_pixel(*view, 9, 5);
+    QCOMPARE(pixel[0], 1.25);
+    QCOMPARE(pixel[1], 0.125);
+    view->set_layer_visible(small, false);
+    closeActive();
+
+    QVERIFY(window_->newDocument(QStringLiteral("Host"), 16, 12, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    pictura::PictureView* host = window_->activeView();
+    const int before = host->layer_count();
+    QVERIFY(!host->place_image(path).isEmpty());
+    QCOMPARE(host->layer_count(), before + 1);
+    // 0.375 in linear light is 165 in sRGB.
+    QVERIFY(near(host->sample_argb(11, 5), qRgb(255, 165, 255), 2));
+}
+
 void ExrTest::omissionsAreReported()
 {
     QVERIFY(window_->openImagePath(fixture("multipart.exr")));
-    QVERIFY2(status().contains(QStringLiteral("1 other part")), qPrintable(status()));
-    QVERIFY2(status().contains(QStringLiteral("N.X")), qPrintable(status()));
+    QVERIFY2(status().contains(QStringLiteral("depth.Z, beauty.N.X")), qPrintable(status()));
     // Set apart from the depth and profile notices before it.
-    QVERIFY2(status().contains(QStringLiteral("preserved; Only the main")), qPrintable(status()));
+    QVERIFY2(status().contains(QStringLiteral("preserved; Part of the OpenEXR file")), qPrintable(status()));
 }
 
 void ExrTest::refusalNamesTheReason()
@@ -225,7 +268,7 @@ void ExrTest::revertReportsLikeOpen()
     QVERIFY(window_->openImagePath(path));
     window_->statusBar()->clearMessage();
     QVERIFY(window_->revertActive());
-    QVERIFY2(status().contains(QStringLiteral("1 other part")), qPrintable(status()));
+    QVERIFY2(status().contains(QStringLiteral("depth.Z")), qPrintable(status()));
     // The reverted document still knows what its file holds.
     const QByteArray before = fileBytes(path);
     QVERIFY(!window_->saveActive(false));
@@ -339,7 +382,7 @@ void ExrTest::plainSaveRewritesExr()
 void ExrTest::plainSaveAsksBeforeLosingContent()
 {
     const std::pair<const char*, const char*> files[] = {
-        {"multipart.exr", "1 other part"},
+        {"multipart.exr", "depth.Z"},
         {"overscan.exr", "outside the display window"},
     };
     for (const auto& [name, lost] : files) {
@@ -385,6 +428,59 @@ void ExrTest::plainSaveAsksBeforeLosingContent()
         QCOMPARE(asked, 2);
         closeActive();
     }
+}
+
+// A layered document does not fit a flat file, so File > Save opens Save As
+// with Photoshop chosen (#2068). Picking the same OpenEXR file warns first, and
+// a save without a user refuses.
+void ExrTest::savingLayersOpensSaveAs()
+{
+    const QString path = copyOf("layers.exr", QStringLiteral("layers.exr"));
+    QVERIFY(!path.isEmpty());
+    const QByteArray before = fileBytes(path);
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->layer_count(), 2);
+
+    window_->statusBar()->clearMessage();
+    QVERIFY(!window_->saveActiveAsWithRememberedOptions(path));
+    QVERIFY2(status().contains(QStringLiteral("1 other layer")), qPrintable(status()));
+
+    int prompts = 0;
+    QString offered;
+    QString answer;
+    pictura::setSaveFileNameProviderForTest(
+        [&](QWidget*, const QString&, const QString&, const QStringList& filters,
+            QString* selected) {
+            ++prompts;
+            offered = selected ? *selected : QString();
+            if (selected && !answer.isEmpty()) {
+                *selected = filters.at(filters.indexOf(QStringLiteral("OpenEXR (*.EXR)")));
+            }
+            return answer;
+        });
+    QVERIFY(!window_->saveActive(true));
+    QCOMPARE(prompts, 1);
+    QVERIFY2(offered.contains(QStringLiteral("*.PSD")), qPrintable(offered));
+    QCOMPARE(fileBytes(path), before);
+
+    int warnings = 0;
+    bool accept = false;
+    window_->setWarningDriverForTest([&](const QString&, const QString&) {
+        ++warnings;
+        return accept;
+    });
+    window_->setSaveFormatDialogForTest(
+        [](pictura::SaveFormatKind, pictura::SaveFormatOptions&) { return true; });
+    answer = path;
+    QVERIFY(!window_->saveActive(true));
+    QCOMPARE(warnings, 1);
+    QCOMPARE(fileBytes(path), before);
+    accept = true;
+    QVERIFY(window_->saveActive(true));
+    QVERIFY(fileBytes(path) != before);
+    closeActive();
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->layer_count(), 1);
 }
 
 // Every save route refuses an 8-bit or 16-bit document with the way out, and

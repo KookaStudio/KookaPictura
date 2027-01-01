@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the OpenEXR test fixtures (#1507, #2067).
+"""Generate the OpenEXR test fixtures (#1507, #2067, #2068).
 
 Run through ``python3 scripts/generate-fixtures.py --exr``. The files are
 written here from the OpenEXR file layout, with zlib for ZIP, so they do not
@@ -278,6 +278,49 @@ def luma_chroma() -> None:
     write("yc-odd.exr", Part(yc(hue, REC709_WEIGHTS), display=(0, 0, 15, 11)))
 
 
+def layered() -> None:
+    """Files that hold several images."""
+    def hue(x, y):
+        level = 0.25 + (x + y) / 16
+        return (level, level * 0.5, level * 1.5)
+
+    # Parts of different sizes, types and channels over a 16x12 display window.
+    write("parts.exr",
+          Part([("Z", FLOAT, lambda x, y: 9.0)], name="depth"),
+          Part(image(HALF, True), name="beauty", compression=ZIP),
+          Part(image(FLOAT), name="small", data=(4, 2, 8, 6), tile=5),
+          Part([("Y", HALF, colour(0))], name="wide", data=(-2, -1, 20, 14)),
+          Part(yc(hue, REC709_WEIGHTS, prefix="glow."), name="light", data=(8, 6, 16, 10),
+               compression=ZIPS))
+    # The main image sorts between the named layers. N is a vector.
+    write("passes.exr",
+          Part(image(HALF) + image(FLOAT, True, "Albedo.") + [("spec.Y", HALF, colour(0))]
+               + [(f"N.{c}", HALF, colour(i)) for i, c in enumerate("XYZ")]
+               + [("Z", FLOAT, lambda x, y: 9.0)], compression=ZIP))
+    write("gray-main.exr", Part([("Y", HALF, colour(0))] + image(HALF, prefix="tint.")))
+    write("subsampled-part.exr",
+          Part(image(HALF), name="beauty"),
+          Part([("R", HALF, colour(0)), ("G", HALF, colour(1)), ("B", HALF, colour(2), 2)],
+               name="broken"),
+          Part(yc(hue, REC709_WEIGHTS), name="odd", data=(0, 0, 15, 11)))
+    write("vector-part.exr",
+          Part([(c, HALF, colour(i)) for i, c in enumerate("XYZ")], name="normals"),
+          Part(image(HALF), name="beauty"))
+    write("vector.exr", Part([(c, HALF, colour(i)) for i, c in enumerate("XYZ")]))
+    # Only the colour part is too large for a small budget.
+    write("gray-parts.exr",
+          Part([("Y", HALF, colour(0))], name="main"),
+          Part(image(HALF), name="tint", data=(0, 0, 64, 48)),
+          Part([("Y", HALF, colour(0))], name="second"))
+    # The last block of the hidden part repeats the one before it.
+    glow = Part(image(HALF), name="glow")
+    write("damaged-part.exr", Part(image(HALF), name="beauty"), glow)
+    data = bytearray((OUT / "damaged-part.exr").read_bytes())
+    last = len(data) - len(glow.chunks()[-1])
+    data[last:last + 4] = struct.pack("<i", H - 2)
+    (OUT / "damaged-part.exr").write_bytes(data)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     write("rgb-half.exr", Part(image(HALF)))
@@ -318,6 +361,7 @@ def main() -> None:
                        check=True)
     big.unlink()
     luma_chroma()
+    layered()
 
 
 if __name__ == "__main__":
