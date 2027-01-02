@@ -9,7 +9,9 @@ Gives a raster placed into a CMYK document the colour its CMYK numbers decode to
 
 When File > Place embeds a decoded raster or a PSD/PSB into a document whose
 source mode is CMYK, the embedded bytes SHALL keep the placed file's colour,
-and the placement SHALL show the RGB each colour encodes to and decodes from
+and a CMYK PSD/PSB with a matching CMYK profile (including two untagged
+documents) SHALL preserve its undithered application Open colour and record
+available merged plates for save. Other placements SHALL show the RGB each colour encodes to and decodes from
 through the document's embedded CMYK profile, the rule Image > Mode > CMYK
 Color applies to existing layers; without an embedded CMYK profile the
 conversion's naive GCR rule SHALL apply. Alpha SHALL be unchanged. A document
@@ -29,6 +31,16 @@ in any other source mode SHALL show the placed colour unchanged.
 
 - **WHEN** an opaque pure-red raster is placed into an RGB or a Lab document
 - **THEN** the composite shows `(255, 0, 0)`
+
+#### Scenario: CMYK placement matches opening the same file [pcg_native_match]
+
+- **WHEN** a coated CMYK PSD is placed in a coated document and saved and reopened twice
+- **THEN** the placement and both reopened composites match the undithered Open colour and the embedded bytes remain intact
+
+#### Scenario: CMYK placements across profiles [pcg_native_cross]
+
+- **WHEN** an untagged CMYK PSD is placed in a coated document
+- **THEN** its decoded colour is mapped through the coated profile and survives reopen
 
 ### Requirement: A CMYK placement shows one colour across a save
 
@@ -67,7 +79,9 @@ change the colour.
 ### Requirement: An embedded source renders through the CMYK profile
 
 Every render of an embedded smart object's source in a document whose source
-mode is CMYK SHALL show each source colour as it encodes to and decodes from
+mode is CMYK SHALL preserve the undithered application Open colour for a
+CMYK source with a matching profile, including a pair of untagged documents.
+For other sources the renderer SHALL show each source colour as it encodes to and decodes from
 through the document's embedded CMYK profile (the naive GCR rule without one),
 whether the smart object was placed, replaced, or present when the document
 was converted to CMYK. A change of the document's CMYK profile SHALL re-render
@@ -82,6 +96,11 @@ the source through the new profile.
 
 - **WHEN** the CMYK profile of a document that already rendered a placed pure-red PSD is removed
 - **THEN** the next composite shows pure red through the naive GCR rule, not the cached profile colour
+
+#### Scenario: CMYK preview agrees with the embedded source [pcg_native_preview]
+
+- **WHEN** the bounded preview and cached renderer read a coated CMYK PSD in a coated document
+- **THEN** both show its undithered Open colour
 
 ### Requirement: Paste into CMYK shows the destination colour immediately
 

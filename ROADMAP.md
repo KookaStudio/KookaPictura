@@ -417,6 +417,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Convert to Profile options, mismatch and missing-profile warnings, and
       the embed toggle (#568)
 - [x] CMYK conversions use the document or working ICC profile (#809)
+- [x] Placing a CMYK PSD into a matching CMYK document preserves its undithered
+      Open colour through save and reopen (#1978)
 - [x] Color Settings: working CMYK space, RGB/CMYK policies, conversion options,
       and profile warnings (#569)
 - [x] Color Settings `.csf` save/load, Gray/Spot working spaces, and installed

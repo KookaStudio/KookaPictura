@@ -69,19 +69,13 @@ impl ColdSmartSource {
             ..ImageBudget::default()
         };
         let merged = {
-            let doc = pictura_codec::read_psd_within(
-                &self.payload,
-                pictura_codec::Policy::Convert,
-                budget,
-            )
-            .ok()?;
-            crate::layer_source::stored_merged_source(&doc)?
+            let doc = crate::layer_source::read_embedded_psd(&self.payload, Some(host), budget)?;
+            let pixels = crate::layer_source::stored_merged_source(&doc)?;
+            if pixels.data.len() as u64 > self.part {
+                return None;
+            }
+            crate::layer_source::in_host_mode(host, doc, pixels)
         };
-        if merged.data.len() as u64 > self.part {
-            return None;
-        }
-        // The shared cache maps an embedded source the same way (#1964).
-        let merged = crate::document_ops::source_in_document_mode(host, merged);
         let bytes = merged.data.len() as u64;
         if bytes > self.part {
             return None;
@@ -264,6 +258,38 @@ mod tests {
             in_rgb.for_object(&object, &host, usize::MAX).is_none(),
             "a source mapped for another colour mode was reused"
         );
+    }
+
+    // [pcg_native_preview]
+    #[test]
+    fn cold_preview_preserves_matching_cmyk() {
+        let mut red = Document::from_rgba("red", 2, 2, &[255, 0, 0, 255].repeat(4));
+        let conversion = pictura_codec::ConversionOptions {
+            dither: false,
+            ..Default::default()
+        };
+        crate::convert_mode_with_profiles(
+            &mut red,
+            ColorMode::Cmyk,
+            Some(&pictura_codec::Profile::coated_cmyk()),
+            None,
+            conversion,
+        )
+        .unwrap();
+        let object = source(&crate::save_view(&red), false);
+        let options = pictura_codec::OpenOptions {
+            conversion,
+            ..Default::default()
+        };
+        let host =
+            pictura_codec::read_psd_with_options(object.payload().unwrap(), &options).unwrap();
+        let preview = ColdSmartSource::new(&object, &host, MAX_DECODE_BYTES)
+            .unwrap()
+            .decode(&host)
+            .unwrap();
+        let warm = crate::layer_source::embedded_source(&object, &host).unwrap();
+        assert_eq!(preview.pixels.data[..12], host.composite.data[..12]);
+        assert_eq!(preview.pixels.data, warm.data);
     }
 
     #[test]
