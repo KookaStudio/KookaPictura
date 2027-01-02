@@ -395,7 +395,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Merge To HDR Pro: exposure brackets, translation alignment, ghost base,
       full-screen preview, source inclusion, editable tone curves, presets,
       and 32-bit floating-point output (#558)
-- [ ] Merge native-depth exposure sources and persist the HDR preview white
+- [x] Merge native-depth exposure sources and persist the HDR preview white
       point across PSD/PSB/TIFF reopen (#1793)
 - [x] The Local Adaptation Toning Curve and Corner option (#1794; follow-up to #557)
 - [x] The Auto Color Correction Options dialog (#559)

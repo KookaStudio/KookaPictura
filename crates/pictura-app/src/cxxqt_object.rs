@@ -114,7 +114,7 @@ pub mod qobject {
         include!("cxx-qt-lib/qstringlist.h");
         type QStringList = cxx_qt_lib::QStringList;
         include!("decode_image.h");
-        /// Decode `data` with Qt to tightly packed RGBA8888 and report the decoded size; empty with zero dimensions when Qt cannot read it.
+        fn decode_hdr_rgba(data: &[u8], width: i32, height: i32, linear: bool) -> Vec<f32>;
         fn decode_image_rgba(data: &[u8], width: &mut i32, height: &mut i32) -> Vec<u8>;
     }
     #[namespace = "pictura"]

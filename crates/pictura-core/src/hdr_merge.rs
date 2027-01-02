@@ -3,8 +3,44 @@
 mod registration;
 
 #[derive(Clone, Copy)]
+pub enum Pixels<'a> {
+    Bytes(&'a [[u8; 4]]),
+    Encoded(&'a [[f32; 4]]),
+    Linear(&'a [[f32; 4]]),
+}
+
+impl Pixels<'_> {
+    pub fn len(self) -> usize {
+        match self {
+            Self::Bytes(p) => p.len(),
+            Self::Encoded(p) | Self::Linear(p) => p.len(),
+        }
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.len() == 0
+    }
+
+    fn code(self, i: usize) -> [f64; 4] {
+        match self {
+            Self::Bytes(p) => p[i].map(f64::from),
+            Self::Encoded(p) | Self::Linear(p) => p[i].map(|v| f64::from(v) * 255.0),
+        }
+    }
+
+    pub fn linear(self, i: usize) -> [f64; 4] {
+        let [r, g, b, a] = self.code(i);
+        let convert = |v| match self {
+            Self::Linear(_) => v / 255.0,
+            _ => linearize(v),
+        };
+        [convert(r), convert(g), convert(b), a / 255.0]
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct Exposure<'a> {
-    pub rgba: &'a [[u8; 4]],
+    pub rgba: Pixels<'a>,
     pub ev100: f64,
 }
 
@@ -25,7 +61,7 @@ impl ResponseCurve {
 
     fn tables(self) -> [[f64; 256]; 3] {
         self.0
-            .map(|exponent| std::array::from_fn(|value| linearize(value as u8).powf(exponent)))
+            .map(|exponent| std::array::from_fn(|value| linearize(value as f64).powf(exponent)))
     }
 }
 
@@ -49,20 +85,20 @@ pub struct HdrMerge {
 }
 
 struct Source<'a> {
-    rgba: &'a [[u8; 4]],
+    rgba: Pixels<'a>,
     scale: f64,
     offset: (isize, isize),
 }
 
 impl Source<'_> {
-    fn pixel(&self, x: usize, y: usize, width: usize, height: usize) -> Option<[u8; 4]> {
+    fn pixel(&self, x: usize, y: usize, width: usize, height: usize) -> Option<[f64; 4]> {
         let x = x.checked_add_signed(self.offset.0)?;
         let y = y.checked_add_signed(self.offset.1)?;
         if x >= width || y >= height {
             return None;
         }
-        let px = self.rgba[y * width + x];
-        (px[3] != 0).then_some(px)
+        let px = self.rgba.code(y * width + x);
+        (px[3] > 0.0).then_some(px)
     }
 }
 
@@ -143,6 +179,7 @@ pub fn merge(
             let pixel = fuse_pixel(
                 &sources,
                 &tables,
+                response,
                 (x, y),
                 (width, height),
                 median,
@@ -156,8 +193,8 @@ pub fn merge(
     Ok(HdrMerge { planes, response })
 }
 
-fn linearize(code: u8) -> f64 {
-    let value = f64::from(code) / 255.0;
+fn linearize(code: f64) -> f64 {
+    let value = code / 255.0;
     if value <= 0.04045 {
         value / 12.92
     } else {
@@ -171,17 +208,27 @@ fn estimate_response(
     width: usize,
     height: usize,
 ) -> ResponseCurve {
-    let logs: [f64; 256] = std::array::from_fn(|i| linearize(i as u8).ln());
+    let anchor = if matches!(sources[anchor].rgba, Pixels::Linear(_)) {
+        let Some(reference) = sources
+            .iter()
+            .find(|s| !matches!(s.rgba, Pixels::Linear(_)))
+        else {
+            return ResponseCurve([1.0; 3]);
+        };
+        reference
+    } else {
+        &sources[anchor]
+    };
     let mut estimates: [Vec<f64>; 3] = std::array::from_fn(|_| Vec::new());
     let stride = (width * height).div_ceil(1024).max(1);
     for i in (0..width * height).step_by(stride) {
         let (x, y) = (i % width, i / width);
-        let Some(base) = sources[anchor].pixel(x, y, width, height) else {
+        let Some(base) = anchor.pixel(x, y, width, height) else {
             continue;
         };
         for source in sources {
-            let stops = source.scale.ln();
-            if stops.abs() < 0.2 {
+            let stops = (source.scale / anchor.scale).ln();
+            if matches!(source.rgba, Pixels::Linear(_)) || stops.abs() < 0.2 {
                 continue;
             }
             let Some(pixel) = source.pixel(x, y, width, height) else {
@@ -189,10 +236,10 @@ fn estimate_response(
             };
             for (channel, estimates) in estimates.iter_mut().enumerate() {
                 let (a, b) = (base[channel], pixel[channel]);
-                if !(20..=235).contains(&a) || !(20..=235).contains(&b) {
+                if !(20.0..=235.0).contains(&a) || !(20.0..=235.0).contains(&b) {
                     continue;
                 }
-                let ratio = logs[b as usize] - logs[a as usize];
+                let ratio = linearize(b).ln() - linearize(a).ln();
                 let exponent = stops / ratio;
                 if (0.5..=2.0).contains(&exponent) {
                     estimates.push(exponent);
@@ -215,24 +262,39 @@ struct Sample {
     scale: f64,
     weights: [f64; 3],
     luma: f64,
-    code: [u8; 4],
 }
 
-fn sample(code: [u8; 4], scale: f64, tables: &[[f64; 256]; 3]) -> Sample {
-    let alpha = f64::from(code[3]) / 255.0;
-    let rgb: [f64; 3] = std::array::from_fn(|c| tables[c][code[c] as usize] / scale);
+fn sample(
+    code: [f64; 4],
+    source: &Source<'_>,
+    tables: &[[f64; 256]; 3],
+    response: ResponseCurve,
+) -> Sample {
+    let alpha = code[3] / 255.0;
+    let scale = source.scale;
+    let rgb: [f64; 3] = std::array::from_fn(|c| {
+        let value = match source.rgba {
+            Pixels::Bytes(_) => tables[c][code[c] as usize],
+            Pixels::Encoded(_) => linearize(code[c]).powf(response.0[c]),
+            Pixels::Linear(_) => code[c] / 255.0,
+        };
+        (value / scale).clamp(0.0, f64::from(f32::MAX))
+    });
     Sample {
         rgba: [rgb[0], rgb[1], rgb[2], alpha],
         scale,
-        weights: std::array::from_fn(|c| f64::from(code[c].min(255 - code[c])) * alpha),
+        weights: std::array::from_fn(|c| match source.rgba {
+            Pixels::Linear(_) => 127.5 * alpha,
+            _ => code[c].min(255.0 - code[c]) * alpha,
+        }),
         luma: 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2],
-        code,
     }
 }
 
 fn fuse_pixel(
     sources: &[Source<'_>],
     tables: &[[f64; 256]; 3],
+    response: ResponseCurve,
     (x, y): (usize, usize),
     (width, height): (usize, usize),
     median: usize,
@@ -255,7 +317,7 @@ fn fuse_pixel(
         let Some(code) = source.pixel(x, y, width, height) else {
             continue;
         };
-        let current = sample(code, source.scale, tables);
+        let current = sample(code, source, tables, response);
         if index == base {
             base_sample = Some(current);
         }
@@ -272,8 +334,8 @@ fn fuse_pixel(
             brightest = Some(current);
         }
         for c in 0..3 {
-            all_highlights[c] &= code[c] == 255;
-            all_shadows[c] &= code[c] == 0;
+            all_highlights[c] &= code[c] == 255.0;
+            all_shadows[c] &= code[c] == 0.0;
             weights[c] += current.weights[c];
             sums[c] += current.weights[c] * current.rgba[c];
         }
@@ -298,9 +360,7 @@ fn fuse_pixel(
         } else {
             Some(nearest)
         };
-        output[c] = if ghost
-            && base_sample.is_some_and(|sample| sample.code[c] > 0 && sample.code[c] < 255)
-        {
+        output[c] = if ghost && base_sample.is_some_and(|sample| sample.weights[c] > 0.0) {
             base_sample.unwrap().rgba[c] as f32
         } else if weights[c] > 0.0 {
             (sums[c] / weights[c]) as f32

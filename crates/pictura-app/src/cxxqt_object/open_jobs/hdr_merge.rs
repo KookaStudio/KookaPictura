@@ -6,7 +6,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString, QStringList};
 use pictura_core::hdr_merge::{
     median_exposure, merge, merge_working_bytes, Exposure, HdrMerge, MergeError, MergeOptions,
-    ResponseCurve,
+    Pixels, ResponseCurve,
 };
 use pictura_core::memory::{governor, Reservation};
 use pictura_core::{BitDepth, Document, Samples, SourceChannels, SourcePlanes};
@@ -19,8 +19,45 @@ use crate::layer_target::LayerTarget;
 
 const MAX_SOURCES: usize = 32;
 
+struct Photo {
+    display: Vec<u8>,
+    native: Option<Vec<f32>>,
+    linear: bool,
+}
+
+impl Photo {
+    fn pixels(&self) -> Pixels<'_> {
+        match &self.native {
+            None => Pixels::Bytes(self.display.as_chunks().0),
+            Some(values) if self.linear => Pixels::Linear(values.as_chunks().0),
+            Some(values) => Pixels::Encoded(values.as_chunks().0),
+        }
+    }
+
+    fn bytes(display: Vec<u8>) -> Self {
+        Self {
+            display,
+            native: None,
+            linear: false,
+        }
+    }
+}
+
+fn decode_native_rgba(bytes: &[u8], width: u32, height: u32, linear: bool) -> Option<Vec<f32>> {
+    let count = width as u64 * height as u64;
+    if count > pictura_codec::ImageBudget::default().max_alloc_bytes / 16 {
+        return None;
+    }
+    let _guard = super::super::helpers::QT_DECODE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let rgba = super::super::qobject::decode_hdr_rgba(bytes, width as i32, height as i32, linear);
+    (rgba.len() == count as usize * 4 && rgba.iter().all(|v| v.is_finite())).then_some(rgba)
+}
+
 struct Prepared {
-    sources: Vec<Vec<u8>>,
+    sources: Vec<Photo>,
+    _native_memory: Vec<Reservation<'static>>,
     ev100: Vec<f64>,
     width: u32,
     height: u32,
@@ -47,6 +84,7 @@ fn prepare(paths: &[String]) -> Result<Prepared, String> {
     let mut sources = Vec::with_capacity(paths.len());
     let mut ev100 = Vec::with_capacity(paths.len());
     let mut working = None;
+    let mut native_memory = Vec::new();
     let mut dimensions = (0, 0);
     for path in paths {
         let canonical = Path::new(path)
@@ -69,17 +107,8 @@ fn prepare(paths: &[String]) -> Result<Prepared, String> {
             .ok_or_else(|| format!("Cannot read {path}"))?;
         let header = pictura_codec::probe_image(&bytes, budget)
             .map_err(|error| format!("Cannot import {path}: {error}"))?;
-        if matches!(
-            header.format,
-            pictura_codec::ImageFormat::Png
-                | pictura_codec::ImageFormat::Tiff
-                | pictura_codec::ImageFormat::Jpeg
-        ) && header.bit_depth > 8
-        {
-            return Err(format!(
-                "HDR merge supports at most 8 bits per channel: {path}"
-            ));
-        }
+        use pictura_codec::ImageFormat::{Jpeg, Png, Tiff};
+        let deep = matches!(header.format, Png | Tiff | Jpeg) && header.bit_depth > 8;
         let next_size = (header.width, header.height);
         if working.is_none() {
             let guess = merge_working_bytes(header.width, header.height, paths.len())
@@ -93,18 +122,44 @@ fn prepare(paths: &[String]) -> Result<Prepared, String> {
         } else if dimensions != next_size {
             return Err(format!("Exposure dimensions do not match: {path}"));
         }
-        let (rgba, width, height) =
-            decode_import(&bytes).ok_or_else(|| format!("Cannot decode {path}"))?;
-        if (width, height) != dimensions {
-            return Err(format!("Decoded exposure dimensions changed: {path}"));
+        if deep {
+            let linear = header.bit_depth == 32;
+            if !matches!(
+                (header.format, header.bit_depth),
+                (Png | Tiff, 16) | (Tiff, 32)
+            ) {
+                return Err(format!("Unsupported native exposure depth: {path}"));
+            }
+            let pixels = u64::from(header.width) * u64::from(header.height);
+            native_memory.push(
+                governor()
+                    .reserve(pixels.saturating_mul(16), "retain native HDR exposure")
+                    .map_err(|_| "Insufficient memory for native HDR samples".to_owned())?,
+            );
+            let _scratch = governor()
+                .reserve(pixels.saturating_mul(32), "decode native HDR exposure")
+                .map_err(|_| "Insufficient memory for native HDR decoding".to_owned())?;
+            let rgba = decode_native_rgba(&bytes, header.width, header.height, linear)
+                .ok_or_else(|| format!("Cannot decode exposure at native depth: {path}"))?;
+            sources.push(Photo {
+                display: rgba.iter().copied().map(display).collect(),
+                native: Some(rgba),
+                linear,
+            });
+        } else {
+            let (rgba, width, height) =
+                decode_import(&bytes).ok_or_else(|| format!("Cannot decode {path}"))?;
+            if (width, height) != dimensions {
+                return Err(format!("Decoded exposure dimensions changed: {path}"));
+            }
+            sources.push(Photo::bytes(super::convert_placed_rgba(
+                &bytes,
+                rgba,
+                width,
+                height,
+                pictura_codec::Policy::Convert,
+            )));
         }
-        sources.push(super::convert_placed_rgba(
-            &bytes,
-            rgba,
-            width,
-            height,
-            pictura_codec::Policy::Convert,
-        ));
         ev100.push(pictura_codec::raster_ev100(&bytes).unwrap_or(f64::NAN));
     }
 
@@ -113,6 +168,7 @@ fn prepare(paths: &[String]) -> Result<Prepared, String> {
         ev100,
         width: dimensions.0,
         height: dimensions.1,
+        _native_memory: native_memory,
         _memory: working.expect("there are at least three sources"),
     })
 }
@@ -129,26 +185,20 @@ pub fn hdr_bracket_error(bracket: &HdrBracket) -> QString {
         .map_or_else(QString::default, |error| QString::from(error.as_str()))
 }
 
-fn estimate_exposures(sources: &[Vec<u8>], metadata: &[f64]) -> Vec<f64> {
+fn estimate_exposures(sources: &[Photo], metadata: &[f64]) -> Vec<f64> {
     let estimates: Vec<f64> = sources
         .iter()
         .map(|source| {
-            let pixels = source.as_chunks::<4>().0;
+            let pixels = source.pixels();
             let stride = pixels.len().div_ceil(4096).max(1);
             let mut sum = 0.0;
             let mut count = 0;
-            for pixel in pixels.iter().step_by(stride).filter(|pixel| pixel[3] != 0) {
-                let linear = |value: u8| {
-                    let value = f64::from(value) / 255.0;
-                    if value <= 0.04045 {
-                        value / 12.92
-                    } else {
-                        ((value + 0.055) / 1.055).powf(2.4)
-                    }
-                };
-                sum += 0.2126 * linear(pixel[0])
-                    + 0.7152 * linear(pixel[1])
-                    + 0.0722 * linear(pixel[2]);
+            for i in (0..pixels.len()).step_by(stride) {
+                let [r, g, b, a] = pixels.linear(i);
+                if a <= 0.0 {
+                    continue;
+                }
+                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
                 count += 1;
             }
             -((sum / f64::from(count.max(1))).max(1.0 / 65536.0)).log2()
@@ -230,7 +280,7 @@ fn merge_prepared(
             .filter(|_| seen.insert(index))
             .ok_or_else(|| "Invalid included HDR source".to_owned())?;
         sources.push(Exposure {
-            rgba: rgba.as_chunks::<4>().0,
+            rgba: rgba.pixels(),
             ev100: ev100[index],
         });
     }
@@ -280,7 +330,7 @@ pub fn hdr_bracket_install_stack(
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or("Exposure");
-        let source_doc = Document::from_rgba(name, input.width, input.height, source);
+        let source_doc = Document::from_rgba(name, input.width, input.height, &source.display);
         let Some(layer) = source_doc.layers.last().cloned() else {
             return false;
         };
@@ -329,7 +379,7 @@ pub fn hdr_bracket_thumbnail(bracket: &HdrBracket, index: u32) -> QImage {
     for y in (0..input.height).step_by(stride as usize) {
         for x in (0..input.width).step_by(stride as usize) {
             let offset = (y as usize * input.width as usize + x as usize) * 4;
-            pixels.extend_from_slice(&rgba[offset..offset + 4]);
+            pixels.extend_from_slice(&rgba.display[offset..offset + 4]);
         }
     }
     rgba_image(pixels, width as i32, height as i32)
@@ -525,20 +575,47 @@ fn display(value: f32) -> u8 {
     (value * 256.0).trunc().clamp(0.0, 255.0) as u8
 }
 
+pub(super) fn open_float_tiff(
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+    name: &str,
+) -> Option<Document> {
+    let _memory = governor()
+        .reserve(merge_working_bytes(width, height, 1)?, "open float TIFF")
+        .ok()?;
+    let rgba = decode_native_rgba(bytes, width, height, true)?;
+    let planes = std::array::from_fn(|c| rgba.iter().skip(c).step_by(4).copied().collect());
+    float_document(width, height, planes, Some(name))
+}
+
 fn merged_document(width: u32, height: u32, merge: HdrMerge) -> Option<Document> {
+    float_document(width, height, merge.planes, None)
+}
+
+fn float_document(
+    width: u32,
+    height: u32,
+    planes: [Vec<f32>; 4],
+    import_name: Option<&str>,
+) -> Option<Document> {
     let count = width as usize * height as usize;
-    let samples = Samples::F32(merge.planes.concat().into());
+    let samples = Samples::F32(planes.concat().into());
     let display = samples.narrow_to_u8();
     let mut rgba = Vec::with_capacity(count * 4);
     for i in 0..count {
         rgba.extend((0..4).map(|channel| display[channel * count + i]));
     }
-    let mut doc = Document::from_rgba("HDR Merge", width, height, &rgba);
+    let transparent = planes[3].iter().any(|&a| a < 1.0);
+    let mut doc = Document::from_rgba(import_name.unwrap_or("HDR Merge"), width, height, &rgba);
+    doc.composite.set_signed_merged_alpha(transparent);
     let layer = doc.layers.last_mut()?;
-    super::make_background(layer);
+    if import_name.is_none() || !transparent {
+        super::make_background(layer);
+    }
     let channels = [0, 1, 2, -1]
         .into_iter()
-        .zip(merge.planes.map(|plane| Samples::F32(plane.into())))
+        .zip(planes.map(|plane| Samples::F32(plane.into())))
         .collect();
     layer.source_channels = Some(SourceChannels::new(
         BitDepth::ThirtyTwo,
@@ -564,6 +641,7 @@ pub fn hdr_result_install(
     mut view: Pin<&mut PictureView>,
     bracket: &HdrBracket,
     result: Box<HdrResult>,
+    preview_ev: f64,
 ) -> bool {
     let Ok(input) = &bracket.0 else {
         return false;
@@ -574,6 +652,11 @@ pub fn hdr_result_install(
     let Some(mut doc) = merged_document(input.width, input.height, merge) else {
         return false;
     };
+    let Some(options) = pictura_codec::hdr_preview::PreviewOptions::new(0, preview_ev as f32, 1.0)
+    else {
+        return false;
+    };
+    pictura_codec::hdr_preview::set(&mut doc, options);
     let target = LayerTarget::for_opened(&doc, Some("0".to_owned()));
     let history = super::history_for(&mut doc, &target, "Merge To HDR Pro");
     let mut rust = view.as_mut().rust_mut();
@@ -611,9 +694,9 @@ mod tests {
     #[test]
     fn estimated_exposures_preserve_metadata() {
         let sources = vec![
-            vec![32, 32, 32, 255],
-            vec![128, 128, 128, 255],
-            vec![224, 224, 224, 255],
+            Photo::bytes(vec![32, 32, 32, 255]),
+            Photo::bytes(vec![128, 128, 128, 255]),
+            Photo::bytes(vec![224, 224, 224, 255]),
         ];
         let values = estimate_exposures(&sources, &[f64::NAN, 8.0, f64::NAN]);
         assert_eq!(values[1], 8.0);
@@ -658,6 +741,7 @@ mod tests {
     fn tone_keeps_float_highlights_and_alpha() {
         let bracket = HdrBracket(Ok(Prepared {
             sources: vec![],
+            _native_memory: vec![],
             ev100: vec![],
             width: 1,
             height: 1,

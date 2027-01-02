@@ -302,6 +302,14 @@ fn decode_image_reporting(
         jpeg2000::open_avif(&bytes, &name, options)?
     } else if pictura_codec::is_exr(&bytes) {
         exr::open(&bytes, path, &name, report)?
+    } else if let Some(header) =
+        pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default())
+            .ok()
+            .filter(|header| {
+                header.format == pictura_codec::ImageFormat::Tiff && header.bit_depth == 32
+            })
+    {
+        super::hdr_merge::open_float_tiff(&bytes, header.width, header.height, &name)?
     } else {
         enum NativePixels {
             Pcx(pictura_codec::PcxNative),

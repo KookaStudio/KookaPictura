@@ -1363,3 +1363,5 @@ fn tiff_transparency_off_composites_lab_white() {
     let count = tiff_tag(&bytes, 279).unwrap()[0] as usize;
     assert_eq!(&bytes[offset..offset + count], &[177, 164, 89]);
 }
+
+mod float_tiff;

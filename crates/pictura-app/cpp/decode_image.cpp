@@ -3,7 +3,9 @@
 #include "api/engine_bridge.h"
 
 #include <QtCore/QBuffer>
+#include <QtGui/QColorSpace>
 #include <QtGui/QImage>
+#include <cstring>
 #include <QtGui/QImageReader>
 
 namespace {
@@ -49,11 +51,8 @@ QByteArray pictura::qtFormatForSignature(const QByteArray& head)
     return {};
 }
 
-::rust::Vec<uint8_t> decode_image_rgba(::rust::Slice<const uint8_t> data, int32_t& width,
-                                       int32_t& height)
+static QImage readImage(::rust::Slice<const uint8_t> data, QSize expected = {})
 {
-    width = 0;
-    height = 0;
     if (data.size() < size_t(kMinImageBytes)) {
         return {};
     }
@@ -80,6 +79,9 @@ QByteArray pictura::qtFormatForSignature(const QByteArray& head)
     // Refuse a declared size over budget before any plugin decodes pixels; a
     // container the engine's probe does not know reaches here unchecked.
     const QSize declared = reader.size();
+    if (expected.isValid() && declared != expected) {
+        return {};
+    }
     if (declared.isValid() && !withinBudget(declared.width(), declared.height())) {
         return {};
     }
@@ -90,6 +92,15 @@ QByteArray pictura::qtFormatForSignature(const QByteArray& head)
         || !withinBudget(decoded.width(), decoded.height())) {
         return {};
     }
+    return decoded;
+}
+
+::rust::Vec<uint8_t> decode_image_rgba(::rust::Slice<const uint8_t> data, int32_t& width,
+                                       int32_t& height)
+{
+    width = 0;
+    height = 0;
+    const auto decoded = readImage(data);
     const QImage rgba = decoded.convertToFormat(QImage::Format_RGBA8888);
     if (rgba.isNull()) {
         return {};
@@ -101,4 +112,46 @@ QByteArray pictura::qtFormatForSignature(const QByteArray& head)
     // frame to Rust in one copy instead of pushing a billion bytes one at a time.
     return ::copy_bytes(::rust::Slice<const uint8_t>(
         rgba.constBits(), static_cast<size_t>(stride) * static_cast<size_t>(height)));
+}
+
+::rust::Vec<float> decode_hdr_rgba(::rust::Slice<const uint8_t> data, int32_t width,
+                                   int32_t height, bool linear)
+{
+    const QSize expected(width, height);
+    QImage decoded = readImage(data, expected);
+    if (decoded.isNull() || decoded.size() != expected) {
+        return {};
+    }
+    const auto format = decoded.format();
+    if (linear) {
+        if (format != QImage::Format_RGBX32FPx4 && format != QImage::Format_RGBA32FPx4
+            && format != QImage::Format_RGBA32FPx4_Premultiplied) {
+            return {};
+        }
+    } else {
+        if (format != QImage::Format_Grayscale16 && format != QImage::Format_RGBA64
+            && format != QImage::Format_RGBX64 && format != QImage::Format_RGBA64_Premultiplied) {
+            return {};
+        }
+        if (decoded.colorSpace().isValid()) {
+            decoded.convertToColorSpace(QColorSpace::SRgb);
+        }
+    }
+    const auto rgba = decoded.convertToFormat(QImage::Format_RGBA32FPx4);
+    if (rgba.isNull()) {
+        return {};
+    }
+    ::rust::Vec<float> values;
+    values.reserve(size_t(width) * size_t(height) * 4);
+    for (int y = 0; y < height; ++y) {
+        const auto* row = rgba.constScanLine(y);
+        for (int x = 0; x < width; ++x) {
+            float pixel[4];
+            std::memcpy(pixel, row + x * sizeof(pixel), sizeof(pixel));
+            for (float channel : pixel) {
+                values.push_back(channel);
+            }
+        }
+    }
+    return values;
 }

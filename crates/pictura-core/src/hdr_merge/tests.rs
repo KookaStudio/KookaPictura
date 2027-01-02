@@ -6,7 +6,7 @@ fn gray(value: u8) -> [u8; 4] {
 
 fn bracket<'a>(frames: [&'a [[u8; 4]]; 3], ev100: [f64; 3]) -> [Exposure<'a>; 3] {
     std::array::from_fn(|i| Exposure {
-        rgba: frames[i],
+        rgba: Pixels::Bytes(frames[i]),
         ev100: ev100[i],
     })
 }
@@ -84,7 +84,10 @@ fn translated_pattern(delta: usize) -> Vec<[u8; 4]> {
 fn recovers_translation() {
     let base = translated_pattern(0);
     let moved = translated_pattern(9);
-    assert_eq!(registration::offset(&base, &moved, 96, 64), Some((9, 0)));
+    assert_eq!(
+        registration::offset(Pixels::Bytes(&base), Pixels::Bytes(&moved), 96, 64),
+        Some((9, 0))
+    );
     let result = merge(
         &bracket([&moved, &base, &base], [1.0, 0.0, 0.0]),
         96,
@@ -96,14 +99,17 @@ fn recovers_translation() {
         },
     )
     .unwrap();
-    assert!((f64::from(result.planes[0][95]) - linearize(base[95][0])).abs() < 1e-6);
+    assert!((f64::from(result.planes[0][95]) - linearize(f64::from(base[95][0]))).abs() < 1e-6);
 }
 
 #[test]
 fn rejects_failed_alignment() {
     let base = translated_pattern(0);
     let moved = translated_pattern(37);
-    assert_eq!(registration::offset(&base, &moved, 96, 64), None);
+    assert_eq!(
+        registration::offset(Pixels::Bytes(&base), Pixels::Bytes(&moved), 96, 64),
+        None
+    );
     let flat = [gray(80); 16];
     let result = merge(
         &bracket([&flat, &flat, &flat], [1.0, 0.0, -1.0]),
@@ -123,7 +129,7 @@ fn selects_base_on_disagreement() {
     let b = [gray(200)];
     let c = [gray(101)];
     let inputs = bracket([&a, &b, &c], [1.0, 0.0, -1.0]);
-    for (index, expected) in [linearize(65) * 2.0, linearize(200)]
+    for (index, expected) in [linearize(65.0) * 2.0, linearize(200.0)]
         .into_iter()
         .enumerate()
     {
@@ -189,9 +195,15 @@ fn rejects_ambiguous_periodic_and_smooth_registration() {
     let periodic: Vec<_> = (0..96 * 64)
         .map(|i| gray(if (i % 96 / 4) % 2 == 0 { 40 } else { 180 }))
         .collect();
-    assert_eq!(registration::offset(&periodic, &periodic, 96, 64), None);
+    assert_eq!(
+        registration::offset(Pixels::Bytes(&periodic), Pixels::Bytes(&periodic), 96, 64),
+        None
+    );
     let smooth: Vec<_> = (0..96 * 64).map(|i| gray((i % 96 * 2) as u8)).collect();
-    assert_eq!(registration::offset(&smooth, &smooth, 96, 64), None);
+    assert_eq!(
+        registration::offset(Pixels::Bytes(&smooth), Pixels::Bytes(&smooth), 96, 64),
+        None
+    );
 }
 
 #[test]
@@ -201,11 +213,11 @@ fn merges_two_included_exposures() {
     for light_ev in [8.0, 10.0] {
         let inputs = [
             Exposure {
-                rgba: &dark,
+                rgba: Pixels::Bytes(&dark),
                 ev100: 10.0,
             },
             Exposure {
-                rgba: &light,
+                rgba: Pixels::Bytes(&light),
                 ev100: light_ev,
             },
         ];
@@ -216,5 +228,48 @@ fn merges_two_included_exposures() {
             merge(&inputs[..1], 1, 1, &MergeOptions::default()),
             Err(MergeError::InvalidBracket)
         ));
+    }
+}
+
+#[test]
+fn native_samples_keep_precision() {
+    let encoded = [[32768.0 / 65535.0, 32769.0 / 65535.0, 0.0, 1.0]];
+    let linear = [[2.125, 3.25, 4.5, 0.5]];
+    for rgba in [Pixels::Encoded(&encoded), Pixels::Linear(&linear)] {
+        let exposures = [Exposure { rgba, ev100: 0.0 }; 2];
+        let merged = merge(&exposures, 1, 1, &MergeOptions::default()).unwrap();
+        let [red, green, blue, alpha] = merged.planes.map(|p| p[0]);
+        if matches!(rgba, Pixels::Linear(_)) {
+            assert_eq!([red, green, blue, alpha], linear[0]);
+        } else {
+            assert!(green > red && green - red < 0.0001);
+            assert!((red - 0.2140482).abs() < 1e-6);
+        }
+    }
+}
+
+#[test]
+fn fits_integer_response_around_float_median() {
+    let dark = [gray(70); 16];
+    let bright = [gray(163); 16];
+    let middle = [[0.2, 0.2, 0.2, 1.0]; 16];
+    let inputs = [
+        Exposure {
+            rgba: Pixels::Bytes(&dark),
+            ev100: 1.0,
+        },
+        Exposure {
+            rgba: Pixels::Linear(&middle),
+            ev100: 0.0,
+        },
+        Exposure {
+            rgba: Pixels::Bytes(&bright),
+            ev100: -1.0,
+        },
+    ];
+    let result = merge(&inputs, 4, 4, &MergeOptions::default()).unwrap();
+    let expected = 4.0_f64.ln() / (linearize(163.0) / linearize(70.0)).ln();
+    for exponent in result.response.exponents() {
+        assert!((exponent - expected).abs() < 1e-10);
     }
 }

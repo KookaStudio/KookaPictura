@@ -643,7 +643,7 @@ bool MergePreview::install(PictureView& view)
     const auto values = toneValues();
     const auto lut = curve_->samples();
     auto toned = hdr_result_tone(**bracket_, **merged_, asSlice(values), asSlice(lut));
-    return hdr_result_install(view, **bracket_, std::move(toned));
+    return hdr_result_install(view, **bracket_, std::move(toned), brightness_->value());
 }
 
 void MergePreview::exchange(bool saving, bool curve)

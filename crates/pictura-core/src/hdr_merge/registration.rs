@@ -1,10 +1,12 @@
 //! Bounded translation registration on exposure-invariant luminance correlation.
 
+use super::Pixels;
+
 const LIMIT: isize = 32;
 
 pub(super) fn offset(
-    base: &[[u8; 4]],
-    moving: &[[u8; 4]],
+    base: Pixels<'_>,
+    moving: Pixels<'_>,
     width: usize,
     height: usize,
 ) -> Option<(isize, isize)> {
@@ -67,8 +69,8 @@ pub(super) fn offset(
 
 #[derive(Clone, Copy)]
 struct Registration<'a> {
-    base: &'a [[u8; 4]],
-    moving: &'a [[u8; 4]],
+    base: Pixels<'a>,
+    moving: Pixels<'a>,
     width: usize,
     height: usize,
     stride: usize,
@@ -87,9 +89,9 @@ impl Registration<'_> {
         for y in (y0..y1).step_by(self.stride) {
             for x in (x0..x1).step_by(self.stride) {
                 let (mx, my) = (x.wrapping_add_signed(dx), y.wrapping_add_signed(dy));
-                let a = self.base[y * self.width + x];
-                let b = self.moving[my * self.width + mx];
-                if a[3] == 0 || b[3] == 0 {
+                let a = self.base.code(y * self.width + x);
+                let b = self.moving.code(my * self.width + mx);
+                if a[3] == 0.0 || b[3] == 0.0 {
                     continue;
                 }
                 let a = luma(a);
@@ -114,6 +116,6 @@ impl Registration<'_> {
     }
 }
 
-fn luma([r, g, b, _]: [u8; 4]) -> f64 {
-    0.2126 * f64::from(r) + 0.7152 * f64::from(g) + 0.0722 * f64::from(b)
+fn luma([r, g, b, _]: [f64; 4]) -> f64 {
+    0.2126 * r + 0.7152 * g + 0.0722 * b
 }
