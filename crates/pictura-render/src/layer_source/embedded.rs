@@ -11,8 +11,7 @@ pub(crate) fn embedded_source(so: &SmartObject, doc: &Document) -> Option<Arc<Pi
     }
     so.payload().filter(|p| !p.is_empty())?;
     cached_buffer(Kind::Embedded, key::embedded_key(so, doc), || {
-        let src = stack::stack_or_merged(so)?;
-        Some(crate::document_ops::source_in_document_mode(doc, src))
+        stack::stack_or_merged(so, Some(doc))
     })
 }
 
@@ -35,14 +34,57 @@ pub(super) fn ready_source_key_allowed(so: &SmartObject) -> bool {
             .is_some_and(pictura_core::Plane::is_tiled)
 }
 
-/// The embedded source as decoded, before any host-document mapping: what
-/// Place records CMYK encodings from. Not cached.
-pub(crate) fn decoded_embedded_source(so: &SmartObject) -> Option<PixelBuffer> {
-    if so.kind != pictura_core::SmartObjectKind::Embedded || so.nesting >= MAX_EMBED_NESTING {
+/// Use Open's black point compensation for native CMYK placements. Check
+/// the PSD/PSB header mode only to select options, leaving validation to the
+/// codec and preserving the historical conversion for other sources.
+pub(crate) fn read_embedded_psd(
+    bytes: &[u8],
+    host: Option<&Document>,
+    budget: pictura_codec::ImageBudget,
+) -> Option<Document> {
+    if bytes.get(24..26) == Some(&[0, 4])
+        && host.is_some_and(|doc| doc.source.mode() == Some(pictura_core::ColorMode::Cmyk))
+    {
+        let options = pictura_codec::OpenOptions {
+            conversion: pictura_codec::ConversionOptions {
+                dither: false,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        pictura_codec::read_psd_within_options(bytes, &options, budget).ok()
+    } else {
+        pictura_codec::read_psd_within(bytes, pictura_codec::Policy::Convert, budget).ok()
+    }
+}
+
+pub(crate) fn matching_cmyk(host: &Document, source: &Document) -> bool {
+    let cmyk = Some(pictura_core::ColorMode::Cmyk);
+    let profile = |doc| pictura_codec::document_cmyk_profile(doc).map(|p| p.to_icc());
+    host.source.mode() == cmyk && source.source.mode() == cmyk && profile(host) == profile(source)
+}
+
+pub(crate) fn in_host_mode(host: &Document, source: Document, pixels: PixelBuffer) -> PixelBuffer {
+    let preserve = matching_cmyk(host, &source);
+    // Keep the decoded layers out of the preview's conversion working set.
+    drop(source);
+    if preserve {
+        pixels
+    } else {
+        crate::document_ops::source_in_document_mode(host, pixels)
+    }
+}
+
+/// Use the already validated payload when collecting plate hints for a save.
+pub(crate) fn decoded_embedded_source(
+    so: &SmartObject,
+    source: &mut Document,
+) -> Option<PixelBuffer> {
+    if so.nesting >= MAX_EMBED_NESTING {
         return None;
     }
-    so.payload().filter(|p| !p.is_empty())?;
-    stack::stack_or_merged(so)
+    set_embedded_nesting(source, so.nesting);
+    stack::stack_or_merged_document(source, so.stack_mode)
 }
 
 /// Unfiltered pixels for sampling a channel-less Smart Object. Prefer the
@@ -87,7 +129,7 @@ pub fn smart_object_thumbnail_source(
         Kind::Thumbnail,
         edited_placement_key(source, None, rect),
         || {
-            let pixels = stack::stack_or_merged(source)?;
+            let pixels = stack::stack_or_merged(source, None)?;
             crate::smart_source::scale_smart_source(&pixels, rect, rect)
         },
     )
@@ -153,7 +195,7 @@ pub(crate) fn warm_edited_source(
     let _ = cached_buffer(key.0, key.1, || {
         set_embedded_nesting(&mut embedded, source.nesting);
         let buffer = stack::stack_or_merged_document(&embedded, source.stack_mode)?;
-        let buffer = crate::document_ops::source_in_document_mode(doc, buffer);
+        let buffer = in_host_mode(doc, embedded, buffer);
         match key.0 {
             Kind::EditedPlacement => {
                 crate::smart_source::scale_smart_source(&buffer, placement, placement)

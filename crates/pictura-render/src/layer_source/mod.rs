@@ -25,8 +25,9 @@ mod embedded;
 use embedded::ready_source_key_allowed;
 pub use embedded::smart_object_thumbnail_source;
 pub(crate) use embedded::{
-    decoded_embedded_source, embedded_source, embedded_source_if_ready, ready_edited_placement,
-    unfiltered_smart_source, warm_edited_filters, warm_edited_source, warm_raw_source,
+    decoded_embedded_source, embedded_source, embedded_source_if_ready, in_host_mode,
+    matching_cmyk, read_embedded_psd, ready_edited_placement, unfiltered_smart_source,
+    warm_edited_filters, warm_edited_source, warm_raw_source,
 };
 pub(crate) mod key;
 mod moved;
@@ -482,11 +483,11 @@ thread_local! {
 }
 
 /// Decode the payload and stamp every nested smart object with its depth.
-pub(super) fn decode_payload(so: &SmartObject) -> Option<Document> {
+pub(super) fn decode_payload(so: &SmartObject, host: Option<&Document>) -> Option<Document> {
     let _span = crate::metrics::phase("embedded_decode", true);
     #[cfg(test)]
     SOURCE_RASTER_DECODES.with(|count| count.set(count.get() + 1));
-    let mut embedded = pictura_codec::read_psd(so.payload()?).ok()?;
+    let mut embedded = read_embedded_psd(so.payload()?, host, Default::default())?;
     remember_valid_source(so, &embedded);
     set_embedded_nesting(&mut embedded, so.nesting);
     Some(embedded)

@@ -103,3 +103,51 @@ fn a_cmyk_profile_change_rerenders_the_source() {
     );
     assert_eq!(shown_rgb(&doc), naive);
 }
+
+// [pcg_native_match]
+#[test]
+fn matching_cmyk_psd_keeps_open_colour() {
+    let mut red = Document::from_rgba("red", 2, 2, &RED.repeat(4));
+    convert_to_coated(&mut red);
+    let bytes = pictura_codec::write_psd(&crate::save_view(&red)).unwrap();
+    let options = pictura_codec::OpenOptions {
+        conversion: no_dither(),
+        ..Default::default()
+    };
+    let opened = pictura_codec::read_psd_with_options(&bytes, &options).unwrap();
+    let expected = shown_rgb(&opened);
+    assert_eq!(stored_rgb(&opened), expected);
+
+    let mut host = white_doc(true);
+    let path = crate::place_smart_object(&mut host, "red", &bytes).unwrap();
+    crate::fit_smart_object_to_canvas(&mut host, &path);
+    assert_eq!(shown_rgb(&host), expected);
+    assert_eq!(
+        crate::smart_object_source_bytes(&host, &path).unwrap(),
+        bytes
+    );
+    for _ in 0..2 {
+        host = save_and_reopen(&host);
+        assert_eq!(
+            crate::smart_object_source_bytes(&host, &path).unwrap(),
+            bytes
+        );
+        assert_eq!(shown_rgb(&host), expected);
+        assert_eq!(stored_rgb(&host), expected);
+    }
+}
+
+// [pcg_native_cross]
+#[test]
+fn untagged_cmyk_psd_maps_to_coated_host() {
+    let mut red = Document::from_rgba("red", 2, 2, &RED.repeat(4));
+    crate::convert_mode(&mut red, ColorMode::Cmyk).unwrap();
+    let bytes = pictura_codec::write_psd(&crate::save_view(&red)).unwrap();
+    let mut host = white_doc(true);
+    crate::place_smart_object(&mut host, "red", &bytes).unwrap();
+    let expected = coated_red();
+    assert_eq!(shown_rgb(&host), expected);
+    let reopened = save_and_reopen(&host);
+    assert_eq!(shown_rgb(&reopened), expected);
+    assert_eq!(stored_rgb(&reopened), expected);
+}

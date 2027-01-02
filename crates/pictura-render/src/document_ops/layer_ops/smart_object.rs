@@ -12,6 +12,8 @@ use pictura_core::{
     BitDepth, BlendMode, Channel, Document, Layer, PsdRect, SmartObject, SmartObjectKind,
 };
 
+use crate::layer_source::read_embedded_psd;
+
 use super::paths::{format_segments, parse_path, resolve_path, resolve_path_mut};
 
 /// Remove the document-level linked-source record for `uuid`, but only when no
@@ -256,10 +258,11 @@ pub fn replace_smart_object_contents(
     if !can_replace_smart_object_contents(doc, path) {
         return false;
     }
-    let Ok(source) = pictura_codec::read_psd(bytes) else {
+    let Some(mut source) = read_embedded_psd(bytes, Some(doc), Default::default()) else {
         return false;
     };
     install_embedded_source(doc, path, filename, bytes.to_vec());
+    record_source_cmyk_at(doc, path, &mut source);
     if let Some(object) = embedded_source_object(doc, path) {
         crate::layer_source::remember_valid_source(object, &source);
     }
@@ -277,10 +280,11 @@ pub fn apply_embedded_editor_source(
     if !can_replace_smart_object_contents(doc, path) {
         return false;
     }
-    let Ok(source) = pictura_codec::read_psd(&bytes) else {
+    let Some(mut source) = read_embedded_psd(&bytes, Some(doc), Default::default()) else {
         return false;
     };
     install_embedded_source(doc, path, filename, bytes);
+    record_source_cmyk_at(doc, path, &mut source);
     let layer = resolve_path(doc, path).expect("source target was validated");
     let object = layer.smart_object().expect("embedded source was installed");
     crate::layer_source::warm_edited_source(object, doc, layer.rect, source);
@@ -314,33 +318,65 @@ fn install_embedded_source(doc: &mut Document, path: &str, filename: &str, bytes
         });
     }
     remove_link_if_unreferenced(doc, &old_uuid);
-    record_source_cmyk_at(doc, path);
 }
 
 /// In a CMYK source document, record the CMYK numbers of each colour the
 /// embedded source at `path` renders as, so a save writes them back (#1964).
-fn record_source_cmyk_at(doc: &mut Document, path: &str) {
+fn record_source_cmyk_at(doc: &mut Document, path: &str, source: &mut Document) {
     if doc.source.mode() != Some(pictura_core::ColorMode::Cmyk) {
         return;
     }
-    let src = resolve_path(doc, path)
-        .and_then(|layer| layer.smart_object())
-        .and_then(crate::layer_source::decoded_embedded_source);
-    if let Some(src) = src {
-        crate::document_ops::record_source_cmyk(doc, &src);
+    let Some(object) = embedded_source_object(doc, path) else {
+        return;
+    };
+    if crate::layer_source::matching_cmyk(doc, source) {
+        record_merged_plates(doc, source);
+    } else if let Some(pixels) = crate::layer_source::decoded_embedded_source(object, source) {
+        crate::document_ops::record_source_cmyk(doc, &pixels);
     }
+}
+
+/// A second separation can drift even through the same profile. The writer
+/// validates these hints against the current profile before emitting them.
+fn record_merged_plates(host: &mut Document, source: &Document) {
+    let Some(store) = source.source.planes() else {
+        return;
+    };
+    let merged = source.composite.buffer();
+    let n = merged.pixel_count();
+    if !source.composite.merged_output()
+        || (store.width, store.height) != (merged.width, merged.height)
+        || store.samples.len() < 4 * n
+        || merged.data.len() < 3 * n
+    {
+        return;
+    }
+    let narrowed;
+    let ink = if let Some(bytes) = store.samples.as_u8() {
+        bytes
+    } else {
+        narrowed = store.samples.narrow_to_u8();
+        &narrowed
+    };
+    let rgb = &merged.data;
+    host.source.record_cmyk_encodings((0..n).map(|i| {
+        (
+            [rgb[i], rgb[n + i], rgb[2 * n + i]],
+            [ink[i], ink[n + i], ink[2 * n + i], ink[3 * n + i]],
+        )
+    }));
 }
 
 /// Place a PSD/PSB file as a new topmost embedded smart-object layer.
 ///
-/// Decodes `bytes` with [`pictura_codec::read_psd`]; returns `None` without
+/// Decodes `bytes` for the host document and returns `None` without
 /// mutating the document when they do not parse. On success appends a
 /// channel-less layer named `filename`, sized to the decoded document at
 /// `(0, 0)`, carrying an embedded [`SmartObject`] whose payload is `bytes`, and
 /// returns the new layer's path. In a CMYK source document the decoded colours'
 /// CMYK numbers are recorded for the save (#1964); the payload stays `bytes`.
 pub fn place_smart_object(doc: &mut Document, filename: &str, bytes: &[u8]) -> Option<String> {
-    let decoded = pictura_codec::read_psd(bytes).ok()?;
+    let mut decoded = read_embedded_psd(bytes, Some(doc), Default::default())?;
     let index = doc.layers.len();
     let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
         name: filename.to_string(),
@@ -371,12 +407,9 @@ pub fn place_smart_object(doc: &mut Document, filename: &str, bytes: &[u8]) -> O
     if doc.layers.insert(&[], index, layer).is_err() {
         return None;
     }
-    if doc.source.mode() == Some(pictura_core::ColorMode::Cmyk) {
-        if let Some(src) = crate::layer_source::smart_object_document_pixels(&decoded) {
-            crate::document_ops::record_source_cmyk(doc, &src);
-        }
-    }
-    Some(format_segments(&[index]))
+    let path = format_segments(&[index]);
+    record_source_cmyk_at(doc, &path, &mut decoded);
+    Some(path)
 }
 
 /// Fit a freshly placed smart-object layer to the document canvas.

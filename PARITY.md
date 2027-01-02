@@ -360,7 +360,7 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 |---|---|---|---|---|---|---|---|---|---|---|
 | P-CLR-01 | RGB colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src/lib.rs | none | — | — |
 | P-CLR-02 | Grayscale colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
-| P-CLR-03 | CMYK colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
+| P-CLR-03 | CMYK colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | automated:pictura-render::matching_cmyk_psd_keeps_open_colour | Matching CMYK PSD placement preserves the undithered Open colour through reopen (#1978). | — |
 | P-CLR-04 | Lab colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
 | P-CLR-05 | Indexed colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
 | P-CLR-06 | Bitmap colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
