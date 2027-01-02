@@ -202,7 +202,13 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - *qt
+      - &qt_sdk
+        name: Install Qt with TIFF support
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.1'
+          modules: qtimageformats
+          cache: ${{ github.event_name != 'pull_request' || github.head_ref != 'release-please--branches--master' }}
       - *sccache
 
       - name: Rust cache
@@ -471,13 +477,7 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - &qt_sdk
-        name: Install Qt with TIFF support
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.11.1'
-          modules: qtimageformats
-          cache: ${{ github.event_name != 'pull_request' || github.head_ref != 'release-please--branches--master' }}
+      - *qt_sdk
       - *sccache
       - *rustcache
 
