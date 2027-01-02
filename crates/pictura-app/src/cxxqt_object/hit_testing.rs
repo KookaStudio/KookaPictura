@@ -218,20 +218,26 @@ pub(super) fn sample_box(x: i32, y: i32, size: i32, width: i32, height: i32) -> 
     })
 }
 
-/// The per-channel integer mean of ARGB `pixels`; `0` without any.
+/// The integer mean of ARGB `pixels`, colour weighted by alpha; `0` when none
+/// is visible.
 pub(super) fn mean_argb(pixels: impl Iterator<Item = u32>) -> u32 {
-    let mut sum = [0u32; 4];
+    let mut sum = [0u32; 3];
+    let mut weight = 0;
     let mut n = 0;
     for pixel in pixels {
-        for (total, byte) in sum.iter_mut().zip(pixel.to_be_bytes()) {
-            *total += u32::from(byte);
+        let [a, rgb @ ..] = pixel.to_be_bytes().map(u32::from);
+        for (total, value) in sum.iter_mut().zip(rgb) {
+            *total += value * a;
         }
+        weight += a;
         n += 1;
     }
-    if n == 0 {
+    if weight == 0 {
         return 0;
     }
-    u32::from_be_bytes(sum.map(|total| (total / n) as u8))
+    let [r, g, b] = sum.map(|total| (total / weight) as u8);
+    // At least 1, or a few black pixels in a large clear area would read as `0`.
+    u32::from_be_bytes([(weight / n).max(1) as u8, r, g, b])
 }
 
 /// Average the `size`×`size` box centred on `(x, y)` from the eyedropper
@@ -338,5 +344,27 @@ mod tests {
         let pixels = [0xff00_0a01, 0xff01_0a02, 0xff01_0b02];
         assert_eq!(mean_argb(pixels.into_iter()), 0xff00_0a01);
         assert_eq!(mean_argb(std::iter::empty()), 0);
+    }
+
+    #[test]
+    fn mean_argb_weights_color_by_alpha() {
+        let mean = |pixels: &[u32]| mean_argb(pixels.iter().copied());
+        assert_eq!(mean(&[0xffff_0000, 0x0000_0000]), 0x7fff_0000);
+        assert_eq!(mean(&[0xffff_0000, 0x0000_00ff]), 0x7fff_0000);
+        assert_eq!(mean(&[0xffff_0000, 0x5500_ff00]), 0xaabf_3f00);
+        assert_eq!(mean(&[0x0112_3456]), 0x0112_3456);
+        assert_eq!(mean(&[0x00ff_0000]), 0, "hidden colour is not sampled");
+        assert_eq!(mean(&[0x00ff_0000, 0x0000_ff00]), 0);
+    }
+
+    #[test]
+    fn mean_argb_holds_the_largest_box() {
+        const BOX: usize = 101 * 101;
+        assert_eq!(
+            mean_argb(std::iter::repeat_n(0xffff_ffff, BOX)),
+            0xffff_ffff
+        );
+        let speck = std::iter::once(0xff00_0000).chain(std::iter::repeat_n(0, BOX - 1));
+        assert_eq!(mean_argb(speck), 0x0100_0000, "visible black is not 0");
     }
 }

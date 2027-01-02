@@ -50,7 +50,8 @@ void InfoPanel::setSampleSize(int size)
     refreshSamplers();
 }
 
-// The mean of the sampled box of `colorPreview_`, by the engine's integer rule.
+// The mean of the sampled box of `colorPreview_`, by the engine's integer rule:
+// colour weighted by alpha, black when nothing in the box is visible.
 // ponytail: the preview image covers only the visible section, so a box across
 // its edge averages the part inside.
 QColor InfoPanel::previewColor(int x, int y) const
@@ -69,16 +70,20 @@ QColor InfoPanel::previewColor(int x, int y) const
     int red = 0;
     int green = 0;
     int blue = 0;
+    int weight = 0;
     for (int row = box.top(); row <= box.bottom(); ++row) {
         for (int column = box.left(); column <= box.right(); ++column) {
-            const QRgb pixel = colorPreview_.pixel(column, row);
-            red += qRed(pixel);
-            green += qGreen(pixel);
-            blue += qBlue(pixel);
+            // Not pixel(): it returns a premultiplied image's stored values.
+            const QRgb pixel = colorPreview_.pixelColor(column, row).rgba();
+            const int alpha = qAlpha(pixel);
+            red += qRed(pixel) * alpha;
+            green += qGreen(pixel) * alpha;
+            blue += qBlue(pixel) * alpha;
+            weight += alpha;
         }
     }
-    const int count = box.width() * box.height();
-    return QColor(red / count, green / count, blue / count);
+    weight = qMax(weight, 1);
+    return QColor(red / weight, green / weight, blue / weight);
 }
 
 bool InfoPanel::showColor(Readout* readout, int x, int y, ColorSample& sample)

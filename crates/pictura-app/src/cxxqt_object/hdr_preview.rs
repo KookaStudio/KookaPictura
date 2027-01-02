@@ -140,15 +140,24 @@ pub fn hdr_scene_mean(view: &PictureView, x: i32, y: i32, size: i32) -> Vec<f64>
     .map_or_else(Vec::new, |samples| mean_scene(&samples).to_vec())
 }
 
-/// The per-channel mean of scene-linear RGBA `samples`.
+/// The mean of scene-linear RGBA `samples`, colour weighted by alpha; zeros
+/// when none is visible.
 pub(super) fn mean_scene(samples: &[[f32; 4]]) -> [f64; 4] {
-    let mut sum = [0.0; 4];
-    for sample in samples {
-        for (total, value) in sum.iter_mut().zip(sample) {
-            *total += f64::from(*value);
+    let mut sum = [0.0; 3];
+    let mut weight = 0.0;
+    // Skipped, not weighted by 0: a hidden infinity would turn into NaN.
+    for [rgb @ .., a] in samples.iter().filter(|sample| sample[3] > 0.0) {
+        let a = f64::from(*a);
+        for (total, value) in sum.iter_mut().zip(rgb) {
+            *total += f64::from(*value) * a;
         }
+        weight += a;
     }
-    sum.map(|total| total / samples.len().max(1) as f64)
+    if weight == 0.0 {
+        return [0.0; 4];
+    }
+    let [r, g, b] = sum.map(|total| total / weight);
+    [r, g, b, weight / samples.len() as f64]
 }
 
 pub fn hdr_canvas_image(
@@ -179,9 +188,22 @@ mod tests {
 
     #[test]
     fn scene_mean_averages_unclamped_values() {
-        let samples = [[4.0, 0.5, 0.0, 1.0], [0.0, 0.5, 0.25, 0.0]];
-        assert_eq!(mean_scene(&samples), [2.0, 0.5, 0.125, 0.5]);
+        let samples = [[4.0, 0.5, 0.0, 1.0], [0.0, 0.5, 0.25, 1.0]];
+        assert_eq!(mean_scene(&samples), [2.0, 0.5, 0.125, 1.0]);
         assert_eq!(mean_scene(&samples[..1]), [4.0, 0.5, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn scene_mean_weights_color_by_alpha() {
+        let opaque = [4.0, 0.5, 0.0, 1.0];
+        let hidden = [f32::INFINITY, 8.0, 8.0, 0.0];
+        assert_eq!(mean_scene(&[opaque, hidden]), [4.0, 0.5, 0.0, 0.5]);
+        assert_eq!(
+            mean_scene(&[[3.0, 0.0, 0.0, 0.75], [0.0, 2.0, 0.0, 0.25]]),
+            [2.25, 0.5, 0.0, 0.5]
+        );
+        assert_eq!(mean_scene(&[hidden]), [0.0; 4]);
+        assert_eq!(mean_scene(&[]), [0.0; 4]);
     }
 
     #[test]

@@ -139,6 +139,7 @@ private slots:
     void cmykReadoutFollowsProfile();
     void pointerAveragesOverTheSampleSize();
     void samplersFollowTheSampleSize();
+    void averagesWeightColorByAlpha();
     void cmykMarksOutOfGamutColors();
     void colourAndDocumentSizeUseNumericLocale();
     void rulerAngleAndLengthUseNumericLocale();
@@ -882,6 +883,57 @@ void InfoPanelTest::samplersFollowTheSampleSize()
     QVERIFY2(reads(1, qRgb(51, 204, 0)), qPrintable(panel_->samplerCellTextForTest(1)));
     setSampleSize(1);
     QVERIFY(reads(0, qRgb(255, 0, 0)) && reads(1, qRgb(0, 255, 0)));
+}
+
+// [iss_alpha] [iss_clear]
+void InfoPanelTest::averagesWeightColorByAlpha()
+{
+    // 20x20 vertical bands: opaque red to x 6, green at one third alpha to x 9, then
+    // fully transparent pixels that still hold blue.
+    QImage image(20, 20, QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            image.setPixel(x, y, x < 7 ? qRgba(255, 0, 0, 255)
+                                       : (x < 10 ? qRgba(0, 255, 0, 85) : qRgba(0, 0, 255, 0)));
+        }
+    }
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("alpha.png"));
+    QVERIFY(image.save(path) && window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    panel_->setView(view_);
+    panel_->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    panel_->setBitDepthForTest(0, 8);
+    setSampleSize(3);
+    const QList<QPair<int, QRgb>> expected{
+        {10, qRgb(0, 255, 0)}, {6, qRgb(218, 36, 0)}, {15, qRgb(0, 0, 0)}};
+    for (const auto& [x, color] : expected) {
+        QVERIFY(pictura::add_marker(*view_, 0, x, 10) >= 0);
+    }
+    const auto check = [&] {
+        for (int i = 0; i < expected.size(); ++i) {
+            panel_->setCursorPosition(QPointF(expected[i].first, 10));
+            QCOMPARE(panel_->colorBlockTextForTest(0), single(expected[i].second));
+            QVERIFY2(panel_->samplerCellTextForTest(i).endsWith(single(expected[i].second)),
+                     qPrintable(panel_->samplerCellTextForTest(i)));
+        }
+    };
+    panel_->refresh();
+    check();
+    if (QTest::currentTestFailed()) return;
+    // The image Match Color previews with is averaged by the panel itself. Swapped
+    // channels tell it from the document.
+    const auto clear = qScopeGuard([this] { panel_->setColorPreview({}, {}); });
+    const auto preview = [](const QImage& straight) { // the format Match Color sends
+        return straight.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+    };
+    panel_->setColorPreview(preview(image.rgbSwapped()), image.rect());
+    panel_->setCursorPosition(QPointF(6, 10));
+    QCOMPARE(panel_->colorBlockTextForTest(0), single(qRgb(0, 36, 218)));
+    panel_->setColorPreview(preview(image), image.rect());
+    check();
 }
 
 void InfoPanelTest::colourAndDocumentSizeUseNumericLocale()
