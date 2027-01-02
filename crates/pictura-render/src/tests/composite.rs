@@ -1219,3 +1219,73 @@ fn split_blend_if() {
     assert_eq!(blend_if_factor(Some(&view), gray(128.0), gray(128.0)), 1.0);
     assert_eq!(blend_if_factor(Some(&view), gray(128.0), gray(200.0)), 1.0);
 }
+
+#[test]
+fn pass_through_blend_if() {
+    let render = |source, dest, alpha| {
+        let base = solid(
+            "base",
+            full(1, 1),
+            (128, 128, 128),
+            alpha,
+            BlendMode::Normal,
+            255,
+        );
+        let child = solid(
+            "red",
+            full(1, 1),
+            (255, 0, 0),
+            255,
+            BlendMode::Multiply,
+            255,
+        );
+        let mut folder = group("folder", BlendMode::PassThrough, 255, None, vec![child]);
+        folder.blend_if = Some(BlendIf {
+            composite_source: source,
+            composite_dest: dest,
+            channel_ranges: Vec::new(),
+        });
+        px(&composite_rgba(&doc(1, 1, vec![base, folder])), 0, 0)
+    };
+    let full = (0, 65535);
+    let half = (0x40c0, 65535);
+    assert_eq!(render(full, half, 255), [128, 64, 64, 255]);
+    assert_eq!(render((0x4040, 65535), full, 255), [128, 128, 128, 255]);
+    assert_eq!(render(full, (0x9090, 65535), 255), [128, 128, 128, 255]);
+    // A half-visible red child over transparency keeps its straight color.
+    assert_eq!(render((0x0098, 65535), full, 0), [255, 0, 0, 128]);
+}
+
+#[test]
+fn document_channel_blend_if() {
+    use crate::composite::document_blend_if_factor;
+    use pictura_core::ColorMode;
+
+    let unrestricted = (0, 65535);
+    let mut view = default_blend_if();
+    view.channel_ranges = vec![(unrestricted, unrestricted); 4];
+    view.channel_ranges[3].0 = (0x40c0, 65535);
+    let gray = [128.0 / 255.0; 3];
+    let render = |mode, ranges: &BlendIf| {
+        let base = solid("base", full(1, 1), (0, 0, 0), 255, BlendMode::Normal, 255);
+        let mut top = solid(
+            "gray",
+            full(1, 1),
+            (128, 128, 128),
+            255,
+            BlendMode::Normal,
+            255,
+        );
+        top.blend_if = Some(ranges.clone());
+        let mut scene = doc(1, 1, vec![base, top]);
+        scene.source.set_encoding(Some(mode), None).unwrap();
+        px(&composite_rgba(&scene), 0, 0)
+    };
+    assert_eq!(render(ColorMode::Cmyk, &view), [64, 64, 64, 255]);
+    let gate = document_blend_if_factor(ColorMode::Cmyk, &view, gray, [1.0; 3]);
+    assert!((gate - 0.5).abs() < 0.0001);
+    view.channel_ranges[2].1 = (0x40c0, 65535);
+    assert_eq!(render(ColorMode::Lab, &view), [64, 64, 64, 255]);
+    let gate = document_blend_if_factor(ColorMode::Lab, &view, [0.0; 3], [0.0; 3]);
+    assert!((gate - 0.5).abs() < 0.0001);
+}

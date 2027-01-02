@@ -6,7 +6,7 @@
 
 use pictura_core::{BlendIf, BlendMode, ColorMode, Document, Layer, PsdRect, SampleRow, Samples};
 
-use crate::composite::{blend_if_factor, unit_u8, Px};
+use crate::composite::{document_blend_if_factor, unit_u8, Px};
 use crate::composite_native::resolve_native_mask;
 use crate::composite_rows::blend_parts_row_fill;
 use crate::mask_refine::{resolve_raster, resolve_vector, RasterGate, VectorGate};
@@ -28,8 +28,8 @@ pub(crate) struct BlendCtx<'a> {
     opacity: f32,
     fill: f32,
     curve: Option<&'static crate::text_gamma::TextCurve>,
-    blend_if: Option<&'a BlendIf>,
-    split_blend_if: bool,
+    pub(crate) blend_if: Option<&'a BlendIf>,
+    color_mode: ColorMode,
     mode: BlendMode,
     mask: MaskGate<'a>,
 }
@@ -47,13 +47,6 @@ pub(crate) struct BlendOverride {
     pub(crate) no_curve: bool,
     pub(crate) no_channel_restrictions: bool,
     pub(crate) isolated_group: Option<bool>,
-}
-
-fn supports_split_ranges(doc: &Document) -> bool {
-    matches!(
-        doc.document_color_mode(),
-        ColorMode::Rgb | ColorMode::Grayscale
-    )
 }
 
 impl<'a> BlendCtx<'a> {
@@ -75,7 +68,7 @@ impl<'a> BlendCtx<'a> {
             fill,
             curve,
             blend_if,
-            split_blend_if: supports_split_ranges(doc),
+            color_mode: doc.document_color_mode(),
             mode: layer.blend,
             mask: MaskGate::resolve(layer, doc, clip),
         }
@@ -299,15 +292,12 @@ pub(crate) fn blend_into_row_ctx(
     let gate = match ctx.blend_if {
         Some(view) => {
             let backdrop = row[(x - ox) as usize];
-            if ctx.split_blend_if {
-                blend_if_factor(Some(view), cs, [backdrop.r, backdrop.g, backdrop.b])
-            } else {
-                crate::composite::legacy_blend_if_factor(
-                    view,
-                    cs,
-                    [backdrop.r, backdrop.g, backdrop.b],
-                )
-            }
+            document_blend_if_factor(
+                ctx.color_mode,
+                view,
+                cs,
+                [backdrop.r, backdrop.g, backdrop.b],
+            )
         }
         None => 1.0,
     };
@@ -360,15 +350,12 @@ pub(crate) fn blend_into_row_legacy(
     let gate = match blend_if {
         Some(view) if !view.is_default() => {
             let backdrop = row[(x - ox) as usize];
-            if supports_split_ranges(doc) {
-                blend_if_factor(Some(view), cs, [backdrop.r, backdrop.g, backdrop.b])
-            } else {
-                crate::composite::legacy_blend_if_factor(
-                    view,
-                    cs,
-                    [backdrop.r, backdrop.g, backdrop.b],
-                )
-            }
+            document_blend_if_factor(
+                doc.document_color_mode(),
+                view,
+                cs,
+                [backdrop.r, backdrop.g, backdrop.b],
+            )
         }
         _ => 1.0,
     };

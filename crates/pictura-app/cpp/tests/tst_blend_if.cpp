@@ -27,6 +27,7 @@ private slots:
     void overlappingSplitHits();
     void history();
     void unsupportedModes();
+    void documentChannels();
     void save();
     void badge();
     void opaqueRanges();
@@ -393,7 +394,45 @@ void BlendIfTest::history()
     QCOMPARE(pictura::layer_style_blend_if_word(*view, QStringLiteral("1"), 0, false, false), 0);
 }
 
+static void confirmReplacement(QPushButton* replace)
+{
+    QTimer::singleShot(0, [] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        if (box) {
+            box->button(QMessageBox::Yes)->click();
+        }
+    });
+    QTest::mouseClick(replace, Qt::LeftButton);
+}
+
 void BlendIfTest::unsupportedModes()
+{
+    pictura::test::ScopedStateHome home;
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window->newDocument(QStringLiteral("Blend"), 20, 20, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view && pictura::convert_to_indexed(*view, 1, 256, 0, 0));
+    QCOMPARE(pictura::image_mode(*view), QStringLiteral("indexed"));
+    QCOMPARE(view->layer_count(), 1);
+    const int history = view->history_count();
+    const QString path = QStringLiteral("0");
+    pictura::LayerStyleDialog dialog(view, path, QString());
+    auto* channel = dialog.findChild<QComboBox*>(QStringLiteral("blendIf.channel"));
+    auto* source = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.source"));
+    auto* dest = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.destination"));
+    auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
+    QVERIFY(channel && source && dest && replace);
+    QVERIFY(!channel->isEnabled() && !source->isEnabled() && !dest->isEnabled());
+    QVERIFY(!replace->isEnabled());
+    QCOMPARE(pictura::layer_style_blend_if_status(*view, path), -1);
+    QVERIFY(!pictura::layer_style_blend_if_range(*view, path, 0, false, 0x2020, 65535));
+    QVERIFY(!pictura::layer_style_replace_blend_if(*view, path));
+    dialog.accept();
+    QCOMPARE(view->history_count(), history);
+}
+
+void BlendIfTest::documentChannels()
 {
     pictura::test::ScopedStateHome home;
     QTemporaryDir directory;
@@ -420,8 +459,9 @@ void BlendIfTest::unsupportedModes()
             QVERIFY(channel && slider && replace);
             QVERIFY(!channel->isEnabled());
             QVERIFY(!slider->isEnabled());
-            QVERIFY(!replace->isEnabled());
-            QVERIFY(!pictura::layer_style_replace_blend_if(*view, path));
+            QVERIFY(replace->isEnabled());
+            QCOMPARE(pictura::layer_style_blend_if_status(*view, path), 1);
+            QVERIFY(!pictura::layer_style_blend_if_range(*view, path, 0, false, 32, 65535));
             dialog.accept();
         }
         QVERIFY(window->saveActiveAs(file));
@@ -429,6 +469,33 @@ void BlendIfTest::unsupportedModes()
         QVERIFY(window->openDocumentAtPath(file));
         view = window->activeView();
         QCOMPARE(fixtureRanges(file), QByteArray::fromHex("12345678"));
+        const bool cmyk = mode == QStringLiteral("cmyk");
+        const int last = cmyk ? 4 : 3;
+        int black = 0;
+        {
+            pictura::LayerStyleDialog dialog(view, path, QString());
+            dialog.show();
+            auto* channel = dialog.findChild<QComboBox*>(QStringLiteral("blendIf.channel"));
+            auto* slider = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.destination"));
+            auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
+            QVERIFY(channel && slider && replace);
+            confirmReplacement(replace);
+            QVERIFY(channel->isEnabled() && slider->isEnabled());
+            QCOMPARE(channel->count(), last + 1);
+            QCOMPARE(channel->itemText(last), cmyk ? QStringLiteral("Black") : QStringLiteral("b"));
+            channel->setCurrentIndex(last);
+            dragBlack(slider, slider->width() / 3);
+            black = slider->blackWord();
+            QVERIFY(black > 0);
+            QVERIFY(!pictura::layer_style_blend_if_range(*view, path, last + 1, true, 32, 65535));
+            dialog.accept();
+        }
+        QVERIFY(window->saveActiveAs(file));
+        window->closeDocument(window->activeDocumentIndex(), false);
+        QVERIFY(window->openDocumentAtPath(file));
+        view = window->activeView();
+        QCOMPARE(pictura::layer_style_blend_if_word(*view, path, last, true, false), black);
+        QCOMPARE(pictura::layer_style_blend_if_word(*view, path, last, false, false), 0);
         window->closeDocument(window->activeDocumentIndex(), false);
     }
 }
@@ -565,13 +632,7 @@ void BlendIfTest::opaqueRanges()
         auto* slider = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.source"));
         auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
         QVERIFY(slider && replace);
-        QTimer::singleShot(0, [] {
-            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-            if (box) {
-                box->button(QMessageBox::Yes)->click();
-            }
-        });
-        QTest::mouseClick(replace, Qt::LeftButton);
+        confirmReplacement(replace);
         QVERIFY(slider->isEnabled());
         QCOMPARE(slider->blackWord(), 0);
         QCOMPARE(slider->whiteWord(), 0xffff);
@@ -601,18 +662,37 @@ void BlendIfTest::passThroughGroup()
     QVERIFY(insertOpaqueFixture(file, 2));
     QVERIFY(window->openDocumentAtPath(file));
     view = window->activeView();
-    pictura::LayerStyleDialog dialog(view, group, QString());
-    dialog.show();
-    auto* slider = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.source"));
-    auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
-    QVERIFY(slider && replace);
-    QVERIFY(!slider->isEnabled());
-    QVERIFY(!replace->isEnabled());
-    QCOMPARE(pictura::layer_style_blend_if_status(*view, group), -2);
-    QVERIFY(!pictura::layer_style_replace_blend_if(*view, group));
-    dialog.accept();
+    {
+        pictura::LayerStyleDialog dialog(view, group, QString());
+        dialog.show();
+        auto* slider = dialog.findChild<pictura::BlendIfSlider*>(QStringLiteral("blendIf.source"));
+        auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
+        QVERIFY(slider && replace);
+        QVERIFY(!slider->isEnabled());
+        QVERIFY(replace->isEnabled());
+        QCOMPARE(pictura::layer_style_blend_if_status(*view, group), 1);
+        confirmReplacement(replace);
+        QVERIFY(slider->isEnabled());
+        dragBlack(slider, slider->width() / 3);
+        QVERIFY(slider->blackWord() > 0);
+        dialog.reject();
+    }
     QVERIFY(window->saveActiveAs(file));
     QCOMPARE(fixtureRanges(file, 2), QByteArray::fromHex("12345678"));
+    {
+        pictura::LayerStyleDialog dialog(view, group, QString());
+        dialog.show();
+        auto* replace = dialog.findChild<QPushButton*>(QStringLiteral("blendIf.replace"));
+        QVERIFY(replace && replace->isEnabled());
+        confirmReplacement(replace);
+        QVERIFY(pictura::layer_style_blend_if_range(*view, group, 0, true, 0x2040, 65535));
+        dialog.accept();
+    }
+    QVERIFY(window->saveActiveAs(file));
+    window->closeDocument(window->activeDocumentIndex(), false);
+    QVERIFY(window->openDocumentAtPath(file));
+    view = window->activeView();
+    QCOMPARE(pictura::layer_style_blend_if_word(*view, group, 0, true, false), 0x2040);
 }
 
 PICTURA_QT_TEST_MAIN(BlendIfTest)
