@@ -106,15 +106,15 @@ The Ruler measures distances, locations, and angles. Source: CS6 reference,
 
 ## Algorithms & pipeline
 
-- **Sample size average**: arithmetic mean of the N×N pixel neighborhood,
+- **Sample size average**: alpha-weighted mean of the N×N pixel neighborhood,
   computed in the document's working space and displayed per the Info-panel
   readout space. Point Sample reads the single clicked pixel.
 - **Transparency in averages (approximated)**: color is weighted by alpha, so
   transparent pixels do not darken the result: opaque red beside a fully
   transparent pixel reads R 255. An area with no visible pixel samples nothing;
-  the Eyedropper keeps its color and the Info panel reads zeros. The Eyedropper,
-  Info readouts, and color samplers share the rule, for 8-bit and 32-bit values.
-  It has not been compared with CS6.
+  the Eyedropper keeps its color and the Info panel reads zeros, CMYK and Total
+  Ink included. The Eyedropper, Info readouts, and color samplers share the rule,
+  for 8-bit and 32-bit values. It has not been compared with CS6.
 - **Sample scope**: `All Layers` flattens visible layers at the sample point
   (respecting layer visibility, masks, and blend modes); `Current Layer` reads
   the active layer only. CS6 CC's `Current Layer and Below` stacks the active
@@ -196,7 +196,7 @@ Proposed:
 
 1. Given a flat-color 8-bit RGB document, Point Sample returns exactly that
    pixel's RGB; a 5×5 Average at the center of a 1-px-wide feature returns the
-   documented arithmetic mean within 1 LSB per channel.
+   documented alpha-weighted mean within 1 LSB per channel.
 2. Given two stacked layers with different colors at a point, `All Layers`
    returns the composite color and `Current Layer` returns the active layer's
    color.
