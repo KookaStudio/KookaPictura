@@ -35,6 +35,7 @@ public:
     ~InfoPanel() override;
 
     void setView(PictureView* view) override;
+    // `image` holds straight alpha: premultiplying loses the color of faint pixels.
     void setColorPreview(const QImage& image, const QRect& area)
     {
         colorPreview_ = image;

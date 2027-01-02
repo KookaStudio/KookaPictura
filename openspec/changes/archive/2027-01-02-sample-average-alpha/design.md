@@ -24,12 +24,14 @@ averages the image Match Color previews with. All three sum straight RGB.
 - **Clear 32-bit samples are skipped.** An infinite value times zero alpha would
   make the mean NaN.
 
-- **Match Color's preview is read as straight color.** The image is
-  premultiplied, and `QImage::pixel` returns its stored values, so a partly
-  transparent preview read darker than the applied result, at Point Sample too.
+- **Match Color's preview image holds straight alpha.** It was premultiplied, and
+  `QImage::pixel` returns the stored values, so a partly transparent preview read
+  darker than the applied result, at Point Sample too. Undoing an 8-bit
+  premultiplication loses the color of faint pixels, so the engine sends straight
+  color and only the canvas gets a premultiplied copy.
+- **A clear sample holds no ink.** The working profile prints black as rich
+  black, so CMYK and Total Ink skip it at zero alpha and carry no gamut mark.
 
 ## Risks / Trade-offs
 
-- Undoing the 8-bit premultiplication rounds, so a preview readout can differ by
-  a few levels from the applied result where alpha is low.
 - The Eyedropper picks different colors near transparency than before.

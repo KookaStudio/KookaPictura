@@ -64,7 +64,7 @@ pointer does.
 #### Scenario: A clear area reads zero [iss_clear]
 
 - **WHEN** every pixel in the sampled area is fully transparent, whatever color the pixels still hold
-- **THEN** the readout shows zero in every channel
+- **THEN** the readout shows zero in every channel, in CMYK and Total Ink too, and CMYK values carry no `!`
 
 ### Requirement: CMYK gamut mark
 

@@ -559,7 +559,8 @@ void MatchColorDialog::applyPreview()
         return;
     }
     const QScopedValueRollback guard(updatingPreview_, true);
-    canvas_->setFilterPreview(image, area, true);
+    canvas_->setFilterPreview(image.convertToFormat(QImage::Format_RGBA8888_Premultiplied), area,
+                              true);
     previewing_ = true;
     emit previewChanged(image, area);
 }

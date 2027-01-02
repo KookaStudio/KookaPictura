@@ -20,9 +20,13 @@ namespace pictura {
 
 namespace {
 
-// The CMYK readout's four whole percentages, through the working profile.
+// The CMYK readout's four whole percentages, through the working profile. A
+// clear sample holds no ink, where the profile would print black.
 QVector<int> cmykPercents(const QColor& color)
 {
+    if (color.alpha() == 0) {
+        return {0, 0, 0, 0};
+    }
     const CmykPercent inks = rgbToCmyk(color);
     return {int(std::lround(inks.c)), int(std::lround(inks.m)), int(std::lround(inks.y)),
             int(std::lround(inks.k))};
@@ -51,7 +55,7 @@ void InfoPanel::setSampleSize(int size)
 }
 
 // The mean of the sampled box of `colorPreview_`, by the engine's integer rule:
-// colour weighted by alpha, black when nothing in the box is visible.
+// colour weighted by alpha, clear when nothing in the box is visible.
 // ponytail: the preview image covers only the visible section, so a box across
 // its edge averages the part inside.
 QColor InfoPanel::previewColor(int x, int y) const
@@ -73,8 +77,7 @@ QColor InfoPanel::previewColor(int x, int y) const
     int weight = 0;
     for (int row = box.top(); row <= box.bottom(); ++row) {
         for (int column = box.left(); column <= box.right(); ++column) {
-            // Not pixel(): it returns a premultiplied image's stored values.
-            const QRgb pixel = colorPreview_.pixelColor(column, row).rgba();
+            const QRgb pixel = colorPreview_.pixel(column, row);
             const int alpha = qAlpha(pixel);
             red += qRed(pixel) * alpha;
             green += qGreen(pixel) * alpha;
@@ -82,7 +85,9 @@ QColor InfoPanel::previewColor(int x, int y) const
             weight += alpha;
         }
     }
-    weight = qMax(weight, 1);
+    if (weight == 0) {
+        return QColor::fromRgba(0);
+    }
     return QColor(red / weight, green / weight, blue / weight);
 }
 
@@ -159,8 +164,9 @@ QStringList InfoPanel::colorValues(const Readout* readout, const QColor& color) 
                 number(qRound(color.valueF() * 100.0))};
     case ColorReadout::Cmyk: {
         const QVector<int> cmyk = cmykPercents(color);
-        const QString mark = picker_in_gamut(color.red(), color.green(), color.blue())
-                                 ? QString() : QStringLiteral("!");
+        const bool printable = color.alpha() == 0
+            || picker_in_gamut(color.red(), color.green(), color.blue());
+        const QString mark = printable ? QString() : QStringLiteral("!");
         return {number(cmyk[0]) + mark, number(cmyk[1]) + mark, number(cmyk[2]) + mark,
                 number(cmyk[3]) + mark};
     }

@@ -919,7 +919,19 @@ void InfoPanelTest::averagesWeightColorByAlpha()
             QVERIFY2(panel_->samplerCellTextForTest(i).endsWith(single(expected[i].second)),
                      qPrintable(panel_->samplerCellTextForTest(i)));
         }
+        // The pointer is over the clear area: no ink, and nothing out of gamut.
+        const QString noInk = QStringLiteral("C : 0  M : 0  Y : 0  K : 0");
+        QCOMPARE(panel_->colorBlockTextForTest(1), noInk);
+        panel_->setSamplerModeForTest(2, QStringLiteral("CMYK"));
+        QVERIFY2(panel_->samplerCellTextForTest(2).endsWith(noInk),
+                 qPrintable(panel_->samplerCellTextForTest(2)));
+        panel_->setSamplerModeForTest(2, QStringLiteral("Actual Color"));
+        panel_->setColorModeForTest(1, QStringLiteral("Total Ink"));
+        const QString ink = panel_->colorBlockTextForTest(1);
+        panel_->setColorModeForTest(1, QStringLiteral("CMYK"));
+        QVERIFY2(ink.endsWith(QStringLiteral(": 0")), qPrintable(ink));
     };
+    panel_->setColorModeForTest(1, QStringLiteral("CMYK"));
     panel_->refresh();
     check();
     if (QTest::currentTestFailed()) return;
@@ -927,7 +939,7 @@ void InfoPanelTest::averagesWeightColorByAlpha()
     // channels tell it from the document.
     const auto clear = qScopeGuard([this] { panel_->setColorPreview({}, {}); });
     const auto preview = [](const QImage& straight) { // the format Match Color sends
-        return straight.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+        return straight.convertToFormat(QImage::Format_RGBA8888);
     };
     panel_->setColorPreview(preview(image.rgbSwapped()), image.rect());
     panel_->setCursorPosition(QPointF(6, 10));
