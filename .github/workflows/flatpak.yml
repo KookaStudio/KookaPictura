@@ -19,6 +19,7 @@ on:
       - packaging/**
       - .github/workflows/flatpak.yml
       - scripts/check-flatpak-cargo-sources.py
+      - scripts/check-flatpak-portals.py
   workflow_call:
     inputs:
       tag:
@@ -51,6 +52,9 @@ jobs:
 
       - name: Check the vendored crates match Cargo.lock
         run: python3 scripts/check-flatpak-cargo-sources.py
+
+      - name: Check the portal evidence parser
+        run: python3 scripts/check-flatpak-portals.py --self-check
 
       - name: Lint the manifest and the metainfo
         run: |
@@ -110,6 +114,24 @@ jobs:
           app=$(flatpak info --user --show-location io.github.KookaStudio.KookaPictura)
           python3 scripts/check-icon-provenance.py --staged-root "$app/files/share/kooka-pictura/artwork"
           dbus-run-session -- flatpak run io.github.KookaStudio.KookaPictura --headless --self-test
+
+      # A manually selected release tag may predate the probe.
+      - name: Get the portal check from the dispatch revision
+        if: github.event_name == 'workflow_dispatch' && hashFiles('scripts/check-flatpak-portals.py') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          path: .portal-tools
+          sparse-checkout: scripts/check-flatpak-portals.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the sandbox cannot read unselected home files
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          probe=scripts/check-flatpak-portals.py
+          if [ ! -f "$probe" ]; then probe=".portal-tools/$probe"; fi
+          dbus-run-session -- python3 "$probe"
 
       # The window and the bridge are separate instances, so this is the only
       # check that they meet on the shared runtime path.

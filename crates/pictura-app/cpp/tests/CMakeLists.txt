@@ -66,6 +66,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_active_layer_title
     tst_document_version_policy
     tst_multi_file_open
+    tst_flatpak_portals
     tst_document_api
     tst_document_registry
     tst_document_session

@@ -263,6 +263,17 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "flatpak-portals"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/check-flatpak-portals.py --self-check"
+script = "scripts/check-flatpak-portals.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "fmt"
 scope = "build"
 cost = "cheap"

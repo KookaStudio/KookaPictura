@@ -12,6 +12,10 @@ totals from this checkout. GitHub Actions also publishes the report in the
 [guards run summary for master](https://github.com/KookaStudio/KookaPictura/actions/workflows/guards.yml?query=branch%3Amaster)
 and in each pull request's guards run.
 
+Flatpak file access (#647) is a Linux packaging check outside the Photoshop
+feature counts. See [Flatpak packages](DEVELOPING.md#flatpak-packages) for
+the sandbox check and the separate interactive Open and Save As probe.
+
 ## Baselines
 
 - **CS6 Standard:** Photoshop CS6 13.0 (2012) without the Extended-only 3D, measurement, and DICOM groups. Video and the Timeline remain in Standard; CS6 moved them there from CS5 Extended.

@@ -1111,7 +1111,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] A stable error-code registry, and the FFI `OpStatus` and `catch_unwind`
       boundaries (#645)
 - [x] Safe paths and decoder decompression-bomb guards (#646)
-- [ ] Flatpak portal confinement (#647)
+- [x] Flatpak portal routing and installed sandbox checks (#647).
+      `scripts/check-flatpak-portals.py` with `--desktop` requires a desktop session
+      to check Open and Save As grants.
 - [x] An aarch64 (ARM64) AppImage, built natively and self-updating (#1419)
 - [x] aarch64 `.deb` and `.rpm` packages (#1433)
 - [x] winget, scoop, and AUR (`kooka-pictura-bin`) manifests generated from
