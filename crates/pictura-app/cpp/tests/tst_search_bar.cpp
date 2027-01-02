@@ -22,6 +22,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "image_view.h"
+#include "panels/panel_column.h"
 #include "preferences_dialog.h"
 #include "search_bar.h"
 #include "search_index.h"
@@ -90,8 +91,9 @@ bool flashedOver(QWidget* target)
     const QRect want =
         QRect(target->mapTo(window, QPoint(0, 0)), target->size()).adjusted(-2, -2, 2, 2);
     const QList<QWidget*> flashes = window->findChildren<QWidget*>(QStringLiteral("searchFlash"));
-    return std::any_of(flashes.cbegin(), flashes.cend(),
-                       [&want](const QWidget* flash) { return flash->geometry() == want; });
+    return std::any_of(flashes.cbegin(), flashes.cend(), [&want](const QWidget* flash) {
+        return flash->isVisible() && flash->geometry() == want;
+    });
 }
 
 bool insideNamed(QWidget* widget, const QString& name)
@@ -122,6 +124,7 @@ private slots:
     void rankingOrder();
     void enterRuns();
     void enterRunsPanelPreferenceControl();
+    void historyRailReveal();
     void stubIsNotRunnable();
     void altEnterRevealsMenu();
     void altEnterOutlinesInPlace();
@@ -460,6 +463,48 @@ void SearchBarTest::enterRunsPanelPreferenceControl()
     QVERIFY2(field && insideNamed(field, QStringLiteral("optionsBrushFlow")),
              "the Flow field has the focus");
     QCOMPARE(field->selectedText(), field->text());
+}
+
+void SearchBarTest::historyRailReveal()
+{
+    QVERIFY(openTransformableDocument());
+    const QString name = QStringLiteral("historyPanel");
+    auto* registry = window_->registry();
+    QAction* toggle = registry->action(QString::fromLatin1(pictura::command_ids::WindowPanelsHistory));
+    QVERIFY(toggle);
+    QWidget* history = window_->findChild<QWidget*>(name);
+    QVERIFY(history);
+    registry->refresh();
+    QVERIFY(toggle->isChecked());
+
+    // Hiding the last icon can remove the column, so resolve its owner after each show.
+    const auto visibleInRailFlyout = [&] {
+        auto* column = window_->columnForPanel(name);
+        return column && column->railModeForTest() && column->iconFlyoutVisibleForTest()
+            && column->iconFlyoutForTest()->isAncestorOf(history) && history->isVisible();
+    };
+
+    toggle->trigger();
+    registry->refresh();
+    QVERIFY(!toggle->isChecked());
+    toggle->trigger();
+    registry->refresh();
+    QVERIFY(toggle->isChecked());
+    QVERIFY(visibleInRailFlyout());
+
+    toggle->trigger();
+    registry->refresh();
+    QVERIFY(!toggle->isChecked());
+    QVERIFY(!history->isVisible());
+    auto* searchBar = openBar(QStringLiteral("history"));
+    QVERIFY(selectEntry(searchBar, pictura::SearchEntry::Kind::Panel, name));
+    QTest::keyClick(searchBar->input(), Qt::Key_Return);
+    QVERIFY(!searchBar->isVisible());
+    registry->refresh();
+    QVERIFY(toggle->isChecked());
+    QVERIFY(visibleInRailFlyout());
+    QVERIFY(flashedOver(history));
+    window_->columnForPanel(name)->closeFlyout();
 }
 
 void SearchBarTest::stubIsNotRunnable()
