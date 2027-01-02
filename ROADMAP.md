@@ -582,7 +582,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       has a Before/After toggle (#1484). The dialog supports editable Lens hue
       ranges, per-panel defaults, reset to opening settings, Fit and reusable
       Pictura Raw preset files (#473). The histogram has clipping controls.
-      The preview supports middle-button pan and keyboard zoom. Tone Curve has
+      The preview supports middle-button pan, keyboard zoom, a zoom preset
+      menu and Scrubby Zoom. Stacked and side-by-side Before/After views
+      share zoom and pan. Tone Curve has
       draggable region boundaries and editable point coordinates. The filter
       applies to an already-decoded image
       — it does not read a camera raw file. The dialog's header names the

@@ -108,11 +108,15 @@ private:
     const QImage& displayedImage() const;
     QSize photoSize() const;
     QRect imageArea() const;
-    QSize scaledPhotoSize(const QRect& area) const;
+    QSize beforeSize() const;
+    QRect viewport(bool before) const;
+    QRect targetRect(bool before) const;
+    double fitZoom() const;
+    void drawOverlays(QPainter& painter, const QRect& target);
     QPointF boundedPan(const QPointF& pan) const;
-    bool drawRawDetail(QPainter& painter, const QRect& area, RawDetail& detail,
+    bool drawRawDetail(QPainter& painter, const QRect& area, const QRect& target,
+                       RawDetail& detail,
                        const QImage& coarse, const QSize& native, const QString& settings);
-    QRect comparisonArea() const;
     void setZoom(double zoom, std::optional<QPointF> anchor = std::nullopt);
     void updatePicker(const QPoint& pos);
     bool imageColorAt(const QPoint& pos, int* r, int* g, int* b) const;
@@ -132,6 +136,13 @@ private:
     int splitMode_ = 0;
     bool previewEnabled_ = true;
     QRect imageRect_;
+    QRect beforeRect_;
+    bool gestureBefore_ = false;
+    bool scrubby_ = true;
+    std::optional<QPoint> scrubStart_;
+    QRect scrubFrame_;
+    double scrubZoom_ = 1.0;
+    bool scrubMoved_ = false;
     std::optional<QPoint> keyboardPoint_;
     QPoint lastPickPos_;
     bool pickerActive_ = false;

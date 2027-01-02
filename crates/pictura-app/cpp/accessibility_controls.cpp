@@ -55,7 +55,7 @@ void BrushTipPreview::keyPressEvent(QKeyEvent* event)
 
 void AcrPreviewPane::keyPressEvent(QKeyEvent* event)
 {
-    const QRect area = imageRect_.intersected(imageArea());
+    const QRect area = imageRect_.intersected(viewport(false));
     const auto delta = accessibility::arrowDelta(event);
     const bool activate = event->key() == Qt::Key_Space || event->key() == Qt::Key_Return;
     if (area.isEmpty() || (delta.isNull() && !activate))
@@ -70,6 +70,10 @@ void AcrPreviewPane::keyPressEvent(QKeyEvent* event)
         setAccessibleDescription(tr("x %1, y %2, RGB %3, %4, %5. Space starts or finishes a gesture.")
             .arg(point.x() - imageRect_.x()).arg(point.y() - imageRect_.y()).arg(r).arg(g).arg(b));
 
+    if (activate && tool_ == AcrTool::Zoom) {
+        stepZoom(event->modifiers().testFlag(Qt::AltModifier) ? -1 : 1, QPointF(point));
+        return;
+    }
     // Reuse the active tool's normal sampling, panning and drag rules.
     const bool dragging = panning_ || gestureActive_;
     const auto type = activate ? (dragging ? QEvent::MouseButtonRelease : QEvent::MouseButtonPress)

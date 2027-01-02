@@ -600,9 +600,9 @@ void CurveWidget::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
     const QRectF r = plot();
-    const QColor face = rawStyle_ ? Theme::tokenColor(QStringLiteral("raw-curve-face")) : Theme::tokenColor(QStringLiteral("surface-input"));
+    const QColor face = rawStyle_ ? Theme::rawCurve.face : Theme::tokenColor(QStringLiteral("surface-input"));
     const QColor ink = rawStyle_ ? QColor(Qt::black) : Theme::tokenColor(QStringLiteral("content-body"));
-    const QColor grid = rawStyle_ ? Theme::tokenColor(QStringLiteral("raw-curve-grid")) : Theme::tokenColor(QStringLiteral("border-input"));
+    const QColor grid = rawStyle_ ? Theme::rawCurve.grid : Theme::tokenColor(QStringLiteral("border-input"));
     p.fillRect(r, face);
 
     if (showRamps_) {
@@ -626,7 +626,7 @@ void CurveWidget::paintEvent(QPaintEvent*)
         }
         area.lineTo(r.bottomRight());
         area.closeSubpath();
-        p.fillPath(area, rawStyle_ ? Theme::tokenColor(QStringLiteral("raw-curve-fill")) : Theme::tokenColor(QStringLiteral("graph-fill")));
+        p.fillPath(area, rawStyle_ ? Theme::rawCurve.fill : Theme::tokenColor(QStringLiteral("graph-fill")));
     }
 
     p.setPen(QPen(grid, 1));

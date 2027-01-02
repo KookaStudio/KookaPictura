@@ -135,7 +135,7 @@ protected:
         for (int i = 0; i < 3; ++i) {
             painter.save();
             painter.translate(handle(i));
-            painter.setBrush(dragging_ == i ? QColor(Qt::white) : Theme::tokenColor(QStringLiteral("raw-curve-handle")));
+            painter.setBrush(dragging_ == i ? QColor(Qt::white) : Theme::rawCurve.handle);
             painter.setPen(Qt::black);
             painter.drawPolygon(QPolygonF{{0, -4}, {4, 0}, {4, 4}, {-4, 4}, {-4, 0}});
             if (hasFocus() && selected_ == i) {

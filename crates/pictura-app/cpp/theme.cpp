@@ -664,6 +664,10 @@ QColor Theme::panelColor()
     return rampFor(g_family, clampLevel(g_level)).surface;
 }
 
+const Theme::RawCurvePalette Theme::rawCurve{
+    QColor(156, 156, 156), QColor(188, 188, 188), QColor(221, 221, 221), QColor(206, 206, 206)
+};
+
 QColor Theme::tokenColor(const QString& key)
 {
     // SVG painting requests this even on a pixmap cache hit.
@@ -718,10 +722,6 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
     return {
         color("surface-recessed", ramp.surfaceRecessed),
         color("raw-strip", shade(ramp.surfaceRecessed, -1)),
-        color("raw-curve-face", QColor(156, 156, 156)),
-        color("raw-curve-grid", QColor(188, 188, 188)),
-        color("raw-curve-fill", QColor(221, 221, 221)),
-        color("raw-curve-handle", QColor(206, 206, 206)),
         color("content", ramp.content),
         color("content-body", ramp.contentBody),
         color("surface-control", ramp.surfaceControl),
