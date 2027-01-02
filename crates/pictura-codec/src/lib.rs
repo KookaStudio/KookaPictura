@@ -262,9 +262,9 @@ pub use read::{
 };
 pub use save::{
     jpeg_quality_percent, save_document, save_document_with_jpeg, save_document_with_jpeg_guarded,
-    streams as save_streams, write_tiff_to, BeforeWrite, JpegEncode, SaveFormat, SaveFormatFacts,
-    SaveKind, SaveOptions, SaveRoute, FLAG_KEEPS_LAYERS, FLAG_NATIVE, FLAG_OFFERS_PROFILE,
-    FLAG_PDF, FLAG_RASTER,
+    streams as save_streams, write_developed_tiff, write_tiff_to, BeforeWrite, JpegEncode,
+    SaveFormat, SaveFormatFacts, SaveKind, SaveOptions, SaveRoute, FLAG_KEEPS_LAYERS, FLAG_NATIVE,
+    FLAG_OFFERS_PROFILE, FLAG_PDF, FLAG_RASTER,
 };
 pub use smart_filter::{
     add_filter_mask, append_smart_filter, attach_smart_filter, clear_smart_filters,

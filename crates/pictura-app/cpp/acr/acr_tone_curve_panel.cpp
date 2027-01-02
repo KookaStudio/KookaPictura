@@ -109,6 +109,26 @@ public:
     QSize sizeHint() const override { return {268, heightForWidth(268)}; }
     int heightForWidth(int w) const override { return w + 10; }
 
+    void setResponse(const AcrSettings& settings)
+    {
+        // Keep the four raised-cosine regions aligned with tone_curve::parametric.
+        const int boundaries[] = {0, splits_[0], splits_[1], splits_[2], 100};
+        const int values[] = {
+            settings.intValue(acr::ParamShadows), settings.intValue(acr::ParamDarks),
+            settings.intValue(acr::ParamLights), settings.intValue(acr::ParamHighlights)};
+        QVector<QPointF> points;
+        for (int i = 0; i < 256; ++i) {
+            const double x = i / 255.0;
+            double y = x;
+            for (int j = 0; j < 4; ++j) {
+                const double distance = std::abs(x - (boundaries[j] + boundaries[j + 1]) / 200.0);
+                if (distance < 0.25)
+                    y += 0.00075 * values[j] * (1.0 + std::cos(4.0 * 3.141592653589793 * distance));
+            }
+            points.append(QPointF(x, qBound(0.0, y, 1.0)));
+        }
+        plot_->setPoints(points);
+    }
     void setHistogram(const std::array<int, 256>& bins) { plot_->setBins(bins); }
 
     void setRegions(int shadow, int mid, int highlight)
@@ -357,6 +377,7 @@ AcrToneCurvePanel::AcrToneCurvePanel(AcrSettings* settings, QWidget* parent)
     };
     connect(input_, &QDoubleSpinBox::valueChanged, this, movePoint);
     connect(output_, &QDoubleSpinBox::valueChanged, this, movePoint);
+    connect(this,&AcrPanel::changed,this,[this]{graph_->setResponse(*settings_);});
     reloadFromSettings();
 }
 
@@ -414,6 +435,7 @@ void AcrToneCurvePanel::reloadFromSettings()
     graph_->setRegions(settings_->intValue(acr::SplitShadow, 25),
                        settings_->intValue(acr::SplitMid, 50),
                        settings_->intValue(acr::SplitHighlight, 75));
+    graph_->setResponse(*settings_);
     reloadCurve();
 }
 

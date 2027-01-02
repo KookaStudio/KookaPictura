@@ -61,6 +61,7 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
         subtabs->addTab(page, tr(headings[h]));
     }
     column->addWidget(subtabs);
+    subtabs->setHidden(settings_->boolValue(acr::GrayScale));
 
     auto* gray = new QWidget(this);
     gray_ = gray;
@@ -76,6 +77,7 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
 
     auto* grayCheck = findChild<AcrCheck*>(QString::fromLatin1(acr::GrayScale));
     if (grayCheck) {
+        connect(grayCheck, &AcrCheck::toggled, subtabs, &QWidget::setHidden);
         connect(grayCheck, &AcrCheck::toggled, gray, &QWidget::setVisible);
     }
 
@@ -91,6 +93,7 @@ void AcrHslPanel::reloadFromSettings()
 {
     AcrPanel::reloadFromSettings();
     if (gray_) {
+        findChild<QTabWidget*>()->setHidden(settings_->boolValue(acr::GrayScale));
         gray_->setVisible(settings_->boolValue(acr::GrayScale, false));
     }
 }

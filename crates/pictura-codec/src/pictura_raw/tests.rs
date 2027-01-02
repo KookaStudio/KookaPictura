@@ -150,6 +150,7 @@ fn full_settings() -> PicturaRawSettings {
             defringe_green_amount: Some(2),
             defringe_green_hue_lo: Some(36),
             defringe_green_hue_hi: Some(64),
+            ..Default::default()
         },
         effects: Effects {
             grain_amount: Some(9),
@@ -162,6 +163,7 @@ fn full_settings() -> PicturaRawSettings {
             vignette_roundness: Some(-8),
             vignette_style: Some(1),
             vignette_highlights: Some(9),
+            ..Default::default()
         },
         calibration: CameraCalibration {
             camera_profile: Some("Embedded\0".into()),
@@ -173,6 +175,7 @@ fn full_settings() -> PicturaRawSettings {
             blue_hue: Some(-13),
             blue_saturation: Some(-17),
             shadow_tint: Some(-7),
+            ..Default::default()
         },
         tools: Default::default(),
     }
@@ -849,4 +852,29 @@ fn raw_xmp_supports_an_aliased_camera_raw_namespace() {
         crate::pictura_raw_from_xmp(&merged).basic.exposure,
         Some(0.75)
     );
+}
+
+#[test]
+fn raw_global_transport() {
+    let mut s = PicturaRawSettings::default();
+    s.effects.texture = Some(40);
+    s.mode.process_version = Some(2018);
+    s.lens.profile_enabled = Some(1);
+    s.lens.profile_name = Some("Local lens".into());
+    s.lens.profile_distortion = Some(-15);
+    s.lens.distortion_strength = Some(90);
+    s.lens.profile_vignette = Some(25);
+    s.lens.vignette_strength = Some(110);
+    s.lens.remove_ca = Some(1);
+    s.calibration.camera_profile = Some("Local look".into());
+    s.calibration.profile_red = Some(120);
+    s.calibration.profile_green = Some(100);
+    s.calibration.profile_blue = Some(80);
+    s.calibration.profile_amount = Some(75);
+    let bytes = descriptor::write_descriptor(&encode_pictura_raw_fltr(&s));
+    assert_eq!(decode_pictura_raw_settings(&bytes), s);
+    assert_eq!(pictura_raw_from_text(&pictura_raw_to_text(&s)), s);
+    let xmp = pictura_raw_to_xmp(None, &s).unwrap();
+    validate_raw_settings_xmp(&xmp).unwrap();
+    assert_eq!(pictura_raw_from_xmp(&xmp), s);
 }

@@ -47,7 +47,8 @@ pub use match_color::{
 };
 pub use native::{apply_native, apply_native_in_mode};
 pub use pictura_raw::{
-    raw_geometry_size, render_pictura_raw, render_pictura_raw_rgb16, render_pictura_raw_rgb16_sized,
+    raw_geometry_size, render_pictura_raw, render_pictura_raw_rgb16,
+    render_pictura_raw_rgb16_sized, render_pictura_raw_rgb16_with_depth,
 };
 pub use replace_color::{
     replace_color_mask, replace_color_result, replace_color_shift_for, ReplaceColorParams,

@@ -64,6 +64,7 @@ private slots:
     void pairedFit();
     void pairedNavigation();
     void zoomPopup();
+    void comparisonMenu();
 };
 
 void AcrPreviewTest::pairedFit()
@@ -206,8 +207,41 @@ void AcrPreviewTest::zoomPopup()
     menu->actions().at(7)->trigger();
     drag(pane, Qt::LeftButton, QPoint(300, 200), QPoint(60, 0));
     QCOMPARE(pane.imageRectForTest().width(), 1920);
+    drag(pane, Qt::LeftButton, QPoint(240, 260), QPoint(90, 75));
+    QVERIFY(pane.imageRectForTest().width()>1920);
+    const auto position=pane.panForTest();
+    QTest::keyPress(&pane,Qt::Key_Space);
+    drag(pane, Qt::LeftButton, QPoint(240, 260), QPoint(12, 12));
+    QTest::keyRelease(&pane,Qt::Key_Space);
+    QVERIFY(pane.panForTest()!=position);
     menu->actions().at(15)->trigger();
     QCOMPARE(pane.zoomEditForTest()->text(), QStringLiteral("Fit"));
+}
+
+void AcrPreviewTest::comparisonMenu()
+{
+    AcrPreviewPane pane(nullptr, {});
+    prepare(pane);
+    auto* cycle = pane.findChild<QToolButton*>(QStringLiteral("acrCompareCycle"));
+    QVERIFY(cycle && cycle->menu());
+    const auto actions = cycle->menu()->actions();
+    QCOMPARE(actions.size(), 5);
+    for (int index : {3, 4}) {
+        actions.at(index)->trigger();
+        const auto frame = pane.grab().toImage();
+        QCOMPARE(pane.imageRectForTest().width(), pane.width());
+        QCOMPARE(frame.pixelColor(QPoint(50, 120) * frame.devicePixelRatio()), pattern(true).pixelColor(0, 0));
+        const QPoint sample = index == 3 ? QPoint(440, 130) : QPoint(250, 355);
+        const auto pos = sample - pane.imageRectForTest().topLeft();
+        QCOMPARE(frame.pixelColor(sample * frame.devicePixelRatio()),
+                 pattern(false).pixelColor(pos * (960.0 / pane.width())));
+        pane.zoomEditForTest()->setText(QStringLiteral("4000%"));
+        emit pane.zoomEditForTest()->editingFinished();
+        QCOMPARE(pane.zoomEditForTest()->text(), QStringLiteral("3200%"));
+        drag(pane, Qt::MiddleButton, QPoint(240, 260), QPoint(25, 30));
+        QVERIFY(!pane.panForTest().isNull());
+        pane.findChild<QToolButton*>(QStringLiteral("acrZoomFit"))->click();
+    }
 }
 
 PICTURA_QT_TEST_MAIN(AcrPreviewTest)

@@ -107,7 +107,7 @@ pub fn render_pictura_raw(
         p.b[i] = planar[2 * n + i] as f32 / 255.0;
     }
 
-    run_stages(&mut p, settings);
+    run_stages(&mut p, settings, None);
 
     let mut out = PixelBuffer::new(w as u32, h as u32, input.channels);
     for i in 0..n {
@@ -141,6 +141,17 @@ pub fn render_pictura_raw_rgb16_sized(
     rgb: &[u16],
     settings: &PicturaRawSettings,
 ) -> Result<(usize, usize, Vec<u16>), AdjustError> {
+    render_pictura_raw_rgb16_with_depth(width, height, rgb, settings, None)
+}
+
+/// Depth is source data in normalized near-to-far order, before tool geometry.
+pub fn render_pictura_raw_rgb16_with_depth(
+    width: usize,
+    height: usize,
+    rgb: &[u16],
+    settings: &PicturaRawSettings,
+    depth: Option<&[u8]>,
+) -> Result<(usize, usize, Vec<u16>), AdjustError> {
     let n = width * height;
     if n == 0 {
         return Err(AdjustError::InvalidParams("empty buffer".into()));
@@ -153,6 +164,15 @@ pub fn render_pictura_raw_rgb16_sized(
     if settings == &PicturaRawSettings::default() {
         return Ok((width, height, rgb.to_vec()));
     }
+    let depth = depth.filter(|map| {
+        map.len() == n && settings.tools.locals.iter().any(|local| local.range == 3.0)
+    });
+    let transformed =
+        depth.and_then(|map| tools::apply_geometry_u8(width, height, map, 1, &settings.tools));
+    let depth = transformed
+        .as_ref()
+        .map(|(_, _, data)| data.as_slice())
+        .or(depth);
     let (width, height, rgb): (usize, usize, Vec<u16>) = if settings.tools.has_geometry() {
         match tools::apply_geometry_u16(width, height, rgb, &settings.tools) {
             Some((nw, nh, data)) => (nw, nh, data),
@@ -176,7 +196,7 @@ pub fn render_pictura_raw_rgb16_sized(
         w: width,
         h: height,
     };
-    run_stages(&mut p, settings);
+    run_stages(&mut p, settings, depth);
     let to16 = |v: f32| (v * 65535.0).round().clamp(0.0, 65535.0) as u16;
     let mut out = Vec::with_capacity(n * 3);
     for i in 0..n {
@@ -193,16 +213,59 @@ pub fn raw_geometry_size(
 ) -> (usize, usize) {
     tools::geometry_size(width, height, tools)
 }
-fn run_stages(p: &mut Planes, settings: &PicturaRawSettings) {
-    basic::apply(p, &settings.basic);
+fn run_stages(p: &mut Planes, settings: &PicturaRawSettings, depth: Option<&[u8]>) {
+    let profile = &settings.calibration;
+    let amount = profile.profile_amount.unwrap_or(100).clamp(0, 200) as f32 / 100.0;
+    for (plane, gain) in [
+        (&mut p.r, profile.profile_red),
+        (&mut p.g, profile.profile_green),
+        (&mut p.b, profile.profile_blue),
+    ] {
+        let gain = 1.0 + amount * (gain.unwrap_or(100).clamp(0, 200) - 100) as f32 / 100.0;
+        if gain != 1.0 {
+            for v in plane.iter_mut() {
+                *v = (*v * gain).clamp(0.0, 1.0);
+            }
+        }
+    }
+    // Local process approximations vary the strength of the tone recovery.
+    let mut basic = settings.basic.clone();
+    let recovery = match settings.mode.process_version {
+        Some(2003) => 0.65,
+        Some(2010) => 0.85,
+        Some(2017) => 1.08,
+        Some(2018) => 1.18,
+        _ => 1.0,
+    };
+    for v in [&mut basic.highlights, &mut basic.shadows]
+        .into_iter()
+        .flatten()
+    {
+        *v *= recovery;
+    }
+    basic::apply(p, &basic);
+    let texture = settings.effects.texture.unwrap_or(0);
+    if texture != 0 {
+        let y: Vec<_> = (0..p.len())
+            .map(|i| pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]))
+            .collect();
+        let fine = box_blur(&y, p.w, p.h, 1);
+        let coarse = box_blur(&y, p.w, p.h, 3);
+        for i in 0..p.len() {
+            let detail = (fine[i] - coarse[i]) * texture as f32 * 0.01;
+            for plane in [&mut p.r, &mut p.g, &mut p.b] {
+                plane[i] = (plane[i] + detail).clamp(0.0, 1.0);
+            }
+        }
+    }
     tone_curve::apply(p, &settings.tone_curve);
     detail::apply(p, &settings.detail);
     hsl::apply(p, &settings.hsl, settings.mode.grayscale);
     split_toning::apply(p, &settings.split_toning);
-    lens::apply(p, &settings.lens);
+    let mapped = lens::apply(p, &settings.lens, depth);
     effects::apply(p, &settings.effects);
     calibration::apply(p, &settings.calibration);
-    tools::apply(p, &settings.tools);
+    tools::apply(p, &settings.tools, mapped.as_deref().or(depth));
 }
 
 /// Separable box blur with clamped edges, `O(pixels)`. `radius` is the half

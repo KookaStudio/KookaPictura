@@ -34,12 +34,13 @@ use picture_package::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_smart_object_start, open_raw_start, raw_as_shot_temperature,
-    raw_as_shot_tint, raw_can_export_settings, raw_dng_default_path, raw_preview,
-    raw_preview_detail_crop, raw_preview_detail_new, raw_preview_detail_prepare,
-    raw_preview_dimensions, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
-    raw_save_dng_running, raw_save_dng_start, raw_save_settings, raw_seed_settings,
-    raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path, raw_source_is_dng,
-    raw_start_settings_update, RawPreviewDetail,
+    raw_as_shot_tint, raw_can_export_settings, raw_dng_default_path, raw_has_saved_edits,
+    raw_preset_from_xmp, raw_preset_to_xmp, raw_preview, raw_preview_detail_crop,
+    raw_preview_detail_new, raw_preview_detail_prepare, raw_preview_dimensions,
+    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
+    raw_save_dng_start, raw_save_rendered_start, raw_save_settings, raw_seed_settings,
+    raw_set_workflow, raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path,
+    raw_source_is_dng, raw_start_settings_update, RawPreviewDetail,
 };
 
 #[cxx_qt::bridge]
@@ -251,6 +252,15 @@ pub mod ffi {
         /// Whether `path` holds a camera raw container (DNG, CR2, CR3, NEF, ARW, ORF, RW2 or RAF),
         /// from its signature; the extension is not consulted.
         fn raw_sniff_path(path: &QString) -> bool;
+        fn raw_has_saved_edits(path: &QString, store: i32) -> bool;
+        fn raw_preset_from_xmp(xmp: &QString) -> QString;
+        fn raw_preset_to_xmp(settings: &QString) -> QString;
+        fn raw_set_workflow(view: Pin<&mut PictureView>, json: &QString) -> bool;
+        fn raw_save_rendered_start(
+            view: Pin<&mut PictureView>,
+            target: &QString,
+            settings: &QString,
+        ) -> bool;
 
         /// Start decoding the raw file `path` on a worker, seeding from its
         /// settings record with `store` (0 database, 1 sidecar) read first.

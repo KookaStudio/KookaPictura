@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QtCore/QList>
+#include <QJsonObject>
+#include <QSet>
 #include <QtCore/QString>
 #include <QtWidgets/QDialog>
 
@@ -14,6 +16,9 @@
 #include <optional>
 
 class QLabel;
+class QListWidget;
+class QMenu;
+class QHBoxLayout;
 class QPushButton;
 class QStackedWidget;
 class QTabBar;
@@ -56,9 +61,17 @@ public:
     bool takeSaveOnlyRequest();
     bool embedSettings();
 
-    // Whether Shift was held on a raw open's OK, which reads "Open Object"
-    // while Shift is down: open the file as a Smart Object (#1466).
     bool openAsObject() const { return openAsObject_; }
+    bool openCopy() const { return copy_; }
+    bool isRawDocument() const {return asShot_.has_value() && use_==RawOpenUse::OpenDocument;}
+    void addRawFiles(const QStringList& paths);
+    void syncRawSelection(const QSet<int>& groups);
+    QStringList selectedRawPaths() const;
+    void setStorage(int store,bool ignore) {store_=store;ignoreSidecar_=ignore;}
+    QString workflowText() const;
+    bool prepareOutput(bool saveOnly);
+    QString sourceSettings(const QString& path) const;
+    void rememberConversion();
 
     // How a raw open's Save Image (#402) runs its nested dialogs (Save
     // Options, the replace question): true when accepted. The coordinator
@@ -90,7 +103,57 @@ private:
                      const QString& documentName, const QString& layerName, RawOpenUse use);
 
     void buildControlPanels();
+    void buildFilmstrip(QHBoxLayout* outer);
+    void showRawPreferences();
+    void selectRawFiles();
+    void fillSettingsMenu(QMenu* menu);
+    void updateOpenButton(Qt::KeyboardModifiers modifiers);
+    void configureWorkflow();
+    void updateWorkflowLabel(bool object);
+    bool supportsOpenObject() const;
+    void switchRawSource(int row);
+    bool activateSource(const QString& path);
+    void stashCurrent();
+    bool restoreSource(const QString& path);
+    void mergeFiles(bool hdr,bool panorama=false);
+    AcrSettings cameraDefaults() const;
+    void initializeRawSource();
+    void saveSelection(const std::function<bool(QDialog&)>& run);
+    struct Entry {
+        QString settings;
+        QString opening;
+        QString comparison;
+        QByteArray snapshots;
+        qint64 size = -1;
+        qint64 modified = -1;
+        bool loaded = false;
+    };
+    QMap<QString,Entry> entries_;
+    QListWidget* files_=nullptr;
+    PictureView* origin_=nullptr;
+    PictureView* scratch_=nullptr;
+    QString originalPath_;
+    QString activePath_;
+    AcrSettings opening_;
+    QJsonObject workflow_;
+    QPushButton* workflowLink_=nullptr;
+    RawOpenUse use_=RawOpenUse::OpenDocument;
+    bool objectDefault_=false;
+    bool copy_=false;
+    int store_=0;
+    bool ignoreSidecar_=false;
     void buildToolbar();
+    void bindToolKeys();
+    void restoreToolState();
+    void resetToolComparison();
+    void selectCorrection(int index);
+    void deleteCorrection(bool all);
+    void editCorrection();
+    void moveCorrection(int index,int handle,QPointF position);
+    void updatePins();
+    void addCorrection(int kind,QList<QPointF> points);
+    AcrSettings comparisonSettings_;
+    int selectedCorrection_=-1;
     void applyInitialGeometry();
     void updateWindowTitle();
     void updatePhotoInfo();

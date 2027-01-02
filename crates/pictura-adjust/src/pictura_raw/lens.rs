@@ -6,27 +6,54 @@ use crate::common::{hsl_to_rgb, rgb_to_hsl};
 
 use super::Planes;
 
-pub(crate) fn apply(p: &mut Planes, l: &Lens) {
-    let distortion = l.distortion.unwrap_or(0);
+pub(crate) fn apply(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Vec<u8>> {
+    let profile = |value: Option<i32>, amount: Option<i32>| {
+        if l.profile_enabled == Some(1) {
+            value.unwrap_or(0).clamp(-100, 100) * amount.unwrap_or(100).clamp(0, 200) / 100
+        } else {
+            0
+        }
+    };
+    let distortion = l
+        .distortion
+        .unwrap_or(0)
+        .saturating_add(profile(l.profile_distortion, l.distortion_strength));
     let purple = l.defringe_purple_amount.unwrap_or(0);
     let green = l.defringe_green_amount.unwrap_or(0);
-    let vig_amount = l.vignette_amount.unwrap_or(0);
+    let vig_amount = l
+        .vignette_amount
+        .unwrap_or(0)
+        .saturating_add(profile(l.profile_vignette, l.vignette_strength));
     let has_transform = l.perspective_vertical.unwrap_or(0) != 0
         || l.perspective_horizontal.unwrap_or(0) != 0
         || l.perspective_scale.unwrap_or(100) != 100
         || l.perspective_aspect.unwrap_or(0) != 0
-        || l.perspective_upright.unwrap_or(0) != 0
         || l.rotate.unwrap_or(0.0).abs() > 1e-9
         || l.offset_x.unwrap_or(0.0).abs() > 1e-9
         || l.offset_y.unwrap_or(0.0).abs() > 1e-9;
-    if has_transform {
-        apply_transform(p, l);
+    let mut mapped = if has_transform {
+        apply_transform(p, l, depth)
+    } else {
+        None
+    };
+    if l.remove_ca == Some(1) {
+        // Suppress narrow chromatic residuals around high-contrast green edges.
+        let green = super::box_blur(&p.g, p.w, p.h, 1);
+        for channel in [&mut p.r, &mut p.b] {
+            let smooth = super::box_blur(channel, p.w, p.h, 1);
+            for i in 0..channel.len() {
+                let edge = ((p.g[i] - green[i]).abs() * 6.0).min(1.0);
+                channel[i] = (channel[i]
+                    + (smooth[i] - green[i] + p.g[i] - channel[i]) * edge * 0.65)
+                    .clamp(0.0, 1.0);
+            }
+        }
     }
     if distortion == 0 && purple == 0 && green == 0 && vig_amount == 0 {
-        return;
+        return mapped;
     }
     if distortion != 0 {
-        apply_distortion(p, distortion);
+        mapped = apply_distortion(p, distortion, mapped.as_deref().or(depth));
     }
     if purple != 0 || green != 0 {
         apply_defringe(p, l, purple, green);
@@ -34,11 +61,13 @@ pub(crate) fn apply(p: &mut Planes, l: &Lens) {
     if vig_amount != 0 {
         apply_vignette(p, l, vig_amount);
     }
+    mapped
 }
 
 /// Radial barrel/pincushion remap by nearest sampling. ponytail: nearest
 /// neighbour and a single quadratic term; no interpolation or profile model.
-fn apply_distortion(p: &mut Planes, amount: i32) {
+fn apply_distortion(p: &mut Planes, amount: i32, depth: Option<&[u8]>) -> Option<Vec<u8>> {
+    let mut mapped = depth.map(<[u8]>::to_vec);
     let (w, h) = (p.w, p.h);
     let (cx, cy) = ((w as f32 - 1.0) / 2.0, (h as f32 - 1.0) / 2.0);
     let maxr2 = (cx * cx + cy * cy).max(1.0);
@@ -55,8 +84,12 @@ fn apply_distortion(p: &mut Planes, amount: i32) {
             p.r[i] = sr[si];
             p.g[i] = sg[si];
             p.b[i] = sb[si];
+            if let (Some(src), Some(dst)) = (depth, &mut mapped) {
+                dst[i] = src[si];
+            }
         }
     }
+    mapped
 }
 
 /// Desaturate pixels whose hue falls in a fringe window. Each fringe targets a
@@ -137,28 +170,16 @@ fn apply_vignette(p: &mut Planes, l: &Lens, amount: i32) {
     }
 }
 /// The Transform tab: approximate inverse keystone/rotation/scale mapping with
-/// bilinear sampling, before distortion and vignette. `Perspective Upright`
-/// adds an approximate automatic correction (not a lens-profile analysis).
-fn apply_transform(p: &mut Planes, l: &Lens) {
+/// bilinear sampling, before distortion and vignette. Upright estimates are
+/// stored in the same geometry fields as manual corrections.
+fn apply_transform(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Vec<u8>> {
+    let mut mapped = depth.map(<[u8]>::to_vec);
     let (w, h) = (p.w, p.h);
     if w == 0 || h == 0 {
-        return;
+        return None;
     }
-    let mut pv = l.perspective_vertical.unwrap_or(0) as f64 / 100.0 * 0.35;
-    let mut ph = l.perspective_horizontal.unwrap_or(0) as f64 / 100.0 * 0.35;
-    match l.perspective_upright.unwrap_or(0) {
-        1 => {
-            pv -= 0.12;
-            ph -= 0.04;
-        }
-        2 => ph -= 0.12,
-        3 => pv -= 0.18,
-        4 => {
-            pv -= 0.18;
-            ph -= 0.18;
-        }
-        _ => {}
-    }
+    let pv = l.perspective_vertical.unwrap_or(0) as f64 / 100.0 * 0.35;
+    let ph = l.perspective_horizontal.unwrap_or(0) as f64 / 100.0 * 0.35;
     let rotate = l.rotate.unwrap_or(0.0).to_radians();
     let (sin, cos) = (rotate.sin(), rotate.cos());
     let scale = (l.perspective_scale.unwrap_or(100) as f64 / 100.0).clamp(0.2, 4.0);
@@ -206,6 +227,13 @@ fn apply_transform(p: &mut Planes, l: &Lens) {
             p.r[i] = nr;
             p.g[i] = ng;
             p.b[i] = nb;
+            if let (Some(src), Some(dst)) = (depth, &mut mapped) {
+                // Keep depth boundaries sharp instead of inventing an intermediate distance.
+                let ix = sx.round().clamp(0.0, (w - 1) as f64) as usize;
+                let iy = sy.round().clamp(0.0, (h - 1) as f64) as usize;
+                dst[i] = src[iy * w + ix];
+            }
         }
     }
+    mapped
 }

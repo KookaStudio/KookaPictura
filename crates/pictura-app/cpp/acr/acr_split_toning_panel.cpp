@@ -4,7 +4,10 @@
 #include "theme.h"
 
 #include <QtGui/QColor>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QKeyEvent>
 #include <QtWidgets/QVBoxLayout>
+#include <QtWidgets/QLabel>
 
 namespace pictura {
 
@@ -54,7 +57,55 @@ AcrSplitToningPanel::AcrSplitToningPanel(AcrSettings* settings, QWidget* parent)
     syncRamp(highlightHue, highlightSat);
     syncRamp(shadowHue, shadowSat);
 
+    for (auto* slider : {highlightHue, shadowHue,
+                         findChild<AcrSlider*>(QString::fromLatin1(acr::ToningBalance))}) {
+        slider->installEventFilter(this);
+        auto* field = slider->findChild<QDoubleSpinBox*>();
+        field->installEventFilter(this);
+        if (auto* label = slider->findChild<QLabel*>())
+            label->installEventFilter(this);
+        slider->setToolTip(tr("Alt-drag to preview at full saturation"));
+    }
     column->addStretch(1);
+}
+
+QString AcrSplitToningPanel::previewText() const
+{
+    if (inspecting_.isEmpty())
+        return settings_->encode();
+    auto preview = *settings_;
+    if (inspecting_ != acr::ToningShadowHue)
+        preview.setInt(acr::ToningHighlightSat, 100);
+    if (inspecting_ != acr::ToningHighlightHue)
+        preview.setInt(acr::ToningShadowSat, 100);
+    return preview.encode();
+}
+
+bool AcrSplitToningPanel::eventFilter(QObject* watched, QEvent* event)
+{
+    const auto old = inspecting_;
+    auto* slider = qobject_cast<AcrSlider*>(watched);
+    if (!slider)
+        slider = qobject_cast<AcrSlider*>(watched->parent());
+    if (!slider)
+        return false;
+    const auto key = slider->objectName().toLatin1();
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->buttons().testFlag(Qt::LeftButton)) {
+            inspecting_ = mouse->modifiers().testFlag(Qt::AltModifier) ? key : QByteArray();
+        }
+    } else if (key == inspecting_ &&
+               (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::Hide ||
+                event->type() == QEvent::WindowDeactivate || event->type() == QEvent::UngrabMouse ||
+                event->type() == QEvent::FocusOut ||
+                (event->type() == QEvent::KeyRelease &&
+                 static_cast<QKeyEvent*>(event)->key() == Qt::Key_Alt))) {
+        inspecting_.clear();
+    }
+    if (old != inspecting_)
+        emit changed();
+    return AcrPanel::eventFilter(watched, event);
 }
 
 void AcrSplitToningPanel::reloadFromSettings()

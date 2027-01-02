@@ -1,6 +1,6 @@
 //! The Camera Calibration tab: red/green/blue primary hue and saturation, and
-//! the shadow tint. The camera profile and process version are metadata and do
-//! not transform the pixels here.
+//! the shadow tint. Profile gains and process-dependent tone recovery run
+//! before the Basic stage.
 
 use pictura_core::CameraCalibration;
 

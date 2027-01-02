@@ -8,6 +8,7 @@
 class QCheckBox;
 class QComboBox;
 class QLineEdit;
+class QSpinBox;
 
 namespace pictura {
 
@@ -16,8 +17,8 @@ class PictureView;
 enum class RawSettingsAction { Embed, Export, UpdatePreviews };
 
 // Runs an in-place settings command and returns the raw worker status.
-QString runRawSettingsUpdate(QWidget* parent, PictureView* view, const QString& settings,
-                             RawSettingsAction action);
+QString runRawSettingsUpdate(
+    QWidget* parent, PictureView* view, const QString& settings, RawSettingsAction action);
 
 // Save Options for a raw open's Save Image (#402): the destination folder and
 // file name, and the DNG options Compatibility, JPEG Preview, Embed Original
@@ -26,11 +27,14 @@ class RawSaveOptionsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit RawSaveOptionsDialog(const QString& defaultPath, QWidget* parent = nullptr);
+    explicit RawSaveOptionsDialog(const QString& defaultPath, QWidget* parent = nullptr, int count = 1);
 
     // The chosen folder and name, `.dng` appended when the name lacks it;
     // empty without a name.
-    QString targetPath() const;
+    QString targetPath(int index = 0) const;
+    bool safeTargets(const QStringList& paths) const;
+    void setRenderedOnly();
+    bool dng() const;
     // 0–4: Camera Raw 2.4 … 6.6 and later.
     int compatibility() const;
     // 0 None, 1 Medium Size, 2 Full Size.
@@ -44,6 +48,9 @@ public:
     static constexpr int kCameraRaw66 = 4;
 
 private:
+    int count_;
+    QSpinBox* sequence_;
+    QComboBox* format_;
     QLineEdit* folder_ = nullptr;
     QLineEdit* name_ = nullptr;
     QComboBox* compatibility_ = nullptr;
@@ -53,12 +60,8 @@ private:
     QCheckBox* lossy_ = nullptr;
 };
 
-// Runs Save Image for `view`'s pending raw with `settings` (Pictura Raw text):
-// Save Options, the replace question for an existing file, then the save on
-// a worker under a cancellable progress window. Nested dialogs go through
-// `runDialog` (true when accepted; a message box is answered by its clicked
-// button). Returns the message to show, empty when nothing was attempted.
-QString runRawSaveImage(QWidget* parent, PictureView* view, const QString& settings,
-                        const std::function<bool(QDialog&)>& runDialog);
+QString saveRawTarget(QWidget* parent, PictureView* view, const QString& settings,
+    const std::function<bool(QDialog&)>& runDialog, const RawSaveOptionsDialog& options, int index,
+    bool& saved);
 
 } // namespace pictura

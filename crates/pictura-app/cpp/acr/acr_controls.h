@@ -7,6 +7,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtGui/QColor>
 #include <QtWidgets/QDoubleSpinBox>
@@ -69,6 +70,7 @@ public:
     // so a wide kelvin range keeps daylight off the end of the track. Needs a
     // positive minimum.
     void setReciprocalScale(bool reciprocal);
+    void setRange(double minimum, double maximum);
     void setDefaultValue(double value) { defaultValue_ = value; }
     double defaultValue() const { return defaultValue_; }
     double minimum() const { return min_; }
@@ -160,6 +162,8 @@ private:
     QByteArray highKey_;
     int decimals_ = 0;
     QList<QColor> ramp_;
+    void editLimit(bool lower,double value);
+    double dragOrigin_=0, dragLo_=0, dragWidth_=0;
     int dragging_ = -1;
     QLabel* label_ = nullptr;
     AcrValueField* lowField_ = nullptr;
@@ -238,14 +242,20 @@ public:
     void addSeparator(QVBoxLayout* column);
     virtual void reloadFromSettings();
     void restoreDefaults();
+    void toggleDefaults();
+    void clearToggleState();
 
 signals:
     void changed();
     void settingsReplaced();
+    void fieldEdited(const QByteArray& key);
 
 protected:
     AcrSettings* settings_ = nullptr;
     QList<QByteArray> settingKeys_;
+private:
+    QMap<QByteArray,QByteArray> saved_;
+    bool toggling_=false;
 };
 
 } // namespace pictura

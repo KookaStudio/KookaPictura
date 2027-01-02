@@ -189,6 +189,14 @@ fn reframe_local_edits(
         spot.x = normalized(spot.x, left, crop_w, layer_w);
         spot.y = normalized(spot.y, top, crop_h, layer_h);
         spot.radius *= radius_scale;
+        if spot.source_x >= 0.0 && spot.source_y >= 0.0 {
+            spot.source_x = normalized(spot.source_x, left, crop_w, layer_w);
+            spot.source_y = normalized(spot.source_y, top, crop_h, layer_h);
+        }
+        for [x, y] in &mut spot.path {
+            *x = normalized(*x, left, crop_w, layer_w);
+            *y = normalized(*y, top, crop_h, layer_h);
+        }
     }
     for eye in &mut pixels.red_eyes {
         eye.x = (left as f64 + eye.x * crop_w as f64) / layer_w as f64;
@@ -202,6 +210,13 @@ fn reframe_local_edits(
             *y = normalized(*y, top, crop_h, layer_h);
         }
         local.radius *= radius_scale;
+        for stroke in &mut local.strokes {
+            stroke.radius *= radius_scale;
+            for [x, y] in &mut stroke.points {
+                *x = normalized(*x, left, crop_w, layer_w);
+                *y = normalized(*y, top, crop_h, layer_h);
+            }
+        }
     }
 }
 
@@ -216,6 +231,12 @@ pub fn apply_pictura_raw_geometry(doc: &mut Document, tools: &RawTools) -> bool 
     if turns != 0 && super::rotate_document(doc, turns).is_err() {
         return false;
     }
+    if (tools.flip_x && super::flip_document(doc, true).is_err())
+        || (tools.flip_y && super::flip_document(doc, false).is_err())
+    {
+        return false;
+    }
+
     if let Some(crop) = &tools.crop {
         if crop.angle_deg.abs() > 1e-6 && crop.angle_deg.abs() < 89.0 {
             let w = doc.width;

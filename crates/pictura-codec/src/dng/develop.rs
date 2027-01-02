@@ -50,6 +50,8 @@ impl RawLook {
 /// A decoded raw file: demosaiced camera RGB and what the develop needs.
 #[derive(Debug, Clone)]
 pub struct RawSource {
+    /// Aligned normalized near-to-far samples on compatible rendered sources.
+    pub depth_map: Option<std::sync::Arc<[u8]>>,
     pub camera: CameraRgb,
     pub look: RawLook,
     pub make: Option<String>,
@@ -77,6 +79,7 @@ pub fn decode_raw_source(bytes: &[u8], budget: &ImageBudget) -> Result<RawSource
             .map_err(|error| colour_refusal(&linear.make, &linear.model, error))?
             .white_balance;
         return Ok(RawSource {
+            depth_map: None,
             camera: linear.camera,
             look: RawLook {
                 color: linear.color,
@@ -95,6 +98,7 @@ pub fn decode_raw_source(bytes: &[u8], budget: &ImageBudget) -> Result<RawSource
         .white_balance;
     let camera = demosaic(&image, DemosaicMethod::Ahd, budget)?;
     Ok(RawSource {
+        depth_map: None,
         camera,
         look: RawLook {
             color: image.color,

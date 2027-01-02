@@ -2,7 +2,7 @@
 
 use pictura_core::Effects;
 
-use super::{box_blur, Planes};
+use super::{detail::fractional_blur, Planes};
 
 pub(crate) fn apply(p: &mut Planes, e: &Effects) {
     let grain = e.grain_amount.unwrap_or(0);
@@ -55,21 +55,19 @@ fn apply_grain(p: &mut Planes, e: &Effects, amount: i32) {
     let n = p.len();
     let (w, h) = (p.w, p.h);
     let amp = amount as f32 / 100.0 * 0.15;
-    let mut field: Vec<f32> = (0..n)
+    let field: Vec<f32> = (0..n)
         .map(|i| {
             let x = (i % w) as u32;
             let y = (i / w) as u32;
             (hash2(x, y, 0x9e37_79b9) - 0.5) * 2.0
         })
         .collect();
-    let size = e.grain_size.unwrap_or(25);
-    if size > 25 {
-        let radius = (((size - 25) / 25) as usize).clamp(1, 8);
-        field = box_blur(&field, w, h, radius);
-    }
-    let rough = 0.5 + e.grain_frequency.unwrap_or(50) as f32 / 100.0;
+    let radius = e.grain_size.unwrap_or(25).clamp(0, 100) as f32 / 25.0;
+    let field = fractional_blur(&field, w, h, radius);
+    let rough = e.grain_frequency.unwrap_or(50) as f32 / 100.0;
     for (i, &f) in field.iter().enumerate() {
-        let d = f * amp * rough;
+        let variation = hash2((i % w) as u32, (i / w) as u32, 0x321f_d4e3);
+        let d = f * amp * (1.0 + radius) * (1.0 + rough * (variation - 0.5) * 2.0);
         p.r[i] = (p.r[i] + d).clamp(0.0, 1.0);
         p.g[i] = (p.g[i] + d).clamp(0.0, 1.0);
         p.b[i] = (p.b[i] + d).clamp(0.0, 1.0);
@@ -78,8 +76,7 @@ fn apply_grain(p: &mut Planes, e: &Effects, amount: i32) {
 
 /// Post-crop vignette. A positive amount lightens the corners, a negative
 /// darkens. `vignette_style` selects Highlight Priority (0), Color Priority
-/// (1), or Paint Overlay (2); only Highlight Priority pulls the corners back
-/// where the pixel is already bright. ponytail: one radial gain.
+/// (1), or Paint Overlay (2). The shape interpolates box, ellipse and circle.
 fn apply_vignette(p: &mut Planes, e: &Effects, amount: i32) {
     let (w, h) = (p.w, p.h);
     let (cx, cy) = ((w as f32 - 1.0) / 2.0, (h as f32 - 1.0) / 2.0);
@@ -87,26 +84,40 @@ fn apply_vignette(p: &mut Planes, e: &Effects, amount: i32) {
     let mid = (e.vignette_midpoint.unwrap_or(50) as f32 / 100.0).clamp(0.0, 0.95);
     let feather = e.vignette_feather.unwrap_or(50) as f32 / 100.0;
     let k = amount as f32 / 100.0;
-    let highlight_priority = e.vignette_style.unwrap_or(0) == 0;
+    let style = e.vignette_style.unwrap_or(0);
+    let roundness = e.vignette_roundness.unwrap_or(0) as f32 / 100.0;
     let highlights = e.vignette_highlights.unwrap_or(0) as f32 / 100.0;
     for y in 0..h {
         for x in 0..w {
             let dx = x as f32 - cx;
             let dy = y as f32 - cy;
-            let rn = (dx * dx + dy * dy).sqrt() / maxr;
+            let radial = dx.hypot(dy);
+            let base = radial / maxr;
+            let target = if roundness < 0.0 {
+                (dx.abs() / cx.max(1.0)).max(dy.abs() / cy.max(1.0))
+            } else {
+                radial / cx.min(cy).max(1.0)
+            };
+            let rn = base + (target - base) * roundness.abs();
             let mut t = ((rn - mid) / (1.0 - mid)).clamp(0.0, 1.0);
             t = (t * (0.5 + feather)).min(1.0);
             let i = y * w + x;
             let luma = pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]);
-            let hp = if highlight_priority {
+            let protection = if style != 2 && k < 0.0 {
                 1.0 - highlights * luma
             } else {
                 1.0
             };
-            let gain = 1.0 + k * t * hp;
-            p.r[i] = (p.r[i] * gain).clamp(0.0, 1.0);
-            p.g[i] = (p.g[i] * gain).clamp(0.0, 1.0);
-            p.b[i] = (p.b[i] * gain).clamp(0.0, 1.0);
+            let amount = k * t * protection;
+            for channel in [&mut p.r, &mut p.g, &mut p.b] {
+                let c = channel[i];
+                channel[i] = match style {
+                    2 => c + amount * if amount < 0.0 { c } else { 1.0 - c },
+                    1 => c + amount * luma,
+                    _ => c * (1.0 + amount * (1.0 - 0.35 * luma * luma)),
+                }
+                .clamp(0.0, 1.0);
+            }
         }
     }
 }

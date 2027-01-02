@@ -12,6 +12,13 @@
 ::rust::Vec<uint8_t> decode_image_rgba(::rust::Slice<const uint8_t> data, int32_t& width,
                                        int32_t& height);
 
+// Tightly packed native-endian RGBA16 for high-depth rendered sources.
+::rust::Vec<uint8_t> decode_image_rgba64(::rust::Slice<const uint8_t> data, int32_t& width,
+                                         int32_t& height);
+
+::rust::Vec<uint8_t> decode_jpeg_depth(::rust::Slice<const uint8_t> data, uint32_t width,
+                                       uint32_t height, uint8_t orientation);
+
 namespace pictura {
 
 // The Qt format name pinned for a signature the engine probe sniffs (PNG, JPEG,

@@ -572,19 +572,30 @@ gaps are the CS6 Extended 3D object and camera tools.
 
 ## Camera raw
 
-- [x] **Pictura Raw**, reached through `Filter > Pictura Raw…`, with eleven
-      tabs: Basic, Tone Curve, Detail, HSL/Grayscale, Split Toning, Lens
-      Corrections, Transform, Effects, Camera Calibration, Presets and
-      Snapshots, all wired to a Rust renderer. Its toolbar has working Zoom,
-      Hand, White Balance, Color Sampler, Targeted Adjustment, Crop, Straighten,
-      Rotate, Adjustment Brush, Graduated Filter, Radial Filter, Spot Removal
-      and Red Eye tools; tool state persists in the settings and the preview
-      has a Before/After toggle (#1484). The dialog supports editable Lens hue
+- [x] **Pictura Raw**, reached through `Filter > Pictura Raw…`, with ten
+      tabs including Presets and Transform. Raw file review adds Snapshots.
+      Crop, Straighten, Rotate and Flip are available when editing Raw sources.
+      Zoom, Hand, White Balance, nine movable RGB or Lab samples and Targeted
+      Adjustment share the preview. Editable pins retain brush strokes and
+      erasures, graduated and radial masks, color and luminance ranges,
+      spot sources and eye corrections. Local effects are approximations.
+      Depth ranges use aligned Google GDepth maps in JPEG files opened
+      in Raw. Tool settings persist across edits (#1484, #473).
+      The dialog supports editable Lens hue
       ranges, per-panel defaults, reset to opening settings, Fit and reusable
-      Pictura Raw preset files (#473). The histogram has clipping controls.
+      Pictura Raw preset files (#473). Basic estimates Auto tone and white
+      balance from the opening image and offers Texture, Dehaze and local
+      RGB looks. The panels support reversible comparisons, a live parametric
+      curve, separate color and grayscale mixes, Alt toning previews,
+      fractional sharpening, noise refinements, grain and vignette controls.
+      Native Raw supports local lens profiles and chromatic correction.
+      Pictura JSON profiles store their coefficients with edits. Upright
+      uses image edges or drawn guides. Profile, geometry and process-version
+      rendering are approximations. The histogram has clipping controls.
       The preview supports middle-button pan, keyboard zoom, a zoom preset
       menu and Scrubby Zoom. Stacked and side-by-side Before/After views
-      share zoom and pan. Tone Curve has
+      share zoom and pan. Holding the comparison button also offers horizontal
+      and vertical split views. Tone Curve has
       draggable region boundaries and editable point coordinates. The filter
       applies to an already-decoded image
       — it does not read a camera raw file. The dialog's header names the
@@ -652,12 +663,12 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-codec/src/dng/camera_matrices.rs`.
 - [x] **Open camera raw files** — File ▸ Open recognises a DNG, CR2, NEF, ARW, ORF, RW2 or RAF by its
       signature, decodes it, shows Pictura Raw first (absolute white balance,
-      sidecar or embedded `crs:` settings), and opens a 16-bit RGB document
+      sidecar or embedded `crs:` settings), and defaults to a 16-bit RGB document
       (approximate parity) (#400).
       `crates/pictura-codec/src/dng/develop.rs`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs`.
-- [x] **Open a raw file as a smart object** — Shift on the Pictura Raw dialog's
-      OK embeds the raw file in an 8-bit document with its settings as a Camera
+- [x] **Open a raw file as a smart object** — Shift toggles the Open Object preference.
+      Open Object embeds the raw file in an 8-bit document with its settings as a Camera
       Raw smart filter; double-clicking the layer reopens the dialog on them
       (approximate parity) (#1466).
       `crates/pictura-render/src/raw_object.rs`,
@@ -791,6 +802,14 @@ gaps are the CS6 Extended 3D object and camera tools.
       (#1583). `scripts/fit-camera-jpeg-matrices.py`,
       `crates/pictura-codec/src/dng/camera_jpeg_matrices.rs`, `cr2.rs`.
 - [ ] Every Nikon camera opens with colour: verify each layout, colour sources for ~70 bodies, recent models first (#1498)
+- [x] **Raw file workflow** (#473). Review and synchronize selected files,
+      choose output RGB profile, depth, pixel size, resolution and sharpening,
+      and save numbered JPEG, TIFF or PSD exports. Open Copy preserves the
+      source record. Camera defaults, selective presets, per-file snapshots
+      and opt-in JPEG/TIFF development share the Raw dialog. Enhance Details
+      is a local approximation. HDR and panorama use 8-bit PNG inputs.
+      `crates/pictura-app/cpp/pictura_raw_filmstrip.cpp`,
+      `crates/pictura-app/cpp/raw_workflow.cpp`.
 - [x] **DNG output** — Save Image… in the raw open's Pictura Raw dialog writes
       a mosaic DNG (lossless-JPEG tiles) or, with Convert to Linear Image, a
       linear DNG, with the colour tags, crop, orientation, the dialog's
@@ -799,7 +818,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       level (approximate version mapping); linear DNGs open again (#402).
       `crates/pictura-codec/src/dng/write/`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open/save_dng.rs`.
-- [x] **Camera Raw settings stores** — OK and Done in the raw open's Pictura
+- [x] **Camera Raw settings stores** — Open Image and Done in the raw open's Pictura
       Raw dialog save every tab's settings as `crs:` XMP in a per-user Camera
       Raw database keyed by the file's content hash or in a `<name>.xmp`
       sidecar (Preferences ▸ File Handling), falling back to the database on a

@@ -87,6 +87,12 @@ pub struct SplitToning {
 /// and defringe.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Lens {
+    pub remove_ca: Option<i32>,
+    pub vignette_strength: Option<i32>,
+    pub distortion_strength: Option<i32>,
+    pub profile_vignette: Option<i32>,
+    pub profile_distortion: Option<i32>,
+    pub profile_name: Option<String>,
     pub profile_enabled: Option<i32>,
     pub distortion: Option<i32>,
     pub vignette_amount: Option<i32>,
@@ -110,6 +116,7 @@ pub struct Lens {
 /// Effects: film grain, Dehaze, and post-crop vignette.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Effects {
+    pub texture: Option<i32>,
     pub grain_amount: Option<i32>,
     pub grain_size: Option<i32>,
     pub grain_frequency: Option<i32>,
@@ -126,6 +133,10 @@ pub struct Effects {
 /// saturation, and the shadow tint.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CameraCalibration {
+    pub profile_amount: Option<i32>,
+    pub profile_blue: Option<i32>,
+    pub profile_green: Option<i32>,
+    pub profile_red: Option<i32>,
     /// `CamP` camera profile name, stored verbatim including the trailing NUL.
     pub camera_profile: Option<String>,
     /// `CP_D` camera profile digest, stored verbatim.

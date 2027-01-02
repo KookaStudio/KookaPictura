@@ -439,9 +439,12 @@ set(PICTURA_QT_TEST_DRIVER_raw
     tst_pictura_raw
     tst_acr_settings
     tst_acr_controls
+    tst_acr_panels
     tst_acr_dialog
     tst_acr_preview
+    tst_acr_tools
     tst_raw_open
+    tst_raw_file_workflow
     tst_raw_smart_object
 )
 

@@ -6,6 +6,7 @@
 // self-test, the control server, and tests.
 
 #include "localization.h"
+#include "raw_workflow.h"
 
 #include "import_save_coordinator.h"
 #include "document_auto_update.h"
@@ -617,35 +618,56 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
     }
     QString settings = raw_seed_settings(*view);
     bool asObject = false;
-    if (interactive) {
+    const quint64 token = documents_.docAt(index)->token;
+    if (rawBatch_.contains(token)) {
+        const auto batch = rawBatch_.take(token);
+        if (!raw_set_workflow(*view, batch.workflow)) {
+            cancelOpen(indexOfView(view));
+            return;
+        }
+        asObject = batch.object;
+        settings = batch.settings;
+    } else if (interactive) {
         const QString name = documents_.docAt(index)->displayName;
-        const quint64 token = documents_.docAt(index)->token;
+        const QString path = rawInfo(view).value("path");
         PicturaRawDialog dialog(view,
                                 AcrAsShot{raw_as_shot_temperature(*view), raw_as_shot_tint(*view)},
                                 settings, dialogParent_, name, QStringLiteral("Background"));
+        dialog.setStorage(rawSettingsStore_, rawIgnoreDngSidecar_);
         dialog.setDialogRunner([this](QDialog& nested) { return runImportDialog(nested); });
-        const bool dng = raw_source_is_dng(*view);
         for (;;) {
-            // The open's busy cursor must not cover the dialog.
             QApplication::setOverrideCursor(pictura::cursor(Qt::ArrowCursor));
             const bool accepted = runImportDialog(dialog);
             QApplication::restoreOverrideCursor();
             const bool saveOnly = dialog.takeSaveOnlyRequest();
-            if (accepted || saveOnly) {
-                if (dng) {
-                    if (!dialog.embedSettings()) {
-                        continue;
-                    }
-                } else {
-                    saveRawSettings(view, token, name, dialog.settingsText(), saveOnly);
-                }
-            }
-            if (!accepted) {
+            if (!accepted && !saveOnly) {
                 cancelOpen(indexOfView(view));
                 return;
             }
-            settings = dialog.settingsText();
+            if (!dialog.prepareOutput(saveOnly)) {
+                continue;
+            }
+            const auto paths = dialog.selectedRawPaths();
+            settings = dialog.sourceSettings(path);
             asObject = dialog.openAsObject();
+            if (paths.contains(path) && !raw_source_is_dng(*view) && !dialog.openCopy()) {
+                saveRawSettings(view, token, name, settings, saveOnly);
+            }
+            dialog.rememberConversion();
+            if (accepted) {
+                for (const auto& source : paths) {
+                    if (source == path) continue;
+                    const auto extra = startOpenRawPath(source, false);
+                    rawBatch_.insert(extra, {dialog.sourceSettings(source), dialog.workflowText(), asObject});
+                    const auto result = waitForOpen(extra);
+                    rawBatch_.remove(extra);
+                    if (result != OpenOutcome::Opened) break;
+                }
+            }
+            if (!accepted || !paths.contains(path)) {
+                cancelOpen(indexOfView(view));
+                return;
+            }
             break;
         }
     }
@@ -714,7 +736,8 @@ quint64 ImportSaveCoordinator::startOpenDocumentAtPath(const QString& path, bool
     } else if (kind == QStringLiteral("svg")
                || QFileInfo(path).suffix().compare(QLatin1String("svg"), Qt::CaseInsensitive) == 0) {
         token = startImportSvgPath(path, interactive);
-    } else if (raw_sniff_path(path)) {
+    } else if (raw_sniff_path(path)
+               || (interactive && rawAutoDevelop(path) && raw_has_saved_edits(path, rawSettingsStore_))) {
         token = startOpenRawPath(path, interactive);
     } else if (isNativeDocumentPath(path)) {
         token = startOpenPath(path, reportFailure);

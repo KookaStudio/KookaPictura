@@ -92,6 +92,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/pdf_save_dialog.cpp
     crates/pictura-app/cpp/pdf_save_dialog.h
     crates/pictura-app/cpp/pictura_raw_dialog.cpp
+    crates/pictura-app/cpp/raw_workflow.cpp
+    crates/pictura-app/cpp/pictura_raw_filmstrip.cpp
     crates/pictura-app/cpp/pictura_raw_dialog.h
     crates/pictura-app/cpp/png_options_dialog.cpp
     crates/pictura-app/cpp/png_options_dialog.h

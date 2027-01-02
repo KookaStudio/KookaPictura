@@ -47,6 +47,17 @@ const TENTHS: Form = Form::Number {
 
 /// `(Fltr key, crs name, form)` for every control outside the HSL ranges.
 const CRS_KEYS: &[(&[u8; 4], &str, Form)] = &[
+    (b"PkLn", "PicturaProfileName", Form::Text),
+    (b"PkLD", "PicturaProfileDistortion", INT),
+    (b"PkLV", "PicturaProfileVignette", INT),
+    (b"PkDA", "PicturaDistortionStrength", INT),
+    (b"PkVA", "PicturaVignetteStrength", INT),
+    (b"PkCA", "PicturaRemoveCa", INT),
+    (b"PkTx", "Texture", SIGNED),
+    (b"PkPR", "PicturaProfileRed", INT),
+    (b"PkPG", "PicturaProfileGreen", INT),
+    (b"PkPB", "PicturaProfileBlue", INT),
+    (b"PkPA", "PicturaProfileAmount", INT),
     (b"Temp", "Temperature", INT),
     (b"Tint", "Tint", SIGNED),
     (
@@ -273,7 +284,7 @@ pub fn validate_raw_settings_xmp(packet: &[u8]) -> Result<(), String> {
             _ => {}
         }
     }
-    Ok(())
+    validate_raw_settings(&pictura_raw_from_xmp(packet))
 }
 
 fn validate_raw_attribute(
@@ -315,10 +326,7 @@ fn validate_raw_attribute(
         if packet[property.inner.0..property.inner.1].as_ptr() != value.as_ptr() {
             return Err(format!("Ambiguous Raw setting {name}"));
         }
-        if name == "WhiteBalance" && !matches!(text, "As Shot" | "Custom") {
-            return Err(format!("Unsupported Raw setting {name}"));
-        }
-        if name == "ProcessVersion" && !text.parse::<f64>().is_ok_and(|v| v.is_finite() && v >= 6.7)
+        if name == "ProcessVersion" && !text.parse::<f64>().is_ok_and(|v| v.is_finite() && v >= 5.0)
         {
             return Err(format!("Unsupported Raw setting {name}"));
         }
@@ -337,38 +345,63 @@ fn validate_raw_attribute(
 /// Refuse typed settings whose controls are not applied by the developer.
 pub fn validate_raw_settings(settings: &PicturaRawSettings) -> Result<(), String> {
     let lens = &settings.lens;
+    if lens.profile_enabled.is_some_and(|x| {
+        x != 0 && (x != 1 || lens.profile_distortion.is_none() || lens.profile_vignette.is_none())
+    }) {
+        return Err("Unsupported Raw setting LensProfileEnable".into());
+    }
+    for (name, value, min, max) in [
+        (
+            "PicturaProfileDistortion",
+            lens.profile_distortion,
+            -100,
+            100,
+        ),
+        ("PicturaProfileVignette", lens.profile_vignette, -100, 100),
+        (
+            "PicturaDistortionStrength",
+            lens.distortion_strength,
+            0,
+            200,
+        ),
+        ("PicturaVignetteStrength", lens.vignette_strength, 0, 200),
+        ("PicturaRemoveCa", lens.remove_ca, 0, 1),
+        (
+            "PicturaProfileRed",
+            settings.calibration.profile_red,
+            0,
+            200,
+        ),
+        (
+            "PicturaProfileGreen",
+            settings.calibration.profile_green,
+            0,
+            200,
+        ),
+        (
+            "PicturaProfileBlue",
+            settings.calibration.profile_blue,
+            0,
+            200,
+        ),
+        (
+            "PicturaProfileAmount",
+            settings.calibration.profile_amount,
+            0,
+            200,
+        ),
+        ("Texture", settings.effects.texture, -100, 100),
+    ] {
+        if value.is_some_and(|x| !(min..=max).contains(&x)) {
+            return Err(format!("Invalid Raw setting {name}"));
+        }
+    }
     for (name, value, neutral) in [
-        ("LensProfileEnable", lens.profile_enabled, 0),
         ("PerspectiveVertical", lens.perspective_vertical, 0),
         ("PerspectiveHorizontal", lens.perspective_horizontal, 0),
         ("PerspectiveScale", lens.perspective_scale, 100),
         ("PerspectiveAspect", lens.perspective_aspect, 0),
         ("PerspectiveUpright", lens.perspective_upright, 0),
-        (
-            "LuminanceNoiseReductionDetail",
-            settings.detail.noise_luminance_detail,
-            0,
-        ),
-        (
-            "LuminanceNoiseReductionContrast",
-            settings.detail.noise_luminance_contrast,
-            0,
-        ),
-        (
-            "ColorNoiseReductionDetail",
-            settings.detail.noise_color_detail,
-            0,
-        ),
-        (
-            "ColorNoiseReductionSmoothness",
-            settings.detail.noise_color_smoothness,
-            0,
-        ),
-        (
-            "PostCropVignetteRoundness",
-            settings.effects.vignette_roundness,
-            0,
-        ),
     ] {
         if value.is_some_and(|value| value != neutral) {
             return Err(format!("Unsupported Raw setting {name}"));
@@ -387,7 +420,12 @@ pub fn validate_raw_settings(settings: &PicturaRawSettings) -> Result<(), String
         .calibration
         .camera_profile
         .as_deref()
-        .is_some_and(|value| !value.trim_matches('\0').is_empty())
+        .is_some_and(|value| {
+            !value.trim_matches('\0').is_empty()
+                && (settings.calibration.profile_red.is_none()
+                    || settings.calibration.profile_green.is_none()
+                    || settings.calibration.profile_blue.is_none())
+        })
         || settings
             .calibration
             .profile_digest
@@ -399,15 +437,17 @@ pub fn validate_raw_settings(settings: &PicturaRawSettings) -> Result<(), String
     if settings
         .mode
         .process_version
-        .is_some_and(|value| value != 2012)
+        .is_some_and(|value| !matches!(value, 2003 | 2010 | 2012 | 2017 | 2018))
     {
         return Err("Unsupported Raw setting ProcessVersion".into());
     }
-    if settings
-        .mode
-        .white_balance
-        .is_some_and(|value| value != *b"AsSh" && value != *b"Cst ")
-    {
+    if settings.mode.white_balance.is_some_and(|value| {
+        value != *b"AsSh"
+            && value != *b"Cst "
+            && (settings.basic.temperature.is_none()
+                || settings.basic.tint.is_none()
+                || !WHITE_BALANCE.iter().any(|(_, code)| **code == value))
+    }) {
         return Err("Unsupported Raw setting WhiteBalance".into());
     }
     Ok(())
@@ -418,6 +458,24 @@ fn raw_setting_executed(name: &str) -> bool {
         name,
         "Temperature"
             | "Tint"
+            | "LuminanceNoiseReductionDetail"
+            | "LuminanceNoiseReductionContrast"
+            | "ColorNoiseReductionDetail"
+            | "ColorNoiseReductionSmoothness"
+            | "PostCropVignetteRoundness"
+            | "CameraProfile"
+            | "LensProfileEnable"
+            | "PicturaProfileName"
+            | "PicturaProfileDistortion"
+            | "PicturaProfileVignette"
+            | "PicturaDistortionStrength"
+            | "PicturaVignetteStrength"
+            | "PicturaRemoveCa"
+            | "Texture"
+            | "PicturaProfileRed"
+            | "PicturaProfileGreen"
+            | "PicturaProfileBlue"
+            | "PicturaProfileAmount"
             | "Exposure2012"
             | "Contrast2012"
             | "Highlights2012"
@@ -864,7 +922,11 @@ fn read_value(raw: &[u8], form: Form) -> Option<DescValue> {
         }
         Form::ProcessVersion => {
             let v: f64 = text.parse().ok()?;
-            let year = if v >= 6.7 {
+            let year = if v >= 11.0 {
+                2018
+            } else if v >= 10.0 {
+                2017
+            } else if v >= 6.7 {
                 2012
             } else if v >= 5.7 {
                 2010
@@ -934,6 +996,8 @@ fn write_value(value: &DescValue, form: Form) -> Option<String> {
             match number? as i32 {
                 2003 => "5.0",
                 2010 => "5.7",
+                2017 => "10.0",
+                2018 => "11.0",
                 _ => "6.7",
             }
             .to_string(),

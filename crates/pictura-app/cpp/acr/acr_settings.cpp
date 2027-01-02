@@ -211,7 +211,7 @@ bool AcrSettings::validPresetValues() const
         if (key.size() != 4) {
             return false;
         }
-        if (key == acr::CameraProfile || key == acr::Tools || key == acr::WBal
+        if (key == "PkLn" || key == acr::CameraProfile || key == acr::Tools || key == acr::WBal
             || key == "CMod" || key == "CP_D" || key == "Sett") {
             continue;
         }

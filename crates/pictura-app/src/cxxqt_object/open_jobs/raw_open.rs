@@ -5,6 +5,7 @@
 mod imp;
 mod preview_detail;
 mod processor;
+mod rendered;
 mod save_dng;
 #[cfg(test)]
 mod save_dng_tests;
@@ -15,6 +16,12 @@ mod store_tests;
 #[cfg(test)]
 mod tests;
 mod update;
+mod workflow;
+#[cfg(test)]
+mod workflow_tests;
+
+pub use rendered::{raw_has_saved_edits, raw_save_rendered_start};
+pub use workflow::{raw_preset_from_xmp, raw_preset_to_xmp, raw_set_workflow};
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::PendingRaw;

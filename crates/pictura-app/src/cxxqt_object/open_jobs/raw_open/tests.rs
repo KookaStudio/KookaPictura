@@ -645,6 +645,7 @@ fn develop_applies_tool_geometry_and_local_tools() {
             exposure: 1.0,
             ..Default::default()
         },
+        ..Default::default()
     });
     let edited = develop(&local);
     assert_ne!(edited.rgb, base.rgb);

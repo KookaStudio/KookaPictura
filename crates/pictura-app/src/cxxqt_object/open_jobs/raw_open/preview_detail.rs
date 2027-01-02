@@ -21,7 +21,7 @@ struct Request {
 
 #[derive(Clone)]
 enum Source {
-    Camera(Arc<RawSource>),
+    Camera(Arc<RawSource>, bool),
     Layer(Arc<Document>, String),
 }
 
@@ -99,6 +99,7 @@ impl PreparedLevel {
 
 fn develop_level(
     source: &RawSource,
+    rendered: bool,
     settings: &PicturaRawSettings,
     level: u32,
 ) -> Option<PreparedLevel> {
@@ -109,9 +110,17 @@ fn develop_level(
         .div_ceil(1usize << level.min(31));
     let camera = pictura_codec::downscale_camera(&source.camera, edge);
     let look = imp::scaled_look(&source.look, &source.camera, &camera);
-    imp::develop_pixels(camera, &look, source.as_shot, settings)
-        .ok()
-        .map(PreparedLevel::new)
+    let depth = super::rendered::preview_depth(source, &camera, settings);
+    super::rendered::develop(
+        rendered,
+        camera,
+        &look,
+        source.as_shot,
+        settings,
+        depth.as_deref(),
+    )
+    .ok()
+    .map(PreparedLevel::new)
 }
 
 impl RawPreviewDetail {
@@ -142,7 +151,7 @@ pub fn raw_preview_detail_new(
             .opening
             .raw()
             .as_ref()
-            .map(|pending| Source::Camera(Arc::clone(&pending.source)))
+            .map(|pending| Source::Camera(Arc::clone(&pending.source), pending.info.rendered))
     } else {
         // Document snapshots share their layer tree and planes with the live document.
         view.rust()
@@ -156,7 +165,7 @@ pub fn raw_preview_detail_new(
 
 pub fn raw_preview_dimensions(detail: &RawPreviewDetail, settings: &QString) -> Vec<i32> {
     let (width, height) = match &detail.source {
-        Some(Source::Camera(source)) => imp::developed_size(&source.look, &source.camera),
+        Some(Source::Camera(source, _)) => imp::developed_size(&source.look, &source.camera),
         Some(Source::Layer(doc, path)) => {
             let Some(layer) = pictura_render::resolve_path(doc, path) else {
                 return Vec::new();
@@ -213,7 +222,9 @@ pub fn raw_preview_detail_prepare(
             std::thread::spawn(move || {
                 let settings = pictura_codec::pictura_raw_from_text(&settings);
                 match source {
-                    Source::Camera(source) => develop_level(&source, &settings, level),
+                    Source::Camera(source, rendered) => {
+                        develop_level(&source, rendered, &settings, level)
+                    }
                     Source::Layer(doc, path) => {
                         let rect = pictura_render::resolve_path(&doc, &path)?.rect;
                         let edge =
@@ -306,7 +317,7 @@ mod tests {
             },
         );
         assert!(pending.preview.width < pending.source.camera.width);
-        let mut level = develop_level(&pending.source, &pending.seed, 0).unwrap();
+        let mut level = develop_level(&pending.source, false, &pending.seed, 0).unwrap();
         assert_eq!(level.width, 1104);
         let crop = level
             .crop(PsdRect {

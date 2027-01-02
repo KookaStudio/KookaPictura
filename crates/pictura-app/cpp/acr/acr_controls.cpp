@@ -207,6 +207,15 @@ double AcrSlider::originFraction() const
     return 0.0;
 }
 
+void AcrSlider::setRange(double minimum, double maximum)
+{
+    const QSignalBlocker block(field_);
+    min_ = minimum;
+    max_ = maximum;
+    field_->setRange(minimum, maximum);
+    setValue(value_);
+}
+
 void AcrSlider::setReciprocalScale(bool reciprocal)
 {
     reciprocal_ = reciprocal && min_ > 0.0;
@@ -400,7 +409,7 @@ AcrRangeSlider::AcrRangeSlider(const QString& label, double minimum, double maxi
         field->setRange(minimum, maximum);
         field->setKeyboardTracking(false);
         connect(field, &QDoubleSpinBox::valueChanged, this, [this, lower](double value) {
-            setValues(lower ? qMin(value, hi_) : lo_, lower ? hi_ : qMax(value, lo_));
+            editLimit(lower,value);
             emit valueChanged();
         });
     }
@@ -491,6 +500,18 @@ void AcrRangeSlider::paintEvent(QPaintEvent*)
     drawHouse(painter, high, *this, dragging_ > 0);
 }
 
+void AcrRangeSlider::editLimit(bool lower, double value)
+{
+    const double gap = qMin(10.0, max_ - min_);
+    if (lower) {
+        const double upper = qMax(min_ + gap, hi_);
+        setValues(qMin(value, upper - gap), upper);
+    } else {
+        const double bottom = qMin(max_ - gap, lo_);
+        setValues(bottom, qMax(value, bottom + gap));
+    }
+}
+
 void AcrRangeSlider::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() != Qt::LeftButton) {
@@ -506,6 +527,14 @@ void AcrRangeSlider::mousePressEvent(QMouseEvent* event)
         lowField_->setFocus(Qt::MouseFocusReason);
         lowField_->selectAll();
         update();
+        event->accept();
+        return;
+    }
+    if (x > low + kHandleHalf && x < high - kHandleHalf) {
+        dragging_ = 3;
+        dragOrigin_ = valueForX(x);
+        dragLo_ = lo_;
+        dragWidth_ = qBound(qMin(10.0, max_ - min_), hi_ - lo_, max_ - min_);
         event->accept();
         return;
     }
@@ -526,12 +555,12 @@ void AcrRangeSlider::mouseMoveEvent(QMouseEvent* event)
         }
         dragging_ = next > lo_ ? 1 : 0;
     }
-    if (dragging_ == 0) {
-        lo_ = qMin(next, hi_);
+    if (dragging_ == 3) {
+        const double start = qBound(min_, dragLo_ + next - dragOrigin_, max_ - dragWidth_);
+        setValues(start, start + dragWidth_);
     } else {
-        hi_ = qMax(next, lo_);
+        editLimit(dragging_ == 0, next);
     }
-    setValues(lo_, hi_);
     auto* field = dragging_ == 0 ? lowField_ : highField_;
     field->setFocus(Qt::MouseFocusReason);
     field->selectAll();
@@ -617,9 +646,37 @@ QLabel* acrSection(const QString& text, QWidget* parent)
     return label;
 }
 
-AcrPanel::AcrPanel(AcrSettings* settings, QWidget* parent)
-    : QWidget(parent), settings_(settings)
+AcrPanel::AcrPanel(AcrSettings* settings, QWidget* parent) : QWidget(parent), settings_(settings)
 {
+    connect(this, &AcrPanel::changed, this, [this] {
+        if (!toggling_)
+            clearToggleState();
+    });
+}
+
+void AcrPanel::clearToggleState()
+{
+    saved_.clear();
+}
+
+void AcrPanel::toggleDefaults()
+{
+    toggling_ = true;
+    if (saved_.isEmpty()) {
+        const auto present = settings_->keys();
+        for (const auto& key : settingKeys_) {
+            if (present.contains(key))
+                saved_.insert(key, settings_->raw(key));
+        }
+        restoreDefaults();
+    } else {
+        for (auto it = saved_.cbegin(); it != saved_.cend(); ++it)
+            settings_->setRaw(it.key(), it.value());
+        clearToggleState();
+        reloadFromSettings();
+        emit changed();
+    }
+    toggling_ = false;
 }
 
 AcrSlider* AcrPanel::addSlider(QVBoxLayout* column, const QByteArray& key, const QString& label,
@@ -639,6 +696,7 @@ AcrSlider* AcrPanel::addSlider(QVBoxLayout* column, const QByteArray& key, const
         } else {
             settings_->setDouble(key, slider->value());
         }
+        emit fieldEdited(key);
         emit changed();
     });
     column->addWidget(slider);
@@ -684,6 +742,7 @@ AcrCombo* AcrPanel::addCombo(QVBoxLayout* column, const QByteArray& key, const Q
     combo->setDefaultValue(defaultValue);
     connect(combo, &AcrCombo::valueChanged, this, [this, key, combo]() {
         settings_->setText(key, combo->value());
+        emit fieldEdited(key);
         emit changed();
     });
     column->addWidget(combo);
@@ -720,6 +779,7 @@ AcrCombo* AcrPanel::addEnumCombo(QVBoxLayout* column, const QByteArray& key, con
                 break;
             }
         }
+        emit fieldEdited(key);
         emit changed();
     });
     column->addWidget(combo);
@@ -771,7 +831,7 @@ void AcrCombo::reloadFromStored(const QByteArray& raw)
             }
         }
         if (enumItems_.isEmpty()) {
-            assign(QString::fromUtf8(raw));
+            assign(QString::fromUtf8(raw).remove(QChar::Null));
             return;
         }
     }

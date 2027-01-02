@@ -194,7 +194,7 @@ void AcrControlsTest::selectedTabStandsOutInEveryTheme()
         QVERIFY(basic);
         const QColor background = Theme::tokenColor(QStringLiteral("surface-recessed"));
         const auto sliders = basic->findChildren<AcrSlider*>();
-        QCOMPARE(sliders.size(), 11);
+        QCOMPARE(sliders.size(), 14);
         for (AcrSlider* slider : sliders) {
             const QString track = name + QLatin1Char(' ') + slider->objectName();
             QVERIFY2(channelDistance(trackStart(slider), background) >= 16, qPrintable(track));
@@ -623,7 +623,7 @@ void AcrControlsTest::basicTracksIgnoreValue()
         return low.mid(10, low.size() - 20) == high.mid(10, high.size() - 20);
     };
     const auto sliders = panel.findChildren<AcrSlider*>();
-    QCOMPARE(sliders.size(), 11);
+    QCOMPARE(sliders.size(), 14);
     for (AcrSlider* slider : sliders) {
         QVERIFY2(unchanged(slider), qPrintable(slider->objectName()));
     }
@@ -643,15 +643,18 @@ void AcrControlsTest::editHueRanges()
         auto* low = range->findChild<QDoubleSpinBox*>(QStringLiteral("acrLowerLimit"));
         auto* high = range->findChild<QDoubleSpinBox*>(QStringLiteral("acrUpperLimit"));
         QVERIFY(low && high);
+        range->setValues(40, 42);
+        QCOMPARE(range->high(), 42.0);
+        QVERIFY(settings.raw(range->highKey()).isEmpty());
         low->selectAll();
         QTest::keyClicks(low, QStringLiteral("21"));
         low->interpretText();
         QTest::keyClick(low, Qt::Key_Up);
         QCOMPARE(range->low(), 22.0);
         high->setValue(10);
-        QCOMPARE(range->high(), 22.0);
-        QCOMPARE(high->value(), 22.0);
-        const int pointer = 6 + qRound(0.22 * (range->width() - 12));
+        QCOMPARE(range->high(), 32.0);
+        QCOMPARE(high->value(), 32.0);
+        const int pointer = 6 + qRound(0.32 * (range->width() - 12));
         dragOn(range, QPoint(pointer, 28), QPoint(range->width(), 28));
         QCOMPARE(high->value(), 100.0);
         QCOMPARE(settings.intValue(range->highKey()), 100);

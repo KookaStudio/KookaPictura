@@ -14,6 +14,9 @@ use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("decode_image.h");
+        fn decode_jpeg_depth(data: &[u8], width: u32, height: u32, orientation: u8) -> Vec<u8>;
+        fn decode_image_rgba64(data: &[u8], width: &mut i32, height: &mut i32) -> Vec<u8>;
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qstringlist.h");

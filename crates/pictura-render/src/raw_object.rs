@@ -42,6 +42,8 @@ fn develop_settings(so: &SmartObject) -> PicturaRawSettings {
     }
     PicturaRawSettings {
         tools: RawTools {
+            flip_x: settings.tools.flip_x,
+            flip_y: settings.tools.flip_y,
             rotation: settings.tools.rotation,
             crop: settings.tools.crop,
             ..Default::default()

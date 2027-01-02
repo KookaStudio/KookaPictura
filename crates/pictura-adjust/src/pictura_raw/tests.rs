@@ -576,6 +576,7 @@ fn local_brush_edits_only_its_region() {
                 exposure: 1.0,
                 ..Default::default()
             },
+            ..Default::default()
         }],
         ..Default::default()
     };
@@ -600,6 +601,7 @@ fn spots_and_red_eye_edit_their_targets() {
             y: 0.0,
             radius: 0.2,
             mode: RawSpotMode::Clone,
+            ..Default::default()
         }],
         ..Default::default()
     };
@@ -613,6 +615,7 @@ fn spots_and_red_eye_edit_their_targets() {
             height: 1.0,
             pupil: 50.0,
             darken: 50.0,
+            ..Default::default()
         }],
         ..Default::default()
     };
@@ -698,4 +701,332 @@ fn perspective_transform_changes_pixels_and_is_identity_at_zero() {
     )
     .unwrap();
     assert_ne!(changed, input);
+}
+
+fn render_texture_fixture(s: &PicturaRawSettings) -> Vec<u8> {
+    let n = 32 * 24;
+    let mut data: Vec<u8> = (0..3 * n)
+        .map(|i| ((i * 47 + i / 7 * 13) % 228 + 14) as u8)
+        .collect();
+    data.extend(vec![176; n]);
+    let input = PixelBuffer {
+        width: 32,
+        height: 24,
+        channels: 4,
+        data: data.into(),
+    };
+    let output = render_pictura_raw(&input, s).unwrap();
+    assert_eq!(&output.data[n * 3..], &input.data[n * 3..]);
+    output.data[..n * 3].to_vec()
+}
+
+#[test]
+fn raw_fractional_sharpen_radius() {
+    let mut s = PicturaRawSettings::default();
+    s.detail.sharpen_amount = Some(90);
+    s.detail.sharpen_radius = Some(1.1);
+    let first = render_texture_fixture(&s);
+    s.detail.sharpen_radius = Some(1.4);
+    assert_ne!(first, render_texture_fixture(&s));
+}
+
+#[test]
+fn raw_noise_refinements() {
+    let setters: [fn(&mut pictura_core::Detail); 4] = [
+        |d| d.noise_luminance_detail = Some(90),
+        |d| d.noise_luminance_contrast = Some(90),
+        |d| d.noise_color_detail = Some(90),
+        |d| d.noise_color_smoothness = Some(90),
+    ];
+    for (i, set) in setters.into_iter().enumerate() {
+        let mut s = PicturaRawSettings::default();
+        let zero = render_texture_fixture(&s);
+        set(&mut s.detail);
+        assert_eq!(zero, render_texture_fixture(&s));
+        s.detail = Default::default();
+        if i < 2 {
+            s.detail.noise_luminance = Some(75);
+        } else {
+            s.detail.noise_color = Some(75);
+        }
+        let normal = render_texture_fixture(&s);
+        set(&mut s.detail);
+        assert_ne!(normal, render_texture_fixture(&s));
+    }
+}
+
+#[test]
+fn raw_grain_shape() {
+    let mut s = PicturaRawSettings::default();
+    s.effects.grain_amount = Some(80);
+    s.effects.grain_size = Some(3);
+    let first = render_texture_fixture(&s);
+    s.effects.grain_size = Some(20);
+    let next = render_texture_fixture(&s);
+    assert_ne!(first, next);
+    s.effects.grain_frequency = Some(85);
+    assert_ne!(next, render_texture_fixture(&s));
+    assert_eq!(render_texture_fixture(&s), render_texture_fixture(&s));
+}
+
+#[test]
+fn raw_vignette_styles() {
+    let mut s = PicturaRawSettings::default();
+    s.effects.vignette_amount = Some(-80);
+    let first = render_texture_fixture(&s);
+    s.effects.vignette_roundness = Some(-75);
+    assert_ne!(first, render_texture_fixture(&s));
+    let mut styles = Vec::new();
+    for style in 0..=2 {
+        s.effects.vignette_style = Some(style);
+        s.effects.vignette_highlights = None;
+        let base = render_texture_fixture(&s);
+        assert!(!styles.contains(&base));
+        s.effects.vignette_highlights = Some(90);
+        assert_eq!(base == render_texture_fixture(&s), style == 2);
+        styles.push(base);
+    }
+}
+
+#[test]
+fn raw_global_processing() {
+    let mut s = PicturaRawSettings::default();
+    let neutral = render_texture_fixture(&s);
+    s.effects.texture = Some(80);
+    assert_ne!(neutral, render_texture_fixture(&s));
+    s.effects.texture = None;
+    s.calibration.profile_red = Some(130);
+    assert_ne!(neutral, render_texture_fixture(&s));
+    s.calibration.profile_amount = Some(0);
+    assert_eq!(neutral, render_texture_fixture(&s));
+    s.lens.remove_ca = Some(1);
+    assert_ne!(neutral, render_texture_fixture(&s));
+    s.lens.remove_ca = None;
+    s.lens.profile_enabled = Some(1);
+    s.lens.profile_distortion = Some(60);
+    assert_ne!(neutral, render_texture_fixture(&s));
+    s.lens.distortion_strength = Some(0);
+    assert_eq!(neutral, render_texture_fixture(&s));
+    s.basic.highlights = Some(60.0);
+    let classic = render_texture_fixture(&s);
+    s.mode.process_version = Some(2018);
+    assert_ne!(classic, render_texture_fixture(&s));
+}
+
+fn brush_fixture() -> RawLocalAdjustment {
+    RawLocalAdjustment {
+        radius: 0.25,
+        points: vec![[0.5, 0.5]],
+        effects: RawLocalEffects {
+            exposure: 1.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+fn render_local(local: RawLocalAdjustment) -> PixelBuffer {
+    render_pictura_raw(
+        &gray(21, 21, 100),
+        &settings_with(|s| s.tools.locals.push(local)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn raw_brush_mask_order() {
+    let mut local = brush_fixture();
+    local.strokes.push(pictura_core::RawStroke {
+        erase: true,
+        points: vec![[0.5, 0.5]],
+        radius: 0.1,
+        ..Default::default()
+    });
+    assert_eq!(px2(&render_local(local.clone()), 10, 10)[0], 100);
+    local.strokes.push(pictura_core::RawStroke {
+        points: vec![[0.5, 0.5]],
+        radius: 0.1,
+        ..Default::default()
+    });
+    assert!(px2(&render_local(local), 10, 10)[0] > 100);
+}
+
+#[test]
+fn raw_brush_strength() {
+    let mut local = brush_fixture();
+    let full = px2(&render_local(local.clone()), 10, 10)[0];
+    local.flow = 50.0;
+    let half = px2(&render_local(local.clone()), 10, 10)[0];
+    local.density = 10.0;
+    assert!(full > half && half > px2(&render_local(local), 10, 10)[0]);
+    let input = rgb_grid(&[[45, 70, 100], [70, 130, 220], [180, 80, 40]]);
+    let mut edge = brush_fixture();
+    edge.points = vec![[0.0, 0.0], [1.0, 0.0]];
+    edge.auto_mask = true;
+    let out = render_pictura_raw(&input, &settings_with(|s| s.tools.locals.push(edge))).unwrap();
+    assert!(px(&out, 0)[0] > 45);
+    assert_eq!(px(&out, 2), px(&input, 2));
+    let image = rgb_grid(&[[90, 90, 90], [20, 170, 20], [20, 170, 20]]);
+    let render = |auto_mask| {
+        let mut brush = brush_fixture();
+        brush.points = vec![[0.0, 0.0], [1.0, 0.0]];
+        brush.auto_mask = auto_mask;
+        render_pictura_raw(&image, &settings_with(|s| s.tools.locals.push(brush))).unwrap()
+    };
+    assert_ne!(px(&render(false), 1), px(&image, 1));
+    assert_eq!(px(&render(true), 1), px(&image, 1));
+}
+
+#[test]
+fn raw_gradient_weights() {
+    let mut local = brush_fixture();
+    local.kind = RawLocalKind::Graduated;
+    local.points = vec![[1.0, 0.5], [0.0, 0.5]];
+    let out = render_local(local);
+    assert!(px2(&out, 0, 10)[0] > 100);
+    assert_eq!(px2(&out, 20, 10)[0], 100);
+}
+
+#[test]
+fn raw_refined_filter() {
+    let mut local = brush_fixture();
+    local.kind = RawLocalKind::Radial;
+    local.points.push([0.85, 0.6]);
+    local.angle = 90.0;
+    local.invert = true;
+    let out = render_local(local);
+    assert_eq!(px2(&out, 10, 10)[0], 100);
+    assert!(px2(&out, 0, 0)[0] > 100);
+}
+
+#[test]
+fn raw_spot_source() {
+    let input = rgb_grid(&[[255, 0, 0], [0, 255, 0], [0, 0, 255]]);
+    let out = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.tools.spots.push(RawSpot {
+                mode: RawSpotMode::Clone,
+                source_x: 1.0,
+                source_y: 0.0,
+                radius: 0.2,
+                ..Default::default()
+            })
+        }),
+    )
+    .unwrap();
+    assert_eq!(px(&out, 0), [0, 0, 255]);
+    let input = gray(17, 7, 90);
+    let mut image = input.clone();
+    for plane in image.data.as_chunks_mut::<{ 17 * 7 }>().0 {
+        for row in plane.as_chunks_mut::<17>().0 {
+            row[..8].fill(170);
+        }
+        plane[3 * 17 + 4] = 210;
+    }
+    let render = |mode, opacity| {
+        render_pictura_raw(
+            &image,
+            &settings_with(|s| {
+                s.tools.spots.push(RawSpot {
+                    mode,
+                    x: 0.75,
+                    y: 0.5,
+                    source_x: 0.25,
+                    source_y: 0.5,
+                    radius: 0.2,
+                    opacity,
+                    ..Default::default()
+                })
+            }),
+        )
+        .unwrap()
+    };
+    let clone = render(RawSpotMode::Clone, 100.0);
+    let heal = render(RawSpotMode::Heal, 100.0);
+    assert_eq!(px2(&clone, 12, 3)[0], 210);
+    assert_eq!(px2(&heal, 12, 3)[0], 130);
+    assert_eq!(px2(&render(RawSpotMode::Heal, 50.0), 12, 3)[0], 110);
+    assert_eq!(px2(&heal, 4, 3)[0], 210);
+}
+
+#[test]
+fn raw_eye_modes() {
+    let input = gray(21, 21, 160);
+    let out = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.tools.red_eyes.push(RawRedEye {
+                width: 1.0,
+                height: 1.0,
+                pet: true,
+                darken: 80.0,
+                pupil: 70.0,
+                ..Default::default()
+            })
+        }),
+    )
+    .unwrap();
+    assert!(px2(&out, 10, 10)[0] < 160);
+    assert_eq!(px2(&out, 0, 0)[0], 160);
+}
+
+#[test]
+fn raw_range_weights() {
+    let mut local = brush_fixture();
+    local.range = 1.0;
+    local.low = 80.0;
+    assert_eq!(px2(&render_local(local.clone()), 10, 10)[0], 100);
+    local.range = 2.0;
+    local.color = 0x646464 as f64;
+    assert!(px2(&render_local(local), 10, 10)[0] > 100);
+}
+
+#[test]
+fn raw_extra_effects() {
+    let mut local = brush_fixture();
+    local.effects = RawLocalEffects::default();
+    local.wash = 0xff0000 as f64;
+    local.amount = 60.0;
+    let out = render_local(local);
+    assert!(px2(&out, 10, 10)[0] > 100);
+    assert_eq!(px2(&out, 0, 0), [100; 3]);
+}
+
+#[test]
+fn raw_flip() {
+    let input = rgb_grid(&[[255, 0, 0], [0, 0, 255]]);
+    let out = render_pictura_raw(&input, &settings_with(|s| s.tools.flip_x = true)).unwrap();
+    assert_eq!(px(&out, 0), [0, 0, 255]);
+}
+
+#[test]
+fn raw_depth_weights() {
+    let mut local = brush_fixture();
+    local.range = 3.0;
+    local.high = 25.0;
+    let mut settings = settings_with(|s| s.tools.locals.push(local));
+    let input = vec![25700; 21 * 21 * 3];
+    let mut depth = vec![255; 21 * 21];
+    depth[10 * 21 + 9] = 0;
+    depth[0] = 0;
+    let render = |s: &PicturaRawSettings, map: Option<&[u8]>| {
+        render_pictura_raw_rgb16_with_depth(21, 21, &input, s, map)
+            .unwrap()
+            .2
+    };
+    assert_eq!(render(&settings, None), input);
+    assert_eq!(render(&settings, Some(&depth[..20])), input);
+    let out = render(&settings, Some(depth.as_slice()));
+    assert_eq!(out[0], input[0]);
+    assert!(out[(10 * 21 + 9) * 3] > input[0]);
+    assert_eq!(out[(10 * 21 + 11) * 3], input[0]);
+    settings.tools.flip_x = true;
+    let flipped = render(&settings, Some(depth.as_slice()));
+    assert_eq!(flipped[(10 * 21 + 9) * 3], input[0]);
+    assert!(flipped[(10 * 21 + 11) * 3] > input[0]);
+    settings.lens.offset_x = Some(40.0);
+    let shifted = render(&settings, Some(depth.as_slice()));
+    assert!(shifted[(10 * 21 + 10) * 3] > input[0]);
+    assert_eq!(shifted[(10 * 21 + 11) * 3], input[0]);
 }

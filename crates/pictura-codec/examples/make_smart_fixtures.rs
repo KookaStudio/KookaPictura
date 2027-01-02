@@ -460,6 +460,7 @@ fn camera_raw_options() -> Vec<u8> {
             defringe_green_amount: Some(2),
             defringe_green_hue_lo: Some(36),
             defringe_green_hue_hi: Some(64),
+            ..Default::default()
         },
         effects: Effects {
             grain_amount: Some(9),
@@ -472,6 +473,7 @@ fn camera_raw_options() -> Vec<u8> {
             vignette_roundness: Some(-8),
             vignette_style: Some(1),
             vignette_highlights: Some(9),
+            ..Default::default()
         },
         calibration: CameraCalibration {
             camera_profile: Some("Embedded\0".into()),
@@ -483,6 +485,7 @@ fn camera_raw_options() -> Vec<u8> {
             blue_hue: Some(-13),
             blue_saturation: Some(-17),
             shadow_tint: Some(-7),
+            ..Default::default()
         },
         tools: Default::default(),
     };

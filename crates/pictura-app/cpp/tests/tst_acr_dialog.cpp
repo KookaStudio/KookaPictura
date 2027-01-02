@@ -162,7 +162,7 @@ void AcrDialogTest::dialogShowsEveryTab()
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
-    QCOMPARE(tabs->count(), 11);
+    QCOMPARE(tabs->count(), 10);
     QCOMPARE(tabs->currentIndex(), 0);
     QVERIFY2(tabs->tabText(0).isEmpty(), "tabs are icon-only");
     QCOMPARE(tabs->tabToolTip(0), QStringLiteral("Basic"));
@@ -170,7 +170,7 @@ void AcrDialogTest::dialogShowsEveryTab()
     QCOMPARE(tabs->tabToolTip(7), QStringLiteral("Effects"));
     QCOMPARE(tabs->tabToolTip(8), QStringLiteral("Camera Calibration"));
     QCOMPARE(tabs->tabToolTip(9), QStringLiteral("Presets"));
-    QCOMPARE(tabs->tabToolTip(10), QStringLiteral("Snapshots"));
+    QVERIFY(!dialog.findChild<AcrSnapshotsPanel*>());
 }
 
 void AcrDialogTest::basicPanelWritesKeys()
@@ -187,14 +187,14 @@ void AcrDialogTest::basicPanelWhiteBalanceWritesEnumCode()
 {
     // A stored enum code prefills the label.
     AcrSettings pre = AcrSettings::decode(QStringLiteral("WBal=Dayl"));
-    AcrBasicPanel prePanel(&pre);
+    AcrBasicPanel prePanel(&pre, nullptr, AcrAsShot{5300, 0});
     auto* preCombo = prePanel.findChild<AcrCombo*>(QString::fromLatin1(acr::WBal));
     QVERIFY(preCombo);
     QCOMPARE(preCombo->value(), QStringLiteral("Daylight"));
 
     // Picking a label stores the 4-byte enum code, not the label text.
     AcrSettings settings = AcrSettings::decode(QString());
-    AcrBasicPanel panel(&settings);
+    AcrBasicPanel panel(&settings, nullptr, AcrAsShot{5300, 0});
     auto* combo = panel.findChild<AcrCombo*>(QString::fromLatin1(acr::WBal));
     QVERIFY(combo);
     combo->setValue(QStringLiteral("Daylight"));
@@ -392,7 +392,8 @@ void AcrDialogTest::effectsPanelWritesKeysAndStyleRule()
 {
     AcrSettings settings = AcrSettings::decode(QString());
     AcrEffectsPanel panel(&settings);
-    QVERIFY(setSlider(&panel, acr::Dehaze, 7));
+    AcrBasicPanel basic(&settings);
+    QVERIFY(setSlider(&basic, acr::Dehaze, 7));
     QCOMPARE(settings.intValue(acr::Dehaze), 7);
     auto* style = panel.findChild<QComboBox*>(QStringLiteral("acrPcvStyle"));
     QVERIFY(style);
@@ -416,7 +417,7 @@ void AcrDialogTest::calibrationPanelWritesKeys()
 
     // A stored profile name (with its trailing NUL) prefills the combo.
     AcrSettings pre = AcrSettings::decode(QStringLiteral("CamP=Pictura Standard\\x00"));
-    AcrCalibrationPanel prePanel(&pre);
+    AcrBasicPanel prePanel(&pre);
     auto* profile = prePanel.findChild<AcrCombo*>(QString::fromLatin1(acr::CameraProfile));
     QVERIFY(profile);
     QCOMPARE(profile->value(), QStringLiteral("Pictura Standard"));
@@ -628,7 +629,7 @@ void AcrDialogTest::tabStripFitsIcons()
     QVERIFY(tabs);
     QVERIFY(!tabs->drawBase());
     QCOMPARE(tabs->iconSize(), QSize(16, 16));
-    QCOMPARE(tabs->count(), 11);
+    QCOMPARE(tabs->count(), 10);
 
     dialog.resize(1100, 700);
     dialog.show();
@@ -639,7 +640,7 @@ void AcrDialogTest::tabStripFitsIcons()
     for (int i = 0; i < tabs->count(); ++i) {
         QCOMPARE(tabs->tabRect(i).width(), tabWidth);
     }
-    QVERIFY(tabs->tabRect(10).right() < tabs->width() - 100);
+    QVERIFY(tabs->tabRect(tabs->count()-1).right() < tabs->width() - 100);
 
     const QImage strip = tabs->grab().toImage();
     const QColor group = Theme::shade(Theme::tokenColor(QStringLiteral("surface-recessed")), -1);
@@ -715,7 +716,7 @@ void AcrDialogTest::effectsTabUsesFxIcon()
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
-    QCOMPARE(tabs->count(), 11);
+    QCOMPARE(tabs->count(), 10);
     QCOMPARE(tabs->tabToolTip(7), QStringLiteral("Effects"));
     QVERIFY(!tabs->tabIcon(7).isNull());
     QVERIFY(!dialog.findChild<QToolButton*>(QStringLiteral("acrSettingsButton")));
@@ -928,7 +929,7 @@ void AcrDialogTest::toolbarExposesAllCameraRawTools()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
-    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    PicturaRawDialog dialog(nullptr, AcrAsShot{5500, 0}, QString(), nullptr);
     AcrToolbar* bar = dialog.toolbarForTest();
     QVERIFY(bar);
     for (AcrTool tool :
@@ -998,7 +999,7 @@ void AcrDialogTest::secondCropUsesVisibleFrame()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
-    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    PicturaRawDialog dialog(nullptr, AcrAsShot{5500, 0}, QString(), nullptr);
     dialog.resize(900, 640);
     dialog.show();
     QCoreApplication::processEvents();
@@ -1030,7 +1031,7 @@ void AcrDialogTest::remainingToolsStoreEditsAndGeometry()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
-    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    PicturaRawDialog dialog(nullptr, AcrAsShot{5500, 0}, QString(), nullptr);
     dialog.resize(900, 640);
     dialog.show();
     QCoreApplication::processEvents();
@@ -1153,7 +1154,13 @@ void AcrDialogTest::transformAndBeforeAfterControls()
     emit vertical->valueChanged();
     QVERIFY2(dialog.settingsText().contains(QStringLiteral("PerV=30")),
              qPrintable(dialog.settingsText()));
-    QCOMPARE(dialog.tabBarForTest()->count(), 11);
+    QCOMPARE(dialog.tabBarForTest()->count(), 10);
+    QVERIFY(!dialog.findChild<AcrSnapshotsPanel*>());
+
+    PicturaRawDialog raw(nullptr, AcrAsShot{5500, 0}, QString());
+    QCOMPARE(raw.tabBarForTest()->count(), 11);
+    QCOMPARE(raw.tabBarForTest()->tabToolTip(10), QStringLiteral("Snapshots"));
+    QVERIFY(raw.findChild<AcrSnapshotsPanel*>());
 }
 
 void AcrDialogTest::zoomHandSamplerAndWhiteBalanceToolsActOnPreview()
@@ -1232,7 +1239,7 @@ void AcrDialogTest::presetsApplyAndSnapshotsRestore()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
-    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    PicturaRawDialog dialog(nullptr, AcrAsShot{5000, 0}, QString());
     auto* presets = dialog.findChild<AcrPresetsPanel*>();
     auto* snapshots = dialog.findChild<AcrSnapshotsPanel*>();
     QVERIFY(presets);

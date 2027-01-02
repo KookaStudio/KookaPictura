@@ -691,3 +691,75 @@ pub(super) fn preview_one_bit(width: u32, height: u32, gray: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&ifd);
     out
 }
+
+/// Write a flattened Raw develop as uncompressed RGB, retaining native precision.
+/// The general Save As raster adapter quantizes its rows to 8 bits.
+pub fn write_developed_tiff(
+    mut out: impl Write,
+    image: &crate::DevelopedRgb,
+    depth: BitDepth,
+    icc: &[u8],
+    ppi: Option<f64>,
+) -> Result<(), PsdError> {
+    use crate::write_stream::io_error;
+    let order = Order::Little;
+    let (w, h) = (image.width, image.height);
+    let bytes = match depth {
+        BitDepth::Eight => 1,
+        BitDepth::Sixteen => 2,
+        _ => {
+            return Err(PsdError::Unsupported(
+                "Raw TIFF requires 8 or 16 bits".into(),
+            ))
+        }
+    };
+    if w == 0 || h == 0 || w.checked_mul(h).and_then(|n| n.checked_mul(3)) != Some(image.rgb.len())
+    {
+        return Err(PsdError::Invalid("invalid developed RGB dimensions".into()));
+    }
+    let count = image
+        .rgb
+        .len()
+        .checked_mul(bytes)
+        .and_then(|v| u32::try_from(v).ok())
+        .filter(|&n| n <= u32::MAX - 512 && icc.len() <= (u32::MAX - 512 - n) as usize)
+        .ok_or_else(|| PsdError::Unsupported("TIFF exceeds 4 GiB".into()))?;
+    let ifd = 8 + count + count % 2;
+    let mut entries = vec![
+        long_entry(256, order, &[w as u32]),
+        long_entry(257, order, &[h as u32]),
+        short_entry(258, order, &[8 * bytes as u16; 3]),
+        short_entry(259, order, &[1]),
+        short_entry(262, order, &[2]),
+        long_entry(273, order, &[8]),
+        short_entry(277, order, &[3]),
+        long_entry(278, order, &[h as u32]),
+        long_entry(279, order, &[count]),
+    ];
+    if let Some(ppi) = ppi.filter(|x| x.is_finite() && *x > 0.0) {
+        let density = [order.u32((ppi * 65536.0).round() as u32), order.u32(65536)].concat();
+        entries.push(entry(282, 5, 1, density.clone()));
+        entries.push(entry(283, 5, 1, density));
+        entries.push(short_entry(296, order, &[2]));
+    }
+    if !icc.is_empty() {
+        entries.push(entry(34675, 7, icc.len() as u32, icc.to_vec()));
+    }
+    out.write_all(b"II*\0").map_err(io_error)?;
+    out.write_all(&order.u32(ifd)).map_err(io_error)?;
+    let mut block = Vec::with_capacity(16384);
+    for chunk in image.rgb.chunks(8192) {
+        block.clear();
+        if bytes == 2 {
+            block.extend(chunk.iter().flat_map(|&v| order.u16(v)));
+        } else {
+            block.extend(chunk.iter().map(|&v| ((u32::from(v) + 128) / 257) as u8));
+        }
+        out.write_all(&block).map_err(io_error)?;
+    }
+    if count % 2 != 0 {
+        out.write_all(&[0]).map_err(io_error)?;
+    }
+    out.write_all(&build_ifd(&entries, ifd, order))
+        .map_err(io_error)
+}
