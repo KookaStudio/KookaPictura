@@ -4,7 +4,7 @@ When zoomed in, the Eyedropper and the other sampling tools round the pointer to
 
 ## What Changes
 
-- Every tool that samples a color or sets a source point uses the pixel under the pointer, the one the Info panel reports: the Eyedropper, temporary Alt sampling, the HUD color picker, the Color Picker, Color Range and Replace Color canvas eyedroppers, Mixer Brush Alt loading, and Clone Stamp and Healing Brush source points.
+- Every tool that samples a color or sets a source point uses the pixel under the pointer, the one the Info panel reports: the Eyedropper, temporary Alt sampling, the HUD color picker, the Color Picker, Color Range, Replace Color and Hue/Saturation canvas eyedroppers, Mixer Brush Alt loading, and Clone Stamp and Healing Brush source points.
 - Clone Stamp and Healing Brush measure the source offset from the pixel under the pointer, and the clone overlay follows the same pixel.
 - A Color Sampler lands on the clicked pixel. Its crosshair is drawn at the pixel's middle and grabbed from there.
 - Notes and Count marks keep their placement.

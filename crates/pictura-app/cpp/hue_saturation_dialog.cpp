@@ -615,7 +615,7 @@ void HueSaturationDialog::samplePick(const QPointF& pos, Qt::KeyboardModifiers m
     if (colorize_ && colorize_->isChecked()) {
         return;
     }
-    const QColor color = originalColorAt(pos.toPoint());
+    const QColor color = originalColorAt(pixelAt(pos));
     if (!color.isValid()) {
         return;
     }
@@ -702,7 +702,7 @@ void HueSaturationDialog::onImagePress(const QPointF& pos, Qt::KeyboardModifiers
         onImageStartValue_ = qRound(param(key));
         return;
     }
-    const QColor color = originalColorAt(pos.toPoint());
+    const QColor color = originalColorAt(pixelAt(pos));
     if (!color.isValid()) {
         onImageDragging_ = false;
         return;

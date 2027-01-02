@@ -2,7 +2,7 @@
 
 ### Requirement: Sampling tools read the pixel under the pointer
 
-At any zoom, a tool that samples a color from the canvas SHALL read the document pixel that contains the pointer, where pixel n covers positions from n up to but not including n + 1. This SHALL be the pixel the Info panel reports. It SHALL apply to the Eyedropper, temporary Eyedropper sampling from painting tools, the HUD color picker, Mixer Brush loading, and the canvas eyedroppers of the Color Picker, Color Range and Replace Color. A sample averaged over an area SHALL be centered on that pixel.
+At any zoom, a tool that samples a color from the canvas SHALL read the document pixel that contains the pointer, where pixel n covers positions from n up to but not including n + 1. This SHALL be the pixel the Info panel reports. It SHALL apply to the Eyedropper, temporary Eyedropper sampling from painting tools, the HUD color picker, Mixer Brush loading, and the canvas eyedroppers of the Color Picker, Color Range, Replace Color and Hue/Saturation, including the Hue/Saturation on-image adjustment. A sample averaged over an area SHALL be centered on that pixel.
 
 #### Scenario: Eyedropper agrees with the Info panel [pps_eyedropper]
 
@@ -26,7 +26,7 @@ At any zoom, a tool that samples a color from the canvas SHALL read the document
 
 #### Scenario: Dialog eyedroppers [pps_dialogs]
 
-- **WHEN** the Color Picker, Color Range or Replace Color samples the canvas past a pixel's middle, including in the last half pixel at an edge
+- **WHEN** the Color Picker, Color Range, Replace Color or Hue/Saturation samples the canvas past a pixel's middle, including in the last half pixel at an edge
 - **THEN** the sample is the pixel under the pointer
 
 ### Requirement: Source points use the pixel under the pointer

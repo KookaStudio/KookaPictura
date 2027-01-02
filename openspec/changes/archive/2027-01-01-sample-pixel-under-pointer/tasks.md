@@ -1,6 +1,6 @@
 ## 1. Tests
 
-- [x] 1.1 Cover fractional pointer positions in `tst_eyedropper`, `tst_color_picker`, `tst_color_range`, `tst_replace_color` and `tst_clone_source_overlay`.
+- [x] 1.1 Cover fractional pointer positions in `tst_eyedropper`, `tst_color_picker`, `tst_color_range`, `tst_replace_color`, `tst_hue_saturation_controls` and `tst_clone_source_overlay`.
 
 ## 2. Sampling
 
