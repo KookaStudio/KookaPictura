@@ -1,6 +1,7 @@
 #include "acr_toolbar.h"
 
 #include "icons.h"
+#include "theme.h"
 
 #include <QtCore/QSize>
 #include <QtWidgets/QButtonGroup>
@@ -45,7 +46,7 @@ AcrToolbar::AcrToolbar(QWidget* parent)
     addTool(AcrTool::Zoom, QStringLiteral("tool.zoom"), tr("Zoom"),
             tr("Zoom tool: click the preview to zoom in, Alt-click to zoom out"));
     addTool(AcrTool::Hand, QStringLiteral("tool.hand"), tr("Hand"),
-            tr("Hand tool: drag a zoomed preview to pan"));
+            tr("Hand tool: drag to pan, or middle-drag with any tool"));
     addTool(AcrTool::WhiteBalance, QStringLiteral("tool.eyedropper"), tr("White Balance"),
             tr("White Balance tool: click a neutral area to set Temperature and Tint"));
     addTool(AcrTool::ColorSampler, QStringLiteral("tool.colorsampler"), tr("Color Sampler"),
@@ -57,6 +58,10 @@ AcrToolbar::AcrToolbar(QWidget* parent)
             tr("Crop: drag a rectangle on the preview; click without dragging to reset"));
     addTool(AcrTool::Straighten, QStringLiteral("crop.straighten"), tr("Straighten"),
             tr("Straighten: drag across the preview to set the straighten angle"));
+    addTool(AcrTool::SpotRemoval, QStringLiteral("tool.spothealingbrush"), tr("Spot Removal"),
+            tr("Spot Removal: click or drag over a blemish to heal it from nearby pixels"));
+    addTool(AcrTool::RedEye, QStringLiteral("tool.redeye"), tr("Red Eye"),
+            tr("Red Eye Removal: drag a box around a red pupil"));
     addTool(AcrTool::AdjustmentBrush, QStringLiteral("tool.brush"), tr("Adjustment Brush"),
             tr("Adjustment Brush: paint on the preview with the local adjustments below"));
     addTool(AcrTool::GraduatedFilter, QStringLiteral("adjustments.gradient"),
@@ -64,10 +69,6 @@ AcrToolbar::AcrToolbar(QWidget* parent)
             tr("Graduated Filter: drag a line from the full-effect end to the clear end"));
     addTool(AcrTool::RadialFilter, QStringLiteral("tool.ellipse"), tr("Radial Filter"),
             tr("Radial Filter: drag from the centre to the ellipse edge"));
-    addTool(AcrTool::SpotRemoval, QStringLiteral("tool.spothealingbrush"), tr("Spot Removal"),
-            tr("Spot Removal: click or drag over a blemish to heal it from nearby pixels"));
-    addTool(AcrTool::RedEye, QStringLiteral("tool.redeye"), tr("Red Eye"),
-            tr("Red Eye Removal: drag a box around a red pupil"));
 
     row->addStretch(1);
     addRotateButton(QStringLiteral("acrRotateCcw"), QStringLiteral("image.rotate90ccw"),
@@ -83,7 +84,7 @@ void AcrToolbar::addTool(AcrTool tool, const QString& iconId, const QString& nam
     auto* button = new QToolButton(this);
     button->setObjectName(toolObjectName(tool));
     button->setIcon(pictura::icon(iconId));
-    button->setIconSize(QSize(16, 16));
+    button->setIconSize(QSize(Theme::scaled(16), Theme::scaled(16)));
     button->setAutoRaise(true);
     button->setToolTip(tooltip);
     button->setAccessibleName(name);
@@ -106,9 +107,10 @@ void AcrToolbar::addRotateButton(const QString& objectName, const QString& iconI
     auto* button = new QToolButton(this);
     button->setObjectName(objectName);
     button->setIcon(pictura::icon(iconId));
-    button->setIconSize(QSize(16, 16));
+    button->setIconSize(QSize(Theme::scaled(16), Theme::scaled(16)));
     button->setAutoRaise(true);
     button->setToolTip(tooltip);
+    button->setAccessibleName(tooltip);
     button->setEnabled(true);
     if (auto* layout = qobject_cast<QHBoxLayout*>(this->layout())) {
         layout->addWidget(button);

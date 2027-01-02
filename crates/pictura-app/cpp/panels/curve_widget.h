@@ -34,6 +34,12 @@ public:
 
     explicit CurveWidget(QWidget* parent = nullptr);
 
+    void useRawStyle(bool showPoints = true)
+    {
+        rawStyle_ = true;
+        showPoints_ = showPoints;
+        update();
+    }
     void setBins(const std::array<int, 256>& bins);
     void setShowHistogram(bool v)
     {
@@ -135,6 +141,8 @@ private:
     int dragging_ = -1;
     int selected_ = -1;
     std::array<int, 256> histo_{};
+    bool rawStyle_ = false;
+    bool showPoints_ = true;
     bool showHisto_ = true;
     bool showBaseline_ = true;
     bool showRamps_ = false;

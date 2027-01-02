@@ -324,8 +324,12 @@ pub mod ffi {
         /// The kept source developed with `settings` with its long side at most
         /// `max_dim`; a null image without a source or when it cannot develop.
         fn raw_preview(view: &PictureView, settings: &QString, max_dim: i32) -> QImage;
-        fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32>;
-        fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail>;
+        fn raw_preview_dimensions(detail: &RawPreviewDetail, settings: &QString) -> Vec<i32>;
+        fn raw_preview_detail_new(
+            view: &PictureView,
+            path: &QString,
+            raw: bool,
+        ) -> Box<RawPreviewDetail>;
         fn raw_preview_detail_prepare(
             detail: &mut RawPreviewDetail,
             settings: &QString,

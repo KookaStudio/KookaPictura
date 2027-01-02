@@ -15,7 +15,7 @@ struct BasicKey {
 };
 
 const QColor kMidGray(0x80, 0x80, 0x80);
-const QColor kDarkGray(0x20, 0x20, 0x20);
+const QColor kDarkGray(0x0c, 0x0c, 0x0c);
 
 const QList<QColor> kTemperatureRamp = {QColor(0x0f, 0x3d, 0x8c), QColor(0xf2, 0xd0, 0x6b)};
 const QList<QColor> kTintRamp = {QColor(0x00, 0xc0, 0x30), QColor(0xff, 0x1f, 0xb0)};
@@ -23,10 +23,8 @@ const QList<QColor> kToneRamp = {Qt::black, Qt::white};
 const QList<QColor> kBrightRamp = {kMidGray, Qt::white};
 const QList<QColor> kContrastRamp = {kDarkGray, kDarkGray};
 
-// Ramp stops are evenly spaced, so eight grays then seven hues put the last
-// gray at the middle of the track.
-const QList<QColor> kSpectrumRamp = QList<QColor>(8, kMidGray)
-    + QList<QColor>{Qt::red, Qt::yellow, Qt::green, Qt::cyan, Qt::blue, Qt::magenta, Qt::red};
+const QList<QColor> kSpectrumRamp = {
+    Qt::red, Qt::yellow, Qt::green, Qt::cyan, Qt::blue, Qt::magenta, Qt::red};
 } // namespace
 
 AcrBasicPanel::AcrBasicPanel(AcrSettings* settings, QWidget* parent,

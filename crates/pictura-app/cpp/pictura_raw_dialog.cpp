@@ -2,6 +2,7 @@
 
 #include "acr/acr_controls.h"
 #include "acr/acr_histogram.h"
+#include "acr/acr_panel_icons.h"
 #include "acr/acr_library_panels.h"
 #include "acr/acr_panels.h"
 #include "acr/acr_preview_pane.h"
@@ -186,7 +187,19 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(6);
     histogram_ = new AcrHistogram(this);
+    histogram_->placeClippingButtons(preview_->shadowToggle(), preview_->highlightToggle());
     right->addWidget(histogram_);
+    connect(preview_, &AcrPreviewPane::comparisonRequested, this,
+            [this, before = settings_](bool swap) mutable {
+                const auto previous = before;
+                before = settings_;
+                render();
+                preview_->setBeforeImage(preview_->image());
+                if (swap) {
+                    settings_ = previous;
+                    syncPanels();
+                }
+            });
     connect(preview_, &AcrPreviewPane::picked, this, [this](int r, int g, int b) {
         histogram_->setPickerColor(r, g, b);
     });
@@ -321,23 +334,23 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
 
     struct Tab {
         QString title;
-        QString iconId;
+        QIcon icon;
     };
     const QList<Tab> tabDefs = {
-        {tr("Basic"), QStringLiteral("view.options")},
-        {tr("Tone Curve"), QStringLiteral("window.panels.paths")},
-        {tr("Detail"), QStringLiteral("tool.sharpen")},
-        {tr("HSL / Grayscale"), QStringLiteral("window.panels.color")},
-        {tr("Split Toning"), QStringLiteral("window.panels.swatches")},
-        {tr("Lens Corrections"), QStringLiteral("window.panels.patterns")},
-        {tr("Transform"), QStringLiteral("tool.perspectivecrop")},
-        {tr("Effects"), QStringLiteral("layers.fx")},
-        {tr("Camera Calibration"), QStringLiteral("tool.colorsampler")},
-        {tr("Presets"), QStringLiteral("window.panels.tool.presets")},
-        {tr("Snapshots"), QStringLiteral("history.snapshot")},
+        {tr("Basic"), rawGlyph(RawGlyph::Aperture)},
+        {tr("Tone Curve"), rawGlyph(RawGlyph::Curve)},
+        {tr("Detail"), rawGlyph(RawGlyph::Peaks)},
+        {tr("HSL / Grayscale"), rawGlyph(RawGlyph::Channels)},
+        {tr("Split Toning"), rawGlyph(RawGlyph::Tones)},
+        {tr("Lens Corrections"), rawGlyph(RawGlyph::Lens)},
+        {tr("Transform"), pictura::icon(QStringLiteral("tool.perspectivecrop"))},
+        {tr("Effects"), pictura::icon(QStringLiteral("layers.fx"))},
+        {tr("Camera Calibration"), rawGlyph(RawGlyph::Camera)},
+        {tr("Presets"), rawGlyph(RawGlyph::Presets)},
+        {tr("Snapshots"), pictura::icon(QStringLiteral("history.snapshot"))},
     };
     for (const Tab& entry : tabDefs) {
-        const int index = tabs_->addTab(pictura::icon(entry.iconId), QString());
+        const int index = tabs_->addTab(entry.icon, QString());
         tabs_->setTabToolTip(index, entry.title);
     }
     connect(tabs_, &QTabBar::currentChanged, stack_, &QStackedWidget::setCurrentIndex);

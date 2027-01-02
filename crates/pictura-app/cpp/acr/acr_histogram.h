@@ -10,6 +10,7 @@
 #include <array>
 
 class QLabel;
+class QToolButton;
 
 namespace pictura {
 
@@ -25,6 +26,7 @@ class AcrHistogram : public QWidget {
 public:
     explicit AcrHistogram(QWidget* parent = nullptr);
 
+    void placeClippingButtons(QToolButton* shadows, QToolButton* highlights);
     void setImage(const QImage& image);
     void clear();
 

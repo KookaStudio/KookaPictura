@@ -1,4 +1,6 @@
 #include "acr_histogram.h"
+#include "acr_panel_icons.h"
+#include <QtWidgets/QToolButton>
 #include <QtCore/QCoreApplication>
 
 #include "panels/histogram_panel.h"
@@ -56,6 +58,24 @@ AcrHistogram::AcrHistogram(QWidget* parent)
     exposure->addWidget(exposureBottom_);
     row->addLayout(exposure);
     layout->addLayout(row);
+}
+
+void AcrHistogram::placeClippingButtons(QToolButton* shadows, QToolButton* highlights)
+{
+    auto* overlay = new QHBoxLayout(view_);
+    overlay->setContentsMargins(2, 2, 2, 2);
+    for (auto* button : {shadows, highlights}) {
+        button->setAccessibleName(button->toolTip());
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setIcon(rawGlyph(button == shadows ? RawGlyph::Shadow : RawGlyph::Highlight));
+        button->setIconSize(QSize(Theme::scaled(14), Theme::scaled(14)));
+        button->setFixedSize(Theme::scaled(20), Theme::scaled(20));
+        overlay->addWidget(button, 0, Qt::AlignTop);
+        if (button == shadows) {
+            overlay->addStretch();
+        }
+        button->show();
+    }
 }
 
 void AcrHistogram::setExposureInfo(const QString& top, const QString& bottom)

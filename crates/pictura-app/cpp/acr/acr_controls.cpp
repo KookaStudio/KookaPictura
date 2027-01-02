@@ -101,8 +101,8 @@ void fillGroove(QPainter& painter, const QRect& groove, const QList<QColor>& ram
 
 void fillDashedEnd(QPainter& painter, const QRect& groove)
 {
-    const int start = groove.left() + groove.width() / 2;
-    const int span = groove.left() + groove.width() - start;
+    const int start = groove.left();
+    const int span = groove.width();
     const int count = qMax(1, (span + kDashWidth - 1) / kDashWidth);
     for (int i = 0; i < count; ++i) {
         QColor dash = i % 2 == 0 ? Qt::black : Qt::white;
@@ -304,12 +304,6 @@ void AcrSlider::paintEvent(QPaintEvent*)
     painter.restore();
 
     drawGrooveOutline(painter, groove);
-    if (!valueFill_) {
-        // Keep the Basic ramps untinted, including the reciprocal Kelvin scale.
-        const int origin = xForValue(qBound(min_, defaultValue_, max_));
-        painter.fillRect(qMin(origin, handleX), groove.bottom() + 2, qAbs(origin - handleX),
-                         2, palette().color(QPalette::Highlight));
-    }
     drawHouse(painter, handleX, *this, dragging_ || scrubbing_);
 }
 

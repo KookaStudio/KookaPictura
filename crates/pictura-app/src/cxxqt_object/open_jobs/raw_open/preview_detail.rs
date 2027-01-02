@@ -4,7 +4,7 @@ use std::thread::JoinHandle;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::{DevelopedRgb, RawSource};
-use pictura_core::{PicturaRawSettings, PsdRect};
+use pictura_core::{Document, PicturaRawSettings, PsdRect};
 use pictura_render::{PyramidLevel, TilePyramid, TileSource};
 
 use super::{imp, PictureView};
@@ -19,34 +19,51 @@ struct Request {
     level: u32,
 }
 
+#[derive(Clone)]
+enum Source {
+    Camera(Arc<RawSource>),
+    Layer(Arc<Document>, String),
+}
+
 pub struct RawPreviewDetail {
-    source: Option<Arc<RawSource>>,
+    source: Option<Source>,
     job: Option<(Request, JoinHandle<Option<PreparedLevel>>)>,
     completed: Option<Request>,
     prepared: Option<PreparedLevel>,
 }
 
 struct PreparedLevel {
-    developed: DevelopedRgb,
+    width: usize,
+    height: usize,
+    pixels: Pixels,
     tiles: TilePyramid,
+}
+
+enum Pixels {
+    Camera(DevelopedRgb),
+    Layer(Vec<u8>),
 }
 
 impl PreparedLevel {
     fn new(developed: DevelopedRgb) -> Self {
-        let tiles = TilePyramid::with_levels(
-            developed.width as u32,
-            developed.height as u32,
-            TILE_BUDGET,
-            1,
-        );
-        Self { developed, tiles }
+        Self::from_pixels(developed.width, developed.height, Pixels::Camera(developed))
+    }
+
+    fn from_pixels(width: usize, height: usize, pixels: Pixels) -> Self {
+        let tiles = TilePyramid::with_levels(width as u32, height as u32, TILE_BUDGET, 1);
+        Self {
+            width,
+            height,
+            pixels,
+            tiles,
+        }
     }
 
     fn crop(&mut self, rect: PsdRect) -> Option<PyramidLevel> {
         if rect.is_empty() || rect.width() > CROP_EDGE || rect.height() > CROP_EDGE {
             return None;
         }
-        let rect = rect.clip_to(self.developed.width as u32, self.developed.height as u32)?;
+        let rect = rect.clip_to(self.width as u32, self.height as u32)?;
         let keys = self.tiles.keys_in(TileSource::Composite, 0, rect);
         self.tiles.pin(keys.iter().copied());
         for key in keys {
@@ -56,10 +73,20 @@ impl PreparedLevel {
             let tile = self.tiles.tile_rect(key);
             let mut rgba = Vec::with_capacity(tile.width() as usize * tile.height() as usize * 4);
             for y in tile.top as usize..tile.bottom as usize {
-                let first = (y * self.developed.width + tile.left as usize) * 3;
-                let end = first + tile.width() as usize * 3;
-                for rgb in self.developed.rgb[first..end].as_chunks::<3>().0 {
-                    rgba.extend([imp::to8(rgb[0]), imp::to8(rgb[1]), imp::to8(rgb[2]), 255]);
+                let start = y * self.width + tile.left as usize;
+                let end = start + tile.width() as usize;
+                match &self.pixels {
+                    Pixels::Layer(data) => rgba.extend_from_slice(&data[start * 4..end * 4]),
+                    Pixels::Camera(image) => {
+                        for rgb in image.rgb[start * 3..end * 3].as_chunks::<3>().0 {
+                            rgba.extend([
+                                imp::to8(rgb[0]),
+                                imp::to8(rgb[1]),
+                                imp::to8(rgb[2]),
+                                255,
+                            ]);
+                        }
+                    }
                 }
             }
             self.tiles.insert(key, rgba.into());
@@ -88,7 +115,7 @@ fn develop_level(
 }
 
 impl RawPreviewDetail {
-    fn new(source: Option<Arc<RawSource>>) -> Self {
+    fn new(source: Option<Source>) -> Self {
         Self {
             source,
             job: None,
@@ -105,22 +132,43 @@ impl RawPreviewDetail {
     }
 }
 
-pub fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail> {
-    Box::new(RawPreviewDetail::new(
+pub fn raw_preview_detail_new(
+    view: &PictureView,
+    path: &QString,
+    raw: bool,
+) -> Box<RawPreviewDetail> {
+    let source = if raw {
         view.rust()
             .opening
             .raw()
             .as_ref()
-            .map(|pending| Arc::clone(&pending.source)),
-    ))
+            .map(|pending| Source::Camera(Arc::clone(&pending.source)))
+    } else {
+        // Document snapshots share their layer tree and planes with the live document.
+        view.rust()
+            .session
+            .doc
+            .as_ref()
+            .map(|doc| Source::Layer(Arc::new(doc.clone()), path.to_string()))
+    };
+    Box::new(RawPreviewDetail::new(source))
 }
 
-pub fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32> {
-    let Some(pending) = view.rust().opening.raw().as_ref() else {
-        return Vec::new();
+pub fn raw_preview_dimensions(detail: &RawPreviewDetail, settings: &QString) -> Vec<i32> {
+    let (width, height) = match &detail.source {
+        Some(Source::Camera(source)) => imp::developed_size(&source.look, &source.camera),
+        Some(Source::Layer(doc, path)) => {
+            let Some(layer) = pictura_render::resolve_path(doc, path) else {
+                return Vec::new();
+            };
+            (
+                layer.rect.width().max(0) as usize,
+                layer.rect.height().max(0) as usize,
+            )
+        }
+        None => return Vec::new(),
     };
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());
-    let (width, height) = imp::developed_size(&pending.source.look, &pending.source.camera);
     let (width, height) = pictura_render::raw_geometry_size(width, height, &settings.tools);
     vec![width as i32, height as i32]
 }
@@ -134,9 +182,10 @@ pub fn raw_preview_detail_prepare(
 ) -> Vec<i32> {
     let requested = Request { generation, level };
     if detail.completed == Some(requested) {
-        return detail.prepared.as_ref().map_or_else(Vec::new, |p| {
-            vec![p.developed.width as i32, p.developed.height as i32]
-        });
+        return detail
+            .prepared
+            .as_ref()
+            .map_or_else(Vec::new, |p| vec![p.width as i32, p.height as i32]);
     }
     if detail
         .job
@@ -146,9 +195,10 @@ pub fn raw_preview_detail_prepare(
         let (request, job) = detail.job.take().expect("finished job");
         detail.publish(requested, request, job.join().ok().flatten());
         if detail.completed == Some(requested) {
-            return detail.prepared.as_ref().map_or_else(Vec::new, |p| {
-                vec![p.developed.width as i32, p.developed.height as i32]
-            });
+            return detail
+                .prepared
+                .as_ref()
+                .map_or_else(Vec::new, |p| vec![p.width as i32, p.height as i32]);
         }
     }
     if detail.job.is_none() {
@@ -162,7 +212,27 @@ pub fn raw_preview_detail_prepare(
             requested,
             std::thread::spawn(move || {
                 let settings = pictura_codec::pictura_raw_from_text(&settings);
-                develop_level(&source, &settings, level)
+                match source {
+                    Source::Camera(source) => develop_level(&source, &settings, level),
+                    Source::Layer(doc, path) => {
+                        let rect = pictura_render::resolve_path(&doc, &path)?.rect;
+                        let edge =
+                            (rect.width().max(rect.height()) as u32).div_ceil(1 << level.min(31));
+                        let layer = pictura_render::preview_pictura_raw(
+                            &doc,
+                            &path,
+                            &settings,
+                            edge as i32,
+                        )?;
+                        let display = pictura_codec::buffer_to_srgb(&doc, &layer);
+                        Some(PreparedLevel::from_pixels(
+                            display.width as usize,
+                            display.height as usize,
+                            // TilePyramid premultiplies level-zero samples during crop.
+                            Pixels::Layer(pictura_render::planar::buffer_to_rgba_bytes(&display)),
+                        ))
+                    }
+                }
             }),
         ));
     }
@@ -237,7 +307,7 @@ mod tests {
         );
         assert!(pending.preview.width < pending.source.camera.width);
         let mut level = develop_level(&pending.source, &pending.seed, 0).unwrap();
-        assert_eq!(level.developed.width, 1104);
+        assert_eq!(level.width, 1104);
         let crop = level
             .crop(PsdRect {
                 left: 254,
@@ -247,7 +317,10 @@ mod tests {
             })
             .unwrap();
         let begin = 3 * (2 * 1104 + 254);
-        let expected: Vec<_> = level.developed.rgb[begin..begin + 15]
+        let Pixels::Camera(developed) = &level.pixels else {
+            panic!("expected camera pixels")
+        };
+        let expected: Vec<_> = developed.rgb[begin..begin + 15]
             .as_chunks::<3>()
             .0
             .iter()

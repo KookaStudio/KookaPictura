@@ -61,7 +61,7 @@ public:
     void setValue(double value);
     void setRamp(const QList<QColor>& stops);
     QList<QColor> rampForTest() const { return ramp_; }
-    // Draw black and white dashes over the right half, fading in from the middle.
+    // Fade alternating dashes in across the groove.
     void setDashedEnd(bool dashed);
     // Whether the accent colour fills from the neutral value to the pointer.
     void setValueFill(bool fill);

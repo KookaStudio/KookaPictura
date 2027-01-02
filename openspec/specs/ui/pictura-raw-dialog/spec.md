@@ -163,7 +163,7 @@ The Raw import dialog SHALL zoom and position the preview in developed photo coo
 
 Each tab in the Pictura Raw tab strip SHALL be as wide as its icon and padding
 rather than stretching across the column. The strip and its inactive tabs SHALL
-use the dock widget group's strip colour. The selected tab SHALL use the
+use a strip colour one step darker than the dialog. The selected tab SHALL use the
 theme's active-tab colour, which differs from the strip in every theme.
 
 #### Scenario: Tabs keep their own width [raw_dialog_tabs_fit_icons]
@@ -179,7 +179,7 @@ theme's active-tab colour, which differs from the strip in every theme.
 #### Scenario: Inactive tabs use the group strip colour [raw_dialog_tab_colours]
 
 - **WHEN** the dialog is shown
-- **THEN** an inactive tab and the empty part of the strip have the theme's `surface-header` colour
+- **THEN** an inactive tab and the empty part of the strip have the same darker strip colour
 
 #### Scenario: The selected tab is visible in every theme [raw_dialog_selected_tab]
 
@@ -188,7 +188,7 @@ theme's active-tab colour, which differs from the strip in every theme.
 
 ### Requirement: The Raw settings column follows the workspace panels
 
-The settings panel SHALL use the workspace panel background, with separators one
+The settings panel SHALL use the dialog background, with separators one
 shade darker than that background. The Auto and Default buttons SHALL be centred
 in the column. The column SHALL be about 320 px wide by default at 100% UI scale
 and SHALL grow when its contents need more room.
@@ -196,7 +196,7 @@ and SHALL grow when its contents need more room.
 #### Scenario: Panel and separator colours [raw_dialog_panel_colours]
 
 - **WHEN** the Basic tab is shown
-- **THEN** the panel has the `surface-panel` colour and its separators have the `border-panel` colour
+- **THEN** the panel has the dialog background colour and its separators have the `raw-strip` colour
 
 #### Scenario: Auto and Default are centred [raw_dialog_buttons_centred]
 
@@ -257,10 +257,8 @@ select its entire updated value.
 The slider tracks on the Pictura Raw Basic tab SHALL use these treatments, for
 a filter and for a raw file: Temperature from dark blue to yellow; Tint from
 vivid green to vivid magenta; Exposure, Shadows and Blacks from black to white;
-Highlights and Whites from mid gray to white; Contrast and Clarity plain dark
-gray up to the middle, then black and white dashes that strengthen toward the
-end; Vibrance and Saturation mid gray up to the middle, then the full hue
-spectrum. The colours SHALL NOT change with the slider's value, and both ends of
+Highlights and Whites from mid gray to white; Contrast and Clarity black and white dashes over dark gray across the full track that strengthen toward the
+end; Vibrance and Saturation the full hue spectrum from start to end. The colours SHALL NOT change with the slider's value, and both ends of
 every track SHALL differ from the panel background in every theme.
 
 #### Scenario: Colour and tone tracks [raw_dialog_basic_track_colours]
@@ -271,12 +269,12 @@ every track SHALL differ from the panel background in every theme.
 #### Scenario: Contrast and Clarity end in dashes [raw_dialog_dashed_tracks]
 
 - **WHEN** the Contrast and Clarity tracks are drawn
-- **THEN** the left half is plain dark gray and the right half has alternating black and white dashes that are faint near the middle and full strength at the end
+- **THEN** both halves have alternating black and white dashes that are faint near the start and full strength at the end
 
 #### Scenario: Vibrance and Saturation end in the spectrum [raw_dialog_spectrum_tracks]
 
 - **WHEN** the Vibrance and Saturation tracks are drawn
-- **THEN** the left half is mid gray and the right half passes through red, yellow, green, cyan, blue and magenta
+- **THEN** the full track passes through red, yellow, green, cyan, blue and magenta
 
 #### Scenario: Values do not tint the tracks [raw_dialog_untinted_tracks]
 
@@ -307,7 +305,7 @@ light one.
 
 ### Requirement: Raw slider feedback and direct entry
 
-The dialog SHALL distinguish hovered, active and disabled pointers, show the value extent while preserving Basic track colours and support editing both Lens hue endpoints.
+The dialog SHALL distinguish hovered, active and disabled pointers, keep Basic tracks free of value fills and support editing both Lens hue endpoints.
 
 #### Scenario: Range edits stay ordered [raw_lens_edit]
 - **WHEN** a user types, steps or drags a Purple or Green Hue limit
@@ -315,7 +313,7 @@ The dialog SHALL distinguish hovered, active and disabled pointers, show the val
 
 #### Scenario: Slider feedback [raw_slider_feedback]
 - **WHEN** a user changes a Basic slider and presses its pointer
-- **THEN** an accent extends from neutral to the pointer below the ramp and the pointer changes appearance while pressed and when disabled
+- **THEN** the ramp is unchanged across the full width away from the pointer and the pointer changes appearance while pressed and when disabled
 
 ### Requirement: Raw settings and preview actions
 
@@ -332,3 +330,36 @@ The dialog SHALL identify the active panel, offer adjustment defaults and a rese
 #### Scenario: Preview actions [raw_dialog_fit]
 - **WHEN** Fit is clicked after zooming and comparison is toggled
 - **THEN** zoom returns to Fit and the control identifies Before or After
+
+### Requirement: Raw panel and preview controls
+The dialog SHALL provide original Sol-style icons, histogram clipping toggles, uniform Detail grooves and Lens-specific controls.
+
+#### Scenario: Panel presentation [raw_panel_icons]
+- **WHEN** the user inspects the tab bar, Detail and Lens and toggles histogram triangles
+- **THEN** tabs carry function-specific icons, Detail grooves are solid grey, Lens shows distortion cues and separate hue ramps, and clipping toggles remain functional
+
+### Requirement: Raw curve editing
+The dialog SHALL support graph-based region boundaries and point coordinate entry.
+
+#### Scenario: Parametric controls [raw_parametric]
+- **WHEN** the user hovers and drags the three split handles
+- **THEN** their values appear on the right, handles stay ordered and four black-to-white tone sliders remain
+
+#### Scenario: Point controls [raw_points]
+- **WHEN** selected point coordinates are edited
+- **THEN** the point and curve settings update
+
+### Requirement: Raw preview navigation and detail
+The preview SHALL use shared zoom interactions, pyramid detail and icon-based controls.
+
+#### Scenario: Preview gestures [raw_navigation]
+- **WHEN** the user zooms with the shared field, mouse or keyboard (including shifted plus) and pans with the middle button
+- **THEN** zoom and position follow the navigation controls
+
+#### Scenario: Comparison controls [raw_comparison_icons]
+- **WHEN** the toolbar and comparison actions are used
+- **THEN** icons identify their actions and comparison state
+
+#### Scenario: Zoomed detail [raw_detail_zoom]
+- **WHEN** a large translucent layer preview is magnified
+- **THEN** the visible region uses the appropriate detail level without compositing the thumbnail twice

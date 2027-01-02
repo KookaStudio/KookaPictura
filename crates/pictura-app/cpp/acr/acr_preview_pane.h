@@ -28,6 +28,7 @@ class QWheelEvent;
 namespace pictura {
 
 class PictureView;
+class NumericField;
 
 class AcrPreviewPane : public QWidget {
     Q_OBJECT
@@ -60,8 +61,8 @@ public:
     // Test seam: replace the rendered image without a bridge call.
     void setPreviewImageForTest(const QImage& image);
 
-    QToolButton* shadowToggleForTest() const { return shadowToggle_; }
-    QToolButton* highlightToggleForTest() const { return highlightToggle_; }
+    QToolButton* shadowToggle() const { return shadowToggle_; }
+    QToolButton* highlightToggle() const { return highlightToggle_; }
     QToolButton* previewToggleForTest() const { return previewToggle_; }
     QLineEdit* zoomEditForTest() const { return zoomEdit_; }
     QRect imageRectForTest() const { return imageRect_; }
@@ -71,6 +72,7 @@ public:
 
 signals:
     // The pixel under the cursor, or -1 in each channel when it leaves.
+    void comparisonRequested(bool swap);
     void picked(int r, int g, int b);
     // A White Balance tool click sampled this colour.
     void whiteBalancePicked(int r, int g, int b);
@@ -86,6 +88,7 @@ signals:
     void targetedDragged(double dx, double dy, int r, int g, int b);
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -107,7 +110,9 @@ private:
     QRect imageArea() const;
     QSize scaledPhotoSize(const QRect& area) const;
     QPointF boundedPan(const QPointF& pan) const;
-    void drawRawDetail(QPainter& painter, const QRect& area);
+    bool drawRawDetail(QPainter& painter, const QRect& area, RawDetail& detail,
+                       const QImage& coarse, const QSize& native, const QString& settings);
+    QRect comparisonArea() const;
     void setZoom(double zoom, std::optional<QPointF> anchor = std::nullopt);
     void updatePicker(const QPoint& pos);
     bool imageColorAt(const QPoint& pos, int* r, int* g, int* b) const;
@@ -122,6 +127,9 @@ private:
     QImage image_;
     QImage beforeImage_;
     std::unique_ptr<RawDetail> rawDetail_;
+    std::unique_ptr<RawDetail> comparisonDetail_;
+    QToolButton* cycle_ = nullptr;
+    int splitMode_ = 0;
     bool previewEnabled_ = true;
     QRect imageRect_;
     std::optional<QPoint> keyboardPoint_;
@@ -130,6 +138,7 @@ private:
     double zoom_ = 1.0;
     bool fit_ = true;
     AcrTool tool_ = AcrTool::Zoom;
+    Qt::MouseButton panButton_ = Qt::NoButton;
     bool panning_ = false;
     QPoint panStartPos_;
     QPointF panStart_;
@@ -147,6 +156,7 @@ private:
     QList<ColorSample> samples_;
     QToolButton* zoomOut_ = nullptr;
     QToolButton* zoomIn_ = nullptr;
+    NumericField* zoomField_ = nullptr;
     QLineEdit* zoomEdit_ = nullptr;
     QToolButton* previewToggle_ = nullptr;
     QToolButton* shadowToggle_ = nullptr;

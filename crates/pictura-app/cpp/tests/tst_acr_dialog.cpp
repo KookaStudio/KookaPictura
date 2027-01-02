@@ -31,6 +31,7 @@
 #include "acr/acr_tool_options.h"
 #include "acr/acr_tool_state.h"
 #include "acr/acr_toolbar.h"
+#include "panels/numeric_field.h"
 #include "frame.h"
 #include "panels/curve_widget.h"
 #include "pictura_raw_dialog.h"
@@ -75,6 +76,8 @@ private slots:
     void basicPanelWhiteBalanceWritesEnumCode();
     void toneCurvePanelWritesKeys();
     void toneCurvePointEditWritesKey();
+    void parametricThresholds();
+    void pointCurveFields();
     void detailPanelWritesKeys();
     void hslPanelWritesKeys();
     void splitToningPanelWritesKeys();
@@ -87,6 +90,9 @@ private slots:
     void clippingTintsOutOfRange();
     void applyAcrossTabsRecordsOneState();
     void cancelAppliesNothing();
+    void previewNavigation();
+    void previewComparisonIcons();
+    void previewDetailZoom();
     void wheelStepsPreviewZoom();
     void tabStripFitsIcons();
     void controlsClearPreview();
@@ -195,6 +201,79 @@ void AcrDialogTest::basicPanelWhiteBalanceWritesEnumCode()
     QCOMPARE(settings.raw(acr::WBal), QByteArrayLiteral("Dayl"));
     QVERIFY2(settings.encode().contains(QStringLiteral("WBal=Dayl")),
              qPrintable(settings.encode()));
+}
+
+void AcrDialogTest::parametricThresholds()
+{
+    AcrSettings settings;
+    AcrToneCurvePanel panel(&settings);
+    panel.show();
+    QCoreApplication::processEvents();
+    const auto sliders = panel.findChildren<AcrSlider*>();
+    QCOMPARE(sliders.size(), 4);
+    for (auto* slider : sliders)
+        QCOMPARE(slider->rampForTest(), QList<QColor>({Qt::black, Qt::white}));
+
+    auto* graph = panel.findChild<QWidget*>(QStringLiteral("acrCurveGraph"));
+    auto* value = panel.findChild<QLabel*>(QStringLiteral("acrSplitValue"));
+    QVERIFY(graph && value);
+    const auto handle = [graph](int percent) {
+        return QPoint(5 + qRound((graph->width() - 10) * percent / 100.0), graph->height() - 8);
+    };
+    QVERIFY(graph->hasMouseTracking());
+    // The offscreen platform may not deliver cursor warps as mouse moves.
+    const auto move = [graph](QPoint pos, Qt::MouseButtons buttons) {
+        QMouseEvent event(QEvent::MouseMove, QPointF(pos), QPointF(graph->mapToGlobal(pos)),
+                          Qt::NoButton, buttons, Qt::NoModifier);
+        QApplication::sendEvent(graph, &event);
+    };
+    for (int split : {25, 50, 75}) {
+        QCOMPARE(panel.childAt(graph->mapTo(&panel, handle(split))), graph);
+        move(handle(split), Qt::NoButton);
+        QTRY_VERIFY(value->isVisible());
+        QCOMPARE(value->text(), QString::number(split));
+        QVERIFY(value->mapToGlobal(QPoint()).x() > graph->mapToGlobal(handle(split)).x());
+    }
+    move(graph->rect().center(), Qt::NoButton);
+    QVERIFY(!value->isVisible());
+    const auto drag = [&](int from, int to) {
+        QTest::mousePress(graph, Qt::LeftButton, Qt::NoModifier, handle(from));
+        move(handle(to), Qt::LeftButton);
+        QTest::mouseRelease(graph, Qt::LeftButton, Qt::NoModifier, handle(to));
+    };
+    drag(25, 90);
+    QCOMPARE(settings.intValue(acr::SplitShadow), 45);
+    drag(75, 10);
+    QCOMPARE(settings.intValue(acr::SplitHighlight), 55);
+    drag(50, 95);
+    QCOMPARE(settings.intValue(acr::SplitMid), 50);
+    QTest::keyClick(graph, Qt::Key_Left);
+    QCOMPARE(settings.intValue(acr::SplitMid), 50);
+    panel.restoreDefaults();
+    QVERIFY(settings.raw(acr::SplitShadow).isEmpty());
+}
+
+void AcrDialogTest::pointCurveFields()
+{
+    AcrSettings settings;
+    AcrToneCurvePanel panel(&settings);
+    auto* editor = panel.findChild<CurveWidget*>(QStringLiteral("acrCurveWidget"));
+    auto* input = panel.findChild<QDoubleSpinBox*>(QStringLiteral("acrCurveInput"));
+    auto* output = panel.findChild<QDoubleSpinBox*>(QStringLiteral("acrCurveOutput"));
+    QVERIFY(editor && input && output);
+    QVERIFY(editor->selectTone(128));
+    QCOMPARE(input->value(), 128.0);
+    input->selectAll();
+    QTest::keyClicks(input, QStringLiteral("176"));
+    output->selectAll();
+    QTest::keyClicks(output, QStringLiteral("173"));
+    QCOMPARE(editor->pointsText(), QStringLiteral("0,0 176,173 255,255"));
+    QCOMPARE(settings.curveValue(acr::CurveRgb), QList<int>({0, 0, 176, 173, 255, 255}));
+    editor->moveSelected(151, 129);
+    QCOMPARE(input->value(), 151.0);
+    QCOMPARE(output->value(), 129.0);
+    panel.reloadFromSettings();
+    QVERIFY(!input->isEnabled() && !output->isEnabled());
 }
 
 void AcrDialogTest::toneCurvePanelWritesKeys()
@@ -417,6 +496,95 @@ void AcrDialogTest::cancelAppliesNothing()
     QCOMPARE(out, QStringLiteral("unchanged"));
 }
 
+void AcrDialogTest::previewNavigation()
+{
+    AcrPreviewPane pane(nullptr, {});
+    pane.resize(420, 320);
+    pane.setPreviewImageForTest(QImage(800, 600, QImage::Format_RGB32));
+    pane.show();
+    QCoreApplication::processEvents();
+    auto* zoom = pane.findChild<NumericField*>(QStringLiteral("acrZoomField"));
+    QVERIFY(zoom);
+    QTest::keyClick(&pane, Qt::Key_1, Qt::ControlModifier);
+    QCOMPARE(zoom->value(), 100.0);
+    QTest::keyClick(&pane, Qt::Key_Plus, Qt::ControlModifier);
+    QCOMPARE(zoom->value(), 200.0);
+    QTest::keyClick(&pane, Qt::Key_Minus, Qt::ControlModifier);
+    QCOMPARE(zoom->value(), 100.0);
+    QTest::keyClick(&pane, Qt::Key_Equal, Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(zoom->value(), 200.0);
+    QTest::keyClick(pane.zoomEditForTest(), Qt::Key_Up);
+    QCOMPARE(zoom->value(), 201.0);
+    QTest::keyClick(&pane, Qt::Key_1, Qt::ControlModifier);
+    pane.setActiveTool(AcrTool::ColorSampler);
+    const QPoint start(200, 150);
+    const QPoint delta(35, 18);
+    const auto initial = pane.panForTest();
+    QTest::mousePress(&pane, Qt::MiddleButton, {}, start);
+    QTest::mouseMove(&pane, start + delta);
+    QTest::mouseRelease(&pane, Qt::MiddleButton, {}, start + delta);
+    QCOMPARE(pane.panForTest(), initial + delta);
+    QCOMPARE(pane.colorSampleCountForTest(), 0);
+    QTest::keyClick(&pane, Qt::Key_0, Qt::ControlModifier);
+    QCOMPARE(pane.panForTest(), QPointF());
+    QCOMPARE(pane.zoomEditForTest()->text(), QStringLiteral("Fit"));
+}
+
+void AcrDialogTest::previewComparisonIcons()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    auto* pane = dialog.previewPaneForTest();
+    for (auto* button : dialog.toolbarForTest()->findChildren<QToolButton*>()) {
+        QVERIFY(!button->icon().isNull());
+        QVERIFY(!button->accessibleName().isEmpty());
+    }
+    for (const auto* name : {"acrZoomOut", "acrZoomIn", "acrZoomFit", "acrPreviewToggle",
+                             "acrCompareCycle", "acrCompareSwap", "acrCompareCopy"}) {
+        auto* button = pane->findChild<QToolButton*>(QString::fromLatin1(name));
+        QVERIFY(button && !button->icon().isNull());
+        QVERIFY(!button->accessibleName().isEmpty());
+    }
+    auto* cycle = pane->findChild<QToolButton*>(QStringLiteral("acrCompareCycle"));
+    cycle->click();
+    QVERIFY(cycle->isChecked());
+    auto* panel = dialog.findChild<AcrBasicPanel*>();
+    const QString opening = dialog.settingsText();
+    QVERIFY(setSlider(panel, acr::Exposure, 1.0));
+    const QString edited = dialog.settingsText();
+    QVERIFY(edited != opening);
+    auto* swap = pane->findChild<QToolButton*>(QStringLiteral("acrCompareSwap"));
+    swap->click();
+    QCOMPARE(dialog.settingsText(), opening);
+    swap->click();
+    QCOMPARE(dialog.settingsText(), edited);
+    pane->findChild<QToolButton*>(QStringLiteral("acrCompareCopy"))->click();
+    swap->click();
+    QCOMPARE(dialog.settingsText(), edited);
+}
+
+void AcrDialogTest::previewDetailZoom()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Raw detail"), 1400, 720, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    auto* view = window_->activeView();
+    const QString path = view->add_solid_fill(0x80e02020u);
+    view->rasterize_fill_content(path);
+    AcrPreviewPane pane(view, path);
+    pane.resize(400, 300);
+    pane.setSettingsText({});
+    pane.show();
+    QVERIFY(pane.image().width() <= 512);
+    pane.zoomEditForTest()->setText(QStringLiteral("200%"));
+    emit pane.zoomEditForTest()->editingFinished();
+    const QColor coarse = pane.grab().toImage().pixelColor(100, 100);
+    QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty());
+    QCOMPARE(pane.grab().toImage().pixelColor(100, 100), coarse);
+    QCOMPARE(pane.imageRectForTest().size(), QSize(2800, 1440));
+    QVERIFY(pane.rawDetailSizeForTest().width() <= 201);
+}
+
 void AcrDialogTest::wheelStepsPreviewZoom()
 {
     const QString path = makeRasterLayer();
@@ -474,10 +642,10 @@ void AcrDialogTest::tabStripFitsIcons()
     QVERIFY(tabs->tabRect(10).right() < tabs->width() - 100);
 
     const QImage strip = tabs->grab().toImage();
-    const QColor group = Theme::tokenColor(QStringLiteral("surface-header"));
+    const QColor group = Theme::shade(Theme::tokenColor(QStringLiteral("surface-recessed")), -1);
     const QRect inactive = tabs->tabRect(3);
-    QCOMPARE(strip.pixelColor(inactive.left() + 2, inactive.center().y()), group);
-    QCOMPARE(strip.pixelColor(tabs->width() - 3, inactive.center().y()), group);
+    QCOMPARE(strip.pixelColor(inactive.left() + 2, inactive.center().y()).rgba(), group.rgba());
+    QCOMPARE(strip.pixelColor(tabs->width() - 3, inactive.center().y()).rgba(), group.rgba());
 }
 
 void AcrDialogTest::controlsClearPreview()
@@ -562,15 +730,15 @@ void AcrDialogTest::bottomControlsShareABaseline()
     dialog.show();
     QCoreApplication::processEvents();
 
-    auto* shadows = dialog.previewPaneForTest()->shadowToggleForTest();
+    auto* compare = dialog.previewPaneForTest()->previewToggleForTest();
     auto* box = dialog.findChild<QDialogButtonBox*>();
-    QVERIFY(shadows);
+    QVERIFY(compare);
     QVERIFY(box);
     auto* ok = box->button(QDialogButtonBox::Ok);
     QVERIFY(ok);
-    const int shadowsBottom = shadows->mapTo(&dialog, QPoint(0, shadows->height())).y();
+    const int compareBottom = compare->mapTo(&dialog, QPoint(0, compare->height())).y();
     const int okBottom = ok->mapTo(&dialog, QPoint(0, ok->height())).y();
-    QCOMPARE(shadowsBottom, okBottom);
+    QCOMPARE(compareBottom, okBottom);
     dialog.hide();
 }
 

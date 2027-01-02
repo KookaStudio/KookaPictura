@@ -39,12 +39,20 @@ class AcrToneCurvePanel : public AcrPanel {
 public:
     explicit AcrToneCurvePanel(AcrSettings* settings, QWidget* parent = nullptr);
 
-    // Feed the preview image so the parametric graph can draw its histogram.
+    // Both graphs use the same preview histogram.
     void setPreviewImage(const QImage& image);
     void reloadFromSettings() override;
 
 private:
+    void reloadCurve();
+    void syncFields();
+
     AcrParamCurveGraph* graph_ = nullptr;
+    class CurveWidget* editor_ = nullptr;
+    QComboBox* channel_ = nullptr;
+    QComboBox* curve_ = nullptr;
+    AcrValueField* input_ = nullptr;
+    AcrValueField* output_ = nullptr;
 };
 
 class AcrDetailPanel : public AcrPanel {
@@ -78,6 +86,11 @@ class AcrLensPanel : public AcrPanel {
 
 public:
     explicit AcrLensPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
+
+private:
+    AcrSlider* vignette_ = nullptr;
+    AcrSlider* midpoint_ = nullptr;
 };
 
 class AcrTransformPanel : public AcrPanel {

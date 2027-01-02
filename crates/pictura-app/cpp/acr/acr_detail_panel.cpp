@@ -25,6 +25,11 @@ AcrDetailPanel::AcrDetailPanel(AcrSettings* settings, QWidget* parent)
     addSlider(column, acr::NoiseColorDetail, tr("Color Detail"), 0.0, 100.0, 0, 50.0);
     addSlider(column, acr::NoiseColorSmoothness, tr("Color Smoothness"), 0.0, 100.0, 0, 50.0);
 
+    for (auto* slider : findChildren<AcrSlider*>()) {
+        const QColor grey(144, 144, 144);
+        slider->setRamp({grey, grey});
+        slider->setValueFill(false);
+    }
     column->addStretch(1);
 }
 
