@@ -45,7 +45,9 @@ public:
         }
         const double zoom = ctx.canvas() ? ctx.canvas()->zoom() : 1.0;
         // Eight screen pixels, so the grab area keeps its size at any zoom.
-        const int hit = marker_near(*v, kind_, imagePos.x(), imagePos.y(), 8.0 / qMax(zoom, 1e-6));
+        // A sampler is drawn at the middle of its pixel, so grab it from there.
+        const QPointF grab = kind_ == kSampler ? imagePos - QPointF(0.5, 0.5) : imagePos;
+        const int hit = marker_near(*v, kind_, grab.x(), grab.y(), 8.0 / qMax(zoom, 1e-6));
         const bool alt = mods.testFlag(Qt::AltModifier);
         if (hit >= 0 && alt) {
             remove_marker(*v, kind_, hit);
@@ -54,7 +56,8 @@ public:
         if (hit >= 0) {
             dragged_ = hit;
         } else if (!alt) {
-            dragged_ = add_marker(*v, kind_, qRound(imagePos.x()), qRound(imagePos.y()));
+            const QPoint at = markerPosition(imagePos);
+            dragged_ = add_marker(*v, kind_, at.x(), at.y());
             if (dragged_ < 0) {
                 ctx.refused(QObject::tr("Color Sampler: all four samplers are placed."));
                 return true;
@@ -75,7 +78,8 @@ public:
         if (dragged_ < 0 || !v) {
             return;
         }
-        move_marker(*v, kind_, dragged_, qRound(imagePos.x()), qRound(imagePos.y()), false);
+        const QPoint at = markerPosition(imagePos);
+        move_marker(*v, kind_, dragged_, at.x(), at.y(), false);
         ctx.refreshAnnotations();
     }
 
@@ -87,7 +91,7 @@ public:
         if (index < 0 || !v) {
             return;
         }
-        const QPoint end(qRound(imagePos.x()), qRound(imagePos.y()));
+        const QPoint end = markerPosition(imagePos);
         if (end == start_) {
             return;
         }
@@ -114,6 +118,14 @@ public:
     }
 
 private:
+    // A sampler reads a pixel; a note is a point, drawn centred on the nearest
+    // grid corner.
+    QPoint markerPosition(const QPointF& imagePos) const
+    {
+        return kind_ == kSampler ? pixelAt(imagePos)
+                                 : QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
+    }
+
     const int kind_;
     int dragged_ = -1;
     QPoint start_;

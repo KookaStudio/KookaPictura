@@ -596,7 +596,9 @@ void HealingOptionsTest::cloneSourcePrecedence()
     QVERIFY(sourceSlots);
     const int before = f.view->history_index();
     const QColor foreground = f.tools->foreground();
-    const auto sample = f.canvas->imageToWidget(QPointF(10, 10)).toPoint();
+    // Zoomed in, a whole widget coordinate near a pixel's middle stays inside it.
+    f.canvas->setZoom(3.0, f.canvas->imageToWidget(QPointF(32, 32)));
+    const auto sample = f.canvas->imageToWidget(QPointF(10.5, 10.5)).toPoint();
     QTest::keyPress(f.canvas, Qt::Key_Alt);
     QCOMPARE(f.canvas->cursor().shape(), pictura::cursor(Qt::CrossCursor).shape());
     QTest::mouseClick(f.canvas, Qt::LeftButton, Qt::AltModifier, sample);

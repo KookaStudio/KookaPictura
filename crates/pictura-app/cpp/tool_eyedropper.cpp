@@ -7,6 +7,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QPair>
+#include <QtCore/QRect>
 #include <QtCore/QtGlobal>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
@@ -31,11 +32,10 @@ public:
         dragging_ = false;
         if (mods.testFlag(Qt::ShiftModifier)) {
             PictureView* v = ctx.view();
-            const int x = qRound(imagePos.x());
-            const int y = qRound(imagePos.y());
-            if (v && v->has_document() && x >= 0 && y >= 0
-                && x < v->document_width() && y < v->document_height()) {
-                if (add_marker(*v, 0, x, y) < 0) {
+            const QPoint pixel = pixelAt(imagePos);
+            if (v && v->has_document()
+                && QRect(0, 0, v->document_width(), v->document_height()).contains(pixel)) {
+                if (add_marker(*v, 0, pixel.x(), pixel.y()) < 0) {
                     ctx.refused(QObject::tr("Color Sampler: all four samplers are placed."));
                 } else {
                     ctx.refreshAnnotations();
@@ -129,7 +129,7 @@ private:
         // one pixel does not recomposite. ponytail: a scope-aware sample still
         // runs the compositor per distinct pixel; reading the maintained
         // composite for every scope is a later optimisation.
-        const QPoint point(qRound(imagePos.x()), qRound(imagePos.y()));
+        const QPoint point = pixelAt(imagePos);
         if (point == lastSample_) {
             return;
         }

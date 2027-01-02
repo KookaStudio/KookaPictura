@@ -48,7 +48,8 @@ public:
         }
         // Alt samples the replacement colour, as with the Brush.
         if (mods.testFlag(Qt::AltModifier)) {
-            const quint32 argb = v->sample_argb(qRound(imagePos.x()), qRound(imagePos.y()));
+            const QPoint pixel = pixelAt(imagePos);
+            const quint32 argb = v->sample_argb(pixel.x(), pixel.y());
             if (argb != 0) {
                 ctx.sampledForeground(QColor::fromRgb(argb));
             }

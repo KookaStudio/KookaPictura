@@ -33,6 +33,7 @@ private slots:
     void sampleAndSelect();
     void refinesALiveSelection();
     void samplesAddAndSubtract();
+    void samplesThePixelUnderThePointer();
     void localizedClustersNarrowThePreview();
     void skinTonesSelectSkin();
     void outOfGamutFollowsTheProofSetup();
@@ -255,6 +256,18 @@ void ColorRangeTest::samplesAddAndSubtract()
     QCoreApplication::processEvents();
     QCOMPARE(view_->selection_coverage(5, 5), 255);
     QCOMPARE(view_->selection_coverage(25, 5), 0);
+}
+
+// [pps_dialogs]
+void ColorRangeTest::samplesThePixelUnderThePointer()
+{
+    QVERIFY(setupSquares());
+    pictura::ColorRangeDialog* dialog = open();
+    QVERIFY(dialog);
+    emit window_->imageView()->mousePressed(QPointF(9.8, 5.7), Qt::LeftButton, 0);
+    QCOMPARE(dialog->samplesString(), QStringLiteral("9,5,255,0,0"));
+    emit window_->imageView()->mousePressed(QPointF(39.8, 39.8), Qt::LeftButton, 0);
+    QCOMPARE(dialog->samplesString(), QStringLiteral("39,39,255,255,255"));
 }
 
 void ColorRangeTest::localizedClustersNarrowThePreview()

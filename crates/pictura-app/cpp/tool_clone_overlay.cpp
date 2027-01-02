@@ -75,8 +75,7 @@ void ToolController::refreshCloneOverlay()
                                                        : healing->get().aligned;
     const bool anchored = slot.hasOffset && (aligned || dragging_);
     const QPointF destination = anchored ? QPointF(slot.anchor) + QPointF(.5, .5)
-                                         : QPointF(qRound(clonePointer_.x()) + .5,
-                                                   qRound(clonePointer_.y()) + .5);
+                                         : QPointF(pixelAt(clonePointer_)) + QPointF(.5, .5);
     const QPointF source = anchored ? QPointF(slot.anchor + slot.offset) + QPointF(.5, .5)
                                     : QPointF(slot.source) + QPointF(.5, .5);
     const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);

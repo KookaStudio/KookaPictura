@@ -39,6 +39,7 @@ private slots:
     void panHidesSourcePreview();
     void crossDocumentHealingPreview();
     void previewMapping();
+    void previewStaysWithinAPixel();
     void nonAlignedMapping();
     void healingTransformedSampling();
     void previewEligibility();
@@ -544,12 +545,12 @@ void CloneSourceOverlayTest::defaultSamplePreview()
         QCOMPARE(t.pixel(inside), base);
         auto sample = [&] {
             // QTest clicks at integer widget coordinates. At 3x, rounding
-            // cannot move the click into an adjacent document pixel.
+            // cannot move a click at a pixel's middle into an adjacent pixel.
             canvas->setZoom(3.0, canvas->imageToWidget(target));
             QApplication::processEvents();
             QTest::keyPress(canvas, Qt::Key_Alt);
             QTest::mouseClick(canvas, Qt::LeftButton, Qt::AltModifier,
-                              canvas->imageToWidget(QPointF(12, 20)).toPoint());
+                              canvas->imageToWidget(QPointF(12.5, 20.5)).toPoint());
             QTest::keyRelease(canvas, Qt::Key_Alt);
         };
         sample();
@@ -772,6 +773,28 @@ void CloneSourceOverlayTest::previewMapping()
         QCOMPARE(t.f.view->sample_argb(40, 20), before);
         QCOMPARE(t.f.view->history_index(), history);
     }
+}
+
+// [pps_source]
+void CloneSourceOverlayTest::previewStaysWithinAPixel()
+{
+    OverlayFixture t;
+    QVERIFY(t.ready());
+    t.arm(pictura::ToolId::CloneStamp);
+    t.f.canvas->setZoom(8.0, t.f.canvas->imageToWidget(QPointF(40, 20)));
+    const auto row = [&] {
+        QList<QRgb> colors;
+        for (int x = 30; x < 56; ++x) {
+            colors.append(t.pixel(QPointF(x + 0.5, 20.5)).rgb());
+        }
+        return colors;
+    };
+    t.move(QPointF(40.2, 20.2));
+    const auto start = row();
+    t.move(QPointF(40.8, 20.8));
+    QCOMPARE(row(), start);
+    t.move(QPointF(41.2, 20.2));
+    QVERIFY(row() != start);
 }
 
 void CloneSourceOverlayTest::nonAlignedMapping()

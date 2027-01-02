@@ -124,7 +124,7 @@ void ImageView::paintAnnotations(QPainter& painter)
     painter.setFont(badgeFont);
     const QFontMetrics metrics(badgeFont);
     for (int i = 0; samplersVisible_ && i < samplerOverlay_.size(); ++i) {
-        const QPointF p = toWidget(samplerOverlay_.at(i));
+        const QPointF p = toWidget(samplerOverlay_.at(i) + QPointF(0.5, 0.5));
         for (const QPen& pen : {QPen(Qt::white, 2.5), QPen(samplerColor, 1.2)}) {
             painter.setPen(pen);
             painter.drawLine(QPointF(p.x() - 6, p.y()), QPointF(p.x() + 6, p.y()));
