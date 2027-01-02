@@ -673,7 +673,13 @@ def ci_adapter_uses_shared_executor() -> None:
         _assert(direct not in job, f"the job still duplicates the executor: {direct}", job)
     _assert(job.count("bash scripts/test-report.sh") == 1,
             "more than one shared step", job)
-    tiff = job.find("Provide the TIFF runtime for Qt")
+    setup = text.find("      - &qt_tiff\n        name: Provide the TIFF runtime for Qt")
+    workspace = text.find("      - name: Test workspace")
+    nextest = text.find("cargo nextest run --workspace", workspace)
+    _assert(0 <= setup < workspace < nextest
+            and "export LD_LIBRARY_PATH" in text[workspace:nextest],
+            "workspace tests lack the Qt TIFF runtime", text[workspace:nextest])
+    tiff = job.find("      - *qt_tiff")
     shared = job.find("bash scripts/test-report.sh")
     _assert(tiff != -1 and shared != -1 and tiff < shared,
             "TIFF setup does not precede the shared executor", job)
