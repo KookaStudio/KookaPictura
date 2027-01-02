@@ -71,7 +71,7 @@ impl Stroke {
                 DabEngine::ArtHistory(brush) => {
                     brush.grow(new_w as i32, new_h as i32, dx as i32, dy as i32);
                 }
-                DabEngine::BackgroundErase(_) => {}
+                DabEngine::BackgroundErase(_) | DabEngine::RetouchNative(_) => {}
                 DabEngine::Focus(brush) => {
                     brush.grow(new_w as i32, new_h as i32, dx as i32, dy as i32);
                 }

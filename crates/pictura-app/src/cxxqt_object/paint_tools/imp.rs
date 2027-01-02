@@ -597,6 +597,25 @@ pub(super) fn begin_background_eraser(
     true
 }
 
+pub(super) fn retouch_stroke(
+    doc: &Document,
+    path: &str,
+    view: &PictureViewRust,
+    sample_all: bool,
+    start: impl FnOnce(Option<pictura_paint::healing::RgbaImage>) -> Option<Stroke>,
+) -> Option<Stroke> {
+    if !sample_all {
+        return start(None);
+    }
+    let layer = pictura_render::resolve_path(doc, path)?;
+    if doc.authoritative_plane(layer, 0).is_none() {
+        return start(sampled_surface(doc, path, view));
+    }
+    let mut stroke = start(None)?;
+    stroke.set_retouch_sampler(doc, pictura_render::retouch_composite);
+    Some(stroke)
+}
+
 pub(super) fn begin_focus(
     view: Pin<&mut PictureView>,
     tip: &PaintTip,
@@ -606,9 +625,6 @@ pub(super) fn begin_focus(
     sample_all: bool,
     protect_detail: bool,
 ) -> bool {
-    if restricted_depth(&view, true) {
-        return false;
-    }
     let options = FocusOptions {
         focus: if sharpen { Focus::Sharpen } else { Focus::Blur },
         strength: strength.clamp(0, 100) as f32 / 100.0,
@@ -625,10 +641,9 @@ pub(super) fn begin_focus(
         .with("sample_all", sample_all)
         .with("protect_detail", protect_detail);
     begin_native(view, label, cfg, extra, |doc, path, view| {
-        let sampled = sample_all
-            .then(|| sampled_surface(doc, path, view))
-            .flatten();
-        Stroke::begin_focus(doc, path, cfg, options, sampled).ok()
+        retouch_stroke(doc, path, view, sample_all, |sampled| {
+            Stroke::begin_focus(doc, path, cfg, options, sampled).ok()
+        })
     })
 }
 
@@ -641,9 +656,6 @@ pub(super) fn begin_smudge(
     sample_all: bool,
     finger_painting: bool,
 ) -> bool {
-    if restricted_depth(&view, true) {
-        return false;
-    }
     let options = SmudgeOptions {
         strength: strength.clamp(0, 100) as f32 / 100.0,
         mode: RetouchMode::from_i32(mode).unwrap_or_default(),
@@ -660,10 +672,9 @@ pub(super) fn begin_smudge(
         .with("sample_all", sample_all)
         .with("finger_painting", finger_painting);
     begin_native(view, "Smudge", cfg, extra, |doc, path, view| {
-        let sampled = sample_all
-            .then(|| sampled_surface(doc, path, view))
-            .flatten();
-        Stroke::begin_smudge(doc, path, cfg, options, sampled).ok()
+        retouch_stroke(doc, path, view, sample_all, |sampled| {
+            Stroke::begin_smudge(doc, path, cfg, options, sampled).ok()
+        })
     })
 }
 

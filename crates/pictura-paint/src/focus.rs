@@ -286,16 +286,21 @@ pub(crate) fn restrict(dst: [u8; 4], worked: [u8; 4], mode: RetouchMode) -> [u8;
         ]
     };
     let (base, worked) = (unit(dst), unit(worked));
-    let out = match mode {
+    let out = restrict_color(base, worked, mode);
+    let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    [c(out[0]), c(out[1]), c(out[2]), dst[3]]
+}
+
+pub(crate) fn restrict_color(base: [f32; 3], worked: [f32; 3], mode: RetouchMode) -> [f32; 3] {
+    match mode {
+        RetouchMode::Normal => worked,
         RetouchMode::Darken => std::array::from_fn(|i| base[i].min(worked[i])),
         RetouchMode::Lighten => std::array::from_fn(|i| base[i].max(worked[i])),
         RetouchMode::Hue => set_lum(set_sat(worked, sat(base)), lum(base)),
         RetouchMode::Saturation => set_lum(set_sat(base, sat(worked)), lum(base)),
         RetouchMode::Color => set_lum(worked, lum(base)),
         _ => set_lum(base, lum(worked)),
-    };
-    let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    [c(out[0]), c(out[1]), c(out[2]), dst[3]]
+    }
 }
 
 pub(crate) fn lerp(from: [u8; 4], to: [u8; 4], t: f32) -> [u8; 4] {
@@ -503,9 +508,13 @@ mod tests {
     }
 
     #[test]
-    fn a_deep_document_is_refused_and_modes_round_trip() {
+    fn byte_layers_accept_deep_documents_and_modes_round_trip() {
         let mut deep = edge();
-        deep.depth = BitDepth::Sixteen;
+        for depth in [BitDepth::Sixteen, BitDepth::ThirtyTwo] {
+            deep.depth = depth;
+            assert!(Stroke::begin_focus(&deep, "0", StrokeConfig::default(), full(), None).is_ok());
+        }
+        deep.depth = BitDepth::One;
         let begun = Stroke::begin_focus(&deep, "0", StrokeConfig::default(), full(), None);
         assert!(matches!(begun, Err(PaintError::UnsupportedDepth)));
         assert_eq!(RetouchMode::from_i32(6), Some(RetouchMode::Luminosity));

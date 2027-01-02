@@ -338,7 +338,13 @@ pub(crate) mod tests {
 
     /// A `w × h` document whose single layer retains a 32-bit native store of
     /// the three colour planes, whose 8-bit channels are the narrowing of it.
-    fn depth32_doc(w: i32, h: i32, red: Vec<f32>, green: Vec<f32>, blue: Vec<f32>) -> Document {
+    pub(crate) fn depth32_doc(
+        w: i32,
+        h: i32,
+        red: Vec<f32>,
+        green: Vec<f32>,
+        blue: Vec<f32>,
+    ) -> Document {
         let rect = PsdRect {
             top: 0,
             left: 0,

@@ -23,20 +23,7 @@ pub fn hdr_scene_region(doc: &Document, rect: PsdRect, use_merged: bool) -> Opti
     let w = rect.width() as usize;
     let h = rect.height() as usize;
     if !doc.layers.is_empty() && !use_merged {
-        let canvas = crate::composite_region::region_canvas(
-            doc,
-            rect.left as u32,
-            rect.top as u32,
-            w as u32,
-            h as u32,
-        );
-        return Some(
-            canvas
-                .px
-                .into_iter()
-                .map(|p| [p.r, p.g, p.b, p.a])
-                .collect(),
-        );
+        return Some(composite_scene_region(doc, rect));
     }
 
     let retained = doc.source.planes().as_ref()?;
@@ -71,4 +58,25 @@ pub fn hdr_scene_region(doc: &Document, rect: PsdRect, use_merged: bool) -> Opti
         }
     }
     Some(out)
+}
+
+/// Straight RGBA from live layers before display narrowing or preview exposure.
+/// The returned rectangle gives the origin for layers extending off canvas.
+pub fn retouch_composite(doc: &Document, bounds: PsdRect) -> Option<(PsdRect, Vec<[f32; 4]>)> {
+    let rect = bounds.clip_to(doc.width, doc.height)?;
+    Some((rect, composite_scene_region(doc, rect)))
+}
+
+fn composite_scene_region(doc: &Document, rect: PsdRect) -> Vec<[f32; 4]> {
+    crate::composite_region::region_canvas(
+        doc,
+        rect.left as u32,
+        rect.top as u32,
+        rect.width() as u32,
+        rect.height() as u32,
+    )
+    .px
+    .into_iter()
+    .map(|p| [p.r, p.g, p.b, p.a])
+    .collect()
 }

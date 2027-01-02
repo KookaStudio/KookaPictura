@@ -172,9 +172,9 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-33 | Magic Eraser | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-34 | Gradient | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Availability gates and Gradient Fill remain | TOOL-26 |
 | P-TOOL-35 | Paint Bucket | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Availability gates remain | TOOL-26 |
-| P-TOOL-36 | Blur | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | 16/32-bit operation remains | TOOL-27 |
-| P-TOOL-37 | Sharpen | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | 16/32-bit operation remains | TOOL-27 |
-| P-TOOL-38 | Smudge | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | 16/32-bit operation remains | TOOL-27 |
+| P-TOOL-36 | Blur | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/stroke/retouch.rs | automated: tst_mode_availability::hdrTools | 8/16/32 bpc, approximate brush math | #551 |
+| P-TOOL-37 | Sharpen | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/stroke/retouch.rs | automated: tst_mode_availability::hdrTools | 8/16/32 bpc, approximate brush math | #551 |
+| P-TOOL-38 | Smudge | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/stroke/retouch.rs | automated: tst_mode_availability::hdrTools | 8/16/32 bpc, approximate brush math | #551 |
 | P-TOOL-39 | Dodge | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-40 | Burn | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-41 | Sponge | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
