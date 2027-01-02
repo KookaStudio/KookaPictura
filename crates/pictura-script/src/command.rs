@@ -403,6 +403,7 @@ static NON_RECORDABLE: &[&str] = &[
     "window.arrange.match.rotation", "window.arrange.match.all",
     "window.arrange.new.window.for.file",
     "window.panels.actions", "window.panels.adjustments", "window.panels.brushes",
+    "window.panels.brush.presets",
     "window.panels.channels", "window.panels.character", "window.panels.cloneSource",
     "window.panels.color", "window.panels.files", "window.panels.glyphs", "window.panels.gradients",
     "window.panels.histogram", "window.panels.history", "window.panels.info",

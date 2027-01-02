@@ -141,3 +141,141 @@ fn native_brush_tips_reject_bad_compressed_data() {
         assert!(decode(Kind::Brushes, Format::Native, &set).is_err());
     }
 }
+
+fn legacy(version: u16) -> Vec<u8> {
+    let mut bytes = [version.to_be_bytes(), 2u16.to_be_bytes()].concat();
+    for kind in [1u16, 2] {
+        let mut record = vec![0, 0, 0, 0, 0, 25];
+        if version == 2 {
+            record.extend_from_slice(&[0, 0, 0, 2, 0, 65, 0, 0]);
+        }
+        if kind == 1 {
+            for field in [17i16, 75, -45, 80] {
+                record.extend_from_slice(&field.to_be_bytes());
+            }
+        } else {
+            record.extend_from_slice(&[0; 9]);
+            for bound in [0u32, 0, 1, 2] {
+                record.extend_from_slice(&bound.to_be_bytes());
+            }
+            record.extend_from_slice(&[0, 8, 0, 42, 255]);
+        }
+        bytes.extend_from_slice(&kind.to_be_bytes());
+        bytes.extend_from_slice(&(record.len() as u32).to_be_bytes());
+        bytes.extend(record);
+    }
+    bytes
+}
+
+#[test]
+fn legacy_brush_records() {
+    use pictura_codec::preset_library::{item, number, object};
+    for version in [1, 2] {
+        let mut bytes = legacy(version);
+        let entries = decode(Kind::Brushes, Format::Abr, &bytes)
+            .unwrap()
+            .library
+            .entries;
+        let Payload::Procedural(settings) = &entries[0].payload else {
+            panic!()
+        };
+        let tip = item(settings, b"Brsh").and_then(object).unwrap();
+        assert_eq!(number(tip, b"Angl"), Some(-45.0));
+        assert_eq!(number(tip, b"Hrdn"), Some(80.0));
+        let Payload::Brush(sample) = &entries[1].payload else {
+            panic!()
+        };
+        assert_eq!(sample.coverage, [42, 255]);
+        assert_eq!(entries[1].name, if version == 2 { "A" } else { "Brush 2" });
+        bytes.pop();
+        assert!(decode(Kind::Brushes, Format::Abr, &bytes).is_err());
+    }
+}
+
+#[test]
+fn exchange_brushes() {
+    use pictura_codec::preset_library::{encode_abr, encode_pat, item, number};
+    let mut set = decode(Kind::Brushes, Format::Abr, &legacy(1))
+        .unwrap()
+        .library;
+    set.entries.push(Preset {
+        name: "Crayon ☼".into(),
+        payload: Payload::Procedural(preset(
+            "Old",
+            object("dTips", vec![("softness", ActionValue::Integer(70))]),
+        )),
+        opaque: vec![],
+    });
+    let Payload::Procedural(settings) = &mut set.entries[2].payload else {
+        panic!()
+    };
+    settings.items.push((
+        super::bristle_presets::key("Txtr"),
+        ActionValue::Descriptor(Box::new(object(
+            "Ptrn",
+            vec![("Idnt", ActionValue::Text(ID.into()))],
+        ))),
+    ));
+    let pat = encode_pat(&Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Tile".into(),
+            opaque: vec![],
+            payload: Payload::Pattern(pictura_codec::PatternPixels {
+                width: 2,
+                height: 1,
+                rgba: vec![12, 12, 12, 255, 91, 91, 91, 255],
+                pattern_id: ID.into(),
+            }),
+        }],
+    })
+    .unwrap();
+    let body = &pat[10..];
+    let mut tile = (body.len() as u32).to_be_bytes().to_vec();
+    tile.extend_from_slice(body);
+    tile.resize(tile.len().next_multiple_of(4), 0);
+    let mut encoded = encode_abr(&set).unwrap();
+    section(&mut encoded, b"patt", &tile);
+    assert_eq!(&encoded[..4], &[0, 10, 0, 1]);
+    let mut invalid = encoded.clone();
+    let mut malformed = vec![36];
+    malformed.extend_from_slice(ID.as_bytes());
+    malformed.resize(47, 0);
+    for bound in [0u32, 0, 5000, 5000] {
+        malformed.extend_from_slice(&bound.to_be_bytes());
+    }
+    malformed.extend_from_slice(&[0, 8, 255]);
+    let mut record = (malformed.len() as u32).to_be_bytes().to_vec();
+    record.extend(malformed);
+    record.resize(record.len().next_multiple_of(4), 0);
+    for _ in 0..6 {
+        section(&mut invalid, b"samp", &record);
+    }
+    assert!(decode(Kind::Brushes, Format::Abr, &invalid).is_err());
+    let read = decode(Kind::Brushes, Format::Abr, &encoded).unwrap();
+    assert_eq!(read.diagnostics.len(), 1);
+    assert!(read.diagnostics[0].message.contains("cannot be painted"));
+    let exported = encode_abr(&read.library).unwrap();
+    assert!(exported.windows(tile.len()).any(|data| data == tile));
+    let rows = &read.library.entries;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[2].name, "Crayon ☼");
+    let Payload::Brush(sample) = &rows[1].payload else {
+        panic!()
+    };
+    assert_eq!(sample.coverage, [42, 255]);
+    let Payload::Procedural(settings) = &rows[2].payload else {
+        panic!()
+    };
+    let tip = item(settings, b"Brsh")
+        .and_then(pictura_codec::preset_library::object)
+        .unwrap();
+    assert_eq!(number(tip, b"softness"), Some(70.0));
+    let native = encode_native(&read.library).unwrap();
+    assert_eq!(
+        decode(Kind::Brushes, Format::Native, &native)
+            .unwrap()
+            .library,
+        read.library
+    );
+}

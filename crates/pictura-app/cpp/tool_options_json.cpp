@@ -8,6 +8,7 @@
 
 #include "tools.h"
 
+#include <QtCore/QJsonDocument>
 #include <QtCore/QJsonValue>
 
 #include <type_traits>
@@ -327,6 +328,110 @@ struct PaintFields {
     BrushMediaOptions media;
 };
 
+template <typename F> void dynamicsFields(BrushDynamics& d, F&& f, bool preset = false)
+{
+    if (!preset || !d.lockScatter) {
+        f("scatter", d.scatter);
+        f("count", d.count);
+    }
+    if (!preset || !d.lockShape) {
+        f("sizeJitter", d.sizeJitter);
+        f("angleJitter", d.angleJitter);
+        f("roundnessJitter", d.roundnessJitter);
+        f("shapeEnabled", d.shapeEnabled);
+        f("sizeControl", d.sizeControl);
+        f("sizeFade", d.sizeFade);
+        f("minDiameter", d.minDiameter);
+        f("angleControl", d.angleControl);
+        f("angleFade", d.angleFade);
+        f("roundnessControl", d.roundnessControl);
+        f("roundnessFade", d.roundnessFade);
+        f("minRoundness", d.minRoundness);
+        f("tiltScale", d.tiltScale);
+        f("brushProjection", d.brushProjection);
+    }
+    if (!preset || !d.lockScatter) {
+        f("scatterEnabled", d.scatterEnabled);
+        f("scatterControl", d.scatterControl);
+        f("scatterFade", d.scatterFade);
+        f("bothAxes", d.bothAxes);
+        f("countControl", d.countControl);
+        f("countFade", d.countFade);
+        f("countJitter", d.countJitter);
+    }
+    if (!preset || !d.lockColor) {
+        f("colorEnabled", d.colorEnabled);
+        f("applyPerTip", d.applyPerTip);
+        f("fgBgJitter", d.fgBgJitter);
+        f("fgBgControl", d.fgBgControl);
+        f("fgBgFade", d.fgBgFade);
+        f("hueJitter", d.hueJitter);
+        f("saturationJitter", d.saturationJitter);
+        f("brightnessJitter", d.brightnessJitter);
+        f("purity", d.purity);
+    }
+    if (!preset || !d.lockTransfer) {
+        f("transferEnabled", d.transferEnabled);
+        f("opacityJitter", d.opacityJitter);
+        f("opacityControl", d.opacityControl);
+        f("opacityFade", d.opacityFade);
+        f("flowJitter", d.flowJitter);
+        f("flowControl", d.flowControl);
+        f("flowFade", d.flowFade);
+    }
+    if (!preset || !d.lockPose) {
+        f("poseEnabled", d.poseEnabled);
+        f("poseTiltX", d.poseTiltX);
+        f("poseTiltY", d.poseTiltY);
+        f("poseRotation", d.poseRotation);
+        f("posePressure", d.posePressure);
+        f("overrideTiltX", d.overrideTiltX);
+        f("overrideTiltY", d.overrideTiltY);
+        f("overrideRotation", d.overrideRotation);
+        f("overridePressure", d.overridePressure);
+    }
+    if (!preset) {
+        f("lockShape", d.lockShape);
+        f("lockScatter", d.lockScatter);
+        f("lockColor", d.lockColor);
+        f("lockTransfer", d.lockTransfer);
+        f("lockPose", d.lockPose);
+        f("lockTexture", d.lockTexture);
+        f("lockDual", d.lockDual);
+    }
+    if (!preset || !d.lockTexture) {
+        f("textureEnabled", d.textureEnabled);
+        f("texturePattern", d.texturePattern);
+        f("textureInvert", d.textureInvert);
+        f("textureScale", d.textureScale);
+        f("textureEachTip", d.textureEachTip);
+        f("textureMode", d.textureMode);
+        f("textureDepth", d.textureDepth);
+        f("textureMinDepth", d.textureMinDepth);
+        f("textureDepthJitter", d.textureDepthJitter);
+        f("textureDepthControl", d.textureDepthControl);
+        f("textureDepthFade", d.textureDepthFade);
+        f("textureBrightness", d.textureBrightness);
+        f("textureContrast", d.textureContrast);
+    }
+    if (!preset) {
+        f("protectTexture", d.protectTexture);
+    }
+    if (!preset || !d.lockDual) {
+        f("dualEnabled", d.dualEnabled);
+        f("dualMode", d.dualMode);
+        f("dualSize", d.dualSize);
+        f("dualHardness", d.dualHardness);
+        f("dualSpacing", d.dualSpacing);
+        f("dualScatter", d.dualScatter);
+        f("dualBothAxes", d.dualBothAxes);
+        f("dualCount", d.dualCount);
+        f("dualFlip", d.dualFlip);
+        f("dualTip", d.dualTip);
+        f("dualTipName", d.dualTipName);
+    }
+}
+
 template <typename F> void fields(PaintFields& o, F&& f)
 {
     f("size", o.size);
@@ -347,86 +452,7 @@ template <typename F> void fields(PaintFields& o, F&& f)
     f("penTip", o.penTip);
     f("aliased", o.aliased);
     f("wetEdges", o.wetEdges);
-    f("scatter", o.dynamics.scatter);
-    f("count", o.dynamics.count);
-    f("sizeJitter", o.dynamics.sizeJitter);
-    f("angleJitter", o.dynamics.angleJitter);
-    f("roundnessJitter", o.dynamics.roundnessJitter);
-    f("shapeEnabled", o.dynamics.shapeEnabled);
-    f("sizeControl", o.dynamics.sizeControl);
-    f("sizeFade", o.dynamics.sizeFade);
-    f("minDiameter", o.dynamics.minDiameter);
-    f("angleControl", o.dynamics.angleControl);
-    f("angleFade", o.dynamics.angleFade);
-    f("roundnessControl", o.dynamics.roundnessControl);
-    f("roundnessFade", o.dynamics.roundnessFade);
-    f("minRoundness", o.dynamics.minRoundness);
-    f("tiltScale", o.dynamics.tiltScale);
-    f("brushProjection", o.dynamics.brushProjection);
-    f("scatterEnabled", o.dynamics.scatterEnabled);
-    f("scatterControl", o.dynamics.scatterControl);
-    f("scatterFade", o.dynamics.scatterFade);
-    f("bothAxes", o.dynamics.bothAxes);
-    f("countControl", o.dynamics.countControl);
-    f("countFade", o.dynamics.countFade);
-    f("countJitter", o.dynamics.countJitter);
-    f("colorEnabled", o.dynamics.colorEnabled);
-    f("applyPerTip", o.dynamics.applyPerTip);
-    f("fgBgJitter", o.dynamics.fgBgJitter);
-    f("fgBgControl", o.dynamics.fgBgControl);
-    f("fgBgFade", o.dynamics.fgBgFade);
-    f("hueJitter", o.dynamics.hueJitter);
-    f("saturationJitter", o.dynamics.saturationJitter);
-    f("brightnessJitter", o.dynamics.brightnessJitter);
-    f("purity", o.dynamics.purity);
-    f("transferEnabled", o.dynamics.transferEnabled);
-    f("opacityJitter", o.dynamics.opacityJitter);
-    f("opacityControl", o.dynamics.opacityControl);
-    f("opacityFade", o.dynamics.opacityFade);
-    f("flowJitter", o.dynamics.flowJitter);
-    f("flowControl", o.dynamics.flowControl);
-    f("flowFade", o.dynamics.flowFade);
-    f("poseEnabled", o.dynamics.poseEnabled);
-    f("poseTiltX", o.dynamics.poseTiltX);
-    f("poseTiltY", o.dynamics.poseTiltY);
-    f("poseRotation", o.dynamics.poseRotation);
-    f("posePressure", o.dynamics.posePressure);
-    f("overrideTiltX", o.dynamics.overrideTiltX);
-    f("overrideTiltY", o.dynamics.overrideTiltY);
-    f("overrideRotation", o.dynamics.overrideRotation);
-    f("overridePressure", o.dynamics.overridePressure);
-    f("lockShape", o.dynamics.lockShape);
-    f("lockScatter", o.dynamics.lockScatter);
-    f("lockColor", o.dynamics.lockColor);
-    f("lockTransfer", o.dynamics.lockTransfer);
-    f("lockPose", o.dynamics.lockPose);
-    f("lockTexture", o.dynamics.lockTexture);
-    f("lockDual", o.dynamics.lockDual);
-    f("textureEnabled", o.dynamics.textureEnabled);
-    f("texturePattern", o.dynamics.texturePattern);
-    f("textureInvert", o.dynamics.textureInvert);
-    f("textureScale", o.dynamics.textureScale);
-    f("textureEachTip", o.dynamics.textureEachTip);
-    f("textureMode", o.dynamics.textureMode);
-    f("textureDepth", o.dynamics.textureDepth);
-    f("textureMinDepth", o.dynamics.textureMinDepth);
-    f("textureDepthJitter", o.dynamics.textureDepthJitter);
-    f("textureDepthControl", o.dynamics.textureDepthControl);
-    f("textureDepthFade", o.dynamics.textureDepthFade);
-    f("textureBrightness", o.dynamics.textureBrightness);
-    f("textureContrast", o.dynamics.textureContrast);
-    f("protectTexture", o.dynamics.protectTexture);
-    f("dualEnabled", o.dynamics.dualEnabled);
-    f("dualMode", o.dynamics.dualMode);
-    f("dualSize", o.dynamics.dualSize);
-    f("dualHardness", o.dynamics.dualHardness);
-    f("dualSpacing", o.dynamics.dualSpacing);
-    f("dualScatter", o.dynamics.dualScatter);
-    f("dualBothAxes", o.dynamics.dualBothAxes);
-    f("dualCount", o.dynamics.dualCount);
-    f("dualFlip", o.dynamics.dualFlip);
-    f("dualTip", o.dynamics.dualTip);
-    f("dualTipName", o.dynamics.dualTipName);
+    dynamicsFields(o.dynamics, f);
     f("noise", o.noise);
     f("smoothing", o.smoothing);
     f("bristleEnabled", o.bristleEnabled);
@@ -594,6 +620,30 @@ template <typename F> void eachGroup(F&& f)
 }
 
 } // namespace
+
+QString brushDynamicsJson(const BrushDynamics& dynamics)
+{
+    QJsonObject out;
+    auto copy = dynamics;
+    dynamicsFields(copy, Writer{out});
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+void restoreBrushDynamics(BrushDynamics& dynamics, const QJsonObject& values)
+{
+    const int pattern = dynamics.texturePattern;
+    const int scale = dynamics.textureScale;
+    // ABR descriptors may omit any default field. Reset only unlocked groups.
+    BrushDynamics defaults;
+    QJsonObject base;
+    dynamicsFields(defaults, Writer{base}, true);
+    dynamicsFields(dynamics, Reader{base}, true);
+    dynamicsFields(dynamics, Reader{values}, true);
+    if (dynamics.protectTexture) {
+        dynamics.texturePattern = pattern;
+        dynamics.textureScale = scale;
+    }
+}
 
 QJsonObject toolOptionsToJson(const ToolController& tools)
 {

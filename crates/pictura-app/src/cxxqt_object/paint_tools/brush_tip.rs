@@ -117,10 +117,38 @@ pub(super) fn brush_preset_from_tip(
             ActionValue::Integer(tip.roundness),
         ),
     ];
+    for (name, value) in [("flipX", options.flip_x), ("flipY", options.flip_y)] {
+        tip_items.push((
+            ActionKey::String(name.as_bytes().to_vec()),
+            ActionValue::Boolean(value),
+        ));
+    }
     let mut tip_class = ActionKey::Code(*b"Brsh");
     if let Some(bristle) = bristle {
         tip_class = ActionKey::String(b"dBrush".to_vec());
         tip_items.extend(bristle_items(bristle));
+    }
+    let procedural = sampled_tip.is_none() && tip.media.kind != 0;
+    if procedural {
+        let class = if tip.media.kind == 1 {
+            "dTips"
+        } else {
+            "airbrushTip"
+        };
+        tip_class = ActionKey::String(class.as_bytes().to_vec());
+        for (key, value) in [
+            ("shape", tip.media.shape),
+            ("softness", tip.media.softness),
+            ("distortion", tip.media.distortion),
+            ("granularity", tip.media.granularity),
+            ("spatterSize", tip.media.spatter_size),
+            ("spatterAmount", tip.media.spatter_amount),
+        ] {
+            tip_items.push((
+                ActionKey::String(key.as_bytes().to_vec()),
+                ActionValue::Integer(value),
+            ));
+        }
     }
     if options.capture_size {
         tip_items.push((ActionKey::Code(*b"Dmtr"), ActionValue::Integer(size)));
@@ -136,6 +164,50 @@ pub(super) fn brush_preset_from_tip(
             items: tip_items,
         })),
     )];
+    settings_items.push((
+        ActionKey::Code(*b"PDyn"),
+        ActionValue::Text(options.dynamics.to_string()),
+    ));
+    for (name, value) in [
+        ("airbrush", options.airbrush),
+        ("useTipDynamics", tip.dynamics.shape_enabled),
+        ("useScatter", tip.dynamics.scatter_enabled),
+        ("useColorDynamics", tip.dynamics.color_enabled),
+        ("usePaintDynamics", tip.dynamics.transfer_enabled),
+        ("useBrushPose", tip.dynamics.pose_enabled),
+        ("bothAxes", tip.dynamics.both_axes),
+    ] {
+        settings_items.push((
+            ActionKey::String(name.as_bytes().to_vec()),
+            ActionValue::Boolean(value),
+        ));
+    }
+    for (name, value) in [
+        ("sizeJitter", tip.size_jitter),
+        ("angleJitter", tip.angle_jitter),
+        ("roundnessJitter", tip.roundness_jitter),
+        ("scatter", tip.scatter),
+        ("count", tip.count),
+        ("countJitter", tip.dynamics.count_jitter),
+        ("minimumDiameter", tip.dynamics.min_diameter),
+        ("minimumRoundness", tip.dynamics.min_roundness),
+        ("tiltScale", tip.dynamics.tilt_scale),
+        ("hueJitter", tip.dynamics.hue_jitter),
+        ("opacityJitter", tip.dynamics.opacity_jitter),
+        ("flowJitter", tip.dynamics.flow_jitter),
+    ] {
+        settings_items.push((
+            ActionKey::String(name.as_bytes().to_vec()),
+            ActionValue::Integer(value),
+        ));
+    }
+    for (code, value) in [
+        (*b"Wtdg", tip.wet_edges),
+        (*b"Nose", tip.noise),
+        (*b"Rpt ", tip.smoothing),
+    ] {
+        settings_items.push((ActionKey::Code(code), ActionValue::Boolean(value)));
+    }
     if !options.capture_size {
         // Presets without this native marker historically use their sample
         // width or height when the diameter field is absent.
@@ -179,7 +251,9 @@ pub(super) fn brush_preset_from_tip(
         },
         items: settings_items,
     };
-    let payload = if bristle.is_some() {
+    let payload = if procedural {
+        Payload::Procedural(settings)
+    } else if bristle.is_some() {
         Payload::Bristle(settings)
     } else {
         let (width, height, coverage) = sampled_tip.unwrap_or_else(render_tip);

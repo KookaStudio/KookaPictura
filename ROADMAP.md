@@ -33,7 +33,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Filters | Shipped — 110 filters across the classic families; the roadmap names the remaining gaps |
 | Colour and painting | Shipped — ICC profiles, Assign Profile, Convert to Profile, colour settings, the brush engine |
 | Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate) and opens as a document or a smart object; the other vendor containers remain (#399) |
-| Panels | 20 of 22 populated; Gradients and Patterns are placeholders |
+| Panels | 21 of 23 populated, including Brush Presets. Gradients and Patterns are placeholders |
 | Automation | The control server, Rust command catalogue, Actions engine, command bus, Batch and droplets ship; scripting and plug-ins are open |
 | HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
 | Preset manager, Blend-If UI | Open |
@@ -563,7 +563,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Pattern Overlay Snap To Origin (#606)
 - [x] Bristle brushes (#607)
 - [x] Sampled and bristle tips from `.abr` versions 6, 7, 9 and 10, with searchable picker sections (#1520)
-- [ ] The Brush Presets panel, `.abr` export, and the remaining `.abr` content (#608)
+- [x] Brush Presets dock, legacy and modern `.abr` import, erodible tips, dynamics and best-effort `.abr` export (#608). Imported texture tiles are retained for re-export only
 - [x] Brush dynamics: the Control model, Shape Dynamics, Scattering,
       Texture, Dual Brush, Color Dynamics, Transfer, Brush Pose, per-set
       padlocks, Noise, Wet Edges, Smoothing, and Protect Texture (#492, #1734)

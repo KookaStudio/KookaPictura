@@ -10,6 +10,7 @@
 #include "../preset_manager.h"
 #include "../theme.h"
 #include "../tools.h"
+#include "../tool_options_json.h"
 #include "jump_slider.h"
 
 #include "api/paint_bridge.h"
@@ -400,9 +401,9 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
                                    [this] { newBrushGroup(); });
     menu_->addSeparator();
     auto* rename = addMenuAction(tr("Rename Brush\u2026"), "brushPickerActionRename",
-                                 [this] { renameBrush(); });
+                                 [this] { renameBrush(selectedRowIndex()); });
     auto* remove = addMenuAction(tr("Delete Brush\u2026"), "brushPickerActionDelete",
-                                 [this] { deleteBrush(); });
+                                 [this] { deleteBrush(selectedRowIndex()); });
     connect(menu_, &QMenu::aboutToShow, this, [this, newGroup, rename, remove] {
         const auto count = grid_->selectedRows().size();
         newGroup->setEnabled(count > 0);
@@ -700,7 +701,8 @@ void BrushPresetPicker::buildGrid()
         if (index < 0 || index >= kPresetCount) {
             if (showTip_) {
                 QPainter painter(&cell);
-                const QPixmap thumb = previewPixmap(row.preview, kCell - 6, ink);
+                const QPixmap thumb = row.preview.isNull() ? libraryIcon(row, kCell - 6)
+                                                             : previewPixmap(row.preview, kCell - 6, ink);
                 if (!thumb.isNull()) {
                     if (showStroke_) {
                         for (int x = 0; x + 2 < kCell; x += qMax(4, thumb.width() / 2)) {
@@ -807,23 +809,40 @@ void BrushPresetPicker::applyLibraryRow(int index)
         if (!values.value(QStringLiteral("keepSize")).toBool()) {
             paint_->setSize(qRound(numberValue("size", 25)));
         }
-        paint_->setHardness(100);
+        paint_->setHardness(qRound(numberValue("hardness", 100)));
         paint_->setRoundness(qRound(numberValue("roundness", 100)));
         paint_->setTipAngle(qRound(numberValue("angle", 0)));
         paint_->setSpacing(qRound(numberValue("spacing", 25)));
-        paint_->setFlip(false, false);
+        paint_->setFlip(values.value(QStringLiteral("flipX")).toBool(),
+                        values.value(QStringLiteral("flipY")).toBool());
+        paint_->setAirbrush(values.value(QStringLiteral("airbrush")).toBool());
         paint_->setGrain(0);
-        paint_->setWetEdges(false);
+        paint_->setWetEdges(values.value(QStringLiteral("wetEdges")).toBool());
+        paint_->setNoise(values.value(QStringLiteral("noise")).toBool());
+        paint_->setSmoothing(values.value(QStringLiteral("smoothing")).toBool());
         paint_->setPenTip(false);
         paint_->setAliased(false);
         paint_->setBristleEnabled(false);
-        applyPresetDynamics(*paint_, 0, 1, 0, 0, 0);
+        auto dynamics = paint_->dynamics();
+        restoreBrushDynamics(dynamics, values.value(QStringLiteral("dynamics")).toObject());
+        paint_->setDynamics(dynamics);
         const auto bristle = values.value(QStringLiteral("bristle")).toObject();
         const QColor fg(values.value(QStringLiteral("fgColor")).toString());
         if (controller_ && fg.isValid()) {
             controller_->setForeground(fg);
         }
-        if (bristle.isEmpty()) {
+        if (values.contains(QStringLiteral("media"))) {
+            paint_->setSampledPreset({});
+            BrushMediaOptions media;
+            media.kind = values.value(QStringLiteral("media")).toInt();
+            media.shape = values.value(QStringLiteral("shape")).toInt();
+            media.softness = values.value(QStringLiteral("softness")).toInt(media.softness);
+            media.distortion = values.value(QStringLiteral("distortion")).toInt(media.distortion);
+            media.granularity = values.value(QStringLiteral("granularity")).toInt(media.granularity);
+            media.spatterSize = values.value(QStringLiteral("spatterSize")).toInt(media.spatterSize);
+            media.spatterAmount = values.value(QStringLiteral("spatterAmount")).toInt(media.spatterAmount);
+            paint_->setMedia(media);
+        } else if (bristle.isEmpty()) {
             paint_->setSampledPreset(row.native,
                                      qRound(numberValue("sampleSize", paint_->size())),
                                      row.preview);
@@ -846,6 +865,7 @@ void BrushPresetPicker::applyLibraryRow(int index)
     }
     current_->setText(row.name);
     currentIndex_ = index;
+    emit presetChosen(index);
     recentRows_.removeAll(index);
     recentRows_.prepend(index);
     while (recentRows_.size() > 8) {
@@ -906,6 +926,50 @@ void BrushPresetPicker::applyPreset(int index)
     selectItemForIndex(row == rows.cend() ? -1 : int(row - rows.cbegin()));
 }
 
+QByteArray BrushPresetPicker::builtInBytes(int index, const QString& name)
+{
+    if (index < 0 || index >= kPresetCount) return {};
+    const auto& p = kPresets[index];
+    BrushDynamics d;
+    d.scatter = p.scatter;
+    d.count = p.count;
+    d.scatterEnabled = d.scatter > 0 || d.count > 1;
+    d.sizeJitter = p.sizeJitter;
+    d.angleJitter = p.angleJitter;
+    d.roundnessJitter = p.roundnessJitter;
+    d.shapeEnabled = d.sizeJitter || d.angleJitter || d.roundnessJitter;
+    const BrushPresetOptions options{
+        true, p.mode != nullptr, p.opacity, p.flow,
+        p.mode ? QString::fromLatin1(p.mode) : QString(),
+        p.color ? QString::fromLatin1(p.color) : QString(), brushDynamicsJson(d),
+        false, false, false};
+    const QByteArray empty;
+    auto tip = tipOf(p);
+    tip.dynamics = paintDynamics(d);
+    const auto result = brush_preset_from_tip(name, tip, options,
+        {reinterpret_cast<const std::uint8_t*>(empty.constData()), 0});
+    return QByteArray(reinterpret_cast<const char*>(result.data()), qsizetype(result.size()));
+}
+
+QPixmap BrushPresetPicker::libraryIcon(const PresetRow& row, int edge)
+{
+    const int index = row.values.value(QStringLiteral("index")).toInt(-1);
+    if (index >= 0 && index < kPresetCount) return tipIcon(tipOf(kPresets[index]), edge);
+    if (!row.preview.isNull()) {
+        return previewPixmap(row.preview, edge, QApplication::palette().color(QPalette::WindowText));
+    }
+    PaintOptions paint;
+    paint.setHardness(row.values.value(QStringLiteral("hardness")).toInt(100));
+    paint.setRoundness(row.values.value(QStringLiteral("roundness")).toInt(100));
+    paint.setTipAngle(row.values.value(QStringLiteral("angle")).toInt());
+    BrushMediaOptions media;
+    media.kind = row.values.value(QStringLiteral("media")).toInt();
+    media.shape = row.values.value(QStringLiteral("shape")).toInt();
+    media.softness = row.values.value(QStringLiteral("softness")).toInt(media.softness);
+    paint.setMedia(media);
+    return tipIcon(paintTip(paint), edge);
+}
+
 void BrushPresetPicker::newBrushPreset()
 {
     if (!paint_) {
@@ -932,10 +996,12 @@ void BrushPresetPicker::newBrushPreset()
     }
     const QString color = controller_ ? controller_->foreground().name(QColor::HexRgb)
                                       : QStringLiteral("#000000");
-    const PaintTip tip = paintTip(*paint_);
+    PaintTip tip = paintTip(*paint_);
+    tip.angle = paint_->tipAngle();
     const BrushPresetOptions options{
         dialog.captureSize(), dialog.includeToolSettings(), paint_->opacity(), paint_->flow(),
         paint_->mode(), dialog.includeColor() ? color : QString(),
+        brushDynamicsJson(paint_->dynamics()), paint_->flipX(), paint_->flipY(), paint_->airbrush(),
     };
     const QByteArray& sampled = paint_->sampledPreset();
     const ::rust::Slice<const std::uint8_t> sampleSlice{
@@ -962,9 +1028,8 @@ void BrushPresetPicker::newBrushPreset()
     applyLibraryRow(index);
 }
 
-void BrushPresetPicker::renameBrush()
+void BrushPresetPicker::renameBrush(int index)
 {
-    const int index = selectedRowIndex();
     auto rows = PresetStore::current().rows(PresetType::Brushes);
     if (index < 0 || index >= rows.size()) {
         return;
@@ -989,9 +1054,8 @@ void BrushPresetPicker::renameBrush()
     }
 }
 
-void BrushPresetPicker::deleteBrush()
+void BrushPresetPicker::deleteBrush(int index)
 {
-    const int index = selectedRowIndex();
     auto rows = PresetStore::current().rows(PresetType::Brushes);
     if (index < 0 || index >= rows.size()) {
         return;

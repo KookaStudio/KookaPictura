@@ -621,7 +621,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "window.panels.adjustments", path: &["Window", "Panels", "Adjustments"], label: "Adjustments", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "window.panels.animation", path: &["Window", "Panels", "Animation"], label: "Animation", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "window.panels.brushes", path: &["Window", "Panels", "Brush"], label: "Brush", shortcut: "F5", implemented: true, checkable: true },
-    CommandSpec { id: "window.panels.brush.presets", path: &["Window", "Panels", "Brush Presets"], label: "Brush Presets", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "window.panels.brush.presets", path: &["Window", "Panels", "Brush Presets"], label: "Brush Presets", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "window.panels.channels", path: &["Window", "Panels", "Channels"], label: "Channels", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "window.panels.character", path: &["Window", "Panels", "Character"], label: "Character", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "window.panels.characterStyles", path: &["Window", "Panels", "Character Styles"], label: "Character Styles", shortcut: "", implemented: true, checkable: true },

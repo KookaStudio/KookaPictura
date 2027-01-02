@@ -5,6 +5,9 @@
 namespace pictura {
 
 class ToolController;
+struct BrushDynamics;
+QString brushDynamicsJson(const BrushDynamics& dynamics);
+void restoreBrushDynamics(BrushDynamics& dynamics, const QJsonObject& values);
 
 // Every tool's options-bar settings as one JSON object for the session store,
 // keyed by option group ("move", "type", "brush", "blur", …), so they survive

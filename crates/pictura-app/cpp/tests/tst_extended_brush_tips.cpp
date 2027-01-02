@@ -3,6 +3,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtGui/QMouseEvent>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -275,6 +276,8 @@ private slots:
     void savedSampledPresetPreviewsAndPaints();
     void standardPresetsStillPaint();
     void brushPresetsButtonOpensPicker();
+    void browseSharedBrushes();
+    void restoreBrushSettings();
     void pickerMenuAndNewBrushDialog();
     void newBrushKeepsDabGeometry();
     void newBrushOptionsRoundTrip();
@@ -497,6 +500,106 @@ void ExtendedBrushTipsTest::standardPresetsStillPaint()
     fixture.draw(true);
     QCoreApplication::processEvents();
     QVERIFY(view->image() != beforeSoft);
+}
+
+void ExtendedBrushTipsTest::browseSharedBrushes()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* action = fixture.window->registry()->action(QStringLiteral("window.panels.brush.presets"));
+    QVERIFY(action && action->isEnabled() && action->isCheckable());
+    action->trigger();
+    auto* list = fixture.window->findChild<QListWidget*>(QStringLiteral("brushPresetsList"));
+    auto* preview = fixture.window->findChild<QLabel*>(QStringLiteral("brushPresetsStroke"));
+    QVERIFY(list && preview);
+    QTRY_VERIFY(list->isVisible());
+    QCOMPARE(list->count(), PresetStore::current().rows(PresetType::Brushes).size());
+    QVERIFY(list->count() > 1);
+    for (int i = 0; i < 6; ++i) {
+        auto* mode = fixture.window->findChild<QAction*>(QStringLiteral("brushPresetDisplay%1").arg(i));
+        QVERIFY(mode);
+        mode->trigger();
+        QCOMPARE(list->item(0)->icon().isNull(), i == 0);
+    }
+    fixture.paint->setSize(4999);
+    QCoreApplication::processEvents();
+    list->doItemsLayout();
+    list->scrollToTop();
+    auto* viewport = list->viewport();
+    const auto centre = list->visualItemRect(list->item(0)).intersected(viewport->rect()).center();
+    QVERIFY(viewport->rect().contains(centre));
+    QCOMPARE(list->itemAt(centre), list->item(0));
+    // The offscreen platform may not deliver a global cursor warp to the dock.
+    // Send the move through the viewport so the view still performs hit testing.
+    auto move = [viewport](QPoint point) {
+        QMouseEvent event(QEvent::MouseMove, point, viewport->mapToGlobal(point),
+                          Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &event);
+    };
+    move(QPoint(-1, -1));
+    QSignalSpy entered(list, &QListWidget::itemEntered);
+    move(centre);
+    QCOMPARE(entered.count(), 1);
+    QTRY_VERIFY(!preview->pixmap().isNull());
+    QTest::mouseClick(viewport, Qt::LeftButton, Qt::NoModifier, centre);
+    QVERIFY(fixture.paint->size() != 4999);
+    QVERIFY(list->isVisible());
+    fixture.options->brushPicker()->choosePresetForTest(1);
+    QCOMPARE(list->currentRow(), 1);
+}
+
+void ExtendedBrushTipsTest::restoreBrushSettings()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto& store = PresetStore::current();
+    QVERIFY(store.reset(PresetType::Brushes, false));
+    auto* paint = fixture.paint;
+    BrushMediaOptions media;
+    media.kind = 1;
+    media.shape = 2;
+    media.softness = 71;
+    paint->setTipAngle(35);
+    paint->setFlip(true, false);
+    paint->setAirbrush(true);
+    paint->setMedia(media);
+    BrushDynamics dynamics;
+    dynamics.shapeEnabled = true;
+    dynamics.sizeJitter = 37;
+    dynamics.colorEnabled = true;
+    dynamics.hueJitter = 26;
+    paint->setDynamics(dynamics);
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("My Crayon"), true));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString file = directory.filePath(QStringLiteral("tips.abr"));
+    const auto& rows = store.rows(PresetType::Brushes);
+    QString error;
+    QVERIFY2(savePresetFile(file, PresetType::Brushes, rows, &error), qPrintable(error));
+    const auto loaded = readPresetFile(file, PresetType::Brushes);
+    QVERIFY2(loaded.ok, qPrintable(loaded.diagnostics));
+    QCOMPARE(loaded.rows.size(), rows.size());
+    QCOMPARE(loaded.rows.first().name, rows.first().name);
+    QCOMPARE(loaded.rows.last().name, QStringLiteral("My Crayon"));
+    QVERIFY(store.replace(PresetType::Brushes, loaded.rows));
+    paint->setMedia({});
+    dynamics.sizeJitter = 0;
+    paint->setFlip(false, false);
+    paint->setAirbrush(false);
+    dynamics.hueJitter = 42;
+    dynamics.lockColor = true;
+    paint->setDynamics(dynamics);
+    fixture.options->brushPicker()->choosePresetForTest(int(loaded.rows.size() - 1));
+    QCOMPARE(paint->media().kind, 1);
+    QCOMPARE(paint->media().shape, 2);
+    QCOMPARE(paint->media().softness, 71);
+    QVERIFY(paint->flipX() && !paint->flipY());
+    QCOMPARE(paint->tipAngle(), 35);
+    QCOMPARE(paint->angle(), -35);
+    QVERIFY(paint->airbrush());
+    QCOMPARE(paint->dynamics().sizeJitter, 37);
+    QCOMPARE(paint->dynamics().hueJitter, 42);
+    QVERIFY(paint->sampledPreset().isEmpty());
 }
 
 void ExtendedBrushTipsTest::brushPresetsButtonOpensPicker()

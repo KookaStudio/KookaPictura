@@ -484,6 +484,8 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
         if (menu_) menu_->straightenRuler();
     });
     panels_->brushPanel()->setController(tools_);
+    optionsBar_->brushPicker()->hide();
+    optionsBar_->brushPicker()->bindPanel(panels_->brushPresetsPanel());
     connect(panels_->brushPanel(), &BrushPanel::brushPresetsRequested, this, [this]() {
         if (optionsBar_ && panels_->brushPanel()) {
             optionsBar_->brushPicker()->popUpUnder(panels_->brushPanel()->presetsButton());

@@ -15,7 +15,7 @@ use crate::{PatternPixels, PsdError};
 
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use asl::encode_asl;
-pub use brush::bristle_settings;
+pub use brush::{bristle_settings, encode_abr};
 pub use native::encode_native;
 pub use shape::ShapeMetadata;
 pub use style::{Style, StyleBlendOptions};
@@ -124,6 +124,7 @@ pub enum Payload {
     /// A bristle brush: its whole preset descriptor, tip included. Read the
     /// tip with [`bristle_settings`].
     Bristle(ActionDescriptor),
+    Procedural(ActionDescriptor),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
