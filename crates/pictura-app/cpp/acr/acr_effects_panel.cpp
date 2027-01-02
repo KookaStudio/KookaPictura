@@ -11,6 +11,7 @@ namespace pictura {
 AcrEffectsPanel::AcrEffectsPanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::PcvStyle;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
 

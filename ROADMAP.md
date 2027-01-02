@@ -579,7 +579,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       Hand, White Balance, Color Sampler, Targeted Adjustment, Crop, Straighten,
       Rotate, Adjustment Brush, Graduated Filter, Radial Filter, Spot Removal
       and Red Eye tools; tool state persists in the settings and the preview
-      has a Before/After toggle (#1484). It applies to an already-decoded image
+      has a Before/After toggle (#1484). The dialog supports editable Lens hue
+      ranges, per-panel defaults, reset to opening settings, Fit and reusable
+      Pictura Raw preset files (#473). It applies to an already-decoded image
       — it does not read a camera raw file. The dialog's header names the
       document filename and active layer and opens at about 90% of the main
       window height, centred and clamped to the screen.

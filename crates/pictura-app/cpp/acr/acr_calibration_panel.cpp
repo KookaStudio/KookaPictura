@@ -11,6 +11,7 @@ namespace pictura {
 AcrCalibrationPanel::AcrCalibrationPanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::ProcessVersion;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
 
@@ -26,21 +27,28 @@ AcrCalibrationPanel::AcrCalibrationPanel(AcrSettings* settings, QWidget* parent)
         settings_->setInt(acr::ProcessVersion, index == 1 ? 2010 : index == 2 ? 2003 : 2012);
         emit changed();
     });
-    processRow->addWidget(process);
     processRow->addStretch(1);
+    processRow->addWidget(process);
     column->addLayout(processRow);
 
     addCombo(column, acr::CameraProfile, tr("Camera Profile"),
              {tr("Embedded"), tr("Pictura Standard"), tr("Camera Matching")}, tr("Embedded"));
-    addSlider(column, acr::ShadowTint, tr("Shadows Tint"), -100, 100, 0, 0);
+    addSlider(column, acr::ShadowTint, tr("Shadows Tint"), -100, 100, 0, 0,
+              {Qt::green, Qt::gray, Qt::magenta});
 
     addSection(column, tr("Primary"));
-    addSlider(column, acr::RedHue, tr("Red Hue"), -100, 100, 0, 0);
-    addSlider(column, acr::RedSat, tr("Red Saturation"), -100, 100, 0, 0);
-    addSlider(column, acr::GreenHue, tr("Green Hue"), -100, 100, 0, 0);
-    addSlider(column, acr::GreenSat, tr("Green Saturation"), -100, 100, 0, 0);
-    addSlider(column, acr::BlueHue, tr("Blue Hue"), -100, 100, 0, 0);
-    addSlider(column, acr::BlueSat, tr("Blue Saturation"), -100, 100, 0, 0);
+    addSlider(column, acr::RedHue, tr("Red Hue"), -100, 100, 0, 0,
+              {Qt::magenta, Qt::red, Qt::yellow});
+    addSlider(column, acr::RedSat, tr("Red Saturation"), -100, 100, 0, 0,
+              {Qt::gray, Qt::red});
+    addSlider(column, acr::GreenHue, tr("Green Hue"), -100, 100, 0, 0,
+              {Qt::yellow, Qt::green, Qt::cyan});
+    addSlider(column, acr::GreenSat, tr("Green Saturation"), -100, 100, 0, 0,
+              {Qt::gray, Qt::green});
+    addSlider(column, acr::BlueHue, tr("Blue Hue"), -100, 100, 0, 0,
+              {Qt::cyan, Qt::blue, Qt::magenta});
+    addSlider(column, acr::BlueSat, tr("Blue Saturation"), -100, 100, 0, 0,
+              {Qt::gray, Qt::blue});
     column->addStretch(1);
 }
 

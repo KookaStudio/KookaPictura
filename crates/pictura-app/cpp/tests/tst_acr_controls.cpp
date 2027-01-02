@@ -5,6 +5,8 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QFile>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtGui/QMouseEvent>
 #include <QtWidgets/QApplication>
@@ -22,6 +24,8 @@
 #include "acr/acr_controls.h"
 #include "acr/acr_histogram.h"
 #include "acr/acr_panels.h"
+#include "acr/acr_library_panels.h"
+#include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
 #include "acr/acr_toolbar.h"
 #include "api/view_bridge.h"
@@ -117,6 +121,11 @@ private slots:
     void contrastTracksEndInDashes();
     void saturationTracksEndInSpectrum();
     void basicTracksIgnoreValue();
+    void editHueRanges();
+    void sliderFeedback();
+    void panelDefaultsAndReset();
+    void presetFiles();
+    void fitAndCompare();
 
 private:
     QString makeRasterLayer();
@@ -625,6 +634,135 @@ void AcrControlsTest::basicTracksIgnoreValue()
     AcrSlider other(QStringLiteral("Other"), -100.0, 100.0, 0.0);
     other.resize(300, 40);
     QVERIFY(!unchanged(&other));
+}
+
+void AcrControlsTest::editHueRanges()
+{
+    AcrSettings settings;
+    AcrLensPanel panel(&settings);
+    showPanel(panel);
+    const auto ranges = panel.findChildren<AcrRangeSlider*>();
+    QCOMPARE(ranges.size(), 2);
+    for (auto* range : ranges) {
+        auto* low = range->findChild<QDoubleSpinBox*>(QStringLiteral("acrLowerLimit"));
+        auto* high = range->findChild<QDoubleSpinBox*>(QStringLiteral("acrUpperLimit"));
+        QVERIFY(low && high);
+        low->selectAll();
+        QTest::keyClicks(low, QStringLiteral("21"));
+        low->interpretText();
+        QTest::keyClick(low, Qt::Key_Up);
+        QCOMPARE(range->low(), 22.0);
+        high->setValue(10);
+        QCOMPARE(range->high(), 22.0);
+        QCOMPARE(high->value(), 22.0);
+        const int pointer = 6 + qRound(0.22 * (range->width() - 12));
+        dragOn(range, QPoint(pointer, 28), QPoint(range->width(), 28));
+        QCOMPARE(high->value(), 100.0);
+        QCOMPARE(settings.intValue(range->highKey()), 100);
+        QCOMPARE(settings.intValue(range->objectName().toLatin1()), 22);
+    }
+}
+
+void AcrControlsTest::sliderFeedback()
+{
+    AcrSettings settings;
+    AcrBasicPanel panel(&settings);
+    showPanel(panel);
+    auto* slider = panel.findChild<AcrSlider*>(QString::fromLatin1(acr::Contrast));
+    QVERIFY(slider);
+    const QPoint pos(slider->width() * 3 / 4, 28);
+    const QPoint extent(slider->width() * 5 / 8, 32);
+    const auto neutral = slider->grab().toImage();
+    QTest::mousePress(slider, Qt::LeftButton, Qt::NoModifier, pos);
+    const auto pressed = slider->grab().toImage();
+    QVERIFY(pressed.pixelColor(extent) != neutral.pixelColor(extent));
+    QTest::mouseRelease(slider, Qt::LeftButton, Qt::NoModifier, pos);
+    const QPoint body(pos.x(), 33);
+    const QColor normal = slider->grab().toImage().pixelColor(body);
+    QVERIFY(pressed.pixelColor(body) != normal);
+    slider->setEnabled(false);
+    QVERIFY(slider->grab().toImage().pixelColor(body) != normal);
+}
+
+void AcrControlsTest::panelDefaultsAndReset()
+{
+    const QString initial = QStringLiteral("DPHL=18;DPPH=81;Ex12=1");
+    PicturaRawDialog dialog(nullptr, QString(), initial);
+    auto* tabs = dialog.tabBarForTest();
+    auto* caption = dialog.findChild<QLabel*>(QStringLiteral("acrPanelTitle"));
+    auto* defaults = dialog.findChild<QToolButton*>(QStringLiteral("acrPanelDefault"));
+    auto* reset = dialog.findChild<QToolButton*>(QStringLiteral("acrReset"));
+    QVERIFY(caption && defaults && reset);
+    for (int i = 0; i < tabs->count(); ++i) {
+        tabs->setCurrentIndex(i);
+        QCOMPARE(caption->text(), tabs->tabToolTip(i));
+    }
+    tabs->setCurrentIndex(5);
+    defaults->click();
+    QCOMPARE(dialog.settingsText(), QStringLiteral("Ex12=1"));
+    reset->click();
+    QCOMPARE(dialog.settingsText(), initial);
+    auto* purple = dialog.findChild<AcrRangeSlider*>(QString::fromLatin1(acr::DefringePurpleHueLo));
+    QVERIFY(purple);
+    QCOMPARE(purple->low(), 18.0);
+    QCOMPARE(purple->high(), 81.0);
+}
+
+void AcrControlsTest::presetFiles()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString path = directory.filePath(QStringLiteral("look.praw"));
+    const QString initial = QStringLiteral("Ex12=1.5;STHH=240");
+    PicturaRawDialog dialog(nullptr, QString(), initial);
+    auto* presets = dialog.findChild<AcrPresetsPanel*>();
+    auto* exposure = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::Exposure));
+    QVERIFY(presets && exposure);
+    QVERIFY(presets->savePreset(path));
+    QVERIFY(presets->applyPreset(QStringLiteral("Default")));
+    QCOMPARE(exposure->value(), 0.0);
+    QVERIFY(presets->loadPreset(path));
+    QCOMPARE(exposure->value(), 1.5);
+    QCOMPARE(dialog.settingsText(), initial);
+    QFile file(path);
+    for (const auto* invalid : {
+             "bad preset",
+             R"({"picturaRawVersion":1,"settings":"Ex12=oops"})",
+             R"({"picturaRawVersion":1,"settings":"Ex12=nan"})",
+             R"({"picturaRawVersion":1,"settings":"Crv =0,0,255"})",
+             R"({"picturaRawVersion":1,"settings":"DPHL=90;DPPH=40"})",
+         }) {
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QVERIFY(file.write(invalid) > 0);
+        file.close();
+        QVERIFY(!presets->loadPreset(path));
+        QCOMPARE(dialog.settingsText(), initial);
+        QCOMPARE(exposure->value(), 1.5);
+    }
+}
+
+void AcrControlsTest::fitAndCompare()
+{
+    AcrPreviewPane pane(nullptr, QString());
+    auto* fit = pane.findChild<QToolButton*>(QStringLiteral("acrZoomFit"));
+    QVERIFY(fit);
+    auto* level = pane.zoomEditForTest();
+    level->setText(QStringLiteral("200%"));
+    emit level->editingFinished();
+    QCOMPARE(level->text(), QStringLiteral("200%"));
+    fit->click();
+    QCOMPARE(level->text(), QStringLiteral("Fit"));
+    auto* compare = pane.previewToggleForTest();
+    pane.setPreviewEnabled(false);
+    QVERIFY(!compare->isChecked());
+    pane.setPreviewEnabled(true);
+    QVERIFY(compare->isChecked());
+    compare->click();
+    QVERIFY(!pane.previewEnabled());
+    QCOMPARE(compare->text(), QStringLiteral("Before"));
+    compare->click();
+    QVERIFY(pane.previewEnabled());
+    QCOMPARE(compare->text(), QStringLiteral("After"));
 }
 
 PICTURA_QT_TEST_MAIN(AcrControlsTest)

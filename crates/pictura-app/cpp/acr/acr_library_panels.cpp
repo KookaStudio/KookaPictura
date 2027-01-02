@@ -1,7 +1,13 @@
 #include "acr_library_panels.h"
 #include "acr_settings.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QSaveFile>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
@@ -10,6 +16,8 @@
 namespace pictura {
 
 namespace {
+
+constexpr qint64 kMaxPresetBytes = 1024 * 1024;
 
 struct AcrPreset {
     QString name;
@@ -116,10 +124,84 @@ AcrPresetsPanel::AcrPresetsPanel(AcrSettings* settings, QWidget* parent)
         list_->addItem(preset.name);
     }
     column->addWidget(list_, 1);
+    auto* actions = new QHBoxLayout;
+    auto* apply = new QPushButton(tr("Apply"), this);
+    apply->setObjectName(QStringLiteral("acrApplyPreset"));
+    apply->setEnabled(false);
+    auto* save = new QPushButton(tr("Save…"), this);
+    save->setObjectName(QStringLiteral("acrSavePreset"));
+    auto* load = new QPushButton(tr("Load…"), this);
+    load->setObjectName(QStringLiteral("acrLoadPreset"));
+    for (auto* button : {apply, save, load}) {
+        button->setAutoDefault(false);
+        actions->addWidget(button);
+    }
+    column->addLayout(actions);
+    connect(list_, &QListWidget::currentRowChanged, apply,
+            [apply](int row) { apply->setEnabled(row >= 0); });
+    connect(apply, &QPushButton::clicked, this, [this] {
+        if (const auto* item = list_->currentItem()) {
+            applyPreset(item->text());
+        }
+    });
+    const auto filter = tr("Pictura Raw preset (*.praw)");
+    connect(save, &QPushButton::clicked, this, [this, filter] {
+        QFileDialog dialog(this, tr("Save Pictura Raw Preset"), {}, filter);
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setDefaultSuffix(QStringLiteral("praw"));
+        if (dialog.exec() == QDialog::Accepted && !savePreset(dialog.selectedFiles().first())) {
+            QMessageBox::warning(this, tr("Pictura Raw"), tr("Could not save this preset."));
+        }
+    });
+    connect(load, &QPushButton::clicked, this, [this, filter] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Load Pictura Raw Preset"), {}, filter);
+        if (!path.isEmpty() && !loadPreset(path)) {
+            QMessageBox::warning(this, tr("Pictura Raw"), tr("Could not read this Pictura Raw preset."));
+        }
+    });
     connect(list_, &QListWidget::itemClicked, this,
             [this](QListWidgetItem* item) { applyPreset(item->text()); });
     connect(list_, &QListWidget::itemActivated, this,
             [this](QListWidgetItem* item) { applyPreset(item->text()); });
+}
+
+bool AcrPresetsPanel::savePreset(const QString& path) const
+{
+    const QJsonObject preset{{QStringLiteral("picturaRawVersion"), 1},
+                             {QStringLiteral("settings"), settings_->encode()}};
+    const auto bytes = QJsonDocument(preset).toJson();
+    if (bytes.size() > kMaxPresetBytes || !settings_->validPresetValues()) {
+        return false;
+    }
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+bool AcrPresetsPanel::loadPreset(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const auto bytes = file.read(kMaxPresetBytes + 1);
+    if (bytes.size() > kMaxPresetBytes) {
+        return false;
+    }
+    const auto preset = QJsonDocument::fromJson(bytes).object();
+    const auto text = preset.value(QStringLiteral("settings"));
+    if (file.error() != QFileDevice::NoError
+        || preset.value(QStringLiteral("picturaRawVersion")).toInt() != 1 || !text.isString()) {
+        return false;
+    }
+    // The bridge decoder tolerates broken segments. Our own files must round-trip exactly.
+    const auto decoded = AcrSettings::decode(text.toString());
+    if (decoded.encode() != text.toString() || !decoded.validPresetValues()) {
+        return false;
+    }
+    *settings_ = decoded;
+    list_->setCurrentRow(-1);
+    emit settingsReplaced();
+    return true;
 }
 
 QStringList AcrPresetsPanel::presetNames() const

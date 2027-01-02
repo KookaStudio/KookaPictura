@@ -57,4 +57,16 @@ AcrSplitToningPanel::AcrSplitToningPanel(AcrSettings* settings, QWidget* parent)
     column->addStretch(1);
 }
 
+void AcrSplitToningPanel::reloadFromSettings()
+{
+    AcrPanel::reloadFromSettings();
+    const auto refresh = [this](const QByteArray& hueKey, const QByteArray& satKey) {
+        auto* sat = findChild<AcrSlider*>(QString::fromLatin1(satKey));
+        const auto* hue = findChild<AcrSlider*>(QString::fromLatin1(hueKey));
+        sat->setRamp(saturationRamp(qRound(hue->value())));
+    };
+    refresh(acr::ToningHighlightHue, acr::ToningHighlightSat);
+    refresh(acr::ToningShadowHue, acr::ToningShadowSat);
+}
+
 } // namespace pictura

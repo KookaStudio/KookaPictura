@@ -11,6 +11,7 @@ namespace pictura {
 AcrTransformPanel::AcrTransformPanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::PerspectiveUpright;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
 

@@ -113,7 +113,7 @@ private:
     AcrValueField* field_ = nullptr;
 };
 
-// A slider with two pointers (a hue range). The readout is a `lo / hi` label.
+// A slider with two pointers (a hue range). Both endpoints are editable.
 class AcrRangeSlider : public QWidget {
     Q_OBJECT
 
@@ -162,7 +162,9 @@ private:
     QList<QColor> ramp_;
     int dragging_ = -1;
     QLabel* label_ = nullptr;
-    QLabel* value_ = nullptr;
+    AcrValueField* lowField_ = nullptr;
+    AcrValueField* highField_ = nullptr;
+    QLabel* slash_ = nullptr;
 };
 
 // Label + combo on one line.
@@ -235,6 +237,7 @@ public:
     void addSection(QVBoxLayout* column, const QString& text);
     void addSeparator(QVBoxLayout* column);
     virtual void reloadFromSettings();
+    void restoreDefaults();
 
 signals:
     void changed();
@@ -242,6 +245,7 @@ signals:
 
 protected:
     AcrSettings* settings_ = nullptr;
+    QList<QByteArray> settingKeys_;
 };
 
 } // namespace pictura

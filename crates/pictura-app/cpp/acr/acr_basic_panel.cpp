@@ -66,6 +66,7 @@ AcrBasicPanel::AcrBasicPanel(AcrSettings* settings, QWidget* parent,
     links->addStretch(1);
     auto* autoButton = new QPushButton(tr("Auto"), this);
     autoButton->setFlat(true);
+    autoButton->setToolTip(tr("Automatic tone analysis is unavailable. Restores Basic defaults."));
     auto* defaultButton = new QPushButton(tr("Default"), this);
     defaultButton->setFlat(true);
     links->addWidget(autoButton);
@@ -105,6 +106,7 @@ void AcrBasicPanel::resetBasic()
         {acr::Whites, false},    {acr::Blacks, false},   {acr::Clarity, false},
         {acr::Vibrance, false},  {acr::Saturation, false},
     };
+    settings_->remove(acr::WBal);
     // A raw source's white balance resets to the as-shot values, not 0.
     for (const BasicKey& entry : keys) {
         int value = 0;
@@ -118,10 +120,8 @@ void AcrBasicPanel::resetBasic()
         } else {
             settings_->setInt(entry.key, value);
         }
-        if (auto* slider = findChild<AcrSlider*>(QString::fromLatin1(entry.key))) {
-            slider->setValue(value);
-        }
     }
+    reloadFromSettings();
     emit changed();
 }
 

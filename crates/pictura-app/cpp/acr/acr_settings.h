@@ -33,6 +33,7 @@ public:
     void clear() { values_.clear(); }
     void remove(const QByteArray& key) { values_.remove(key); }
 
+    bool validPresetValues() const;
     QString encode() const;
     static AcrSettings decode(const QString& text);
 

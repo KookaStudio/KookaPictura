@@ -21,6 +21,8 @@ public:
 
     QStringList presetNames() const;
     bool applyPreset(const QString& name);
+    bool savePreset(const QString& path) const;
+    bool loadPreset(const QString& path);
     QListWidget* listForTest() const { return list_; }
 
 private:

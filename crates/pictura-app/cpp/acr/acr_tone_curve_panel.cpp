@@ -238,6 +238,7 @@ private:
 AcrToneCurvePanel::AcrToneCurvePanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::CurveRgb << acr::CurveRed << acr::CurveGreen << acr::CurveBlue;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
 

@@ -70,6 +70,7 @@ class AcrSplitToningPanel : public AcrPanel {
 
 public:
     explicit AcrSplitToningPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
 };
 
 class AcrLensPanel : public AcrPanel {

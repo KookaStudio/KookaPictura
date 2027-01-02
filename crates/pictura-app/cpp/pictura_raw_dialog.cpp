@@ -345,6 +345,42 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     buildControlPanels();
 
     right->addWidget(tabs_);
+    auto* heading = new QHBoxLayout;
+    heading->setContentsMargins(12, 0, 8, 0);
+    auto* caption = acrSection({}, settingsColumn);
+    caption->setObjectName(QStringLiteral("acrPanelTitle"));
+    caption->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    heading->addWidget(caption, 1);
+    auto* defaults = new QToolButton(settingsColumn);
+    defaults->setObjectName(QStringLiteral("acrPanelDefault"));
+    defaults->setText(tr("Default"));
+    defaults->setToolTip(tr("Restore defaults for this panel"));
+    heading->addWidget(defaults);
+    auto* reset = new QToolButton(settingsColumn);
+    reset->setObjectName(QStringLiteral("acrReset"));
+    reset->setText(tr("Reset"));
+    reset->setToolTip(tr("Restore all settings from when the dialog opened"));
+    heading->addWidget(reset);
+    right->addLayout(heading);
+    const auto syncHeading = [this, caption, defaults](int index) {
+        caption->setText(tabs_->tabToolTip(index));
+        auto* panel = controlPanels_.at(index);
+        // Basic and HSL already have centred links within the panel.
+        defaults->setVisible(!qobject_cast<AcrBasicPanel*>(panel)
+                             && !qobject_cast<AcrHslPanel*>(panel)
+                             && !qobject_cast<AcrPresetsPanel*>(panel)
+                             && !qobject_cast<AcrSnapshotsPanel*>(panel));
+    };
+    connect(tabs_, &QTabBar::currentChanged, this, syncHeading);
+    syncHeading(tabs_->currentIndex());
+    connect(defaults, &QToolButton::clicked, this, [this] {
+        controlPanels_.at(tabs_->currentIndex())->restoreDefaults();
+    });
+    connect(reset, &QToolButton::clicked, this, [this, opening = settings_] {
+        settings_ = opening;
+        syncPanels();
+    });
+
     auto* panelScroll = new PanelScroll(this);
     panelScroll->setObjectName(QStringLiteral("acrPanelScroll"));
     panelScroll->setWidgetResizable(true);
@@ -738,6 +774,7 @@ void PicturaRawDialog::buildControlPanels()
     const auto add = [this](AcrPanel* panel) {
         if (auto* layout = panel->layout()) {
             layout->setContentsMargins(12, 2, 8, 2);
+            layout->setSpacing(Theme::scaled(5));
         }
         stack_->insertWidget(controlPanels_.size(), panel);
         connect(panel, &AcrPanel::changed, this, &PicturaRawDialog::refresh);

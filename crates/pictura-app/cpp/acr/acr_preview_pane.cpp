@@ -9,6 +9,7 @@
 
 #include <QtCore/QRect>
 #include <QtCore/QSize>
+#include <QtCore/QSignalBlocker>
 #include <QtCore/QRectF>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
@@ -91,15 +92,25 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     zoomEdit_->setFixedWidth(58);
     zoomEdit_->setAlignment(Qt::AlignCenter);
     acrSelectValueOnClick(zoomEdit_);
+    zoomOut_->setToolTip(tr("Zoom out"));
+    zoomIn_->setToolTip(tr("Zoom in"));
+    zoomEdit_->setAccessibleName(tr("Zoom percentage"));
+    zoomEdit_->setToolTip(tr("Enter a percentage or Fit"));
+    auto* fit = new QToolButton(this);
+    fit->setObjectName(QStringLiteral("acrZoomFit"));
+    fit->setText(tr("Fit"));
+    fit->setToolTip(tr("Fit image in preview"));
+    connect(fit, &QToolButton::clicked, this, [this] { setZoom(0.0); });
     row->addWidget(zoomOut_);
     row->addWidget(zoomIn_);
     row->addWidget(zoomEdit_);
+    row->addWidget(fit);
     previewToggle_ = new QToolButton(this);
     previewToggle_->setObjectName(QStringLiteral("acrPreviewToggle"));
     previewToggle_->setCheckable(true);
     previewToggle_->setChecked(true);
-    previewToggle_->setText(tr("Preview"));
-    previewToggle_->setToolTip(tr("Preview the edits; turn off to compare the starting image"));
+    previewToggle_->setText(tr("After"));
+    previewToggle_->setToolTip(tr("Toggle between the opening image and the current edits"));
     row->addWidget(previewToggle_);
     row->addStretch(1);
 
@@ -155,6 +166,9 @@ void AcrPreviewPane::setPreviewEnabled(bool enabled)
         rawDetail_->tiles.clear();
     }
     previewEnabled_ = enabled;
+    const QSignalBlocker blocker(previewToggle_);
+    previewToggle_->setChecked(enabled);
+    previewToggle_->setText(enabled ? tr("After") : tr("Before"));
     pan_ = boundedPan(pan_);
     update();
 }

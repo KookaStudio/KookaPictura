@@ -4,6 +4,7 @@
 #include "theme.h"
 
 #include <QtCore/QtGlobal>
+#include <QtCore/QSignalBlocker>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -63,10 +64,20 @@ QPolygonF housePolygon(int cx)
     return house;
 }
 
-void drawHouse(QPainter& painter, int cx)
+void drawHouse(QPainter& painter, int cx, const QWidget& slider, bool active)
 {
     painter.setPen(Theme::tokenColor(QStringLiteral("border")));
-    painter.setBrush(Theme::tokenColor(QStringLiteral("content-control")));
+    const QColor accent = slider.palette().color(QPalette::Highlight);
+    if (!slider.isEnabled()) {
+        painter.setBrush(Theme::panelColor());
+    } else if (active) {
+        painter.setBrush(accent);
+    } else {
+        if (slider.underMouse()) {
+            painter.setPen(accent);
+        }
+        painter.setBrush(Theme::tokenColor(QStringLiteral("content-control")));
+    }
     painter.drawPolygon(housePolygon(cx));
 }
 
@@ -108,11 +119,6 @@ void drawGrooveOutline(QPainter& painter, const QRect& groove)
     painter.drawRoundedRect(QRectF(groove).adjusted(0.5, 0.5, -0.5, -0.5), 2.5, 2.5);
 }
 
-QString formatValue(double value, int decimals)
-{
-    return QString::number(value, 'f', decimals);
-}
-
 } // namespace
 
 void acrSelectValueOnClick(QLineEdit* edit)
@@ -138,7 +144,9 @@ AcrSlider::AcrSlider(const QString& label, double minimum, double maximum, doubl
       decimals_(decimals)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    setAttribute(Qt::WA_Hover);
     label_ = new QLabel(label, this);
+    label_->setCursor(Qt::SizeHorCursor);
     label_->installEventFilter(this);
     field_ = new AcrValueField(this);
     field_->setAccessibleName(label);
@@ -271,6 +279,9 @@ void AcrSlider::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    if (!isEnabled()) {
+        painter.setOpacity(0.5);
+    }
     const QRect groove(kHandleHalf, kTrackTop, qMax(1, width() - 2 * kHandleHalf), kTrackHeight);
 
     QPainterPath clip;
@@ -293,13 +304,20 @@ void AcrSlider::paintEvent(QPaintEvent*)
     painter.restore();
 
     drawGrooveOutline(painter, groove);
-    drawHouse(painter, handleX);
+    if (!valueFill_) {
+        // Keep the Basic ramps untinted, including the reciprocal Kelvin scale.
+        const int origin = xForValue(qBound(min_, defaultValue_, max_));
+        painter.fillRect(qMin(origin, handleX), groove.bottom() + 2, qAbs(origin - handleX),
+                         2, palette().color(QPalette::Highlight));
+    }
+    drawHouse(painter, handleX, *this, dragging_ || scrubbing_);
 }
 
 void AcrSlider::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
         dragging_ = true;
+        update();
         setFromX(event->position().toPoint().x());
         activateField();
         event->accept();
@@ -323,6 +341,7 @@ void AcrSlider::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton && dragging_) {
         dragging_ = false;
+        update();
         event->accept();
         return;
     }
@@ -338,6 +357,7 @@ bool AcrSlider::eventFilter(QObject* watched, QEvent* event)
         auto* mouse = static_cast<QMouseEvent*>(event);
         if (mouse->button() == Qt::LeftButton) {
             scrubbing_ = true;
+            update();
             scrubStartX_ = mouse->globalPosition().toPoint().x();
             scrubStartValue_ = value_;
             return true;
@@ -346,13 +366,14 @@ bool AcrSlider::eventFilter(QObject* watched, QEvent* event)
         auto* mouse = static_cast<QMouseEvent*>(event);
         const int dx = mouse->globalPosition().toPoint().x() - scrubStartX_;
         const double span = max_ - min_;
-        const double next = qBound(min_, scrubStartValue_ + dx * span / 200.0, max_);
-        setValue(next);
+        const double scale = std::pow(10.0, decimals_);
+        setValue(std::round((scrubStartValue_ + dx * span / 200.0) * scale) / scale);
         activateField();
         emit valueChanged();
         return true;
     } else if (event->type() == QEvent::MouseButtonRelease) {
         scrubbing_ = false;
+        update();
         return true;
     }
     return QWidget::eventFilter(watched, event);
@@ -364,14 +385,32 @@ AcrRangeSlider::AcrRangeSlider(const QString& label, double minimum, double maxi
       hi_(qBound(minimum, hi, maximum)), decimals_(decimals)
 {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    setAttribute(Qt::WA_Hover);
     label_ = new QLabel(label, this);
     setFocusPolicy(Qt::StrongFocus);
     setAccessibleName(label);
-    value_ = new QLabel(this);
-    value_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    value_->setText(QStringLiteral("%1 / %2").arg(formatValue(lo_, decimals_),
-                                                  formatValue(hi_, decimals_)));
-    setAccessibleDescription(tr("%1. Use Shift for the upper limit.").arg(value_->text()));
+    lowField_ = new AcrValueField(this);
+    highField_ = new AcrValueField(this);
+    slash_ = new QLabel(QStringLiteral("/"), this);
+    slash_->setAlignment(Qt::AlignCenter);
+    lowField_->setObjectName(QStringLiteral("acrLowerLimit"));
+    highField_->setObjectName(QStringLiteral("acrUpperLimit"));
+    for (auto* field : {lowField_, highField_}) {
+        const bool lower = field == lowField_;
+        field->setAccessibleName(lower ? tr("%1 lower limit").arg(label)
+                                       : tr("%1 upper limit").arg(label));
+        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        field->setFrame(false);
+        field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        field->setDecimals(decimals);
+        field->setRange(minimum, maximum);
+        field->setKeyboardTracking(false);
+        connect(field, &QDoubleSpinBox::valueChanged, this, [this, lower](double value) {
+            setValues(lower ? qMin(value, hi_) : lo_, lower ? hi_ : qMax(value, lo_));
+            emit valueChanged();
+        });
+    }
+    setValues(lo, hi);
 }
 
 double AcrRangeSlider::low() const
@@ -387,10 +426,13 @@ double AcrRangeSlider::high() const
 void AcrRangeSlider::setValues(double lo, double hi)
 {
     lo_ = qBound(min_, lo, max_);
-    hi_ = qBound(min_, hi, max_);
-    value_->setText(
-        QStringLiteral("%1 / %2").arg(formatValue(lo_, decimals_), formatValue(hi_, decimals_)));
-    setAccessibleDescription(tr("%1. Use Shift for the upper limit.").arg(value_->text()));
+    hi_ = qBound(lo_, hi, max_);
+    const QSignalBlocker blockLow(lowField_);
+    const QSignalBlocker blockHigh(highField_);
+    lowField_->setValue(lo_);
+    highField_->setValue(hi_);
+    setAccessibleDescription(tr("%1 / %2. Use Shift for the upper limit.")
+                                 .arg(lowField_->text(), highField_->text()));
     update();
 }
 
@@ -418,8 +460,12 @@ double AcrRangeSlider::valueForX(int x) const
 void AcrRangeSlider::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    label_->setGeometry(0, 0, qMax(0, width() - kFieldWidth), kRowHeight);
-    value_->setGeometry(width() - kFieldWidth, 0, kFieldWidth, kRowHeight);
+    constexpr int separator = 12;
+    const int left = width() - 2 * kFieldWidth - separator;
+    label_->setGeometry(0, 0, qMax(0, left), kRowHeight);
+    lowField_->setGeometry(left, 0, kFieldWidth, kRowHeight);
+    slash_->setGeometry(left + kFieldWidth, 0, separator, kRowHeight);
+    highField_->setGeometry(width() - kFieldWidth, 0, kFieldWidth, kRowHeight);
 }
 
 QSize AcrRangeSlider::sizeHint() const
@@ -431,6 +477,9 @@ void AcrRangeSlider::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    if (!isEnabled()) {
+        painter.setOpacity(0.5);
+    }
     const QRect groove(kHandleHalf, kTrackTop, qMax(1, width() - 2 * kHandleHalf), kTrackHeight);
 
     QPainterPath clip;
@@ -441,8 +490,11 @@ void AcrRangeSlider::paintEvent(QPaintEvent*)
     painter.restore();
 
     drawGrooveOutline(painter, groove);
-    drawHouse(painter, xForValue(lo_));
-    drawHouse(painter, xForValue(hi_));
+    const int low = xForValue(lo_);
+    const int high = xForValue(hi_);
+    painter.fillRect(low, groove.bottom() + 2, high - low, 2, palette().color(QPalette::Highlight));
+    drawHouse(painter, low, *this, dragging_ == 0);
+    drawHouse(painter, high, *this, dragging_ > 0);
 }
 
 void AcrRangeSlider::mousePressEvent(QMouseEvent* event)
@@ -452,7 +504,18 @@ void AcrRangeSlider::mousePressEvent(QMouseEvent* event)
         return;
     }
     const int x = event->position().toPoint().x();
-    dragging_ = qAbs(x - xForValue(lo_)) <= qAbs(x - xForValue(hi_)) ? 0 : 1;
+    const int low = xForValue(lo_);
+    const int high = xForValue(hi_);
+    if (low == high && qAbs(x - low) <= kHandleHalf) {
+        // Wait for the drag direction to distinguish overlapping pointers.
+        dragging_ = 2;
+        lowField_->setFocus(Qt::MouseFocusReason);
+        lowField_->selectAll();
+        update();
+        event->accept();
+        return;
+    }
+    dragging_ = low == high ? int(x > low) : int(qAbs(x - high) < qAbs(x - low));
     mouseMoveEvent(event);
 }
 
@@ -463,12 +526,21 @@ void AcrRangeSlider::mouseMoveEvent(QMouseEvent* event)
         return;
     }
     const double next = valueForX(event->position().toPoint().x());
+    if (dragging_ == 2) {
+        if (next == lo_) {
+            return;
+        }
+        dragging_ = next > lo_ ? 1 : 0;
+    }
     if (dragging_ == 0) {
         lo_ = qMin(next, hi_);
     } else {
         hi_ = qMax(next, lo_);
     }
     setValues(lo_, hi_);
+    auto* field = dragging_ == 0 ? lowField_ : highField_;
+    field->setFocus(Qt::MouseFocusReason);
+    field->selectAll();
     emit valueChanged();
     event->accept();
 }
@@ -477,6 +549,7 @@ void AcrRangeSlider::mouseReleaseEvent(QMouseEvent* event)
 {
     if (dragging_ >= 0) {
         dragging_ = -1;
+        update();
         event->accept();
         return;
     }
@@ -559,6 +632,7 @@ AcrSlider* AcrPanel::addSlider(QVBoxLayout* column, const QByteArray& key, const
                                double minimum, double maximum, int decimals, double defaultValue,
                                const QList<QColor>& ramp)
 {
+    settingKeys_ << key;
     const QByteArray stored = settings_->raw(key);
     const double value = stored.isEmpty() ? defaultValue : stored.toDouble();
     auto* slider = new AcrSlider(label, minimum, maximum, value, decimals, this);
@@ -583,6 +657,7 @@ AcrRangeSlider* AcrPanel::addRangeSlider(QVBoxLayout* column, const QByteArray& 
                                          double defaultLo, double defaultHi,
                                          const QList<QColor>& ramp)
 {
+    settingKeys_ << keyLo << keyHi;
     const QByteArray storedLo = settings_->raw(keyLo);
     const QByteArray storedHi = settings_->raw(keyHi);
     const double lo = storedLo.isEmpty() ? defaultLo : storedLo.toDouble();
@@ -608,6 +683,7 @@ AcrRangeSlider* AcrPanel::addRangeSlider(QVBoxLayout* column, const QByteArray& 
 AcrCombo* AcrPanel::addCombo(QVBoxLayout* column, const QByteArray& key, const QString& label,
                              const QStringList& items, const QString& defaultValue)
 {
+    settingKeys_ << key;
     const QString value = settings_->textValue(key, defaultValue);
     auto* combo = new AcrCombo(label, items, value, this);
     combo->setObjectName(QString::fromLatin1(key));
@@ -623,6 +699,7 @@ AcrCombo* AcrPanel::addCombo(QVBoxLayout* column, const QByteArray& key, const Q
 AcrCombo* AcrPanel::addEnumCombo(QVBoxLayout* column, const QByteArray& key, const QString& label,
                                  const QList<AcrEnumItem>& items)
 {
+    settingKeys_ << key;
     QStringList labels;
     labels.reserve(items.size());
     for (const AcrEnumItem& item : items) {
@@ -658,6 +735,7 @@ AcrCombo* AcrPanel::addEnumCombo(QVBoxLayout* column, const QByteArray& key, con
 AcrCheck* AcrPanel::addCheck(QVBoxLayout* column, const QByteArray& key, const QString& label,
                              bool defaultValue)
 {
+    settingKeys_ << key;
     const bool checked = settings_->boolValue(key, defaultValue);
     auto* check = new AcrCheck(label, checked, this);
     check->setObjectName(QString::fromLatin1(key));
@@ -710,6 +788,15 @@ void AcrCombo::reloadFromStored(const QByteArray& raw)
         combo_->setCurrentIndex(0);
         combo_->blockSignals(blocked);
     }
+}
+
+void AcrPanel::restoreDefaults()
+{
+    for (const auto& key : settingKeys_) {
+        settings_->remove(key);
+    }
+    reloadFromSettings();
+    emit changed();
 }
 
 void AcrPanel::reloadFromSettings()
