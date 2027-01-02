@@ -35,7 +35,7 @@ pub(super) struct SourceUpdate {
 impl SourceUpdate {
     pub(super) fn new(pending: &PendingRaw, stores: RawStores, update: Update) -> Self {
         let preview = matches!(&update, Update::Previews(_))
-            .then(|| (pending.preview.clone(), pending.preview_look.clone()));
+            .then(|| ((*pending.preview).clone(), pending.preview_look.clone()));
         Self {
             path: PathBuf::from(&pending.path),
             key: pending.key.clone(),

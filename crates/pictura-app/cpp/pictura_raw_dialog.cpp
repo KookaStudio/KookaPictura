@@ -31,7 +31,7 @@
 #include <QtCore/QMap>
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
-#include <QtCore/QTimer>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QScreen>
@@ -279,7 +279,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     if (asShot && use == RawOpenUse::OpenDocument) {
         openButton_ = buttons->button(QDialogButtonBox::Ok);
         updateOpenButton({});
-        qApp->installEventFilter(this);
+
         auto* saveImage = new QPushButton(tr("Save Image…"), this);
         saveImage->setObjectName(QStringLiteral("rawSaveImageButton"));
         saveImage->setEnabled(view_ != nullptr);
@@ -359,15 +359,14 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     status->addWidget(grip);
     root->addLayout(status);
 
-    refreshTimer_ = new QTimer(this);
-    refreshTimer_->setSingleShot(true);
-    refreshTimer_->setInterval(30);
-    connect(refreshTimer_, &QTimer::timeout, this, [this] {
-        if (renderPending_) {
-            renderPending_ = false;
-            render();
-            refreshTimer_->start();
-        }
+    qApp->installEventFilter(this);
+    if (isRawDocument())
+        connect(preview_, &AcrPreviewPane::frameReady, this, &PicturaRawDialog::updatePreviewIcon);
+    connect(preview_, &AcrPreviewPane::frameReady, histogram_, &AcrHistogram::setBins);
+    connect(preview_, &AcrPreviewPane::frameReady, toneCurve_, &AcrToneCurvePanel::setPreviewBins);
+    connect(preview_, &AcrPreviewPane::openingReady, this, [this](const QImage& image) {
+        if (auto* basic = findChild<AcrBasicPanel*>()) basic->setSourceImage(image);
+        if (auto* transform = findChild<AcrTransformPanel*>()) transform->setSourceImage(image);
     });
 
     if(isRawDocument())initializeRawSource();
@@ -423,6 +422,16 @@ void PicturaRawDialog::accept()
 
 bool PicturaRawDialog::eventFilter(QObject* watched,QEvent* event)
 {
+    if (event->type() == QEvent::MouseButtonPress) {
+        auto* widget = qobject_cast<QWidget*>(watched);
+        if (widget && isAncestorOf(widget)
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton)
+            preview_->setInteractive(true);
+    } else if ((event->type() == QEvent::MouseButtonRelease
+                   && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton)
+               || (watched == this && event->type() == QEvent::WindowDeactivate)) {
+        preview_->setInteractive(false);
+    }
     if(openButton_) {
         if(event->type()==QEvent::WindowDeactivate&&watched==this)updateOpenButton({});
         else if(event->type()==QEvent::KeyPress||event->type()==QEvent::KeyRelease) {
@@ -593,35 +602,20 @@ void PicturaRawDialog::buildControlPanels()
 
 void PicturaRawDialog::refresh()
 {
-    // Throttle: render at once when idle, then at most every 30 ms, with a
-    // trailing render so the last value of a drag is not dropped.
-    if (!refreshTimer_) {
-        render();
-        return;
-    }
-    if (refreshTimer_->isActive()) {
-        renderPending_ = true;
-        return;
-    }
     render();
-    refreshTimer_->start();
 }
 
 void PicturaRawDialog::render()
 {
-    auto* split=findChild<AcrSplitToningPanel*>();
-    const QString text=split?split->previewText():settings_.encode();
-    preview_->setSettingsText(text);
-    if (!beforeCaptured_ && !preview_->image().isNull()) {
+    auto* split = findChild<AcrSplitToningPanel*>();
+    const QString text = split ? split->previewText() : settings_.encode();
+    if (!beforeCaptured_) {
         beforeCaptured_ = true;
-        preview_->setBeforeImage(preview_->image());
-        if(auto* basic=findChild<AcrBasicPanel*>())basic->setSourceImage(preview_->image());
-        if(auto* transform=findChild<AcrTransformPanel*>())transform->setSourceImage(preview_->image());
+        preview_->setOpeningSettings(text);
+        histogram_->clear();
+        toneCurve_->setPreviewBins({});
     }
-    histogram_->setImage(preview_->image());
-    if (toneCurve_) {
-        toneCurve_->setPreviewImage(preview_->image());
-    }
+    preview_->setSettingsText(text);
 }
 
 void PicturaRawDialog::saveImage()

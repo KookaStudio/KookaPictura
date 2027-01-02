@@ -207,7 +207,7 @@ void AcrControlsTest::histogramStandsOutInEveryTheme()
 {
     const int original = window_->themeFamily();
     const auto restore = qScopeGuard([&] { window_->setThemeFamily(original); });
-    QImage image(8, 8, QImage::Format_RGB32);
+    QVector<quint32> bins(1024,0);
     for (int family = 0; family < Theme::kFamilyCount; ++family) {
         window_->setThemeFamily(family);
         const QString name = Theme::familyName(Theme::familyFromIndex(family));
@@ -222,12 +222,14 @@ void AcrControlsTest::histogramStandsOutInEveryTheme()
             return image.pixelColor(level + 1, image.height() - 5);
         };
 
-        image.fill(qRgb(100, 100, 100));
-        histogram.setImage(image);
+        bins.fill(0);
+        bins[100]=bins[356]=bins[612]=64;
+        histogram.setBins(bins);
         const double overlap = relativeLuminance(bar(100));
 
-        image.fill(qRgb(64, 128, 192));
-        histogram.setImage(image);
+        bins.fill(0);
+        bins[64]=bins[384]=bins[704]=64;
+        histogram.setBins(bins);
         QCOMPARE(plot->width(), 258);
         const bool light = background.lightness() > 127;
         for (int level : {64, 128, 192}) {

@@ -16,10 +16,6 @@ namespace pictura {
 
 class HistogramView;
 
-// A 256-bin luminance histogram of `image`, used by the histogram and the tone
-// curve's parametric graph.
-std::array<int, 256> acrLumaBins(const QImage& image);
-
 class AcrHistogram : public QWidget {
     Q_OBJECT
 
@@ -27,7 +23,7 @@ public:
     explicit AcrHistogram(QWidget* parent = nullptr);
 
     void placeClippingButtons(QToolButton* shadows, QToolButton* highlights);
-    void setImage(const QImage& image);
+    void setBins(const QVector<quint32>& bins);
     void clear();
 
     // The camera exposure readout beside the RGB values, one line each. An

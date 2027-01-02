@@ -13,22 +13,6 @@
 
 namespace pictura {
 
-std::array<int, 256> acrLumaBins(const QImage& image)
-{
-    std::array<int, 256> bins{};
-    if (image.isNull()) {
-        return bins;
-    }
-    const QImage src = image.convertToFormat(QImage::Format_RGB32);
-    for (int y = 0; y < src.height(); ++y) {
-        const QRgb* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
-        for (int x = 0; x < src.width(); ++x) {
-            bins[qGray(line[x])] += 1;
-        }
-    }
-    return bins;
-}
-
 AcrHistogram::AcrHistogram(QWidget* parent)
     : QWidget(parent)
 {
@@ -108,37 +92,21 @@ void AcrHistogram::clear()
     readout_->setText(defaultReadout_);
 }
 
-void AcrHistogram::setImage(const QImage& image)
+void AcrHistogram::setBins(const QVector<quint32>& bins)
 {
-    if (image.isNull()) {
+    if (bins.size() != 1024) {
         clear();
         return;
     }
-    QImage src = image;
-    if (src.width() > 512 || src.height() > 512) {
-        src = src.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation);
-    }
-    src = src.convertToFormat(QImage::Format_RGB32);
-
-    QVector<quint32> red(256, 0);
-    QVector<quint32> green(256, 0);
-    QVector<quint32> blue(256, 0);
-    quint64 sumR = 0;
-    quint64 sumG = 0;
-    quint64 sumB = 0;
-    quint64 count = 0;
-    for (int y = 0; y < src.height(); ++y) {
-        const QRgb* line = reinterpret_cast<const QRgb*>(src.constScanLine(y));
-        for (int x = 0; x < src.width(); ++x) {
-            const QRgb pixel = line[x];
-            ++red[qRed(pixel)];
-            ++green[qGreen(pixel)];
-            ++blue[qBlue(pixel)];
-            sumR += qRed(pixel);
-            sumG += qGreen(pixel);
-            sumB += qBlue(pixel);
-            ++count;
-        }
+    const auto red = bins.mid(0, 256);
+    const auto green = bins.mid(256, 256);
+    const auto blue = bins.mid(512, 256);
+    quint64 sumR = 0, sumG = 0, sumB = 0, count = 0;
+    for (int level = 0; level < 256; ++level) {
+        sumR += level * red[level];
+        sumG += level * green[level];
+        sumB += level * blue[level];
+        count += red[level];
     }
 
     QVector<HistogramView::Series> series;

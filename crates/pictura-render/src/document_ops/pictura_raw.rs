@@ -487,7 +487,7 @@ pub fn preview_pictura_raw(
             };
             crate::composite::render_smart_source(so, doc, preview, preview)?
         }
-        None => raster_preview_buffer(doc, layer, pw, ph),
+        None => raster_preview_buffer(doc, layer, pw, ph)?,
     };
     pictura_adjust::render_pictura_raw(&src, settings).ok()
 }
@@ -507,7 +507,7 @@ fn preview_size(w: u32, h: u32, max_dim: u32) -> (u32, u32) {
 
 /// The layer's raster channels sampled into a `pw`x`ph` RGBA buffer (grayscale
 /// replicated to RGB, alpha kept when present), for a not-yet-smart pixel layer.
-fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> PixelBuffer {
+fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> Option<PixelBuffer> {
     let w = layer.rect.width().max(0) as usize;
     let h = layer.rect.height().max(0) as usize;
     let color = doc.mode.color_channels() as usize;
@@ -522,7 +522,11 @@ fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> Pix
     let alpha = read(-1);
     let plane = pw as usize * ph as usize;
     let mut data = vec![0u8; plane * 4];
+    let token = pictura_core::job::current();
     for y in 0..ph as usize {
+        if token.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let sy = (y * h / ph as usize).min(h.saturating_sub(1));
         for x in 0..pw as usize {
             let sx = (x * w / pw as usize).min(w.saturating_sub(1));
@@ -544,12 +548,12 @@ fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> Pix
             data[3 * plane + di] = alpha.and_then(|d| d.get(si)).copied().unwrap_or(255);
         }
     }
-    PixelBuffer {
+    Some(PixelBuffer {
         width: pw,
         height: ph,
         channels: 4,
         data: data.into(),
-    }
+    })
 }
 
 #[cfg(test)]

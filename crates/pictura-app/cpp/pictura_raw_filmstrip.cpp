@@ -301,7 +301,12 @@ void PicturaRawDialog::stashCurrent()
     e.comparison = comparisonSettings_.encode();
     e.snapshots = findChild<AcrSnapshotsPanel*>()->serialize();
     e.loaded = true;
-    if (!preview_->image().isNull())
+    updatePreviewIcon();
+}
+
+void PicturaRawDialog::updatePreviewIcon()
+{
+    if (files_ && !preview_->image().isNull())
         for (int i = 0; i < files_->count(); ++i) {
             auto* item = files_->item(i);
             if (item->data(Qt::UserRole) == activePath_) {
@@ -380,6 +385,9 @@ bool PicturaRawDialog::activateSource(const QString& path)
     activePath_ = path;
     documentName_ = info.fileName();
     preview_->resetSource(view_, { }, true);
+    // Analysis must never use the previous file while the opening frame is pending.
+    findChild<AcrBasicPanel*>()->setSourceImage({});
+    findChild<AcrTransformPanel*>()->setSourceImage({});
     if (scratch_)
         delete scratch_;
     scratch_ = next == origin_ ? nullptr : next;
@@ -405,8 +413,7 @@ bool PicturaRawDialog::activateSource(const QString& path)
     settings_ = opening_;
     syncPanels();
     if (comparisonSettings_.encode() != opening_.encode()) {
-        preview_->setSettingsText(comparisonSettings_.encode());
-        preview_->setBeforeImage(preview_->image());
+        preview_->setBeforeSettings(comparisonSettings_.encode());
     }
     settings_ = edited;
     syncPanels();

@@ -24,6 +24,9 @@ pub(crate) fn apply(p: &mut Planes, d: &Detail) {
         let blurred = box_blur(&yplane, w, h, 1);
         let k = luminance as f32 / 100.0;
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let residual = blurred[i] - yplane[i];
             let edge = (residual.abs() * 5.0).min(1.0);
             let delta = residual * k * (1.0 - detail * edge - contrast * edge * edge);
@@ -42,6 +45,9 @@ pub(crate) fn apply(p: &mut Planes, d: &Detail) {
         let gain = amount as f32 / 100.0 * (0.5 + d.sharpen_detail.unwrap_or(25) as f32 / 200.0);
         let masking = d.sharpen_masking.unwrap_or(0) as f32 / 100.0;
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let detail = yplane[i] - blurred[i];
             let edge = (detail.abs() * 6.0).min(1.0);
             let mask = 1.0 - masking * (1.0 - edge);
@@ -61,6 +67,9 @@ pub(crate) fn apply(p: &mut Planes, d: &Detail) {
             let chroma: Vec<_> = channel.iter().zip(&y).map(|(a, b)| a - b).collect();
             let blurred = fractional_blur(&chroma, w, h, radius);
             for i in 0..n {
+                if i.is_multiple_of(16384) && super::cancelled() {
+                    return;
+                }
                 let residual = blurred[i] - chroma[i];
                 let weight = k * (1.0 - detail * (residual.abs() * 4.0).min(1.0));
                 channel[i] = (channel[i] + residual * weight).clamp(0.0, 1.0);

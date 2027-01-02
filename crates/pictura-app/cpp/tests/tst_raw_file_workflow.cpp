@@ -395,6 +395,11 @@ private slots:
             if (d->settingsText().contains("GDepth") || d->settingsText().contains(QString::fromLatin1(png.data().toBase64())))
                 return false;
             pane->setSettingsText(d->settingsText());
+            if (!QTest::qWaitFor([&] {
+                    const auto& frame = pane->image();
+                    return frame.size() == photo.size()
+                        && frame.pixelColor(1, 2).red() > frame.pixelColor(1, 9).red();
+                })) return false;
             const auto image = pane->image();
             if (image.size() != photo.size() || image.pixelColor(1, 2).red() <= image.pixelColor(1, 9).red())
                 return false;
@@ -439,8 +444,13 @@ private slots:
             d->syncRawSelection({ 0 });
             files->setCurrentRow(1);
             seen = d->settingsText().contains("Cr12=25") && !d->settingsText().contains("Shrp=40");
+            QImage oldFrame(16, 12, QImage::Format_RGB32);
+            oldFrame.fill(Qt::black);
+            d->findChild<AcrBasicPanel*>()->setSourceImage(oldFrame);
             files->setCurrentRow(2);
-            seen = seen && !d->settingsText().contains("Cr12=25");
+            const auto third = d->settingsText();
+            d->findChild<QPushButton*>("acrAutoTone")->click();
+            seen = seen && !third.contains("Cr12=25") && d->settingsText() == third;
             files->setCurrentRow(0);
             auto* preview = d->findChild<AcrPreviewPane*>();
             emit preview->comparisonRequested(true);

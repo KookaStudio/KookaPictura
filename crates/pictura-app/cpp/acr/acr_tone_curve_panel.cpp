@@ -422,9 +422,12 @@ void AcrToneCurvePanel::reloadCurve()
     syncFields();
 }
 
-void AcrToneCurvePanel::setPreviewImage(const QImage& image)
+void AcrToneCurvePanel::setPreviewBins(const QVector<quint32>& histogram)
 {
-    const auto bins = acrLumaBins(image);
+    std::array<int, 256> bins{};
+    if (histogram.size() == 1024) {
+        for (int i = 0; i < 256; ++i) bins[i] = int(histogram[768 + i]);
+    }
     graph_->setHistogram(bins);
     editor_->setBins(bins);
 }

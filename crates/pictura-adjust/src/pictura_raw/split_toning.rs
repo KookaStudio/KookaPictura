@@ -27,6 +27,9 @@ pub(crate) fn apply(p: &mut Planes, s: &SplitToning) {
     // ponytail: the crossover width and the fully saturated tint are a visible
     // approximation of Camera Raw's split toning, not a measured match.
     for i in 0..p.len() {
+        if i.is_multiple_of(16384) && super::cancelled() {
+            return;
+        }
         let (r, g, b) = (p.r[i] as f64, p.g[i] as f64, p.b[i] as f64);
         let y = pictura_color::rec601::luma(r, g, b).clamp(0.0, 1.0);
         let highlight_weight = smoothstep(pivot - CROSSOVER, pivot + CROSSOVER, y);

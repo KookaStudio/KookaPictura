@@ -32,6 +32,9 @@ pub(crate) fn apply(p: &mut Planes, h: &Hsl, grayscale: Option<bool>) {
     }
     let get = |a: &[Option<i32>; 8], i: usize| a[i].unwrap_or(0) as f64;
     for i in 0..p.len() {
+        if i.is_multiple_of(16384) && super::cancelled() {
+            return;
+        }
         let presence = presence(p.r[i], p.g[i], p.b[i]);
         if presence == 0.0 {
             continue;
@@ -63,6 +66,9 @@ pub(crate) fn apply(p: &mut Planes, h: &Hsl, grayscale: Option<bool>) {
 fn apply_grayscale(p: &mut Planes, h: &Hsl) {
     let any_mix = h.grayscale_mix.iter().any(|v| v.is_some_and(|x| x != 0));
     for i in 0..p.len() {
+        if i.is_multiple_of(16384) && super::cancelled() {
+            return;
+        }
         let presence = presence(p.r[i], p.g[i], p.b[i]);
         let (hue, _s, _l) = rgb_to_hsl(p.r[i] as f64, p.g[i] as f64, p.b[i] as f64);
         let mut gray = luma(p.r[i], p.g[i], p.b[i]) as f64;

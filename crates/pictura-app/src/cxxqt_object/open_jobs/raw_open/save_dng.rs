@@ -78,7 +78,7 @@ impl DngRequest {
             source: PathBuf::from(&pending.path),
             key: pending.key.clone(),
             record: pending.record.clone(),
-            preview: pending.preview.clone(),
+            preview: (*pending.preview).clone(),
             preview_look: pending.preview_look.clone(),
             as_shot: pending.source.as_shot,
             settings,

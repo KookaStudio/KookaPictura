@@ -23,6 +23,9 @@ pub(crate) fn apply(p: &mut Planes, c: &CameraCalibration) {
 
     if primaries {
         for i in 0..p.len() {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let (hue, s, l) = rgb_to_hsl(p.r[i] as f64, p.g[i] as f64, p.b[i] as f64);
             let (mut dh, mut ds) = (0.0, 0.0);
             for r in 0..3 {
@@ -49,6 +52,9 @@ pub(crate) fn apply(p: &mut Planes, c: &CameraCalibration) {
         // reference's shadow-tint curve is closed.
         let t = tint as f32 / 100.0 * 0.2;
         for i in 0..p.len() {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let luma = pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]);
             let shadow = (1.0 - luma).clamp(0.0, 1.0);
             p.r[i] = (p.r[i] + t * shadow).clamp(0.0, 1.0);

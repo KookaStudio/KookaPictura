@@ -140,12 +140,24 @@ pub fn develop_raw(
     look: &RawLook,
     white_balance: WhiteBalance,
 ) -> Result<DevelopedRgb, PsdError> {
+    let job = pictura_core::job::current();
+    let checkpoint = || {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            Err(PsdError::Cancelled)
+        } else {
+            Ok(())
+        }
+    };
+    checkpoint()?;
     let transform = white_balance_transform(&look.color, white_balance)?;
     let mut linear = to_pro_photo_exposed(camera, &transform, look.color.baseline_exposure);
+    checkpoint()?;
     if let Some(curve) = &look.color.profile_tone_curve {
         apply_profile_tone_curve(&mut linear.rgb, curve);
     }
+    checkpoint()?;
     let cropped = crop(linear.width, linear.height, &linear.rgb, &look.crop);
+    checkpoint()?;
     let oriented = orient(cropped, look.orientation);
     to_srgb16(oriented)
 }
@@ -249,11 +261,15 @@ fn orient(image: DevelopedRgb, orientation: u16) -> DevelopedRgb {
 
 fn to_srgb16(image: DevelopedRgb) -> Result<DevelopedRgb, PsdError> {
     let (width, height) = (image.width, image.height);
+    let job = pictura_core::job::current();
     let band = width * 3 * CONVERT_BAND_ROWS;
     let rgb: Vec<Vec<u16>> = image
         .rgb
         .par_chunks(band.max(1))
         .map(|chunk| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return Err(PsdError::Cancelled);
+            }
             let rows = chunk.len() / (width * 3);
             let bytes: Vec<u8> = chunk.iter().flat_map(|v| v.to_ne_bytes()).collect();
             // lcms2 profiles are not `Sync`; each band builds its own.

@@ -52,8 +52,7 @@ void PicturaRawDialog::buildToolbar()
     connect(preview_, &AcrPreviewPane::comparisonRequested, this, [this](bool swap) {
         const auto previous = comparisonSettings_;
         comparisonSettings_ = settings_;
-        render();
-        preview_->setBeforeImage(preview_->image());
+        preview_->setBeforeSettings(comparisonSettings_.encode());
         if (swap) {
             settings_ = previous;
             syncPanels();

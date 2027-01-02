@@ -77,6 +77,23 @@ void AcrPreviewPane::tabletEvent(QTabletEvent* event)
     event->accept();
 }
 
+void AcrPreviewPane::targetDelta(QPoint delta)
+{
+    if (referenceActive_ && colorReference_.isNull()) {
+        deferredTarget_ += delta;
+        return;
+    }
+    QColor color(gestureR_, gestureG_, gestureB_);
+    if (referenceActive_) {
+        const int x = qBound(
+            0, int(gestureStart_.x() * colorReference_.width()), colorReference_.width() - 1);
+        const int y = qBound(
+            0, int(gestureStart_.y() * colorReference_.height()), colorReference_.height() - 1);
+        color = colorReference_.pixelColor(x, y);
+    }
+    emit targetedDragged(delta.x(), delta.y(), color.red(), color.green(), color.blue());
+}
+
 void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
 {
     if ((event->button() == Qt::MiddleButton
@@ -151,15 +168,6 @@ void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
             event->accept();
             return;
         }
-    }
-    if (tool_ == AcrTool::TargetedAdjustment && !colorReference_.isNull()) {
-        auto color = colorReference_.pixelColor(
-            qBound(0, int(normalized.x() * colorReference_.width()), colorReference_.width() - 1),
-            qBound(
-                0, int(normalized.y() * colorReference_.height()), colorReference_.height() - 1));
-        r = color.red();
-        g = color.green();
-        b = color.blue();
     }
     switch (tool_) {
     case AcrTool::Zoom:
@@ -285,7 +293,7 @@ void AcrPreviewPane::mouseMoveEvent(QMouseEvent* event)
         if (tool_ == AcrTool::TargetedAdjustment) {
             const auto d = pos - gestureStartPos_;
             if (d.manhattanLength() >= 2) {
-                emit targetedDragged(d.x(), d.y(), gestureR_, gestureG_, gestureB_);
+                targetDelta(d);
                 gestureStartPos_ = pos;
             }
         }
@@ -368,7 +376,6 @@ void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
     }
     if (event->button() == Qt::LeftButton && gestureActive_) {
         gestureActive_ = false;
-        int r = gestureR_, g = gestureG_, b = gestureB_;
         normalizedAt(event->position().toPoint(), &gestureCurrent_);
         const QPointF a = gestureStart_;
         const QPointF c = gestureCurrent_;
@@ -417,8 +424,7 @@ void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
                 break;
             case AcrTool::TargetedAdjustment:
                 if (event->pos() != gestureStartPos_)
-                    emit targetedDragged(event->pos().x() - gestureStartPos_.x(),
-                        event->pos().y() - gestureStartPos_.y(), r, g, b);
+                    targetDelta(event->pos() - gestureStartPos_);
                 break;
             default:
                 break;

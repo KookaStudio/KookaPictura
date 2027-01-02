@@ -1030,3 +1030,14 @@ fn raw_depth_weights() {
     assert!(shifted[(10 * 21 + 10) * 3] > input[0]);
     assert_eq!(shifted[(10 * 21 + 11) * 3], input[0]);
 }
+
+#[test]
+fn raw_cancelled_development_stops() {
+    let token = pictura_core::job::JobProgress::new();
+    token.cancel();
+    let settings = settings_with(|s| s.basic.exposure = Some(1.0));
+    pictura_core::job::scope(&token, || {
+        assert!(render_pictura_raw(&gray(21, 21, 100), &settings).is_err());
+        assert!(render_pictura_raw_rgb16_sized(21, 21, &[25700; 21 * 21 * 3], &settings).is_err());
+    });
+}

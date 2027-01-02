@@ -26,6 +26,7 @@ class QLineEdit;
 class QMouseEvent;
 class QPainter;
 class QToolButton;
+class QTimer;
 class QWheelEvent;
 
 namespace pictura
@@ -44,6 +45,9 @@ public:
 
     // Re-render from the bridge with `text` as the settings.
     void setSettingsText(const QString& text);
+    void setInteractive(bool active);
+    void setBeforeSettings(const QString& text);
+    void setOpeningSettings(const QString& text);
     // Render the view's pending camera raw source instead of the layer.
     void setRawSource(bool raw) { rawSource_ = raw; }
     void setActiveTool(AcrTool tool);
@@ -67,6 +71,7 @@ public:
     void visualizeSpots(bool on)
     {
         visualize_ = on;
+        refreshDisplay();
         update();
     }
     void editCurrentCrop();
@@ -110,6 +115,9 @@ public:
     static QImage applyClipping(const QImage& image, bool shadow, bool highlight);
 
 signals:
+    void frameReady(const QVector<quint32>& bins);
+    void openingReady(const QImage& image);
+    void referenceReady();
     void pinSelected(int index);
     void pinMoved(int index, int handle, QPointF position);
     void guidePicked(QLineF line);
@@ -213,6 +221,21 @@ private:
     QImage beforeImage_;
     std::unique_ptr<RawDetail> rawDetail_;
     std::unique_ptr<RawDetail> comparisonDetail_;
+    std::unique_ptr<RawDetail> reference_;
+    std::unique_ptr<RawDetail> opening_;
+    std::unique_ptr<RawDetail> feedback_;
+    std::optional<QString> openingSettings_;
+    bool interactive_ = false;
+    bool referenceActive_ = false;
+    int displayFlags() const;
+    void refreshDisplay();
+    void requestFrame(std::unique_ptr<RawDetail>& stream, const QString& text, int edge, int flags);
+    void pollFrames();
+    void queueReference();
+    void targetDelta(QPoint delta);
+    QPoint deferredTarget_;
+    void retireFrames();
+    QTimer* frameTimer_ = nullptr;
     QToolButton* cycle_ = nullptr;
     int splitMode_ = 0;
     bool previewEnabled_ = true;

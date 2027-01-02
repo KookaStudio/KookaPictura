@@ -20,12 +20,18 @@ pub(crate) fn apply(p: &mut Planes, tools: &RawTools, depth: Option<&[u8]>) {
         return;
     }
     for spot in &tools.spots {
+        if super::cancelled() {
+            return;
+        }
         apply_spot(p, spot);
     }
     for eye in &tools.red_eyes {
         apply_red_eye(p, eye);
     }
     for local in &tools.locals {
+        if super::cancelled() {
+            return;
+        }
         apply_local(p, local, depth);
     }
 }
@@ -173,6 +179,9 @@ fn paint(p: &Planes, stroke: &RawStroke, mask: &mut [f32]) {
     let feather = (r * stroke.feather.clamp(0.0, 1.0)).max(1e-6);
     let (mut left, mut right, mut top, mut bottom) = (w, 0, h, 0);
     for &point in &stroke.points {
+        if super::cancelled() {
+            return;
+        }
         let [x, y] = at(point);
         left = left.min((x - r) as usize);
         top = top.min((y - r) as usize);
@@ -182,6 +191,9 @@ fn paint(p: &Planes, stroke: &RawStroke, mask: &mut [f32]) {
     let stride = right - left + 1;
     let mut coverage = vec![0.0f32; stride * (bottom - top + 1)];
     for &point in &stroke.points {
+        if super::cancelled() {
+            return;
+        }
         let b = at(point);
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
         let denom = (dx * dx + dy * dy).max(1e-12);
@@ -314,6 +326,9 @@ fn apply_local(p: &mut Planes, local: &RawLocalAdjustment, depth: Option<&[u8]>)
         );
     } else {
         for y in 0..h {
+            if super::cancelled() {
+                return;
+            }
             for x in 0..w {
                 mask[y * w + x] = match local.kind {
                     RawLocalKind::Brush => unreachable!(),
@@ -351,11 +366,17 @@ fn apply_local(p: &mut Planes, local: &RawLocalAdjustment, depth: Option<&[u8]>)
         }
     }
     for stroke in &local.strokes {
+        if super::cancelled() {
+            return;
+        }
         paint(p, stroke, &mut mask);
     }
     let sample = color(local.color);
     let wash = color(local.wash);
     for y in 0..h {
+        if super::cancelled() {
+            return;
+        }
         for x in 0..w {
             let i = y * w + x;
             let weight = mask[i];

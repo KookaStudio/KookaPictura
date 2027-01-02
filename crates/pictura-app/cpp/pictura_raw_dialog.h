@@ -114,6 +114,7 @@ private:
     void switchRawSource(int row);
     bool activateSource(const QString& path);
     void stashCurrent();
+    void updatePreviewIcon();
     bool restoreSource(const QString& path);
     void mergeFiles(bool hdr,bool panorama=false);
     AcrSettings cameraDefaults() const;
@@ -182,7 +183,6 @@ private:
     AcrToolOptions* toolOptions_ = nullptr;
     QList<AcrPanel*> controlPanels_;
     AcrToneCurvePanel* toneCurve_ = nullptr;
-    QTimer* refreshTimer_ = nullptr;
     QLabel* toolHint_ = nullptr;
     QLabel* saveStatus_ = nullptr;
     // A raw open's OK button; null in every other use.
@@ -194,7 +194,6 @@ private:
     AcrToolState toolState_;
     std::function<bool(QDialog&)> runner_;
     bool beforeCaptured_ = false;
-    bool renderPending_ = false;
     bool saveOnly_ = false;
     bool openAsObject_ = false;
 };

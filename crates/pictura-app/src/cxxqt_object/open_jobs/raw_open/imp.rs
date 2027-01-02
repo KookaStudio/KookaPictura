@@ -85,7 +85,7 @@ pub(in crate::cxxqt_object) struct PendingRaw {
     pub(super) path: String,
     pub(super) workflow: super::workflow::Workflow,
     pub(super) source: Arc<RawSource>,
-    pub(super) preview: CameraRgb,
+    pub(super) preview: Arc<CameraRgb>,
     pub(super) preview_look: RawLook,
     pub(super) seed: PicturaRawSettings,
     /// The file's settings-database key (its content hash).
@@ -248,7 +248,7 @@ pub(super) fn decode_with_record(
         workflow: Default::default(),
         path: path.to_string(),
         source: Arc::new(source),
-        preview,
+        preview: Arc::new(preview),
         preview_look,
         seed,
         key,

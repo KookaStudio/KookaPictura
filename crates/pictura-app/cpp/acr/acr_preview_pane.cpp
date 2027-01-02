@@ -17,7 +17,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QRectF>
-#include <QtCore/QElapsedTimer>
+
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
 #include <QtGui/QFont>
@@ -44,8 +44,7 @@ namespace
         = { 0.01, 0.03125, 0.0625, 0.125, 0.25, 0.333, 0.5, 0.667, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0 };
     constexpr int kRawZoomStepCount = sizeof(kZoomSteps) / sizeof(kZoomSteps[0]);
     constexpr int kDetailCropEdge = 2048;
-    constexpr int kDetailEditDelayMs = 100;
-    constexpr int kDetailPollMs = 30;
+    constexpr int kPollMs = 8;
 
     QPointF clampPan(const QPointF& pan, QSize scaled, QSize area)
     {
@@ -54,34 +53,42 @@ namespace
         return { qBound(-maxX, pan.x(), maxX), qBound(-maxY, pan.y(), maxY) };
     }
 
-    QSize nativePreviewSize(const RawPreviewDetail& detail, const QString& settings)
-    {
-        const auto size = raw_preview_dimensions(detail, settings);
-        return size.size() == 2 ? QSize(size[0], size[1]) : QSize();
-    }
 } // namespace
 
 struct AcrPreviewPane::RawDetail {
-    RawDetail(PictureView& view, const QString& path, bool raw, QWidget* pane)
+    RawDetail(PictureView& view, const QString& path, bool raw)
         : source(raw_preview_detail_new(view, path, raw))
     {
-        poll.setSingleShot(true);
-        QObject::connect(&poll, &QTimer::timeout, pane, [pane] { pane->update(); });
     }
+    ~RawDetail() { raw_preview_cancel(*source); }
 
+    void cancelDetail()
+    {
+        if (pending || requestedLevel < 0)
+            return;
+        poll.stop();
+        raw_preview_cancel(*source);
+        requestedLevel = -1;
+        levelSize = { };
+        tiles.clear();
+    }
     struct Tile {
         QRectF target;
         QImage image;
+        QImage display;
     };
 
     ::rust::Box<RawPreviewDetail> source;
-    QTimer poll;
-    QElapsedTimer lastEdit;
     QString currentSettings;
-    QString beforeSettings;
     QSize currentSize;
-    QSize beforeSize;
+    QImage display;
     quint64 generation = 0;
+    int edge = 0;
+    int flags = 0;
+    bool pending = false;
+    QTimer poll;
+    int requestedLevel = -1;
+    QSize levelSize;
     QList<Tile> tiles;
     QRect cachedTarget;
     QRect cachedArea;
@@ -93,6 +100,9 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     , view_(view)
     , path_(path)
 {
+    frameTimer_ = new QTimer(this);
+    frameTimer_->setInterval(kPollMs);
+    connect(frameTimer_, &QTimer::timeout, this, &AcrPreviewPane::pollFrames);
     setMinimumSize(240, 200);
     setFocusPolicy(Qt::StrongFocus);
     setAccessibleName(tr("Camera Raw preview"));
@@ -222,8 +232,8 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     highlightToggle_->hide();
     layout->addLayout(row);
 
-    connect(shadowToggle_, &QToolButton::toggled, this, [this](bool) { update(); });
-    connect(highlightToggle_, &QToolButton::toggled, this, [this](bool) { update(); });
+    connect(shadowToggle_, &QToolButton::toggled, this, [this](bool) { refreshDisplay(); });
+    connect(highlightToggle_, &QToolButton::toggled, this, [this](bool) { refreshDisplay(); });
     connect(
         previewToggle_, &QToolButton::toggled, this, [this](bool on) { setPreviewEnabled(on); });
     connect(zoomOut_, &QToolButton::clicked, this, [this] { stepZoom(-1); });
@@ -247,12 +257,20 @@ bool AcrPreviewPane::highlightClipping() const
 
 void AcrPreviewPane::resetSource(PictureView* view, const QString& path, bool raw)
 {
-    rawDetail_.reset();
-    comparisonDetail_.reset();
+    retireFrames();
     beforeImage_ = { };
     image_ = { };
     cropStart_.reset();
     cropBox_.reset();
+    interactive_ = false;
+    temporaryHand_ = false;
+    keyboardPoint_.reset();
+    imageRect_ = beforeRect_ = QRect();
+    if (pickerActive_) {
+        pickerActive_ = false;
+        emit picked(-1, -1, -1);
+    }
+    setActiveTool(tool_);
     guides_.clear();
     colorReference_ = { };
     clearColorSamples();
@@ -267,9 +285,10 @@ void AcrPreviewPane::setComparison(int mode)
 {
     setPreviewEnabled(true);
     splitMode_ = mode;
+    if (!mode && comparisonDetail_)
+        comparisonDetail_->cancelDetail();
     cycle_->setChecked(mode != 0);
-    if (!mode)
-        comparisonDetail_.reset();
+
     update();
 }
 
@@ -300,7 +319,10 @@ void AcrPreviewPane::setActiveTool(AcrTool tool)
     }
     scrubStart_.reset();
     zoomRegion_.reset();
+    const auto flags = displayFlags();
     tool_ = tool;
+    if (flags != displayFlags())
+        refreshDisplay();
     moving_.reset();
     movingSample_ = -1;
     guideStart_.reset();
@@ -317,16 +339,15 @@ void AcrPreviewPane::setActiveTool(AcrTool tool)
 
 void AcrPreviewPane::setPreviewEnabled(bool enabled)
 {
-    if (previewEnabled_ != enabled && rawDetail_) {
-        ++rawDetail_->generation;
-        rawDetail_->tiles.clear();
-    }
     if (!enabled) {
         splitMode_ = 0;
         cycle_->setChecked(false);
-        comparisonDetail_.reset();
     }
     previewEnabled_ = enabled;
+    if (!enabled && rawDetail_)
+        rawDetail_->cancelDetail();
+    if (enabled && !splitMode_ && comparisonDetail_)
+        comparisonDetail_->cancelDetail();
     previewToggle_->setIcon(
         pictura::icon(enabled ? QStringLiteral("layers.eyeOn") : QStringLiteral("layers.eyeOff")));
     previewToggle_->setAccessibleName(enabled ? tr("After") : tr("Before"));
@@ -339,17 +360,9 @@ void AcrPreviewPane::setPreviewEnabled(bool enabled)
 
 void AcrPreviewPane::setBeforeImage(const QImage& image)
 {
-    beforeImage_ = image;
     comparisonDetail_.reset();
+    beforeImage_ = image;
     update();
-    if (rawDetail_) {
-        if (!previewEnabled_) {
-            ++rawDetail_->generation;
-            rawDetail_->tiles.clear();
-        }
-        rawDetail_->beforeSettings = rawDetail_->currentSettings;
-        rawDetail_->beforeSize = rawDetail_->currentSize;
-    }
 }
 
 const QImage& AcrPreviewPane::displayedImage() const
@@ -366,8 +379,8 @@ QSize AcrPreviewPane::rawDetailSizeForTest() const
 QSize AcrPreviewPane::photoSize() const
 {
     if (rawDetail_) {
-        const QSize native = previewEnabled_ || beforeImage_.isNull() ? rawDetail_->currentSize
-                                                                      : rawDetail_->beforeSize;
+        const QSize native
+            = previewEnabled_ || beforeImage_.isNull() ? rawDetail_->currentSize : beforeSize();
         if (!native.isEmpty())
             return native;
     }
@@ -381,8 +394,9 @@ QRect AcrPreviewPane::imageArea() const
 
 QSize AcrPreviewPane::beforeSize() const
 {
-    return rawDetail_ && !rawDetail_->beforeSize.isEmpty() ? rawDetail_->beforeSize
-                                                           : beforeImage_.size();
+    return comparisonDetail_ && !comparisonDetail_->currentSize.isEmpty()
+        ? comparisonDetail_->currentSize
+        : beforeImage_.size();
 }
 
 QRect AcrPreviewPane::viewport(bool before) const
@@ -453,49 +467,242 @@ void AcrPreviewPane::clearColorSamples()
     update();
 }
 
+void AcrPreviewPane::retireFrames()
+{
+    frameTimer_->stop();
+    rawDetail_.reset();
+    comparisonDetail_.reset();
+    reference_.reset();
+    opening_.reset();
+    feedback_.reset();
+    openingSettings_.reset();
+    deferredTarget_ = { };
+    referenceActive_ = false;
+    colorReference_ = { };
+}
+
+int AcrPreviewPane::displayFlags() const
+{
+    return (shadowClipping() ? 1 : 0) | (highlightClipping() ? 2 : 0)
+        | (accessibility::colourBlindSafe() ? 4 : 0)
+        | (visualize_ && tool_ == AcrTool::SpotRemoval ? 8 : 0);
+}
+
+void AcrPreviewPane::refreshDisplay()
+{
+    if (rawDetail_)
+        setSettingsText(rawDetail_->currentSettings);
+    if (comparisonDetail_)
+        setBeforeSettings(comparisonDetail_->currentSettings);
+    update();
+}
+
+void AcrPreviewPane::requestFrame(
+    std::unique_ptr<RawDetail>& stream, const QString& text, int edge, int flags)
+{
+    if (!view_)
+        return;
+    if (!stream) {
+        stream = std::make_unique<RawDetail>(*view_, path_, rawSource_);
+        stream->poll.setSingleShot(true);
+        connect(&stream->poll, &QTimer::timeout, this, [this] { update(); });
+    }
+    auto& job = *stream;
+    if (job.currentSettings == text && job.edge == edge && job.flags == flags)
+        return;
+    job.currentSettings = text;
+    job.edge = edge;
+    job.flags = flags;
+    job.poll.stop();
+    job.pending = true;
+    // The old tiles still match the displayed frame until a replacement is published.
+    job.requestedLevel = -1;
+    job.levelSize = { };
+    if (&stream == &comparisonDetail_ && rawDetail_ && !rawDetail_->pending && !image_.isNull()
+        && rawDetail_->edge == edge && flags == rawDetail_->flags
+        && text == rawDetail_->currentSettings) {
+        // The opening frame and a copied comparison share pixels until either changes.
+        raw_preview_cancel(*job.source);
+        job.pending = false;
+        job.tiles.clear();
+        job.currentSize = rawDetail_->currentSize;
+        job.display = rawDetail_->display;
+        beforeImage_ = image_;
+        update();
+        return;
+    }
+    raw_preview_submit(*job.source, text, ++job.generation, edge, 0, flags);
+    if (!frameTimer_->isActive())
+        frameTimer_->start();
+}
+
+void AcrPreviewPane::setBeforeSettings(const QString& text)
+{
+    if (openingSettings_ && *openingSettings_ != text && !opening_) {
+        if (comparisonDetail_)
+            opening_ = std::move(comparisonDetail_);
+        else
+            requestFrame(opening_, *openingSettings_, kPreviewEdge, 0);
+    }
+    requestFrame(comparisonDetail_, text, kPreviewEdge, displayFlags());
+}
+
+void AcrPreviewPane::setOpeningSettings(const QString& text)
+{
+    openingSettings_ = text;
+}
+
 void AcrPreviewPane::sampleOriginalHue(bool active)
 {
-    colorReference_ = { };
-    if (!active || !view_ || !rawDetail_)
+    referenceActive_ = active;
+    if (!active) {
+        deferredTarget_ = { };
+        reference_.reset();
+        colorReference_ = { };
+        return;
+    }
+    queueReference();
+}
+
+void AcrPreviewPane::queueReference()
+{
+    if (!referenceActive_ || !rawDetail_)
         return;
     auto reference = AcrSettings::decode(rawDetail_->currentSettings);
     reference.remove(acr::GrayScale);
+    // Gray mix sliders have no effect on a color reference.
+    for (const char code : acr::kRangeCodes)
+        reference.remove(QByteArray("GM_") + code);
     const auto text = reference.encode();
-    colorReference_ = rawSource_ ? raw_preview(*view_, text, kPreviewEdge)
-                                 : view_->pictura_raw_preview(path_, text, kPreviewEdge);
+    if (reference_ && reference_->currentSettings == text)
+        return;
+    colorReference_ = { };
+    deferredTarget_ = { };
+    requestFrame(reference_, text, kPreviewEdge, 0);
+}
+
+void AcrPreviewPane::setInteractive(bool active)
+{
+    if (active == interactive_)
+        return;
+    interactive_ = active;
+    if (active) {
+        for (auto* stream : { rawDetail_.get(), comparisonDetail_.get() })
+            if (stream && stream->levelSize.isEmpty())
+                stream->cancelDetail();
+    }
+    if (!active && rawDetail_ && rawDetail_->edge > 0 && rawDetail_->edge < kPreviewEdge) {
+        // A short click can finish before its small preview. Let it race normal
+        // quality on a second bounded worker, keeping the visible tiles in place.
+        if (rawDetail_->pending && view_) {
+            if (!feedback_)
+                feedback_ = std::make_unique<RawDetail>(*view_, path_, rawSource_);
+            std::swap(feedback_->source, rawDetail_->source);
+            feedback_->generation = rawDetail_->generation;
+            feedback_->flags = rawDetail_->flags;
+            feedback_->currentSettings = rawDetail_->currentSettings;
+            feedback_->pending = true;
+        }
+        setSettingsText(rawDetail_->currentSettings);
+    }
+    update();
 }
 
 void AcrPreviewPane::setSettingsText(const QString& text)
 {
-    if (!view_) {
-        image_ = QImage();
-    } else {
-        if (!rawDetail_) {
-            rawDetail_ = std::make_unique<RawDetail>(*view_, path_, rawSource_, this);
+    if (openingSettings_ && !comparisonDetail_ && !opening_
+        && (*openingSettings_ != text || interactive_))
+        setBeforeSettings(*openingSettings_);
+    if (feedback_ && feedback_->pending
+        && (interactive_ || feedback_->currentSettings != text || feedback_->flags != displayFlags())) {
+        raw_preview_cancel(*feedback_->source);
+        feedback_->pending = false;
+    }
+    requestFrame(rawDetail_, text, interactive_ ? 192 : kPreviewEdge, displayFlags());
+    queueReference();
+}
+
+void AcrPreviewPane::pollFrames()
+{
+    auto receive = [&](std::unique_ptr<RawDetail>& stream, QImage& result) {
+        if (!stream || !stream->pending)
+            return false;
+        auto& job = *stream;
+        int status = raw_preview_ready(*job.source, job.generation);
+        if (!status)
+            return false;
+        job.pending = false;
+        if (status < 0) {
+            job.edge = 0;
+            return false;
         }
-        if (rawDetail_->currentSize.isEmpty() || rawDetail_->currentSettings != text) {
-            rawDetail_->currentSettings = text;
-            rawDetail_->currentSize = nativePreviewSize(*rawDetail_->source, text);
-            if (previewEnabled_) {
-                ++rawDetail_->generation;
-                rawDetail_->tiles.clear();
-                rawDetail_->lastEdit.start();
-            }
+        auto size = raw_preview_size(*job.source);
+        if (size.size() != 2)
+            return false;
+        const auto image = raw_preview_image(*job.source);
+        if (image.isNull())
+            return false;
+        job.tiles.clear();
+        job.currentSize = QSize(size[0], size[1]);
+        result = image;
+        job.display = (job.flags & 11) ? raw_preview_display(*job.source) : result;
+        return !result.isNull();
+    };
+    if (receive(reference_, colorReference_)) {
+        if (!deferredTarget_.isNull()) {
+            const auto delta = deferredTarget_;
+            deferredTarget_ = { };
+            targetDelta(delta);
         }
-        image_ = rawSource_ ? raw_preview(*view_, text, kPreviewEdge)
-                            : view_->pictura_raw_preview(path_, text, kPreviewEdge);
+        emit referenceReady();
+    }
+    QImage original;
+    if (receive(opening_, original)) {
+        opening_.reset();
+        openingSettings_.reset();
+        emit openingReady(original);
+    }
+    if (receive(comparisonDetail_, beforeImage_)) {
+        if (openingSettings_ && *openingSettings_ == comparisonDetail_->currentSettings) {
+            openingSettings_.reset();
+            emit openingReady(beforeImage_);
+        }
+        update();
+    }
+    auto publish = [&](RawDetail& frame) {
+        const auto data = raw_preview_histogram(*frame.source);
+        const QVector<quint32> bins(data.data(), data.data() + data.size());
         pan_ = boundedPan(pan_);
+        update();
+        emit frameReady(bins);
+    };
+    if (receive(rawDetail_, image_)) {
+        if (feedback_ && feedback_->pending) {
+            raw_preview_cancel(*feedback_->source);
+            feedback_->pending = false;
+        }
+        if (openingSettings_ && !comparisonDetail_ && !opening_
+            && *openingSettings_ == rawDetail_->currentSettings) {
+            openingSettings_.reset();
+            setBeforeSettings(rawDetail_->currentSettings);
+            emit openingReady(beforeImage_);
+        }
+        publish(*rawDetail_);
+    } else if (rawDetail_ && receive(feedback_, image_)) {
+        rawDetail_->tiles.clear();
+        rawDetail_->currentSize = feedback_->currentSize;
+        rawDetail_->display = feedback_->display;
+        publish(*feedback_);
     }
-    update();
-    if (pickerActive_) {
-        updatePicker(lastPickPos_);
-    }
+    if (!(feedback_ && feedback_->pending) && !(rawDetail_ && rawDetail_->pending)
+        && !(comparisonDetail_ && comparisonDetail_->pending)
+        && !(reference_ && reference_->pending) && !(opening_ && opening_->pending))
+        frameTimer_->stop();
 }
 
 void AcrPreviewPane::setPreviewImageForTest(const QImage& image)
 {
-    rawDetail_.reset();
-    comparisonDetail_.reset();
+    retireFrames();
     image_ = image;
     update();
 }
@@ -632,7 +839,9 @@ bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) con
         return image.pixelColor(x, y);
     };
     QColor color = sample(coarse, target);
-    if (auto* detail = before ? comparisonDetail_.get() : rawDetail_.get()) {
+    if (auto* detail = (before || (!previewEnabled_ && !beforeImage_.isNull()))
+            ? comparisonDetail_.get()
+            : rawDetail_.get()) {
         for (const auto& tile : detail->tiles) {
             if (!tile.target.contains(point))
                 continue;
@@ -704,7 +913,7 @@ bool AcrPreviewPane::drawRawDetail(QPainter& painter, const QRect& area, const Q
     const QRectF target = frame;
     const QRectF visible = target.intersected(QRectF(area));
     if (native.isEmpty() || visible.isEmpty()) {
-        detail.tiles.clear();
+        detail.cancelDetail();
         return false;
     }
 
@@ -714,30 +923,38 @@ bool AcrPreviewPane::drawRawDetail(QPainter& painter, const QRect& area, const Q
         && !detail.tiles.isEmpty()) {
         painter.setRenderHint(QPainter::SmoothPixmapTransform, zoom * std::ldexp(1.0, level) < 1.0);
         for (const auto& tile : detail.tiles) {
-            painter.drawImage(tile.target, displayPixels(tile.image));
+            painter.drawImage(tile.target, tile.display);
         }
         return true;
     }
     detail.tiles.clear();
     const double stride = std::ldexp(1.0, level);
     if (native.width() / stride <= coarse.width() && native.height() / stride <= coarse.height()) {
+        detail.cancelDetail();
         return false;
     }
-    if (detail.lastEdit.isValid() && detail.lastEdit.elapsed() < kDetailEditDelayMs) {
-        if (!detail.poll.isActive())
-            detail.poll.start(kDetailEditDelayMs);
+    if (interactive_ || detail.pending || detail.edge <= 0)
         return false;
+    if (detail.requestedLevel != level) {
+        detail.requestedLevel = level;
+        detail.levelSize = { };
+        raw_preview_submit(*detail.source, settings, ++detail.generation, 0, level, detail.flags);
     }
-
-    const auto size
-        = raw_preview_detail_prepare(*detail.source, settings, detail.generation, level);
-    if (size.size() != 2)
-        return false;
-    if (!size[0] || !size[1]) {
-        if (!detail.poll.isActive())
-            detail.poll.start(kDetailPollMs);
-        return false;
+    if (detail.levelSize.isEmpty()) {
+        const auto status = raw_preview_ready(*detail.source, detail.generation);
+        if (!status) {
+            if (!detail.poll.isActive())
+                detail.poll.start(kPollMs);
+            return false;
+        }
+        if (status < 0)
+            return false;
+        const auto size = raw_preview_size(*detail.source);
+        if (size.size() != 2 || size[0] <= 0 || size[1] <= 0)
+            return false;
+        detail.levelSize = QSize(size[0], size[1]);
     }
+    const int size[] = { detail.levelSize.width(), detail.levelSize.height() };
 
     detail.cachedTarget = frame;
     detail.cachedArea = area;
@@ -761,11 +978,15 @@ bool AcrPreviewPane::drawRawDetail(QPainter& painter, const QRect& area, const Q
             }
             const QRectF placement(
                 target.topLeft() + QPointF(x * sx, y * sy), QSizeF(width * sx, height * sy));
-            detail.tiles.append(RawDetail::Tile { placement, image });
+            const QImage display = (detail.flags & 11)
+                ? raw_preview_display_crop(*detail.source, x, y, width, height)
+                : image;
+            detail.tiles.append(
+                RawDetail::Tile { placement, image, display.isNull() ? image : display });
         }
     }
     for (const auto& tile : detail.tiles) {
-        painter.drawImage(tile.target, displayPixels(tile.image));
+        painter.drawImage(tile.target, tile.display);
     }
     return !detail.tiles.isEmpty();
 }
@@ -799,24 +1020,25 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
         const double sx = double(image.width()) / target.width();
         const double sy = double(image.height()) / target.height();
         const QPointF offset = visible.topLeft() - target.topLeft();
-        painter.drawImage(visible, displayPixels(image),
+        painter.drawImage(visible,
+            detail ? (detail->display.isNull() ? image : detail->display) : displayPixels(image),
             QRectF(offset.x() * sx, offset.y() * sy, visible.width() * sx, visible.height() * sy));
     };
     const QRect before = viewport(true);
     const QRect after = viewport(false);
     if (!before.isEmpty()) {
-        if (rawDetail_ && !comparisonDetail_) {
-            comparisonDetail_ = std::make_unique<RawDetail>(*view_, path_, rawSource_, this);
-        }
         draw(before, beforeRect_, beforeImage_, comparisonDetail_.get(), beforeSize(),
-            rawDetail_ ? rawDetail_->beforeSettings : QString());
+            comparisonDetail_ ? comparisonDetail_->currentSettings : QString());
         drawOverlays(painter, beforeRect_);
     }
-    draw(after, imageRect_, source, rawDetail_.get(), photoSize(),
-        !rawDetail_                                      ? QString()
-            : (previewEnabled_ || beforeImage_.isNull()) ? rawDetail_->currentSettings
-                                                         : rawDetail_->beforeSettings);
+    auto* active
+        = (!previewEnabled_ && !beforeImage_.isNull()) ? comparisonDetail_.get() : rawDetail_.get();
+    draw(after, imageRect_, source, active, photoSize(),
+        active ? active->currentSettings : QString());
     updateSamples();
+    // Geometry and visible detail tiles can both change under a stationary picker.
+    if (pickerActive_)
+        updatePicker(lastPickPos_);
     drawOverlays(painter, imageRect_);
     painter.setClipRect(area);
     if (!before.isEmpty()) {

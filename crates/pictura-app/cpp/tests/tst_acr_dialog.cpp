@@ -92,6 +92,9 @@ private slots:
     void cancelAppliesNothing();
     void previewNavigation();
     void previewComparisonIcons();
+    void previewQueued();
+    void previewOwnership();
+    void previewProgressive();
     void previewDetailZoom();
     void wheelStepsPreviewZoom();
     void tabStripFitsIcons();
@@ -359,6 +362,7 @@ void AcrDialogTest::splitToningHighlightsChangeThePreview()
     QVERIFY(view->rasterize_fill_content(path));
 
     PicturaRawDialog dialog(view, path, QString(), nullptr);
+    QTRY_VERIFY(!dialog.previewPaneForTest()->image().isNull());
     const QImage initial = dialog.previewPaneForTest()->image();
     QVERIFY(!initial.isNull());
     QVERIFY(setSlider(&dialog, acr::ToningHighlightHue, 230));
@@ -430,7 +434,7 @@ void AcrDialogTest::previewPaneAndHistogram()
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     AcrPreviewPane* pane = dialog.previewPaneForTest();
     AcrHistogram* hist = dialog.histogramForTest();
-    QCOMPARE(hist->seriesCountForTest(), 3);
+    QTRY_COMPARE(hist->seriesCountForTest(), 3);
 
     const QImage initial = pane->image();
     QVERIFY(setSlider(&dialog, acr::Exposure, 1.5));
@@ -565,6 +569,91 @@ void AcrDialogTest::previewComparisonIcons()
     QCOMPARE(dialog.settingsText(), edited);
 }
 
+void AcrDialogTest::previewQueued()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, { });
+    auto* pane = dialog.previewPaneForTest();
+    auto* histogram = dialog.histogramForTest();
+    QVERIFY(pane->image().isNull());
+    QSignalSpy frames(pane, &AcrPreviewPane::frameReady);
+    QSignalSpy hue(pane, &AcrPreviewPane::referenceReady);
+    histogram->setPickerColor(7, 8, 9);
+    for (double value : { 1., 2., -2. })
+        QVERIFY(setSlider(&dialog, acr::Exposure, value));
+    pane->sampleOriginalHue(true);
+    QCOMPARE(hue.count(), 0);
+    QCOMPARE(frames.count(), 0);
+    QTRY_COMPARE(frames.count(), 1);
+    QTRY_COMPARE(hue.count(), 1);
+    QVERIFY(pane->image().pixelColor(0, 0).red() < 128);
+    QCOMPARE(histogram->seriesCountForTest(), 3);
+    QCOMPARE(histogram->readoutForTest(), QStringLiteral("R: 7  G: 8  B: 9"));
+    histogram->setPickerColor(-1, -1, -1);
+    QVERIFY(histogram->readoutForTest() != QStringLiteral("R: 7  G: 8  B: 9"));
+}
+
+void AcrDialogTest::previewOwnership()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    AcrPreviewPane pane(view, path);
+    QSignalSpy frames(&pane, &AcrPreviewPane::frameReady);
+    AcrSettings dark;
+    dark.setDouble(acr::Exposure, -2.);
+    pane.setSettingsText(dark.encode());
+    pane.resetSource(view, path, false);
+    pane.setSettingsText({ });
+    pane.setBeforeSettings(dark.encode());
+    pane.setPreviewEnabled(false);
+    {
+        AcrPreviewPane temporary(view, path);
+        temporary.setSettingsText({ });
+        temporary.sampleOriginalHue(true);
+    }
+    QTRY_COMPARE(frames.count(), 1);
+    QTRY_VERIFY(!pane.displayedImageForTest().isNull()
+        && pane.displayedImageForTest().pixelColor(0, 0).red() < 128);
+    QCOMPARE(pane.image(), view->pictura_raw_preview(path, { }, 512));
+}
+
+void AcrDialogTest::previewProgressive()
+{
+    QVERIFY(window_->newDocument("Progressive", 1024, 512, "rgb", 8, "white"));
+    auto* view = window_->activeView();
+    const auto path = view->add_solid_fill(0xff808080u);
+    QVERIFY(view->rasterize_fill_content(path));
+    AcrPreviewPane pane(view, path);
+    pane.resize(600, 400);
+    pane.show();
+    pane.zoomEditForTest()->setText(QStringLiteral("200%"));
+    emit pane.zoomEditForTest()->editingFinished();
+    pane.setInteractive(true);
+    pane.setSettingsText({ });
+    QTRY_VERIFY(!pane.image().isNull());
+    QVERIFY(pane.image().width() < 512);
+    pane.repaint();
+    QVERIFY(pane.rawDetailSizeForTest().isEmpty());
+    pane.setInteractive(false);
+    QTRY_COMPARE(pane.image().width(), 512);
+    QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty());
+    const auto previous = pane.grab().toImage();
+    pane.setInteractive(true);
+    pane.setSettingsText(QStringLiteral("Ex12=-2"));
+    pane.setInteractive(false);
+    QCOMPARE(pane.grab().toImage(), previous);
+    QVERIFY(!pane.rawDetailSizeForTest().isEmpty());
+    QTRY_VERIFY(pane.image().pixelColor(0,0).red() < 128);
+    QVERIFY(pane.grab().toImage().pixelColor(300,200).red() < 128);
+    pane.setInteractive(true);
+    pane.setSettingsText(QStringLiteral("Cr12=10"));
+    pane.resetSource(view, path, false);
+    pane.setSettingsText({});
+    QTRY_COMPARE(pane.image().width(), 512);
+}
+
 void AcrDialogTest::previewDetailZoom()
 {
     QVERIFY(window_->newDocument(QStringLiteral("Raw detail"), 1400, 720, QStringLiteral("rgb"),
@@ -576,6 +665,7 @@ void AcrDialogTest::previewDetailZoom()
     pane.resize(400, 300);
     pane.setSettingsText({});
     pane.show();
+    QTRY_VERIFY(!pane.image().isNull());
     QVERIFY(pane.image().width() <= 512);
     pane.zoomEditForTest()->setText(QStringLiteral("200%"));
     emit pane.zoomEditForTest()->editingFinished();
@@ -844,6 +934,7 @@ void AcrDialogTest::pickerRestoresAverage()
     AcrHistogram* histogram = dialog.histogramForTest();
     QVERIFY(pane);
     QVERIFY(histogram);
+    QTRY_COMPARE(histogram->seriesCountForTest(), 3);
     const QString average = histogram->readoutForTest();
 
     QImage image(2, 2, QImage::Format_ARGB32);

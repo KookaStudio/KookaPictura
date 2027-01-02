@@ -41,6 +41,9 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
         let ti = (wb_tint / 100.0) as f32;
         let (gr, gg, gb) = (1.0 + 0.20 * t, 1.0 - 0.10 * ti, 1.0 - 0.20 * t);
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             r[i] = (r[i] * gr).clamp(0.0, 1.0);
             g[i] = (g[i] * gg).clamp(0.0, 1.0);
             b[i] = (b[i] * gb).clamp(0.0, 1.0);
@@ -57,6 +60,9 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
     });
     if !light.is_identity() {
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             [r[i], g[i], b[i]] = light.pixel([r[i], g[i], b[i]]);
         }
     }
@@ -71,6 +77,9 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
         let blurred = box_blur(&yplane, w, h, radius);
         let k = (clarity / 100.0) as f32;
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let detail = (yplane[i] - blurred[i]) * k;
             r[i] = (r[i] + detail).clamp(0.0, 1.0);
             g[i] = (g[i] + detail).clamp(0.0, 1.0);
@@ -83,6 +92,9 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
         let kv = vibrance / 100.0;
         let ks = saturation / 100.0;
         for i in 0..n {
+            if i.is_multiple_of(16384) && super::cancelled() {
+                return;
+            }
             let (hue, s, l) = rgb_to_hsl(r[i] as f64, g[i] as f64, b[i] as f64);
             let keep = 1.0 - 0.5 * skin_bump(hue);
             let s = (s + kv * (1.0 - s) * keep).clamp(0.0, 1.0);

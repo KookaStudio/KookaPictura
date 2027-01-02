@@ -31,7 +31,7 @@ public:
 
     void setSourceImage(const QImage& image)
     {
-        source_ = image.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        source_ = image.isNull() ? QImage() : image.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
     void setAsShot(AcrAsShot shot, bool rendered = false);
     bool importProfile(const QString& path);
@@ -58,7 +58,7 @@ public:
     explicit AcrToneCurvePanel(AcrSettings* settings, QWidget* parent = nullptr);
 
     // Both graphs use the same preview histogram.
-    void setPreviewImage(const QImage& image);
+    void setPreviewBins(const QVector<quint32>& bins);
     void reloadFromSettings() override;
 
 private:
@@ -145,7 +145,7 @@ public:
     void reloadFromSettings() override;
     void setSourceImage(const QImage& image)
     {
-        source_ = image.scaled(320, 320, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        source_ = image.isNull() ? QImage() : image.scaled(320, 320, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
     void reanalyze();
     void setGuides(const QList<QLineF>& guides);
