@@ -826,6 +826,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       Essentials, Painting, Photography and Typography workspaces.
       `crates/pictura-app/cpp/panel_host_workspaces.cpp`.
 - [x] Resize icon rail and floating row flyouts from the bottom edge or the lower corner facing the canvas (#953).
+- [x] Window and Help Search reopen History in the icon rail flyout. Search outlines the visible panel (#838).
 - [x] Window and Type restore workspace tabs, groups, rails and floats, using the active group for unassigned panels (#928).
 - [x] Drop tabs and panel groups into an open icon flyout (#929).
 - [x] **The toolbox, the options bar, and the keyboard-shortcuts editor.**
