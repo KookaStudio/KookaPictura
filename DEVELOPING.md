@@ -1302,9 +1302,20 @@ manifest and metainfo on pull requests that change them.
   bundle as a workflow artifact instead of uploading it.
 - **Not yet wired**: Flathub submission (#708). The metainfo's `<release>`
   version is updated by release-please; its date and release notes are not.
-- **Portal confinement is not proven**: the smoke test proves the sandbox
-  launches the app, not that portal-backed file dialogs work. That part of the
-  confinement story remains #647.
+- **File confinement (#647)**. The bundle workflow runs
+  `python3 scripts/check-flatpak-portals.py` against the installed package.
+  It checks that app storage works and fresh files under home are unreadable
+  through their host paths. A home override will fail this check.
+
+To check the actual choosers, close Pictura and run
+`python3 scripts/check-flatpak-portals.py --desktop` in a graphical session
+with a file chooser portal and the bundle installed. In the launched window,
+use File > Open for the printed PNG and File > Save As with the Photoshop
+format for the printed PSD. Finish saving and quit. Use the temporary folder
+only for the probe, which deletes it on exit. The probe checks the app's
+document exports, PSD dimensions and continued denial of the neighbouring
+file. Only this interactive run checks desktop grants. The release container
+has no desktop portal backend.
 
 ## Where to go next
 
