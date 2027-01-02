@@ -71,6 +71,7 @@ private slots:
     void pickerStaysActiveWhileSamplingCanvas();
     void pickerHoverCursorStaysVisible();
     void sampleAllLayersReadsTheComposite();
+    void averagesWeightColorByAlpha();
     void altSamplesBackground();
     void plainSamplesForeground();
     void temporarySampling();
@@ -453,6 +454,46 @@ void EyedropperTest::altSamplesBackground()
     c->mouseReleased(QPointF(10, 10));
     QCOMPARE(t->foreground(), QColor(Qt::white));
     QCOMPARE(view_->history_count(), history);
+}
+
+// [ltf_eyedropper_alpha] [ltf_eyedropper_clear]
+void EyedropperTest::averagesWeightColorByAlpha()
+{
+    // 20x20 vertical bands: opaque red to x 6, green at one third alpha to x 9, then
+    // fully transparent pixels that still hold blue.
+    QImage image(20, 20, QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            image.setPixel(x, y, x < 7 ? qRgba(255, 0, 0, 255)
+                                       : (x < 10 ? qRgba(0, 255, 0, 85) : qRgba(0, 0, 255, 0)));
+        }
+    }
+    const QString path = dir_.filePath(QStringLiteral("alpha.png"));
+    QVERIFY(image.save(path) && window_->openDocumentAtPath(path));
+    QCoreApplication::processEvents();
+    view_ = window_->activeView();
+    QVERIFY(view_);
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    t->setActiveTool(pictura::ToolId::Eyedropper);
+    auto* options = t->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    const auto restore = qScopeGuard([options, before = options->get()] { options->set(before); });
+    const auto pick = [&](int x, int size, int scope) {
+        auto value = options->get();
+        value.sampleSize = size;
+        value.scope = scope;
+        options->set(value);
+        t->setForeground(Qt::white);
+        c->mousePressed(QPointF(x, 10), Qt::LeftButton, 0);
+        c->mouseReleased(QPointF(x, 10));
+        return t->foreground();
+    };
+    for (const int scope : {0, 2}) { // Current Layer, All Layers
+        QCOMPARE(pick(10, 3, scope), QColor(0, 255, 0));
+        QCOMPARE(pick(6, 3, scope), QColor(218, 36, 0));
+        QCOMPARE(pick(15, 3, scope), QColor(Qt::white));
+        QCOMPARE(pick(15, 1, scope), QColor(Qt::white));
+    }
 }
 
 void EyedropperTest::plainSamplesForeground()

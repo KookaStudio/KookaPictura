@@ -9,8 +9,10 @@ CMYK values outside the CMYK working profile.
 ### Requirement: Info readouts average over the Sample Size
 
 The Info panel's two color readouts and every color sampler SHALL show the
-arithmetic mean of the N×N pixels centred on their position, where N is the
-Eyedropper's current Sample Size. Pixels outside the canvas SHALL be left out of
+mean of the N×N pixels centred on their position, where N is the
+Eyedropper's current Sample Size. The mean SHALL weight color by alpha, as the
+Eyedropper does, for 8-bit and 32-bit values, and SHALL read zero in every
+channel when no pixel in the area is visible. Pixels outside the canvas SHALL be left out of
 the mean, as the Eyedropper leaves them out. Point Sample SHALL read the single
 pixel. No sampler SHALL keep a size of its own. Changing the Sample Size SHALL
 update the readouts without a pointer move. Before/after values and 32-bit scene
@@ -53,6 +55,16 @@ pointer does.
 
 - **WHEN** Match Color previews a change and a sampler and the pointer are on the same visible pixel
 - **THEN** both show the previewed color, and both show the original color after Cancel
+
+#### Scenario: Transparent pixels do not darken the average [iss_alpha]
+
+- **WHEN** the pointer, a sampler, or a 32-bit readout averages an area holding opaque, partly transparent and fully transparent pixels, in the document or in Match Color's preview
+- **THEN** the readout is the mean of the colors weighted by their alpha, and the fully transparent pixels do not change it
+
+#### Scenario: A clear area reads zero [iss_clear]
+
+- **WHEN** every pixel in the sampled area is fully transparent, whatever color the pixels still hold
+- **THEN** the readout shows zero in every channel, in CMYK and Total Ink too, and CMYK values carry no `!`
 
 ### Requirement: CMYK gamut mark
 

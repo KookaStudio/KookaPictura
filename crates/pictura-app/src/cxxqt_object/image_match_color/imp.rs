@@ -1,7 +1,7 @@
 use super::*;
 
 use super::super::image_adjust::adjustment_permitted;
-use super::super::image_view::{layer_thumbnail_positioned, premultiplied_display_image};
+use super::super::image_view::{buffer_to_image, layer_thumbnail_positioned};
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
@@ -206,7 +206,7 @@ pub(super) fn image_match_color_preview(
     let image = region.and_then(|_| {
         let doc = rust.session.doc.as_ref()?;
         let pixels = super::super::tiles::display_region(doc, rect, true);
-        Some(premultiplied_display_image(&pixels))
+        Some(buffer_to_image(&pixels))
     });
     let _ = cancel_filter_preview(&mut rust);
     image.unwrap_or_default()

@@ -55,6 +55,7 @@ private slots:
     void tiledSourceClickKeepsTarget();
     void modelessInfo();
     void samplersFollowThePreview();
+    void faintPixelsReadAsApplied();
     void infoSurface();
     void currentDocumentSource();
     void targetLifetime();
@@ -347,6 +348,36 @@ void MatchColorTest::samplersFollowThePreview()
     QTRY_COMPARE(info->colorBlockTextForTest(), original);
     QVERIFY(info->samplerCellTextForTest(0).endsWith(original));
     window_->hide();
+}
+
+// [iss_alpha]: premultiplying to 8 bits would lose the color of faint pixels.
+void MatchColorTest::faintPixelsReadAsApplied()
+{
+    QImage image(20, 20, QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x)
+            image.setPixel(x, y, x < 10 ? qRgba(200, 60, 60, 255) : qRgba(60, 120, 200, 1));
+    const QString path = dir_.filePath(QStringLiteral("faint.png"));
+    QVERIFY(image.save(path) && window_->openDocumentAtPath(path));
+    QCoreApplication::processEvents();
+    view_ = window_->activeView();
+    auto* info = window_->findChild<pictura::InfoPanel*>();
+    QVERIFY(view_ && info);
+    info->setView(view_);
+    info->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    info->setCursorPosition({15, 5});
+    const QString original = info->colorBlockTextForTest();
+    auto* dialog = openMatchColor();
+    QVERIFY(dialog);
+    auto* neutralize = dialog->findChild<QCheckBox*>(QStringLiteral("matchColorNeutralize"));
+    QVERIFY(neutralize);
+    neutralize->setChecked(true);
+    QTRY_VERIFY(info->colorBlockTextForTest() != original);
+    const QString previewed = info->colorBlockTextForTest();
+    dialog->accept();
+    info->refresh();
+    QVERIFY(info->colorBlockTextForTest() != original);
+    QCOMPARE(previewed, info->colorBlockTextForTest());
 }
 
 void MatchColorTest::infoSurface()
