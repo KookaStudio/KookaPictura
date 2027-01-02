@@ -465,7 +465,7 @@ fn parse_tiff(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
         let n = read32(entry + 4);
         let value = read32(entry + 8);
         let resolved = match (kind, n) {
-            (3, 1) => value & 0xFFFF,
+            (3, 1 | 2) => u32::from(read16(entry + 8)),
             (3, _) => {
                 let at = value as usize;
                 if at + 2 > bytes.len() {

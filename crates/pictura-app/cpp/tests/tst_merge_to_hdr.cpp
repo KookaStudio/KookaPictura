@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include "api/engine_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/view_bridge.h"
 #include "commands.h"
@@ -128,7 +129,9 @@ class MergeToHdrTest : public QObject {
 private slots:
     void init();
     void rejectsTwoSources();
-    void rejectsDeepSources();
+    void rejectsUnsupportedDepth();
+    void mergesDeepSources();
+    void reopensWhitePoint();
     void estimatesMissingExposure();
     void rtlExposureLabels();
     void wheelZoomStepsAndSyncsCombo();
@@ -316,24 +319,72 @@ void MergeToHdrTest::rejectsTwoSources()
     QCOMPARE(frame_->documentCount(), 0);
 }
 
-void MergeToHdrTest::rejectsDeepSources()
+void MergeToHdrTest::rejectsUnsupportedDepth()
 {
-    QImage deep(8, 8, QImage::Format_RGBA64);
-    deep.fill(Qt::white);
-    const QString path = fixtures_.filePath(QStringLiteral("deep.png"));
-    QVERIFY(deep.save(path));
-    paths_[0] = path;
+    // PNG IHDR declares the sample depth at byte 24. Reject it before Qt decoding.
+    QFile source(paths_[1]);
+    QVERIFY(source.open(QIODevice::ReadWrite));
+    QVERIFY(source.seek(24));
+    QVERIFY(source.putChar(12));
+    source.close();
     bool reported = false;
     QVERIFY(run([&](Stage stage, QDialog& dialog) {
         if (stage == Stage::Warning) {
             auto* warning = qobject_cast<QMessageBox*>(&dialog);
             QVERIFY(warning);
-            QVERIFY(warning->text().contains(QStringLiteral("8 bits")));
+            QVERIFY(warning->text().contains(QStringLiteral("Unsupported native exposure depth")));
             reported = true;
         }
     }));
     QVERIFY(reported);
     QCOMPARE(frame_->documentCount(), 0);
+}
+
+void MergeToHdrTest::mergesDeepSources()
+{
+    QImage deep(8, 8, QImage::Format_RGBA64);
+    deep.fill(QColor::fromRgba64(32768, 32768, 32768, 65535));
+    deep.setPixelColor(1, 0, QColor::fromRgba64(32769, 32769, 32769, 65535));
+    paths_[1] = fixtures_.filePath(QStringLiteral("deep.png"));
+    QVERIFY(deep.save(paths_[1]));
+    QVERIFY(run());
+    auto* view = frame_->activeView();
+    QVERIFY(view);
+    QCOMPARE(view->document_depth_bits(), 32);
+    const auto a = pictura::hdr_scene_pixel(*view, 0, 0);
+    const auto b = pictura::hdr_scene_pixel(*view, 1, 0);
+    QVERIFY(a.size() && b.size());
+    QVERIFY(b[0] > a[0]);
+    QVERIFY(b[0] - a[0] < 0.001);
+}
+
+void MergeToHdrTest::reopensWhitePoint()
+{
+    QVERIFY(run([](Stage stage, QDialog& dialog) {
+        if (stage == Stage::Preview) {
+            auto* brightness = control<QDoubleSpinBox>(dialog, "hdrMergeBrightness");
+            QVERIFY(brightness);
+            brightness->setValue(-1.25);
+        }
+    }));
+    auto* view = frame_->activeView();
+    QVERIFY(view);
+    const auto original = pictura::hdr_scene_pixel(*view, 1, 1);
+    QVERIFY(original.size());
+    for (const auto& extension : {QStringLiteral("psd"), QStringLiteral("psb"), QStringLiteral("tif")}) {
+        const QString path = fixtures_.filePath(QStringLiteral("merged.") + extension);
+        QVERIFY2(view->save(path), qPrintable(path));
+        QVERIFY2(frame_->openDocumentAtPath(path, false), qPrintable(path));
+        auto* reopened = frame_->activeView();
+        QVERIFY(reopened);
+        QCOMPARE(reopened->document_depth_bits(), 32);
+        const auto params = pictura::hdr_preview_options(*reopened);
+        QCOMPARE(params.size(), size_t(3));
+        QCOMPARE(params[1], -1.25);
+        const auto restored = pictura::hdr_scene_pixel(*reopened, 1, 1);
+        QVERIFY2(restored.size(), qPrintable(path));
+        QCOMPARE(restored[0], original[0]);
+    }
 }
 
 void MergeToHdrTest::estimatesMissingExposure()

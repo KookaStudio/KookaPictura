@@ -420,7 +420,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-20 | Cloud Documents | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud service | non-goal:feasibility:76 |
 | P-AUT-21 | Share for Review | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud service | non-goal:feasibility:76 |
 | P-AUT-22 | UXP plug-ins | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe ecosystem | non-goal:feasibility:76 |
-| P-AUT-23 | Merge To HDR Pro | Y | Y | Y | Partial | in-scope | crates/pictura-core/src/hdr_merge.rs; crates/pictura-app/cpp/merge_to_hdr_dialog.cpp | none | Approximate CPU merge with full-screen zoomable pyramid preview, source toggles, editable tone curves, and 32-bit float output; native-depth inputs, persisted white point, and Adobe settings interchange remain | #558 |
+| P-AUT-23 | Merge To HDR Pro | Y | Y | Y | Partial | in-scope | crates/pictura-core/src/hdr_merge.rs; crates/pictura-app/cpp/merge_to_hdr_dialog.cpp | none | Approximate CPU merge with full-screen zoomable pyramid preview, source toggles, editable tone curves and 32-bit float output (#558). Mixed 8-bit, 16-bit PNG/TIFF and float TIFF sources retain native precision. The preview white point survives PSD/PSB/TIFF reopen (#1793). | follow-up: Support Adobe Merge To HDR Pro settings interchange |
 | P-AUT-24 | Crop and Straighten Photos | Y | Y | Y | Partial | in-scope | crates/pictura-ops/src/scan.rs | none | Approximate split and straightening for flat scans with separated, contrasting photos | #619 |
 
 ### Shell, panels & preferences

@@ -10,7 +10,7 @@ the merged Background layer.
 
 ### Requirement: Resolve an exposure bracket
 
-File > Automate > Merge To HDR Pro SHALL accept browsed files, a folder, and clean saved open documents without modifying any input. The picker SHALL require at least three distinct readable, equal-sized sources. Inputs above 8 bits per channel SHALL be refused visibly before decoding. Complete JPEG and TIFF exposure metadata SHALL populate EV100 values; missing values SHALL use deterministic relative image-based estimates anchored to available metadata. Invalid or unrepresentable exposure ratios SHALL be rejected.
+File > Automate > Merge To HDR Pro SHALL accept browsed files, a folder, and clean saved open documents without modifying any input. The picker SHALL require at least three distinct readable, equal-sized sources. The picker SHALL accept mixed 8-bit, native 16-bit PNG/TIFF and linear float TIFF brackets and visibly refuse unsupported deep decodes. Complete JPEG and TIFF exposure metadata SHALL populate EV100 values; missing values SHALL use deterministic relative image-based estimates anchored to available metadata. Invalid or unrepresentable exposure ratios SHALL be rejected.
 
 #### Scenario: Reject two sources
 
@@ -19,8 +19,13 @@ File > Automate > Merge To HDR Pro SHALL accept browsed files, a folder, and cle
 
 #### Scenario: Reject a high-depth source
 
-- **WHEN** a source has more than 8 bits per channel
-- **THEN** the command SHALL explain the precision limit and publish no document
+- **WHEN** a bracket includes a source whose declared high bit depth is unsupported or whose native samples cannot be decoded
+- **THEN** the command SHALL report the unsupported depth or decode error and publish no document
+
+#### Scenario: Merge native sources
+
+- **WHEN** a bracket includes native 16-bit samples or float highlights
+- **THEN** the merge SHALL preserve sub-byte differences and highlight headroom without narrowing samples to bytes
 
 #### Scenario: Estimate missing exposure values
 
@@ -35,7 +40,7 @@ File > Automate > Merge To HDR Pro SHALL accept browsed files, a folder, and cle
 
 ### Requirement: Build a floating-point radiance image
 
-The merge SHALL combine encoded samples in an exposure-normalized linear domain, normalized to the median bracket exposure. It SHALL estimate a monotonic per-channel inverse response as the sRGB inverse transfer followed by a fitted positive exponent, use exponent 1 when evidence is insufficient, and support reusing a validated saved Pictura response curve. Optional translation alignment SHALL compensate supported displacement and SHALL fail visibly when registration cannot be established. Optional ghost removal SHALL use a selectable and visibly indicated base exposure where usable samples disagree. Out-of-frame and fully transparent samples SHALL be excluded; saturation and alpha fallback SHALL be deterministic as specified in the design.
+The merge SHALL combine integer samples and linear float samples in an exposure-normalized linear domain, normalized to the median bracket exposure. It SHALL estimate a monotonic per-channel inverse response for integer samples as the sRGB inverse transfer followed by a fitted positive exponent, use exponent 1 when evidence is insufficient, and support reusing a validated saved Pictura response curve. Optional translation alignment SHALL compensate supported displacement and SHALL fail visibly when registration cannot be established. Optional ghost removal SHALL use a selectable and visibly indicated base exposure where usable samples disagree. Out-of-frame and fully transparent samples SHALL be excluded; saturation and alpha fallback SHALL be deterministic as specified in the design.
 
 #### Scenario: Recover scene radiance
 
@@ -70,7 +75,7 @@ The merge SHALL combine encoded samples in an exposure-normalized linear domain,
 
 ### Requirement: Preview and publish a merged document
 
-The command SHALL create a temporary 32-bit document with a bottom placeholder named Merge to HDR Pro and a layer for each selected source. It SHALL show the selected sources, estimated EV labels and adjustable lighting controls in a preview. Preview brightness SHALL NOT change merged pixels. The command SHALL support Pictura preset and response-curve save and load actions. Acceptance SHALL replace the temporary stack with one locked Background containing float samples. The job SHALL check and reserve its decoded photo and working memory against the existing budget before allocation. Overflow, budget failure, cancellation, or any other failure SHALL release temporary resources, leave all input files and existing documents untouched, and remove the temporary document. Persisting preview white point on PSD/PSB/TIFF reopen remains a #558 parity gap.
+The command SHALL create a temporary 32-bit document with a bottom placeholder named Merge to HDR Pro and a layer for each selected source. It SHALL show the selected sources, estimated EV labels and adjustable lighting controls in a preview. Preview brightness SHALL NOT change merged pixels. The command SHALL support Pictura preset and response-curve save and load actions. Acceptance SHALL replace the temporary stack with one locked Background containing float samples. The job SHALL check and reserve its decoded photo and working memory against the existing budget before allocation. Overflow, budget failure, cancellation, or any other failure SHALL release temporary resources, leave all input files and existing documents untouched, and remove the temporary document. The accepted preview exposure SHALL persist in Pictura display settings.
 
 #### Scenario: Adjust preview brightness
 
@@ -93,6 +98,11 @@ The command SHALL create a temporary 32-bit document with a bottom placeholder n
 
 - **WHEN** checked memory estimation overflows or the photo and working memory reservation is refused
 - **THEN** the command SHALL report failure, release its resources, and leave inputs and document count unchanged
+
+#### Scenario: Reopen the preview white point
+
+- **WHEN** a merge accepted with nonzero preview exposure is saved and reopened as PSD, PSB or TIFF
+- **THEN** Pictura SHALL restore the preview exposure and retain the original floating-point radiance
 
 ### Requirement: Refine an HDR merge in a full-screen preview
 

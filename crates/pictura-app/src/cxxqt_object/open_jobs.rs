@@ -189,6 +189,7 @@ pub mod ffi {
             view: Pin<&mut PictureView>,
             bracket: &HdrBracket,
             result: Box<HdrResult>,
+            preview_ev: f64,
         ) -> bool;
         fn output_path_protected(path: &QString) -> bool;
         fn compatibility_reason(view: &PictureView) -> QString;

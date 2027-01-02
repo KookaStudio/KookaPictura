@@ -4,7 +4,7 @@ use std::io::Write;
 
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
-use pictura_core::{BitDepth, ColorMode, Compression as PsdCompression, Document};
+use pictura_core::{BitDepth, ColorMode, Compression as PsdCompression, Document, Samples};
 
 use super::rows::{Pixels, Planes, BAND_ROWS};
 use super::tiff_codec::{Lzw, PackBits};
@@ -300,6 +300,7 @@ struct StripPlan<'a> {
     channels: usize,
     planar: bool,
     compression: u16,
+    float: bool,
     quality: u8,
     jpeg: Option<&'a JpegEncode<'a>>,
 }
@@ -325,7 +326,10 @@ fn write_strips(
         for y0 in (0..h).step_by(BAND_ROWS) {
             let rows = BAND_ROWS.min(h - y0);
             sample(y0, rows, &mut planes);
-            if plan.planar {
+            if plan.float {
+                // Float bands arrive interleaved in file order, without integer prediction.
+                std::mem::swap(&mut data, &mut planes[0]);
+            } else if plan.planar {
                 data.clear();
                 data.extend_from_slice(&planes[c]);
                 if predict {
@@ -386,6 +390,7 @@ fn image_entries(
     alpha: bool,
     planar: bool,
     compression: u16,
+    float: bool,
     strips: &[(u32, u32)],
     palette: Option<[u8; 768]>,
     order: Order,
@@ -400,7 +405,11 @@ fn image_entries(
     let mut entries = Vec::new();
     entries.push(long_entry(256, order, &[width]));
     entries.push(long_entry(257, order, &[height]));
-    entries.push(short_entry(258, order, &vec![8u16; channels]));
+    entries.push(short_entry(
+        258,
+        order,
+        &vec![if float { 32 } else { 8 }; channels],
+    ));
     entries.push(short_entry(259, order, &[compression]));
     entries.push(short_entry(262, order, &[photometric]));
     entries.push(long_entry(
@@ -416,11 +425,14 @@ fn image_entries(
         &strips.iter().map(|(_, len)| *len).collect::<Vec<_>>(),
     ));
     entries.push(short_entry(284, order, &[if planar { 2 } else { 1 }]));
-    if matches!(compression, 5 | 8) {
+    if !float && matches!(compression, 5 | 8) {
         entries.push(short_entry(317, order, &[2]));
     }
     if alpha {
         entries.push(short_entry(338, order, &[2]));
+    }
+    if float {
+        entries.push(short_entry(339, order, &vec![3; channels]));
     }
     if ycbcr {
         entries.push(short_entry(530, order, &[2, 2]));
@@ -502,7 +514,20 @@ pub(super) fn write_to(
             _ => None,
         })
         .flatten();
-    let alpha = options.tiff_transparency && px.alpha();
+    let count = width as usize * height as usize;
+    let float_samples = doc.source.planes().as_ref().and_then(|store| {
+        if px.mode() != ColorMode::Rgb || (store.width, store.height) != (width, height) {
+            return None;
+        }
+        match &store.samples {
+            Samples::F32(values) if values.len() >= 3 * count => Some(values),
+            _ => None,
+        }
+    });
+    // Extra PSD channels are independent of transparency unless the merged alpha is signed.
+    let native_alpha = doc.composite.signed_merged_alpha()
+        && float_samples.is_some_and(|samples| samples.len() >= 4 * count);
+    let alpha = options.tiff_transparency && (native_alpha || px.alpha());
     let channels = color + usize::from(alpha);
     let sampler = BandSampler {
         px,
@@ -511,7 +536,7 @@ pub(super) fn write_to(
         white,
         alpha,
     };
-    let planar = options.tiff_pixel_order;
+    let planar = options.tiff_pixel_order && float_samples.is_none();
     let compression = match options.tiff_compression {
         0 => 1u16,
         1 => 32773,
@@ -536,15 +561,50 @@ pub(super) fn write_to(
         channels,
         planar,
         compression,
+        float: float_samples.is_some(),
         quality: options.tiff_jpeg_quality,
         jpeg,
     };
     let strips = write_strips(sink, &plan, &mut |y0, rows, out| {
-        sampler.sample(y0, rows, out)
+        if let Some(values) = float_samples {
+            let mut fallback = Vec::new();
+            if !native_alpha && px.alpha() {
+                px.rgba(y0, rows, &mut fallback);
+            }
+            let band = &mut out[0];
+            band.clear();
+            for y in y0..y0 + rows {
+                let rgb = [0, 1, 2].map(|c| values.row(c * h + y, w).expect("checked RGB planes"));
+                let opacity = native_alpha.then(|| values.row(3 * h + y, w).unwrap());
+                for x in 0..w {
+                    let a = if let Some(row) = &opacity {
+                        row[x].clamp(0.0, 1.0)
+                    } else if fallback.is_empty() {
+                        1.0
+                    } else {
+                        f32::from(fallback[((y - y0) * w + x) * 4 + 3]) / 255.0
+                    };
+                    for row in &rgb {
+                        let sample = if options.tiff_transparency {
+                            row[x]
+                        } else {
+                            row[x] * a + (1.0 - a)
+                        };
+                        band.extend_from_slice(&order.u32(sample.to_bits()));
+                    }
+                    if alpha {
+                        band.extend_from_slice(&order.u32(a.to_bits()));
+                    }
+                }
+            }
+        } else {
+            sampler.sample(y0, rows, out);
+        }
     })?;
     let mut level = None;
     if options.tiff_pyramid {
         let (lw, lh) = ((width / 2).max(1), (height / 2).max(1));
+        plan.float = false;
         plan.width = lw as usize;
         plan.height = lh as usize;
         let mut full = vec![Vec::new(); channels];
@@ -570,6 +630,7 @@ pub(super) fn write_to(
         alpha,
         planar,
         compression,
+        float_samples.is_some(),
         &strips,
         px.palette(),
         order,
@@ -621,6 +682,7 @@ pub(super) fn write_to(
             alpha,
             planar,
             compression,
+            false,
             &level_strips,
             px.palette(),
             order,

@@ -60,6 +60,8 @@ fn document_fits(width: i32, height: i32, bits: i32, budget: &pictura_codec::Ima
     bytes <= budget.max_alloc_bytes && bytes <= budget.max_document_bytes
 }
 
+pub(super) static QT_DECODE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Probe `bytes`, decode them to packed RGBA8888, and enforce the budget
 /// against the actual decoded allocation.
 ///
@@ -109,7 +111,6 @@ pub(super) fn decode_import(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
             // Qt's image plugin loader is not safe for concurrent readers; the
             // open workers can decode several files at once, so serialize the
             // Qt edge (the engine's WebP and PICT paths above stay parallel).
-            static QT_DECODE: std::sync::Mutex<()> = std::sync::Mutex::new(());
             let _guard = QT_DECODE
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
