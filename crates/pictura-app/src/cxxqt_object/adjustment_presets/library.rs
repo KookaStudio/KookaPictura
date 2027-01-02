@@ -69,7 +69,10 @@ pub(super) fn preset_read_set(code: i32, extension: &QString, bytes: &[u8]) -> B
 pub(super) fn preset_set_brush_group(set: &mut ReadPresetSet, group: &QString) {
     let opaque = json!({ "group": group.to_string() }).to_string();
     for entry in set.library.iter_mut().flat_map(|l| &mut l.entries) {
-        if matches!(entry.payload, Payload::Brush(_) | Payload::Bristle(_)) {
+        if matches!(
+            entry.payload,
+            Payload::Brush(_) | Payload::Bristle(_) | Payload::Procedural(_)
+        ) {
             entry.opaque = opaque.clone().into_bytes();
         }
     }
@@ -204,6 +207,30 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
             add_brush_options(&brush.settings, &mut values);
             values
         }
+        Payload::Procedural(brush) => {
+            let tip = item(brush, b"Brsh").and_then(object).unwrap_or(brush);
+            let kind = match key_bytes(&tip.class.id) {
+                b"dTips" | b"erodibleBrush" => 1,
+                b"airbrushTip" => 2,
+                _ => 0,
+            };
+            let mut values = json!({
+                "media": kind,
+                "shape": number(tip, b"shape").or_else(|| number(tip, b"Shp ")),
+                "softness": number(tip, b"softness").or_else(|| number(tip, b"Sftn")),
+                "distortion": number(tip, b"distortion"),
+                "granularity": number(tip, b"granularity"),
+                "spatterSize": number(tip, b"spatterSize"),
+                "spatterAmount": number(tip, b"spatterAmount"),
+                "size": number(tip, b"Dmtr").unwrap_or(25.0),
+                "spacing": number(tip, b"Spcn").unwrap_or(25.0),
+                "angle": number(tip, b"Angl").unwrap_or(0.0),
+                "roundness": number(tip, b"Rndn").unwrap_or(100.0),
+                "hardness": number(tip, b"Hrdn").unwrap_or(100.0),
+            });
+            add_brush_options(brush, &mut values);
+            values
+        }
         Payload::Bristle(brush) => bristle_tip(brush).map_or(Value::Null, |(bristle, values)| {
             let tip = item(brush, b"Brsh").and_then(object).unwrap_or(brush);
             let mut values = json!({
@@ -261,6 +288,109 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
 /// The choices the New Brush dialog stored with a brush.
 fn add_brush_options(settings: &ActionDescriptor, values: &mut Value) {
     use pictura_codec::preset_library::{item, number, object};
+    if let Some(tip) = item(settings, b"Brsh").and_then(object) {
+        for key in ["flipX", "flipY"] {
+            if let Some(ActionValue::Boolean(flag)) = item(tip, key.as_bytes()) {
+                values[key] = json!(flag);
+            }
+        }
+    }
+    if let Some(ActionValue::Boolean(flag)) = item(settings, b"airbrush") {
+        values["airbrush"] = json!(flag);
+    }
+    let mut dynamics = json!({});
+    if let Some(ActionValue::Text(text)) = item(settings, b"PDyn") {
+        if let Ok(Value::Object(fields)) = serde_json::from_str(text) {
+            dynamics = Value::Object(fields);
+        }
+    }
+    for (key, dest) in [
+        ("useTipDynamics", "shapeEnabled"),
+        ("useScatter", "scatterEnabled"),
+        ("useScatterDynamics", "scatterEnabled"),
+        ("useColorDynamics", "colorEnabled"),
+        ("usePaintDynamics", "transferEnabled"),
+        ("useTexture", "textureEnabled"),
+        ("useDualBrush", "dualEnabled"),
+        ("useBrushPose", "poseEnabled"),
+        ("bothAxes", "bothAxes"),
+    ] {
+        if let Some(ActionValue::Boolean(flag)) = item(settings, key.as_bytes()) {
+            dynamics[dest] = json!(flag);
+        }
+    }
+    for (key, dest) in [
+        ("minimumDiameter", "minDiameter"),
+        ("minimumRoundness", "minRoundness"),
+        ("tiltScale", "tiltScale"),
+    ] {
+        if let Some(value) = number(settings, key.as_bytes()) {
+            dynamics[dest] = json!(value.round());
+        }
+    }
+    for (code, dest) in [
+        (b"Wtdg", "wetEdges"),
+        (b"Nose", "noise"),
+        (b"Rpt ", "smoothing"),
+    ] {
+        if let Some(ActionValue::Boolean(flag)) = item(settings, code) {
+            values[dest] = json!(flag);
+        }
+    }
+    for key in [
+        "sizeJitter",
+        "angleJitter",
+        "roundnessJitter",
+        "scatter",
+        "count",
+        "countJitter",
+        "hueJitter",
+        "saturationJitter",
+        "brightnessJitter",
+        "purity",
+        "opacityJitter",
+        "flowJitter",
+        "minDiameter",
+        "minRoundness",
+    ] {
+        if let Some(value) = number(settings, key.as_bytes()) {
+            dynamics[key] = json!(value.round());
+        }
+    }
+    for (key, prefix) in [
+        ("sizeDynamics", "size"),
+        ("szVr", "size"),
+        ("angleDynamics", "angle"),
+        ("roundnessDynamics", "roundness"),
+        ("scatterDynamics", "scatter"),
+        ("countDynamics", "count"),
+        ("opacityDynamics", "opacity"),
+        ("flowDynamics", "flow"),
+    ] {
+        if let Some(d) = item(settings, key.as_bytes()).and_then(object) {
+            for (field, suffix) in [
+                ("jitter", "Jitter"),
+                ("Jtr ", "Jitter"),
+                ("control", "Control"),
+                ("bVTy", "Control"),
+                ("fadeStep", "Fade"),
+            ] {
+                if let Some(value) = number(d, field.as_bytes()) {
+                    let name = if prefix == "scatter" && suffix == "Jitter" {
+                        prefix.to_owned()
+                    } else {
+                        format!("{prefix}{suffix}")
+                    };
+                    dynamics[name] = json!(value.round());
+                }
+            }
+        }
+    }
+    if item(settings, b"picturaTextureRecord").is_some() {
+        // The paint engine can only select generated texture tiles by index.
+        dynamics["textureEnabled"] = json!(false);
+    }
+    values["dynamics"] = dynamics;
     if matches!(item(settings, b"PszK"), Some(ActionValue::Boolean(true))) {
         values["keepSize"] = json!(true);
     }
@@ -398,6 +528,7 @@ pub(super) fn preset_encode_set(
         let encoded = match format {
             Format::Native => encode_native(&library),
             Format::Aco | Format::Ase => encode_swatches(format, &library),
+            Format::Abr => pictura_codec::preset_library::encode_abr(&library),
             Format::Pat => encode_pat(&library),
             Format::Asl => encode_asl(&library),
             _ => return Err(format!("{extension} export is not supported")),

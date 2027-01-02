@@ -56,6 +56,7 @@ constexpr PanelTitleSource kPanelTitleSources[] = {
     {"patternsPanel", "Patterns"},
     {"notesPanel", "Notes"},
     {"brushPanel", "Brush"},
+    {"brushPresetsPanel", "Brush Presets"},
     {"cloneSourcePanel", "Clone Source"},
     {"toolPresetsPanel", "Tool Presets"},
     {"layerCompsPanel", "Layer Comps"},

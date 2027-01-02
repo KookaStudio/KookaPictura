@@ -174,6 +174,10 @@ pub mod ffi {
         flow: i32,
         mode: QString,
         color: QString,
+        dynamics: QString,
+        flip_x: bool,
+        flip_y: bool,
+        airbrush: bool,
     }
 
     unsafe extern "C++" {

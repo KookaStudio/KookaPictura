@@ -244,7 +244,7 @@ QList<QWidget*> PanelHost::panelWidgets() const
             swatchesPanel_, toolPresetsPanel_,   infoPanel_,          histogramPanel_,
             gradientsPanel_, patternsPanel_,     notesPanel_,         propertiesPanel_,
             adjustmentsPanel_, channelsPanel_,   pathsPanel_,         actionsPanel_,
-            stylesPanel_,   brushPanel_,         cloneSourcePanel_,   characterPanel_,
+            stylesPanel_,   brushPanel_, brushPresetsPanel_,         cloneSourcePanel_,   characterPanel_,
             paragraphPanel_, glyphsPanel_,       paragraphStylesPanel_, characterStylesPanel_,
             filesPanel_};
     if (measurementLogPanel_) {

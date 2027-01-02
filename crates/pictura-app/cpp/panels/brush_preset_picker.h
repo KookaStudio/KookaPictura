@@ -70,6 +70,9 @@ public:
     static QPixmap tipIcon(const PaintTip& tip, int edge);
 
     int presetCount() const;
+    void bindPanel(QWidget* panel);
+    static QByteArray builtInBytes(int index, const QString& name);
+    static QPixmap libraryIcon(const PresetRow& row, int edge);
     static QStringList builtInNames();
     // The four presets added for issue #731, for the options bar's quick list.
     static int additionalPresetCount();
@@ -80,6 +83,7 @@ public:
     void choosePresetForTest(int index);
 
 signals:
+    void presetChosen(int index);
     // The picker is shown or hidden, so the canvas can pin or clear the
     // brush-size preview ring.
     void opened();
@@ -110,8 +114,10 @@ private:
     // Save the outcome of a group edit, keeping the current brush and the scroll.
     bool commitGroups(std::optional<QList<PresetRow>> rows);
     void newBrushPreset();
-    void renameBrush();
-    void deleteBrush();
+    void renameBrush(int index);
+    void renameBrush() { renameBrush(selectedRowIndex()); }
+    void deleteBrush() { deleteBrush(selectedRowIndex()); }
+    void deleteBrush(int index);
     void appendDefaultBrushes();
     void updateSizePressureWarning();
     void buildHealingSizeInput(QGridLayout* layout);

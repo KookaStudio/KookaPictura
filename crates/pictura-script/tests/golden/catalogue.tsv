@@ -616,7 +616,7 @@ window.panels.actions	Window/Panels/Actions	Actions	F9	1	1
 window.panels.adjustments	Window/Panels/Adjustments	Adjustments		1	1
 window.panels.animation	Window/Panels/Animation	Animation		0	0
 window.panels.brushes	Window/Panels/Brush	Brush	F5	1	1
-window.panels.brush.presets	Window/Panels/Brush Presets	Brush Presets		0	0
+window.panels.brush.presets	Window/Panels/Brush Presets	Brush Presets		1	1
 window.panels.channels	Window/Panels/Channels	Channels		1	1
 window.panels.character	Window/Panels/Character	Character		1	1
 window.panels.characterStyles	Window/Panels/Character Styles	Character Styles		1	1

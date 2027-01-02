@@ -288,6 +288,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     brushPanel_ = new BrushPanel(shell_);
     brushPanel_->setObjectName(QStringLiteral("brushPanel"));
+    brushPresetsPanel_ = new QWidget(shell_);
+    brushPresetsPanel_->setObjectName(QStringLiteral("brushPresetsPanel"));
 
     cloneSourcePanel_ = new CloneSourcePanel(shell_);
     cloneSourcePanel_->setObjectName(QStringLiteral("cloneSourcePanel"));
@@ -332,6 +334,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     registerPanel(layerCompsPanel_, Qt::RightDockWidgetArea);
     registerPanel(actionsPanel_, Qt::RightDockWidgetArea);
     registerPanel(brushPanel_, Qt::RightDockWidgetArea);
+    registerPanel(brushPresetsPanel_, Qt::RightDockWidgetArea);
     registerPanel(cloneSourcePanel_, Qt::RightDockWidgetArea);
     registerPanel(characterPanel_, Qt::RightDockWidgetArea);
     registerPanel(paragraphPanel_, Qt::RightDockWidgetArea);
@@ -424,6 +427,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     // The painting panels open from Window > Panels or an options-bar toggle.
     addPanel(overflowGroup, brushPanel_, tr("Brush"),
              QString::fromLatin1(command_ids::WindowPanelsBrush));
+    addPanel(overflowGroup, brushPresetsPanel_, tr("Brush Presets"),
+             QStringLiteral("window.panels.brush.presets"));
     addPanel(overflowGroup, cloneSourcePanel_, tr("Clone Source"),
              QString::fromLatin1(command_ids::WindowPanelsCloneSource));
     addPanel(overflowGroup, toolPresetsPanel_, tr("Tool Presets"),
@@ -463,6 +468,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     panelColumn_->showPanel(QStringLiteral("patternsPanel"), false);
     panelColumn_->showPanel(QStringLiteral("notesPanel"), false);
     panelColumn_->showPanel(QStringLiteral("brushPanel"), false);
+    panelColumn_->showPanel(QStringLiteral("brushPresetsPanel"), false);
     panelColumn_->showPanel(QStringLiteral("cloneSourcePanel"), false);
     panelColumn_->showPanel(QStringLiteral("toolPresetsPanel"), false);
     panelColumn_->showPanel(QStringLiteral("glyphsPanel"), false);

@@ -166,6 +166,7 @@ public:
     QRect footerDropRect() const;
     ActionsPanel* actionsPanel() const { return actionsPanel_; }
     BrushPanel* brushPanel() const { return brushPanel_; }
+    QWidget* brushPresetsPanel() const { return brushPresetsPanel_; }
     CloneSourcePanel* cloneSourcePanel() const { return cloneSourcePanel_; }
     CharacterPanel* characterPanel() const { return characterPanel_; }
     ParagraphPanel* paragraphPanel() const { return paragraphPanel_; }
@@ -394,6 +395,7 @@ private:
     ActionsPanel* actionsPanel_ = nullptr;
     StylesPanel* stylesPanel_ = nullptr;
     BrushPanel* brushPanel_ = nullptr;
+    QWidget* brushPresetsPanel_ = nullptr;
     CloneSourcePanel* cloneSourcePanel_ = nullptr;
     CharacterPanel* characterPanel_ = nullptr;
     ParagraphPanel* paragraphPanel_ = nullptr;

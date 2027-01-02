@@ -910,6 +910,7 @@ const QList<PanelToggle>& panelToggles()
         {command_ids::WindowPanelsPaths, "pathsPanel"},
         {command_ids::WindowPanelsActions, "actionsPanel"},
         {command_ids::WindowPanelsBrush, "brushPanel"},
+        {"window.panels.brush.presets", "brushPresetsPanel"},
         {command_ids::WindowPanelsCloneSource, "cloneSourcePanel"},
         {command_ids::WindowPanelsToolPresets, "toolPresetsPanel"},
         {"window.panels.layer.comps", "layerCompsPanel"},

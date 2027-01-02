@@ -173,6 +173,7 @@ PanelColumn* PanelHost::restoreLegacyDefaultForTest()
             presetGroup({QStringLiteral("actionsPanel")}, {}),
             presetGroup({QStringLiteral("gradientsPanel"), QStringLiteral("patternsPanel"),
                          QStringLiteral("notesPanel"), QStringLiteral("brushPanel"),
+                         QStringLiteral("brushPresetsPanel"),
                          QStringLiteral("cloneSourcePanel"),
                          QStringLiteral("toolPresetsPanel")},
                         {}),

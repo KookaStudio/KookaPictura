@@ -175,7 +175,16 @@ bool encode(PresetType type, const QString& extension, const PresetRows& rows, Q
             QString* error, const SwatchGroups& groups = {})
 {
     QByteArray input;
-    if (!encodeRows(rows, &input, error)) return false;
+    if (type == PresetType::Brushes && extension.compare(QLatin1String("abr"), Qt::CaseInsensitive) == 0) {
+        auto resolved = rows;
+        for (auto& row : resolved) {
+            const int index = row.values.value(QStringLiteral("index")).toInt(-1);
+            if (index >= 0) row.native = BrushPresetPicker::builtInBytes(index, row.name);
+        }
+        if (!encodeRows(resolved, &input, error)) return false;
+    } else if (!encodeRows(rows, &input, error)) {
+        return false;
+    }
     ::rust::Vec<std::uint8_t> output;
     const auto failure = preset_encode_set(int(type), extension, slice(input), output);
     if (!failure.isEmpty()) {
@@ -339,6 +348,9 @@ PresetRow makeBuiltinPreset(PresetType type, const QString& name, int index)
 QString presetFileFilter(PresetType type, bool save)
 {
     QString filters = QObject::tr("Pictura Preset Sets (*.kpset)");
+    if (type == PresetType::Brushes && save) {
+        return QObject::tr("Photoshop Brushes (*.abr);;Pictura Preset Sets (*.kpset)");
+    }
     if (type == PresetType::Swatches && save) {
         filters += QObject::tr(";;Adobe Color Swatches (*.aco);;Adobe Swatch Exchange (*.ase)");
     } else if (type == PresetType::Styles && save) {

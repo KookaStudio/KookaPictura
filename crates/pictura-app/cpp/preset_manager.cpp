@@ -564,6 +564,8 @@ void PresetManager::saveSet(const QString& format)
             path += QStringLiteral(".ase");
         } else if (filter.contains(QStringLiteral("*.pat"))) {
             path += QStringLiteral(".pat");
+        } else if (filter.contains(QStringLiteral("*.abr"))) {
+            path += QStringLiteral(".abr");
         } else if (filter.contains(QStringLiteral("*.asl"))) {
             path += QStringLiteral(".asl");
         } else {
