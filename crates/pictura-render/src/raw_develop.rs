@@ -2,6 +2,7 @@
 //! open, its previews and DNG output, and an embedded raw Smart Object.
 
 use pictura_adjust::render_pictura_raw_rgb16_sized;
+pub use pictura_adjust::{raw_tile_halo, with_raw_tile};
 use pictura_codec::{CameraRgb, DevelopedRgb, PsdError, RawLook, WhiteBalance};
 use pictura_core::PicturaRawSettings;
 
@@ -97,4 +98,27 @@ pub fn develop_pixels(
 
 pub fn to8(v: u16) -> u8 {
     ((v as u32 + 128) / 257) as u8
+}
+
+/// Already-rendered sRGB has no camera matrix or linear baseline exposure.
+/// Map the dialog's absolute white balance to the relative Filter controls.
+pub fn develop_rendered_pixels(
+    camera: CameraRgb,
+    settings: &PicturaRawSettings,
+    depth: Option<&[u8]>,
+) -> Result<DevelopedRgb, String> {
+    let mut relative = settings.clone();
+    relative.basic.temperature = relative.basic.temperature.map(|kelvin| {
+        let scale = if kelvin < 6500.0 { 45.0 } else { 435.0 };
+        ((kelvin - 6500.0) / scale).clamp(-100.0, 100.0)
+    });
+    let (width, height, rgb) = pictura_adjust::render_pictura_raw_rgb16_with_depth(
+        camera.width,
+        camera.height,
+        &camera.rgb,
+        &relative,
+        depth,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(DevelopedRgb { width, height, rgb })
 }

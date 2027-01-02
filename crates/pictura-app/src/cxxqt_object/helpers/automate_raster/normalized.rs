@@ -512,18 +512,18 @@ fn to_srgb(
     }
 }
 
-pub(in crate::cxxqt_object) fn orient(
-    input: Vec<u8>,
+pub(in crate::cxxqt_object) fn orient<T: Copy + Default>(
+    input: Vec<T>,
     width: u32,
     height: u32,
     orientation: u8,
-) -> (Vec<u8>, u32, u32) {
+) -> (Vec<T>, u32, u32) {
     if orientation == 1 {
         return (input, width, height);
     }
     let (w, h) = (width as usize, height as usize);
     let (output_w, output_h) = if orientation >= 5 { (h, w) } else { (w, h) };
-    let mut output = vec![0; input.len()];
+    let mut output = vec![T::default(); input.len()];
     for (index, sample) in input.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (index % w, index / w);
         let (sx, sy) = match orientation {

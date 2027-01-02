@@ -600,7 +600,10 @@ void CurveWidget::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
     const QRectF r = plot();
-    p.fillRect(r, Theme::tokenColor(QStringLiteral("surface-input")));
+    const QColor face = rawStyle_ ? Theme::rawCurve.face : Theme::tokenColor(QStringLiteral("surface-input"));
+    const QColor ink = rawStyle_ ? QColor(Qt::black) : Theme::tokenColor(QStringLiteral("content-body"));
+    const QColor grid = rawStyle_ ? Theme::rawCurve.grid : Theme::tokenColor(QStringLiteral("border-input"));
+    p.fillRect(r, face);
 
     if (showRamps_) {
         QLinearGradient vertical(r.left(), r.bottom(), r.left(), r.top());
@@ -623,10 +626,10 @@ void CurveWidget::paintEvent(QPaintEvent*)
         }
         area.lineTo(r.bottomRight());
         area.closeSubpath();
-        p.fillPath(area, Theme::tokenColor(QStringLiteral("graph-fill")));
+        p.fillPath(area, rawStyle_ ? Theme::rawCurve.fill : Theme::tokenColor(QStringLiteral("graph-fill")));
     }
 
-    p.setPen(QPen(Theme::tokenColor(QStringLiteral("border-input")), 1));
+    p.setPen(QPen(grid, 1));
     const int divisions = detailedGrid_ ? 10 : 4;
     for (int i = 1; i < divisions; ++i) {
         const qreal x = r.left() + i * r.width() / divisions;
@@ -637,7 +640,7 @@ void CurveWidget::paintEvent(QPaintEvent*)
 
     p.setRenderHint(QPainter::Antialiasing);
     if (showBaseline_) {
-        p.setPen(QPen(Theme::tokenColor(QStringLiteral("graph-axis")), 1));
+        p.setPen(QPen(rawStyle_ ? grid : Theme::tokenColor(QStringLiteral("graph-axis")), 1));
         p.drawLine(r.bottomLeft(), r.topRight());
     }
 
@@ -659,14 +662,14 @@ void CurveWidget::paintEvent(QPaintEvent*)
         p.drawLine(QPointF(at.x(), r.top()), QPointF(at.x(), r.bottom()));
         p.drawLine(QPointF(r.left(), at.y()), QPointF(r.right(), at.y()));
     }
-    drawCurve(curve_, Theme::tokenColor(QStringLiteral("content-body")), 1.6);
+    drawCurve(curve_, ink, rawStyle_ ? 1.0 : 1.6);
 
     // Hollow squares, corners as diamonds; the selected one filled.
-    for (int i = 0; !pencil_ && i < points_.size(); ++i) {
+    for (int i = 0; showPoints_ && !pencil_ && i < points_.size(); ++i) {
         const QPointF c = toWidget(points_[i]);
-        const qreal half = i == selected_ ? 4.0 : 3.0;
-        p.setPen(QPen(Theme::tokenColor(QStringLiteral("content-body")), 1));
-        p.setBrush(i == selected_ ? Theme::tokenColor(QStringLiteral("content-body")) : Theme::tokenColor(QStringLiteral("surface-input")));
+        const qreal half = rawStyle_ ? 2.0 : i == selected_ ? 4.0 : 3.0;
+        p.setPen(QPen(ink, 1));
+        p.setBrush(i == selected_ ? ink : face);
         if (isCorner(i)) {
             const qreal d = half + 1.0;
             p.drawPolygon(QPolygonF{c + QPointF(0, -d), c + QPointF(d, 0), c + QPointF(0, d), c + QPointF(-d, 0)});
@@ -684,7 +687,7 @@ void CurveWidget::paintEvent(QPaintEvent*)
     }
 
     p.setRenderHint(QPainter::Antialiasing, false);
-    p.setPen(QPen(Theme::tokenColor(QStringLiteral("border-input")), 1));
+    p.setPen(QPen(rawStyle_ ? ink : grid, 1));
     p.setBrush(Qt::NoBrush);
     p.drawRect(r.adjusted(-0.5, -0.5, 0.5, 0.5));
 }

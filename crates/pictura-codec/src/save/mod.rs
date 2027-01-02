@@ -18,6 +18,7 @@ mod stream;
 mod tests;
 mod tiff;
 mod tiff_codec;
+pub use tiff::write_developed_tiff;
 
 use std::fs;
 use std::io::{BufWriter, Seek, Write};

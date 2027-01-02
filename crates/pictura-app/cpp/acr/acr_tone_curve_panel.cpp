@@ -1,7 +1,8 @@
 #include "accessibility.h"
 #include <QtGui/QKeyEvent>
 #include "acr_panels.h"
-#include <QtCore/QCoreApplication>
+#include <QtCore/QSignalBlocker>
+#include <QtWidgets/QFormLayout>
 #include "acr_histogram.h"
 #include "acr_settings.h"
 #include "panels/curve_widget.h"
@@ -25,26 +26,26 @@
 namespace pictura {
 
 namespace {
-QByteArray curveKeyForChannel(const QString& channel)
+QByteArray curveKeyForChannel(int channel)
 {
-    if (channel == QLatin1String("Red")) {
+    if (channel == 1) {
         return acr::CurveRed;
     }
-    if (channel == QLatin1String("Green")) {
+    if (channel == 2) {
         return acr::CurveGreen;
     }
-    if (channel == QLatin1String("Blue")) {
+    if (channel == 3) {
         return acr::CurveBlue;
     }
     return acr::CurveRgb;
 }
 
-QList<int> curvePreset(const QString& preset)
+QList<int> curvePreset(int preset)
 {
-    if (preset == QLatin1String("Medium Contrast")) {
+    if (preset == 1) {
         return {0, 0, 64, 48, 128, 140, 192, 205, 255, 255};
     }
-    if (preset == QLatin1String("Strong Contrast")) {
+    if (preset == 2) {
         return {0, 0, 64, 32, 128, 160, 192, 224, 255, 255};
     }
     return {0, 0, 255, 255};
@@ -76,86 +77,92 @@ void stylePage(QWidget* page)
 {
     page->setAutoFillBackground(true);
     QPalette palette = page->palette();
-    palette.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-panel")));
+    palette.setColor(QPalette::Window, Theme::tokenColor(QStringLiteral("surface-recessed")));
     page->setPalette(palette);
 }
 } // namespace
 
-// The parametric tone-curve graph: a luminance histogram, a diagonal, and three
-// draggable region-split handles along the bottom. No curves of its own — the
-// region sliders bend the render, the graph only sets the split points.
 class AcrParamCurveGraph : public QWidget {
 public:
-    explicit AcrParamCurveGraph(QWidget* parent = nullptr) : QWidget(parent)
+    explicit AcrParamCurveGraph(QWidget* parent) : QWidget(parent)
     {
         setFocusPolicy(Qt::StrongFocus);
+        setMouseTracking(true);
         accessibility::setPaintedRole(this, QAccessible::Chart);
         setAccessibleName(tr("Tone curve region splits"));
-        setMinimumHeight(180);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        setMinimumSize(210, 220);
+        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+        plot_->useRawStyle(false);
+        plot_->useStretchLayout();
+        plot_->setFocusPolicy(Qt::NoFocus);
+        plot_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        readout_->setObjectName(QStringLiteral("acrSplitValue"));
+        readout_->setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint);
+        readout_->setAttribute(Qt::WA_ShowWithoutActivating);
+        readout_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        readout_->setMargin(2);
+        readout_->setAutoFillBackground(true);
     }
 
-    void setHistogram(const std::array<int, 256>& bins)
+    QSize sizeHint() const override { return {268, heightForWidth(268)}; }
+    int heightForWidth(int w) const override { return w + 10; }
+
+    void setResponse(const AcrSettings& settings)
     {
-        bins_ = bins;
+        // Keep the four raised-cosine regions aligned with tone_curve::parametric.
+        const int boundaries[] = {0, splits_[0], splits_[1], splits_[2], 100};
+        const int values[] = {
+            settings.intValue(acr::ParamShadows), settings.intValue(acr::ParamDarks),
+            settings.intValue(acr::ParamLights), settings.intValue(acr::ParamHighlights)};
+        QVector<QPointF> points;
+        for (int i = 0; i < 256; ++i) {
+            const double x = i / 255.0;
+            double y = x;
+            for (int j = 0; j < 4; ++j) {
+                const double distance = std::abs(x - (boundaries[j] + boundaries[j + 1]) / 200.0);
+                if (distance < 0.25)
+                    y += 0.00075 * values[j] * (1.0 + std::cos(4.0 * 3.141592653589793 * distance));
+            }
+            points.append(QPointF(x, qBound(0.0, y, 1.0)));
+        }
+        plot_->setPoints(points);
+    }
+    void setHistogram(const std::array<int, 256>& bins) { plot_->setBins(bins); }
+
+    void setRegions(int shadow, int mid, int highlight)
+    {
+        splits_[1] = qBound(2 + gap, mid, 98 - gap);
+        splits_[0] = qBound(2, shadow, splits_[1] - gap);
+        splits_[2] = qBound(splits_[1] + gap, highlight, 98);
+        readout_->hide();
         update();
     }
 
-    void setRegions(double shadow, double mid, double highlight)
-    {
-        s_[0] = shadow;
-        s_[1] = mid;
-        s_[2] = highlight;
-        update();
-    }
-
-    std::function<void(double, double, double)> regionsChanged;
+    std::function<void(int, int, int)> regionsChanged;
 
 protected:
+    void resizeEvent(QResizeEvent*) override
+    {
+        plot_->setGeometry(0, 0, width(), height() - 10);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        const QRect plot = plotRect();
-        painter.fillRect(plot, Theme::panelColor().darker(118));
-
-        int maxBin = 1;
-        for (int bin : bins_) {
-            maxBin = qMax(maxBin, bin);
-        }
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(150, 150, 150, 170));
-        for (int i = 0; i < 256; ++i) {
-            const int h = bins_[i] * plot.height() / maxBin;
-            if (h <= 0) {
-                continue;
+        painter.setRenderHint(QPainter::Antialiasing);
+        for (int i = 0; i < 3; ++i) {
+            painter.save();
+            painter.translate(handle(i));
+            painter.setBrush(dragging_ == i ? QColor(Qt::white) : Theme::rawCurve.handle);
+            painter.setPen(Qt::black);
+            painter.drawPolygon(QPolygonF{{0, -4}, {4, 0}, {4, 4}, {-4, 4}, {-4, 0}});
+            if (hasFocus() && selected_ == i) {
+                painter.setPen(Theme::tokenColor(QStringLiteral("content-control")));
+                painter.drawLine(-4, 6, 4, 6);
             }
-            const int x0 = plot.left() + i * plot.width() / 256;
-            const int x1 = plot.left() + (i + 1) * plot.width() / 256;
-            painter.drawRect(QRect(x0, plot.bottom() - h, qMax(1, x1 - x0), h));
-        }
-
-        painter.setPen(QColor(90, 90, 90, 150));
-        for (int i = 1; i < 4; ++i) {
-            const int x = plot.left() + i * plot.width() / 4;
-            const int y = plot.top() + i * plot.height() / 4;
-            painter.drawLine(x, plot.top(), x, plot.bottom());
-            painter.drawLine(plot.left(), y, plot.right(), y);
-        }
-
-        painter.setPen(Theme::tokenColor(QStringLiteral("graph-axis")));
-        painter.drawLine(plot.bottomLeft(), plot.topRight());
-
-        for (double region : s_) {
-            const int x = plot.left() + qRound(region * plot.width());
-            QPolygonF handle;
-            handle << QPointF(x, plot.bottom() + 1) << QPointF(x - 6, plot.bottom() + 11)
-                   << QPointF(x + 6, plot.bottom() + 11);
-            painter.setBrush(Theme::tokenColor(QStringLiteral("content-control")));
-            painter.setPen(Theme::tokenColor(QStringLiteral("border")));
-            painter.drawPolygon(handle);
-            if (hasFocus() && region == s_[selected_])
-                painter.drawRect(handle.boundingRect().adjusted(-1, -1, 1, 1));
+            painter.restore();
         }
     }
 
@@ -164,80 +171,111 @@ protected:
         switch (event->key()) {
         case Qt::Key_Up: selected_ = (selected_ + 1) % 3; break;
         case Qt::Key_Down: selected_ = (selected_ + 2) % 3; break;
-        case Qt::Key_Left:
-        case Qt::Key_Right: {
-            const double lo = selected_ == 0 ? 0.02 : s_[selected_ - 1] + 0.02;
-            const double hi = selected_ == 2 ? 0.98 : s_[selected_ + 1] - 0.02;
-            const double step = event->key() == Qt::Key_Left ? -0.01 : 0.01;
-            if (lo <= hi) s_[selected_] = qBound(lo, s_[selected_] + step, hi);
-            if (regionsChanged) regionsChanged(s_[0], s_[1], s_[2]);
-            break;
-        }
+        case Qt::Key_Left: moveSelected(splits_[selected_] - 1); break;
+        case Qt::Key_Right: moveSelected(splits_[selected_] + 1); break;
         default: return QWidget::keyPressEvent(event);
         }
-        setAccessibleDescription(tr("Split %1 at %2%").arg(selected_ + 1).arg(qRound(s_[selected_] * 100)));
+        showValue(selected_);
         update();
     }
 
     void mousePressEvent(QMouseEvent* event) override
     {
-        if (event->button() != Qt::LeftButton) {
+        if (event->button() != Qt::LeftButton)
             return;
-        }
-        const int x = event->position().toPoint().x();
-        const QRect plot = plotRect();
-        int best = -1;
-        int bestDistance = 12;
-        for (int i = 0; i < 3; ++i) {
-            const int distance = qAbs(x - (plot.left() + qRound(s_[i] * plot.width())));
-            if (distance <= bestDistance) {
-                bestDistance = distance;
-                best = i;
-            }
-        }
-        dragging_ = best;
-        if (best >= 0) {
-            mouseMoveEvent(event);
+        dragging_ = hit(event->position().toPoint());
+        if (dragging_ >= 0) {
+            selected_ = dragging_;
+            showValue(selected_);
+            update();
         }
     }
 
     void mouseMoveEvent(QMouseEvent* event) override
     {
-        if (dragging_ < 0) {
-            return;
-        }
-        const QRect plot = plotRect();
-        const double raw = qBound(0.02, double(event->position().toPoint().x() - plot.left())
-                                            / qMax(1, plot.width()),
-                                  0.98);
-        s_[dragging_] = raw;
-        if (dragging_ == 0) {
-            s_[0] = qMin(s_[0], s_[1] - 0.02);
-        } else if (dragging_ == 2) {
-            s_[2] = qMax(s_[2], s_[1] + 0.02);
+        if (dragging_ >= 0) {
+            moveSelected(qRound((event->position().x() - 5) * 100 / (width() - 10)));
+            showValue(selected_);
         } else {
-            s_[1] = qBound(s_[0] + 0.02, s_[1], s_[2] - 0.02);
-        }
-        update();
-        if (regionsChanged) {
-            regionsChanged(s_[0], s_[1], s_[2]);
+            showValue(hit(event->position().toPoint()));
         }
     }
 
-    void mouseReleaseEvent(QMouseEvent*) override { dragging_ = -1; }
+    void mouseReleaseEvent(QMouseEvent* event) override
+    {
+        dragging_ = -1;
+        showValue(hit(event->position().toPoint()));
+        update();
+    }
+
+    void leaveEvent(QEvent*) override
+    {
+        if (dragging_ < 0)
+            readout_->hide();
+    }
+
+    void focusOutEvent(QFocusEvent*) override
+    {
+        readout_->hide();
+        update();
+    }
+
+    void hideEvent(QHideEvent*) override { readout_->hide(); }
 
 private:
-    int selected_ = 0;
-    QRect plotRect() const { return rect().adjusted(2, 4, -2, -14); }
+    QPoint handle(int i) const
+    {
+        return {5 + qRound(splits_[i] * (width() - 10) / 100.0), height() - 8};
+    }
 
-    std::array<int, 256> bins_{};
-    double s_[3] = {0.25, 0.5, 0.75};
+    int hit(QPoint pos) const
+    {
+        for (int i = 0; i < 3; ++i) {
+            const QPoint delta = pos - handle(i);
+            if (qAbs(delta.x()) <= 4 && qAbs(delta.y()) <= 6)
+                return i;
+        }
+        return -1;
+    }
+
+    void showValue(int i)
+    {
+        if (i < 0) {
+            readout_->hide();
+            return;
+        }
+        readout_->setText(QString::number(splits_[i]));
+        readout_->adjustSize();
+        readout_->move(mapToGlobal(handle(i) + QPoint(7, -readout_->height())));
+        readout_->show();
+        setAccessibleDescription(tr("Split %1 at %2%").arg(i + 1).arg(splits_[i]));
+    }
+
+    void moveSelected(int value)
+    {
+        const int lo = selected_ == 0 ? 2 : splits_[selected_ - 1] + gap;
+        const int hi = selected_ == 2 ? 98 : splits_[selected_ + 1] - gap;
+        const int next = qBound(lo, value, hi);
+        if (next != splits_[selected_]) {
+            splits_[selected_] = next;
+            regionsChanged(splits_[0], splits_[1], splits_[2]);
+            update();
+        }
+    }
+
+    // Five percent leaves ten pixels between centres even on the minimum 200px plot.
+    static constexpr int gap = 5;
+    CurveWidget* plot_ = new CurveWidget(this);
+    QLabel* readout_ = new QLabel(this);
+    int splits_[3] = {25, 50, 75};
+    int selected_ = 0;
     int dragging_ = -1;
 };
 
 AcrToneCurvePanel::AcrToneCurvePanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::CurveRgb << acr::CurveRed << acr::CurveGreen << acr::CurveBlue;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
 
@@ -251,39 +289,22 @@ AcrToneCurvePanel::AcrToneCurvePanel(AcrSettings* settings, QWidget* parent)
 
     graph_ = new AcrParamCurveGraph(param);
     graph_->setObjectName(QStringLiteral("acrCurveGraph"));
-    graph_->setRegions(settings_->intValue(acr::SplitShadow, 25) / 100.0,
-                       settings_->intValue(acr::SplitMid, 50) / 100.0,
-                       settings_->intValue(acr::SplitHighlight, 75) / 100.0);
-    paramColumn->addWidget(graph_);
-
-    addSlider(paramColumn, acr::ParamHighlights, tr("Highlights"), -100.0, 100.0, 0);
-    addSlider(paramColumn, acr::ParamLights, tr("Lights"), -100.0, 100.0, 0);
-    addSlider(paramColumn, acr::ParamDarks, tr("Darks"), -100.0, 100.0, 0);
-    addSlider(paramColumn, acr::ParamShadows, tr("Shadows"), -100.0, 100.0, 0);
-
-    auto* splitShadow = addSlider(paramColumn, acr::SplitShadow, tr("Shadow Split"), 0.0, 100.0, 0, 25.0);
-    auto* splitMid = addSlider(paramColumn, acr::SplitMid, tr("Midtone Split"), 0.0, 100.0, 0, 50.0);
-    auto* splitHighlight =
-        addSlider(paramColumn, acr::SplitHighlight, tr("Highlight Split"), 0.0, 100.0, 0, 75.0);
-
-    graph_->regionsChanged = [this, splitShadow, splitMid, splitHighlight](double a, double b,
-                                                                           double c) {
-        settings_->setInt(acr::SplitShadow, qRound(a * 100.0));
-        settings_->setInt(acr::SplitMid, qRound(b * 100.0));
-        settings_->setInt(acr::SplitHighlight, qRound(c * 100.0));
-        splitShadow->setValue(a * 100.0);
-        splitMid->setValue(b * 100.0);
-        splitHighlight->setValue(c * 100.0);
+    settingKeys_ << acr::SplitShadow << acr::SplitMid << acr::SplitHighlight;
+    graph_->regionsChanged = [this](int shadow, int mid, int highlight) {
+        settings_->setInt(acr::SplitShadow, shadow);
+        settings_->setInt(acr::SplitMid, mid);
+        settings_->setInt(acr::SplitHighlight, highlight);
         emit changed();
     };
-    auto syncGraph = [this, splitShadow, splitMid, splitHighlight]() {
-        graph_->setRegions(splitShadow->value() / 100.0, splitMid->value() / 100.0,
-                           splitHighlight->value() / 100.0);
+    paramColumn->addWidget(graph_);
+    const auto toneSlider = [this, paramColumn](const QByteArray& key, const QString& label) {
+        addSlider(paramColumn, key, label, -100, 100, 0, 0, {Qt::black, Qt::white})
+            ->setValueFill(false);
     };
-    connect(splitShadow, &AcrSlider::valueChanged, this, [syncGraph]() { syncGraph(); });
-    connect(splitMid, &AcrSlider::valueChanged, this, [syncGraph]() { syncGraph(); });
-    connect(splitHighlight, &AcrSlider::valueChanged, this, [syncGraph]() { syncGraph(); });
-
+    toneSlider(acr::ParamHighlights, tr("Highlights"));
+    toneSlider(acr::ParamLights, tr("Lights"));
+    toneSlider(acr::ParamDarks, tr("Darks"));
+    toneSlider(acr::ParamShadows, tr("Shadows"));
     paramColumn->addStretch(1);
     subtabs->addTab(param, tr("Parametric"));
 
@@ -291,91 +312,134 @@ AcrToneCurvePanel::AcrToneCurvePanel(AcrSettings* settings, QWidget* parent)
     stylePage(point);
     auto* pointColumn = new QVBoxLayout(point);
     pointColumn->setContentsMargins(0, 0, 0, 0);
-    auto* channel = new QComboBox(this);
-    channel->setObjectName(QStringLiteral("acrChannel"));
-    channel->addItems({tr("RGB"), tr("Red"), tr("Green"), tr("Blue")});
-    pointColumn->addWidget(channel);
-    auto* curve = new QComboBox(this);
-    curve->setObjectName(QStringLiteral("acrCurve"));
-    curve->addItems({tr("Linear"), tr("Medium Contrast"), tr("Strong Contrast")});
-    pointColumn->addWidget(curve);
-    auto* editor = new CurveWidget(this);
-    editor->setObjectName(QStringLiteral("acrCurveWidget"));
-    editor->setMinimumHeight(160);
-    pointColumn->addWidget(editor);
-    auto* input = new QLabel(tr("Input: —"), this);
-    auto* output = new QLabel(tr("Output: —"), this);
-    pointColumn->addWidget(input);
-    pointColumn->addWidget(output);
+    auto* form = new QFormLayout;
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    curve_ = new QComboBox(point);
+    curve_->setObjectName(QStringLiteral("acrCurve"));
+    curve_->addItems({tr("Linear"), tr("Medium Contrast"), tr("Strong Contrast"), tr("Custom")});
+    form->addRow(tr("Curve:"), curve_);
+    channel_ = new QComboBox(point);
+    channel_->setObjectName(QStringLiteral("acrChannel"));
+    channel_->addItems({tr("RGB"), tr("Red"), tr("Green"), tr("Blue")});
+    form->addRow(tr("Channel:"), channel_);
+    pointColumn->addLayout(form);
+
+    editor_ = new CurveWidget(point);
+    editor_->setObjectName(QStringLiteral("acrCurveWidget"));
+    editor_->useRawStyle();
+    editor_->useSquareLayout();
+    editor_->enableCurvesControls();
+    pointColumn->addWidget(editor_);
+
+    auto* fields = new QHBoxLayout;
+    fields->addStretch();
+    const auto coordinate = [fields, point](const QString& name, const QString& text) {
+        auto* field = new AcrValueField(point);
+        field->setObjectName(name);
+        field->setAccessibleName(text);
+        field->setDecimals(0);
+        field->setRange(0, 255);
+        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        field->setFrame(false);
+        field->setFixedWidth(40);
+        auto* label = new QLabel(text, point);
+        label->setBuddy(field);
+        fields->addWidget(label);
+        fields->addWidget(field);
+        return field;
+    };
+    input_ = coordinate(QStringLiteral("acrCurveInput"), tr("Input:"));
+    output_ = coordinate(QStringLiteral("acrCurveOutput"), tr("Output:"));
+    fields->addStretch();
+    pointColumn->addLayout(fields);
     pointColumn->addStretch(1);
     subtabs->addTab(point, tr("Point"));
-
     column->addWidget(subtabs);
 
-    // `setPointsText` is signal-blocked, so prefilling never writes back.
-    auto reload = [this, channel, editor]() {
-        const QList<int> stored = settings_->curveValue(curveKeyForChannel(channel->currentText()));
-        editor->setPointsText(curveText(stored.isEmpty() ? QList<int>({0, 0, 255, 255}) : stored));
-    };
-    reload();
-
-    connect(channel, &QComboBox::currentTextChanged, this, [reload](const QString&) { reload(); });
-    connect(curve, &QComboBox::currentTextChanged, this,
-            [this, channel, curve, editor](const QString& preset) {
-                const QList<int> points = curvePreset(preset);
-                editor->setPointsText(curveText(points));
-                settings_->setCurve(curveKeyForChannel(channel->currentText()), points);
-                emit changed();
-            });
-    connect(editor, &CurveWidget::curveChanged, this, [this, channel, editor]() {
-        settings_->setCurve(curveKeyForChannel(channel->currentText()),
-                            curveFromText(editor->pointsText()));
+    connect(channel_, &QComboBox::currentIndexChanged, this, &AcrToneCurvePanel::reloadCurve);
+    connect(curve_, &QComboBox::currentIndexChanged, this, [this](int preset) {
+        if (preset == 3)
+            return;
+        settings_->setCurve(curveKeyForChannel(channel_->currentIndex()), curvePreset(preset));
+        reloadCurve();
         emit changed();
     });
-    connect(editor, &CurveWidget::selectionChanged, this, [editor, input, output]() {
-        const QVector<QPointF> points = editor->points();
-        const int selected = editor->selected();
-        if (selected >= 0 && selected < points.size()) {
-            input->setText(QCoreApplication::translate("PicturaUi", "Input: %1").arg(qRound(points[selected].x() * 255.0)));
-            output->setText(QCoreApplication::translate("PicturaUi", "Output: %1").arg(qRound(points[selected].y() * 255.0)));
-        } else {
-            input->setText(QCoreApplication::translate("PicturaUi", "Input: —"));
-            output->setText(QCoreApplication::translate("PicturaUi", "Output: —"));
-        }
+    connect(editor_, &CurveWidget::curveChanged, this, [this]() {
+        settings_->setCurve(curveKeyForChannel(channel_->currentIndex()),
+                            curveFromText(editor_->pointsText()));
+        curve_->setCurrentIndex(3);
+        syncFields();
+        emit changed();
     });
+    connect(editor_, &CurveWidget::selectionChanged, this, &AcrToneCurvePanel::syncFields);
+    const auto movePoint = [this]() {
+        editor_->moveSelected(qRound(input_->value()), qRound(output_->value()));
+    };
+    connect(input_, &QDoubleSpinBox::valueChanged, this, movePoint);
+    connect(output_, &QDoubleSpinBox::valueChanged, this, movePoint);
+    connect(this,&AcrPanel::changed,this,[this]{graph_->setResponse(*settings_);});
+    reloadFromSettings();
 }
 
-void AcrToneCurvePanel::setPreviewImage(const QImage& image)
+void AcrToneCurvePanel::syncFields()
 {
-    if (graph_) {
-        graph_->setHistogram(acrLumaBins(image));
+    const QSignalBlocker blockInput(input_);
+    const QSignalBlocker blockOutput(output_);
+    const auto points = editor_->points();
+    const int i = editor_->selected();
+    const bool active = i >= 0 && i < points.size();
+    input_->setEnabled(active);
+    output_->setEnabled(active);
+    if (active) {
+        const int lo = i == 0 ? 0 : qRound(points[i - 1].x() * 255) + 1;
+        const int hi = i + 1 == points.size() ? 255 : qRound(points[i + 1].x() * 255) - 1;
+        if (input_->minimum() != lo || input_->maximum() != hi)
+            input_->setRange(lo, hi);
+        const int in = qRound(points[i].x() * 255);
+        const int out = qRound(points[i].y() * 255);
+        // Keep the insertion cursor intact during a multi-digit edit.
+        if (input_->value() != in || input_->text().isEmpty())
+            input_->setValue(in);
+        if (output_->value() != out || output_->text().isEmpty())
+            output_->setValue(out);
+    } else {
+        input_->clear();
+        output_->clear();
     }
+}
+
+void AcrToneCurvePanel::reloadCurve()
+{
+    auto points = settings_->curveValue(curveKeyForChannel(channel_->currentIndex()));
+    if (points.isEmpty())
+        points = curvePreset(0);
+    const QSignalBlocker block(curve_);
+    int preset = 0;
+    while (preset < 3 && points != curvePreset(preset))
+        ++preset;
+    curve_->setCurrentIndex(preset);
+    editor_->setPointsText(curveText(points));
+    syncFields();
+}
+
+void AcrToneCurvePanel::setPreviewBins(const QVector<quint32>& histogram)
+{
+    std::array<int, 256> bins{};
+    if (histogram.size() == 1024) {
+        for (int i = 0; i < 256; ++i) bins[i] = int(histogram[768 + i]);
+    }
+    graph_->setHistogram(bins);
+    editor_->setBins(bins);
 }
 
 void AcrToneCurvePanel::reloadFromSettings()
 {
     AcrPanel::reloadFromSettings();
-    if (graph_) {
-        const auto* splitShadow = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitShadow));
-        const auto* splitMid = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitMid));
-        const auto* splitHighlight = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitHighlight));
-        if (splitShadow && splitMid && splitHighlight) {
-            graph_->setRegions(splitShadow->value() / 100.0, splitMid->value() / 100.0,
-                               splitHighlight->value() / 100.0);
-        }
-    }
-    auto* channel = findChild<QComboBox*>(QStringLiteral("acrChannel"));
-    auto* editor = findChild<CurveWidget*>(QStringLiteral("acrCurveWidget"));
-    auto* curve = findChild<QComboBox*>(QStringLiteral("acrCurve"));
-    if (curve) {
-        curve->blockSignals(true);
-        curve->setCurrentIndex(0);
-        curve->blockSignals(false);
-    }
-    if (channel && editor) {
-        const QList<int> stored = settings_->curveValue(curveKeyForChannel(channel->currentText()));
-        editor->setPointsText(curveText(stored.isEmpty() ? QList<int>({0, 0, 255, 255}) : stored));
-    }
+    graph_->setRegions(settings_->intValue(acr::SplitShadow, 25),
+                       settings_->intValue(acr::SplitMid, 50),
+                       settings_->intValue(acr::SplitHighlight, 75));
+    graph_->setResponse(*settings_);
+    reloadCurve();
 }
 
 } // namespace pictura

@@ -364,6 +364,12 @@ private:
     // Raw opens in flight, keyed by their loading view: whether the open shows
     // the Pictura Raw dialog.
     QHash<PictureView*, bool> rawOpens_;
+    struct RawBatchItem {
+        QString settings;
+        QString workflow;
+        bool object;
+    };
+    QHash<quint64, RawBatchItem> rawBatch_;
     // Views whose open signals are already wired (a PDF probe's view becomes a
     // tab, so it is wired once).
     QSet<PictureView*> openWired_;

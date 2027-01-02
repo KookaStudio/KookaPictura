@@ -123,6 +123,15 @@ public:
     // the panel/footer chrome.
     static QColor panelColor();
 
+    // The Raw chart uses a fixed tonal scale across theme families.
+    struct RawCurvePalette {
+        QColor face;
+        QColor grid;
+        QColor fill;
+        QColor handle;
+    };
+    static const RawCurvePalette rawCurve;
+
     // The current-level value of a colour token by key, for custom-painted
     // widgets that need a specific token rather than a QPalette role (for
     // example the paint-only graph tokens). Returns an invalid QColor if the

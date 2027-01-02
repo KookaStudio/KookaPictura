@@ -33,7 +33,7 @@ fn raw_sources_use_individual_settings_or_reuse_first() {
 #[test]
 fn raw_source_reports_unsupported_record_without_writing() {
     let dir = temp_dir();
-    let packet = crs_packet(r#"crs:Texture="20""#);
+    let packet = crs_packet(r#"crs:LensBlurAmount="20""#);
     let path = write(
         &dir,
         "source.dng",
@@ -47,7 +47,7 @@ fn raw_source_reports_unsupported_record_without_writing() {
         None,
     )
     .expect_err("unsupported setting");
-    assert!(error.contains("Texture"));
+    assert!(error.contains("LensBlurAmount"));
     assert!(!path.with_extension("xmp").exists());
 }
 
@@ -150,21 +150,21 @@ fn bounded_preview_keeps_seed_and_rejects_bad_record() {
     let pending = bounded_preview(path.to_str().unwrap(), 1).unwrap();
     assert_eq!(pending.seed.basic.exposure, Some(0.5));
     drop(pending);
-    let bad = crs_packet(r#"crs:Texture="20""#);
+    let bad = crs_packet(r#"crs:LensBlurAmount="20""#);
     let path = write(
         &dir,
         "bad-preview.dng",
         &fixture_dng(16, 12, true, Some(&bad)),
     );
     assert!(
-        matches!(bounded_preview(path.to_str().unwrap(), 1), Err(error) if error.contains("Texture"))
+        matches!(bounded_preview(path.to_str().unwrap(), 1), Err(error) if error.contains("LensBlurAmount"))
     );
 }
 
 #[test]
 fn reused_settings_do_not_hide_unsupported_source_record() {
     let dir = temp_dir();
-    let bad = crs_packet(r#"crs:Texture="20""#);
+    let bad = crs_packet(r#"crs:LensBlurAmount="20""#);
     let path = write(
         &dir,
         "unsupported.dng",
@@ -179,7 +179,7 @@ fn reused_settings_do_not_hide_unsupported_source_record() {
         Some(&reused),
     )
     .unwrap_err();
-    assert!(failure.contains("Texture"));
+    assert!(failure.contains("LensBlurAmount"));
 }
 
 #[test]

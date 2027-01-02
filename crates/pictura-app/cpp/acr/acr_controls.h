@@ -7,6 +7,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtGui/QColor>
 #include <QtWidgets/QDoubleSpinBox>
@@ -61,7 +62,7 @@ public:
     void setValue(double value);
     void setRamp(const QList<QColor>& stops);
     QList<QColor> rampForTest() const { return ramp_; }
-    // Draw black and white dashes over the right half, fading in from the middle.
+    // Fade alternating dashes in across the groove.
     void setDashedEnd(bool dashed);
     // Whether the accent colour fills from the neutral value to the pointer.
     void setValueFill(bool fill);
@@ -69,6 +70,7 @@ public:
     // so a wide kelvin range keeps daylight off the end of the track. Needs a
     // positive minimum.
     void setReciprocalScale(bool reciprocal);
+    void setRange(double minimum, double maximum);
     void setDefaultValue(double value) { defaultValue_ = value; }
     double defaultValue() const { return defaultValue_; }
     double minimum() const { return min_; }
@@ -113,7 +115,7 @@ private:
     AcrValueField* field_ = nullptr;
 };
 
-// A slider with two pointers (a hue range). The readout is a `lo / hi` label.
+// A slider with two pointers (a hue range). Both endpoints are editable.
 class AcrRangeSlider : public QWidget {
     Q_OBJECT
 
@@ -160,9 +162,13 @@ private:
     QByteArray highKey_;
     int decimals_ = 0;
     QList<QColor> ramp_;
+    void editLimit(bool lower,double value);
+    double dragOrigin_=0, dragLo_=0, dragWidth_=0;
     int dragging_ = -1;
     QLabel* label_ = nullptr;
-    QLabel* value_ = nullptr;
+    AcrValueField* lowField_ = nullptr;
+    AcrValueField* highField_ = nullptr;
+    QLabel* slash_ = nullptr;
 };
 
 // Label + combo on one line.
@@ -235,13 +241,21 @@ public:
     void addSection(QVBoxLayout* column, const QString& text);
     void addSeparator(QVBoxLayout* column);
     virtual void reloadFromSettings();
+    void restoreDefaults();
+    void toggleDefaults();
+    void clearToggleState();
 
 signals:
     void changed();
     void settingsReplaced();
+    void fieldEdited(const QByteArray& key);
 
 protected:
     AcrSettings* settings_ = nullptr;
+    QList<QByteArray> settingKeys_;
+private:
+    QMap<QByteArray,QByteArray> saved_;
+    bool toggling_=false;
 };
 
 } // namespace pictura

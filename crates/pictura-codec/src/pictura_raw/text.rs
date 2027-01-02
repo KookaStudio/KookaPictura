@@ -102,7 +102,7 @@ pub fn pictura_raw_from_text_checked(text: &str) -> Result<PicturaRawSettings, S
         }
         let value = &pair[eq + 1..];
         match key.as_slice() {
-            b"CMod" | b"CamP" | b"CP_D" | b"WBal" | b"Sett" => {}
+            b"CMod" | b"CamP" | b"PkLn" | b"CP_D" | b"WBal" | b"Sett" => {}
             b"CtoG" if matches!(value, "0" | "1") => {}
             b"CtoG" => return Err("Malformed Raw boolean value.".into()),
             b"Crv " | b"CrvR" | b"CrvG" | b"CrvB" => {
@@ -139,7 +139,7 @@ fn parse_value(key: &[u8], raw: &str) -> DescValue {
             kind: key.to_vec(),
             value: unescape(raw),
         },
-        b"CMod" | b"CamP" | b"CP_D" | b"PkOp" => {
+        b"CMod" | b"CamP" | b"PkLn" | b"CP_D" | b"PkOp" => {
             DescValue::Text(String::from_utf8_lossy(&unescape(raw)).into_owned())
         }
         b"Crv " | b"CrvR" | b"CrvG" | b"CrvB" => DescValue::List(
@@ -357,6 +357,7 @@ mod tests {
                 defringe_green_amount: Some(3),
                 defringe_green_hue_lo: Some(40),
                 defringe_green_hue_hi: Some(60),
+                ..Default::default()
             },
             effects: Effects {
                 grain_amount: Some(15),
@@ -369,6 +370,7 @@ mod tests {
                 vignette_roundness: Some(0),
                 vignette_style: Some(1),
                 vignette_highlights: Some(0),
+                ..Default::default()
             },
             calibration: CameraCalibration {
                 camera_profile: Some("Pictura Standard\0".into()),
@@ -380,6 +382,7 @@ mod tests {
                 blue_hue: Some(-1),
                 blue_saturation: Some(4),
                 shadow_tint: Some(-6),
+                ..Default::default()
             },
             tools: Default::default(),
         }
@@ -449,6 +452,32 @@ mod tests {
     }
 
     #[test]
+    fn raw_tool_extension_round_trip() {
+        let mut settings = PicturaRawSettings::default();
+        settings
+            .tools
+            .locals
+            .push(pictura_core::RawLocalAdjustment {
+                points: vec![[0.3, 0.4]],
+                angle: 45.0,
+                flow: 62.0,
+                texture: 80.0,
+                ..Default::default()
+            });
+        assert_eq!(
+            pictura_raw_from_text(&pictura_raw_to_text(&settings)),
+            settings
+        );
+        let bytes = crate::descriptor::write_descriptor(
+            &crate::pictura_raw::encode_pictura_raw_fltr(&settings),
+        );
+        assert_eq!(
+            crate::pictura_raw::decode_pictura_raw_settings(&bytes),
+            settings
+        );
+    }
+
+    #[test]
     fn tool_state_round_trips_through_text_and_fltr() {
         use pictura_core::{RawCrop, RawLocalAdjustment, RawLocalEffects, RawLocalKind, RawTools};
         let settings = PicturaRawSettings {
@@ -470,6 +499,7 @@ mod tests {
                         exposure: 0.3,
                         ..Default::default()
                     },
+                    ..Default::default()
                 }],
                 ..Default::default()
             },

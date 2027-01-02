@@ -5,6 +5,7 @@
 mod imp;
 mod preview_detail;
 mod processor;
+mod rendered;
 mod save_dng;
 #[cfg(test)]
 mod save_dng_tests;
@@ -15,6 +16,12 @@ mod store_tests;
 #[cfg(test)]
 mod tests;
 mod update;
+mod workflow;
+#[cfg(test)]
+mod workflow_tests;
+
+pub use rendered::{raw_has_saved_edits, raw_save_rendered_start};
+pub use workflow::{raw_preset_from_xmp, raw_preset_to_xmp, raw_set_workflow};
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::PendingRaw;
@@ -23,8 +30,10 @@ pub use imp::{
     raw_save_settings, raw_seed_settings, raw_sniff_path,
 };
 pub use preview_detail::{
-    raw_preview_detail_crop, raw_preview_detail_new, raw_preview_detail_prepare,
-    raw_preview_dimensions, RawPreviewDetail,
+    raw_preview_cancel, raw_preview_detail_crop, raw_preview_detail_new, raw_preview_dimensions,
+    raw_preview_display, raw_preview_display_crop, raw_preview_histogram, raw_preview_image,
+    raw_preview_ready, raw_preview_size, raw_preview_submit, raw_preview_tile_size,
+    raw_preview_tile_submit, RawPreviewDetail,
 };
 #[allow(unused_imports)]
 pub(in crate::cxxqt_object) use processor::{

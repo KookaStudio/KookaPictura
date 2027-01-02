@@ -8,6 +8,7 @@
 
 crates/pictura-app/cpp/acr/acr_basic_panel.cpp  QColor(0x33, 0x33, 0x33)  # data (tone ramp stop)
 crates/pictura-app/cpp/acr/acr_basic_panel.cpp  QColor(0xdd, 0xdd, 0xdd)  # data (tone ramp stop)
+crates/pictura-app/cpp/acr/acr_calibration_panel.cpp  Qt::gray  # data: neutral stops in the Shadows Tint and RGB saturation ramps
 crates/pictura-app/cpp/acr/acr_hsl_panel.cpp  QColor(0x33, 0x33, 0x33)  # data (luminance ramp stop)
 crates/pictura-app/cpp/acr/acr_hsl_panel.cpp  QColor(0xdd, 0xdd, 0xdd)  # data (luminance ramp stop)
 crates/pictura-app/cpp/acr/acr_lens_panel.cpp  QColor(0x33, 0x33, 0x33)  # data (neutral ramp stop)

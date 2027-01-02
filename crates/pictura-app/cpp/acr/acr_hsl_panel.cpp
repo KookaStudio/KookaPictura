@@ -61,6 +61,7 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
         subtabs->addTab(page, tr(headings[h]));
     }
     column->addWidget(subtabs);
+    subtabs->setHidden(settings_->boolValue(acr::GrayScale));
 
     auto* gray = new QWidget(this);
     gray_ = gray;
@@ -76,23 +77,13 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
 
     auto* grayCheck = findChild<AcrCheck*>(QString::fromLatin1(acr::GrayScale));
     if (grayCheck) {
+        connect(grayCheck, &AcrCheck::toggled, subtabs, &QWidget::setHidden);
         connect(grayCheck, &AcrCheck::toggled, gray, &QWidget::setVisible);
     }
 
     auto* defaultButton = new QPushButton(tr("Default"), this);
-    connect(defaultButton, &QPushButton::clicked, this, [this]() {
-        const char* prefixes[4] = {"HA_", "SA_", "LA_", "GM_"};
-        for (const char* prefix : prefixes) {
-            for (int i = 0; i < 8; ++i) {
-                QByteArray key = rangeKey(prefix, acr::kRangeCodes[i]);
-                settings_->setInt(key, 0);
-                if (auto* s = findChild<AcrSlider*>(QString::fromLatin1(key))) {
-                    s->setValue(0.0);
-                }
-            }
-        }
-        emit changed();
-    });
+    defaultButton->setFlat(true);
+    connect(defaultButton, &QPushButton::clicked, this, &AcrPanel::restoreDefaults);
     column->addWidget(defaultButton, 0, Qt::AlignHCenter);
 
     column->addStretch(1);
@@ -102,6 +93,7 @@ void AcrHslPanel::reloadFromSettings()
 {
     AcrPanel::reloadFromSettings();
     if (gray_) {
+        findChild<QTabWidget*>()->setHidden(settings_->boolValue(acr::GrayScale));
         gray_->setVisible(settings_->boolValue(acr::GrayScale, false));
     }
 }

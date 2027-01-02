@@ -189,6 +189,14 @@ fn reframe_local_edits(
         spot.x = normalized(spot.x, left, crop_w, layer_w);
         spot.y = normalized(spot.y, top, crop_h, layer_h);
         spot.radius *= radius_scale;
+        if spot.source_x >= 0.0 && spot.source_y >= 0.0 {
+            spot.source_x = normalized(spot.source_x, left, crop_w, layer_w);
+            spot.source_y = normalized(spot.source_y, top, crop_h, layer_h);
+        }
+        for [x, y] in &mut spot.path {
+            *x = normalized(*x, left, crop_w, layer_w);
+            *y = normalized(*y, top, crop_h, layer_h);
+        }
     }
     for eye in &mut pixels.red_eyes {
         eye.x = (left as f64 + eye.x * crop_w as f64) / layer_w as f64;
@@ -202,6 +210,13 @@ fn reframe_local_edits(
             *y = normalized(*y, top, crop_h, layer_h);
         }
         local.radius *= radius_scale;
+        for stroke in &mut local.strokes {
+            stroke.radius *= radius_scale;
+            for [x, y] in &mut stroke.points {
+                *x = normalized(*x, left, crop_w, layer_w);
+                *y = normalized(*y, top, crop_h, layer_h);
+            }
+        }
     }
 }
 
@@ -216,6 +231,12 @@ pub fn apply_pictura_raw_geometry(doc: &mut Document, tools: &RawTools) -> bool 
     if turns != 0 && super::rotate_document(doc, turns).is_err() {
         return false;
     }
+    if (tools.flip_x && super::flip_document(doc, true).is_err())
+        || (tools.flip_y && super::flip_document(doc, false).is_err())
+    {
+        return false;
+    }
+
     if let Some(crop) = &tools.crop {
         if crop.angle_deg.abs() > 1e-6 && crop.angle_deg.abs() < 89.0 {
             let w = doc.width;
@@ -446,33 +467,53 @@ pub fn preview_pictura_raw(
     if rect.width() <= 0 || rect.height() <= 0 {
         return None;
     }
-    let (pw, ph) = preview_size(
+    let (pw, ph) = raw_layer_preview_size(
         rect.width() as u32,
         rect.height() as u32,
         max_dim.max(1) as u32,
     );
 
+    preview_layer_window(
+        doc,
+        layer,
+        settings,
+        (pw, ph),
+        PsdRect {
+            left: 0,
+            top: 0,
+            right: pw as i32,
+            bottom: ph as i32,
+        },
+    )
+}
+
+fn preview_layer_window(
+    doc: &Document,
+    layer: &Layer,
+    settings: &PicturaRawSettings,
+    size: (u32, u32),
+    rect: PsdRect,
+) -> Option<PixelBuffer> {
     let src = match layer
         .smart_object()
         .filter(|so| so.kind == SmartObjectKind::Embedded)
     {
-        // Render the payload scaled to the preview size, not the full layer rect.
         Some(so) => {
             let preview = PsdRect {
-                top: 0,
                 left: 0,
-                bottom: ph as i32,
-                right: pw as i32,
+                top: 0,
+                right: size.0 as i32,
+                bottom: size.1 as i32,
             };
-            crate::composite::render_smart_source(so, doc, preview, preview)?
+            crate::composite::render_smart_source(so, doc, preview, rect)?
         }
-        None => raster_preview_buffer(doc, layer, pw, ph),
+        None => raster_preview_buffer(doc, layer, size, rect)?,
     };
     pictura_adjust::render_pictura_raw(&src, settings).ok()
 }
 
 /// The long side of a `max_dim`-capped copy of a `w`x`h` image.
-fn preview_size(w: u32, h: u32, max_dim: u32) -> (u32, u32) {
+pub fn raw_layer_preview_size(w: u32, h: u32, max_dim: u32) -> (u32, u32) {
     let (w, h) = (w.max(1), h.max(1));
     if w <= max_dim && h <= max_dim {
         return (w, h);
@@ -486,49 +527,83 @@ fn preview_size(w: u32, h: u32, max_dim: u32) -> (u32, u32) {
 
 /// The layer's raster channels sampled into a `pw`x`ph` RGBA buffer (grayscale
 /// replicated to RGB, alpha kept when present), for a not-yet-smart pixel layer.
-fn raster_preview_buffer(doc: &Document, layer: &Layer, pw: u32, ph: u32) -> PixelBuffer {
+fn raster_preview_buffer(
+    doc: &Document,
+    layer: &Layer,
+    (level_w, level_h): (u32, u32),
+    rect: PsdRect,
+) -> Option<PixelBuffer> {
+    let (pw, ph) = (rect.width() as u32, rect.height() as u32);
     let w = layer.rect.width().max(0) as usize;
     let h = layer.rect.height().max(0) as usize;
     let color = doc.mode.color_channels() as usize;
-    let read = |id: i16| -> Option<&[u8]> {
+    let read = |id: i16| -> Option<&pictura_core::Plane<u8>> {
         layer
             .channels()
             .iter()
             .find(|c| c.id == id)
-            .map(|c| c.data.as_ref())
+            .map(|c| &c.data)
     };
     let (red, green, blue) = (read(0), read(1), read(2));
     let alpha = read(-1);
     let plane = pw as usize * ph as usize;
     let mut data = vec![0u8; plane * 4];
+    let token = pictura_core::job::current();
     for y in 0..ph as usize {
-        let sy = (y * h / ph as usize).min(h.saturating_sub(1));
+        if token.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
+        let sy = ((y + rect.top as usize) * h / level_h as usize).min(h.saturating_sub(1));
         for x in 0..pw as usize {
-            let sx = (x * w / pw as usize).min(w.saturating_sub(1));
+            let sx = ((x + rect.left as usize) * w / level_w as usize).min(w.saturating_sub(1));
             let si = sy * w + sx;
             let di = y * pw as usize + x;
             let (r, g, b) = if color == 1 {
-                let v = red.and_then(|d| d.get(si)).copied().unwrap_or(0);
+                let v = red.and_then(|d| d.sample(si)).unwrap_or(0);
                 (v, v, v)
             } else {
                 (
-                    red.and_then(|d| d.get(si)).copied().unwrap_or(0),
-                    green.and_then(|d| d.get(si)).copied().unwrap_or(0),
-                    blue.and_then(|d| d.get(si)).copied().unwrap_or(0),
+                    red.and_then(|d| d.sample(si)).unwrap_or(0),
+                    green.and_then(|d| d.sample(si)).unwrap_or(0),
+                    blue.and_then(|d| d.sample(si)).unwrap_or(0),
                 )
             };
             data[di] = r;
             data[plane + di] = g;
             data[2 * plane + di] = b;
-            data[3 * plane + di] = alpha.and_then(|d| d.get(si)).copied().unwrap_or(255);
+            data[3 * plane + di] = alpha.and_then(|d| d.sample(si)).unwrap_or(255);
         }
     }
-    PixelBuffer {
+    Some(PixelBuffer {
         width: pw,
         height: ph,
         channels: 4,
         data: data.into(),
+    })
+}
+
+/// Sample a layer using full-level coordinates. Raster channels read in place
+/// and embedded objects reuse the renderer's decoded source.
+pub fn preview_raw_layer_region(
+    doc: &Document,
+    path: &str,
+    settings: &PicturaRawSettings,
+    size: (u32, u32),
+    rect: PsdRect,
+) -> Option<PixelBuffer> {
+    let layer = resolve_path(doc, path)?;
+    if layer.is_group()
+        || layer.has_adjustment_content()
+        || layer.rect.is_empty()
+        || size.0 > layer.rect.width() as u32
+        || size.1 > layer.rect.height() as u32
+        || rect.is_empty()
+        || rect.clip_to(size.0, size.1) != Some(rect)
+        || rect.width().max(rect.height()) > 4096
+    {
+        return None;
     }
+    preview_layer_window(doc, layer, settings, size, rect)
 }
 
 #[cfg(test)]

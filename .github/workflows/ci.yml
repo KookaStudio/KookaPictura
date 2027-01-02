@@ -202,7 +202,13 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - *qt
+      - &qt_sdk
+        name: Install Qt with TIFF support
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.1'
+          modules: qtimageformats
+          cache: ${{ github.event_name != 'pull_request' || github.head_ref != 'release-please--branches--master' }}
       - *sccache
 
       - name: Rust cache
@@ -256,8 +262,20 @@ jobs:
         name: Reporter self-check
         run: python3 scripts/report_tests.py --self-check
 
+      - &qt_tiff
+        name: Provide the TIFF runtime for Qt
+        run: |
+          # The Linux Qt SDK builds libqtiff against RHEL's libtiff.so.5.
+          tiff_package="$RUNNER_TEMP/libtiff5.deb"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://launchpadlibrarian.net/852141006/libtiff5_4.3.0-6ubuntu0.13_amd64.deb \
+            --output "$tiff_package"
+          printf '%s  %s\n' 298a778a6a579a556f6bb4e32512cd76e0483b57b4a379ee85397f62fe21f225 "$tiff_package" | sha256sum --check --status
+          dpkg-deb --extract "$tiff_package" "$RUNNER_TEMP/qt-tiff"
+
       - name: Test workspace
         run: |
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/qt-tiff/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           rm -f target/nextest/default/junit.xml target/cargo-timings/cargo-timing.html target/ci-bridge-timings.json
           : > "$RUNNER_TEMP/oracle-skips.log"
           cargo nextest run --workspace --timings
@@ -471,13 +489,7 @@ jobs:
       - *checkout
       - *toolchain
       - *apt
-      - &qt_sdk
-        name: Install Qt with TIFF support
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.11.1'
-          modules: qtimageformats
-          cache: ${{ github.event_name != 'pull_request' || github.head_ref != 'release-please--branches--master' }}
+      - *qt_sdk
       - *sccache
       - *rustcache
 
@@ -554,18 +566,7 @@ jobs:
             echo "restored_bytes=$restored_bytes"
           } >> "$GITHUB_OUTPUT"
 
-      - &qt_tiff
-        name: Provide the TIFF runtime for Qt
-        # The runtime must exist before the shared executor reaches CTest,
-        # because CTest inherits LD_LIBRARY_PATH from the step that runs it.
-        run: |
-          # The Linux Qt SDK builds libqtiff against RHEL's libtiff.so.5.
-          tiff_package="$RUNNER_TEMP/libtiff5.deb"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://launchpadlibrarian.net/852141006/libtiff5_4.3.0-6ubuntu0.13_amd64.deb \
-            --output "$tiff_package"
-          printf '%s  %s\n' 298a778a6a579a556f6bb4e32512cd76e0483b57b4a379ee85397f62fe21f225 "$tiff_package" | sha256sum --check --status
-          dpkg-deb --extract "$tiff_package" "$RUNNER_TEMP/qt-tiff"
+      - *qt_tiff
 
       - name: Qt execution self-check
         run: python3 scripts/test_report_execution.py --self-check

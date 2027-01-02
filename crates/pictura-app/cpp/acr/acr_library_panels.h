@@ -7,6 +7,7 @@
 #include "acr_panels.h"
 
 #include <QtCore/QStringList>
+#include <QSet>
 
 class QListWidget;
 class QPushButton;
@@ -21,6 +22,8 @@ public:
 
     QStringList presetNames() const;
     bool applyPreset(const QString& name);
+    bool savePreset(const QString& path, const QSet<int>& groups = { }) const;
+    bool loadPreset(const QString& path);
     QListWidget* listForTest() const { return list_; }
 
 private:
@@ -34,8 +37,14 @@ public:
     explicit AcrSnapshotsPanel(AcrSettings* settings, QWidget* parent = nullptr);
 
     int snapshotCount() const { return names_.size(); }
-    QString saveSnapshot(const QString& name = {});
+    QString saveSnapshot(const QString& name = { });
     bool restoreSnapshot(int index);
+    void renameSnapshot(int index, const QString& name);
+    void updateSnapshot(int index);
+    QByteArray serialize() const;
+    void deserialize(const QByteArray& data);
+    void persist(const QString& path) const;
+    void load(const QString& path);
     QListWidget* listForTest() const { return list_; }
     QPushButton* saveButtonForTest() const { return save_; }
 

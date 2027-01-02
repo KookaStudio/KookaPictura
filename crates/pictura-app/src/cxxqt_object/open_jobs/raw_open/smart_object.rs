@@ -23,6 +23,9 @@ pub(super) fn smart_object_document(
     gpu: bool,
     progress: &dyn Fn(u8, &str),
 ) -> Result<OpenedDocument, String> {
+    if pending.info.rendered || !pending.workflow.object_compatible() {
+        return Err("Raw Smart Objects require raw input at original size in sRGB without output sharpening or enhancement".into());
+    }
     progress(5, "Reading file");
     let path = Path::new(&pending.path);
     let bytes = safe_io::read_regular_capped(path, safe_io::import_file_limit())
@@ -39,6 +42,7 @@ pub(super) fn smart_object_document(
         settings,
     )?;
     progress(85, "Preparing layers");
+    pending.workflow.set_resolution(&mut doc, pending.info.ppi);
     store_opened_composite(&mut doc, gpu);
     let target = LayerTarget::for_opened(&doc, Some("0".to_string()));
     let history = history_for(&mut doc, &target, "Open");

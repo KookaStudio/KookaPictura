@@ -113,6 +113,12 @@ pub(super) fn encode_items(settings: &PicturaRawSettings) -> Vec<(Vec<u8>, DescV
     push_int(&mut items, b"STB ", s.balance);
 
     let l = &settings.lens;
+    push_int(&mut items, b"PkCA", l.remove_ca);
+    push_int(&mut items, b"PkVA", l.vignette_strength);
+    push_int(&mut items, b"PkDA", l.distortion_strength);
+    push_int(&mut items, b"PkLV", l.profile_vignette);
+    push_int(&mut items, b"PkLD", l.profile_distortion);
+    push_text(&mut items, b"PkLn", l.profile_name.as_deref());
     push_int(&mut items, b"LPEn", l.profile_enabled);
     push_int(&mut items, b"MDis", l.distortion);
     push_int(&mut items, b"VigA", l.vignette_amount);
@@ -133,6 +139,7 @@ pub(super) fn encode_items(settings: &PicturaRawSettings) -> Vec<(Vec<u8>, DescV
     push_int(&mut items, b"DPGH", l.defringe_green_hue_hi);
 
     let e = &settings.effects;
+    push_int(&mut items, b"PkTx", e.texture);
     push_int(&mut items, b"GRNA", e.grain_amount);
     push_int(&mut items, b"GRNS", e.grain_size);
     push_int(&mut items, b"GRNF", e.grain_frequency);
@@ -145,6 +152,10 @@ pub(super) fn encode_items(settings: &PicturaRawSettings) -> Vec<(Vec<u8>, DescV
     push_int(&mut items, b"PCVH", e.vignette_highlights);
 
     let c = &settings.calibration;
+    push_int(&mut items, b"PkPA", c.profile_amount);
+    push_int(&mut items, b"PkPB", c.profile_blue);
+    push_int(&mut items, b"PkPG", c.profile_green);
+    push_int(&mut items, b"PkPR", c.profile_red);
     push_text(&mut items, b"CamP", c.camera_profile.as_deref());
     push_text(&mut items, b"CP_D", c.profile_digest.as_deref());
     push_int(&mut items, b"RHue", c.red_hue);
@@ -242,6 +253,12 @@ fn decode_split_toning(items: &[(Vec<u8>, DescValue)]) -> SplitToning {
 
 fn decode_lens(items: &[(Vec<u8>, DescValue)]) -> Lens {
     Lens {
+        remove_ca: integer(items, b"PkCA"),
+        vignette_strength: integer(items, b"PkVA"),
+        distortion_strength: integer(items, b"PkDA"),
+        profile_vignette: integer(items, b"PkLV"),
+        profile_distortion: integer(items, b"PkLD"),
+        profile_name: text(items, b"PkLn"),
         profile_enabled: integer(items, b"LPEn"),
         distortion: integer(items, b"MDis"),
         vignette_amount: integer(items, b"VigA"),
@@ -265,6 +282,7 @@ fn decode_lens(items: &[(Vec<u8>, DescValue)]) -> Lens {
 
 fn decode_effects(items: &[(Vec<u8>, DescValue)]) -> Effects {
     Effects {
+        texture: integer(items, b"PkTx"),
         grain_amount: integer(items, b"GRNA"),
         grain_size: integer(items, b"GRNS"),
         grain_frequency: integer(items, b"GRNF"),
@@ -280,6 +298,10 @@ fn decode_effects(items: &[(Vec<u8>, DescValue)]) -> Effects {
 
 fn decode_calibration(items: &[(Vec<u8>, DescValue)]) -> CameraCalibration {
     CameraCalibration {
+        profile_amount: integer(items, b"PkPA"),
+        profile_blue: integer(items, b"PkPB"),
+        profile_green: integer(items, b"PkPG"),
+        profile_red: integer(items, b"PkPR"),
         camera_profile: text(items, b"CamP"),
         profile_digest: text(items, b"CP_D"),
         red_hue: integer(items, b"RHue"),

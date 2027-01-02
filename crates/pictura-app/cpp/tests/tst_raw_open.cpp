@@ -481,11 +481,12 @@ void RawOpenTest::dngPreviewUsesNativeZoomAndDetail()
         raw->show();
         auto* pane = raw->previewPaneForTest();
         auto* edit = pane->zoomEditForTest();
+        if (!QTest::qWaitFor([&] { return !pane->image().isNull(); })) return false;
         coarse = pane->image().size();
         edit->setText(QStringLiteral("4000%"));
         QTest::keyClick(edit, Qt::Key_Return);
         zoom = edit->text();
-        loaded = QTest::qWaitFor([&] { return !pane->rawDetailSizeForTest().isEmpty(); }, 5000);
+        loaded = QTest::qWaitFor([&] { return !pane->rawDetailSizeForTest().isEmpty() && pane->rawDetailSizeForTest().width() < coarse.width(); }, 5000);
         tile = pane->rawDetailSizeForTest();
         photo = pane->imageRectForTest();
         return false;

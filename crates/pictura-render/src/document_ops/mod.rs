@@ -119,7 +119,8 @@ pub(crate) use mode::{record_source_cmyk, source_in_document_mode};
 pub use orient::{flip_document, oriented_plane_bytes, rotate_document};
 pub use pictura_raw::{
     apply_pictura_raw, apply_pictura_raw_destructive, apply_pictura_raw_geometry,
-    can_apply_pictura_raw_destructive, preview_pictura_raw,
+    can_apply_pictura_raw_destructive, preview_pictura_raw, preview_raw_layer_region,
+    raw_layer_preview_size,
 };
 pub use resize::{resize_document, resize_document_with_styles, resized_plane_bytes};
 pub use rotate_in::{

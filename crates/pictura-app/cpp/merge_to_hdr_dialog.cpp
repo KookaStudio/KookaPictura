@@ -823,7 +823,7 @@ void MergePreview::exchange(bool saving, bool curve)
 
 } // namespace
 
-void showMergeToHdrDialog(PicturaMainWindow& frame)
+void showMergeToHdrDialog(PicturaMainWindow& frame, const QStringList& selected)
 {
     QStringList open;
     for (int index = 0; index < frame.documentCount(); ++index) {
@@ -834,6 +834,7 @@ void showMergeToHdrDialog(PicturaMainWindow& frame)
     }
     LoadLayersDialog picker(open, documentDirectory(frame.activeFilePath()), &frame,
                             LoadLayersDialog::Purpose::HdrBracket);
+    picker.addFiles(selected);
     if (picker.exec() != QDialog::Accepted) {
         return;
     }

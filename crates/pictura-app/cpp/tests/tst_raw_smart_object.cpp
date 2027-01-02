@@ -237,6 +237,7 @@ void RawSmartObjectTest::shiftRenamesOk()
     QPushButton* ok = okButton(open);
     QVERIFY(ok);
     const QString plain = ok->text();
+    QCOMPARE(plain, QStringLiteral("Open Image"));
     QTest::keyPress(&open, Qt::Key_Shift);
     QCOMPARE(ok->text(), QStringLiteral("Open Object"));
     QTest::keyRelease(&open, Qt::Key_Shift);
@@ -250,9 +251,12 @@ void RawSmartObjectTest::shiftRenamesOk()
                           PicturaRawDialog::RawOpenUse::SmartObject);
     QPushButton* editOk = okButton(edit);
     QVERIFY(editOk);
+    const QString editLabel = editOk->text();
+    QCOMPARE(editLabel, QStringLiteral("OK"));
     QTest::keyPress(&edit, Qt::Key_Shift);
-    QCOMPARE(editOk->text(), plain);
+    QCOMPARE(editOk->text(), editLabel);
     QTest::keyRelease(&edit, Qt::Key_Shift);
+    QCOMPARE(editOk->text(), editLabel);
     QTest::mouseClick(editOk, Qt::LeftButton, Qt::ShiftModifier);
     QVERIFY(!edit.openAsObject());
 }

@@ -34,12 +34,15 @@ use picture_package::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_smart_object_start, open_raw_start, raw_as_shot_temperature,
-    raw_as_shot_tint, raw_can_export_settings, raw_dng_default_path, raw_preview,
-    raw_preview_detail_crop, raw_preview_detail_new, raw_preview_detail_prepare,
-    raw_preview_dimensions, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
-    raw_save_dng_running, raw_save_dng_start, raw_save_settings, raw_seed_settings,
-    raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path, raw_source_is_dng,
-    raw_start_settings_update, RawPreviewDetail,
+    raw_as_shot_tint, raw_can_export_settings, raw_dng_default_path, raw_has_saved_edits,
+    raw_preset_from_xmp, raw_preset_to_xmp, raw_preview, raw_preview_cancel,
+    raw_preview_detail_crop, raw_preview_detail_new, raw_preview_dimensions, raw_preview_display,
+    raw_preview_display_crop, raw_preview_histogram, raw_preview_image, raw_preview_ready,
+    raw_preview_size, raw_preview_submit, raw_preview_tile_size, raw_preview_tile_submit,
+    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
+    raw_save_dng_start, raw_save_rendered_start, raw_save_settings, raw_seed_settings,
+    raw_set_workflow, raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path,
+    raw_source_is_dng, raw_start_settings_update, RawPreviewDetail,
 };
 
 #[cxx_qt::bridge]
@@ -251,6 +254,15 @@ pub mod ffi {
         /// Whether `path` holds a camera raw container (DNG, CR2, CR3, NEF, ARW, ORF, RW2 or RAF),
         /// from its signature; the extension is not consulted.
         fn raw_sniff_path(path: &QString) -> bool;
+        fn raw_has_saved_edits(path: &QString, store: i32) -> bool;
+        fn raw_preset_from_xmp(xmp: &QString) -> QString;
+        fn raw_preset_to_xmp(settings: &QString) -> QString;
+        fn raw_set_workflow(view: Pin<&mut PictureView>, json: &QString) -> bool;
+        fn raw_save_rendered_start(
+            view: Pin<&mut PictureView>,
+            target: &QString,
+            settings: &QString,
+        ) -> bool;
 
         /// Start decoding the raw file `path` on a worker, seeding from its
         /// settings record with `store` (0 database, 1 sidecar) read first.
@@ -324,14 +336,53 @@ pub mod ffi {
         /// The kept source developed with `settings` with its long side at most
         /// `max_dim`; a null image without a source or when it cannot develop.
         fn raw_preview(view: &PictureView, settings: &QString, max_dim: i32) -> QImage;
-        fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32>;
-        fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail>;
-        fn raw_preview_detail_prepare(
+        fn raw_preview_dimensions(detail: &RawPreviewDetail, settings: &QString) -> Vec<i32>;
+        fn raw_preview_detail_new(
+            view: &PictureView,
+            path: &QString,
+            raw: bool,
+        ) -> Box<RawPreviewDetail>;
+        fn raw_preview_cancel(detail: &mut RawPreviewDetail);
+        /// Positive max_dim requests a coarse frame. Otherwise develop mip level.
+        /// Flags are shadow (1), highlight (2), patterned (4), visualize spots (8).
+        fn raw_preview_submit(
+            detail: &mut RawPreviewDetail,
+            settings: &QString,
+            generation: u64,
+            max_dim: i32,
+            level: u32,
+            flags: i32,
+        );
+        /// Poll until 1 (ready) or -1 (failed or retired).
+        fn raw_preview_ready(detail: &mut RawPreviewDetail, generation: u64) -> i32;
+        fn raw_preview_tile_size(
+            detail: &RawPreviewDetail,
+            settings: &QString,
+            level: u32,
+        ) -> Vec<i32>;
+        fn raw_preview_tile_submit(
             detail: &mut RawPreviewDetail,
             settings: &QString,
             generation: u64,
             level: u32,
-        ) -> Vec<i32>;
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            flags: i32,
+        );
+        fn raw_preview_size(detail: &RawPreviewDetail) -> Vec<i32>;
+        /// Four 256-bin planes ordered red, green, blue and Qt luminance.
+        fn raw_preview_histogram(detail: &RawPreviewDetail) -> Vec<u32>;
+        fn raw_preview_image(detail: &RawPreviewDetail) -> QImage;
+        fn raw_preview_display(detail: &RawPreviewDetail) -> QImage;
+        fn raw_preview_display_crop(
+            detail: &mut RawPreviewDetail,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+        ) -> QImage;
         fn raw_preview_detail_crop(
             detail: &mut RawPreviewDetail,
             x: i32,

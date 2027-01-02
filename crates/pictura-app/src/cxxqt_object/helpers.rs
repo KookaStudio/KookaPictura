@@ -60,6 +60,8 @@ fn document_fits(width: i32, height: i32, bits: i32, budget: &pictura_codec::Ima
     bytes <= budget.max_alloc_bytes && bytes <= budget.max_document_bytes
 }
 
+pub(super) static QT_DECODE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Probe `bytes`, decode them to packed RGBA8888, and enforce the budget
 /// against the actual decoded allocation.
 ///

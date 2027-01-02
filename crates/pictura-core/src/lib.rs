@@ -92,7 +92,7 @@ pub use raw_settings::{
 };
 pub use raw_tools::{
     RawCrop, RawLocalAdjustment, RawLocalEffects, RawLocalKind, RawRedEye, RawSpot, RawSpotMode,
-    RawTools,
+    RawStroke, RawTools,
 };
 pub use samples::{Sample, SampleRow, Samples};
 pub use stack_mode::{reduce_stack, reduce_stack_cancellable, StackMode};

@@ -55,9 +55,17 @@ void BrushTipPreview::keyPressEvent(QKeyEvent* event)
 
 void AcrPreviewPane::keyPressEvent(QKeyEvent* event)
 {
-    const QRect area = imageRect_.intersected(imageArea());
+    if (event->key() == Qt::Key_Space) {
+        if (!event->isAutoRepeat()) {
+            temporaryHand_ = true;
+            handDragged_ = false;
+            setCursor(Qt::OpenHandCursor);
+        }
+        return;
+    }
+    const QRect area = imageRect_.intersected(viewport(false));
     const auto delta = accessibility::arrowDelta(event);
-    const bool activate = event->key() == Qt::Key_Space || event->key() == Qt::Key_Return;
+    const bool activate = event->key() == Qt::Key_Return;
     if (area.isEmpty() || (delta.isNull() && !activate))
         return QWidget::keyPressEvent(event);
     QPoint point = keyboardPoint_.value_or(area.center()) + (delta * 100).toPoint();
@@ -70,6 +78,10 @@ void AcrPreviewPane::keyPressEvent(QKeyEvent* event)
         setAccessibleDescription(tr("x %1, y %2, RGB %3, %4, %5. Space starts or finishes a gesture.")
             .arg(point.x() - imageRect_.x()).arg(point.y() - imageRect_.y()).arg(r).arg(g).arg(b));
 
+    if (activate && tool_ == AcrTool::Zoom) {
+        stepZoom(event->modifiers().testFlag(Qt::AltModifier) ? -1 : 1, QPointF(point));
+        return;
+    }
     // Reuse the active tool's normal sampling, panning and drag rules.
     const bool dragging = panning_ || gestureActive_;
     const auto type = activate ? (dragging ? QEvent::MouseButtonRelease : QEvent::MouseButtonPress)
@@ -246,9 +258,9 @@ void AcrRangeSlider::keyPressEvent(QKeyEvent* event)
         return QWidget::keyPressEvent(event);
     const double step = (event->key() == Qt::Key_Left ? -1 : 1) * (decimals_ ? 0.1 : 1.0);
     if (event->modifiers().testFlag(Qt::ShiftModifier))
-        setValues(lo_, qMax(lo_, hi_ + step));
+        editLimit(false,hi_+step);
     else
-        setValues(qMin(hi_, lo_ + step), hi_);
+        editLimit(true,lo_+step);
     emit valueChanged();
 }
 

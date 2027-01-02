@@ -18,7 +18,7 @@ struct PhotomergeOptions {
     bool geometric = false;
 };
 
-void showPhotomergeDialog(PicturaMainWindow& frame);
+void showPhotomergeDialog(PicturaMainWindow& frame, const QStringList& selected = {});
 
 /// Runs one job and installs the result. The test callback can cancel at start
 /// or when a completed result has yet to reach the workspace.

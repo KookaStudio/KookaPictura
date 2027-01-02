@@ -209,16 +209,13 @@ QTabBar::tab { background: ${surface-recessed}; color: ${content}; border: ${bor
 QTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar::tab:selected { background: ${surface-tab-active}; color: ${content}; }
 QTabBar::tab:disabled { color: ${content-disabled}; }
-/* The Pictura Raw tab strip takes the dock group's strip shade, and its
-   selected tab the active-tab shade: Flamingo's panel matches its strip and its
-   tabs have no border. The width is the icon's;
-   without it Fusion adds room for a label. */
-QTabBar#acrTabBar { background: ${surface-header}; }
-QTabBar#acrTabBar::tab { background: ${surface-header}; border: ${border-width-tab}px solid transparent; border-bottom: 0; padding: 4px 5px; margin: 0; width: 16px; }
+/* Explicit width keeps Fusion from reserving room for a tab label. */
+QTabBar#acrTabBar { background: ${raw-strip}; }
+QTabBar#acrTabBar::tab { background: ${raw-strip}; border: ${border-width-tab}px solid transparent; border-bottom: 0; padding: 4px 5px; margin: 0; width: 16px; }
 QTabBar#acrTabBar::tab:hover { background: ${surface-hover}; }
 QTabBar#acrTabBar::tab:selected { background: ${surface-tab-active}; border-color: ${border}; }
-QScrollArea#acrPanelScroll, QStackedWidget#acrPanelStack, QStackedWidget#acrPanelStack QTabWidget::pane { background: ${surface-panel}; }
-QFrame#acrSeparator { background: ${border-panel}; border: 0; }
+QScrollArea#acrPanelScroll, QStackedWidget#acrPanelStack, QStackedWidget#acrPanelStack QTabWidget::pane { background: ${surface-recessed}; }
+QFrame#acrSeparator { background: ${raw-strip}; border: 0; }
 
 /* M44: the active panel tab takes the panel surface (`${surface}`) so it reads as
    continuous with the body; inactive tabs recede to the darker `${surface-header}`.
@@ -667,6 +664,10 @@ QColor Theme::panelColor()
     return rampFor(g_family, clampLevel(g_level)).surface;
 }
 
+const Theme::RawCurvePalette Theme::rawCurve{
+    QColor(156, 156, 156), QColor(188, 188, 188), QColor(221, 221, 221), QColor(206, 206, 206)
+};
+
 QColor Theme::tokenColor(const QString& key)
 {
     // SVG painting requests this even on a pixmap cache hit.
@@ -720,6 +721,7 @@ QVector<ThemeToken> Theme::tokens(Theme::ThemeFamily family, int level)
     };
     return {
         color("surface-recessed", ramp.surfaceRecessed),
+        color("raw-strip", shade(ramp.surfaceRecessed, -1)),
         color("content", ramp.content),
         color("content-body", ramp.contentBody),
         color("surface-control", ramp.surfaceControl),

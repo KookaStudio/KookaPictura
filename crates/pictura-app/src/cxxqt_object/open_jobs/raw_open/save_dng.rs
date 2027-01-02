@@ -78,7 +78,7 @@ impl DngRequest {
             source: PathBuf::from(&pending.path),
             key: pending.key.clone(),
             record: pending.record.clone(),
-            preview: pending.preview.clone(),
+            preview: (*pending.preview).clone(),
             preview_look: pending.preview_look.clone(),
             as_shot: pending.source.as_shot,
             settings,
@@ -151,7 +151,7 @@ pub(super) fn default_dng_path(source: &Path) -> PathBuf {
 
 /// Whether `target` names the same file as `source`, resolving links and
 /// relative folders (the target need not exist).
-fn same_file(source: &Path, target: &Path) -> bool {
+pub(super) fn same_file(source: &Path, target: &Path) -> bool {
     let resolve = |p: &Path| -> Option<PathBuf> {
         let parent = p.parent().filter(|p| !p.as_os_str().is_empty());
         let folder = std::fs::canonicalize(parent.unwrap_or(Path::new("."))).ok()?;
@@ -434,7 +434,7 @@ pub fn raw_save_dng_start(
     let Some(pending) = rust.opening.raw_mut() else {
         return false;
     };
-    if pending.dng_job.is_some() {
+    if pending.info.rendered || pending.dng_job.is_some() {
         return false;
     }
     let request = DngRequest::new(pending, settings, options);

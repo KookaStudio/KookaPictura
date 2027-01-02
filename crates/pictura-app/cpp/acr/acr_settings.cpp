@@ -1,5 +1,7 @@
 #include "acr_settings.h"
 
+#include <cmath>
+
 namespace pictura {
 
 namespace {
@@ -198,6 +200,49 @@ void AcrSettings::setCurve(const QByteArray& key, const QList<int>& value)
         joined.append(QByteArray::number(value.at(i)));
     }
     setRaw(key, joined);
+}
+
+bool AcrSettings::validPresetValues() const
+{
+    // Match the bridge's text, enum and curve exceptions before numeric conversion.
+    for (auto it = values_.cbegin(); it != values_.cend(); ++it) {
+        const auto& key = it.key();
+        const auto& value = it.value();
+        if (key.size() != 4) {
+            return false;
+        }
+        if (key == "PkLn" || key == acr::CameraProfile || key == acr::Tools || key == acr::WBal
+            || key == "CMod" || key == "CP_D" || key == "Sett") {
+            continue;
+        }
+        if (key == acr::GrayScale && value != "0" && value != "1") {
+            return false;
+        }
+        bool ok = false;
+        if (key == acr::CurveRgb || key == acr::CurveRed || key == acr::CurveGreen
+            || key == acr::CurveBlue) {
+            const auto coordinates = value.split(',');
+            if (coordinates.size() % 2 != 0) {
+                return false;
+            }
+            for (const auto& coordinate : coordinates) {
+                const int point = coordinate.toInt(&ok);
+                if (!ok || point < 0 || point > 255) {
+                    return false;
+                }
+            }
+        } else if (!std::isfinite(value.toDouble(&ok)) || !ok) {
+            return false;
+        }
+    }
+    const auto ordered = [this](const QByteArray& low, const QByteArray& high,
+                                int defaultLow, int defaultHigh) {
+        const double lo = doubleValue(low, defaultLow);
+        const double hi = doubleValue(high, defaultHigh);
+        return lo >= 0 && lo <= hi && hi <= 100 && lo == std::floor(lo) && hi == std::floor(hi);
+    };
+    return ordered(acr::DefringePurpleHueLo, acr::DefringePurpleHueHi, 30, 70)
+        && ordered(acr::DefringeGreenHueLo, acr::DefringeGreenHueHi, 40, 60);
 }
 
 QString AcrSettings::encode() const

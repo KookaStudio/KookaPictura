@@ -18,10 +18,10 @@ fn raw_validation_reports_malformed_known_and_unsupported_nondefault() {
     assert!(validate_raw_settings_xmp(&malformed)
         .unwrap_err()
         .contains("Exposure2012"));
-    let unsupported = packet(r#"crs:Texture="25""#);
+    let unsupported = packet(r#"crs:LensBlurAmount="25""#);
     assert!(validate_raw_settings_xmp(&unsupported)
         .unwrap_err()
-        .contains("Texture"));
+        .contains("LensBlurAmount"));
 }
 
 #[test]

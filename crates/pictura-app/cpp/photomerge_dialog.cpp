@@ -51,7 +51,7 @@ bool supportedPhoto(const QString& path)
 
 class PhotomergeDialog final : public QDialog {
 public:
-    explicit PhotomergeDialog(PicturaMainWindow& window)
+    PhotomergeDialog(PicturaMainWindow& window, const QStringList& selected)
         : QDialog(&window)
     {
         setObjectName(QStringLiteral("photomergeDialog"));
@@ -153,6 +153,7 @@ public:
             }
             update();
         });
+        addFiles(selected);
         update();
     }
 
@@ -303,10 +304,10 @@ bool runPhotomerge(PicturaMainWindow& frame, const PhotomergeOptions& options, Q
     return true;
 }
 
-void showPhotomergeDialog(PicturaMainWindow& frame)
+void showPhotomergeDialog(PicturaMainWindow& frame, const QStringList& selected)
 {
     QPointer<PicturaMainWindow> owner(&frame);
-    QPointer<PhotomergeDialog> dialog = new PhotomergeDialog(frame);
+    QPointer<PhotomergeDialog> dialog = new PhotomergeDialog(frame, selected);
     const int response = runDialog(*dialog, &frame);
     if (!dialog || !owner) return;
     if (response != QDialog::Accepted) {

@@ -59,6 +59,7 @@ const QVector<OpenAsFormat>& openAsFormats()
         {"AVIF (*.AVIF)", "avif", {}},
         {"IFF (*.IFF *.LBM *.ILBM)", "image", {QByteArray("FORM")}},
         {"OpenEXR (*.EXR)", "image", {QByteArray("\x76\x2f\x31\x01")}},
+        {"Pictura Raw (*.JPG *.JPEG *.JPE *.TIFF *.TIF *.DNG)", "raw", {}},
     };
     return formats;
 }
@@ -358,6 +359,7 @@ quint64 ImportSaveCoordinator::startOpenAsPath(const QString& path, int formatIn
     QFile file(path);
     const QByteArray head = file.open(QIODevice::ReadOnly) ? file.read(16) : QByteArray();
     const QString kind = QString::fromLatin1(format.kind);
+    if (kind == QStringLiteral("raw")) return startOpenRawPath(path, true);
     bool matches = format.signatures.isEmpty();
     for (const QByteArray& signature : format.signatures) {
         matches = matches || head.startsWith(signature);

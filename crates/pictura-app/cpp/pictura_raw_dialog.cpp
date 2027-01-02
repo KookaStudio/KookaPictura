@@ -2,6 +2,7 @@
 
 #include "acr/acr_controls.h"
 #include "acr/acr_histogram.h"
+#include "acr/acr_panel_icons.h"
 #include "acr/acr_library_panels.h"
 #include "acr/acr_panels.h"
 #include "acr/acr_preview_pane.h"
@@ -13,6 +14,11 @@
 #include "document_command.h"
 #include "icons.h"
 #include "raw_save_options_dialog.h"
+#include "raw_workflow.h"
+#include <QJsonDocument>
+#include <QListWidget>
+#include <QFileInfo>
+#include <QDateTime>
 #include "theme.h"
 
 #include "api/document_bridge.h"
@@ -25,7 +31,7 @@
 #include <QtCore/QMap>
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
-#include <QtCore/QTimer>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QScreen>
@@ -122,6 +128,19 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
       settings_(AcrSettings::decode(initialSettings)), asShot_(asShot)
 {
     setObjectName(QStringLiteral("picturaRawDialog"));
+    use_=use;
+    origin_=view_;
+    opening_=settings_;
+    if(isRawDocument()) {
+        auto prefs=rawPreferences();
+        objectDefault_=prefs.value("PicturaRaw/object",false).toBool();
+        workflow_=QJsonDocument::fromJson(prefs.value("PicturaRaw/workflow").toByteArray()).object();
+        originalPath_=activePath_=rawInfo(view_).value("path");
+        if(rawInfo(view_).value("saved")=="0") {
+            const auto defaults=cameraDefaults();
+            if(!rawDefault(rawInfo(view_)).isEmpty())opening_=settings_=defaults;
+        }
+    }
     if (layerName_.isEmpty() && view_ && view_->has_document()) {
         const QString anchor = layer_selection_anchor(*view_);
         if (!anchor.isEmpty()) {
@@ -145,6 +164,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
 
     auto* outer = new QHBoxLayout;
     outer->setSpacing(14);
+    if(isRawDocument())buildFilmstrip(outer);
 
     auto* left = new QVBoxLayout;
     left->setContentsMargins(0, 0, 0, 0);
@@ -158,158 +178,13 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     left->addWidget(toolOptions_);
     left->addWidget(preview_, 1);
     outer->addLayout(left, 1);
-    connect(toolbar_, &AcrToolbar::toolChanged, this, [this]() {
-        preview_->setActiveTool(toolbar_->activeTool());
-        toolOptions_->setActiveTool(toolbar_->activeTool());
-        preview_->setGestureRadius(toolOptions_->size());
-        if (toolHint_) {
-            toolHint_->setText(toolbar_->buttonForTest(toolbar_->activeTool())
-                                   ? toolbar_->buttonForTest(toolbar_->activeTool())->toolTip()
-                                   : QString());
-        }
-    });
-    connect(toolOptions_, &AcrToolOptions::optionsChanged, this, [this]() {
-        preview_->setGestureRadius(toolOptions_->size());
-    });
-    connect(toolbar_, &AcrToolbar::rotateRequested, this, [this](int turns) {
-        toolState_.rotation = ((toolState_.rotation + turns) % 4 + 4) % 4;
-        if (toolHint_) {
-            toolHint_->setText(tr("Rotated %1°").arg(toolState_.rotation * 90));
-        }
-        commitToolState();
-    });
-    preview_->setActiveTool(toolbar_->activeTool());
-    toolOptions_->setActiveTool(toolbar_->activeTool());
-
     auto* settingsColumn = new SettingsColumn(this);
     auto* right = new QVBoxLayout(settingsColumn);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(6);
     histogram_ = new AcrHistogram(this);
+    histogram_->placeClippingButtons(preview_->shadowToggle(), preview_->highlightToggle());
     right->addWidget(histogram_);
-    connect(preview_, &AcrPreviewPane::picked, this, [this](int r, int g, int b) {
-        histogram_->setPickerColor(r, g, b);
-    });
-    connect(preview_, &AcrPreviewPane::whiteBalancePicked, this,
-            &PicturaRawDialog::applyWhiteBalanceSample);
-    connect(preview_, &AcrPreviewPane::colorSamplerPicked, this,
-            [this](int index, int r, int g, int b) {
-                if (toolHint_) {
-                    toolHint_->setText(tr("Sample %1: R: %2  G: %3  B: %4")
-                                           .arg(index + 1)
-                                           .arg(r)
-                                           .arg(g)
-                                           .arg(b));
-                }
-            });
-    connect(preview_, &AcrPreviewPane::cropPicked, this,
-            [this](double x, double y, double width, double height) {
-                if (width * height < 4e-4) {
-                    toolState_.clearCrop();
-                    if (toolHint_) {
-                        toolHint_->setText(tr("Crop reset"));
-                    }
-                } else {
-                    if (toolState_.hasCrop && preview_->previewEnabled()) {
-                        x = toolState_.cropX + x * toolState_.cropWidth;
-                        y = toolState_.cropY + y * toolState_.cropHeight;
-                        width *= toolState_.cropWidth;
-                        height *= toolState_.cropHeight;
-                    }
-                    toolState_.setCrop(x, y, width, height);
-                    if (toolHint_) {
-                        toolHint_->setText(tr("Crop %1% × %2%").arg(qRound(width * 100)).arg(qRound(height * 100)));
-                    }
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::straightenPicked, this, [this](double angle) {
-        if (!toolState_.hasCrop) {
-            toolState_.setCrop(0.0, 0.0, 1.0, 1.0);
-        }
-        toolState_.cropAngle = angle;
-        if (toolHint_) {
-            toolHint_->setText(tr("Straighten %1°").arg(angle, 0, 'f', 1));
-        }
-        commitToolState();
-    });
-    connect(preview_, &AcrPreviewPane::spotPicked, this,
-            [this](double x, double y, double radius) {
-                AcrRawSpot spot;
-                spot.x = x;
-                spot.y = y;
-                spot.radius = radius > 0.0 ? std::clamp(radius, 0.001, 0.5)
-                                           : std::clamp(toolOptions_->size(), 0.001, 0.5);
-                toolState_.spots.append(spot);
-                if (toolHint_) {
-                    toolHint_->setText(tr("Spot removal %1").arg(toolState_.spots.size()));
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::redEyePicked, this,
-            [this](double x, double y, double width, double height) {
-                AcrRawRedEye eye;
-                eye.x = x;
-                eye.y = y;
-                eye.width = width;
-                eye.height = height;
-                eye.pupil = toolOptions_->pupil();
-                eye.darken = toolOptions_->darken();
-                toolState_.redEyes.append(eye);
-                if (toolHint_) {
-                    toolHint_->setText(tr("Red eye removal %1").arg(toolState_.redEyes.size()));
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::brushStrokePicked, this,
-            [this](const QList<QPointF>& points) {
-                AcrRawLocal local;
-                local.kind = 0;
-                local.points = points;
-                local.radius = toolOptions_->size();
-                local.feather = toolOptions_->feather();
-                local.effects = toolOptions_->localEffects();
-                toolState_.locals.append(local);
-                if (toolHint_) {
-                    toolHint_->setText(tr("Adjustment Brush stroke %1").arg(toolState_.locals.size()));
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::graduatedPicked, this,
-            [this](double x0, double y0, double x1, double y1) {
-                if (std::hypot(x1 - x0, y1 - y0) < 0.01) {
-                    return;
-                }
-                AcrRawLocal local;
-                local.kind = 1;
-                local.points = {QPointF(x0, y0), QPointF(x1, y1)};
-                local.feather = toolOptions_->feather();
-                local.effects = toolOptions_->localEffects();
-                toolState_.locals.append(local);
-                if (toolHint_) {
-                    toolHint_->setText(tr("Graduated Filter %1").arg(toolState_.locals.size()));
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::radialPicked, this,
-            [this](double cx, double cy, double ex, double ey) {
-                if (std::hypot(ex - cx, ey - cy) < 0.01) {
-                    return;
-                }
-                AcrRawLocal local;
-                local.kind = 2;
-                local.points = {QPointF(cx, cy), QPointF(ex, ey)};
-                local.feather = toolOptions_->feather();
-                local.effects = toolOptions_->localEffects();
-                toolState_.locals.append(local);
-                if (toolHint_) {
-                    toolHint_->setText(tr("Radial Filter %1").arg(toolState_.locals.size()));
-                }
-                commitToolState();
-            });
-    connect(preview_, &AcrPreviewPane::targetedDragged, this,
-            &PicturaRawDialog::applyTargetedDrag);
-
     tabs_ = new QTabBar(this);
     tabs_->setObjectName(QStringLiteral("acrTabBar"));
     tabs_->setDrawBase(false);
@@ -321,30 +196,75 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
 
     struct Tab {
         QString title;
-        QString iconId;
+        QIcon icon;
     };
-    const QList<Tab> tabDefs = {
-        {tr("Basic"), QStringLiteral("view.options")},
-        {tr("Tone Curve"), QStringLiteral("window.panels.paths")},
-        {tr("Detail"), QStringLiteral("tool.sharpen")},
-        {tr("HSL / Grayscale"), QStringLiteral("window.panels.color")},
-        {tr("Split Toning"), QStringLiteral("window.panels.swatches")},
-        {tr("Lens Corrections"), QStringLiteral("window.panels.patterns")},
-        {tr("Transform"), QStringLiteral("tool.perspectivecrop")},
-        {tr("Effects"), QStringLiteral("layers.fx")},
-        {tr("Camera Calibration"), QStringLiteral("tool.colorsampler")},
-        {tr("Presets"), QStringLiteral("window.panels.tool.presets")},
-        {tr("Snapshots"), QStringLiteral("history.snapshot")},
+    QList<Tab> tabDefs = {
+        {tr("Basic"), rawGlyph(RawGlyph::Aperture)},
+        {tr("Tone Curve"), rawGlyph(RawGlyph::Curve)},
+        {tr("Detail"), rawGlyph(RawGlyph::Peaks)},
+        {tr("HSL / Grayscale"), rawGlyph(RawGlyph::Channels)},
+        {tr("Split Toning"), rawGlyph(RawGlyph::Tones)},
+        {tr("Lens Corrections"), rawGlyph(RawGlyph::Lens)},
+        {tr("Transform"), pictura::icon(QStringLiteral("tool.perspectivecrop"))},
+        {tr("Effects"), pictura::icon(QStringLiteral("layers.fx"))},
+        {tr("Camera Calibration"), rawGlyph(RawGlyph::Camera)},
+        {tr("Presets"), rawGlyph(RawGlyph::Presets)},
+        {tr("Snapshots"), pictura::icon(QStringLiteral("history.snapshot"))},
     };
+    if(!isRawDocument())tabDefs.removeLast();
     for (const Tab& entry : tabDefs) {
-        const int index = tabs_->addTab(pictura::icon(entry.iconId), QString());
+        const int index = tabs_->addTab(entry.icon, QString());
         tabs_->setTabToolTip(index, entry.title);
     }
     connect(tabs_, &QTabBar::currentChanged, stack_, &QStackedWidget::setCurrentIndex);
 
     buildControlPanels();
+    buildToolbar();
 
     right->addWidget(tabs_);
+    auto* heading = new QHBoxLayout;
+    heading->setContentsMargins(12, 0, 8, 0);
+    auto* caption = acrSection({}, settingsColumn);
+    caption->setObjectName(QStringLiteral("acrPanelTitle"));
+    caption->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    heading->addWidget(caption, 1);
+    auto* defaults = new QToolButton(settingsColumn);
+    defaults->setObjectName(QStringLiteral("acrPanelDefault"));
+    defaults->setText(tr("Default"));
+    defaults->setToolTip(tr("Restore defaults for this panel"));
+    auto* compare=new QToolButton(settingsColumn);
+    compare->setObjectName("rawComparePanel");
+    compare->setText(tr("Compare"));
+    compare->setToolTip(tr("Toggle this panel between current settings and defaults"));
+    connect(compare,&QToolButton::clicked,this,[this]{controlPanels_.at(tabs_->currentIndex())->toggleDefaults();});
+    heading->addWidget(compare);
+    heading->addWidget(defaults);
+    auto* reset = new QToolButton(settingsColumn);
+    reset->setObjectName(QStringLiteral("acrReset"));
+    reset->setText(tr("Reset"));
+    reset->setToolTip(tr("Restore all settings from when the dialog opened"));
+    heading->addWidget(reset);
+    right->addLayout(heading);
+    const auto syncHeading = [this, caption, defaults,compare](int index) {
+        compare->setVisible(index<9);
+        caption->setText(tabs_->tabToolTip(index));
+        auto* panel = controlPanels_.at(index);
+        // Basic and HSL already have centred links within the panel.
+        defaults->setVisible(!qobject_cast<AcrBasicPanel*>(panel)
+                             && !qobject_cast<AcrHslPanel*>(panel)
+                             && !qobject_cast<AcrPresetsPanel*>(panel)
+                             && !qobject_cast<AcrSnapshotsPanel*>(panel));
+    };
+    connect(tabs_, &QTabBar::currentChanged, this, syncHeading);
+    syncHeading(tabs_->currentIndex());
+    connect(defaults, &QToolButton::clicked, this, [this] {
+        controlPanels_.at(tabs_->currentIndex())->restoreDefaults();
+    });
+    connect(reset, &QToolButton::clicked, this, [this] {
+        settings_ = opening_;
+        syncPanels();
+    });
+
     auto* panelScroll = new PanelScroll(this);
     panelScroll->setObjectName(QStringLiteral("acrPanelScroll"));
     panelScroll->setWidgetResizable(true);
@@ -358,8 +278,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     connect(buttons, &QDialogButtonBox::rejected, this, &PicturaRawDialog::reject);
     if (asShot && use == RawOpenUse::OpenDocument) {
         openButton_ = buttons->button(QDialogButtonBox::Ok);
-        openLabel_ = openButton_->text();
-        qApp->installEventFilter(this);
+        updateOpenButton({});
+
         auto* saveImage = new QPushButton(tr("Save Image…"), this);
         saveImage->setObjectName(QStringLiteral("rawSaveImageButton"));
         saveImage->setEnabled(view_ != nullptr);
@@ -372,6 +292,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         settingsMenu->setText(tr("Camera Raw Settings"));
         settingsMenu->setPopupMode(QToolButton::InstantPopup);
         auto* menu = new QMenu(settingsMenu);
+        fillSettingsMenu(menu);
         auto* exportSetting = menu->addAction(tr("Export Settings To XMP"));
         exportSetting->setObjectName(QStringLiteral("rawExportSettingsToXmp"));
         auto* previews = menu->addAction(tr("Update DNG Previews"));
@@ -392,12 +313,21 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         auto* saveRow = new QHBoxLayout;
         saveRow->addWidget(saveImage);
         saveRow->addWidget(settingsMenu);
+        workflowLink_=new QPushButton(this);
+        workflowLink_->setObjectName("rawWorkflow");
+        workflowLink_->setFlat(true);
+        workflowLink_->setCursor(Qt::PointingHandCursor);
+        connect(workflowLink_,&QPushButton::clicked,this,&PicturaRawDialog::configureWorkflow);
+        updateWorkflowLabel(objectDefault_);
+        right->addWidget(workflowLink_);
         saveRow->addWidget(saveStatus_, 1);
         right->addLayout(saveRow);
         auto* done = buttons->addButton(tr("Done"), QDialogButtonBox::ActionRole);
         done->setObjectName(QStringLiteral("rawDoneButton"));
         done->setEnabled(view_ != nullptr);
         connect(done, &QPushButton::clicked, this, [this] {
+            copy_ = false;
+            openAsObject_ = false;
             saveOnly_ = true;
             reject();
         });
@@ -429,17 +359,17 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     status->addWidget(grip);
     root->addLayout(status);
 
-    refreshTimer_ = new QTimer(this);
-    refreshTimer_->setSingleShot(true);
-    refreshTimer_->setInterval(30);
-    connect(refreshTimer_, &QTimer::timeout, this, [this] {
-        if (renderPending_) {
-            renderPending_ = false;
-            render();
-            refreshTimer_->start();
-        }
+    qApp->installEventFilter(this);
+    if (isRawDocument())
+        connect(preview_, &AcrPreviewPane::frameReady, this, &PicturaRawDialog::updatePreviewIcon);
+    connect(preview_, &AcrPreviewPane::frameReady, histogram_, &AcrHistogram::setBins);
+    connect(preview_, &AcrPreviewPane::frameReady, toneCurve_, &AcrToneCurvePanel::setPreviewBins);
+    connect(preview_, &AcrPreviewPane::openingReady, this, [this](const QImage& image) {
+        if (auto* basic = findChild<AcrBasicPanel*>()) basic->setSourceImage(image);
+        if (auto* transform = findChild<AcrTransformPanel*>()) transform->setSourceImage(image);
     });
 
+    if(isRawDocument())initializeRawSource();
     updatePhotoInfo();
     if (documentName_.isEmpty() && photoName_) {
         documentName_ = photoName_->text();
@@ -450,6 +380,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     updateWindowTitle();
     applyInitialGeometry();
     render();
+    if(isRawDocument())stashCurrent();
 }
 
 QSize PicturaRawDialog::initialSizeFor(const QSize& hostSize, const QRect& available)
@@ -466,24 +397,53 @@ QSize PicturaRawDialog::initialSizeFor(const QSize& hostSize, const QRect& avail
     return QSize(targetW, targetH);
 }
 
+void PicturaRawDialog::updateOpenButton(Qt::KeyboardModifiers modifiers)
+{
+    if(!openButton_)return;
+    const bool object=objectDefault_!=modifiers.testFlag(Qt::ShiftModifier);
+    if (workflowLink_)
+        updateWorkflowLabel(object && !modifiers.testFlag(Qt::AltModifier));
+    openButton_->setText(modifiers.testFlag(Qt::AltModifier)?tr("Open Copy"):object?tr("Open Object"):tr("Open Image"));
+}
+
 void PicturaRawDialog::accept()
 {
-    openAsObject_ = openButton_ && QGuiApplication::keyboardModifiers().testFlag(Qt::ShiftModifier);
+    const auto mods=QGuiApplication::keyboardModifiers();
+    copy_=openButton_ && mods.testFlag(Qt::AltModifier);
+    openAsObject_=openButton_ && !copy_ && (objectDefault_!=mods.testFlag(Qt::ShiftModifier));
+    if (openAsObject_ && !supportsOpenObject()) {
+        openAsObject_ = false;
+        saveStatus_->setText(tr("Open Object requires camera raw files at original size in 8-bit sRGB. "
+                                "Turn off output sharpening and Enhance Details or use Open Image."));
+        return;
+    }
     QDialog::accept();
 }
 
-bool PicturaRawDialog::eventFilter(QObject* watched, QEvent* event)
+bool PicturaRawDialog::eventFilter(QObject* watched,QEvent* event)
 {
-    const auto type = event->type();
-    if (openButton_) {
-        if (type == QEvent::WindowDeactivate && watched == this) {
-            openButton_->setText(openLabel_);
-        } else if ((type == QEvent::KeyPress || type == QEvent::KeyRelease)
-                   && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Shift) {
-            openButton_->setText(type == QEvent::KeyPress ? tr("Open Object") : openLabel_);
+    if (event->type() == QEvent::MouseButtonPress) {
+        auto* widget = qobject_cast<QWidget*>(watched);
+        if (widget && isAncestorOf(widget)
+            && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton)
+            preview_->setInteractive(true);
+    } else if ((event->type() == QEvent::MouseButtonRelease
+                   && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton)
+               || (watched == this && event->type() == QEvent::WindowDeactivate)) {
+        preview_->setInteractive(false);
+    }
+    if(openButton_) {
+        if(event->type()==QEvent::WindowDeactivate&&watched==this)updateOpenButton({});
+        else if(event->type()==QEvent::KeyPress||event->type()==QEvent::KeyRelease) {
+            auto* key=static_cast<QKeyEvent*>(event);
+            auto mods=key->modifiers();
+            if(key->key()==Qt::Key_Shift||key->key()==Qt::Key_Alt){
+                mods.setFlag(key->key()==Qt::Key_Shift?Qt::ShiftModifier:Qt::AltModifier,event->type()==QEvent::KeyPress);
+                updateOpenButton(mods);
+            }
         }
     }
-    return QDialog::eventFilter(watched, event);
+    return QDialog::eventFilter(watched,event);
 }
 
 void PicturaRawDialog::applyInitialGeometry()
@@ -523,145 +483,14 @@ void PicturaRawDialog::updateWindowTitle()
 
 void PicturaRawDialog::syncPanels()
 {
-    toolState_ = AcrToolState::decode(settings_.raw(acr::Tools));
+    restoreToolState();
     for (AcrPanel* panel : controlPanels_) {
+        panel->clearToggleState();
         panel->reloadFromSettings();
     }
     render();
-}
-
-void PicturaRawDialog::applyWhiteBalanceSample(int r, int g, int b)
-{
-    auto* temperature = findChild<AcrSlider*>(QString::fromLatin1(acr::Temp));
-    auto* tint = findChild<AcrSlider*>(QString::fromLatin1(acr::Tint));
-    if (!temperature || !tint || r < 0 || g < 0 || b < 0) {
-        return;
-    }
-    const double redBlue = double(r + 1) / double(b + 1);
-    const double greenCast = (double(g) - (double(r) + double(b)) / 2.0) / 255.0;
-    if (qAbs(std::log2(redBlue)) < 0.01 && qAbs(greenCast) < 0.01) {
-        return;
-    }
-    const double tempSpan = temperature->maximum() - temperature->minimum();
-    const double tintSpan = tint->maximum() - tint->minimum();
-    const double tempDelta = -qBound(-0.08, 0.08, 0.2 * std::log2(redBlue)) * tempSpan;
-    const double tintDelta = qBound(-0.15, 0.15, 0.6 * greenCast) * tintSpan;
-    temperature->setValue(temperature->value() + tempDelta);
-    emit temperature->valueChanged();
-    tint->setValue(tint->value() + tintDelta);
-    emit tint->valueChanged();
-    if (auto* whiteBalance = findChild<AcrCombo*>(QString::fromLatin1(acr::WBal))) {
-        whiteBalance->setValue(tr("Custom"));
-        emit whiteBalance->valueChanged();
-    }
-    if (toolHint_) {
-        toolHint_->setText(tr("White balance sampled from R: %1  G: %2  B: %3")
-                               .arg(r)
-                               .arg(g)
-                               .arg(b));
-    }
-}
-
-void PicturaRawDialog::commitToolState(bool)
-{
-    if (toolState_.isEmpty()) {
-        settings_.remove(acr::Tools);
-    } else {
-        settings_.setRaw(acr::Tools, toolState_.encode().toUtf8());
-    }
-    render();
-    if (toolOptions_) {
-        preview_->setGestureRadius(toolOptions_->size());
-    }
-}
-
-void PicturaRawDialog::nudgeInt(const QByteArray& key, double delta)
-{
-    auto* slider = findChild<AcrSlider*>(QString::fromLatin1(key));
-    if (!slider) {
-        return;
-    }
-    const double next =
-        qBound(slider->minimum(), std::round(slider->value() + delta), slider->maximum());
-    slider->setValue(next);
-    emit slider->valueChanged();
-}
-
-void PicturaRawDialog::nudgeDouble(const QByteArray& key, double delta)
-{
-    auto* slider = findChild<AcrSlider*>(QString::fromLatin1(key));
-    if (!slider) {
-        return;
-    }
-    const double next = qBound(slider->minimum(), slider->value() + delta, slider->maximum());
-    slider->setValue(next);
-    emit slider->valueChanged();
-}
-
-void PicturaRawDialog::applyTargetedDrag(double dx, double dy, int r, int g, int b)
-{
-    Q_UNUSED(dx);
-    const double delta = std::clamp(-dy * 0.6, -30.0, 30.0);
-    const int tab = tabs_ ? tabs_->currentIndex() : 0;
-    if (tab == 1) {
-        const double luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-        const QByteArray key = luma < 0.25   ? acr::ParamShadows
-            : luma < 0.5                     ? acr::ParamDarks
-            : luma < 0.75                    ? acr::ParamLights
-                                             : acr::ParamHighlights;
-        nudgeInt(key, delta);
-        if (toolHint_) {
-            toolHint_->setText(tr("Targeted Adjustment: %1").arg(QString::fromLatin1(key.trimmed())));
-        }
-        return;
-    }
-    if (tab == 3) {
-        const double max = qMax(1, qMax(r, qMax(g, b)));
-        const double min = qMin(r, qMin(g, b));
-        double hue = 0.0;
-        if (max > min) {
-            if (r == max) {
-                hue = 60.0 * std::fmod((g - b) / (max - min), 6.0);
-            } else if (g == max) {
-                hue = 60.0 * ((b - r) / (max - min) + 2.0);
-            } else {
-                hue = 60.0 * ((r - g) / (max - min) + 4.0);
-            }
-        }
-        if (hue < 0.0) {
-            hue += 360.0;
-        }
-        static const double centers[8] = {0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 285.0, 320.0};
-        static const char codes[8] = {'R', 'O', 'Y', 'G', 'A', 'B', 'P', 'M'};
-        int best = 0;
-        double bestDist = 1e9;
-        for (int i = 0; i < 8; ++i) {
-            double d = std::abs(hue - centers[i]);
-            d = qMin(d, 360.0 - d);
-            if (d < bestDist) {
-                bestDist = d;
-                best = i;
-            }
-        }
-        QByteArray prefix("HA_");
-        if (settings_.boolValue(acr::GrayScale, false)) {
-            prefix = QByteArray("GM_");
-        } else if (auto* hslTabs = findChild<QTabWidget*>(QStringLiteral("acrHslTabs"))) {
-            const int index = hslTabs->currentIndex();
-            prefix = index == 1 ? QByteArray("SA_") : index == 2 ? QByteArray("LA_") : QByteArray("HA_");
-        }
-        QByteArray key = prefix;
-        key.append(codes[best]);
-        nudgeInt(key, delta);
-        if (toolHint_) {
-            toolHint_->setText(tr("Targeted Adjustment: %1").arg(QString::fromLatin1(key)));
-        }
-        return;
-    }
-    nudgeDouble(acr::Exposure, -dy * 0.02);
-    if (toolHint_) {
-        toolHint_->setText(tr("Targeted Adjustment: Exposure"));
-    }
+    preview_->sampleOriginalHue(toolbar_->activeTool() == AcrTool::TargetedAdjustment
+        && tabs_->currentIndex() == 3 && settings_.boolValue(acr::GrayScale));
 }
 
 void PicturaRawDialog::updatePhotoInfo()
@@ -677,6 +506,12 @@ void PicturaRawDialog::updatePhotoInfo()
         }
     }
 
+    toolOptions_->setDepthAvailable(info.value(QStringLiteral("depth_map")) == QStringLiteral("1"));
+    const bool rendered = info.value("rendered") == "1";
+    if (asShot_)
+        findChild<AcrBasicPanel*>()->setAsShot(*asShot_, rendered);
+    if (auto* lens = findChild<AcrLensPanel*>())
+        lens->setCameraInfo(info.value("camera"), info.value("lens"), rendered);
     const auto append = [](QString& text, const QString& value) {
         if (value.isEmpty()) {
             return;
@@ -738,6 +573,7 @@ void PicturaRawDialog::buildControlPanels()
     const auto add = [this](AcrPanel* panel) {
         if (auto* layout = panel->layout()) {
             layout->setContentsMargins(12, 2, 8, 2);
+            layout->setSpacing(Theme::scaled(5));
         }
         stack_->insertWidget(controlPanels_.size(), panel);
         connect(panel, &AcrPanel::changed, this, &PicturaRawDialog::refresh);
@@ -750,43 +586,36 @@ void PicturaRawDialog::buildControlPanels()
     add(toneCurve);
     add(new AcrDetailPanel(&settings_, this));
     add(new AcrHslPanel(&settings_, this));
+    auto* basic=findChild<AcrBasicPanel*>();
+    auto* hsl=findChild<AcrHslPanel*>();
+    connect(basic,&AcrPanel::changed,hsl,&AcrPanel::reloadFromSettings);
+    connect(hsl,&AcrPanel::changed,basic,&AcrPanel::reloadFromSettings);
     add(new AcrSplitToningPanel(&settings_, this));
-    add(new AcrLensPanel(&settings_, this));
+    add(new AcrLensPanel(&settings_, this,asShot_.has_value()));
     add(new AcrTransformPanel(&settings_, this));
+    connect(findChild<AcrLensPanel*>(),&AcrLensPanel::profileChanged,findChild<AcrTransformPanel*>(),&AcrTransformPanel::reanalyze);
     add(new AcrEffectsPanel(&settings_, this));
     add(new AcrCalibrationPanel(&settings_, this));
     add(new AcrPresetsPanel(&settings_, this));
-    add(new AcrSnapshotsPanel(&settings_, this));
+    if(isRawDocument())add(new AcrSnapshotsPanel(&settings_, this));
 }
 
 void PicturaRawDialog::refresh()
 {
-    // Throttle: render at once when idle, then at most every 30 ms, with a
-    // trailing render so the last value of a drag is not dropped.
-    if (!refreshTimer_) {
-        render();
-        return;
-    }
-    if (refreshTimer_->isActive()) {
-        renderPending_ = true;
-        return;
-    }
     render();
-    refreshTimer_->start();
 }
 
 void PicturaRawDialog::render()
 {
-    const QString text = settings_.encode();
-    preview_->setSettingsText(text);
-    if (!beforeCaptured_ && !preview_->image().isNull()) {
+    auto* split = findChild<AcrSplitToningPanel*>();
+    const QString text = split ? split->previewText() : settings_.encode();
+    if (!beforeCaptured_) {
         beforeCaptured_ = true;
-        preview_->setBeforeImage(preview_->image());
+        preview_->setOpeningSettings(text);
+        histogram_->clear();
+        toneCurve_->setPreviewBins({});
     }
-    histogram_->setImage(preview_->image());
-    if (toneCurve_) {
-        toneCurve_->setPreviewImage(preview_->image());
-    }
+    preview_->setSettingsText(text);
 }
 
 void PicturaRawDialog::saveImage()
@@ -798,8 +627,7 @@ void PicturaRawDialog::saveImage()
         }
         return runDialog(dialog, this) == QDialog::Accepted;
     };
-    const QString message = runRawSaveImage(this, view_, settings_.encode(), run);
-    saveStatus_->setText(message);
+    saveSelection(run);
 }
 
 bool PicturaRawDialog::takeSaveOnlyRequest()
@@ -817,12 +645,19 @@ bool PicturaRawDialog::updateSettingsFile(RawSettingsAction action)
     if (!view_ || !saveStatus_) {
         return false;
     }
+    if (!activePath_.isEmpty() && !activateSource(activePath_))
+        return false;
     const QString status = runRawSettingsUpdate(this, view_, settings_.encode(), action);
     if (status == QStringLiteral("ok")) {
         switch (action) {
         case RawSettingsAction::Embed: saveStatus_->setText(tr("Camera Raw settings saved.")); break;
         case RawSettingsAction::Export: saveStatus_->setText(tr("Camera Raw settings exported.")); break;
         case RawSettingsAction::UpdatePreviews: saveStatus_->setText(tr("DNG previews updated.")); break;
+        }
+        if(entries_.contains(activePath_)){
+            QFileInfo info(activePath_);
+            entries_[activePath_].size=info.size();
+            entries_[activePath_].modified=info.lastModified().toMSecsSinceEpoch();
         }
         updatePhotoInfo();
         return true;

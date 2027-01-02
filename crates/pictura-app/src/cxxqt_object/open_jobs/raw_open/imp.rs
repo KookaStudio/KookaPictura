@@ -32,6 +32,13 @@ const PREVIEW_EDGE: usize = 1024;
 /// bar, captured while the raw bytes are already in hand.
 pub(in crate::cxxqt_object) struct RawPhotoInfo {
     pub name: String,
+    path: String,
+    camera: String,
+    serial: String,
+    lens: String,
+    saved: bool,
+    pub(super) rendered: bool,
+    depth_map: bool,
     pub width: usize,
     pub height: usize,
     pub ppi: Option<f64>,
@@ -47,6 +54,13 @@ impl RawPhotoInfo {
     pub(in crate::cxxqt_object) fn rows(&self, ppi: String) -> Vec<(String, String)> {
         let mut rows: Vec<(String, String)> = vec![
             ("name".into(), self.name.clone()),
+            ("path".into(), self.path.clone()),
+            ("camera".into(), self.camera.clone()),
+            ("serial".into(), self.serial.clone()),
+            ("lens".into(), self.lens.clone()),
+            ("saved".into(), u8::from(self.saved).to_string()),
+            ("depth_map".into(), u8::from(self.depth_map).to_string()),
+            ("rendered".into(), u8::from(self.rendered).to_string()),
             ("width".into(), self.width.to_string()),
             ("height".into(), self.height.to_string()),
             ("depth".into(), "16".into()),
@@ -69,8 +83,9 @@ impl RawPhotoInfo {
 /// A decoded raw file waiting for the dialog's settings.
 pub(in crate::cxxqt_object) struct PendingRaw {
     pub(super) path: String,
+    pub(super) workflow: super::workflow::Workflow,
     pub(super) source: Arc<RawSource>,
-    pub(super) preview: CameraRgb,
+    pub(super) preview: Arc<CameraRgb>,
     pub(super) preview_look: RawLook,
     pub(super) seed: PicturaRawSettings,
     /// The file's settings-database key (its content hash).
@@ -89,8 +104,23 @@ pub(in crate::cxxqt_object) struct PendingRaw {
 }
 
 fn raw_photo_info(path: &str, bytes: &[u8], width: usize, height: usize) -> RawPhotoInfo {
-    let exif = parse_exif(pictura_codec::raw_exif(bytes));
+    let jpeg = bytes
+        .starts_with(&[0xff, 0xd8])
+        .then(|| super::rendered::metadata(bytes));
+    let exif = parse_exif(
+        jpeg.as_ref()
+            .and_then(|m| m.exif.as_deref())
+            .unwrap_or_else(|| pictura_codec::raw_exif(bytes)),
+    );
+    let tag = |id| exif.get(id).map(|v| v.display()).unwrap_or_default();
     RawPhotoInfo {
+        path: path.into(),
+        camera: tag(0x0110),
+        serial: tag(0xa431),
+        lens: tag(0xa434),
+        saved: false,
+        rendered: false,
+        depth_map: false,
         name: Path::new(path)
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -182,23 +212,43 @@ pub(super) fn decode_with_record(
     record: impl FnOnce(&str, bool) -> Option<Vec<u8>>,
 ) -> Result<PendingRaw, String> {
     progress(25, "Decoding raw data");
-    let source = pictura_codec::decode_raw_source(bytes, budget).map_err(reason)?;
+    let rendered = super::rendered::is_rendered(bytes);
+    let source = if rendered {
+        super::rendered::decode(bytes, budget)?
+    } else {
+        pictura_codec::decode_raw_source(bytes, budget).map_err(reason)?
+    };
     progress(85, "Preparing preview");
     let preview = pictura_codec::downscale_camera(&source.camera, PREVIEW_EDGE);
     let preview_look = scaled_look(&source.look, &source.camera, &preview);
     let key = pictura_codec::raw_settings_key(bytes);
     let is_dng = pictura_codec::sniff_raw(bytes) == Some(pictura_codec::RawFormat::Dng);
-    let record = record(&key, is_dng);
+    let record = record(&key, is_dng).or_else(|| {
+        if rendered {
+            super::rendered::metadata(bytes).xmp
+        } else {
+            None
+        }
+    });
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);
-    let info = RawPhotoInfo {
+    let mut info = RawPhotoInfo {
+        saved: record
+            .as_deref()
+            .is_some_and(pictura_codec::raw_xmp_has_settings),
+        rendered,
+        depth_map: source.depth_map.is_some(),
         skipped_opcodes: source.skipped_opcodes.clone(),
         ..raw_photo_info(path, bytes, width, height)
     };
+    if let Some(model) = source.model.as_ref() {
+        info.camera = model.clone();
+    }
     Ok(PendingRaw {
+        workflow: Default::default(),
         path: path.to_string(),
         source: Arc::new(source),
-        preview,
+        preview: Arc::new(preview),
         preview_look,
         seed,
         key,
@@ -268,7 +318,16 @@ pub(super) fn preview_rgba(
 ) -> Option<(Vec<u8>, usize, usize)> {
     let copy = pictura_codec::downscale_camera(&pending.preview, max_dim.max(1));
     let look = scaled_look(&pending.preview_look, &pending.preview, &copy);
-    let developed = develop_pixels(copy, &look, pending.source.as_shot, settings).ok()?;
+    let depth = super::rendered::preview_depth(&pending.source, &copy, settings);
+    let developed = super::rendered::develop(
+        pending.info.rendered,
+        copy,
+        &look,
+        pending.source.as_shot,
+        settings,
+        depth.as_deref(),
+    )
+    .ok()?;
     let mut rgba = Vec::with_capacity(developed.width * developed.height * 4);
     for px in developed.rgb.as_chunks::<3>().0.iter() {
         rgba.extend([to8(px[0]), to8(px[1]), to8(px[2]), 255]);
@@ -276,23 +335,37 @@ pub(super) fn preview_rgba(
     Some((rgba, developed.width, developed.height))
 }
 
-/// A new document from developed 16-bit sRGB: the 16-bit samples retained as
-/// the native source and the layer's channels, an 8-bit display, opaque.
-pub(super) fn raw_document(name: &str, developed: &DevelopedRgb, gpu: bool) -> Option<Document> {
+/// Retain 16-bit output alongside the display channels for native editing.
+pub(super) fn raw_document(
+    name: &str,
+    developed: &DevelopedRgb,
+    sixteen: bool,
+    gpu: bool,
+) -> Option<Document> {
     let (width, height) = (developed.width as u32, developed.height as u32);
     let plane = developed.width * developed.height;
     if plane == 0 || developed.rgb.len() != plane * 3 {
         return None;
     }
     let mut rgba = vec![255u8; plane * 4];
-    let mut planar = vec![0u16; plane * 3];
+    let mut planar = if sixteen {
+        vec![0u16; plane * 3]
+    } else {
+        Vec::new()
+    };
     for (i, px) in developed.rgb.as_chunks::<3>().0.iter().enumerate() {
         for c in 0..3 {
             rgba[i * 4 + c] = to8(px[c]);
-            planar[c * plane + i] = px[c];
+            if sixteen {
+                planar[c * plane + i] = px[c];
+            }
         }
     }
     let mut doc = Document::from_rgba(name, width, height, &rgba);
+    if !sixteen {
+        doc.layers.last_mut()?.name = "Background".into();
+        return Some(doc);
+    }
     let samples = Samples::U16(planar.into());
     doc.source
         .set_native(
@@ -340,10 +413,18 @@ pub(super) fn develop_document(
     let name = document_name(&pending.path);
     let PendingRaw { source, .. } = pending;
     let source = Arc::unwrap_or_clone(source);
-    let developed = develop_pixels(source.camera, &source.look, source.as_shot, settings)?;
+    let developed = super::rendered::develop(
+        pending.info.rendered,
+        source.camera,
+        &source.look,
+        source.as_shot,
+        settings,
+        source.depth_map.as_deref(),
+    )?;
     progress(75, "Preparing layers");
-    let mut doc = raw_document(&name, &developed, gpu)
-        .ok_or_else(|| "the developed image could not be built".to_string())?;
+    let mut doc = pending
+        .workflow
+        .document(&name, developed, pending.info.ppi, gpu)?;
     let target = LayerTarget::for_opened(&doc, Some("0".to_string()));
     let history = history_for(&mut doc, &target, "Open");
     Ok(OpenedDocument {

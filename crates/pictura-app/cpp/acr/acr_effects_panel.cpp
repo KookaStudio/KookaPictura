@@ -11,11 +11,9 @@ namespace pictura {
 AcrEffectsPanel::AcrEffectsPanel(AcrSettings* settings, QWidget* parent)
     : AcrPanel(settings, parent)
 {
+    settingKeys_ << acr::PcvStyle;
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
-
-    addSection(column, tr("Dehaze"));
-    addSlider(column, acr::Dehaze, tr("Amount"), -100, 100, 0, 0);
 
     addSection(column, tr("Grain"));
     addSlider(column, acr::GrainAmount, tr("Amount"), 0, 100, 0, 0);
@@ -44,16 +42,30 @@ AcrEffectsPanel::AcrEffectsPanel(AcrSettings* settings, QWidget* parent)
     addSlider(column, acr::PcvHighlights, tr("Highlights"), 0, 100, 0, 0);
 
     styleCombo->setEnabled(amount->value() != 0.0);
-    connect(amount, &AcrSlider::valueChanged, styleCombo, [styleCombo, amount] {
-        styleCombo->setEnabled(amount->value() != 0.0);
-    });
+    connect(amount, &AcrSlider::valueChanged, styleCombo,
+            [styleCombo, amount] { styleCombo->setEnabled(amount->value() != 0.0); });
 
     column->addStretch(1);
+    connect(this, &AcrPanel::changed, this, &AcrEffectsPanel::syncEnabled);
+    syncEnabled();
+}
+
+void AcrEffectsPanel::syncEnabled()
+{
+    const bool grain = settings_->intValue(acr::GrainAmount) > 0;
+    for (const auto& key : {acr::GrainSize, acr::GrainFrequency})
+        findChild<AcrSlider*>(QString::fromLatin1(key))->setEnabled(grain);
+    const int amount = settings_->intValue(acr::PcvAmount);
+    for (const auto& key : {acr::PcvMidpoint, acr::PcvRoundness, acr::PcvFeather})
+        findChild<AcrSlider*>(QString::fromLatin1(key))->setEnabled(amount != 0);
+    findChild<AcrSlider*>(QString::fromLatin1(acr::PcvHighlights))
+        ->setEnabled(amount < 0 && settings_->intValue(acr::PcvStyle) != 2);
 }
 
 void AcrEffectsPanel::reloadFromSettings()
 {
     AcrPanel::reloadFromSettings();
+    syncEnabled();
     auto* style = findChild<QComboBox*>(QStringLiteral("acrPcvStyle"));
     auto* amount = findChild<AcrSlider*>(QString::fromLatin1(acr::PcvAmount));
     if (style) {
