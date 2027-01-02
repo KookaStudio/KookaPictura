@@ -4,6 +4,10 @@ use pictura_core::Effects;
 
 use super::{detail::fractional_blur, Planes};
 
+pub(super) fn grain_radius(e: &Effects) -> f32 {
+    e.grain_size.unwrap_or(25).clamp(0, 100) as f32 / 25.0
+}
+
 pub(crate) fn apply(p: &mut Planes, e: &Effects) {
     let grain = e.grain_amount.unwrap_or(0);
     let dehaze = e.dehaze.unwrap_or(0);
@@ -54,19 +58,20 @@ fn hash2(x: u32, y: u32, seed: u32) -> f32 {
 fn apply_grain(p: &mut Planes, e: &Effects, amount: i32) {
     let n = p.len();
     let (w, h) = (p.w, p.h);
+    let ([ox, oy], _) = super::tile::frame(w, h);
     let amp = amount as f32 / 100.0 * 0.15;
     let field: Vec<f32> = (0..n)
         .map(|i| {
-            let x = (i % w) as u32;
-            let y = (i / w) as u32;
+            let x = (ox + i % w) as u32;
+            let y = (oy + i / w) as u32;
             (hash2(x, y, 0x9e37_79b9) - 0.5) * 2.0
         })
         .collect();
-    let radius = e.grain_size.unwrap_or(25).clamp(0, 100) as f32 / 25.0;
+    let radius = grain_radius(e);
     let field = fractional_blur(&field, w, h, radius);
     let rough = e.grain_frequency.unwrap_or(50) as f32 / 100.0;
     for (i, &f) in field.iter().enumerate() {
-        let variation = hash2((i % w) as u32, (i / w) as u32, 0x321f_d4e3);
+        let variation = hash2((ox + i % w) as u32, (oy + i / w) as u32, 0x321f_d4e3);
         let d = f * amp * (1.0 + radius) * (1.0 + rough * (variation - 0.5) * 2.0);
         p.r[i] = (p.r[i] + d).clamp(0.0, 1.0);
         p.g[i] = (p.g[i] + d).clamp(0.0, 1.0);
@@ -79,7 +84,8 @@ fn apply_grain(p: &mut Planes, e: &Effects, amount: i32) {
 /// (1), or Paint Overlay (2). The shape interpolates box, ellipse and circle.
 fn apply_vignette(p: &mut Planes, e: &Effects, amount: i32) {
     let (w, h) = (p.w, p.h);
-    let (cx, cy) = ((w as f32 - 1.0) / 2.0, (h as f32 - 1.0) / 2.0);
+    let ([ox, oy], [width, height]) = super::tile::frame(w, h);
+    let (cx, cy) = ((width as f32 - 1.0) / 2.0, (height as f32 - 1.0) / 2.0);
     let maxr = (cx * cx + cy * cy).sqrt().max(1.0);
     let mid = (e.vignette_midpoint.unwrap_or(50) as f32 / 100.0).clamp(0.0, 0.95);
     let feather = e.vignette_feather.unwrap_or(50) as f32 / 100.0;
@@ -89,8 +95,8 @@ fn apply_vignette(p: &mut Planes, e: &Effects, amount: i32) {
     let highlights = e.vignette_highlights.unwrap_or(0) as f32 / 100.0;
     for y in 0..h {
         for x in 0..w {
-            let dx = x as f32 - cx;
-            let dy = y as f32 - cy;
+            let dx = (ox + x) as f32 - cx;
+            let dy = (oy + y) as f32 - cy;
             let radial = dx.hypot(dy);
             let base = radial / maxr;
             let target = if roundness < 0.0 {

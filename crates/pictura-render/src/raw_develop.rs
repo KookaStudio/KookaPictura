@@ -2,6 +2,7 @@
 //! open, its previews and DNG output, and an embedded raw Smart Object.
 
 use pictura_adjust::render_pictura_raw_rgb16_sized;
+pub use pictura_adjust::{raw_tile_halo, with_raw_tile};
 use pictura_codec::{CameraRgb, DevelopedRgb, PsdError, RawLook, WhiteBalance};
 use pictura_core::PicturaRawSettings;
 

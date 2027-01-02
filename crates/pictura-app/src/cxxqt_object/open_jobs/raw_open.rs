@@ -32,7 +32,8 @@ pub use imp::{
 pub use preview_detail::{
     raw_preview_cancel, raw_preview_detail_crop, raw_preview_detail_new, raw_preview_dimensions,
     raw_preview_display, raw_preview_display_crop, raw_preview_histogram, raw_preview_image,
-    raw_preview_ready, raw_preview_size, raw_preview_submit, RawPreviewDetail,
+    raw_preview_ready, raw_preview_size, raw_preview_submit, raw_preview_tile_size,
+    raw_preview_tile_submit, RawPreviewDetail,
 };
 #[allow(unused_imports)]
 pub(in crate::cxxqt_object) use processor::{

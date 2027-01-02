@@ -593,8 +593,11 @@ gaps are the CS6 Extended 3D object and camera tools.
       uses image edges or drawn guides. Profile, geometry and process-version
       rendering are approximations. The histogram has clipping controls.
       Raw and filter preview rendering, picker references and histogram
-      scans run in the background. Editing uses a smaller preview and
-      refines on release. New requests supersede obsolete renders (#473).
+      scans run in the background. Physical viewport tiles preserve detail
+      during editing and reuse overlapping cells on pan. A thumbnail fills
+      uncovered areas. New requests supersede obsolete renders (#473).
+      Embedded Raw Smart Objects, local corrections, nonlocal transforms
+      and straightening still use a complete level (#2101).
       The preview supports middle-button pan, keyboard zoom, a zoom preset
       menu and Scrubby Zoom. Stacked and side-by-side Before/After views
       share zoom and pan. Holding the comparison button also offers horizontal

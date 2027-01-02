@@ -38,11 +38,11 @@ pub use raw_open::{
     raw_preset_from_xmp, raw_preset_to_xmp, raw_preview, raw_preview_cancel,
     raw_preview_detail_crop, raw_preview_detail_new, raw_preview_dimensions, raw_preview_display,
     raw_preview_display_crop, raw_preview_histogram, raw_preview_image, raw_preview_ready,
-    raw_preview_size, raw_preview_submit, raw_save_dng_cancel, raw_save_dng_finish,
-    raw_save_dng_progress, raw_save_dng_running, raw_save_dng_start, raw_save_rendered_start,
-    raw_save_settings, raw_seed_settings, raw_set_workflow, raw_smart_object_preview_start,
-    raw_smart_object_suffix, raw_sniff_path, raw_source_is_dng, raw_start_settings_update,
-    RawPreviewDetail,
+    raw_preview_size, raw_preview_submit, raw_preview_tile_size, raw_preview_tile_submit,
+    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
+    raw_save_dng_start, raw_save_rendered_start, raw_save_settings, raw_seed_settings,
+    raw_set_workflow, raw_smart_object_preview_start, raw_smart_object_suffix, raw_sniff_path,
+    raw_source_is_dng, raw_start_settings_update, RawPreviewDetail,
 };
 
 #[cxx_qt::bridge]
@@ -355,6 +355,22 @@ pub mod ffi {
         );
         /// Poll until 1 (ready) or -1 (failed or retired).
         fn raw_preview_ready(detail: &mut RawPreviewDetail, generation: u64) -> i32;
+        fn raw_preview_tile_size(
+            detail: &RawPreviewDetail,
+            settings: &QString,
+            level: u32,
+        ) -> Vec<i32>;
+        fn raw_preview_tile_submit(
+            detail: &mut RawPreviewDetail,
+            settings: &QString,
+            generation: u64,
+            level: u32,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            flags: i32,
+        );
         fn raw_preview_size(detail: &RawPreviewDetail) -> Vec<i32>;
         /// Four 256-bin planes ordered red, green, blue and Qt luminance.
         fn raw_preview_histogram(detail: &RawPreviewDetail) -> Vec<u32>;

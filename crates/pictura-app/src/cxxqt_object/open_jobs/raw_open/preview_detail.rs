@@ -14,6 +14,10 @@ use crate::cxxqt_object::image_view::rgba_image;
 #[path = "preview_worker_tests.rs"]
 mod worker_tests;
 
+#[path = "preview_tiles.rs"]
+mod tiles;
+pub use tiles::{raw_preview_tile_size, raw_preview_tile_submit};
+
 const CROP_EDGE: i32 = 2048;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -27,6 +31,7 @@ struct Pending {
     text: String,
     max_dim: i32,
     flags: i32,
+    tile: Option<PsdRect>,
 }
 
 // One active worker per stream. The GUI poll starts only the latest replacement
@@ -58,11 +63,14 @@ pub struct RawPreviewDetail {
 }
 
 struct PreparedLevel {
+    #[cfg(test)]
+    developed_pixels: usize,
     width: usize,
     height: usize,
     size: [i32; 2],
     rgba: Vec<u8>,
     display: Option<Vec<u8>>,
+    tile: bool,
     histogram: Vec<u32>,
 }
 
@@ -82,6 +90,9 @@ impl PreparedLevel {
             size: [width as i32, height as i32],
             rgba,
             display: None,
+            tile: false,
+            #[cfg(test)]
+            developed_pixels: width * height,
             histogram: Vec::new(),
         }
     }
@@ -101,7 +112,11 @@ impl PreparedLevel {
 
     // Keep unmarked straight RGBA for picking. Display overlays use full level
     // coordinates so patterns and spot gradients do not restart at crop edges.
-    fn finish(mut self, coarse: bool, flags: i32) -> Option<Self> {
+    fn finish(self, coarse: bool, flags: i32) -> Option<Self> {
+        self.finish_at(coarse, flags, [0, 0])
+    }
+
+    fn finish_at(mut self, coarse: bool, flags: i32, [left, top]: [usize; 2]) -> Option<Self> {
         if coarse {
             self.histogram.resize(1024, 0);
         }
@@ -136,13 +151,13 @@ impl PreparedLevel {
                         .saturating_mul(6);
                     [edge, edge, edge, 255]
                 } else if flags & 1 != 0 && r.max(g).max(b) <= 2 {
-                    if pattern && (x + y) % 6 < 2 {
+                    if pattern && (x + left + y + top) % 6 < 2 {
                         [255; 4]
                     } else {
                         [0, 0, 255, 255]
                     }
                 } else if flags & 2 != 0 && r.min(g).min(b) >= 253 {
-                    if pattern && (x + 5 * y) % 6 < 2 {
+                    if pattern && (x + left + 5 * (y + top)) % 6 < 2 {
                         [0, 0, 0, 255]
                     } else {
                         [255, 0, 0, 255]
@@ -250,12 +265,26 @@ impl Source {
             }
             Self::Layer(doc, path) => {
                 let rect = pictura_render::resolve_path(doc, path)?.rect;
-                let layer = pictura_render::preview_pictura_raw(
-                    doc,
-                    path,
-                    settings,
-                    edge(rect.width().max(0) as usize, rect.height().max(0) as usize) as i32,
-                )?;
+                if rect.is_empty() {
+                    return None;
+                }
+                let edge = edge(rect.width() as usize, rect.height() as usize) as u32;
+                let (w, h) = pictura_render::raw_layer_preview_size(
+                    rect.width() as u32,
+                    rect.height() as u32,
+                    edge,
+                );
+                // A sparse layer can be much larger than the document. Bound the
+                // contiguous adjustment planes before making a full-level fallback.
+                let budget = super::super::imp::open_budget().0;
+                let pixels = u64::from(w) * u64::from(h);
+                if w.max(h) > budget.max_dimension
+                    || pixels > budget.max_alloc_bytes / 4
+                    || pixels > budget.max_document_bytes / 32
+                {
+                    return None;
+                }
+                let layer = pictura_render::preview_pictura_raw(doc, path, settings, edge as i32)?;
                 if cancelled() {
                     return None;
                 }
@@ -310,6 +339,9 @@ impl RawPreviewDetail {
             .spawn(move || {
                 job::run(&worker, || {
                     let settings = pictura_codec::pictura_raw_from_text(&pending.text);
+                    if let Some(rect) = pending.tile {
+                        return source.render_tile(&settings, request.level, rect, pending.flags);
+                    }
                     source
                         .render(&settings, pending.max_dim, request.level)?
                         .finish(pending.max_dim > 0, pending.flags)
@@ -391,6 +423,7 @@ pub fn raw_preview_submit(
         text: settings.to_string(),
         max_dim,
         flags,
+        tile: None,
     });
     detail.dispatch();
 }
@@ -443,7 +476,11 @@ pub fn raw_preview_histogram(detail: &RawPreviewDetail) -> Vec<u32> {
 }
 
 fn image(detail: &RawPreviewDetail, display: bool) -> QImage {
-    let Some(p) = detail.prepared.as_ref().filter(|p| !p.histogram.is_empty()) else {
+    let Some(p) = detail
+        .prepared
+        .as_ref()
+        .filter(|p| p.tile || !p.histogram.is_empty())
+    else {
         return QImage::default();
     };
     rgba_image(p.bytes(display).to_vec(), p.width as i32, p.height as i32)

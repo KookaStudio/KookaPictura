@@ -204,8 +204,7 @@ private:
     double fitZoom() const;
     void drawOverlays(QPainter& painter, const QRect& target);
     QPointF boundedPan(const QPointF& pan) const;
-    bool drawRawDetail(QPainter& painter, const QRect& area, const QRect& target, RawDetail& detail,
-        const QImage& coarse, const QSize& native, const QString& settings);
+    void requestDetail(RawDetail& detail, bool before);
     void setZoom(double zoom, std::optional<QPointF> anchor = std::nullopt);
     void updatePicker(const QPoint& pos);
     bool imageColorAt(const QPoint& pos, int* r, int* g, int* b) const;

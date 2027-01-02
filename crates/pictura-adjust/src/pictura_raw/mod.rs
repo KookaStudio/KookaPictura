@@ -16,6 +16,10 @@ mod hsl;
 mod lens;
 mod ranges;
 mod split_toning;
+mod tile;
+#[cfg(test)]
+mod tile_tests;
+pub use tile::{raw_tile_halo, with_raw_tile};
 mod tone_curve;
 mod tools;
 
@@ -236,6 +240,8 @@ pub fn raw_geometry_size(
 ) -> (usize, usize) {
     tools::geometry_size(width, height, tools)
 }
+const TEXTURE_RADIUS: usize = 3;
+
 fn run_stages(
     p: &mut Planes,
     settings: &PicturaRawSettings,
@@ -280,7 +286,7 @@ fn run_stages(
             .map(|i| pictura_color::rec601::luma_f32(p.r[i], p.g[i], p.b[i]))
             .collect();
         let fine = box_blur(&y, p.w, p.h, 1);
-        let coarse = box_blur(&y, p.w, p.h, 3);
+        let coarse = box_blur(&y, p.w, p.h, TEXTURE_RADIUS);
         for i in 0..p.len() {
             let detail = (fine[i] - coarse[i]) * texture as f32 * 0.01;
             for plane in [&mut p.r, &mut p.g, &mut p.b] {

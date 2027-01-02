@@ -169,6 +169,8 @@ free	raw_preview_image	raw_preview_image	api/document_bridge.h	pictura_app/src/c
 free	raw_preview_ready	raw_preview_ready	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_preview_size	raw_preview_size	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_preview_submit	raw_preview_submit	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_tile_size	raw_preview_tile_size	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_tile_submit	raw_preview_tile_submit	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_cancel	raw_save_dng_cancel	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_finish	raw_save_dng_finish	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_progress	raw_save_dng_progress	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h

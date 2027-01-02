@@ -10,6 +10,8 @@ use crate::light::LightKernel;
 
 use super::{box_blur, Planes};
 
+pub(super) const MAX_CLARITY_RADIUS: usize = 16;
+
 pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
     let v = |x: Option<f64>| x.filter(|v| v.is_finite()).unwrap_or(0.0);
     let (wb_temp, wb_tint) = (v(s.temperature), v(s.tint));
@@ -70,7 +72,8 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
     if clarity != 0.0 {
         // ponytail: local luminance detail against a fixed-radius box blur; the
         // radius is image-size relative and the reference's clarity kernel is closed.
-        let radius = (w.min(h) / 8).clamp(1, 16);
+        let (_, [width, height]) = super::tile::frame(w, h);
+        let radius = (width.min(height) / 8).clamp(1, MAX_CLARITY_RADIUS);
         let yplane: Vec<f32> = (0..n)
             .map(|i| pictura_color::rec601::luma_f32(r[i], g[i], b[i]))
             .collect();

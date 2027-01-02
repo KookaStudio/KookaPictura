@@ -6,7 +6,7 @@ use crate::common::{hsl_to_rgb, rgb_to_hsl};
 
 use super::Planes;
 
-pub(crate) fn apply(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Vec<u8>> {
+pub(super) fn corrections(l: &Lens) -> (i32, i32, bool) {
     let profile = |value: Option<i32>, amount: Option<i32>| {
         if l.profile_enabled == Some(1) {
             value.unwrap_or(0).clamp(-100, 100) * amount.unwrap_or(100).clamp(0, 200) / 100
@@ -18,8 +18,6 @@ pub(crate) fn apply(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Ve
         .distortion
         .unwrap_or(0)
         .saturating_add(profile(l.profile_distortion, l.distortion_strength));
-    let purple = l.defringe_purple_amount.unwrap_or(0);
-    let green = l.defringe_green_amount.unwrap_or(0);
     let vig_amount = l
         .vignette_amount
         .unwrap_or(0)
@@ -31,6 +29,13 @@ pub(crate) fn apply(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Ve
         || l.rotate.unwrap_or(0.0).abs() > 1e-9
         || l.offset_x.unwrap_or(0.0).abs() > 1e-9
         || l.offset_y.unwrap_or(0.0).abs() > 1e-9;
+    (distortion, vig_amount, has_transform)
+}
+
+pub(crate) fn apply(p: &mut Planes, l: &Lens, depth: Option<&[u8]>) -> Option<Vec<u8>> {
+    let (distortion, vig_amount, has_transform) = corrections(l);
+    let purple = l.defringe_purple_amount.unwrap_or(0);
+    let green = l.defringe_green_amount.unwrap_or(0);
     let mut mapped = if has_transform {
         apply_transform(p, l, depth)
     } else {
@@ -151,14 +156,15 @@ fn apply_defringe(p: &mut Planes, l: &Lens, purple: i32, green: i32) {
 /// Radial gain: a positive amount lightens the corners, a negative darkens.
 fn apply_vignette(p: &mut Planes, l: &Lens, amount: i32) {
     let (w, h) = (p.w, p.h);
-    let (cx, cy) = ((w as f32 - 1.0) / 2.0, (h as f32 - 1.0) / 2.0);
+    let ([ox, oy], [width, height]) = super::tile::frame(w, h);
+    let (cx, cy) = ((width as f32 - 1.0) / 2.0, (height as f32 - 1.0) / 2.0);
     let maxr = (cx * cx + cy * cy).sqrt().max(1.0);
     let mid = (l.vignette_midpoint.unwrap_or(50) as f32 / 100.0).clamp(0.0, 0.95);
     let k = amount as f32 / 100.0;
     for y in 0..h {
         for x in 0..w {
-            let dx = x as f32 - cx;
-            let dy = y as f32 - cy;
+            let dx = (ox + x) as f32 - cx;
+            let dy = (oy + y) as f32 - cy;
             let rn = (dx * dx + dy * dy).sqrt() / maxr;
             let t = ((rn - mid) / (1.0 - mid)).clamp(0.0, 1.0);
             let gain = 1.0 + k * t;

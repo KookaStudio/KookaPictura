@@ -7,6 +7,14 @@ use super::{box_blur, Planes};
 
 use pictura_color::rec601::luma_f32 as luma;
 
+pub(super) fn sharpen_radius(d: &Detail) -> f32 {
+    d.sharpen_radius.unwrap_or(1.0).clamp(0.0, 16.0) as f32
+}
+
+pub(super) fn color_radius(d: &Detail) -> f32 {
+    1.0 + d.noise_color_smoothness.unwrap_or(50).clamp(0, 100) as f32 * 0.03
+}
+
 pub(crate) fn apply(p: &mut Planes, d: &Detail) {
     let amount = d.sharpen_amount.unwrap_or(0);
     let luminance = d.noise_luminance.unwrap_or(0);
@@ -40,8 +48,7 @@ pub(crate) fn apply(p: &mut Planes, d: &Detail) {
         // ponytail: blur-difference USM with a gradient edge mask; the reference
         // weights detail by frequency and masks on edge strength (closed).
         let yplane: Vec<f32> = (0..n).map(|i| luma(p.r[i], p.g[i], p.b[i])).collect();
-        let radius = d.sharpen_radius.unwrap_or(1.0).clamp(0.0, 16.0);
-        let blurred = fractional_blur(&yplane, w, h, radius as f32);
+        let blurred = fractional_blur(&yplane, w, h, sharpen_radius(d));
         let gain = amount as f32 / 100.0 * (0.5 + d.sharpen_detail.unwrap_or(25) as f32 / 200.0);
         let masking = d.sharpen_masking.unwrap_or(0) as f32 / 100.0;
         for i in 0..n {
@@ -61,7 +68,7 @@ pub(crate) fn apply(p: &mut Planes, d: &Detail) {
     if color > 0 {
         let k = color as f32 * 0.01;
         let detail = d.noise_color_detail.unwrap_or(50) as f32 * 0.01;
-        let radius = 1.0 + d.noise_color_smoothness.unwrap_or(50).clamp(0, 100) as f32 * 0.03;
+        let radius = color_radius(d);
         let y: Vec<_> = (0..n).map(|i| luma(p.r[i], p.g[i], p.b[i])).collect();
         for channel in [&mut p.r, &mut p.g, &mut p.b] {
             let chroma: Vec<_> = channel.iter().zip(&y).map(|(a, b)| a - b).collect();

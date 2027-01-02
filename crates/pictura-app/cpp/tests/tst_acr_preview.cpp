@@ -1,9 +1,13 @@
 #include "acr/acr_preview_pane.h"
+#include "acr/acr_viewport.h"
+#include "frame.h"
+#include "api/view_bridge.h"
 #include "qt_test_support.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QTimer>
 #include <QtGui/QPainter>
+#include <QtGui/QRegion>
 #include <QtGui/QWheelEvent>
 #include <QtTest/QtTest>
 #include <QtWidgets/QLineEdit>
@@ -61,11 +65,70 @@ class AcrPreviewTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void viewportGeometry();
+    void viewportPan();
     void pairedFit();
     void pairedNavigation();
     void zoomPopup();
     void comparisonMenu();
 };
+
+void AcrPreviewTest::viewportGeometry()
+{
+    const QSize native(8192, 4096);
+    const QRect frame(-640, -256, 2048, 1024);
+    const QRect area(0, 0, 320, 192);
+    QCOMPARE(rawViewportLevel(native, frame, 1), 2);
+    QCOMPARE(rawViewportLevel(native, frame, 2), 1);
+    QCOMPARE(rawViewportLevel(QSize(300000, 1), QRect(0, 0, 600, 1), 1), 8);
+    const auto magnified = rawViewportCells(QRect(65, 65, 256, 256), native);
+    QCOMPARE(magnified.size(), 9);
+    QCOMPARE(magnified.first().size(), QSize(128, 128));
+    QCOMPARE(rawViewportLevel(native, frame, 1.5), 1);
+    const auto crop = rawViewportCrop(frame, area, QSize(4096, 2048));
+    QCOMPARE(crop, QRect(1280, 512, 640, 384));
+    QRegion covered;
+    const auto tiles = rawViewportCells(crop, QSize(4096, 2048));
+    for (const auto& rect : tiles) {
+        QVERIFY(rect.intersects(crop));
+        QVERIFY(!covered.intersects(rect));
+        covered += rect;
+    }
+    QVERIFY((QRegion(crop) - covered).isEmpty());
+    QVERIFY(covered.boundingRect().width() < crop.width() + 1024);
+    const auto edge = rawViewportCells(QRect(2000, 980, 49, 45), QSize(2049, 1025));
+    QCOMPARE(edge.last().bottomRight(), QPoint(2048, 1024));
+}
+
+void AcrPreviewTest::viewportPan()
+{
+    pictura::test::ScopedStateHome home;
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(window->newDocument("Tiles", 4096, 1024, "rgb", 8, "white"));
+    auto* view = window->activeView();
+    const auto path = view->add_solid_fill(0xff808080u);
+    QVERIFY(view->rasterize_fill_content(path));
+    AcrViewport cache(*view, path, false);
+    const QSize native(4096, 1024);
+    const QRect frame(QPoint(), native);
+    cache.request({ }, 0, native, frame, QRect(20, 20, 900, 300), 1);
+    QTRY_VERIFY(cache.complete());
+    QCOMPARE(cache.submitted(), 2);
+    const auto first = cache.image();
+    QCOMPARE(first.size(), QSize(900, 300));
+    cache.request({ }, 0, native, frame, QRect(100, 20, 900, 300), 1);
+    QVERIFY(cache.complete());
+    QCOMPARE(cache.submitted(), 2);
+    cache.request({ }, 0, native, frame, QRect(600, 20, 900, 300), 1);
+    QTRY_VERIFY(cache.complete());
+    QCOMPARE(cache.submitted(), 3);
+    const auto sharp = cache.image();
+    cache.request("Ex12=-2", 0, native, frame, QRect(600, 20, 900, 300), 1);
+    QCOMPARE(cache.image(), sharp);
+    QTRY_VERIFY(cache.complete());
+    QVERIFY(cache.image().pixelColor(100, 100).red() < sharp.pixelColor(100, 100).red());
+}
 
 void AcrPreviewTest::pairedFit()
 {

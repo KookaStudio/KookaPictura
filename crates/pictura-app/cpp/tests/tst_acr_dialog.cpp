@@ -635,7 +635,7 @@ void AcrDialogTest::previewProgressive()
     QTRY_VERIFY(!pane.image().isNull());
     QVERIFY(pane.image().width() < 512);
     pane.repaint();
-    QVERIFY(pane.rawDetailSizeForTest().isEmpty());
+    QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty());
     pane.setInteractive(false);
     QTRY_COMPARE(pane.image().width(), 512);
     QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty());
@@ -646,7 +646,7 @@ void AcrDialogTest::previewProgressive()
     QCOMPARE(pane.grab().toImage(), previous);
     QVERIFY(!pane.rawDetailSizeForTest().isEmpty());
     QTRY_VERIFY(pane.image().pixelColor(0,0).red() < 128);
-    QVERIFY(pane.grab().toImage().pixelColor(300,200).red() < 128);
+    QTRY_VERIFY(pane.grab().toImage().pixelColor(300,200).red() < 128);
     pane.setInteractive(true);
     pane.setSettingsText(QStringLiteral("Cr12=10"));
     pane.resetSource(view, path, false);
@@ -670,7 +670,7 @@ void AcrDialogTest::previewDetailZoom()
     pane.zoomEditForTest()->setText(QStringLiteral("200%"));
     emit pane.zoomEditForTest()->editingFinished();
     const QColor coarse = pane.grab().toImage().pixelColor(100, 100);
-    QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty());
+    QTRY_VERIFY(!pane.rawDetailSizeForTest().isEmpty() && pane.rawDetailSizeForTest().width() <= 201);
     QCOMPARE(pane.grab().toImage().pixelColor(100, 100), coarse);
     QCOMPARE(pane.imageRectForTest().size(), QSize(2800, 1440));
     QVERIFY(pane.rawDetailSizeForTest().width() <= 201);

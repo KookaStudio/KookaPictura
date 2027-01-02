@@ -14,6 +14,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/acr/acr_library_panels.cpp
     crates/pictura-app/cpp/acr/acr_library_panels.h
     crates/pictura-app/cpp/acr/acr_panels.h
+    crates/pictura-app/cpp/acr/acr_viewport.cpp
+    crates/pictura-app/cpp/acr/acr_viewport.h
     crates/pictura-app/cpp/acr/acr_preview_tools.cpp
     crates/pictura-app/cpp/pictura_raw_dialog_tools.cpp
     crates/pictura-app/cpp/acr/acr_preview_pane.cpp

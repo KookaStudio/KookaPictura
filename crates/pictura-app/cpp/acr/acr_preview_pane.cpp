@@ -1,6 +1,7 @@
 #include "acr_preview_pane.h"
 
 #include "acr_controls.h"
+#include "acr_viewport.h"
 #include "acr_settings.h"
 #include "api/document_bridge.h"
 #include "api/view_bridge.h"
@@ -23,6 +24,7 @@
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtGui/QPen>
 #include <QtGui/QWheelEvent>
 #include <QtWidgets/QHBoxLayout>
@@ -43,7 +45,6 @@ namespace
     const double kZoomSteps[]
         = { 0.01, 0.03125, 0.0625, 0.125, 0.25, 0.333, 0.5, 0.667, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0 };
     constexpr int kRawZoomStepCount = sizeof(kZoomSteps) / sizeof(kZoomSteps[0]);
-    constexpr int kDetailCropEdge = 2048;
     constexpr int kPollMs = 8;
 
     QPointF clampPan(const QPointF& pan, QSize scaled, QSize area)
@@ -64,20 +65,10 @@ struct AcrPreviewPane::RawDetail {
 
     void cancelDetail()
     {
-        if (pending || requestedLevel < 0)
-            return;
-        poll.stop();
-        raw_preview_cancel(*source);
-        requestedLevel = -1;
-        levelSize = { };
-        tiles.clear();
+        if (viewport)
+            viewport->cancel();
     }
-    struct Tile {
-        QRectF target;
-        QImage image;
-        QImage display;
-    };
-
+    std::unique_ptr<AcrViewport> viewport;
     ::rust::Box<RawPreviewDetail> source;
     QString currentSettings;
     QSize currentSize;
@@ -86,13 +77,6 @@ struct AcrPreviewPane::RawDetail {
     int edge = 0;
     int flags = 0;
     bool pending = false;
-    QTimer poll;
-    int requestedLevel = -1;
-    QSize levelSize;
-    QList<Tile> tiles;
-    QRect cachedTarget;
-    QRect cachedArea;
-    int cachedLevel = -1;
 };
 
 AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* parent)
@@ -372,8 +356,7 @@ const QImage& AcrPreviewPane::displayedImage() const
 
 QSize AcrPreviewPane::rawDetailSizeForTest() const
 {
-    return rawDetail_ && !rawDetail_->tiles.isEmpty() ? rawDetail_->tiles.front().image.size()
-                                                      : QSize();
+    return rawDetail_ && rawDetail_->viewport ? rawDetail_->viewport->image().size() : QSize();
 }
 
 QSize AcrPreviewPane::photoSize() const
@@ -504,8 +487,6 @@ void AcrPreviewPane::requestFrame(
         return;
     if (!stream) {
         stream = std::make_unique<RawDetail>(*view_, path_, rawSource_);
-        stream->poll.setSingleShot(true);
-        connect(&stream->poll, &QTimer::timeout, this, [this] { update(); });
     }
     auto& job = *stream;
     if (job.currentSettings == text && job.edge == edge && job.flags == flags)
@@ -513,18 +494,24 @@ void AcrPreviewPane::requestFrame(
     job.currentSettings = text;
     job.edge = edge;
     job.flags = flags;
-    job.poll.stop();
     job.pending = true;
-    // The old tiles still match the displayed frame until a replacement is published.
-    job.requestedLevel = -1;
-    job.levelSize = { };
+    if (&stream == &rawDetail_ || &stream == &comparisonDetail_) {
+        const auto size = raw_preview_dimensions(*job.source, text);
+        if (size.size() == 2)
+            job.currentSize = QSize(size[0], size[1]);
+        const bool comparison = &stream == &comparisonDetail_;
+        if (isVisible() && (comparison ? (!previewEnabled_ || splitMode_) : previewEnabled_))
+            requestDetail(job, comparison && splitMode_);
+        else if (job.viewport)
+            job.cancelDetail();
+        update();
+    }
     if (&stream == &comparisonDetail_ && rawDetail_ && !rawDetail_->pending && !image_.isNull()
         && rawDetail_->edge == edge && flags == rawDetail_->flags
         && text == rawDetail_->currentSettings) {
         // The opening frame and a copied comparison share pixels until either changes.
         raw_preview_cancel(*job.source);
         job.pending = false;
-        job.tiles.clear();
         job.currentSize = rawDetail_->currentSize;
         job.display = rawDetail_->display;
         beforeImage_ = image_;
@@ -586,15 +573,11 @@ void AcrPreviewPane::setInteractive(bool active)
     if (active == interactive_)
         return;
     interactive_ = active;
-    if (active) {
-        for (auto* stream : { rawDetail_.get(), comparisonDetail_.get() })
-            if (stream && stream->levelSize.isEmpty())
-                stream->cancelDetail();
-    }
     if (!active && rawDetail_ && rawDetail_->edge > 0 && rawDetail_->edge < kPreviewEdge) {
         // A short click can finish before its small preview. Let it race normal
         // quality on a second bounded worker, keeping the visible tiles in place.
-        if (rawDetail_->pending && view_) {
+        if (rawDetail_->pending && view_
+            && (!rawDetail_->viewport || rawDetail_->viewport->image().isNull())) {
             if (!feedback_)
                 feedback_ = std::make_unique<RawDetail>(*view_, path_, rawSource_);
             std::swap(feedback_->source, rawDetail_->source);
@@ -614,7 +597,8 @@ void AcrPreviewPane::setSettingsText(const QString& text)
         && (*openingSettings_ != text || interactive_))
         setBeforeSettings(*openingSettings_);
     if (feedback_ && feedback_->pending
-        && (interactive_ || feedback_->currentSettings != text || feedback_->flags != displayFlags())) {
+        && (interactive_ || feedback_->currentSettings != text
+            || feedback_->flags != displayFlags())) {
         raw_preview_cancel(*feedback_->source);
         feedback_->pending = false;
     }
@@ -642,7 +626,6 @@ void AcrPreviewPane::pollFrames()
         const auto image = raw_preview_image(*job.source);
         if (image.isNull())
             return false;
-        job.tiles.clear();
         job.currentSize = QSize(size[0], size[1]);
         result = image;
         job.display = (job.flags & 11) ? raw_preview_display(*job.source) : result;
@@ -689,7 +672,6 @@ void AcrPreviewPane::pollFrames()
         }
         publish(*rawDetail_);
     } else if (rawDetail_ && receive(feedback_, image_)) {
-        rawDetail_->tiles.clear();
         rawDetail_->currentSize = feedback_->currentSize;
         rawDetail_->display = feedback_->display;
         publish(*feedback_);
@@ -827,7 +809,7 @@ bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) con
     const bool before = viewport(true).contains(pos);
     const QRect target = before ? beforeRect_ : imageRect_;
     const QImage& coarse = before ? beforeImage_ : displayedImage();
-    if (coarse.isNull() || !viewport(before).contains(pos) || !target.contains(pos)) {
+    if (!viewport(before).contains(pos) || !target.contains(pos)) {
         return false;
     }
     const QPointF point = QPointF(pos) + QPointF(0.5, 0.5);
@@ -838,16 +820,20 @@ bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) con
             0, int((point.y() - rect.y()) * image.height() / rect.height()), image.height() - 1);
         return image.pixelColor(x, y);
     };
-    QColor color = sample(coarse, target);
+    QColor color;
     if (auto* detail = (before || (!previewEnabled_ && !beforeImage_.isNull()))
             ? comparisonDetail_.get()
             : rawDetail_.get()) {
-        for (const auto& tile : detail->tiles) {
-            if (!tile.target.contains(point))
-                continue;
-            color = sample(tile.image, tile.target);
-            break;
+        if (detail->viewport) {
+            const auto mapped = detail->viewport->target(target);
+            if (mapped.contains(point))
+                color = sample(detail->viewport->image(), mapped);
         }
+    }
+    if (!color.isValid()) {
+        if (coarse.isNull())
+            return false;
+        color = sample(coarse, target);
     }
     if (r) {
         *r = color.red();
@@ -907,88 +893,16 @@ void AcrPreviewPane::wheelEvent(QWheelEvent* event)
     event->accept();
 }
 
-bool AcrPreviewPane::drawRawDetail(QPainter& painter, const QRect& area, const QRect& frame,
-    RawDetail& detail, const QImage& coarse, const QSize& native, const QString& settings)
+void AcrPreviewPane::requestDetail(RawDetail& detail, bool before)
 {
-    const QRectF target = frame;
-    const QRectF visible = target.intersected(QRectF(area));
-    if (native.isEmpty() || visible.isEmpty()) {
-        detail.cancelDetail();
-        return false;
+    if (!view_ || detail.currentSize.isEmpty())
+        return;
+    if (!detail.viewport) {
+        detail.viewport = std::make_unique<AcrViewport>(*view_, path_, rawSource_);
+        detail.viewport->changed = [this] { update(); };
     }
-
-    const double zoom = qMax(target.width() / native.width(), target.height() / native.height());
-    const int level = qMax(0, int(std::floor(-std::log2(zoom * devicePixelRatioF()))));
-    if (detail.cachedTarget == frame && detail.cachedArea == area && detail.cachedLevel == level
-        && !detail.tiles.isEmpty()) {
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, zoom * std::ldexp(1.0, level) < 1.0);
-        for (const auto& tile : detail.tiles) {
-            painter.drawImage(tile.target, tile.display);
-        }
-        return true;
-    }
-    detail.tiles.clear();
-    const double stride = std::ldexp(1.0, level);
-    if (native.width() / stride <= coarse.width() && native.height() / stride <= coarse.height()) {
-        detail.cancelDetail();
-        return false;
-    }
-    if (interactive_ || detail.pending || detail.edge <= 0)
-        return false;
-    if (detail.requestedLevel != level) {
-        detail.requestedLevel = level;
-        detail.levelSize = { };
-        raw_preview_submit(*detail.source, settings, ++detail.generation, 0, level, detail.flags);
-    }
-    if (detail.levelSize.isEmpty()) {
-        const auto status = raw_preview_ready(*detail.source, detail.generation);
-        if (!status) {
-            if (!detail.poll.isActive())
-                detail.poll.start(kPollMs);
-            return false;
-        }
-        if (status < 0)
-            return false;
-        const auto size = raw_preview_size(*detail.source);
-        if (size.size() != 2 || size[0] <= 0 || size[1] <= 0)
-            return false;
-        detail.levelSize = QSize(size[0], size[1]);
-    }
-    const int size[] = { detail.levelSize.width(), detail.levelSize.height() };
-
-    detail.cachedTarget = frame;
-    detail.cachedArea = area;
-    detail.cachedLevel = level;
-    const double sx = target.width() / size[0];
-    const double sy = target.height() / size[1];
-    const QPointF start = visible.topLeft() - target.topLeft();
-    const QRect crop
-        = QRectF(start.x() / sx, start.y() / sy, visible.width() / sx, visible.height() / sy)
-              .toAlignedRect()
-              .intersected(QRect(0, 0, size[0], size[1]));
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, qMax(sx, sy) < 1.0);
-    for (int y = crop.top(); y <= crop.bottom(); y += kDetailCropEdge) {
-        const int height = qMin(kDetailCropEdge, crop.bottom() - y + 1);
-        for (int x = crop.left(); x <= crop.right(); x += kDetailCropEdge) {
-            const int width = qMin(kDetailCropEdge, crop.right() - x + 1);
-            const QImage image = raw_preview_detail_crop(*detail.source, x, y, width, height);
-            if (image.isNull()) {
-                detail.tiles.clear();
-                return false;
-            }
-            const QRectF placement(
-                target.topLeft() + QPointF(x * sx, y * sy), QSizeF(width * sx, height * sy));
-            const QImage display = (detail.flags & 11)
-                ? raw_preview_display_crop(*detail.source, x, y, width, height)
-                : image;
-            detail.tiles.append(
-                RawDetail::Tile { placement, image, display.isNull() ? image : display });
-        }
-    }
-    for (const auto& tile : detail.tiles) {
-        painter.drawImage(tile.target, tile.display);
-    }
-    return !detail.tiles.isEmpty();
+    detail.viewport->request(detail.currentSettings, detail.flags, detail.currentSize,
+        targetRect(before), viewport(before), devicePixelRatioF());
 }
 
 void AcrPreviewPane::paintEvent(QPaintEvent*)
@@ -997,44 +911,63 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
     const QRect area = imageArea();
     painter.fillRect(area, Theme::workspaceColor());
     const QImage& source = displayedImage();
-    if (source.isNull() || area.isEmpty()) {
+    if (photoSize().isEmpty() || area.isEmpty()) {
         imageRect_ = QRect();
         beforeRect_ = QRect();
-        if (rawDetail_)
-            rawDetail_->tiles.clear();
         return;
     }
     pan_ = boundedPan(pan_);
     beforeRect_ = targetRect(true);
     imageRect_ = targetRect(false);
-    const auto draw = [&](const QRect& region, const QRect& target, const QImage& image,
-                          RawDetail* detail, const QSize& native, const QString& settings) {
+    const auto draw = [&](bool before, const QImage& image, RawDetail* detail) {
+        const QRect region = viewport(before);
+        const QRect target = before ? beforeRect_ : imageRect_;
         painter.setClipRect(region);
         const QRectF visible = QRectF(target).intersected(QRectF(region));
         if (visible.isEmpty())
             return;
-        // Detail replaces the thumbnail. Drawing both would double the alpha on translucent layers.
-        if (detail && drawRawDetail(painter, region, target, *detail, image, native, settings))
-            return;
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, target.width() < image.width());
-        const double sx = double(image.width()) / target.width();
-        const double sy = double(image.height()) / target.height();
-        const QPointF offset = visible.topLeft() - target.topLeft();
-        painter.drawImage(visible,
-            detail ? (detail->display.isNull() ? image : detail->display) : displayPixels(image),
-            QRectF(offset.x() * sx, offset.y() * sy, visible.width() * sx, visible.height() * sy));
+        if (detail)
+            requestDetail(*detail, before);
+        const auto* sharp = detail ? detail->viewport.get() : nullptr;
+        const QRectF mapped = sharp ? sharp->target(target) : QRectF();
+        const auto paintImage = [&](QRectF box, const QImage& pixels) {
+            const auto part = visible.intersected(box);
+            if (part.isEmpty() || pixels.isNull())
+                return;
+            const double sx = pixels.width() / box.width(), sy = pixels.height() / box.height();
+            const auto offset = part.topLeft() - box.topLeft();
+            painter.setRenderHint(
+                QPainter::SmoothPixmapTransform, qMax(sx, sy) > devicePixelRatioF());
+            painter.drawImage(part, pixels,
+                QRectF(offset.x() * sx, offset.y() * sy, part.width() * sx, part.height() * sy));
+        };
+        // Provisional pixels only cover gaps. Keep a translucent layer's alpha
+        // independent of whether the thumbnail or the sharp frame arrived first.
+        if (!mapped.contains(visible)) {
+            painter.save();
+            if (mapped.intersects(visible)) {
+                QPainterPath gaps;
+                gaps.addRect(visible);
+                gaps.addRect(mapped.intersected(visible));
+                painter.setClipPath(gaps, Qt::IntersectClip);
+            }
+            paintImage(target,
+                detail ? (detail->display.isNull() ? image : detail->display)
+                       : displayPixels(image));
+            painter.restore();
+        }
+        if (sharp)
+            paintImage(mapped, sharp->display());
     };
     const QRect before = viewport(true);
     const QRect after = viewport(false);
     if (!before.isEmpty()) {
-        draw(before, beforeRect_, beforeImage_, comparisonDetail_.get(), beforeSize(),
-            comparisonDetail_ ? comparisonDetail_->currentSettings : QString());
+        draw(true, beforeImage_, comparisonDetail_.get());
         drawOverlays(painter, beforeRect_);
     }
     auto* active
         = (!previewEnabled_ && !beforeImage_.isNull()) ? comparisonDetail_.get() : rawDetail_.get();
-    draw(after, imageRect_, source, active, photoSize(),
-        active ? active->currentSettings : QString());
+    draw(false, source, active);
     updateSamples();
     // Geometry and visible detail tiles can both change under a stationary picker.
     if (pickerActive_)
