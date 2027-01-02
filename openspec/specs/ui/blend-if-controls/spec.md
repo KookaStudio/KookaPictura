@@ -6,19 +6,23 @@ Allow users to edit and preview supported layer tonal blending ranges from Blend
 ## Requirements
 
 ### Requirement: Edit layer blending ranges
-The Blending Options page SHALL expose Gray ranges in RGB and grayscale documents and Red, Green and Blue ranges in RGB documents, for This Layer and Underlying Layer. Other document modes and pass-through groups SHALL show unavailable controls, disable replacement, and preserve existing ranges. Each editable range SHALL offer black and white handles with split halves. Editing one range SHALL preserve all other typed ranges and channel groups.
+The Blending Options page SHALL expose Gray ranges for RGB, grayscale, CMYK and Lab layers including pass-through groups, and individual document channels in RGB, CMYK and Lab for This Layer and Underlying Layer. Other modes SHALL disable editing and replacement. Each editable range SHALL offer black and white handles with split halves. Editing one range SHALL preserve all other typed ranges and channel groups.
 
 #### Scenario: Edit source and backdrop [bif_ranges]
 - **WHEN** the user edits source and backdrop handles on Gray and an RGB channel
 - **THEN** the canvas previews each change and the other ranges remain unchanged
 
 #### Scenario: Unsupported document mode [bif_modes]
-- **WHEN** Blending Options opens for a CMYK, Lab, or other unsupported mode
-- **THEN** the controls and replacement action are unavailable and existing raw and typed ranges remain unchanged through save
+- **WHEN** Blending Options opens in a mode outside RGB, grayscale, CMYK and Lab
+- **THEN** the channel selector, both sliders and replacement action are disabled and attempted edits leave the document unchanged
+
+#### Scenario: CMYK and Lab channels [bif_document_channels]
+- **WHEN** a user edits CMYK or Lab ranges
+- **THEN** the menu offers Gray plus Cyan, Magenta, Yellow and Black or Lightness, a and b, the preview evaluates split ranges on the corresponding document channel projection, and opaque data still requires explicit replacement
 
 #### Scenario: Pass-through group [bif_group]
-- **WHEN** Blending Options opens for a pass-through group
-- **THEN** editing and replacement are unavailable and the existing ranges remain unchanged
+- **WHEN** a user edits a pass-through group's ranges
+- **THEN** children retain access to the backdrop, the range gates the change from the entry backdrop to the child result, and opaque data still requires explicit replacement
 
 #### Scenario: Split a handle [bif_split]
 - **WHEN** the user splits and moves black or white handles for source or backdrop

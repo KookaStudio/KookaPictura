@@ -3,7 +3,9 @@ pub use pictura_codec::{
     encode_brightness_contrast_params, encode_hue_saturation, encode_invert, encode_photo_filter,
     encode_posterize, encode_solid_color_fill, encode_threshold,
 };
-use pictura_core::{BlendIf, BlendMode, Document, Layer, LayerMask, PixelBuffer, PsdRect};
+use pictura_core::{
+    BlendIf, BlendMode, ColorMode, Document, Layer, LayerMask, PixelBuffer, PsdRect,
+};
 
 pub(crate) use crate::blend::blend;
 use crate::composite_blend::BlendOverride;
@@ -350,7 +352,8 @@ fn composite_layer_dispatch(
                 .map(|isolated| !isolated)
                 .unwrap_or(*pass_through);
             if pass_through {
-                let snapshot = has_knockout(layer).then(|| canvas.clone());
+                let snapshot =
+                    (ctx.blend_if.is_some() || has_knockout(layer)).then(|| canvas.clone());
                 let child_shallow = snapshot.as_ref().or(shallow);
                 crate::composite_clipping::composite_siblings(
                     canvas,
@@ -361,6 +364,9 @@ fn composite_layer_dispatch(
                         composite_layer(canvas, child, doc, deep, child_shallow, over)
                     },
                 );
+                if let (Some(view), Some(entry)) = (ctx.blend_if, snapshot.as_ref()) {
+                    gate_pass_through(canvas, entry, view, doc.document_color_mode());
+                }
                 return;
             }
             // An isolated group is a boundary: `deep` resets (a `Deep` child
@@ -471,6 +477,59 @@ fn composite_layer_dispatch(
 
 pub(crate) use pictura_codec::layer_content::basic::desc_item;
 
+// Keep child blending and knockout boundaries intact. Interpolate the change
+// in premultiplied space even though Canvas stores straight color.
+fn gate_pass_through(canvas: &mut Canvas, entry: &Canvas, view: &BlendIf, mode: ColorMode) {
+    for (i, (out, base)) in canvas.px.iter_mut().zip(&entry.px).enumerate() {
+        let gate =
+            document_blend_if_factor(mode, view, [out.r, out.g, out.b], [base.r, base.g, base.b]);
+        if gate == 0.0 {
+            *out = *base;
+            if let (Some(cover), Some(before)) = (&mut canvas.cover, &entry.cover) {
+                cover[i] = before[i];
+            }
+        } else if gate < 1.0 {
+            let from = base.a * (1.0 - gate);
+            let to = out.a * gate;
+            let alpha = from + to;
+            if alpha > 0.0 {
+                let mix = |a: f32, b: f32| (a * from + b * to) / alpha;
+                out.r = mix(base.r, out.r);
+                out.g = mix(base.g, out.g);
+                out.b = mix(base.b, out.b);
+            }
+            out.a = alpha;
+        }
+    }
+}
+
+// ponytail: the CPU accumulator is RGB. These projections approximate the
+// codec's stored channels and cannot recover profile-specific ink separation.
+fn blend_if_channels(mode: ColorMode, rgb: [f32; 3]) -> [f32; 4] {
+    let [r, g, b] = rgb;
+    match mode {
+        ColorMode::Cmyk => {
+            let k = r.max(g).max(b);
+            if k > 0.0 {
+                [r / k, g / k, b / k, k]
+            } else {
+                [1.0, 1.0, 1.0, 0.0]
+            }
+        }
+        ColorMode::Lab => {
+            let [l, a, b] = pictura_color::model::srgb_unit_to_lab(rgb.map(f64::from));
+            [
+                l as f32 / 100.0,
+                (a as f32 + 128.0) / 255.0,
+                (b as f32 + 128.0) / 255.0,
+                0.0,
+            ]
+        }
+        _ => [r, g, b, 0.0],
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn blend_if_factor(view: Option<&BlendIf>, cs: [f32; 3], backdrop: [f32; 3]) -> f32 {
     let Some(view) = view else {
         return 1.0;
@@ -478,6 +537,20 @@ pub(crate) fn blend_if_factor(view: Option<&BlendIf>, cs: [f32; 3], backdrop: [f
     if view.is_default() {
         return 1.0;
     }
+    document_blend_if_factor(ColorMode::Rgb, view, cs, backdrop)
+}
+
+pub(crate) fn document_blend_if_factor(
+    mode: ColorMode,
+    view: &BlendIf,
+    cs: [f32; 3],
+    backdrop: [f32; 3],
+) -> f32 {
+    let channels = match mode {
+        ColorMode::Cmyk => 4,
+        ColorMode::Rgb | ColorMode::Grayscale | ColorMode::Lab => 3,
+        _ => return legacy_blend_if_factor(view, cs, backdrop),
+    };
     let gate = |(black, white): (u16, u16), value: f32| {
         let [b0, b1] = black.to_be_bytes();
         let [w0, w1] = white.to_be_bytes();
@@ -511,13 +584,17 @@ pub(crate) fn blend_if_factor(view: Option<&BlendIf>, cs: [f32; 3], backdrop: [f
     let gray = |[r, g, b]: [f32; 3]| g + wr * (r - g) + wb * (b - g);
     let mut factor =
         gate(view.composite_source, gray(cs)) * gate(view.composite_dest, gray(backdrop));
-    for (i, (source, dest)) in view.channel_ranges.iter().enumerate().take(3) {
-        factor *= gate(*source, cs[i]) * gate(*dest, backdrop[i]);
+    if factor > 0.0 && !view.channel_ranges.is_empty() {
+        let src = blend_if_channels(mode, cs);
+        let dst = blend_if_channels(mode, backdrop);
+        for (i, (source, dest)) in view.channel_ranges.iter().enumerate().take(channels) {
+            factor *= gate(*source, src[i]) * gate(*dest, dst[i]);
+        }
     }
     factor
 }
 
-pub(crate) fn legacy_blend_if_factor(view: &BlendIf, cs: [f32; 3], backdrop: [f32; 3]) -> f32 {
+fn legacy_blend_if_factor(view: &BlendIf, cs: [f32; 3], backdrop: [f32; 3]) -> f32 {
     let gate = |(black, white): (u16, u16), value: f32| {
         if (black, white) == (0, 65535) || black > white {
             return 1.0;

@@ -429,22 +429,26 @@ fn default_blend_if() -> pictura_core::BlendIf {
     }
 }
 
+fn blend_if_last_channel(view: &PictureView) -> i32 {
+    use pictura_core::ColorMode;
+    match style_document(view).map(Document::document_color_mode) {
+        Some(ColorMode::Rgb | ColorMode::Lab) => 3,
+        Some(ColorMode::Cmyk) => 4,
+        Some(ColorMode::Grayscale) => 0,
+        _ => -1,
+    }
+}
+
 pub(super) fn layer_style_blend_if_status(view: &PictureView, path: &QString) -> i32 {
-    let Some(doc) = view.rust().session.doc.as_ref() else {
+    let Some(doc) = style_document(view) else {
         return -1;
     };
-    if !matches!(
-        doc.document_color_mode(),
-        pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale
-    ) {
+    if blend_if_last_channel(view) < 0 {
         return -1;
     }
     let Some(layer) = pictura_render::resolve_path(doc, &path.to_string()) else {
         return -1;
     };
-    if layer.is_group() && layer.blend == pictura_core::BlendMode::PassThrough {
-        return -2;
-    }
     if layer.blend_if.is_none() && !layer.blending_ranges.is_empty() {
         1
     } else {
@@ -459,7 +463,9 @@ pub(super) fn layer_style_blend_if_word(
     dest: bool,
     white: bool,
 ) -> i32 {
-    if layer_style_blend_if_status(view, path) != 0 || !(0..=3).contains(&channel) {
+    if layer_style_blend_if_status(view, path) != 0
+        || !(0..=blend_if_last_channel(view)).contains(&channel)
+    {
         return -1;
     }
     with_layer(view, path, |layer| {
@@ -497,7 +503,7 @@ pub(super) fn layer_style_blend_if_range(
     white: i32,
 ) -> bool {
     if layer_style_blend_if_status(view.as_ref().get_ref(), path) != 0
-        || !(0..=3).contains(&channel)
+        || !(0..=blend_if_last_channel(view.as_ref().get_ref())).contains(&channel)
         || !(0..=65535).contains(&black)
         || !(0..=65535).contains(&white)
     {

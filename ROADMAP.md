@@ -36,7 +36,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Panels | 20 of 22 populated; Gradients and Patterns are placeholders |
 | Automation | The control server, Rust command catalogue, Actions engine, command bus, Batch and droplets ship; scripting and plug-ins are open |
 | HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
-| Preset manager, Blend-If UI | Open |
+| Preset manager, Blend-If UI | Shipped |
 
 ## Files, formats and metadata
 
@@ -207,7 +207,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Adobe pattern library export and broader format coverage (#1790)
 - [x] Vector-mask path authoring: Current Path from the selected path, the Paths
   panel vector-mask row, and the outlined mask thumbnail (#261)
-- [ ] Blend-If editor: RGB and grayscale layer controls ship; pass-through groups and other color modes remain (#1791)
+- [x] Blend-If editing for RGB, grayscale, CMYK and Lab layers, including pass-through groups (#1791)
 - [x] Relink, refresh, edit original linked sources from Smart Object thumbnails, and convert eligible embedded smart objects to linked sources (#113)
 - [ ] Embed linked sources, relink to Libraries, and verify the Photoshop specimen matrix (#113)
 - [x] The Layers panel thumbnail-size option (#586).

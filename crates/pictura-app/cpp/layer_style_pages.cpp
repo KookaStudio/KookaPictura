@@ -176,8 +176,13 @@ QWidget* LayerStyleDialog::buildBlendingOptionsPage()
     advanced->addRow(QString(), vectorMask);
     QFormLayout* blendIf = page.group(tr("Blend If"));
     auto* channel = combo(QStringLiteral("blendIf.channel"), {tr("Gray")});
-    if (image_mode(*view_) == QStringLiteral("rgb")) {
+    const QString documentMode = image_mode(*view_);
+    if (documentMode == QStringLiteral("rgb")) {
         channel->addItems(channels);
+    } else if (documentMode == QStringLiteral("cmyk")) {
+        channel->addItems({tr("Cyan"), tr("Magenta"), tr("Yellow"), tr("Black")});
+    } else if (documentMode == QStringLiteral("lab")) {
+        channel->addItems({tr("Lightness"), tr("a"), tr("b")});
     }
     auto* source = new BlendIfSlider;
     source->setObjectName(QStringLiteral("blendIf.source"));
@@ -201,8 +206,7 @@ QWidget* LayerStyleDialog::buildBlendingOptionsPage()
         destination->setEnabled(editable);
         replace->setVisible(status == 1);
         replace->setEnabled(status == 1);
-        notice->setText(status == -2 ? tr("Blend If is unavailable for pass-through groups.")
-                        : status < 0 ? tr("Blend If is unavailable for this document mode.")
+        notice->setText(status < 0 ? tr("Blend If is unavailable for this document mode.")
                         : status == 1 ? tr("The existing blending ranges cannot be interpreted.")
                                       : QString());
         if (editable) {
