@@ -11,6 +11,7 @@
 #include "image_view.h"
 #include "native_window_macos.h"
 #include "panels/color_panel.h"
+#include "panels/info_panel.h"
 #include "tools.h"
 
 #include "api/layers_bridge.h"
@@ -44,6 +45,18 @@ QImage bandedImage()
     return image;
 }
 
+// One colour per pixel, so a sample names the pixel it read.
+QColor pixelColor(int x, int y)
+{
+    return QColor(x * 12, y * 12, 100);
+}
+
+QPoint samplerAt(const pictura::PictureView& view, int index)
+{
+    const auto at = pictura::marker_at(view, 0, index);
+    return at.size() == 2 ? QPoint(at[0], at[1]) : QPoint(-1, -1);
+}
+
 } // namespace
 
 class EyedropperTest : public QObject {
@@ -54,6 +67,7 @@ private slots:
     void cleanup();
     void eyedropperDragSamplesContinuously();
     void pickerSwatchEyedropperSamplesTheCanvas();
+    void pickerSamplesThePixelUnderThePointer();
     void pickerStaysActiveWhileSamplingCanvas();
     void pickerHoverCursorStaysVisible();
     void sampleAllLayersReadsTheComposite();
@@ -77,11 +91,22 @@ private slots:
     void temporaryOutlineWindowTeardown();
     void temporaryOutlineReserved();
     void temporaryOutlinePointerEvents();
+    void samplesThePixelUnderThePointer();
+    void lastHalfPixelSamplesTheLastPixel();
+    void paintToolsSampleThePixelUnderThePointer();
+    void sourcePointsUseThePixelUnderThePointer();
+    void samplerLandsOnTheClickedPixel();
+    void samplerCrosshairIsCentred();
+    void noteKeepsTheNearestCorner();
 
 
 private:
     bool openBandedImage();
-    void sendMouse(QEvent::Type type, const QPointF& imagePos, Qt::MouseButtons held);
+    bool openPixelImage();
+    void showAt(double zoom);
+    void click(const QPointF& imagePos, Qt::KeyboardModifiers mods = Qt::NoModifier);
+    void sendMouse(QEvent::Type type, const QPointF& imagePos, Qt::MouseButtons held,
+                   Qt::KeyboardModifiers mods = Qt::NoModifier);
 
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -115,11 +140,45 @@ bool EyedropperTest::openBandedImage()
     return view_ != nullptr;
 }
 
-void EyedropperTest::sendMouse(QEvent::Type type, const QPointF& imagePos, Qt::MouseButtons held)
+bool EyedropperTest::openPixelImage()
+{
+    QImage image(20, 20, QImage::Format_RGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            image.setPixel(x, y, pixelColor(x, y).rgb());
+        }
+    }
+    const QString path = dir_.filePath(QStringLiteral("pixels.png"));
+    if (!image.save(path) || !window_->openDocumentAtPath(path)) {
+        return false;
+    }
+    QCoreApplication::processEvents();
+    view_ = window_->activeView();
+    return view_ != nullptr;
+}
+
+void EyedropperTest::showAt(double zoom)
+{
+    window_->resize(900, 700);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto* canvas = window_->imageView();
+    canvas->setZoom(zoom, canvas->imageToWidget(QPointF(10, 10)));
+    QCOMPARE(canvas->zoom(), zoom);
+}
+
+void EyedropperTest::click(const QPointF& imagePos, Qt::KeyboardModifiers mods)
+{
+    sendMouse(QEvent::MouseButtonPress, imagePos, Qt::LeftButton, mods);
+    sendMouse(QEvent::MouseButtonRelease, imagePos, Qt::NoButton, mods);
+}
+
+void EyedropperTest::sendMouse(QEvent::Type type, const QPointF& imagePos, Qt::MouseButtons held,
+                               Qt::KeyboardModifiers mods)
 {
     auto* canvas = window_->imageView();
     const QPointF at = canvas->imageToWidget(imagePos);
-    QMouseEvent event(type, at, canvas->mapToGlobal(at), Qt::LeftButton, held, Qt::NoModifier);
+    QMouseEvent event(type, at, canvas->mapToGlobal(at), Qt::LeftButton, held, mods);
     QApplication::sendEvent(canvas, &event);
 }
 
@@ -206,6 +265,39 @@ void EyedropperTest::pickerSwatchEyedropperSamplesTheCanvas()
     QCOMPARE(dragged, blue);
     QVERIFY2(disarmed, "closing the picker disarmed the sampler");
     QCOMPARE(view_->history_count(), history);
+    window_->hide();
+}
+
+// [pps_dialogs]
+void EyedropperTest::pickerSamplesThePixelUnderThePointer()
+{
+    QVERIFY(openPixelImage());
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    auto* fg = window_->findChild<QPushButton*>(QStringLiteral("colorPanelForeground"));
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(fg && tools);
+    tools->setForeground(Qt::white);
+    bool armed = false;
+    QColor clicked;
+    QColor dragged;
+    QTimer::singleShot(0, window_.get(), [&]() {
+        auto* picker = window_->findChild<pictura::ColorPickerDialog*>();
+        if (!picker) {
+            return;
+        }
+        armed = tools->canvasSamplerActive();
+        sendMouse(QEvent::MouseButtonPress, QPointF(6.7, 10.8), Qt::LeftButton);
+        clicked = picker->selectedColor();
+        sendMouse(QEvent::MouseMove, QPointF(19.8, 19.8), Qt::LeftButton);
+        dragged = picker->selectedColor();
+        sendMouse(QEvent::MouseButtonRelease, QPointF(19.8, 19.8), Qt::NoButton);
+        picker->reject();
+    });
+    QTest::mouseDClick(fg, Qt::LeftButton);
+    QVERIFY(armed);
+    QCOMPARE(clicked, pixelColor(6, 10));
+    QCOMPARE(dragged, pixelColor(19, 19));
     window_->hide();
 }
 
@@ -816,6 +908,210 @@ void EyedropperTest::temporaryOutlinePointerEvents()
     move(Qt::AltModifier);
     QVERIFY(c->hasBrushOutline());
     QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+    window_->hide();
+}
+
+// [pps_eyedropper]
+void EyedropperTest::samplesThePixelUnderThePointer()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* info = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(t && info);
+    info->setColorModeForTest(0, QStringLiteral("Actual Color"));
+    info->setBitDepthForTest(0, 8);
+    t->setActiveTool(pictura::ToolId::Eyedropper);
+    auto* options = t->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    for (const double zoom : {1.0, 8.0}) {
+        showAt(zoom);
+        if (QTest::currentTestFailed()) return;
+        for (const int size : {1, 3}) {
+            auto value = options->get();
+            value.sampleSize = size;
+            value.scope = 2;
+            options->set(value);
+            const auto check = [&](const QPoint& pixel) {
+                const QColor color = QColor::fromRgb(
+                    pictura::sample_argb_scoped(*view_, pixel.x(), pixel.y(), size, 2));
+                QCOMPARE(t->foreground(), color);
+                QCOMPARE(info->colorBlockTextForTest(0),
+                         QStringLiteral("R : %1  G : %2  B : %3")
+                             .arg(color.red()).arg(color.green()).arg(color.blue()));
+            };
+            for (const QPointF inside : {QPointF(0.2, 0.2), QPointF(0.7, 0.3), QPointF(0.3, 0.7),
+                                         QPointF(0.9, 0.9)}) {
+                sendMouse(QEvent::MouseMove, QPointF(6, 10) + inside, Qt::NoButton);
+                sendMouse(QEvent::MouseButtonPress, QPointF(6, 10) + inside, Qt::LeftButton);
+                check(QPoint(6, 10));
+                sendMouse(QEvent::MouseMove, QPointF(13, 4) + inside, Qt::LeftButton);
+                check(QPoint(13, 4));
+                sendMouse(QEvent::MouseButtonRelease, QPointF(13, 4) + inside, Qt::NoButton);
+            }
+        }
+    }
+    window_->hide();
+}
+
+// [pps_edge]
+void EyedropperTest::lastHalfPixelSamplesTheLastPixel()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    t->setActiveTool(pictura::ToolId::Eyedropper);
+    auto* options = t->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    auto value = options->get();
+    value.sampleSize = 1;
+    value.scope = 2;
+    options->set(value);
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    for (const QPointF at : {QPointF(19.8, 5.5), QPointF(5.5, 19.8), QPointF(19.8, 19.8)}) {
+        t->setForeground(Qt::white);
+        click(at);
+        QCOMPARE(t->foreground(), pixelColor(int(at.x()), int(at.y())));
+    }
+    for (const QPointF at : {QPointF(20.2, 5.5), QPointF(-0.3, 5.5), QPointF(5.5, -0.3)}) {
+        t->setForeground(Qt::white);
+        click(at);
+        QCOMPARE(t->foreground(), QColor(Qt::white));
+    }
+    click(QPointF(19.8, 19.8), Qt::ShiftModifier);
+    QCOMPARE(samplerAt(*view_, 0), QPoint(19, 19));
+    window_->hide();
+}
+
+// [pps_alt]
+void EyedropperTest::paintToolsSampleThePixelUnderThePointer()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* options = t->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    auto value = options->get();
+    value.sampleSize = 1;
+    value.scope = 2;
+    options->set(value);
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    for (const auto id : {pictura::ToolId::Brush, pictura::ToolId::Pencil,
+                          pictura::ToolId::ColorReplacement, pictura::ToolId::PatternStamp,
+                          pictura::ToolId::HistoryBrush, pictura::ToolId::ArtHistoryBrush}) {
+        t->setActiveTool(id);
+        t->setForeground(Qt::white);
+        click(QPointF(6.7, 10.8), Qt::AltModifier);
+        QCOMPARE(t->foreground(), pixelColor(6, 10));
+    }
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QVERIFY(openBandedImage());
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    t->setActiveTool(pictura::ToolId::MixerBrush);
+    t->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush)->setSize(1);
+    click(QPointF(6.7, 10.8), Qt::AltModifier);
+    QCOMPARE(t->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush)->get().reservoir,
+             QColor(Qt::red));
+    window_->hide();
+}
+
+// [pps_source]
+void EyedropperTest::sourcePointsUseThePixelUnderThePointer()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    auto* slots_ = t->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp);
+    for (const auto id : {pictura::ToolId::CloneStamp, pictura::ToolId::HealingBrush}) {
+        t->setActiveTool(id);
+        slots_->setActive(pictura::CloneSource{});
+        t->optionsFor<pictura::PaintOptions>(id)->setSize(3);
+        click(QPointF(4.7, 10.8), Qt::AltModifier);
+        QCOMPARE(slots_->active().source, QPoint(4, 10));
+        click(QPointF(14.2, 10.3));
+        QCOMPARE(slots_->active().anchor, QPoint(14, 10));
+        QCOMPARE(slots_->active().offset, QPoint(-10, 0));
+        slots_->setActive(pictura::CloneSource{});
+        click(QPointF(19.8, 19.8), Qt::AltModifier);
+        QCOMPARE(slots_->active().source, QPoint(19, 19));
+        click(QPointF(14.8, 10.7));
+        QCOMPARE(slots_->active().anchor, QPoint(14, 10));
+    }
+    window_->hide();
+}
+
+// [pps_marker]
+void EyedropperTest::samplerLandsOnTheClickedPixel()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    showAt(32.0);
+    if (QTest::currentTestFailed()) return;
+    t->setActiveTool(pictura::ToolId::Eyedropper);
+    click(QPointF(6.7, 10.8), Qt::ShiftModifier);
+    QCOMPARE(samplerAt(*view_, 0), QPoint(6, 10));
+
+    t->setActiveTool(pictura::ToolId::ColorSampler);
+    click(QPointF(12.8, 3.6));
+    QCOMPARE(pictura::marker_count(*view_, 0), 2);
+    QCOMPARE(samplerAt(*view_, 1), QPoint(12, 3));
+
+    // The grab area surrounds the crosshair, so this click finds the sampler.
+    const int history = view_->history_count();
+    click(QPointF(12.65, 3.65));
+    QCOMPARE(pictura::marker_count(*view_, 0), 2);
+    QCOMPARE(view_->history_count(), history);
+
+    // A drag into the last half pixel stays on the canvas.
+    sendMouse(QEvent::MouseButtonPress, QPointF(12.5, 3.5), Qt::LeftButton);
+    sendMouse(QEvent::MouseMove, QPointF(19.8, 19.8), Qt::LeftButton);
+    QCOMPARE(samplerAt(*view_, 1), QPoint(19, 19));
+    sendMouse(QEvent::MouseButtonRelease, QPointF(19.8, 19.8), Qt::NoButton);
+    QCOMPARE(pictura::marker_count(*view_, 0), 2);
+    QCOMPARE(samplerAt(*view_, 1), QPoint(19, 19));
+    window_->hide();
+}
+
+// [pps_crosshair]
+void EyedropperTest::samplerCrosshairIsCentred()
+{
+    QVERIFY(openBandedImage());
+    showAt(16.0);
+    if (QTest::currentTestFailed()) return;
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* canvas = window_->imageView();
+    t->setActiveTool(pictura::ToolId::ColorSampler);
+    click(QPointF(3.9, 10.9));
+    QCOMPARE(samplerAt(*view_, 0), QPoint(3, 10));
+    const QPixmap grab = canvas->grab();
+    const QImage shot = grab.toImage();
+    // Both strokes of the crosshair carry blue; the picture is pure red here.
+    const auto blueAt = [&](const QPointF& widget) {
+        return shot.pixelColor((widget * grab.devicePixelRatio()).toPoint()).blue() > 100;
+    };
+    const QPointF centre = canvas->imageToWidget(QPointF(3.5, 10.5));
+    QVERIFY(blueAt(centre + QPointF(-4, 0)));
+    QVERIFY(blueAt(centre + QPointF(4, 0)));
+    QVERIFY(blueAt(centre + QPointF(0, 4)));
+    QVERIFY(!blueAt(centre + QPointF(-4, 5)));
+    window_->hide();
+}
+
+// [pps_note]
+void EyedropperTest::noteKeepsTheNearestCorner()
+{
+    QVERIFY(openPixelImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    showAt(8.0);
+    if (QTest::currentTestFailed()) return;
+    t->setActiveTool(pictura::ToolId::Note);
+    click(QPointF(6.7, 10.8));
+    const auto note = pictura::marker_at(*view_, 1, 0);
+    QCOMPARE(note.size(), std::size_t(2));
+    QCOMPARE(QPoint(note[0], note[1]), QPoint(7, 11));
+    t->setActiveTool(pictura::ToolId::Count);
+    click(QPointF(12.7, 3.8));
+    const auto mark = pictura::count_group_mark_at(*view_, 0, 0);
+    QCOMPARE(mark.size(), std::size_t(2));
+    QCOMPARE(QPoint(mark[0], mark[1]), QPoint(13, 4));
     window_->hide();
 }
 

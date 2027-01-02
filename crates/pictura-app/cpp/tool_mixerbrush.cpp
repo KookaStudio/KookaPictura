@@ -72,7 +72,8 @@ public:
         if (mods.testFlag(Qt::AltModifier)) {
             MixerOptions options = mixer_->get();
             std::uint32_t reservoir = 0;
-            QImage load = sample_mixer_load(*v, qRound(imagePos.x()), qRound(imagePos.y()),
+            const QPoint pixel = pixelAt(imagePos);
+            QImage load = sample_mixer_load(*v, pixel.x(), pixel.y(),
                                             paintTip(*paint_), options.solidLoad, reservoir);
             if (reservoir != 0) {
                 options.reservoir = QColor::fromRgba(reservoir);

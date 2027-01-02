@@ -219,7 +219,7 @@ public:
         const HealingOptions options = healing_->get();
         if (mods.testFlag(Qt::AltModifier)) {
             if (options.source == 0) {
-                clone_->setSample(*v, QPoint(qRound(imagePos.x()), qRound(imagePos.y())));
+                clone_->setSample(*v, pixelAt(imagePos));
             }
             return true;
         }
@@ -231,7 +231,7 @@ public:
                 return true;
             }
             if (!options.aligned || !slot.hasOffset) {
-                slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
+                slot.anchor = pixelAt(imagePos);
                 slot.offset = slot.source - slot.anchor;
                 slot.hasOffset = true;
                 clone_->setActive(slot);

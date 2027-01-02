@@ -150,7 +150,8 @@ protected:
     virtual void onAltPress(ToolServices& ctx, const QPointF& imagePos)
     {
         PictureView* v = ctx.view();
-        const quint32 argb = v->sample_argb(qRound(imagePos.x()), qRound(imagePos.y()));
+        const QPoint pixel = pixelAt(imagePos);
+        const quint32 argb = v->sample_argb(pixel.x(), pixel.y());
         if (argb != 0) {
             ctx.sampledForeground(QColor::fromRgb(argb));
         }
@@ -185,7 +186,7 @@ public:
 protected:
     void onAltPress(ToolServices& ctx, const QPointF& imagePos) override
     {
-        clone_->setSample(*ctx.view(), QPoint(qRound(imagePos.x()), qRound(imagePos.y())));
+        clone_->setSample(*ctx.view(), pixelAt(imagePos));
     }
 
     bool begin(ToolServices& ctx, PictureView& v, const QPointF& imagePos) override
@@ -196,7 +197,7 @@ protected:
         }
         const StampOptions o = stamp_->get();
         if (!o.cloneAligned || !slot.hasOffset) {
-            slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
+            slot.anchor = pixelAt(imagePos);
             slot.offset = slot.source - slot.anchor;
             slot.hasOffset = true;
             clone_->setActive(slot);

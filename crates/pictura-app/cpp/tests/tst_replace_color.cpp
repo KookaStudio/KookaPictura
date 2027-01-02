@@ -25,6 +25,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void samplesAndApplies();
+    void samplesThePixelUnderThePointer();
     void opensOnTheForegroundAndPicksAResult();
     void rejectsWhenDocumentChangesOrCloses();
 
@@ -126,6 +127,23 @@ void ReplaceColorTest::samplesAndApplies()
     QCoreApplication::processEvents();
     QCOMPARE(view_->composite_argb(5, 5), changed);
     QCOMPARE(view_->history_count(), history + 1);
+}
+
+// [pps_dialogs]
+void ReplaceColorTest::samplesThePixelUnderThePointer()
+{
+    QVERIFY(openImage(QColor(100, 150, 200)));
+    window_->registry()->refresh();
+    leaf()->trigger();
+    QCoreApplication::processEvents();
+    auto* dialog = window_->findChild<pictura::ReplaceColorDialog*>();
+    QVERIFY(dialog);
+    for (const QPointF at : {QPointF(5.8, 6.7), QPointF(19.8, 19.8)}) {
+        emit window_->imageView()->mousePressed(at, Qt::LeftButton, 0);
+        QCOMPARE(dialog->samplesString(),
+                 QStringLiteral("%1,%2,100,150,200").arg(int(at.x())).arg(int(at.y())));
+    }
+    dialog->reject();
 }
 
 // The dialog opens on the foreground colour (black here) as its sample, so

@@ -35,6 +35,7 @@
 #include "preferences.h"
 
 #include "api/engine_bridge.h"
+#include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
 
@@ -99,6 +100,7 @@ private slots:
     void hudModeSwitchKeepsColor();
     void hudSpaceLocksLastAxis();
     void hudAltSamplesCanvas();
+    void hudAltSamplesThePixelUnderThePointer();
     void hudCancellationDiscardsCandidate();
     void hudMissingReleaseDoesNotBlockNextPress();
 };
@@ -960,6 +962,42 @@ void ColorPickerTest::hudAltSamplesCanvas()
     fixture.release(sample, Qt::LeftButton, Qt::AltModifier);
     QCOMPARE(fixture.tools->foreground().rgba(), QColor(Qt::white).rgba());
     QVERIFY(hud->isVisible());
+}
+
+// [pps_hud]
+void ColorPickerTest::hudAltSamplesThePixelUnderThePointer()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    pictura::ShapeSpec square{};
+    square.kind = 0;
+    square.boxed = true;
+    square.x0 = 0;
+    square.y0 = 0;
+    square.x1 = 31;
+    square.y1 = 96;
+    QVERIFY(!pictura::shape_add_layer(*fixture.view, square, 0xffff0000u).isEmpty());
+    auto* options = fixture.tools->optionsFor<pictura::EyedropperGroup>(pictura::ToolId::Eyedropper);
+    auto value = options->get();
+    value.sampleSize = 1;
+    value.scope = 2;
+    options->set(value);
+    auto* canvas = fixture.canvas;
+    canvas->setZoom(8.0, canvas->imageToWidget(QPointF(48, 48)));
+    fixture.invokeAndRelease();
+    auto* hud = fixture.hud();
+    QVERIFY(hud->isVisible());
+    fixture.press(hud->pos() + hud->shadeRect().center());
+    fixture.key(QEvent::KeyRelease, Qt::Key_Alt);
+    fixture.key(QEvent::KeyPress, Qt::Key_Alt, Qt::AltModifier);
+    // At 8x a whole widget coordinate stays within an eighth of a pixel.
+    const QPoint last = canvas->imageToWidget(QPointF(30.75, 30.75)).toPoint();
+    fixture.drag(last, Qt::AltModifier);
+    QCOMPARE(hud->candidate().rgba(), QColor(Qt::red).rgba());
+    const QPoint next = canvas->imageToWidget(QPointF(31.25, 30.75)).toPoint();
+    fixture.drag(next, Qt::AltModifier);
+    QCOMPARE(hud->candidate().rgba(), QColor(Qt::white).rgba());
+    fixture.release(next, Qt::LeftButton, Qt::AltModifier);
 }
 
 void ColorPickerTest::hudCancellationDiscardsCandidate()

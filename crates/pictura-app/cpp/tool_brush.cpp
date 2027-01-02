@@ -56,7 +56,8 @@ public:
         // Transient Alt eyedropper: sample the pointer without starting a
         // stroke, leaving the active tool unchanged.
         if (mods.testFlag(Qt::AltModifier)) {
-            const quint32 argb = v->sample_argb(qRound(imagePos.x()), qRound(imagePos.y()));
+            const QPoint pixel = pixelAt(imagePos);
+            const quint32 argb = v->sample_argb(pixel.x(), pixel.y());
             if (argb != 0) {
                 ctx.sampledForeground(QColor::fromRgb(argb));
             }

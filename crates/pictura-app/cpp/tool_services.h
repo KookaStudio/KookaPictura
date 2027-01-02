@@ -9,12 +9,20 @@
 #include <QtCore/QPointF>
 #include <QtCore/QString>
 #include <QtCore/Qt>
+#include <QtCore/QtMath>
 #include <QtGui/QColor>
 
 namespace pictura {
 
 class ImageView;
 class PictureView;
+
+// The document pixel under an image-space point: pixel n covers [n, n + 1), as
+// the Info panel reads it.
+inline QPoint pixelAt(const QPointF& imagePos)
+{
+    return {qFloor(imagePos.x()), qFloor(imagePos.y())};
+}
 
 // The shared services a tool handler may use, implemented by `ToolController`.
 // Options are not here: each handler owns or shares its family's

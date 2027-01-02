@@ -654,7 +654,7 @@ void ColorPickerDialog::sampleCanvas(ToolController* tools,
     m_tools = tools;
     tools->setCanvasSampler(
         [this, colorAt = std::move(colorAt)](const QPointF& imagePos, Qt::KeyboardModifiers) {
-        const QColor color = colorAt(imagePos.toPoint());
+        const QColor color = colorAt(pixelAt(imagePos));
         if (color.isValid()) {
             m_picker->setColor(color);
         }

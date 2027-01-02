@@ -322,13 +322,13 @@ QColor ToolController::sampleHudColor(const QPointF& point) const
     if (!document || document != boundView_) {
         return {};
     }
-    const int x = qRound(point.x());
-    const int y = qRound(point.y());
-    if (x < 0 || y < 0 || x >= document->document_width() || y >= document->document_height()) {
+    const QPoint pixel = pixelAt(point);
+    if (!QRect(0, 0, document->document_width(), document->document_height()).contains(pixel)) {
         return {};
     }
     const auto options = eyedropper_->get();
-    const quint32 color = sample_argb_scoped(*document, x, y, options.sampleSize, options.scope);
+    const quint32 color = sample_argb_scoped(*document, pixel.x(), pixel.y(), options.sampleSize,
+                                             options.scope);
     return color != 0 ? QColor::fromRgb(color) : QColor();
 }
 

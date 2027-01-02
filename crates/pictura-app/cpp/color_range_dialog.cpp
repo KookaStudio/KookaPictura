@@ -338,7 +338,7 @@ void ColorRangeDialog::sampleAt(const QPointF& imagePos, Qt::KeyboardModifiers m
     if (!hasActiveOrigin() || range() != 0) {
         return;
     }
-    const QPoint p = imagePos.toPoint();
+    const QPoint p = pixelAt(imagePos);
     if (p.x() < 0 || p.y() < 0 || p.x() >= view_->document_width()
         || p.y() >= view_->document_height()) {
         return;

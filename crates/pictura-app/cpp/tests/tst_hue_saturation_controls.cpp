@@ -113,6 +113,7 @@ private slots:
     void rangeBarOuterHandleCollapsesWithoutWrap();
     void rangeBarRenamesMovedRange();
     void eyedroppersSetAddAndSubtract();
+    void samplesThePixelUnderThePointer();
     void onImageDragsSaturation();
     void onImageCtrlDragsHue();
     void colorizePresetsApply();
@@ -495,6 +496,45 @@ void HueSaturationControlsTest::eyedroppersSetAddAndSubtract()
         const QVector<int> band = bandOf(*dialog, 0);
         QVERIFY(band[0] != 315);
         dialog->reject();
+    }
+}
+
+// [pps_dialogs]
+void HueSaturationControlsTest::samplesThePixelUnderThePointer()
+{
+    QImage image(20, 20, QImage::Format_RGB32);
+    for (int y = 0; y < 20; ++y) {
+        for (int x = 0; x < 20; ++x) {
+            image.setPixel(x, y, x < 10 || x == 19 ? qRgb(200, 40, 40) : qRgb(40, 40, 200));
+        }
+    }
+    QVERIFY(open(image));
+    canvas_->setZoom(8.0, canvas_->imageToWidget(QPointF(10, 10)));
+    // The last red pixel before the blue area, then the canvas corner.
+    for (const QPointF at : {QPointF(9.8, 5.7), QPointF(19.8, 19.8)}) {
+        {
+            const auto dialog = makeDialog();
+            auto* range = qobject_cast<QComboBox*>(dialog->controlForTest(QStringLiteral("range")));
+            auto* button =
+                dialog->findChild<QToolButton*>(QStringLiteral("hueSaturationEyedropper"));
+            QVERIFY(range && button);
+            range->setCurrentIndex(range->findText(QStringLiteral("Yellows")));
+            QCoreApplication::processEvents();
+            button->click();
+            pickAt(at);
+            QVERIFY(circularDistance(bandMid(bandOf(*dialog, 1)), 0) <= 1);
+            dialog->reject();
+        }
+        {
+            const auto dialog = makeDialog();
+            auto* range = qobject_cast<QComboBox*>(dialog->controlForTest(QStringLiteral("range")));
+            auto* tool = dialog->findChild<QToolButton*>(QStringLiteral("hueSaturationOnImage"));
+            QVERIFY(range && tool);
+            tool->click();
+            pickAt(at);
+            QCOMPARE(range->currentText(), QStringLiteral("Reds"));
+            dialog->reject();
+        }
     }
 }
 
