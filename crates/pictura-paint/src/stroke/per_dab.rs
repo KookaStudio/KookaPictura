@@ -22,7 +22,15 @@ impl Stroke {
             cfg.bristle_lean = cfg.dynamics.bristle_lean(input);
         }
         let clip = self.coverage_clip.as_ref();
-        let native = matches!(per.engine, DabEngine::ToneNative(_));
+        let native = matches!(
+            per.engine,
+            DabEngine::ToneNative(_) | DabEngine::RetouchNative(_)
+        );
+        if native
+            && !layer_at(doc, &self.layer_path).is_some_and(|layer| self.saved.fits(layer, self.ch))
+        {
+            return false;
+        }
         let premultiplied = matches!(&per.engine, DabEngine::BackgroundErase(_));
         let mut changed = Vec::with_capacity(dabs.len());
         for &(x, y) in dabs {
@@ -82,6 +90,9 @@ impl Stroke {
                 DabEngine::Focus(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::Smudge(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::Tone(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
+                DabEngine::RetouchNative(brush) => {
+                    brush.dab(doc, &self.layer_path, &mut per.pixels, &cfg, (x, y), clip)
+                }
                 DabEngine::ToneNative(brush) => {
                     let Some(layer) = layer_at_mut(doc, &self.layer_path) else {
                         return false;
@@ -135,7 +146,7 @@ impl Stroke {
                 written = Some(written.map_or(bbox, |w| w.union(bbox)));
             }
             if native {
-                // A 16-bit change can narrow to the same 8-bit byte; the native
+                // A native change can narrow to the same 8-bit byte; the native
                 // dab still has to commit and refresh its box.
                 written = Some(written.map_or(rect, |w| w.union(rect)));
             }

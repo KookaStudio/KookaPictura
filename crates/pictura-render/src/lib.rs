@@ -110,7 +110,7 @@ mod hdr_scene;
 pub use composite_native::{
     native_composite_samples, refresh_native_composite, restore_native_composite,
 };
-pub use hdr_scene::{hdr_scene_region, supports_hdr_scene};
+pub use hdr_scene::{hdr_scene_region, retouch_composite, supports_hdr_scene};
 pub use pictura_adjust::{
     apply as apply_adjustment_buffer, match_color_stats, replace_color_mask, replace_color_result,
     replace_color_shift_for, Adjustment, AutoKind, ColorBalanceMode, ExposureGamma,

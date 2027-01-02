@@ -365,20 +365,25 @@ void ModeAvailabilityTest::toolRestrictions()
 
 void ModeAvailabilityTest::hdrTools()
 {
-    auto* view = newDoc(QStringLiteral("HDR supported"));
-    QVERIFY(view);
-    QVERIFY(pictura::convert_image_depth(*view, 32));
-    for (auto id : {pictura::ToolId::Blur, pictura::ToolId::Sharpen, pictura::ToolId::Smudge}) {
-        QVERIFY(pictura::toolAllowedForDocument(id, view));
+    for (int depth : {16, 32}) {
+        auto* view = newDoc(QStringLiteral("Deep retouch"));
+        QVERIFY(view);
+        QVERIFY(pictura::convert_image_depth(*view, depth));
+        for (auto id : {pictura::ToolId::Blur, pictura::ToolId::Sharpen, pictura::ToolId::Smudge}) {
+            QVERIFY(pictura::toolAllowedForDocument(id, view));
+        }
+        const auto pixel = view->composite_argb(0, 0);
+        const auto before = view->history_index();
+        const pictura::PaintTip tip {};
+        QVERIFY(pictura::begin_focus(*view, tip, false, 50, 0, true, false));
+        view->cancel_paint();
+        QVERIFY(pictura::begin_focus(*view, tip, true, 50, 0, false, false));
+        view->cancel_paint();
+        QVERIFY(pictura::begin_smudge(*view, 0xff000000u, tip, 50, 0, true, false));
+        view->cancel_paint();
+        QCOMPARE(view->composite_argb(0, 0), pixel);
+        QCOMPARE(view->history_index(), before);
     }
-    const auto pixel = view->composite_argb(0, 0);
-    const auto before = view->history_index();
-    const pictura::PaintTip tip {};
-    QVERIFY(!pictura::begin_focus(*view, tip, false, 50, 0, false, false));
-    QVERIFY(!pictura::begin_focus(*view, tip, true, 50, 0, false, false));
-    QVERIFY(!pictura::begin_smudge(*view, 0xff000000u, tip, 50, 0, false, false));
-    QCOMPARE(view->composite_argb(0, 0), pixel);
-    QCOMPARE(view->history_index(), before);
 }
 
 void ModeAvailabilityTest::hdrFillLayers()

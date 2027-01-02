@@ -339,7 +339,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Magic-eraser background conversion, approximate background-eraser edge extraction, and tablet controls (#549)
 - [ ] Gradient and Paint Bucket availability gates, Gradient Editor
       reachability, and the Gradient Fill dialog (#550)
-- [ ] 16-bit and 32-bit operation for Smudge, Blur and Sharpen (#551)
+- [x] 16-bit and 32-bit operation for Smudge, Blur and Sharpen (#551)
 - [ ] The cross-document colour-mode rule, and Pattern Stamp Impressionist
       (#552)
 - [x] Quick Mask (#172)

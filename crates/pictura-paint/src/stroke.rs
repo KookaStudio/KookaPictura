@@ -33,7 +33,7 @@ pub enum PaintError {
     NoRasterLayer,
     /// The target layer's pixel or transparency lock refuses the stroke.
     Locked,
-    /// The tool works on 8-bit documents only.
+    /// The target depth or retained plane layout is unsupported.
     UnsupportedDepth,
 }
 
@@ -67,6 +67,7 @@ enum DabEngine {
     Tone(ToneBrush),
     /// A 16-bpc tone stroke over the layer's retained native planes.
     ToneNative(NativeToneBrush),
+    RetouchNative(retouch::Brush),
 }
 
 /// A per-dab engine and the layer pixels it edits in place.
@@ -320,7 +321,7 @@ impl Stroke {
     }
 
     /// Start a Blur or Sharpen stroke. `sampled` is the layer-local composite
-    /// Sample All Layers reads; `None` reads the layer. 8-bit documents only.
+    /// Sample All Layers reads; `None` reads the layer.
     pub fn begin_focus(
         doc: &Document,
         path: &str,
@@ -328,13 +329,7 @@ impl Stroke {
         options: FocusOptions,
         sampled: Option<RgbaImage>,
     ) -> Result<Stroke, PaintError> {
-        Stroke::begin_retouch(doc, path, cfg, |_, target| {
-            DabEngine::Focus(FocusBrush::new(
-                options,
-                sampled,
-                layer_transparency_locked(target),
-            ))
-        })
+        Self::start_retouch(doc, path, cfg, retouch::Tool::Focus(options), sampled)
     }
 
     /// Start a Mixer Brush stroke. `sampled` as for [`Stroke::begin_focus`].
@@ -359,7 +354,7 @@ impl Stroke {
     }
 
     /// Start a Smudge stroke; `cfg.color` is the Finger Painting colour.
-    /// `sampled` as for [`Stroke::begin_focus`]. 8-bit documents only.
+    /// `sampled` as for [`Stroke::begin_focus`].
     pub fn begin_smudge(
         doc: &Document,
         path: &str,
@@ -367,11 +362,7 @@ impl Stroke {
         options: SmudgeOptions,
         sampled: Option<RgbaImage>,
     ) -> Result<Stroke, PaintError> {
-        Stroke::begin_retouch(doc, path, cfg, |_, target| {
-            let paint = [cfg.color.r, cfg.color.g, cfg.color.b, cfg.color.a];
-            let locked = layer_transparency_locked(target);
-            DabEngine::Smudge(SmudgeBrush::new(options, sampled, locked, paint))
-        })
+        Self::start_retouch(doc, path, cfg, retouch::Tool::Smudge(options), sampled)
     }
 
     /// Start a Dodge, Burn, or Sponge stroke. 8-bit and 16-bpc documents; a
@@ -426,26 +417,6 @@ impl Stroke {
                 lazy: Some(lazy),
             });
         }
-        Ok(stroke)
-    }
-
-    /// A stroke whose dabs run the per-dab `engine` built for the target layer.
-    fn begin_retouch(
-        doc: &Document,
-        path: &str,
-        cfg: StrokeConfig,
-        engine: impl FnOnce(&Stroke, &Layer) -> DabEngine,
-    ) -> Result<Stroke, PaintError> {
-        if doc.depth != BitDepth::Eight {
-            return Err(PaintError::UnsupportedDepth);
-        }
-        let mut stroke = Stroke::begin_kind(doc, path, cfg, StrokeKind::Paint)?;
-        let target = layer_at(doc, &stroke.layer_path).ok_or(PaintError::NoRasterLayer)?;
-        stroke.per_dab = Some(PerDab {
-            engine: engine(&stroke, target),
-            pixels: layer_rgba(target),
-            lazy: None,
-        });
         Ok(stroke)
     }
 
@@ -1168,6 +1139,7 @@ pub(crate) fn parse_layer_path(path: &str) -> Option<Vec<usize>> {
 mod blend;
 mod dynamics;
 mod per_dab;
+mod retouch;
 mod smoothing;
 mod stencil;
 use dynamics::PlacedDab;

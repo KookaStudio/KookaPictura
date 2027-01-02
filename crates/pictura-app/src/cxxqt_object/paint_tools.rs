@@ -479,8 +479,7 @@ pub mod ffi {
         /// 1 Darken / 2 Lighten / 3 Hue / 4 Saturation / 5 Color /
         /// 6 Luminosity; with `sample_all` the neighbourhood is read from the
         /// composite; `protect_detail` holds a sharpened pixel inside its
-        /// neighbourhood's range. False as for `begin_clone_stamp`, or on a
-        /// 16/32-bit document.
+        /// neighbourhood's range. Supports 8-, 16- and 32-bit raster layers.
         fn begin_focus(
             view: Pin<&mut PictureView>,
             tip: &PaintTip,
@@ -512,7 +511,7 @@ pub mod ffi {
         /// 2 Highlights, `protect_tones` keeps each pixel's colour, and
         /// `airbrush` keeps the effect building while the button is held.
         /// Sponge: `sponge` 0 Desaturate / 1 Saturate, `vibrance` eases off
-        /// where there is little to do. False as for `begin_focus`.
+        /// where there is little to do. Unavailable at 32 bits.
         fn begin_tone(
             view: Pin<&mut PictureView>,
             tip: &PaintTip,

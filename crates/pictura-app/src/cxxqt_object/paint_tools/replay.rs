@@ -40,7 +40,7 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
     }
     let native = settings.get_str("native_tool").unwrap_or("");
     let depth_gate = match native {
-        "focus" | "smudge" | "art_history_brush" => Some(true),
+        "art_history_brush" => Some(true),
         "tone" | "background_eraser" => Some(false),
         _ => None,
     };
@@ -104,10 +104,10 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
                         {
                             return None;
                         }
-                        let sampled = sample_all
-                            .then(|| sampled_surface(doc, path, rust))
-                            .flatten();
-                        let stroke = Stroke::begin_focus(doc, path, cfg, options, sampled).ok()?;
+                        let stroke =
+                            super::imp::retouch_stroke(doc, path, rust, sample_all, |sampled| {
+                                Stroke::begin_focus(doc, path, cfg, options, sampled).ok()
+                            })?;
                         Some(crate::cxxqt_object::document_session::StrokePlan::layer(
                             path, stroke,
                         ))
@@ -136,10 +136,10 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
                         {
                             return None;
                         }
-                        let sampled = sample_all
-                            .then(|| sampled_surface(doc, path, rust))
-                            .flatten();
-                        let stroke = Stroke::begin_smudge(doc, path, cfg, options, sampled).ok()?;
+                        let stroke =
+                            super::imp::retouch_stroke(doc, path, rust, sample_all, |sampled| {
+                                Stroke::begin_smudge(doc, path, cfg, options, sampled).ok()
+                            })?;
                         Some(crate::cxxqt_object::document_session::StrokePlan::layer(
                             path, stroke,
                         ))

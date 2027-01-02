@@ -1,13 +1,13 @@
 //! A stroke's pre-stroke pixels, saved a tile at a time just before a dab first
 //! writes the tile (#1603). The 8-bit planes are the working copy; the optional
-//! native planes are the retained store a 16-bit tone dab edits.
+//! native planes are the retained store tone and retouch dabs edit.
 //!
 //! Tiles are boxed on first save, so a stroke holds only what its dabs reached,
 //! and sit on a grid anchored to document coordinates, so a layer that grows
 //! under the stroke moves no saved pixel.
 
 use super::PlaneIndex;
-use pictura_core::{BitDepth, Layer, Plane, PsdRect, Samples};
+use pictura_core::{BitDepth, Layer, PsdRect, Samples};
 use std::ops::Range;
 
 /// Tile edge of the pre-stroke pixels a stroke keeps.
@@ -24,7 +24,12 @@ struct SavedTile {
     width: usize,
     height: usize,
     planes: Box<[u8]>,
-    native: Box<[u16]>,
+    native: NativeTile,
+}
+
+enum NativeTile {
+    Integer(Box<[u16]>),
+    Float(Box<[f32]>),
 }
 
 impl SavedTile {
@@ -45,8 +50,8 @@ pub(super) struct Saved {
     /// Each edited plane's block in a tile, by R, G, B, alpha.
     slots: [Option<usize>; 4],
     slot_count: usize,
-    /// The native colour plane ids a 16-bit tone stroke edits.
-    native: Option<Vec<i16>>,
+    /// The depth and ids of the native planes edited by the stroke.
+    native: Option<(BitDepth, Vec<i16>)>,
     /// The tiles crossing `rect`, row-major from document tile
     /// `(first_column, first_row)`.
     tiles: Vec<Option<Box<SavedTile>>>,
@@ -118,25 +123,29 @@ impl Saved {
         self.height = rect.height().max(0);
     }
 
-    /// Keep the layer's retained 16-bit colour planes `ids` for a tone stroke.
+    /// Keep the retained planes edited by native tools.
     /// Called before any dab, so no tile is saved yet.
     pub(super) fn enable_native(&mut self, layer: &Layer, ids: &[i16]) -> bool {
         let Some(store) = layer.source_channels.as_ref() else {
             return false;
         };
-        if store.depth != BitDepth::Sixteen || store.rect != self.rect {
+        if !matches!(store.depth, BitDepth::Sixteen | BitDepth::ThirtyTwo)
+            || store.rect != self.rect
+        {
             return false;
         }
         let n = (self.width * self.height).max(0) as usize;
-        let all_present = ids.iter().all(|&id| {
-            store.planes.iter().any(|(cid, samples)| {
-                *cid == id && matches!(samples, Samples::U16(plane) if plane.len() == n)
-            })
+        let all_present = ids.iter().all(|id| {
+            store
+                .planes
+                .iter()
+                .find(|(cid, _)| cid == id)
+                .is_some_and(|(_, samples)| samples.depth() == store.depth && samples.len() == n)
         });
         if !all_present || self.tiles.iter().any(Option::is_some) {
             return false;
         }
-        self.native = Some(ids.to_vec());
+        self.native = Some((store.depth, ids.to_vec()));
         true
     }
 
@@ -177,7 +186,7 @@ impl Saved {
         let column = |x: i32| (left + x).div_euclid(SAVED_TILE) - self.first_column;
         let row = |y: i32| (top + y).div_euclid(SAVED_TILE) - self.first_row;
         let (c0, c1, r0, r1) = (column(x0), column(x1), row(y0), row(y1));
-        let native_planes = self.native.as_ref().map_or(0, Vec::len);
+        let native_planes = self.native.as_ref().map_or(0, |(_, ids)| ids.len());
         for ty in r0..=r1 {
             for tx in c0..=c1 {
                 let t = (ty * self.columns + tx) as usize;
@@ -192,7 +201,12 @@ impl Saved {
                     width: xs.len(),
                     height: ys.len(),
                     planes: vec![0u8; self.slot_count * n].into_boxed_slice(),
-                    native: vec![0u16; native_planes * n].into_boxed_slice(),
+                    native: match self.native {
+                        Some((BitDepth::ThirtyTwo, _)) => {
+                            NativeTile::Float(vec![0.0; native_planes * n].into_boxed_slice())
+                        }
+                        _ => NativeTile::Integer(vec![0; native_planes * n].into_boxed_slice()),
+                    },
                 };
                 // One read per tile, not per row (#1238): a tiled plane is
                 // never materialized, and a 64-row tile costs one lookup.
@@ -204,17 +218,23 @@ impl Saved {
                     let block = &mut tile.planes[slot * n..][..n];
                     src.data.read_rect_into(xs.clone(), ys.clone(), w, block);
                 }
-                if let (Some(ids), Some(store)) =
+                if let (Some((_, ids)), Some(store)) =
                     (self.native.as_ref(), layer.source_channels.as_ref())
                 {
                     for (slot, id) in ids.iter().enumerate() {
-                        let Some((_, Samples::U16(src))) =
-                            store.planes.iter().find(|(cid, _)| cid == id)
-                        else {
+                        let Some((_, src)) = store.planes.iter().find(|(cid, _)| cid == id) else {
                             continue;
                         };
-                        let block = &mut tile.native[slot * n..][..n];
-                        src.read_rect_into(xs.clone(), ys.clone(), w, block);
+                        let range = slot * n..(slot + 1) * n;
+                        match (src, &mut tile.native) {
+                            (Samples::U16(src), NativeTile::Integer(data)) => {
+                                src.read_rect_into(xs.clone(), ys.clone(), w, &mut data[range])
+                            }
+                            (Samples::F32(src), NativeTile::Float(data)) => {
+                                src.read_rect_into(xs.clone(), ys.clone(), w, &mut data[range])
+                            }
+                            _ => unreachable!("checked by fits"),
+                        }
                     }
                 }
                 self.tiles[t] = Some(Box::new(tile));
@@ -262,19 +282,21 @@ impl Saved {
         {
             return false;
         }
-        let Some(ids) = self.native.as_ref() else {
+        let Some((depth, ids)) = self.native.as_ref() else {
             return true;
         };
         let Some(store) = layer.source_channels.as_ref() else {
             return false;
         };
-        if store.depth != BitDepth::Sixteen || store.rect != self.rect {
+        if store.depth != *depth || store.rect != self.rect {
             return false;
         }
         ids.iter().all(|id| {
-            store.planes.iter().any(|(cid, samples)| {
-                cid == id && matches!(samples, Samples::U16(plane) if plane.len() == n)
-            })
+            store
+                .planes
+                .iter()
+                .find(|(cid, _)| cid == id)
+                .is_some_and(|(_, samples)| samples.depth() == store.depth && samples.len() == n)
         })
     }
 
@@ -297,26 +319,27 @@ impl Saved {
             }
             dst.data.settle();
         }
-        let (Some(ids), Some(store)) = (self.native.as_ref(), layer.source_channels.as_mut())
+        let (Some((_, ids)), Some(store)) = (self.native.as_ref(), layer.source_channels.as_mut())
         else {
             return;
         };
         for (slot, id) in ids.iter().enumerate() {
-            let Some(dst): Option<&mut Plane<u16>> =
-                store
-                    .planes
-                    .iter_mut()
-                    .find_map(|(cid, samples)| match samples {
-                        Samples::U16(plane) if cid == id => Some(plane),
-                        _ => None,
-                    })
-            else {
+            let Some((_, dst)) = store.planes.iter_mut().find(|(cid, _)| cid == id) else {
                 continue;
             };
             for tile in saved() {
                 let (xs, ys) = tile.local(rect);
                 let n = tile.len();
-                dst.write_rect_from(xs, ys, w, &tile.native[slot * n..][..n]);
+                let range = slot * n..(slot + 1) * n;
+                match (&mut *dst, &tile.native) {
+                    (Samples::U16(dst), NativeTile::Integer(data)) => {
+                        dst.write_rect_from(xs, ys, w, &data[range])
+                    }
+                    (Samples::F32(dst), NativeTile::Float(data)) => {
+                        dst.write_rect_from(xs, ys, w, &data[range])
+                    }
+                    _ => unreachable!("checked by fits"),
+                }
             }
         }
     }
@@ -352,7 +375,13 @@ impl Saved {
         self.tiles
             .iter()
             .flatten()
-            .map(|tile| tile.planes.len() + tile.native.len() * 2)
+            .map(|tile| {
+                tile.planes.len()
+                    + match &tile.native {
+                        NativeTile::Integer(p) => p.len() * 2,
+                        NativeTile::Float(p) => p.len() * 4,
+                    }
+            })
             .sum()
     }
 }
